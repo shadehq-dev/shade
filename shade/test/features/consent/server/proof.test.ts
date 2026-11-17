@@ -7,7 +7,7 @@ import { configurationHash, eraseConsentReceipts, findConsentReceipts, listConse
 import { eraseAccountData } from '../../../../features/privacy/server/privacy.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -19,7 +19,7 @@ import { trace } from '../../../../kernel/trace.ts'
 const video = { key: 'videos.player', version: '0123456789abcdef', label: { nl: 'Video', en: 'Video' }, needsProof: false }
 const maps = { key: 'maps.embed', version: 'fedcba9876543210', label: { nl: 'Kaart', en: 'Map' }, needsProof: true }
 
-describe.skipIf(!TEST_DATABASE_URL)('proof of consent', () => {
+describe('proof of consent', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -57,6 +57,8 @@ describe.skipIf(!TEST_DATABASE_URL)('proof of consent', () => {
     const log = await listConsentConfigurations(ctx())
     expect(log.map(row => row.id)).toEqual([again, second, first])
     expect(log.map(row => row.liveTo === null)).toEqual([true, false, false])
+    // Bounded (mess review 4e): the newest only.
+    expect((await listConsentConfigurations(ctx(), 2)).map(row => row.id)).toEqual([again, second])
     expect(log[0]).toMatchObject({ categories: [video, maps], shadeVersion: expect.any(String) })
     expect((await test.db.select().from(tables.consentConfigurations).where(eq(tables.consentConfigurations.id, again!)))[0]?.hash).toBe(configurationHash([video, maps]))
     await expect(listConsentConfigurations(ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })

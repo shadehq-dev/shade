@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNotNull, lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
@@ -115,13 +115,18 @@ export async function trashedMedia(db: DbOrTx, limit: number): Promise<{ items: 
   return { items: rows.map(row => ({ ...row, deletedAt: row.deletedAt! })), total: total?.value ?? 0 }
 }
 
+/** How many expired media one run of retention looks at, oldest first; the rest wait for the next run (hourly). */
+const MEDIA_PURGE_BATCH = 500
+
 /**
- * Deletes forever the media that went to the trash before `before`, for retention's `trash` kind: how many went. Each in
- * a savepoint of its own; an item still used (by an entry in the trash) stays for a later run. Only the database is
- * touched: the files go to `media_orphans`, which the `media.orphans` job deletes.
+ * Deletes forever the media that went to the trash before `before`, for retention's `trash` kind: how many went. At most
+ * `limit` per run, the oldest first, so a large trash is worked off over several runs instead of in one transaction.
+ * Each in a savepoint of its own; an item still used (by an entry in the trash) stays for a later run. Only the database
+ * is touched: the files go to `media_orphans`, which the `media.orphans` job deletes.
  */
-export async function purgeExpiredMedia(db: DbOrTx, before: Date): Promise<number> {
+export async function purgeExpiredMedia(db: DbOrTx, before: Date, limit = MEDIA_PURGE_BATCH): Promise<number> {
   const expired = await db.select().from(mediaTable).where(and(isNotNull(mediaTable.deletedAt), lt(mediaTable.deletedAt, before)))
+    .orderBy(asc(mediaTable.deletedAt), asc(mediaTable.id)).limit(limit)
   let deleted = 0
   for (const row of expired) {
     if ((await usageOf(db, row.id, { trashed: true })).length) continue

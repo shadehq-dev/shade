@@ -1,21 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { pluginOfContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { eq } from 'drizzle-orm'
 import { createRebuildTrigger } from '../../../../features/publishing/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from '../../../../features/publishing/server/rebuild.ts'
-import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from '../../../../features/publishing/server/frontends.ts'
+import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, rebuildFrontends, updateFrontend } from '../../../../features/publishing/server/frontends.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * More than one frontend (decision 0017): listed by admins; their origins for CORS; their webhooks called on rebuild.
  */
-describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
+describe('frontends', () => {
   let test: TestDatabase
 
   beforeAll(async () => {
@@ -154,6 +154,31 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(listed.find(frontend => frontend.id === ok.id)?.lastRebuild).toMatchObject({ ok: true, error: null })
     expect(listed.find(frontend => frontend.id === broken.id)?.lastRebuild).toMatchObject({ ok: false, error: 'The webhook answered 500' })
     expect(listed.find(frontend => frontend.name === 'Live')?.lastRebuild).toBeNull()
+  })
+
+  it('throws when the frontends can’t be read, never taking a database failure for “no frontends” (mess review 4d)', async () => {
+    const gone = await createTestDatabase()
+    await gone.drop()
+    await expect(rebuildFrontends(gone.db)).rejects.toThrow()
+  })
+
+  it('puts a database failure of the frontends in onError, and still runs the plugins’ rebuild targets', async () => {
+    const gone = await createTestDatabase()
+    await gone.drop()
+    const called: string[] = []
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    registerRebuildTarget('site-builder', async () => void called.push('site-builder'))
+    const errors: unknown[] = []
+    try {
+      const trigger = createRebuildTrigger({ db: gone.db, debounceMs: 10, context: () => as('admin'), pending: async () => false, onError: error => void errors.push(error) })
+      trigger.request('Published a page', null)
+      await trigger.flush()
+      expect(called).toEqual(['site-builder'])
+      expect(errors.length).toBeGreaterThan(0)
+    } finally {
+      clearRebuildTargets()
+      setPluginSwitch([], [])
+    }
   })
 
   it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)', async () => {

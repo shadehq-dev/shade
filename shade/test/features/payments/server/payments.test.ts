@@ -7,11 +7,11 @@ import '../../../../features/plugin-manager/server/capabilities.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadPlugins } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import type { Payment, PaymentStatus } from '../../../../features/payments/shared/payments.ts'
@@ -58,7 +58,7 @@ const PLUGINS = [
   { name: 'quiet', version: '1.0.0', description: 'Takes none' }
 ]
 
-describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
+describe('payments', () => {
   let test: TestDatabase
   let fake: ReturnType<typeof fakeProvider>
 
@@ -417,6 +417,8 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     const first = await checkout('cancel-key-1')
     expect(await cancelPayment(plugin('shop', cancelling), first.paymentId)).toBe(true)
     expect((await getPaymentById(plugin(), first.paymentId)).status).toBe('canceled')
+    // Audited, as a refund is (mess review 4b).
+    expect((await listAudit(context(), { action: 'payments.cancel', targetId: first.paymentId })).total).toBe(1)
 
     const second = await checkout('cancel-key-2')
     answer = 'open'

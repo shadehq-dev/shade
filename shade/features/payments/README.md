@@ -27,7 +27,8 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
   `status`, `source`) in `apps/api/src/http/controllers/payments.ts`; `POST /api/v1/user/payments/webhook` in
   `apps/api/src/routes/user.ts` (`http/controllers/payments.ts`; only where the instance serves the public role).
 - Plugins: declare `capabilities: { payments: {} }` (the plugin needs setup until payments are configured).
-  `createCheckout`, `getPaymentById`, `cancelPayment` and `refundPayment` work only with the context SHADE gave the
+  `createCheckout`, `getPaymentById`, `cancelPayment` and `refundPayment` (both audited: `payments.cancel`,
+  `payments.refund`) work only with the context SHADE gave the
   plugin's code, refuse it without the capability, and reach only that plugin's own payments (another plugin's are
   NOT_FOUND) and
   `payments: { onStatus }` in the manifest (`shade/kernel/plugins/define.ts`); the loader registers the handler

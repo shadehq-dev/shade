@@ -2,9 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -16,17 +17,17 @@ import { purgeEntry, restoreEntry } from '../../../../features/entries/server/tr
 import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { getMediaUsage, listMedia, uploadMedia } from '../../../../features/media/server/media.ts'
-import { deleteMedia, purgeMedia, restoreMedia } from '../../../../features/media/server/trash.ts'
+import { deleteMedia, purgeExpiredMedia, purgeMedia, restoreMedia } from '../../../../features/media/server/trash.ts'
 import { purgeExpired, updateRetention } from '../../../../features/retention/server/retention.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
+// Integration tests against Postgres (kernel/db/testing.ts).
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3a7' } }).jpeg().toBuffer())
 
-describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0005 point 14)', () => {
+describe('the Trash screen and its period (decision 0005 point 14)', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
@@ -144,5 +145,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     await updateRetention(admin(), { days: { trash: 7 } })
     expect(await purgeExpired(admin(), new Date(Date.now() + 8 * DAY_MS))).toEqual({ trash: 1 })
     expect(await listTrash(admin(), {})).toMatchObject({ total: 0 })
+  })
+
+  it('deletes expired media in bounded runs, the oldest first, so a large trash is worked off run by run (mess review 4e)', async () => {
+    const images = []
+    for (const [minutesAgo, name] of [[3, 'een'], [2, 'twee'], [1, 'drie']] as const) {
+      const image = await uploadMedia(admin(), { filename: `${name}.jpg`, data: await photo() })
+      await deleteMedia(admin(), image.id)
+      await test.db.update(tables.media).set({ deletedAt: new Date(Date.now() - minutesAgo * 60_000) }).where(eq(tables.media.id, image.id))
+      images.push(image)
+    }
+    const later = new Date(Date.now() + DAY_MS)
+    expect(await purgeExpiredMedia(test.db, later, 2)).toBe(2)
+    expect((await test.db.select({ id: tables.media.id }).from(tables.media)).map(row => row.id)).toEqual([images[2]!.id])
+    expect(await purgeExpiredMedia(test.db, later, 2)).toBe(1)
+    expect(await test.db.select().from(tables.media)).toEqual([])
   })
 })

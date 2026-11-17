@@ -4,10 +4,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { roleGrants } from '../../../../kernel/permissions.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, publishPage, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { registerPublishPrecheck, unregisterPublishPrechecks } from '../../../../features/entries/server/publish-checks.ts'
 import { localParts } from '../../../../kernel/time.ts'
 import { createCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
@@ -17,7 +18,7 @@ import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
+describe('releases', () => {
   let test: TestDatabase
   let rebuilds: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
@@ -107,6 +108,24 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect((await getRelease(eva, release.id)).items[0]).toMatchObject({ hasNewerEdits: true })
     await publishRelease(eva, release.id)
     expect((await getEntry(eva, POSTS, news.id)).meta).toMatchObject({ status: 'published', publishedVersionId: news.meta.latestVersionId, hasUnpublishedChanges: true })
+  })
+
+  it('stops at a precheck that breaks (not a refusal) with its own error, before the transaction, never running it again inside (mess review 4d)', async () => {
+    const news = await post('Checked', 'checked')
+    const release = await createRelease(eva, { name: 'Checked' })
+    await addToRelease(eva, release.id, { collection: POSTS, id: news.id })
+    let runs = 0
+    registerPublishPrecheck(POSTS, async () => {
+      runs++
+      throw new Error('The database is gone')
+    })
+    try {
+      await expect(publishRelease(eva, release.id)).rejects.toThrow('The database is gone')
+      expect(runs).toBe(1)
+      expect((await getEntry(eva, POSTS, news.id)).meta.status).toBe('draft')
+    } finally {
+      unregisterPublishPrechecks(POSTS)
+    }
   })
 
   it('publishes nothing when one item cannot go live, and says which and why', async () => {

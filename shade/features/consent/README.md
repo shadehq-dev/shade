@@ -36,7 +36,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
   `POST /api/v1/user/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
   `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
-  `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`) for the Privacy screen
+  `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`; the newest 100) for the Privacy screen
   (`features/privacy/admin/pages/privacy.vue`; admin API `POST /api/consent/receipts/find`, `…/erase`,
   `GET /api/consent/configurations`). A signed-in user's receipts are account data (`registerAccountData`,
   `consent-receipts`); retention kind `consent-receipts`, fixed at 3 years (`RECEIPT_DAYS`). In the browser: the

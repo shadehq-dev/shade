@@ -178,10 +178,10 @@ export async function createReleasePreview(ctx: ServiceContext, releaseId: strin
 export type PreviewShareTarget = { collection: string, entryId: string } | { releaseId: string }
 
 /**
- * The share links of an entry or a release that have not expired, newest first (revoked ones too, marked). Permission:
- * the entry's read action, or `releases.read`.
+ * The share links of an entry or a release that have not expired, newest first (revoked ones too, marked): the latest
+ * `limit` (100). Permission: the entry's read action, or `releases.read`.
  */
-export async function listPreviewShares(ctx: ServiceContext, target: PreviewShareTarget, now = new Date()): Promise<PreviewShare[]> {
+export async function listPreviewShares(ctx: ServiceContext, target: PreviewShareTarget, now = new Date(), limit = 100): Promise<PreviewShare[]> {
   let where
   if ('releaseId' in target) {
     assertCan(ctx.actor, 'releases.read')
@@ -195,7 +195,8 @@ export async function listPreviewShares(ctx: ServiceContext, target: PreviewShar
   const rows = await ctx.db.select({ share: previewShares, frontend: frontendsTable.name }).from(previewShares)
     .innerJoin(frontendsTable, eq(frontendsTable.id, previewShares.frontendId))
     .where(and(where, gt(previewShares.expiresAt, now)))
-    .orderBy(desc(previewShares.createdAt))
+    .orderBy(desc(previewShares.createdAt), desc(previewShares.id))
+    .limit(limit)
   const names = await teamMemberNames(ctx.db, rows.map(row => row.share.createdBy))
   return rows.map(({ share, frontend }) => ({
     id: share.id,

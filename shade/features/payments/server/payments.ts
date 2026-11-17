@@ -360,24 +360,30 @@ export async function getPaymentsByIds(ctx: ServiceContext, ids: readonly string
 
 /**
  * Cancels one of the calling plugin's payments that is not paid yet (the shop cancelling an order), so it can no longer
- * be paid. No permission check: the plugin checks its own; NOT_FOUND for another plugin's payment. Returns whether the provider cancelled it: many payment methods
- * (cards, iDEAL) cannot be cancelled while open, and then the payment simply expires; if it is paid after all, the
- * plugin hears so as usual. A paid or already closed payment is left alone (false).
+ * be paid. No permission check: the plugin checks its own; NOT_FOUND for another plugin's payment. Returns whether the
+ * provider cancelled it: many payment methods (cards, iDEAL) cannot be cancelled while open, and then the payment simply
+ * expires; if it is paid after all, the plugin hears so as usual. A paid or already closed payment is left alone (false).
+ * Audited (`payments.cancel`) when its status changed, as a refund is.
  */
 export async function cancelPayment(ctx: ServiceContext, id: string): Promise<boolean> {
   const payment = await getPaymentById(ctx, id)
   if (!['open', 'pending'].includes(payment.status) || !payment.providerPaymentId) return false
   const provider = await providerFor(ctx)
   if (!provider.cancel) return false
+  let status: string
   try {
-    const { status } = await provider.cancel(payment.providerPaymentId)
-    if (status !== 'canceled') return false
-    await ctx.db.update(paymentsTable).set({ status: 'canceled' }).where(and(eq(paymentsTable.id, payment.id), inArray(paymentsTable.status, ['open', 'pending'])))
-    return true
+    status = (await provider.cancel(payment.providerPaymentId)).status
   } catch (error) {
     log.warn(`payment ${payment.id} could not be cancelled at the provider`, { error: error instanceof Error ? error.message : error })
     return false
   }
+  if (status !== 'canceled') return false
+  // Only the provider's refusal is a "no"; a database that fails here is thrown, never taken for one.
+  await ctx.db.transaction(async (tx) => {
+    const [cancelled] = await tx.update(paymentsTable).set({ status: 'canceled' }).where(and(eq(paymentsTable.id, payment.id), inArray(paymentsTable.status, ['open', 'pending']))).returning({ id: paymentsTable.id })
+    if (cancelled) await recordAudit(tx, ctx, { action: 'payments.cancel', targetType: 'payment', targetId: payment.id, summary: `Cancelled the payment "${payment.description}"` })
+  })
+  return true
 }
 
 /**

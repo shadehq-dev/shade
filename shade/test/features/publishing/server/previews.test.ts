@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
@@ -18,7 +18,7 @@ import { trace } from '../../../../kernel/trace.ts'
 
 const SECRET = 'a-preview-secret-of-at-least-32-characters'
 
-describe.skipIf(!TEST_DATABASE_URL)('core previews (C14)', () => {
+describe('core previews (C14)', () => {
   let test: TestDatabase
 
   afterAll(() => {
@@ -108,6 +108,9 @@ describe.skipIf(!TEST_DATABASE_URL)('core previews (C14)', () => {
     await revokePreviewShare(eva, shared.share!)
     await expect(readContentPreview(reader(), { token: tokenOf(shared.url) }, later)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect((await listPreviewShares(eva, { collection: POSTS, entryId: post.id }))[0]!.revokedAt).not.toBeNull()
+    // Bounded (mess review 4e): the newest only.
+    const newer = await createEntryPreview(eva, POSTS, post.id, { shareHours: 24 }, new Date(now.getTime() + 1000))
+    expect((await listPreviewShares(eva, { collection: POSTS, entryId: post.id }, new Date(), 1)).map(share => share.id)).toEqual([newer.share])
     expect((await listAudit(system(), { action: 'content.preview.revoke' })).total).toBe(1)
   })
 

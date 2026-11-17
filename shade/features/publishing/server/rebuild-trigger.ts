@@ -94,10 +94,11 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend, and a failure goes to the
-    // error log too (decision 0019), in the words the frontend shows (a redirect says where to and what to do).
+    // error log too (decision 0019), in the words the frontend shows (a redirect says where to and what to do). A
+    // database that fails here goes to `onError`, and the plugins' targets still run.
     await rebuildFrontends(db, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
-    })
+    }).catch(onError)
     // A purge is one more step of the burst (decision 0017 point 11.1): the caches in front of the API and of frontends
     // rendered on request are purged now; a site or frontend with a builder after its `succeeded` report. Queued, so
     // it never fails or holds up the rebuild.

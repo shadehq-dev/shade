@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import * as z from 'zod'
 import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
-import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { INVALID_INPUT, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -32,13 +32,19 @@ import { log } from '../../../kernel/log.ts'
 /** Submissions faster than this after the form loaded are bots. */
 const MIN_FILL_MS = 3000
 
+/** Only a form that isn't there is "not found"; anything else (the database) is thrown as it is. */
+const missingAsNull = (error: unknown): null => {
+  if (isShadeError(error) && error.code === 'NOT_FOUND') return null
+  throw error
+}
+
 /**
  * The published version of a form, or NOT_FOUND: in the default language (`form`, what is stored and emailed), and
  * in each other language it has a translation for (`translated`, what visitors on those pages see).
  */
 async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublishedForm, translated: PublishedForm[], notify: string[] }> {
   const key = normalizeUuid(id)
-  const entry = key ? await uncheckedEntries.get(ctx, 'forms', key).catch(() => null) : null
+  const entry = key ? await uncheckedEntries.get(ctx, 'forms', key).catch(missingAsNull) : null
   if (!entry?.meta.publishedVersionId) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   const version = await uncheckedEntries.getVersion(ctx, 'forms', entry.id, entry.meta.publishedVersionId)
   const data = version.data as FormData
