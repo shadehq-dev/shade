@@ -8,6 +8,8 @@ export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-m
 export type { PluginTrustLevel } from '../kernel/plugins/trust.ts'
 export { Id, ListQuery, Timestamp, type Paginated } from '../kernel/common.ts'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent.ts'
+// Spam checks for public routes (batch C7; experimental): the honeypot and fill-time fields, the check and the route's rate limit.
+export { isSpam, SPAM_CHECK_RATE_LIMIT, SpamCheckFields } from '../kernel/spam.ts'
 export type { DataItem, ItemField } from '../features/data/shared/sources.ts'
 export { defineCollection, type CollectionAction } from '../features/entries/shared/index.ts'
 export { ImageValue, RichTextValue } from '../fields/index.ts'

@@ -143,7 +143,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - `apps/api/test/flows/user-confirm.test.ts` (Postgres): `POST /api/v1/user/account/confirm` limited to 10 a
   minute per address, the refusal audited.
 - `shade/test/features/forms/server/forms.test.ts`, `shade-plugin-appointments` `test/server/service.test.ts`: a submission
-  or booking without `elapsedMs` is dropped quietly.
+  or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
   role does not serve the user API; CORS preflight allowed only for the site
@@ -294,7 +294,9 @@ Facts the guide used to give, kept here for developers.
   layout into `<meta name="shade-content-sources">` in `<head>` and read only from there, so content in the page body
   can never widen it.
 - Form spam: the honeypot field is named `website` (labelled "Website", hidden from screen readers, skipped by Tab);
-  the site sends `elapsedMs`; minimum fill time `MIN_FILL_MS` (3 seconds), of which the form builder and appointments
-  each have their own copy; a request without `elapsedMs` counts as too fast since the site always sends it; the bot
+  the site sends `elapsedMs`; minimum fill time `SPAM_MIN_FILL_MS` (3 seconds). One check for every public form,
+  `kernel/spam.ts` (batch C7): the fields `SpamCheckFields`, the check `isSpam` and the route limit
+  `SPAM_CHECK_RATE_LIMIT` (5 per IP in 10 minutes), used by the form builder and, through the plugin SDK, by
+  appointments; a request without `elapsedMs` counts as too fast since the site always sends it; the bot
   answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The form builder stores
   only a keyed hash of the IP.
