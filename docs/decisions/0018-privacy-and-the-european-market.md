@@ -341,7 +341,7 @@ What changed against the old records:
      parcel reaches counts, and below the lightest band nothing is added. Free shipping still wins: a shop that doesn't
      want that for heavy goods leaves the free-shipping amount at 0. Heavy orders are not split into several parcels: a
      shop that needs it sets a high band.
-   - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are `Money` from the plugin SDK
+   - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are money amounts (`Money`, made by `money`) from the plugin SDK
      (`shade/kernel/money.ts`; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
      integer of minor units and an ISO 4217 currency, never a float, arithmetic that refuses to mix currencies, and
      exact products (BigInt), so no amount passes through `x * rate / y` as a float. The columns stay integer cents
@@ -353,7 +353,7 @@ What changed against the old records:
      rates is `allocateMoney` with the leftover on the largest share (then the highest rate): every share but that one
      is rounded half-up, the largest takes the rest, so the parts add up to the shipping. A refund's share of an
      invoice's VAT lines and reverse-charged shipping are `scaleMoney`. The admin's refund field is read by
-     `parseMoney`, not multiplied by 100. Amounts are formatted by the SDK's `formatMoney` (`nl-NL`, `en-GB`). Every
+     `parseMoney`, not multiplied by 100. Amounts are written by the SDK's `formatMoney` of the shop's money amount (`eur(cents)`; `nl-NL`, `en-GB`), with no cents formatter of the shop's own. Every
      amount the shop computed before is the same to the cent (a property test holds the new code to the old formulas).
    - **One calculation, on the server.** The cart is worked out on the server (`server/eu-vat.ts`: `chargeOrder`;
      `shared/shipping.ts`: `shippingFor`) when it is shown (`GET /api/v1/user/commerce/cart/view`, which adds up the

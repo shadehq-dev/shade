@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, moneyField, toCents, toEuros } from '../../../fields/money/shared.ts'
+import { moneyField, toCents, toEuros } from '../../../fields/money/shared.ts'
 
 describe('the money field', () => {
   it('keeps whole cents within its bounds', () => {
@@ -32,8 +32,9 @@ describe('the money field', () => {
   it('shows euros in the admin language, English the European way', () => {
     // Intl puts a no-break space between the sign and the amount.
     const plain = (text: string) => text.replace(/\s/g, ' ')
-    expect(plain(formatMoney(1250, 'nl'))).toBe('€ 12,50')
-    expect(formatMoney(1250, 'en')).toBe('€12.50')
+    const cell = (cents: number, locale: string) => moneyField.cell!({ kind: 'money', name: 'price', label: 'Price' }, cents, key => key, locale)
+    expect(plain(cell(1250, 'nl'))).toBe('€ 12,50')
+    expect(cell(1250, 'en')).toBe('€12.50')
     expect(plain(moneyField.cell!({ kind: 'money', name: 'price', label: 'Price' }, 495, key => key, 'nl'))).toBe('€ 4,95')
   })
 })

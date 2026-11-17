@@ -1,15 +1,16 @@
 /*
- * Money for plugins (decision 0018 point 9, experimental in decision 0009): an amount in the currency's minor units as
- * an integer, with its ISO 4217 currency. Never a float: 12,50 euro is `{ amount: 1250, currency: 'EUR' }`.
+ * Money for plugins (decision 0018 point 9, experimental in decision 0009): a money amount (`Money`, made by `money`) is
+ * an integer of the currency's minor units with its ISO 4217 currency. Never a float: 12,50 euro is
+ * `money(1250, 'EUR')`, `{ amount: 1250, currency: 'EUR' }`.
  * Browser-safe: plain integers, BigInt for the exact products and `Intl` for the currency's digits and its writing.
  *
- * - Arithmetic refuses to mix currencies and refuses an amount that is not a safe integer.
- * - Rounding is **half-up** (half away from zero, so a refund rounds like its charge), which is what Dutch VAT practice
+ * - Arithmetic refuses to mix currencies and refuses a money amount that is not a safe integer.
+ * - Rounding (`Rounding`, every function's `rounding`) is **half-up** (half away from zero, so a refund rounds like its charge), which is what Dutch VAT practice
  *   and `Math.round` on positive amounts give; `half-even` (banker's rounding) is there for a rule that says so.
  * - VAT rates have at most one decimal (21, 9, 5.5, 25.5), worked as tenths of a percent so no float is multiplied.
  */
 
-/** An amount in minor units (cents) and its ISO 4217 currency code. A plain object, so it travels as JSON. */
+/** A money amount: minor units (cents) and the ISO 4217 currency code. A plain object, so it travels as JSON. */
 export interface Money {
   /** Minor units: a safe integer, negative for a credit or a refund. */
   readonly amount: number
@@ -50,7 +51,7 @@ export const subtractMoney = (a: Money, b: Money): Money => (same(a, b), money(a
 export const negateMoney = (a: Money): Money => money(-a.amount, a.currency)
 /** The sum of amounts; `currency` is the answer for an empty list. */
 export const sumMoney = (list: readonly Money[], currency: string): Money => list.reduce(addMoney, money(0, currency))
-/** A whole number of times an amount (a unit price × a quantity). */
+/** A whole number of times a money amount (a unit price × a quantity). */
 export function multiplyMoney(a: Money, times: number): Money {
   if (!Number.isSafeInteger(times)) throw new RangeError(`Multiply by a whole number, not ${times}`)
   return money(a.amount * times, a.currency)
@@ -59,8 +60,8 @@ export function multiplyMoney(a: Money, times: number): Money {
 export const compareMoney = (a: Money, b: Money): number => (same(a, b), Math.sign(a.amount - b.amount))
 export const isZeroMoney = (a: Money): boolean => a.amount === 0
 
-/** `numerator / denominator` rounded to a whole number, exactly (no float), by `mode`. */
-export function divideRounded(numerator: bigint, denominator: bigint, mode: Rounding = 'half-up'): bigint {
+/** `numerator / denominator` rounded to a whole number, exactly (no float), by `rounding`. */
+export function divideRounded(numerator: bigint, denominator: bigint, rounding: Rounding = 'half-up'): bigint {
   if (denominator === 0n) throw new RangeError('Division by zero')
   if (denominator < 0n) {
     numerator = -numerator
@@ -71,7 +72,7 @@ export function divideRounded(numerator: bigint, denominator: bigint, mode: Roun
   let quotient = n / denominator
   const twice = (n % denominator) * 2n
   // Half-up is half away from zero: the sign is put back after rounding the magnitude.
-  if (twice > denominator || (twice === denominator && (mode === 'half-up' || quotient % 2n === 1n))) quotient += 1n
+  if (twice > denominator || (twice === denominator && (rounding === 'half-up' || quotient % 2n === 1n))) quotient += 1n
   return negative ? -quotient : quotient
 }
 
@@ -80,10 +81,10 @@ function fromBig(value: bigint, currency: string): Money {
   return money(Number(value), currency)
 }
 
-/** `a × numerator / denominator`, rounded once (a share of an amount: shipping in proportion to goods). */
-export function scaleMoney(a: Money, numerator: number, denominator: number, mode: Rounding = 'half-up'): Money {
+/** `a × numerator / denominator`, rounded once (a share of a money amount: shipping in proportion to goods). */
+export function scaleMoney(a: Money, numerator: number, denominator: number, rounding: Rounding = 'half-up'): Money {
   if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator)) throw new RangeError('Scale by whole numbers')
-  return fromBig(divideRounded(BigInt(a.amount) * BigInt(numerator), BigInt(denominator), mode), a.currency)
+  return fromBig(divideRounded(BigInt(a.amount) * BigInt(numerator), BigInt(denominator), rounding), a.currency)
 }
 
 /** A VAT rate in percent with at most one decimal as tenths of a percent: 21 → 210, 5.5 → 55. */
@@ -94,15 +95,15 @@ export function rateTenths(rate: number): number {
 }
 
 /** The VAT inside a gross amount: `round(gross × rate / (100 + rate))`, the rate with at most one decimal. */
-export function vatInGross(gross: Money, rate: number, mode: Rounding = 'half-up'): Money {
+export function vatInGross(gross: Money, rate: number, rounding: Rounding = 'half-up'): Money {
   const tenths = rateTenths(rate)
-  return scaleMoney(gross, tenths, 1000 + tenths, mode)
+  return scaleMoney(gross, tenths, 1000 + tenths, rounding)
 }
 /** A gross amount without its VAT. */
-export const netOfGross = (gross: Money, rate: number, mode: Rounding = 'half-up'): Money => subtractMoney(gross, vatInGross(gross, rate, mode))
+export const netOfGross = (gross: Money, rate: number, rounding: Rounding = 'half-up'): Money => subtractMoney(gross, vatInGross(gross, rate, rounding))
 /** The VAT on a net amount: `round(net × rate / 100)`. */
-export function vatOnNet(net: Money, rate: number, mode: Rounding = 'half-up'): Money {
-  return scaleMoney(net, rateTenths(rate), 1000, mode)
+export function vatOnNet(net: Money, rate: number, rounding: Rounding = 'half-up'): Money {
+  return scaleMoney(net, rateTenths(rate), 1000, rounding)
 }
 
 export interface AllocateOptions {
@@ -116,7 +117,7 @@ export interface AllocateOptions {
 }
 
 /**
- * Splits an amount in proportion to whole-number weights, losing nothing: the parts always add up to the amount.
+ * Splits a money amount in proportion to whole-number weights, losing nothing: the parts always add up to it.
  * No weights, all weights zero or a negative weight is refused. Parts come back in the weights' order.
  */
 export function allocateMoney(total: Money, weights: readonly number[], options: AllocateOptions = {}): Money[] {
