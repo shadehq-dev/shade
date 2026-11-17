@@ -13,6 +13,7 @@
  * (`--out`, never over an existing file), or stdout (`--stdout`) for a script that captures it. Without either nothing
  * is made. The token is made by core's own service with its checks: an MCP token only for an `ai` member, an automation
  * token as the member it belongs to (with the member's own actions and the actions automation may never hold).
+ * The installed plugins are loaded first, as `export` loads them, so a plugin's actions and collections can be given.
  * Audited `tokens.manage`, via the console.
  *
  * Exit code: 0 made, 1 refused or failed.
@@ -26,9 +27,10 @@ import { createApiToken, isShadeError, type ServiceContext } from '@shadestack/c
 import { createDb } from '@shadestack/core/db'
 import { teamMembers } from '@shadestack/core/tables'
 import { CreateApiTokenInput, type Actor } from '@shadestack/core/schema'
-import { readDatabaseUrl } from '../config.ts'
+import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { CONSOLE_ACTOR, consoleContext } from './context.ts'
+import { loadConsolePlugins } from './plugins.ts'
 
 const USAGE = 'usage: create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout) [--expires <date>] [--grant <collection>=read|write] [--action <action>]'
 
@@ -99,6 +101,8 @@ export interface Member {
 }
 
 export interface CreateTokenDeps {
+  /** Loads the plugins; resolves to the names of those that could not be loaded or are on but not installed. */
+  plugins: () => Promise<{ leftOut: string[] }>
   member: (email: string) => Promise<Member | null>
   /** Core's `createApiToken`, as `actor`. */
   create: (actor: Actor, input: CreateApiTokenInput) => Promise<{ raw: string, prefix: string }>
@@ -122,6 +126,10 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
     deps.err(`No team member has the email ${args.email}`)
     return 1
   }
+  // A plugin's actions and collections exist only once it is loaded; one left out is named, and core's service then
+  // refuses what it would have given.
+  const { leftOut } = await deps.plugins()
+  if (leftOut.length) deps.err(`Not loaded: ${leftOut.join(', ')} (could not be loaded, or switched on but not installed here). The log says why.`)
   // An automation token always acts as the member who makes it (decision 0006 point 12): the console makes it as them.
   // Every other kind is made by the console's admin actor for the member.
   const actor: Actor = args.kind === 'automation'
@@ -159,8 +167,9 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
 }
 
 /** The command's parts on a real database: core's service, and the token written or printed. */
-export function databaseDeps(db: ServiceContext['db'], print: Pick<CreateTokenDeps, 'out' | 'err'> = { out: line => console.log(line), err: line => console.error(line) }): CreateTokenDeps {
+export function databaseDeps(db: ServiceContext['db'], plugins: CreateTokenDeps['plugins'], print: Pick<CreateTokenDeps, 'out' | 'err'> = { out: line => console.log(line), err: line => console.error(line) }): CreateTokenDeps {
   return {
+    plugins,
     member: async (email) => {
       const [row] = await db.select().from(teamMembers).where(eq(teamMembers.email, email))
       return row ? { id: row.id, email: row.email, name: row.name, role: row.role, customRole: row.customRole } : null
@@ -177,14 +186,10 @@ export function databaseDeps(db: ServiceContext['db'], print: Pick<CreateTokenDe
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  const url = readDatabaseUrl()
-  if (!url) {
-    console.error('DATABASE_URL is not set (see .env.example)')
-    return 1
-  }
-  const db = createDb(url, { max: 1 })
+  const config = loadConfig()
+  const db = createDb(config.DATABASE_URL, { max: 1 })
   try {
-    return await runCreateToken(argv, databaseDeps(db))
+    return await runCreateToken(argv, databaseDeps(db, () => loadConsolePlugins(config, db)))
   } finally {
     await db.$client.end()
   }
