@@ -31,6 +31,8 @@ export const errorLog = pgTable('error_log', {
   method: text('method'),
   path: text('path'),
   version: text('version').notNull(),
+  /** The site build that wrote the latest sample (`release` of a site's report), null for the rest. */
+  release: text('release'),
   count: integer('count').notNull().default(1),
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),

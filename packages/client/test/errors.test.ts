@@ -58,5 +58,22 @@ describe('reportErrors (decision 0019)', () => {
     stop()
     page.dispatchEvent(errorEvent(new Error('after stopping')))
     expect(sent).toHaveLength(2)
+    // No release given: none sent.
+    expect(body.release).toBeUndefined()
+  })
+
+  it('names the site build in each report, and leaves out a release SHADE would refuse', () => {
+    const page = fakeWindow()
+    const bodies: Record<string, string>[] = []
+    const fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)) as Record<string, string>)
+      return new Response(null, { status: 204 })
+    }) as typeof globalThis.fetch
+    const stop = reportErrors({ userUrl: 'https://admin.example.org', release: 'site@2026-11-17.1', fetch })
+    page.dispatchEvent(errorEvent(new Error('one')))
+    stop()
+    reportErrors({ userUrl: 'https://admin.example.org', release: 'not a release', fetch })
+    page.dispatchEvent(errorEvent(new Error('two')))
+    expect(bodies.map(body => body.release)).toEqual(['site@2026-11-17.1', undefined])
   })
 })

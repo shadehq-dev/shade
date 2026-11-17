@@ -51,6 +51,8 @@ export interface ErrorReport {
    * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the plugin's server code made.
    */
   group?: string
+  /** The site build a site's report came from (`SiteErrorInput.release`); not part of the fingerprint. */
+  release?: string | null
 }
 
 const HOUR_MS = 60 * 60 * 1000
@@ -85,6 +87,7 @@ function prepare(report: ErrorReport, now: Date) {
       method: report.request?.method ? report.request.method.slice(0, 10).toUpperCase() : null,
       path: report.request?.path ? cleanPath(report.request.path) : null,
       version: SHADE_VERSION,
+      release: report.release ?? null,
       lastSeenAt: now
     }
   }
@@ -153,7 +156,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
 export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof SiteErrorInput>, now = new Date()): Promise<void> {
   const report = parseInput(SiteErrorInput, input)
   const error = { name: report.name || 'Error', message: report.message, stack: report.stack }
-  const site: ErrorReport = { source: 'site', error, request: { path: report.path }, reported: 'browser' }
+  const site: ErrorReport = { source: 'site', error, request: { path: report.path }, reported: 'browser', release: report.release ?? null }
   const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(site, now).print))
   if (!known) {
     const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
@@ -312,6 +315,7 @@ function toGroup(row: typeof errorLog.$inferSelect, daily?: number[]): ErrorGrou
     method: row.method,
     path: row.path,
     version: row.version,
+    release: row.release,
     count: row.count,
     firstSeenAt: toIso(row.firstSeenAt),
     lastSeenAt: toIso(row.lastSeenAt),

@@ -55,7 +55,8 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, ro
     timestamp: options.now.getTime() / 1000,
     platform: 'node',
     level: 'error',
-    release: `shade@${error.version}`,
+    // A site's error carries its build's release; the rest SHADE's version.
+    release: error.release ?? `shade@${error.version}`,
     ...(options.environment ? { environment: options.environment } : {}),
     exception: { values: [{ type: error.name, value: error.message, ...(frames ? { stacktrace: { frames } } : {}) }] },
     tags: {

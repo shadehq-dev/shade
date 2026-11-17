@@ -39,6 +39,8 @@ export interface ErrorGroup {
   path: string | null
   /** SHADE's version when it last happened. */
   version: string
+  /** The site build the latest sample came from, when the site's report named one (`SiteErrorInput.release`). */
+  release: string | null
   count: number
   firstSeenAt: string
   lastSeenAt: string
@@ -67,13 +69,21 @@ export const ResolveErrorInput = z.object({
 })
 export type ResolveErrorInput = z.infer<typeof ResolveErrorInput>
 
+/** A site build's release name: what `SiteErrorInput.release` takes. */
+export const SITE_RELEASE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$/
+
 /** What a site's browser reports (`POST /api/v1/user/errors`): small, and never a body, a cookie or an address. */
 export const SiteErrorInput = z.object({
   name: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(1000),
   stack: z.string().max(8000).optional(),
   /** The page's path; its query string and hash are dropped. */
-  path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
+  path: z.string().trim().max(500).regex(/^\//, 'A path starts with /'),
+  /**
+   * The site build the page came from (`reportErrors({ release })`), so an error points at the deploy that caused it.
+   * A release name as error servers take it: letters, digits and `._@+-`, no spaces or slashes.
+   */
+  release: z.string().trim().max(100).regex(SITE_RELEASE, 'A release is letters, digits and ._@+-').optional()
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
