@@ -7,7 +7,7 @@ import { visitorValue, type Ctx, type IslandContext, type Resolver } from './res
 const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
   declaration.type === 'list'
     ? { type: 'list', items: declaration.items ?? 'text' }
-    : declaration.type === 'answer' || declaration.type === 'account' ? { type: declaration.type } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
+    : declaration.type === 'answer' || declaration.type === 'account' || declaration.type === 'socket' ? { type: declaration.type } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
 
 export function resolveIsland(r: Resolver, node: IslandNode, ctx: Ctx): TemplateNode[] {
   const { input, serverIslands, payloads, islands, report, marks, resolveValue, spendValue, resolveNodes } = r
@@ -45,7 +45,8 @@ export function resolveIsland(r: Resolver, node: IslandNode, ctx: Ctx): Template
   const state: Record<string, PlainValue> = {}
   for (const [name, declaration] of Object.entries(node.state ?? {})) {
     const type = stateTypeOf(declaration)
-    const initial = resolveValue(declaration.initial, ctx, node.id, `state.${name}`)
+    // What a socket heard starts closed, whatever the page: nothing listens until the browser runs the island.
+    const initial = declaration.type === 'socket' ? { kind: 'static' as const, value: { status: 'closed', count: 0, type: '' } } : resolveValue(declaration.initial, ctx, node.id, `state.${name}`)
     if (initial.kind !== 'static' || !fitsStateType(type, initial.value)) {
       if (initial.kind !== 'failed') report(ctx, node.id, { code: 'state', place: `state.${name}`, reason: `The first value of ${name} is not ${type.type === 'list' ? `a list of ${type.items}` : type.type === 'answer' ? 'nothing' : type.type}` })
       return []

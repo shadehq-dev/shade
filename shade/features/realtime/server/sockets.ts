@@ -3,7 +3,8 @@ import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, serviceUnavailable, validation } from '../../../kernel/errors.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { REALTIME_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
+import { installedPlugins, matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 import { abilityRef, isList, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
 import { recordError } from '../../errors/server/index.ts'
@@ -199,6 +200,16 @@ export async function sendRealtimeMessage(ctx: ServiceContext, topic: string, ty
     }
   })
   atOnce = false
+}
+
+/**
+ * A socket of an installed plugin that is on, at its declared `path` (`/rooms/:room`), with the message types a visitor
+ * may send on it: `validateTree`'s `visitorSockets`, for the website editor's `listenSocket` and `sendSocket`.
+ */
+export function findVisitorSocket(plugin: string, path: string): { messages: string[] } | undefined {
+  const installed = installedPlugins().find(candidate => candidate.name === plugin)
+  const found = installed && isPluginOn(plugin) ? socketsOf(installed).find(socket => socket.path === path) : undefined
+  return found ? { messages: Object.keys(found.messages) } : undefined
 }
 
 /** A plugin's socket for `path` (as visitors write it under the plugin's name), with its `:params`; null for none. */

@@ -162,6 +162,8 @@ export type TemplateAction
     | { action: 'copyText', text: TemplateValue, status?: string }
     /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `user` keeps who is signed in. */
     | { action: 'account', step: AccountStep, status: string, user?: string, form?: string }
+    | { action: 'listenSocket', plugin: string, path: string, socket: string, params: Record<string, TemplateValue>, then: TemplateAction[] }
+    | { action: 'sendSocket', socket: string, type: string, data: Record<string, TemplateValue> }
 
 export interface TemplateEvent {
   on: EventName
@@ -209,7 +211,7 @@ export interface RuntimeSettings {
  * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered), or who is signed in
  * (`account`: `{ name, email }`, nothing while no one is).
  */
-export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' }
+export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' } | { type: 'socket' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's

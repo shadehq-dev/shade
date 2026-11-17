@@ -20,6 +20,8 @@ import { valueOf, type Value } from './values.ts'
  * | `callRoute`       | calls a plugin's public or user route (decision 0011, `callUserRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
  * | `copyText`        | copies what an expression gives to the clipboard, how it went in state |
+ * | `listenSocket`    | opens a plugin's socket (decision 0011 point 21.6), its messages in a socket state |
+ * | `sendSocket`      | sends a message on that socket, when the plugin's socket takes its type |
  *
  * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)
  * stops the rest and is reported, never skipped silently. `validateTree` checks that events stand only inside client
@@ -50,6 +52,17 @@ import { valueOf, type Value } from './values.ts'
  * the answer changed (a route with `realtime`, decision 0010 point 24): `every` is then only the safety net, for a page
  * whose connection dropped.
  *
+ * `listenSocket` (decision 0011 point 21.6) opens a plugin's WebSocket route (`path`, its `:params` given by `params`'
+ * expressions, read when the island starts) and keeps what it hears in a `socket` state: `{ status, count, type }`, `status`
+ * being `connecting`, `open`, `closed` or `failed`, `count` the messages heard and `type` the last one's type (a plugin's
+ * outbound data has no declared type, so it is not bound: a message means "look again"). `then` runs, as on `load`, after each message (so a message can mean "read the route again"); it
+ * never opens or sends on a socket. The connection comes back on its own after it drops, waiting longer each time, and
+ * ends when the island leaves the page. A `load` action: it starts without the visitor, and sends nothing. Without
+ * JavaScript nothing listens, and the island shows what the server rendered (the state's first value). `sendSocket`
+ * sends `{ type, data }` on the connection that fills the socket state `socket`, `data` being `data`'s expressions by
+ * name; the plugin's socket takes only the types its `messages` declare (anything else closes the connection), and
+ * `validateTree` checks them when the plugin's sockets are known (`visitorSockets`).
+ *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
  * runtime `url` with `LINK_SCHEMES` before it goes anywhere).
@@ -77,7 +90,11 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  * `submitForm` or a route call that changes something (`POST`, `PUT`, `PATCH`, `DELETE`: a request made in the
  * visitor's name, with their session, that they didn't start). A route call is named with its method.
  */
-export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite', 'account session'])
+export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET', 'searchSite', 'account session', 'listenSocket'])
+
+/** What a socket state's `status` says, and the most messages it keeps. */
+export const SOCKET_STATUSES = ['connecting', 'open', 'closed', 'failed'] as const
+export type SocketStatus = typeof SOCKET_STATUSES[number]
 
 /** How long a repeating route call keeps repeating, from its first call: two minutes. */
 export const MAX_REPEAT_MS = 120_000
@@ -171,6 +188,8 @@ export type Action
     | { action: 'playInteraction', interaction: string }
     | { action: 'copyText', text: Expression, status?: Name | undefined }
     | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
+    | { action: 'listenSocket', plugin: string, path: string, socket: Name, params?: Record<Name, Expression> | undefined, then?: Action[] | undefined }
+    | { action: 'sendSocket', socket: Name, type: string, data?: Record<Name, Expression> | undefined }
 
 /** One event an element answers, and the actions it runs. `key` narrows a `keydown` to one key. */
 export interface EventHandler {
@@ -193,6 +212,17 @@ export const PluginName = z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*
  * or `..`, no query, no backslash or escape, so the call can't leave the plugin's routes.
  */
 export const RoutePath = z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+)+$|^\/$/, 'A route such as /items or /items/featured')
+
+/** A plugin socket's path, as `listenSocket` takes it: a route's, with `:params` (`/slots/live`, `/rooms/:room`). */
+export const SocketPath = z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+|\/:[A-Za-z][A-Za-z0-9]*)+$/, 'A socket path such as /live or /rooms/:room')
+
+/** A socket message's type, as the realtime feature names them (`SOCKET_TYPE`). */
+export const SocketType = z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,39}$/, 'A message type of letters, digits and _.:-')
+
+/** The `:params` of a socket path. */
+export function socketParams(path: string): string[] {
+  return [...path.matchAll(/\/:([A-Za-z][A-Za-z0-9]*)/g)].map(match => match[1]!)
+}
 
 /** An interaction's id (B5): what `playInteraction` names. */
 export const InteractionId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(id => !isObjectMember(id), 'This name is reserved')
@@ -236,7 +266,21 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
   // What `text` gives, on the visitor's clipboard: a code to share, an address. `status` (text) says `copied` or
   // `failed`. Only on a visitor's gesture: never on `load`.
   z.strictObject({ action: z.literal('copyText'), text: Expression, status: Name.optional() }),
-  z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() })
+  z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() }),
+  z.strictObject({
+    action: z.literal('listenSocket'),
+    plugin: PluginName,
+    path: SocketPath,
+    socket: Name,
+    params: z.record(Name, Expression).refine(params => Object.keys(params).length <= MAX_BODY_FIELDS, `A socket path has at most ${MAX_BODY_FIELDS} parameters`).optional(),
+    then: z.lazy(() => z.array(Action).min(1).max(4)).optional()
+  }),
+  z.strictObject({
+    action: z.literal('sendSocket'),
+    socket: Name,
+    type: SocketType,
+    data: z.record(Name, Expression).refine(data => Object.keys(data).length <= MAX_BODY_FIELDS, `A socket message sends at most ${MAX_BODY_FIELDS} fields`).optional()
+  })
 ]) as z.ZodType<Action>
 
 export const EventHandler: z.ZodType<EventHandler> = z.strictObject({

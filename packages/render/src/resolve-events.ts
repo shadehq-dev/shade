@@ -1,5 +1,5 @@
 import { isRecord, LINK_SCHEMES } from '@shadestack/expressions'
-import { ACCOUNT_STEPS, eventTagProblem, InteractionId, LOAD_ACTIONS, PluginName, RoutePath, type Action, type ElementNode, type EventHandler } from '@shadestack/tree'
+import { ACCOUNT_STEPS, eventTagProblem, InteractionId, LOAD_ACTIONS, PluginName, RoutePath, SocketPath, type Action, type ElementNode, type EventHandler } from '@shadestack/tree'
 import { addressOf } from './attributes.ts'
 import type { TemplateAction, TemplateEvent, TemplateValue } from './resolved.ts'
 import type { Ctx, IslandContext, Resolver } from './resolver.ts'
@@ -41,6 +41,7 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
         if (!Object.hasOwn(island.states, action.state)) return refuse(`There is no state ${action.state}`)
         if (island.states[action.state]!.type === 'answer') return refuse(`${action.state} keeps a route's answer`)
         if (island.states[action.state]!.type === 'account') return refuse(`${action.state} keeps who is signed in`)
+        if (island.states[action.state]!.type === 'socket') return refuse(`${action.state} keeps what a socket heard`)
         const value = templateValue(action.value, ctx, nodeId, `events.${handler.on}`)
         if (!value) return null
         out.push({ action: 'setState', state: action.state, value })
@@ -147,6 +148,34 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
           ...(action.user !== undefined ? { user: action.user } : {}),
           ...(action.form !== undefined ? { form: action.form } : {})
         })
+        break
+      }
+      case 'listenSocket': {
+        const typeOf = (state: string) => Object.hasOwn(island.states, state) ? island.states[state]!.type : undefined
+        if (!PluginName.safeParse(action.plugin).success || !SocketPath.safeParse(action.path).success) return refuse('The socket is not one a plugin gives visitors')
+        if (typeOf(action.socket) !== 'socket') return refuse(`There is no socket state ${action.socket}`)
+        const params: Record<string, TemplateValue> = {}
+        for (const [name, expression] of Object.entries(action.params ?? {})) {
+          const value = templateValue(expression, ctx, nodeId, `events.${handler.on}`)
+          if (!value) return null
+          params[name] = value
+        }
+        // What runs after a message: the same checks and resolving as on load, and never a socket again.
+        if (action.then?.some(then => then.action === 'listenSocket' || then.action === 'sendSocket')) return refuse('A socket does not open or send on a socket after a message')
+        const then = action.then ? resolveActions(r, { on: 'load', actions: action.then }, nodeId, ctx, island) : []
+        if (!then) return null
+        out.push({ action: 'listenSocket', plugin: action.plugin, path: action.path, socket: action.socket, params, then })
+        break
+      }
+      case 'sendSocket': {
+        if (!Object.hasOwn(island.states, action.socket) || island.states[action.socket]!.type !== 'socket') return refuse(`There is no socket state ${action.socket}`)
+        const data: Record<string, TemplateValue> = {}
+        for (const [name, expression] of Object.entries(action.data ?? {})) {
+          const value = templateValue(expression, ctx, nodeId, `events.${handler.on}`)
+          if (!value) return null
+          data[name] = value
+        }
+        out.push({ action: 'sendSocket', socket: action.socket, type: action.type, data })
         break
       }
       case 'playInteraction':

@@ -1,6 +1,6 @@
 import { expressionParts, isRecord } from '@shadestack/expressions'
 import type { ComponentInterface, ComponentProperty } from './components.ts'
-import { ACCOUNT_FIELDS, FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events.ts'
+import { ACCOUNT_FIELDS, FORM_EXTRA_NAMES, LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, socketParams, type Action, type EventHandler, type EventName, type FormInfo, type InteractionInfo, type RouteMethod } from './events.ts'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression.ts'
 import { attributeSpec, bindingType, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html.ts'
 import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits.ts'
@@ -72,6 +72,12 @@ export interface ValidateTreeOptions extends TreeRules {
    * `auth: 'user'` or `'public'`. Without it, every route call is refused (deny by default).
    */
   visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => VisitorRouteInfo | undefined
+  /**
+   * A plugin's socket for visitors at `path` (decision 0011 point 21), for `listenSocket` and `sendSocket`: undefined
+   * when the plugin has none, otherwise the message types the visitor may send on it. Without it, every socket action
+   * is refused (deny by default).
+   */
+  visitorSockets?: (plugin: string, path: string) => { messages: readonly string[] } | undefined
   /**
    * Whether the page has this interaction (B5), for `playInteraction`: false when it hasn't, true or how long it runs
    * (`InteractionInfo`) when it has. A `load` may play `MAX_LOAD_INTERACTION_MS` in all, and only one interaction when
@@ -271,6 +277,11 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps who is signed in; it starts as nothing`)
       return
     }
+    if (declaration.type === 'socket') {
+      // What a socket heard starts as nothing: only `listenSocket` fills it (the page shows it closed until then).
+      if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps what a socket heard; it starts as nothing`)
+      return
+    }
     if (declaration.type === 'answer') {
       // A route's answer starts as nothing: only its route call fills it.
       if (declaration.initial.kind !== 'literal' || declaration.initial.value !== null) report('state', `${path}.initial`, nodeId, `The state ${name} keeps a route's answer; it starts as nothing`)
@@ -313,6 +324,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         if (!declared) report('action', `${path}.state`, nodeId, `The island has no state ${action.state}`)
         else if (declared.type === 'answer') report('action', `${path}.state`, nodeId, `${action.state} keeps a route's answer: only calling the route changes it`)
         else if (declared.type === 'account') report('action', `${path}.state`, nodeId, `${action.state} keeps who is signed in: only the account action changes it`)
+        else if (declared.type === 'socket') report('action', `${path}.state`, nodeId, `${action.state} keeps what a socket heard: only listening to the socket changes it`)
         else checkExpression(action.value, STATE_TYPES[declared.type], scope, `${path}.value`, nodeId, { type: stateType(declared) })
         break
       }
@@ -409,6 +421,38 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           const names = controlNames(form)
           for (const field of fields) if (!names.has(field)) report('action', path, nodeId, `The account step ${action.step} needs a control named ${field} in its form`)
         }
+        break
+      }
+      case 'listenSocket': {
+        const declared = state(action.socket)
+        if (!declared) report('action', `${path}.socket`, nodeId, `The island has no state ${action.socket}`)
+        else if (declared.type !== 'socket') report('action', `${path}.socket`, nodeId, `What a socket heard goes in a socket state; ${action.socket} is a ${declared.type}`)
+        if (!options.visitorSockets) report('action', path, nodeId, 'Sockets cannot be checked: no plugin sockets were given')
+        else if (!options.visitorSockets(action.plugin, action.path)) report('action', `${path}.path`, nodeId, `The plugin ${action.plugin} has no socket for visitors at ${action.path}`)
+        const given = Object.keys(action.params ?? {})
+        for (const name of socketParams(action.path)) if (!given.includes(name)) report('action', `${path}.params`, nodeId, `The socket path needs the parameter ${name}`)
+        for (const name of given) {
+          if (!socketParams(action.path).includes(name)) report('action', `${path}.params.${name}`, nodeId, `The socket path has no parameter ${name}`)
+          else checkExpression(action.params![name]!, 'text', scope, `${path}.params.${name}`, nodeId)
+        }
+        // What runs after each message is checked as on load: it may only read or change the island.
+        for (const [index, then] of (action.then ?? []).entries()) {
+          if (then.action === 'listenSocket' || then.action === 'sendSocket') report('action', `${path}.then.${index}`, nodeId, 'A socket does not open or send on a socket after a message')
+          else checkAction(then, 'load', island, outer, `${path}.then.${index}`, nodeId)
+        }
+        break
+      }
+      case 'sendSocket': {
+        const declared = state(action.socket)
+        if (!declared) report('action', `${path}.socket`, nodeId, `The island has no state ${action.socket}`)
+        else if (declared.type !== 'socket') report('action', `${path}.socket`, nodeId, `A message goes on the socket of a socket state; ${action.socket} is a ${declared.type}`)
+        const listens = island.sockets.get(action.socket)
+        if (!listens) report('action', `${path}.socket`, nodeId, `Nothing in the island listens to a socket into ${action.socket}`)
+        else if (options.visitorSockets) {
+          const socket = options.visitorSockets(listens.plugin, listens.path)
+          if (socket && !socket.messages.includes(action.type)) report('action', `${path}.type`, nodeId, `The socket ${listens.path} of ${listens.plugin} takes no message of the type ${action.type}`)
+        }
+        for (const [name, value] of Object.entries(action.data ?? {})) checkExpression(value, 'data', scope, `${path}.data.${name}`, nodeId)
         break
       }
       case 'playInteraction':
@@ -552,7 +596,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
             ? state.map(([name, { type, items, route }]) => ({ name, type, items, route, answer: route ? options.visitorRoutes?.(route.plugin, route.method, route.route)?.answer : undefined }))
             : []
           inner = { ...scope, roots, state: declared }
-          innerIsland = node.render === 'client' ? { forms: formsIn(node), form: null } : null
+          innerIsland = node.render === 'client' ? { forms: formsIn(node), form: null, sockets: socketsIn(node) } : null
           break
         }
         case 'embed':
@@ -581,6 +625,8 @@ const MAX_ATTRIBUTES = 64
 interface IslandContext {
   forms: ReadonlyMap<string, ElementNode>
   form: ElementNode | null
+  /** The sockets its `listenSocket` actions open, by the socket state they fill. */
+  sockets: ReadonlyMap<string, { plugin: string, path: string }>
 }
 
 /** The forms in `island`'s own tree with a literal id (not inside component instances, whose trees are their own). Iterative. */
@@ -596,6 +642,22 @@ function formsIn(island: TreeNode): Map<string, ElementNode> {
     for (const [, children] of childLists(node)) stack.push(...children)
   }
   return forms
+}
+
+/** The sockets `island`'s own tree opens with `listenSocket`, by the state they fill. Iterative. */
+function socketsIn(island: TreeNode): Map<string, { plugin: string, path: string }> {
+  const sockets = new Map<string, { plugin: string, path: string }>()
+  const stack: TreeNode[] = [island]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'element') {
+      for (const handler of (node as ElementNode).events ?? []) {
+        for (const action of handler.actions) if (action.action === 'listenSocket') sockets.set(action.socket, { plugin: action.plugin, path: action.path })
+      }
+    }
+    for (const [, children] of childLists(node)) stack.push(...children)
+  }
+  return sockets
 }
 
 const CONTROL_TAGS: ReadonlySet<string> = new Set(['input', 'select', 'textarea'])
@@ -658,7 +720,7 @@ function formProblems(form: ElementNode, info: FormInfo): string[] {
   return problems
 }
 
-const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data', account: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
+const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list', answer: 'data', account: 'data', socket: 'data' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
   text: 'text',

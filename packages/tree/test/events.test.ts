@@ -378,6 +378,39 @@ describe('actions', () => {
   })
 })
 
+describe('sockets (decision 0011 point 21.6)', () => {
+  const sockets: ValidateTreeOptions = { visitorSockets: (plugin, path) => plugin === 'chat' && path === '/rooms/:room' ? { messages: ['say'] } : undefined }
+  const state = { ...STATE, live: { type: 'socket', initial: lit(null) } } as Record<string, StateDeclaration>
+  const listen: Action = { action: 'listenSocket', plugin: 'chat', path: '/rooms/:room', socket: 'live', params: { room: ex('"lobby"') } }
+  const send = (type: string): Action => ({ action: 'sendSocket', socket: 'live', type })
+
+  it('listens on load into a socket state, sends on a click, and refuses what the plugin does not give', () => {
+    expect(codes([client([button(on('load', listen), on('click', send('say')))], state)], sockets)).toEqual([])
+    expect(codes([client([button(on('click', send('shout'))), button(on('load', listen))], state)], sockets)).toEqual(['action'])
+    expect(codes([client([button(on('load', { ...listen, plugin: 'other' }))], state)], sockets)).toEqual(['action'])
+    // Not checkable without the plugins' sockets: deny by default.
+    expect(codes([client([button(on('load', listen))], state)])).toEqual(['action'])
+  })
+
+  it('needs the parameters of the path, a socket state, and something listening before it sends', () => {
+    expect(codes([client([button(on('load', { ...listen, params: {} }))], state)], sockets)).toEqual(['action'])
+    expect(codes([client([button(on('load', { ...listen, socket: 'query' }))], state)], sockets)).toEqual(['action'])
+    expect(codes([client([button(on('click', send('say')))], state)], sockets)).toEqual(['action'])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'live', value: ex('1') }))], state)], sockets)).toEqual(['action'])
+  })
+
+  it('runs what comes after a message as on load: it reads and changes the island, never leaves it or opens a socket', () => {
+    const then = (...actions: Action[]): Action => ({ ...listen, then: actions })
+    expect(codes([client([button(on('load', then({ action: 'setState', state: 'count', value: ex('state.count + 1') })))], state)], sockets)).toEqual([])
+    expect(codes([client([button(on('load', then({ action: 'navigate', to: { kind: 'literal', value: '/a' } })))], state)], sockets)).toEqual(['action'])
+    expect(codes([client([button(on('load', then(listen)))], state)], sockets)).toEqual(['action'])
+  })
+
+  it('does not listen on a click only: starts as nothing and cannot be listened without a state', () => {
+    expect(codes([client([], { live: { type: 'socket', initial: lit({ status: 'open' }) } })], sockets)).toEqual(['state'])
+  })
+})
+
 describe('island state', () => {
   it('types a list\'s items, and checks the first value against them', () => {
     expect(codes([client([], { tags: { type: 'list', items: 'number', initial: lit([1, 2]) } })])).toEqual([])
