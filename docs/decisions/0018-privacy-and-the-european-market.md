@@ -243,10 +243,17 @@ What changed against the old records:
      (`/preview`, `/account`). Only addresses the site has are counted, once it knows them.
    - Stored: views and visitors per day and path (`analytics_daily`) and referring hosts per day
      (`analytics_referrers`), in the site's time zone.
+   - **Goals** (batch AN1, 17 November 2026): the admin keeps a list of goal names (`analytics_goals`, at most 50),
+     and a site reports one reached through `POST /api/v1/user/analytics/event` (a goal and a path), under the same
+     rules and rate limit as a hit. Stored: a count per site, day, goal and page (`analytics_goals_daily`), at most
+     2,000 goal–page pairs per site and day (the rest counted on the goal's `(other)` page). A goal counts how often
+     something happened, never who: it doesn't touch the day's visitor hash. Unlike `/hit`, `/event` answers 404 for
+     a goal not on the list and 400 for a malformed body, so a site's wiring mistakes show. Removing a goal deletes
+     its counts; the retention purge and deleting a site cover them.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
-   - Its routes are on the user API (`/api/v1/user/analytics/hit`, `script.js`); the hit route answers 204
+   - Its routes are on the user API (`/api/v1/user/analytics/hit`, `event`, `script.js`); the hit route answers 204
      whatever the body, only its rate limit answers 429. Its beacon is rendered through the plugins' head part and
      hashed by the Content-Security-Policy like any inline script; `script.js` is a cross-origin public route.
    - Its tables are in its own migrations (the registered sites in `analytics_sites`); reading needs `content.read`
@@ -273,17 +280,24 @@ What changed against the old records:
    `shade-plugin-error-forwarding` (`plugins/error-forwarding`), whose servers are its settings, and core's
    error-reporting port. Both are off until set; the docs say to keep the server in the EU.
 9. **The shop's tax and shipping rules** (the commerce plugin; old 0028, old 0029, old 0030):
-   - **Prices include VAT, with a rate per product**: 21 (standard, the default), 9 (reduced) or 0; all variants share
-     it. VAT is worked out per rate from the gross amount: VAT = round(amount × rate / (100 + rate)). The cart, the
+   - **Prices include VAT, with a VAT category per product**: standard (the default), reduced or zero (batch K3,
+     17 November 2026; before, the product stored the Dutch percentage); all variants share it. The rate charged is the
+     category's in the VAT country: in the Netherlands 21, 9 or 0. A stored category the code doesn't know fails
+     loudly instead of being charged at the standard rate. VAT is worked out per rate from the gross amount: VAT = round(amount × rate / (100 + rate)). The cart, the
      customer's and the shop's emails, and the admin's order view show "including VAT N%" per rate.
    - **Shipping follows the goods**: on an order with several rates, shipping and its VAT are split over the rates in
      proportion to the goods at each rate (the Dutch tax office's rule); shipping alone counts at the standard rate.
      With OSS, shipping follows the goods at the delivery country's rates; when reverse-charged, it goes without VAT in
-     the same proportion as the goods. Shipping is the shop's one amount or, with the *Shipping per country* setting,
-     the country's own amount. Free shipping from an amount (0 means never) still wins over any weight.
+     the same proportion as the goods. The shop ships to the countries in its *Shipping countries* setting
+     (`shippingCountries`: EU countries and up to 8 export countries, each with an optional amount of its own; checkout
+     refuses any other), and shipping is that country's amount or the shop's one amount. Free shipping from an amount (0 means never) still wins over any weight.
+   - **VAT countries apart from shipping countries** (batch K3): commerce knows all 27 EU countries' rates and VAT
+     number formats, whichever countries the shop ships to. A delivery outside the EU is an **export at 0%**: the
+     customer pays the price without Dutch VAT, as with reverse charge, and the order, emails and invoice say it is an
+     export. The order's VAT country is the delivery country with One-Stop-Shop or for an export, and otherwise NL.
    - **One-Stop-Shop** is a shop setting (*Charge the customer's country VAT*), off by default: under the €10,000
      threshold a Dutch shop may keep charging Dutch VAT, and must register for OSS before switching it on. With OSS a
-     product's rate is a category (standard, the main reduced rate, zero) at the delivery country's rates; a reduced
+     product's category is charged at the delivery country's rates (standard, the main reduced rate, zero); a reduced
      category that differs per country is approximated by the main reduced rate, so a shop checks its goods with its
      bookkeeper. The rates are **defaults with a date** (`EU_VAT_RATES` and `EU_VAT_RATES_AS_OF` in
      `server/eu-vat.ts`), which a shop may override per country and kind in its *VAT rates* settings (0–30, one
@@ -435,3 +449,6 @@ What changed against the old records:
   alternative of proof on the server narrowed to proof with the visitor's address or browser.
 - 16 November 2026: One-Stop-Shop's rates are dated defaults a shop may override per country and kind, now or from a
   start date, with a rate check in commerce's release step (point 9; commerce plan V1).
+- 17 November 2026: products store a VAT category instead of the Dutch rate; VAT countries (all 27) apart from the
+  *Shipping countries* setting; exports outside the EU at 0% (point 9; batch K3). Analytics goals: the goal list, the
+  event route and the counts per day, goal and page (point 7; batch AN1).
