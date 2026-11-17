@@ -9,7 +9,7 @@ import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiToken
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
@@ -17,11 +17,13 @@ import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTok
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
+import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { forgetPasswordLinks, sendInvitation } from './password-links.ts'
 import { countPasswordCheck, credential, passwordCheckFailed, setPasswordOf } from './passwords.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
+import './events.ts'
 import { apiTokens, authAccounts, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
 import { currentSessionId } from './confirm-identity.ts'
 import { endPasskeyAddition, PASSKEY_ADDITION_MS, passkeyAdditionOf } from './passkey-addition.ts'
@@ -586,7 +588,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
   }
 
   try {
-    return await ctx.db.transaction(async (tx) => {
+    return await inTransaction(ctx, async ({ db: tx }) => {
       // Lock the active admins first (stable order), then the target: concurrent demotions serialise.
       const activeAdmins = changes.role !== undefined || changes.active !== undefined
         ? await tx.select({ id: teamMembers.id }).from(teamMembers)
@@ -660,6 +662,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         summary: `Updated user ${updated!.email}`,
         meta: { changes: diff, ...scopeMeta(scope) }
       })
+      // A plugin's own records follow the address (decision 0010 point 32).
+      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: userId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
       return toTeamMember(updated!)
     })
   } catch (error) {

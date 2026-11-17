@@ -107,6 +107,27 @@ describe('password links', () => {
     await refused(before)
   })
 
+  it('announces a changed address as an event, for the plugins whose records follow it (decision 0010 point 32)', async () => {
+    await emailOn()
+    const admin = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
+    const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
+    const cas = await createTeamMember(asAnn, { email: 'cas@example.org', name: 'Cas', role: 'editor', password: 'een-lang-wachtwoord' })
+    await updateTeamMember(asAnn, cas.id, { name: 'Cas de Vries' })
+    const eventsOf = (id: string) => test.db.select().from(tables.events).where(and(eq(tables.events.name, 'team.member.email-changed'), eq(tables.events.subjectId, id))).orderBy(tables.events.at)
+    expect(await eventsOf(cas.id)).toEqual([])
+
+    // An admin's edit, and the member's own change once the new address confirmed it.
+    await updateTeamMember(asAnn, cas.id, { email: 'cas.new@example.org' })
+    await requestEmailChange(ctx({ id: cas.id, role: 'editor', name: 'Cas' }), { email: 'cas.own@example.org', currentPassword: 'een-lang-wachtwoord' })
+    const link = /\/confirm-email\?token=([\w-]+)/.exec(sent.find(message => message.to[0] === 'cas.own@example.org')!.text)?.[1] ?? ''
+    await confirmEmailChange(ctx(), { token: link })
+
+    expect((await eventsOf(cas.id)).map(event => [event.subjectType, event.subjectId, event.data])).toEqual([
+      ['team-member', cas.id, { from: 'cas@example.org', to: 'cas.new@example.org' }],
+      ['team-member', cas.id, { from: 'cas.new@example.org', to: 'cas.own@example.org' }]
+    ])
+  })
+
   /** The password links stored for a member. */
   const linksOf = (userId: string) => test.db.select().from(tables.authVerifications)
     .where(and(like(tables.authVerifications.identifier, 'shade-password:%'), eq(tables.authVerifications.value, userId)))

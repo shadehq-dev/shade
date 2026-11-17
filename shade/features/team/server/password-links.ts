@@ -1,16 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like, ne } from 'drizzle-orm'
-import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
+import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from './crypto.ts'
 import { countPasswordCheck, passwordCheckFailed, setPasswordOf } from './passwords.ts'
+import './events.ts'
 import { authAccounts, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertManages, scopeMeta, teamScopeOf } from './scope.ts'
@@ -199,7 +201,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
   const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   try {
-    await ctx.db.transaction(async (tx) => {
+    await inTransaction(ctx, async ({ db: tx }) => {
       // Their row first: a password link being issued to the old address is waited for, and then forgotten below (CP1).
       await tx.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.id, user.id)).for('update')
       const removed = await tx.delete(authVerifications)
@@ -208,6 +210,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
       if (!removed.some(row => row.id === link.id)) throw invalid()
       await forgetPasswordLinks(tx, user.id)
       await tx.update(teamMembers).set({ email, emailVerified: true }).where(eq(teamMembers.id, user.id))
+      await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: user.id }, { from: user.email.toLowerCase(), to: email.toLowerCase() })
       await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: user.id, summary: `Changed their email from ${user.email} to ${email}`, meta: { from: user.email, to: email } })
     })
   } catch (error) {
