@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -6,10 +6,12 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { probeAddresses } from '../../../testing/fixtures/plugins/entry-probe/server/addresses.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
+import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
@@ -179,6 +181,99 @@ describe('moved addresses', () => {
     await publishEntry(admin(), PAGES, first.id, {})
     await deliver()
     expect((await rowVersions()).get('/twee')).toBe(twee)
+  })
+
+  // Read and publish speed RP3: after an item's publish only that item's addresses are read, when its source can say so.
+  describe('following only what a publish moved', () => {
+    const posts = probeAddresses[1]!
+    const post = async (title: string, slug: string) => {
+      const created = await createEntry(admin(), POSTS, { data: { title, slug } })
+      await publishEntry(admin(), POSTS, created.id, {})
+      await deliver()
+      return created
+    }
+    /** Saves and publishes a post under `slug`, without following yet. */
+    const republish = async (id: string, slug: string) => {
+      const current = await getEntry(admin(), POSTS, id)
+      await saveEntry(admin(), POSTS, id, { data: { ...current.data, slug }, baseVersionId: current.meta.latestVersionId })
+      await publishEntry(admin(), POSTS, id, {})
+    }
+    /** Follows `id`'s publish as the subscriber does, counting the full reads of the posts' source. */
+    const follow = async (id: string) => {
+      const list = vi.spyOn(posts, 'list')
+      try {
+        const moves = await followPublicPaths(admin(), { collection: POSTS, id })
+        return { moves, fullReads: list.mock.calls.length }
+      } finally {
+        list.mockRestore()
+      }
+    }
+    /** A full read finds nothing more to move: the partial follow left `public_paths` as the full one would. */
+    const settled = async () => expect(await followPublicPaths(admin())).toEqual([])
+
+    it('reads only the published item when its source says what moved, and stores what a full read would', async () => {
+      const one = await post('Een', 'een')
+      const two = await post('Twee', 'twee')
+      await republish(one.id, 'eerste')
+      const { moves, fullReads } = await follow(one.id)
+      expect(fullReads).toBe(0)
+      expect(moves).toEqual([{ collection: POSTS, id: one.id, locale: 'nl', title: 'Een', from: '/posts/een', to: '/posts/eerste' }])
+      expect(await isSitePath(test.db, '/posts/eerste')).toBe(true)
+      expect(await isSitePath(test.db, '/posts/twee')).toBe(true)
+      await settled()
+      expect(two.id).toBeTruthy()
+    })
+
+    it('keeps an unpublished item\'s last path, so its republish under another slug is a move', async () => {
+      const one = await post('Een', 'een')
+      await unpublishEntry(admin(), POSTS, one.id)
+      expect((await follow(one.id)).moves).toEqual([])
+      expect(await isSitePath(test.db, '/posts/een')).toBe(true)
+      await republish(one.id, 'later')
+      expect((await follow(one.id)).moves).toMatchObject([{ id: one.id, from: '/posts/een', to: '/posts/later' }])
+      await settled()
+    })
+
+    it('gives a deleted item\'s path to the next item without a full read', async () => {
+      const one = await post('Een', 'een')
+      await unpublishEntry(admin(), POSTS, one.id)
+      await deleteEntry(admin(), POSTS, one.id)
+      await purgeEntry(admin(), POSTS, one.id)
+      await deliver()
+      const two = await createEntry(admin(), POSTS, { data: { title: 'Twee', slug: 'een' } })
+      await publishEntry(admin(), POSTS, two.id, {})
+      const { moves, fullReads } = await follow(two.id)
+      expect(fullReads).toBe(0)
+      expect(moves).toMatchObject([{ id: two.id, from: null, to: '/posts/een' }])
+      await settled()
+    })
+
+    it('reads everything when another entry holds a path the published item claims, and decides as a full read', async () => {
+      // An offline post keeps /posts/een in public_paths; another post published there claims the same path.
+      const one = await post('Een', 'een')
+      await unpublishEntry(admin(), POSTS, one.id)
+      const current = await getEntry(admin(), POSTS, one.id)
+      await saveEntry(admin(), POSTS, one.id, { data: { ...current.data, slug: 'ander' }, baseVersionId: current.meta.latestVersionId })
+      const two = await createEntry(admin(), POSTS, { data: { title: 'Twee', slug: 'een' } })
+      await publishEntry(admin(), POSTS, two.id, {})
+      const { moves, fullReads } = await follow(two.id)
+      expect(fullReads).toBe(1)
+      expect(moves).toMatchObject([{ id: two.id, from: null, to: '/posts/een' }])
+      await settled()
+    })
+
+    it('reads a source whole when it has no partial read (the pages), and not the others for a page\'s publish', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      const list = vi.spyOn(posts, 'list')
+      try {
+        expect(await followPublicPaths(admin(), { collection: PAGES, id: page.id })).toMatchObject([{ id: page.id, to: '/over-ons' }])
+        expect(list).not.toHaveBeenCalled()
+      } finally {
+        list.mockRestore()
+      }
+      await settled()
+    })
   })
 
   it('says an entry has no public address for anything that is not an id, wildcards included', async () => {

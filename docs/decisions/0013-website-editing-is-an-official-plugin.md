@@ -287,7 +287,10 @@ What changed from the old records:
         (`shade.content.read('/website/pages')`).
     - **the `paths` manifest part**: a plugin's address sources and item paths, counted while it is on. After a publish
       core compares where entries with an address are with where they were (`public_paths`), remembers it and writes
-      **`paths.addresses.moved`**, which a plugin hears in `on`.
+      **`paths.addresses.moved`**, which a plugin hears in `on`. It reads only what the publish may have moved where
+      the sources can say (`AddressSource.moved`: an item's own addresses, in every language); pages stay a full read
+      (cheap, and one page's slug can change which page holds a fallback slug), a live template's publish reads every
+      item, and a path another entry's row holds sends it to a full read, which decides who keeps it.
     - **preview tokens per plugin** (`createPreviewToken`, `readPreviewToken`): signed with the API's secret, naming the
       plugin that made them. A token is read back only by that plugin, in code SHADE called as it.
     - **core's own previews of collection entries and releases** (C14, built in T1, 16 November 2026): a team member
@@ -508,3 +511,5 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 - 17 November 2026: the hooks `onPluginSwitch` and the entry hooks, aliases of their events until 0.1.0, removed: the
   website plugin hears `paths.addresses.moved` and `plugins.plugin.switched` in `on` (points 15 and 17), batch K2 (mess review
   rank 2).
+- 17 November 2026: after a publish core follows only the addresses it may have moved (`AddressSource.moved`; point 15;
+  read and publish speed RP3).

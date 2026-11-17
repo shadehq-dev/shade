@@ -44,6 +44,12 @@ export interface AddressSource {
    * fields); those without an address there are left out. Optional: without it `list` is read.
    */
   paths?: (ctx: ServiceContext, languages: PublishedLanguages, entries: readonly { collection: string, id: string }[], locale: string) => Promise<Map<string, string>>
+  /**
+   * The addresses a publish of `entry` may have moved, in every public language: after an item's publish, that item's
+   * own (none for another collection's publish that moves none of its entries). `null` when only reading every address
+   * can say (a template page's publish moves every item). Optional: without it `list` is read. Reads as the caller.
+   */
+  moved?: (ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }) => Promise<PublishedAddress[] | null>
 }
 
 /**
@@ -85,18 +91,35 @@ export function hasAddresses(collection: string): boolean {
 
 /** Every public address of every source, in every public language, sorted by path. */
 export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
+  const out = await claimed(ctx, languages, source => source.list(ctx, languages))
+  return out!.sort((a, b) => a.path.localeCompare(b.path) || a.locale.localeCompare(b.locale))
+}
+
+/**
+ * The addresses a publish of `entry` may have moved (read and publish speed RP3): each source's `moved` where it has
+ * one, else its whole `list`, a path two sources claim going to the earlier one as in `publicAddresses`. Null when a
+ * source can only say by reading every address. Unsorted.
+ */
+export function movedAddresses(ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }): Promise<PublishedAddress[] | null> {
+  return claimed(ctx, languages, source => source.moved ? source.moved(ctx, languages, entry) : source.list(ctx, languages))
+}
+
+/** What `read` gives of each source that counts, in order: a path in a language goes to the first source that claims it. */
+async function claimed(ctx: ServiceContext, languages: PublishedLanguages, read: (source: AddressSource) => Promise<PublishedAddress[] | null>): Promise<PublishedAddress[] | null> {
   const taken = new Set<string>()
   const out: PublishedAddress[] = []
   for (const entry of sources.values()) {
     if (!live(entry)) continue
-    for (const address of await entry.source.list(ctx, languages)) {
+    const found = await read(entry.source)
+    if (!found) return null
+    for (const address of found) {
       const key = `${address.locale} ${address.path}`
       if (taken.has(key)) continue
       taken.add(key)
       out.push(address)
     }
   }
-  return out.sort((a, b) => a.path.localeCompare(b.path) || a.locale.localeCompare(b.locale))
+  return out
 }
 
 /**
