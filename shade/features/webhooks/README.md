@@ -20,7 +20,8 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     event no plugin that is on declares is VALIDATION.
   - The adapter (decision 0051): `subscribeAll('webhooks.send', …)` hears every catalog event with an external view,
     on the worker, in that view. Per event: a plugin's only while it declares the `webhooks` capability (skipped
-    optional: none); `entries.entry.saved` (`externalOptIn`) only for addresses with `sendDrafts`. One `queued` row
+    optional: none; a check that fails for any other reason is thrown, so the event is tried again, never dropped);
+    `entries.entry.saved` (`externalOptIn`) only for addresses with `sendDrafts`. One `queued` row
     per enabled address that takes the event (`event_id`, unique per address: a delivery run twice writes nothing
     new), and a job of `webhooks.deliver` for each. No delivery is written for an event no enabled address takes
     (`wants`). `listWebhookEvents` offers the catalog's: core's, and the plugins' that are on, with `drafts` and
@@ -76,7 +77,8 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   32 random bytes; each try's id, timestamp and signature.
 - `shade/test/features/webhooks/server/webhooks.test.ts` (Postgres): the events of the plugins that are on, addresses only
   for admins, https and known events only; a secret shown once and sealed, changes audited; an event sent with its
-  change (none when it rolls back), only from a plugin's own context with the capability, signed so the receiver's
+  change (none when it rolls back), only from a plugin's own context with the capability (a failing check tried
+  again), signed so the receiver's
   check passes, logged as delivered; six tries, failed after the last, counted for the plugin's health, sent again;
   never into the server's own network; deliveries that name a person found and erased, and gone with their address.
 - `shade/test/features/plugin-manager/server/health.test.ts`, `shade/test/kernel/plugins/capabilities.test.ts`: the health
