@@ -20,6 +20,8 @@ import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
+import * as outboundCalls from '../http/controllers/outbound-calls.ts'
+import * as pluginOAuth from '../http/controllers/plugin-oauth.ts'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
@@ -289,6 +291,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData))
 
+  // Plugins' OAuth2 connections (decision 0049 point 9.9, batch C2): session only, never a token, since a connection
+  // is bound to the session that started it. The callback is the instance's one redirect address.
+  personal.group({ prefix: '/plugins/oauth' }, group => group
+    .get('/callback', pluginOAuth.callback)
+    .get('/:plugin', pluginOAuth.index)
+    .post('/:plugin/:provider/start', pluginOAuth.start)
+    .delete('/:plugin/:provider/:account', pluginOAuth.disconnect))
+
   // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/plugins/packages' }, group => group
     .get('', pluginPackages.index)
@@ -325,6 +335,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
+
+  // Plugins' calls out and the limits on them (decision 0008 point 3): the use beside the breakers, and an admin's tighter limit.
+  api.group({ prefix: '/plugins/outbound' }, group => group
+    .get('', outboundCalls.index)
+    .put('', outboundCalls.update))
 
   // The core features' health and pausing (decision 0004 point 20.6).
   api.get('/features/health', featureHealth.index)

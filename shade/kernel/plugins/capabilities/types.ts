@@ -76,7 +76,7 @@ export interface PluginCapabilities {
   // The capabilities settled on 21 October 2026 (decision 0008 point 1).
   /** Lines from `server.routes`: METHOD path, auth, rate limit, cache. */
   http?: CapabilityEntry
-  /** Lines from `schedules`: name, interval or cron with time zone. Trusted plugins only. */
+  /** Lines from `schedules`: name, interval or cron with time zone. Untrusted plugins: at most 5, in the sandbox (decision 0008 point 11). */
   schedule?: CapabilityEntry
   /** The plugin's own key-value storage with atomic counters, in Postgres (decision 0003 point 4). */
   kv?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number, data: CapabilityData }
@@ -87,9 +87,10 @@ export interface PluginCapabilities {
   /**
    * `hosts`: public names it calls over https (`*.example.com` for trusted plugins only); `fromSettings`: trusted
    * plugins only; `streams`: long-lived connections out of a process (decision 0010 point 28), `wss://host` WebSockets
-   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5).
+   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5). `callsPerMinute`: a lower limit than
+   * the default for its calls to each host (`OUTBOUND_LIMIT_DEFAULT`, decision 0008 point 3); never a higher one.
    */
-  network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[] }
+  network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[], callsPerMinute?: number }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
    * Outgoing webhooks only, no parameters: the events it `emits` with an external view (decision 0051) are sent as

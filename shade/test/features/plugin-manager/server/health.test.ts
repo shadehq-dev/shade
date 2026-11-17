@@ -47,7 +47,7 @@ describe('plugin health (decision 0010)', () => {
     version: '1.0.0',
     createdAt: new Date(),
     manifest: SandboxPackageFile.parse({ format: 1, formatVersion: 2, name: 'weather', version: '1.0.0', description: 'The forecast.', capabilities: {}, health: true, code: 'export default {}' })
-  }, { route: async () => new Response('{}'), event: async () => {}, health: async () => sandboxAnswer() })
+  }, { route: async () => new Response('{}'), event: async () => {}, health: async () => sandboxAnswer(), schedule: async () => {} })
 
   beforeEach(async () => {
     coordination = memoryCoordination()
@@ -111,9 +111,12 @@ describe('plugin health (decision 0010)', () => {
     await recordScheduleRun(coordination.cache, 'shop.tidy', { ok: false, at: now.getTime() })
     for (let i = 1; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     // What a browser sent is anyone's text: not counted.
+    // Warnings are counted apart and never a problem, however many (decision 0019 point 2).
+    for (let i = 0; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', level: 'warning', error: new Error('Live updates could not go out') }, now)
     await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', reported: 'browser', error: new Error('Made up') }, now)
     const sick = await pluginHealth(context(), 'shop', now)
     expect(sick.healthy).toBe(false)
+    expect(sick.measured).toMatchObject({ errors: PLUGIN_ERRORS_UNHEALTHY, warnings: PLUGIN_ERRORS_UNHEALTHY })
     expect(sick.problems).toEqual([
       { kind: 'process', process: 'presence', status: 'failed' },
       { kind: 'schedule', schedule: 'tidy' },

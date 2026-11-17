@@ -78,8 +78,8 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built, except schedules for untrusted plugins |
-| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except untrusted plugins' schedules |
+| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
+| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 | [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); built (P2b, 16 November 2026); forms and payments adapters with their plugins |
@@ -111,7 +111,7 @@ Decided, and waiting for what each names:
 - **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
   its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),
   and build the primitives before the release (point 2), among them schedules for untrusted plugins
-  ([0008](0008-one-capabilities-declaration.md) point 11), a plugin's user profile table and default roles
+  ([0008](0008-one-capabilities-declaration.md) point 11, built 17 November 2026), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11) and the islands' sockets
   ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).

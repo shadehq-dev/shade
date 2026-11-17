@@ -11,6 +11,7 @@ import { countOldProviderSecrets, readCoreSettings, resealProviderSecrets, write
 import { countOldTwoFactorSecrets, resealTwoFactorSecrets, type TeamAuthKeys } from '../../team/server/index.ts'
 import { countOldWebhookSecrets, resealWebhookSecrets } from '../../webhooks/server/index.ts'
 import type { SecretsRotationStatus } from '../shared/secrets-rotation.ts'
+import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 
 /*
@@ -22,7 +23,8 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
  *
  * Core's sealed values: plugins' secret settings (`plugins.secrets`, untrusted plugins' too), providers' secrets
  * (`provider_settings.secrets`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
- * secrets and backup codes (`auth_two_factors`, Better Auth's encryption).
+ * secrets and backup codes (`auth_two_factors`, Better Auth's encryption), and the tokens of trusted plugins' connected
+ * OAuth2 accounts (`plugin_oauth_grants`, decision 0049 point 9.9).
  */
 
 /**
@@ -57,7 +59,7 @@ export interface RotateSecretsResult {
   /** The current key's id (`secretKeyId`), as the values now carry it. */
   keyId: string
   /** Per store of core's: sealed again, left unreadable, left because it changed meanwhile. */
-  stores: { pluginSettings: SealedCount, providers: SealedCount, webhooks: SealedCount, twoFactor: SealedCount }
+  stores: { pluginSettings: SealedCount, providers: SealedCount, webhooks: SealedCount, twoFactor: SealedCount, oauthTokens: SealedCount }
   /** Each trusted plugin with `onSecretsRotated`: how many values it sealed again, or why it failed. */
   plugins: { plugin: string, resealed: number | null, error: string | null }[]
   /** Nothing is left: no value no key opens, none changed meanwhile, no plugin that failed. Recorded as finished. */
@@ -86,7 +88,8 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
     pluginSettings: await resealPluginSecrets(ctx.db, vault, batch),
     providers: await resealProviderSecrets(ctx.db, vault, batch),
     webhooks: await resealWebhookSecrets(ctx.db, vault, batch),
-    twoFactor: await resealTwoFactorSecrets(ctx.db, options.keys, batch)
+    twoFactor: await resealTwoFactorSecrets(ctx.db, options.keys, batch),
+    oauthTokens: await resealOAuthTokens(ctx.db, vault, batch)
   }
   const plugins: RotateSecretsResult['plugins'] = []
   for (const plugin of options.plugins as readonly ShadePlugin[]) {
@@ -125,7 +128,8 @@ export async function secretsRotationStatus(ctx: ServiceContext, keys: TeamAuthK
     countOldPluginSecrets(ctx.db, vault),
     countOldProviderSecrets(ctx.db, vault),
     countOldWebhookSecrets(ctx.db, vault),
-    countOldTwoFactorSecrets(ctx.db, keys)
+    countOldTwoFactorSecrets(ctx.db, keys),
+    countOldOAuthTokens(ctx.db, vault)
   ])
   const finished = await readCoreSettings(ctx.db, FINISHED_ROW, Finished, NOT_FINISHED)
   return { previousKeys: keys.previous.length, oldValues: counts.reduce((sum, count) => sum + count, 0), finished: finished.keyId === vault.keyId }

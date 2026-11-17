@@ -22,7 +22,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   `retry: 5000`, then `changed` events). `apps/api/src/http/controllers/plugins.ts` streams instead of answering when a
   realtime route is asked for `text/event-stream` and its plugin's optional `realtime` capability is not skipped.
 - On the website plugin's pages (the website editor's packages, which core doesn't use): `@shadestack/tree`
-  (`events.ts`): `repeat.realtime` on a `callRoute` action. `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
+  (`events.ts`): `repeat.realtime` on a `callRoute` action, and the `socket` state with the actions `listenSocket` and `sendSocket` (decision 0011 point 21.6, `render/src/socket.ts` the reconnecting client, loaded as a chunk of its own; `findVisitorSocket` in `sockets.ts` is what `validateTree`'s `visitorSockets` takes; tests `packages/render/test/socket.test.ts`, `packages/tree/test/events.test.ts`). `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
   default `listenForChanges` (also in `@shadestack/render/island`). A frontend of its own listens with
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendRealtimeUpdate`.

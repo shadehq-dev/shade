@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FeatureHealth, OutsideService } from '../../../health/shared'
 import type { PluginHealth } from '../../shared/health'
+import type { OutboundCalls } from '../../shared/outbound'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
@@ -40,9 +41,11 @@ const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin ===
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10): on top, and a plugin's on its card.
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
 const outsideOf = (plugin: PluginInfo) => outsideServices.value.filter(service => service.owner === `plugin:${plugin.name}`)
+// The plugins' calls out and the limits on them (decision 0008 point 3), beside the breakers.
+const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/plugins/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth(), refreshOutsideServices()]), 10_000)
+  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth(), refreshOutsideServices(), refreshOutbound()]), 10_000)
 })
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins, the counts and switch of the trust card, and the health of the plugins that are on change together. */
@@ -150,6 +153,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
       <AdminPage :intro="t('pluginManager.intro')">
         <FeatureHealthCard :features="featureHealth" />
         <OutsideServicesCard :services="outsideServices" @changed="services => (outsideServices = services)" />
+        <OutboundCallsCard :outbound="outbound" @changed="value => (outbound = value)" />
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->

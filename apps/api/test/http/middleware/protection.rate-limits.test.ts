@@ -207,7 +207,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
         adminPages: [],
         code: 'export default {}'
       } as never
-    }, { route: async () => Response.json({ count: 1 }), event: async () => {}, health: async () => ({ ok: true }) })
+    }, { route: async () => Response.json({ count: 1 }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} })
     const routes = new Map<string, { plugin: string, route: PluginRoute }>([
       ...Object.entries(trusted).map(([key, route]) => [key, { plugin: 'probe', route }] as const),
       ...sandboxed.server!.routes.map(route => [`${route.method} /sandboxed${route.path}`, { plugin: 'sandboxed', route }] as const)

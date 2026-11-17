@@ -92,7 +92,7 @@ export interface ScopeItem {
  */
 export interface ScopeState {
   name: string
-  type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account'
+  type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account' | 'socket'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
   /** For a route's answer: its route, and what it declares it answers. */
   route?: { plugin: string, method: string, route: string } | undefined
@@ -206,12 +206,16 @@ export const PAGE_TYPE: ObjectType = t.object({ language: t.text, languages: t.l
 /** Who is signed in, as an `account` state holds it (the account action's `user`). */
 export const ACCOUNT_USER_TYPE: ObjectType = t.object({ name: t.text, email: t.text })
 
+/** What a socket state holds: how the connection is, how many messages came and the last one's type. */
+export const SOCKET_TYPE_VALUE: ObjectType = t.object({ status: t.text, count: t.number, type: t.text })
+
 const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean, searchResult: SEARCH_RESULT_TYPE } as const
 
 /** A state's type for the checker: a route's answer may be nothing (before it answers, or when its route is unknown). */
 export function stateType(state: Pick<ScopeState, 'type' | 'items' | 'answer'>): ExpressionType {
   if (state.type === 'answer') return state.answer ? t.optional(state.answer) : t.null
   if (state.type === 'account') return t.optional(ACCOUNT_USER_TYPE)
+  if (state.type === 'socket') return SOCKET_TYPE_VALUE
   return state.type === 'list' ? t.list(STATE_TYPES[state.items ?? 'text']) : STATE_TYPES[state.type]
 }
 

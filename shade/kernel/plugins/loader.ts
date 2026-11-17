@@ -219,6 +219,15 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
   for (const follow of untrustedFollowers) follow(plugins)
 }
 
+/**
+ * The untrusted plugins' schedules (decision 0008 point 11), named as the trusted plugins' (`<plugin>.<name>`): the
+ * worker's scheduler runs them beside the schedules loaded at start, kept in line at each reload of the untrusted
+ * plugins. Each run is a call into the plugin's sandbox.
+ */
+export function untrustedSchedules(): BackgroundSchedule[] {
+  return untrusted.flatMap(plugin => (plugin.schedules ?? []).map(schedule => ({ ...schedule, name: pluginKey(plugin.name, schedule.name), plugin: plugin.name })))
+}
+
 export interface LoadPluginsOptions {
   db: Database
   /** Apply each plugin's migrations (production start; dev uses `pnpm db:migrate`). */
@@ -269,8 +278,9 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin', 'dashboard',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
-  // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007).
-  'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health',
+  // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
+  // connections (decision 0049 point 9.9).
+  'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'entry', 'error', 'events', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'media',

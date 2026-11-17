@@ -13,7 +13,7 @@ import { recordError } from '../../../../features/errors/server/errors.ts'
 import type { ErrorGroup } from '../../../../features/errors/shared/errors.ts'
 
 const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
-  id: 'g1', source: 'api', plugin: null, scope: null, reported: 'server', name: 'TypeError', message: 'boom', stack: null,
+  id: 'g1', source: 'api', level: 'error', plugin: null, scope: null, reported: 'server', name: 'TypeError', message: 'boom', stack: null,
   requestId: 'req-1', method: null, path: null, version: '0.1.0', release: null, count: 1,
   firstSeenAt: '2026-11-11T10:00:00.000Z', lastSeenAt: '2026-11-11T10:00:00.000Z', resolvedAt: null, reopenedAt: null, daily: [],
   ...over
@@ -74,7 +74,7 @@ describe('sending a stored error out (decision 0019 point 11.5)', () => {
     reportOutside(context(port), group({ stack: 'TypeError: boom\n    at f (/app/x.js:1:2)', plugin: 'notes', source: 'plugin:notes', count: 9 }), 'repeat')
     await settle()
     expect(sent).toEqual([{
-      groupId: 'g1', source: 'plugin:notes', plugin: 'notes', name: 'TypeError', message: 'boom',
+      groupId: 'g1', source: 'plugin:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'boom',
       stack: 'TypeError: boom\n    at f (/app/x.js:1:2)', requestId: 'req-1', version: '0.1.0', release: null, reported: 'server', occurrence: 'repeat'
     }])
   })

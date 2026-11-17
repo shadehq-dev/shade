@@ -5,6 +5,7 @@ import { guardedFetch, hostOf, OutboundRefusal, type OutboundSeams, type Outboun
 import { countPluginRefusal } from '../../errors/server/index.ts'
 import { span } from '../../../kernel/trace.ts'
 import { activeCapabilityParams } from './capabilities.ts'
+import { outboundLimitOf } from './outbound-limits.ts'
 import { readPluginSettings } from './plugins.ts'
 
 /*
@@ -17,10 +18,12 @@ import { readPluginSettings } from './plugins.ts'
  * - every hop of a redirect is checked the same way (at most five), and every address a host resolves to must be
  *   public; the connection goes to the address that was checked (`kernel/outbound.ts`, shared with the sandbox's
  *   `/egress`);
- * - 10 seconds for the whole call, at most 5 MB of answer.
+ * - 10 seconds for the whole call, at most 5 MB of answer;
+ * - at most the plugin's limit of calls a minute to each host (120 unless it declares or an admin sets fewer, decision 0008
+ *   point 3): over it, the call is not sent and throws an `OutboundFailure` with reason `throttled` and `retryAt`.
  * A refusal is FORBIDDEN in the capability refusal's words and counted for the plugin (`plugin_refusals`), here,
- * whether the plugin catches it or not. A timeout, an answer over the cap or a host that is not found is an
- * `OutboundFailure`, counted nowhere: nothing was refused.
+ * whether the plugin catches it or not. A timeout, an answer over the cap, a host that is not found or a call over the
+ * plugin's limit is an `OutboundFailure`, counted nowhere in `plugin_refusals`: nothing was refused by the capability.
  *
  * One exception, for the site runner (the website plugin's build hook): with `allowInternal: 'rebuild'`, an
  * address from a `fromSettings` setting whose path is exactly `/rebuild` (the site runner, on the instance's own
@@ -114,9 +117,10 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   }
   const { allowInternal, redirect, ...request } = init
   const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), allowInternal }
+  const callsPerMinute = await outboundLimitOf(ctx.db, plugin)
   try {
     // A span of the plugin's call (decision 0019 point 11.3); the outbound call inside it is a span of its own, host only.
-    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, redirect: redirect ?? 'follow' }))
+    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
     await countPluginRefusal(ctx.db, plugin, 'capability.network')

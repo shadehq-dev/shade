@@ -30,6 +30,8 @@ export interface PluginHealth {
     schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
     /** Errors SHADE recorded for it in this hour and the hour before (its routes, hooks, schedules, processes, sandbox). */
     errors: number
+    /** Warnings SHADE recorded for it in the same two hours: shown apart, never a problem (decision 0019 point 2). */
+    warnings: number
     /** Form submissions it was not given after all their tries, waiting for Send again. */
     failedDeliveries: number
     /** Its webhook events that did not get through after all their tries, waiting for Send again. */

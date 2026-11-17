@@ -534,6 +534,11 @@ redirects checked, 10 seconds, 5 MB).
          key until `rotate-secrets` seals them again. Webhook receivers notice nothing: the signing secret is the same.
        - **Trusted plugins' own sealed values** (`ctx.vault.seal` in their tables): the same, sealed again by their
          `onSecretsRotated` (point 12.3).
+       - **Plugins' OAuth2 tokens** (`plugin_oauth_grants`, [0049](0049-what-belongs-in-core.md) point 9.9): core's
+         store, not the plugin's, so `rotate-secrets` seals them again itself (`oauthTokens` in its counts) and the
+         plugin needs no `onSecretsRotated` for them. A connection started and not yet finished
+         (`plugin_oauth_states`) keeps its sealed verifier for ten minutes at most, opened with the previous key
+         meanwhile, and is not sealed again.
        - **The team's two-factor secrets and backup codes** (`auth_two_factors`, Better Auth's encryption): the team's
          Better Auth gets versioned secrets (`secrets`, each secret's version its key id as a number, current first;
          `teamAuthSecrets`), so a value names the secret that encrypted it and codes keep working during the rotation.
@@ -828,3 +833,4 @@ redirects checked, 10 seconds, 5 MB).
 - 16 November 2026: the host of the client's programs is `shade-programs` (was `shade-services`; [0002](0002-an-instance-anywhere-docker-runs.md)
   point 14).
 - 16 November 2026: core clears an entry's cache tags as an immediate subscriber of its events (point 3; [0051](0051-one-event-bus.md), P2b part 2).
+- 17 November 2026: plugins' OAuth2 tokens are a store of core's that `rotate-secrets` seals again (point 12.2; [0049](0049-what-belongs-in-core.md) point 9.9, batch C2).

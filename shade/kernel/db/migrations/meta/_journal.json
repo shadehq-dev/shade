@@ -29,6 +29,27 @@
       "when": 1794942998869,
       "tag": "0003_publishing_purge_targets_cdn_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794948839080,
+      "tag": "0004_plugin_manager_outbound_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794952092954,
+      "tag": "0005_plugin_manager_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794955017603,
+      "tag": "0006_errors_level",
+      "breakpoints": true
     }
   ]
 }

@@ -335,6 +335,16 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
 }
 
 /**
+ * The id of the team member's session the cookie in `headers` names, or null: what a flow that leaves the admin and
+ * comes back (an OAuth2 connection, decision 0049 point 9.9) binds itself to, so it finishes only in the session that
+ * started it. Never extends the session; no audit entry.
+ */
+export async function teamSessionId(auth: TeamAuth, headers: Headers): Promise<string | null> {
+  const result = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  return result?.session.id ?? null
+}
+
+/**
  * The actor of the session cookie in `headers`, or `null` (never throws for a bad cookie): no or unknown session,
  * expired, or the user is inactive or an ai user. Better Auth extends a used session at most once a day (sliding
  * expiry); the returned headers then carry the renewed cookie. With `refresh: false` (the admin's background polls) it is

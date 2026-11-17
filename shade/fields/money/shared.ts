@@ -2,6 +2,7 @@ import * as z from 'zod'
 import type { BaseField } from '../base.ts'
 import type { SharedFieldType } from '../types.ts'
 import { columnRange } from '../number/shared.ts'
+import { formatMoney, money } from '../../kernel/money.ts'
 
 /**
  * An amount of money in euros (UI review 5e), kept as a whole number of cents: `1250` is € 12,50. The admin shows and
@@ -17,11 +18,6 @@ export interface MoneyField<N extends string = string> extends BaseField<N> {
 
 /** The conventions an amount is written in per admin language: English the European way (`€12.50`), as dates are. */
 const moneyLocale = (locale: string) => (locale === 'en' ? 'en-GB' : locale)
-
-/** `cents` as euros in `locale`: `formatMoney(1250, 'nl')` is "€ 12,50". */
-export function formatMoney(cents: number, locale: string): string {
-  return new Intl.NumberFormat(moneyLocale(locale), { style: 'currency', currency: 'EUR' }).format(cents / 100)
-}
 
 /** Euros typed in the admin to cents, rounded to the cent; null stays null. */
 export const toCents = (euros: number | null | undefined): number | null => (euros === null || euros === undefined || Number.isNaN(euros) ? null : Math.round(euros * 100))
@@ -41,5 +37,6 @@ export const moneyField: SharedFieldType<MoneyField> = {
   },
   plan: (_field, { scalar }) => scalar({ kind: 'integer' }),
   emptyValue: () => null,
-  cell: (_field, value, _t, locale = 'en') => formatMoney(Number(value), locale)
+  // Shown as the SDK's money in euro: `1250` is "€ 12,50" in Dutch.
+  cell: (_field, value, _t, locale = 'en') => formatMoney(money(Number(value), 'EUR'), moneyLocale(locale))
 }

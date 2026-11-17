@@ -1,6 +1,7 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AccountStep, CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
 import type { AccountAnswer } from './account.ts'
+import type { Listening, SocketEvents, SocketLink } from './socket.ts'
 import { addressOf } from './attributes.ts'
 import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits.ts'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved.ts'
@@ -26,6 +27,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  *   state, who is signed in in an account state; a step with a form sends only its own fields. Its code is a chunk of
  *   its own (`loadAccount`), loaded only on a page whose islands have an account part.
 
+ * - `listenSocket` and `sendSocket` listen to and send on a plugin's socket (decision 0011 point 21.6; `./socket`);
+ *
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  *
  * A state marked `kept` starts, once the island is in the page, from what the visitor's browser kept under its name
@@ -49,6 +52,8 @@ export interface IslandOptions {
    * `listenForChanges`, the browser's `EventSource`.
    */
   listen?: (address: string, changed: () => void) => () => void
+  /** Opens a socket at a `ws://` address. Default: the browser's WebSocket. */
+  socket?: (address: string, events: SocketEvents) => SocketLink
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
@@ -157,6 +162,8 @@ const loadAccount = (): Promise<typeof import('./account.ts')> =>
     accountCode = null
     throw error
   })
+
+const loadSocket = () => import('./socket.ts')
 
 /** How long a repeating route call repeats: `@shadestack/tree`'s `MAX_REPEAT_MS` (its schemas stay out of the browser). */
 const MAX_REPEAT_MS = 120_000
@@ -312,7 +319,7 @@ const isJson = (value: unknown, depth = 0): boolean => {
 
 /** Whether `value` is exactly of the state's type (never nothing, except a route's answer before it has answered). */
 export function fitsStateType(type: StateType, value: unknown): boolean {
-  if (type.type === 'answer') return isJson(value)
+  if (type.type === 'answer' || type.type === 'socket') return isJson(value)
   if (type.type === 'account') {
     if (value === null) return true
     if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false
@@ -352,6 +359,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     listening.get(action)?.stop()
     listening.delete(action)
   }
+  const sockets = new Map<string, Listening>()
   // When the island came into the page: a form sent much sooner is a bot's (core's `submitForm`).
   const openedAt = Date.now()
   // `stop` ends the island's work: `epoch` tells what began before it, `stopped` blocks state changes after it.
@@ -437,6 +445,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const run = async (actions: readonly TemplateAction[], scope: LiveScope, element: Element | undefined): Promise<void> => {
     const began = epoch
     const gone = () => stopped || epoch !== began
+    const fields = (templates: Record<string, TemplateValue>) => Object.fromEntries(Object.entries(templates).map(([name, template]) => [name, value(template, { ...scope, state })]))
     for (const action of actions) {
       if (gone()) return
       try {
@@ -635,6 +644,20 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             if (!ok) return
             break
           }
+          case 'listenSocket': {
+            if (sockets.has(action.socket)) break
+            const code = await loadSocket()
+            if (gone() || sockets.has(action.socket)) return
+            sockets.set(action.socket, code.listenSocket(code.socketAddress(userApiBase(), action.plugin, action.path, fields(action.params)), options.socket, {
+              heard: heard => !gone() && setState(action.socket, heard),
+              then: () => !gone() && void run(action.then, scope, element)
+            }))
+            break
+          }
+          case 'sendSocket': {
+            if (!sockets.get(action.socket)?.send(action.type, fields(action.data))) throw new ExpressionError('structure', 'The socket is not open')
+            break
+          }
           case 'playInteraction':
             element?.closest('shade-island')?.dispatchEvent(new CustomEvent('shade:interaction', { bubbles: true, detail: { interaction: action.interaction, tree: action.tree, from: element } }))
             break
@@ -673,6 +696,8 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
       for (const timer of timers) clearTimeout(timer)
       timers.clear()
       for (const action of [...listening.keys()]) stopListening(action)
+      for (const link of sockets.values()) link.close()
+      sockets.clear()
       unlistenKept?.()
       unlistenKept = null
     },

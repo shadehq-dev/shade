@@ -2,6 +2,7 @@ import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
+import { takeOAuthGrantsForUninstall } from './oauth.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -218,6 +219,8 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
+ * - Its connected OAuth2 accounts go, never backed up, and their tokens are revoked at the providers once the
+ *   uninstall committed (decision 0049 point 9.9).
  * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
  * - So do the memberships of its user roles (decision 0011), its kv (decision 0010 point 18) and its private files
@@ -231,7 +234,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   if (plugin.sandbox) throw conflict({ key: 'pluginManager.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
   if (confirm !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
-  return inTransaction(ctx, async (txCtx) => {
+  const done = await inTransaction(ctx, async (txCtx) => {
     const tx = txCtx.db
     await advisoryLock(tx, 'plugins')
     const rows = await tx.select().from(pluginsTable)
@@ -251,6 +254,9 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // What core keeps for it (`registerPluginOwnedData`), backed up above: installed again, it starts with none.
     const forgotten: Record<string, number> = {}
     for (const owned of pluginOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))
+    // Its connected OAuth2 accounts: never backed up, revoked at the providers once this commits (decision 0049 point 9.9).
+    const oauth = await takeOAuthGrantsForUninstall(tx, txCtx, plugin)
+    if (oauth.count) forgotten.oauthAccounts = oauth.count
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
@@ -263,8 +269,11 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
       meta: { backupId: saved!.id, rows: backup.rows, ...forgotten }
     })
-    return summaryOf(saved!)
+    return { summary: summaryOf(saved!), revoke: oauth.revoke }
   })
+  // Revoked at the providers only once nothing can roll the uninstall back; failures are audited, never thrown.
+  await done.revoke()
+  return done.summary
 }
 
 function summaryOf(row: typeof pluginBackups.$inferSelect): PluginBackupSummary {

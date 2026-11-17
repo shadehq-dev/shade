@@ -6,6 +6,7 @@ import {
   NoCapabilityParams,
   ProcessCapabilityParamsSchema
 } from '../shared/capabilities.ts'
+import { MAX_SANDBOX_SCHEDULES } from '../shared/untrusted.ts'
 
 /*
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
@@ -41,7 +42,9 @@ registerCapability<NoParams>({
 
 registerCapability<NoParams>({
   name: 'schedule',
-  untrusted: false,
+  // Untrusted plugins: at most 5, run in the sandbox (decision 0008 point 11); how often each runs is checked with the
+  // sandbox package (`sandboxScheduleProblems`).
+  untrusted: (_params, lines) => lines.length > MAX_SANDBOX_SCHEDULES ? [`at most ${MAX_SANDBOX_SCHEDULES} schedules: it has ${lines.length}`] : [],
   params: NoCapabilityParams,
   lines: linesWith('schedule'),
   canBeOptional: true,

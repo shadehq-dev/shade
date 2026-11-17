@@ -291,7 +291,8 @@
       "seeWebhooks": "Open Webhooks",
       "note": "De plugin meldt: {note}",
       "lastAnswer": "Laatst gecontroleerd op {date}",
-      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."
+      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten.",
+      "warnings": "{count} waarschuwing in de afgelopen twee uur. Waarschuwingen maken een plugin nooit ongezond. | {count} waarschuwingen in de afgelopen twee uur. Waarschuwingen maken een plugin nooit ongezond."
     },
     "processes": {
       "title": "Processen",
@@ -422,6 +423,17 @@
       "approvedToast": "{name} is goedgekeurd. Het draait na een herstart.",
       "approveFailed": "Het pakket kon niet worden goedgekeurd"
     },
+    "outbound": {
+      "title": "Uitgaande aanroepen van plug-ins",
+      "intro": "Elke plug-in mag elke externe host hoogstens {limit} keer per minuut aanroepen, minder als de plug-in daar zelf om vraagt of u een lagere limiet instelt. Een aanroep boven de limiet wordt meteen geweigerd en niet in de wachtrij gezet; de plug-in hoort wanneer die het weer mag proberen.",
+      "plugin": "Plug-in {name}",
+      "calls": "{count} aanroepen in de afgelopen minuut (limiet {limit})",
+      "throttled": "{count} geweigerd in het afgelopen uur",
+      "limitFor": "Limiet voor {name}",
+      "remove": "Terug naar standaard",
+      "saved": "De limiet voor {name} is opgeslagen",
+      "saveFailed": "De limiet kon niet worden opgeslagen"
+    },
     "errors": {
       "contractAfter": "\"{plugin}\" {version} heeft eerst zijn achtergrondtaak {task} nodig. Kijk bij Instellingen, Achtergrondtaken, en installeer het daarna opnieuw",
       "needsSetUp": "\"{plugin}\" heeft eerst {services} nodig, ingesteld",
@@ -469,6 +481,14 @@
       "typeNameToConfirm": "Typ de naam van de plugin om te bevestigen",
       "untrustedNotAllowed": "Niet-vertrouwde plugins zijn op deze omgeving niet toegestaan",
       "fetchNeedsContext": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",
+      "oauthNoAddress": "Een account koppelen vraagt SHADE_API_URL (of SHADE_ADMIN_URL)",
+      "oauthNoProvider": "De plugin koppelt niet met deze aanbieder",
+      "oauthNoClient": "Vul eerst de client-id en het clientgeheim van de plugin {plugin} in",
+      "oauthRefused": "Het account kon niet worden gekoppeld. Begin opnieuw vanaf de pagina van de plugin.",
+      "oauthNeedsContext": "OAuth2-aanroepen gebeuren voor een plugin: geef de context die SHADE de plugin gaf",
+      "oauthNotConnected": "Er is geen {provider}-account \"{account}\" gekoppeld",
+      "oauthBroken": "Het {provider}-account \"{account}\" moet opnieuw worden gekoppeld",
+      "oauthUnavailable": "{provider} gaf geen antwoord. Probeer het later opnieuw.",
       "checkFields": "Controleer de velden"
     },
     "secretsRotation": {

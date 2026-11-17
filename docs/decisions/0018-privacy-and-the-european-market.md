@@ -344,6 +344,20 @@ What changed against the old records:
      parcel reaches counts, and below the lightest band nothing is added. Free shipping still wins: a shop that doesn't
      want that for heavy goods leaves the free-shipping amount at 0. Heavy orders are not split into several parcels: a
      shop that needs it sets a high band.
+   - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are money amounts (`Money`, made by `money`) from the plugin SDK
+     (`shade/kernel/money.ts`; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
+     integer of minor units and an ISO 4217 currency, never a float, arithmetic that refuses to mix currencies, and
+     exact products (BigInt), so no amount passes through `x * rate / y` as a float. The columns stay integer cents
+     (`…Cents`) and the shop works in euro only (`shared/money.ts`). **Rounding is half-up** (half away from zero, so a
+     refund rounds like its charge), which is what the shop did with `Math.round` on positive amounts and what the
+     Dutch tax office's examples assume; half-even is in the type for a rule that says so and the shop uses none.
+     VAT from gross is `round(gross × tenths / (1000 + tenths))` with the rate in tenths of a percent (so 5.5 and 25.5
+     are exact); a rate with more than one decimal is refused, as the settings already do. Shipping split over the VAT
+     rates is `allocateMoney` with the leftover on the largest share (then the highest rate): every share but that one
+     is rounded half-up, the largest takes the rest, so the parts add up to the shipping. A refund's share of an
+     invoice's VAT lines and reverse-charged shipping are `scaleMoney`. The admin's refund field is read by
+     `parseMoney`, not multiplied by 100. Amounts are written by the SDK's `formatMoney` of the shop's money amount (`eur(cents)`; `nl-NL`, `en-GB`), with no cents formatter of the shop's own. Every
+     amount the shop computed before is the same to the cent (a property test holds the new code to the old formulas).
    - **One calculation, on the server.** The cart is worked out on the server (`server/eu-vat.ts`: `chargeOrder`;
      `shared/shipping.ts`: `shippingFor`) when it is shown (`GET /api/v1/user/commerce/cart/view`, which adds up the
      parcel's weight) and again at checkout, so they always agree; the browser keeps only the cart's id. Each order
@@ -487,5 +501,6 @@ What changed against the old records:
 - 17 November 2026: the Status and point 9 mark the bookkeeping connector and the switch for commerce's invoices as to be built (batch
   K2, mess review 7b and 6c).
 - 17 November 2026: analytics' read-only MCP tools, counts only (point 7; batch AN6).
+- 17 November 2026: the shop's amounts are the SDK's money type, rounding half-up, shipping split by allocation (point 9; batch C9).
 - 17 November 2026: tables referring to a contact or an organisation are covered as account tables are (point 3;
   [0053](0053-plugins-stay-apart-and-connect.md) and [0054](0054-organisations-group-accounts.md), to be built).

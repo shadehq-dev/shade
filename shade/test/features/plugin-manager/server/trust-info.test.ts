@@ -32,7 +32,7 @@ const sandboxPackage = {
   code: 'export default { fetch() { return new Response("{}") } }'
 }
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 
 describe('trust on the Plugins page (decision 0007)', () => {
   let test: TestDatabase

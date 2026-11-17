@@ -20,6 +20,12 @@ export interface ReloadCause {
 }
 
 /**
+ * Where a reload of the untrusted plugins is when it tells its listeners: `switched` once the plugins and their
+ * switches are read, before the sandbox stops what is off or gone; `synced` once the sandbox started what is on.
+ */
+export type UntrustedReloadStage = 'switched' | 'synced'
+
+/**
  * The untrusted plugins' sync with the sandbox (decision 0007): reads them and the switch from Postgres and brings the
  * sandbox in line. `runtime` is read when a reload runs, as it is made after this.
  */
@@ -27,6 +33,16 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
   let sandbox: SandboxHost | undefined
   let untrustedVersion: string | undefined
   let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
+  const listeners = new Set<(stage: UntrustedReloadStage) => void>()
+  const tell = (stage: UntrustedReloadStage) => {
+    for (const listener of listeners) {
+      try {
+        listener(stage)
+      } catch (error) {
+        log.error('a listener of the untrusted plugins\' reload failed', { error })
+      }
+    }
+  }
 
   /** One reload of the untrusted plugins (`reloadUntrustedPlugins`, which queues them). */
   async function reloadUntrusted(cause?: ReloadCause): Promise<void> {
@@ -52,8 +68,9 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
       const accepted: ShadePlugin[] = []
       for (const row of rows) {
-        const plugin = untrustedPluginOf(row, sandbox)
         try {
+          // Throws for a stored package that no longer passes its own checks (a schedule that runs too often).
+          const plugin = untrustedPluginOf(row, sandbox)
           setUntrustedPlugins([...accepted, plugin])
           accepted.push(plugin)
           reportRecovered(`untrusted:${row.name}`)
@@ -70,6 +87,8 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     step('reading the untrusted plugins')
     await refreshPluginSwitch(db)
     step('reading the switches')
+    // The worker calls off the schedules of plugins switched off or removed before their sandbox stops (decision 0008 point 11).
+    tell('switched')
     try {
       const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
       steps['waiting for earlier syncs'] = timing.queuedMs
@@ -80,6 +99,8 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       step('the sync that failed (queue and starts)')
       if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error })
     }
+    // ...and starts the schedules of those switched on once their sandbox runs.
+    tell('synced')
     const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
     if (warning) log.warn(warning)
   }
@@ -93,6 +114,11 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
 
   return {
     reload: reloadInTurn,
+    /** Calls `listener` at each stage of every reload from now on (`UntrustedReloadStage`); returns a function that stops it. */
+    follow: (listener: (stage: UntrustedReloadStage) => void): (() => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     /** Stops the sandbox, when it was started. */
     close: async () => {
       await sandbox?.close()

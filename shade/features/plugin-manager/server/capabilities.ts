@@ -291,6 +291,12 @@ async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityNa
   return { entry: null, why: state.needsSetup ? 'skipped: user accounts are off' : REASON_WORDS[state.reason!] }
 }
 
+/** The calls a minute to each host a plugin declared in its `network` capability (decision 0008 point 3), or null. */
+export async function declaredCallsPerMinute(db: DbOrTx, plugin: string): Promise<number | null> {
+  const calls = (await declaredOf(db, plugin, 'running'))?.resolved.network?.params.callsPerMinute
+  return typeof calls === 'number' ? calls : null
+}
+
 /** Why a plugin doesn't have a capability, or null when it has it (`capabilityOf`). */
 async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<string | null> {
   return (await capabilityOf(db, plugin, capability)).why

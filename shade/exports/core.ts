@@ -57,6 +57,7 @@ export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView
 // Circuit breakers for outside services (decision 0019 point 13).
 // The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
 export { settleContentClears } from '../features/cache/server/index.ts'
+export { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, OUTBOUND_LIMIT_WINDOW_MS, OUTBOUND_THROTTLED_WINDOW_MS, useOutboundCounters, type OutboundUse } from '../kernel/outbound-limit.ts'
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, breakerUnavailable, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
@@ -110,6 +111,8 @@ export {
 // Core features' health and the outside services (decision 0004 point 20.6, decision 0019 point 13.10).
 export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../features/health/server/measures.ts'
 export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/health/server/feature-health.ts'
+// The OAuth2 client (decision 0049 point 9.9, batch C2): the admin's connect, callback and disconnect.
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../features/plugin-manager/server/oauth.ts'
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
@@ -173,6 +176,7 @@ export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } fro
 export * from '../features/team/server/password-links.ts'
 export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
 export * from '../features/media/server/files/index.ts'
+export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/plugin-manager/server/outbound-limits.ts'
 export * from '../features/plugin-manager/server/plugins.ts'
 export * from '../kernel/vault.ts'
 export * from '../features/plugin-manager/server/turn-off.ts'

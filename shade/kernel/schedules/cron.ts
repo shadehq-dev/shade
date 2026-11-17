@@ -108,6 +108,31 @@ export function parseCron(expr: string): CronSchedule {
   return { expression, minute, hour, dayOfMonth, month, dayOfWeek }
 }
 
+/** The numbers a checked field (`parseCron`) takes: every value of its list, its ranges and steps. */
+function fieldValues(field: typeof FIELDS[number], text: string): number[] {
+  const values = new Set<number>()
+  for (const item of text.toLowerCase().split(',')) {
+    const [, star, from, to, step] = ITEM.exec(item)!
+    const low = star ? field.min : valueOf(field, from!) as number
+    const high = star ? field.max : to === undefined ? (step === undefined ? low : field.max) : valueOf(field, to) as number
+    for (let value = low; value <= high; value += Number(step ?? 1)) values.add(value)
+  }
+  return [...values].sort((a, b) => a - b)
+}
+
+/**
+ * The shortest time between two runs a cron schedule may have, in minutes, on a day without a change of the clocks:
+ * the gaps between its times of day (its minutes in each of its hours), the one across midnight included. Its days
+ * only make gaps longer, so they are left out: the answer is never longer than the real shortest gap.
+ */
+export function shortestCronGapMinutes(cron: CronSchedule): number {
+  const minutes = fieldValues(FIELDS[0], cron.minute)
+  const times = fieldValues(FIELDS[1], cron.hour).flatMap(hour => minutes.map(minute => hour * 60 + minute))
+  let shortest = times[0]! + 24 * 60 - times[times.length - 1]!
+  for (let index = 1; index < times.length; index++) shortest = Math.min(shortest, times[index]! - times[index - 1]!)
+  return shortest
+}
+
 /** What is wrong with a time zone name, or null: an IANA name `Intl` knows (Europe/Amsterdam, UTC). */
 export function timeZoneProblem(timeZone: unknown): string | null {
   if (typeof timeZone !== 'string' || !timeZone) return 'a time zone is an IANA name such as Europe/Amsterdam'

@@ -22,6 +22,7 @@ import type { PluginUser, PluginUserRole } from '../kernel/plugins/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 // Every part of the manifest (each feature declares its own part, decision 0004).
 import '../exports/manifest-parts.ts'
+import type { ErrorLevel } from '../features/errors/shared/errors.ts'
 
 export * from './shared.ts'
 
@@ -64,6 +65,8 @@ export type { ThreadTaskResult } from '../kernel/ports.ts'
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'
 export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts'
 export type { ReportedError } from '../kernel/ports.ts'
+// How bad a reported error is (decision 0019 point 2): `reportError(ctx, error, scope, { level: 'warning' })`.
+export type { ErrorLevel } from '../features/errors/shared/errors.ts'
 // The logger on a plugin's context, `ctx.log` (decision 0019 point 11.2).
 export type { Logger as PluginLogger } from '../kernel/log.ts'
 // Spans on a plugin's context, `ctx.trace` (decision 0019 point 11.3).
@@ -302,11 +305,16 @@ export type { PluginEventHandlers, PluginEventListener, PluginSubscription } fro
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 // Its sockets channel, two-way connections with visitors (decision 0011 point 21): the manifest part `realtime: { sockets }`
 // and `sendRealtimeMessage(ctx, topic, type, data)`.
-export { sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
+export { findVisitorSocket, sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
+// The OAuth2 client (decision 0049 point 9.9, batch C2; experimental): the manifest part `oauth` names the providers,
+// an admin connects accounts, and the plugin calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
+// core keeps, refreshes, seals again and revokes the tokens.
+export { oauthAccessToken, oauthAccounts, oauthFetch } from '../features/plugin-manager/server/oauth.ts'
+export type { OAuthAccount, PluginOAuthProvider } from '../features/plugin-manager/shared/oauth.ts'
 // The client's programs (decision 0002 point 14): `callProgram(ctx, name, request)`, only to the services the plugin's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callProgram } from '../features/programs/server/calls.ts'
@@ -354,13 +362,15 @@ export async function getPublicMediaById(ctx: ServiceContext, ids: readonly stri
 /**
  * Records an error of the plugin's own in the error log (decision 0019), as `plugin:<name>`, without throwing it: what
  * went wrong inside a check the plugin runs (the website's accessibility check that stopped before the end), where the
- * caller gets a refusal of its own. `scope` names where (at most 100 characters). Only from the plugin's own code, with
- * the context SHADE gave it. Never throws; the error log keeps nothing of the browser's.
+ * caller gets a refusal of its own. `scope` names where (at most 100 characters). `level: 'warning'` (decision 0019
+ * point 11.6) for something that went wrong while the work around it went on (a courtesy message that could not go
+ * out): listed and counted, never the `new-error` alert, never the plugin's health; `error` when left out. Only from the
+ * plugin's own code, with the context SHADE gave it. Never throws; the error log keeps nothing of the browser's.
  */
-export async function reportError(ctx: ServiceContext, error: unknown, scope?: string): Promise<void> {
+export async function reportError(ctx: ServiceContext, error: unknown, scope?: string, options: { level?: ErrorLevel } = {}): Promise<void> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
-  await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
+  await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error, level: options.level === 'warning' ? 'warning' : 'error' })
 }
 export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
 export { isAvailable } from '../kernel/plugins/switch.ts'

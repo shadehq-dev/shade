@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { FailedEventDelivery } from '../../../events/shared'
-import type { ErrorGroup, ErrorStatus, SecurityAlert } from '../../shared/errors'
+import type { ErrorGroup, ErrorLevel, ErrorStatus, SecurityAlert } from '../../shared/errors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'errors.read' })
@@ -20,9 +20,12 @@ useSeoMeta({ title: () => t('errors.title') })
 
 const status = ref<ErrorStatus>('open')
 const source = ref('all')
+// The Plugins page's health card links here with `?level=warning`.
+const route = useRoute()
+const level = ref<ErrorLevel | 'all'>(route.query.level === 'warning' || route.query.level === 'error' ? route.query.level : 'all')
 const search = ref('')
 const { list, page, error, refresh } = useApiList<ErrorGroup>('/api/errors', {
-  query: () => ({ status: status.value, source: source.value === 'all' ? undefined : source.value, search: search.value }),
+  query: () => ({ status: status.value, source: source.value === 'all' ? undefined : source.value, level: level.value === 'all' ? undefined : level.value, search: search.value }),
   perPage: 50
 })
 const { data: alerts, refresh: refreshAlerts } = await useFetch<SecurityAlert[]>('/api/errors/alerts', { default: () => [] })
@@ -48,11 +51,16 @@ const sourceItems = computed(() => [
   { label: t('errors.allSources'), value: 'all' },
   ...(['api', 'hook', 'job', 'sandbox', 'site'] as const).map(value => ({ label: t(`errors.sources.${value}`), value }))
 ])
+const levelItems = computed(() => [
+  { label: t('errors.allLevels'), value: 'all' },
+  ...(['error', 'warning'] as const).map(value => ({ label: t(`errors.levels.${value}`), value }))
+])
 const sourceLabel = (value: string) => (value.startsWith('plugin:') ? t('errors.sources.plugin', { name: value.slice('plugin:'.length) }) : t(`errors.sources.${value}`))
 /** The filters that are on, each a chip that takes it off (ListFilters); Open is where the screen starts. */
 const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
   ...(status.value !== 'open' ? [{ label: `${t('errors.status')}: ${t(`errors.statuses.${status.value}`)}`, clear: () => (status.value = 'open') }] : []),
-  ...(source.value !== 'all' ? [{ label: `${t('errors.source')}: ${sourceLabel(source.value)}`, clear: () => (source.value = 'all') }] : [])
+  ...(source.value !== 'all' ? [{ label: `${t('errors.source')}: ${sourceLabel(source.value)}`, clear: () => (source.value = 'all') }] : []),
+  ...(level.value !== 'all' ? [{ label: `${t('errors.level')}: ${t(`errors.levels.${level.value}`)}`, clear: () => (level.value = 'all') }] : [])
 ])
 
 const mayChange = computed(() => can('errors.manage'))
@@ -102,6 +110,8 @@ const columns = computed<TableColumn<ErrorGroup>[]>(() => [
     accessorKey: 'message',
     header: t('errors.columns.error'),
     cell: ({ row }) => h('div', { class: 'flex max-w-xl flex-col items-start gap-1 whitespace-normal' }, [
+      // A warning says so; an error is the rest of the list (decision 0019 point 2).
+      row.original.level === 'warning' ? h(UBadge, { 'variant': 'subtle', 'color': 'warning', 'size': 'sm', 'data-testid': 'error-level-warning' }, () => t('errors.levels.warning')) : null,
       h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${serverMessage(row.original.message).slice(0, 200)}`),
       row.original.path ? h('span', { class: 'font-mono text-xs text-muted break-all' }, `${row.original.method ?? ''} ${row.original.path}`.trim()) : null,
       phoneLine([`${sourceLabel(row.original.source)} · `, h(RelativeTime, { value: row.original.lastSeenAt }), ` · ${t('errors.alerts.times', { count: row.original.count }, row.original.count)}`]),
@@ -214,6 +224,14 @@ onBeforeUnmount(() => clearInterval(timer))
             </UFormField>
             <UFormField :label="t('errors.source')">
               <USelect v-model="source" :items="sourceItems" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('errors.level')">
+              <USelect
+                v-model="level"
+                :items="levelItems"
+                class="w-full"
+                data-testid="error-level-filter"
+              />
             </UFormField>
           </ListFilters>
           <ListError v-if="error" :error="error" @retry="refresh()" />

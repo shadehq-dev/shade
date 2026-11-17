@@ -246,10 +246,31 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
   plugin out). The uninstall dialog names the plugins that build on it while they are off (`PluginInfo.builtOnBy`).
+- **OAuth2 client** (decision 0049 point 9.9, batch C2; experimental): `server/oauth.ts`: `startOAuth` and
+  `finishOAuth` (an admin connects an account: the authorization code flow with PKCE, the state bound to the session,
+  the one redirect address `oauthRedirectUri`, refusals audited `protection.oauth-refused` once per plugin a minute),
+  `oauthAccessToken`, `oauthFetch` and `oauthAccounts` (the SDK's: the plugin's token, refreshed a minute before it
+  ends by one container under the lease `oauth-refresh:<grant>`, the refresh token claimed in the row
+  (`refreshing_until`) and the provider called with no transaction open, others waiting for the new token; a refused refresh token marks the account broken, audited `plugins.oauth.refresh-failed`),
+  `listOAuthAccounts` and `disconnectOAuth` (`plugins.manage`), `takeOAuthGrantsForUninstall` (the uninstall takes
+  the accounts in its transaction, never backed up, and revokes them at the providers once it committed; failures
+  audited `plugins.oauth.revoke-failed`), `resealOAuthTokens` and `countOldOAuthTokens` (`rotate-secrets`). The
+  protocol parts (PKCE, the authorization address, the token answers) are `shade/kernel/protection/oauth.ts`. The
+  manifest part `oauth` (`PluginOAuthProvider`, `shared/oauth.ts`) is checked in `server/manifest.ts`: https
+  endpoints, the token and revocation endpoints on hosts the `network` capability names, the client id a setting and
+  the client secret a secret setting, no parameter SHADE sets itself; trusted plugins only. Tables (`server/oauth.sql.ts`):
+  `plugin_oauth_grants` (tokens sealed) and `plugin_oauth_states` (connections started, ten minutes). API
+  (`apps/api/src/http/controllers/plugin-oauth.ts`, `/api/plugins/oauth`, session only): `POST
+  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. Tested in
+  `shade/test/kernel/protection/oauth.test.ts`, `shade/test/features/plugin-manager/server/oauth.test.ts` and, end to
+  end with the `oauth-probe` fixture and a mock authorization server (`apps/api/test/testing/oauth-server.ts`),
+  `apps/api/test/http/controllers/plugin-oauth.test.ts`. No admin screen yet: the first plugin that connects accounts
+  brings its own button (a settings section calling the start route).
 - **Rotating `APP_SECRET`** (decision 0003 point 12): `server/secrets-rotation.ts`: `rotateSecrets` (`settings.update`,
   as the system from `apps/api/src/console/rotate-secrets.ts`; audited `secrets.rotate`) seals again, in batches, the
   plugins' secret settings here, the providers' secrets (`resealProviderSecrets`), the webhook signing secrets
-  (`resealWebhookSecrets`) and the team's two-factor secrets (`resealTwoFactorSecrets`), then runs each trusted plugin's
+  (`resealWebhookSecrets`), the team's two-factor secrets (`resealTwoFactorSecrets`) and plugins' OAuth2 tokens
+  (`resealOAuthTokens`), then runs each trusted plugin's
   `onSecretsRotated` as the plugin; the kernel's `resealRows` and `countOldSealed` (`kernel/vault.ts`) do the batches.
   A run that leaves nothing records its key id (`provider_settings` row `secrets-rotation`, through `writeCoreSettings`).
   `secretsRotationStatus` (`errors.read`, `GET /api/health/secrets`, `shared/secrets-rotation.ts`) counts what is left
@@ -504,6 +525,7 @@ developer docs.
     refused (under the `plugin-packages` and `plugins` locks, in that order), and so is the reverse: `summaryOf` and
     `submitForApproval` read `untrusted_plugins`, not the process's catalog;
   - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0051) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
+    and whose `schedules` (decision 0008 point 11: the package's `{ name, intervalMinutes }` or `{ name, cron, timeZone? }`, at most 5, none more often than every 15 minutes, `sandboxScheduleProblems` at upload and at every load, `MAX_SANDBOX_SCHEDULES` again in the `schedule` capability's `untrusted`) each run `SandboxCaller.schedule`, `POST /__shade/schedules/<name>`, skipped while an optional `schedule` capability is off; `untrustedSchedules()` in the loader names them `<plugin>.<name>`, and the worker's `followUntrustedSchedules` (apps/api/src/bootstrap/worker.ts) adds and removes them on the `Scheduler` (`start`, `remove`) at each reload of the untrusted plugins (`followUntrustedPlugins`, its stages `switched` and `synced`). Tests: `untrusted.test.ts` ("a sandbox package's schedules", "shows its schedules on the consent…"), `apps/api/test/sandbox/host.test.ts` ("runs a schedule as the plugin itself…") and, end to end with the `ticker` fixture (`apps/api/test/testing/fixtures`), `apps/api/test/flows/sandbox-schedules.test.ts`;
   - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
     `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
@@ -643,3 +665,7 @@ Facts the guide used to give, kept here for developers.
   it on later starts fresh.
 - `requires` (decision 0009) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
   settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.
+
+## Calls out: the limit per plugin and host (decision 0008 point 3, batch C5)
+- `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
+- `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).

@@ -71,6 +71,19 @@ describe('the error log (decision 0019)', () => {
     expect((await listErrors(context(admin), {}, now)).total).toBe(2)
   })
 
+  it('keeps a warning in a group of its own, an error by default, and lists either by level (decision 0019 point 2)', async () => {
+    const now = new Date('2026-10-18T10:30:00Z')
+    const error = await recordError(context(), { source: 'api', error: sameError() }, now)
+    const warning = await recordError(context(), { source: 'api', error: sameError(), level: 'warning' }, now)
+    expect(error!.level).toBe('error')
+    expect(warning!.level).toBe('warning')
+    // The same error as a warning never counts on, or reopens, the error's group.
+    expect(warning!.id).not.toBe(error!.id)
+    expect((await listErrors(context(admin), { level: 'warning' }, now)).items.map(group => group.id)).toEqual([warning!.id])
+    expect((await listErrors(context(admin), { level: 'error' }, now)).items.map(group => group.id)).toEqual([error!.id])
+    expect((await listErrors(context(admin), {}, now)).total).toBe(2)
+  })
+
   it('opens a resolved group again when its error happens again', async () => {
     const group = (await recordError(context(), { source: 'api', error: sameError() }))!
     const resolved = await setErrorResolved(context(admin), group.id, { resolved: true })

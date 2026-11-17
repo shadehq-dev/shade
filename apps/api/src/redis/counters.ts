@@ -27,6 +27,18 @@ export function createCounters(client: Redis, key: KeyOf): Counters {
     },
     async reset(name) {
       await client.del(key('counter', name))
+    },
+    async keys(prefix) {
+      connected()
+      const start = key('counter', '')
+      const found: string[] = []
+      let cursor = '0'
+      do {
+        const [next, batch] = await client.scan(cursor, 'MATCH', `${start}${prefix.replace(/[*?[\]]/g, '\\$&')}*`, 'COUNT', 500)
+        cursor = next
+        for (const name of batch) found.push(name.slice(start.length))
+      } while (cursor !== '0' && found.length < 5000)
+      return found
     }
   }
 }

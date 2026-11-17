@@ -405,6 +405,8 @@ export interface Counters {
   /** The count in the counter's window now, without counting a hit: 0 once its window ended (or before its first hit). */
   peek(key: string): Promise<number>
   reset(key: string): Promise<void>
+  /** The names of the counters whose name starts with `prefix` and whose window has not ended (the Plugins page's outbound use). */
+  keys(prefix: string): Promise<string[]>
 }
 
 /**
@@ -604,6 +606,8 @@ export interface ReportedError {
   groupId: string
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: string
+  /** `error` or `warning` (decision 0019 point 2): an error server's level of the same name. */
+  level: 'error' | 'warning'
   plugin: string | null
   name: string
   /** The group's latest sample, scrubbed. */

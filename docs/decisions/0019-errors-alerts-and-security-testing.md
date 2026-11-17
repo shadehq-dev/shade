@@ -106,6 +106,12 @@ and should not pause the shop because Mollie was down for three minutes.
    - its source: `api`, `hook`, `job` (a schedule's run), `plugin:<name>`, `sandbox` or `site`, with the plugin and the
      hook or schedule; whether a browser reported it (`reported: 'browser'`); SHADE's version; when it was resolved and
      reopened.
+   - its level: `error` (the default, and every group logged before levels) or `warning`, something that went wrong while
+     the work around it went on (a live update that could not go out). A warning is a group of its own (the level is
+     part of the fingerprint only for a warning, so an error's is what it always was), listed and counted on the Errors
+     screen (filtered by level), counted apart on a plugin's health and never a problem there, never the `new-error`
+     alert, and sent on at the error server's `warning` level. Core's capture points report errors; a plugin reports a
+     warning with `reportError(ctx, error, scope, { level: 'warning' })` (`ErrorLevel`).
    - **Nothing personal.** Request bodies, headers, cookies and IP addresses are never passed in. What is kept is
      scrubbed (`scrub`, `shade/kernel/scrub.ts`, which the error log re-exports): email and IP addresses, query
      strings, credentials in URLs (`scheme://[credentials]@`), SHADE's API tokens (`shd_…`), bearer and basic
@@ -733,3 +739,8 @@ than an outside tester would. An audit export is a copy of personal data that re
   runner is removed, [0051](0051-one-event-bus.md)).
 - 17 November 2026: the hook `onErrorReported`, an alias of `errors.error.reported` until 0.1.0, removed: a forwarder
   hears the event in `on`, immediately (points 3 and 8), batch K2 (mess review rank 2).
+- 17 November 2026: a plugin's calls out also count against a limit per plugin and host, checked before the breaker, which
+  never sees a throttled call (point 13; [0008](0008-one-capabilities-declaration.md) point 3, batch C5).
+- 17 November 2026: error groups have a level, `error` or `warning` (point 2; migration `0006_errors_level`, every group
+  already logged an error); a warning never fires `new-error` or makes a plugin unhealthy, and goes on as `warning`
+  (Dimitri, at phase C wave 1's integration; appointments' live free times is the first warning).

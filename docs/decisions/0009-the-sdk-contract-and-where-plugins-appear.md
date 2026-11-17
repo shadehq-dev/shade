@@ -112,7 +112,7 @@ where plugins add modules.
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
    major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
-   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms`, `payments` and `oauth`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
@@ -120,9 +120,18 @@ where plugins add modules.
    condition for a plugin's own tables, [0050](0050-one-permission-model.md) point 8), until a plugin filters by it. So are
    incoming webhooks ([0049](0049-what-belongs-in-core.md) point 9.9, batch C1): `verifyByFetchingBack` with the types
    `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict`, until a second, different plugin
-   receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So are
+   receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So is the OAuth2
+   client ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2): the manifest part `oauth` and `oauthFetch`,
+   `oauthAccessToken` and `oauthAccounts` with the types `PluginOAuthProvider` and `OAuthAccount`, until a second,
+   different plugin connects accounts with it (the `oauth-probe` fixture is the first user). So are
    `listPublishedSummaries` and its type `PublishedSummary` (the light published read for lists of addresses, read and
-   publish speed RP2), until a second plugin uses them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   publish speed RP2), until a second plugin uses them. So is the money type (decision 0018 point 9, batch C9): `Money` and `Rounding` with
+   `AllocateOptions`, `money`, `isMoney`, `currencyDigits`, `addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`,
+   `multiplyMoney`, `compareMoney`, `isZeroMoney`, `scaleMoney`, `allocateMoney`, `rateTenths`, `vatInGross`,
+   `netOfGross`, `vatOnNet`, `formatMoney` and `parseMoney`, until a second, different plugin (payments, deposits or
+   bookkeeping) uses it; commerce is the first. So is `findVisitorSocket` (the lookup of a plugin's socket and the
+   messages a visitor may send on it, for the website editor's `listenSocket` and `sendSocket` actions;
+   [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -513,11 +522,20 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 17 November 2026: `dataTasks` and `sendWebhookEvent`, the contract's only deprecated names, are removed with a release note (point 6; decision 0049 point 9.2, 0051), batch K2 (mess review rank 2).
 - 17 November 2026: `PluginEventHandlers`, `EventPayloads` and `EventPayload` (each event's data typed in `on`) are
   experimental while the event bus is built ([0051](0051-one-event-bus.md), batch K2b; point 6).
+- 17 November 2026: `findVisitorSocket` is experimental until a second, different plugin gives islands a socket
+  ([0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13; point 6).
 - 17 November 2026: `verifyByFetchingBack`, `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict` (incoming webhooks) are experimental until a second, different plugin receives webhooks ([0049](0049-what-belongs-in-core.md) point 9.9, batch C1; point 6).
 - 17 November 2026: the manifest part `hooks` and the types `HookHandler`, `HookName` and `HookPayloads` are removed with a
   release note; a plugin hears `paths.addresses.moved` and `plugins.plugin.switched` in `on` (point 19; 0051), batch K2
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: the money type (`Money` and its functions) is experimental until a second, different plugin uses it (point 6; decision 0018 point 9, batch C9).
+- 17 November 2026: batch C5 adds no export: `OutboundFailureReason` gains `throttled` and the `network` capability the option
+  `callsPerMinute`; both are experimental until a second, different plugin adopts the limit ([0008](0008-one-capabilities-declaration.md)
+  point 3; point 6).
+- 17 November 2026: the manifest part `oauth`, `oauthFetch`, `oauthAccessToken`, `oauthAccounts`, `PluginOAuthProvider` and
+  `OAuthAccount` (the OAuth2 client) are experimental until a second, different plugin connects accounts with them
+  ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2; point 6).
 - 17 November 2026: a contributed starter may ask for one item of its giver's data source, and receivers may accept
   panels for their screens (point 21; [0053](0053-plugins-stay-apart-and-connect.md), to be built).

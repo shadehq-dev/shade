@@ -158,10 +158,10 @@ export interface SlotNode {
  * as nothing; `route` names that route. Text, number and on/off state may be `kept` in the visitor's browser: it starts
  * from what the browser kept under its name, and every island on the site with a kept state of that name and type
  * shares it (a cart's id on every page). An `account` holds who is signed in (`name`, `email`), as the account action
- * reads it, and starts as nothing.
+ * reads it, and starts as nothing. A `socket` holds what `listenSocket` hears (`{ status, messages }`, events.ts), and starts as nothing.
  */
 export interface StateDeclaration {
-  type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account'
+  type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account' | 'socket'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
   route?: RouteRef | undefined
   kept?: true | undefined
@@ -302,7 +302,7 @@ export const SlotNodeSchema = z.strictObject({
 const RouteRefSchema: z.ZodType<RouteRef> = z.strictObject({ plugin: PluginName, method: z.enum(ROUTE_METHODS), route: RoutePath })
 
 const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
-  type: z.enum(['text', 'number', 'boolean', 'list', 'answer', 'account']),
+  type: z.enum(['text', 'number', 'boolean', 'list', 'answer', 'account', 'socket']),
   items: z.enum(['text', 'number', 'boolean', 'searchResult']).optional(),
   route: RouteRefSchema.optional(),
   kept: z.literal(true).optional(),

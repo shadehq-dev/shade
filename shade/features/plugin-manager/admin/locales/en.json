@@ -291,7 +291,8 @@
       "seeWebhooks": "Open Webhooks",
       "note": "The plugin says: {note}",
       "lastAnswer": "Last checked {date}",
-      "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."
+      "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes.",
+      "warnings": "{count} warning in the last two hours. Warnings never make a plugin unhealthy. | {count} warnings in the last two hours. Warnings never make a plugin unhealthy."
     },
     "processes": {
       "title": "Processes",
@@ -422,6 +423,17 @@
       "approvedToast": "{name} is approved. It runs after a restart.",
       "approveFailed": "The package could not be approved"
     },
+    "outbound": {
+      "title": "Calls out of plugins",
+      "intro": "Each plugin may call each outside host at most {limit} times a minute, fewer if the plugin asks for less or you set a lower limit. A call over the limit is refused at once, not queued, and the plugin is told when it may try again.",
+      "plugin": "Plugin {name}",
+      "calls": "{count} calls in the last minute (limit {limit})",
+      "throttled": "{count} refused in the last hour",
+      "limitFor": "Limit for {name}",
+      "remove": "Back to default",
+      "saved": "The limit for {name} is saved",
+      "saveFailed": "The limit could not be saved"
+    },
     "errors": {
       "needsSetUp": "\"{plugin}\" needs {services} to be set up first",
       "contractAfter": "\"{plugin}\" {version} needs its background task {task} to be done first. Check Settings, Background tasks, then install it again",
@@ -469,6 +481,14 @@
       "typeNameToConfirm": "Type the plugin's name to confirm",
       "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance",
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
+      "oauthNoAddress": "Connecting an account needs SHADE_API_URL (or SHADE_ADMIN_URL)",
+      "oauthNoProvider": "The plugin connects to no such provider",
+      "oauthNoClient": "Set the {plugin} plugin's client id and secret first",
+      "oauthRefused": "The account could not be connected. Start again from the plugin's page.",
+      "oauthNeedsContext": "OAuth2 calls are made for a plugin: give it the context SHADE gave the plugin",
+      "oauthNotConnected": "No {provider} account \"{account}\" is connected",
+      "oauthBroken": "The {provider} account \"{account}\" must be connected again",
+      "oauthUnavailable": "{provider} did not answer. Try again later.",
       "checkFields": "Check the fields"
     },
     "secretsRotation": {

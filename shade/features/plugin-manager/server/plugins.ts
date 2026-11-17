@@ -413,7 +413,7 @@ function withDefaults(plugin: ShadePlugin, values: Record<string, unknown>): Rec
  * Not in the plugin SDK: plugin code reads its settings with `getPluginSettings`. No permission check: never return
  * this to a client.
  */
-export async function readPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string): Promise<Record<string, unknown>> {
+export async function readPluginSettings(ctx: { db: DbOrTx, vault?: ServiceContext['vault'] }, name: string): Promise<Record<string, unknown>> {
   const plugin = pluginNamed(name)
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }
