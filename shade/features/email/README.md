@@ -189,3 +189,30 @@ Facts the guide used to give, kept here for developers.
 - Tests: `shade/test/features/email/server/suppressions.test.ts`, `events.test.ts`, `shade/test/features/email/server/drivers/smtp.test.ts`;
   `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
+
+## Bulk mail rules (decision 0010 point 31; experimental)
+
+- `shared/bulk.ts`: the inputs and results (`RequestBulkSubscriptionInput`, `UnsubscribeBulkInput`, `SendBulkEmailInput`,
+  `SendBulkEmailResult`…); links are https (http on localhost), a list key is lower case letters, digits and hyphens.
+- `server/bulk.ts`: `requestBulkSubscription` (double opt-in: a `pending` row with the consent text and times as the proof, a
+  confirmation mail, a cooldown of an hour a subscription and 200 an hour a plugin), `confirmBulkSubscription`,
+  `unsubscribeBulk` (`one-click` or `link`) and `sendBulkEmail` (one confirmed subscriber, `List-Unsubscribe` and
+  `List-Unsubscribe-Post`, a footer in English or Dutch, a cap of `BULK_PER_DAY` a plugin). Plugins' only, with the `email`
+  capability. Tokens: the confirmation's is stored as a SHA-256, the unsubscribe token is random and unique per row.
+- `server/bulk-state.ts`: `confirmedAmong` (also asked by the queue before a retry) and `endSubscriptions` (a hard bounce or
+  a complaint ends the address's subscriptions; called by `recordSuppression`).
+- `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only
+  `sendBulkEmail` passes; the log's `kind` is `bulk` for it, and `limit-counts.ts` leaves `bulk` out of emails-per-day.
+- Table `email_bulk_subscriptions` (`email.sql.ts`); personal data `email-bulk`, retention `email-bulk-pending` (30 days).
+- The SDK exports the four functions and the types, experimental; the fixture `newsletter-probe`
+  (`shade/test/testing/fixtures/plugins/newsletter-probe`) is the first user.
+- Tests: `shade/test/features/email/server/bulk.test.ts` (the rules) and `newsletter-probe.test.ts` (the fixture's
+  whole flow).
+
+## Plugins' editable emails and address watchers (decision 0010 point 32; experimental)
+
+- `server/manifest.ts`: the manifest part `emailTemplates` (`PluginEmailTemplate`, `pluginEmailTemplates()`, `placeholdersOf`): checked at load (key, placeholders, both languages, defaults that fit their own placeholders, the `email` capability, no clash with core's ids).
+- `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a plugin's (`<plugin>.<key>`, only while the plugin is on); listing, editing, resetting and testing work for both; `composePluginEmail(ctx, key, language, values)` is the plugin's door (its own declaration only, every placeholder needs a value).
+- The Messages screen has a group `plugins`; a plugin's email is named by the plugin (`EmailTemplateView.plugin`).
+- Address watchers are the event `team.member.email-changed` (`features/team/server/events.ts`, emitted in `updateTeamMember` and `confirmEmailChange`).
+- Tests: `shade/test/features/email/server/plugin-templates.test.ts`, `shade/test/features/team/server/password-links.test.ts`; the plugins' own tests for commerce's and appointments' confirmations.

@@ -72,6 +72,8 @@
       "neededByAccountsAndPlugin": "E-mail is nog nodig voor gebruikersaccounts en een plug-in die e-mail stuurt: zet die eerst uit",
       "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit",
       "noSuppression": "Dat adres is niet geblokkeerd",
+      "noSubscription": "Deze link is niet geldig",
+      "bulkPluginsOnly": "Mailinglijsten horen bij een plugin",
       "webhookBrevoOnly": "Alleen Brevo meldt bounces aan een webhook",
       "testBlocked": "Dat adres is geblokkeerd: deblokkeer het onder Geblokkeerde adressen om ernaar te sturen",
       "placeholderMissing": "Houd de invulplek {placeholder} in de tekst: zonder werkt de e-mail niet.",
@@ -128,7 +130,8 @@
         "team": "Team",
         "users": "Gebruikers",
         "forms": "Formulieren",
-        "alerts": "Meldingen"
+        "alerts": "Meldingen",
+        "plugins": "Plugins"
       },
       "templates": {
         "team": {

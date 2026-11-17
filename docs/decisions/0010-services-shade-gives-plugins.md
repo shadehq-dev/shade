@@ -430,9 +430,20 @@ them services), and a plugin calls one small interface.
       [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8.3); the same key again moves it,
       `cancelNotification` calls it off. Each is claimed before it is sent, so it is never sent twice, and only while
       the plugin is on with the capability (otherwise `skipped`).
-    - Email is the only channel, through the email service (SMTP or Brevo); the `notify` capability covers it, so a
-      plugin needs no `email` capability for it. Others (chat, SMS, push) are drivers written when a client needs them.
-      A message to a blocked address is `skipped` with the error `suppressed` (point 29.6).
+    - Channels (amended 17 November 2026, [0049](0049-what-belongs-in-core.md) point 9.6, batch C3): each is registered
+      in notify and names the provider behind it in the provider registry (point 2), usable while that provider is
+      ready. Email is the first, through the email service (SMTP or Brevo); the `notify` capability covers it, so a
+      plugin needs no `email` capability for it. The capability's `channels` names the ones a plugin may use; one no
+      provider gives is never used. Others (WhatsApp, SMS) come with their provider's first plugin. A message to a
+      blocked address is `skipped` with the error `suppressed` (point 29.6).
+    - Each person's choice (17 November 2026, batch C3): a message goes through the channels the person chose, decided
+      when it goes, among those the plugin declares and that are ready; email when they chose nothing. Choosing a
+      channel is their opt-in, kept with their user account and found, downloaded and erased with them
+      ([0018](0018-privacy-and-the-european-market.md) point 3); every channel but email needs it. None of their chosen
+      channels can take it: email, written on the planned row (`sent_via`, and the fallback in its note); email can't
+      either: CONFLICT at once, `failed` with the reason when planned. Files go by email only. Only the signed-in user
+      of a plugin's user route reads or changes their own choice (`notifyChoices`, `chooseNotifyChannels`), among the
+      channels that plugin declares; other plugins' channels stay as chosen.
     - Planned messages are found and erased with the person they are for, purged after 30 days once sent, called off
       or skipped (retention `notifications`), and deleted with the plugin.
     - Untrusted plugins notify the instance's admins only: `notify.admins { subject, text, at?, key? }` (one
@@ -440,7 +451,9 @@ them services), and a plugin calls one small interface.
       ([0008](0008-one-capabilities-declaration.md) point 12).
     - The appointments plugin plans a reminder with each booking (in its transaction), its *Reminder (hours before)*
       setting deciding when (24 by default, 0 for none; none for an appointment sooner than that), with when, where and
-      the cancel link, and calls it off with a cancellation. It can't be turned off apart from the booking.
+      the cancel link, and calls it off with a cancellation. It can't be turned off apart from the booking. It goes
+      through the visitor's chosen channel (email so far), which a signed-in visitor sees and chooses at
+      `/my/reminders` (batch C3).
 26. **Thread tasks** (built 7 November 2026, the website's accessibility check first; manifest part `threadTasks`):
     work a trusted plugin runs in a worker thread with a time and a memory budget, so a slow or runaway run never
     holds up the API's event loop. They replaced core's own accessibility check in a worker thread (`ThreadChecks`,
@@ -668,9 +681,69 @@ them services), and a plugin calls one small interface.
       another address). Permission `settings.update` (admins only, as the Email screen); saving and resetting take the
       session, never a token ([0006](0006-accounts-roles-and-permissions.md) point 12), as the email settings do. Audited as
       `email.templates.update` (target `email-template`, `meta.change` `edit` or `reset`, `meta.language`).
-    - **30.6 Plugins.** Not covered: a plugin writes its own text. The design leaves room: an id is `<group>.<what>`, so a
-      plugin's emails could be declared in its manifest under its name and stored in the same table, if a plugin ever needs
-      admins to edit its wording.
+    - **30.6 Plugins.** Built in point 32: a plugin declares its emails in its manifest and admins edit them on this screen.
+
+31. **Bulk mail rules** (built 17 November 2026, batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9, migration
+    `0004_email_bulk_subscriptions`; experimental in the SDK, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+    point 6, until a second, different plugin uses it: the `newsletter-probe` fixture is the first user, the newsletter
+    plugin of `plans/newsletter-next-2026-11-17.md` the second). Marketing mail has rules transactional mail does not.
+    - **31.1 Two kinds of mail, two doors.** `sendEmail` is transactional (a confirmation, an order, a form reply) and
+      never waits for a list. A plugin's list mail goes only through `sendBulkEmail`, which marks the send as bulk in
+      core (`BulkDelivery`; a plugin cannot add headers or call a mail bulk through `sendEmail`). The email log has a
+      column `kind` (`transactional` or `bulk`). Bulk mail is **not counted** toward the emails-per-day limit (point 17 of
+      [0002](0002-an-instance-anywhere-docker-runs.md)) and has a cap of its own, 5000 in 24 hours per plugin, so a
+      newsletter can never take the room of an order confirmation. A plugin needs the `email` capability for both; the
+      calls are trusted plugins' only. Core's own code has no lists.
+    - **31.2 Double opt-in with proof.** `requestBulkSubscription` keeps a `pending` row per plugin, list and address
+      (`email_bulk_subscriptions`) with the proof: the consent text exactly as the person saw it, where they signed up, when
+      they asked and, once they follow the link in the confirmation mail, when they confirmed (`confirmed`). No IP address
+      and no user agent are kept. The token is 256 random bits, only its SHA-256 is stored, and it works for seven days; a
+      link from before the person unsubscribed never joins them again. The confirmation mail is transactional and carries no
+      list content; a plugin's route confirms with a `POST`, because a mail scanner follows every `GET`.
+    - **31.3 One click and the headers.** Every bulk mail has `List-Unsubscribe: <link>` and `List-Unsubscribe-Post:
+      List-Unsubscribe=One-Click` (RFC 8058), `Precedence: bulk`, and the same link in a footer (English or Dutch). The
+      link is the plugin's own public route plus `?token=`, https only (http on localhost for development); the token is 256
+      random bits that belong to one subscription, so it unsubscribes one address from one list and nothing else.
+      `unsubscribeBulk` takes `via: 'one-click'` (the mail program's `POST`) or `'link'` (the page's button) and is idempotent.
+      One message per subscriber, so each has their own link. The drivers pass `headers` on (SMTP, Brevo).
+    - **31.4 Suppression per list.** Only `confirmed` rows get bulk mail. A person who unsubscribed gets none until they go
+      through a new confirmation; a hard bounce or a complaint (point 29) ends every subscription of the address
+      (`bounced`, `complained`), and while a block stands (point 29, also an admin's) a sign-up is refused (`blocked`) with no
+      mail. A failed bulk mail tried again from the queue checks its list again, so someone who left meanwhile gets nothing.
+    - **31.5 Against sign-up abuse.** One confirmation mail per subscription an hour (`cooldown`) and 200 an hour per
+      plugin (`limited`): sign-ups can neither fill one inbox nor make the instance send mail at will. The statuses are for
+      the plugin; its public route answers the visitor the same whatever happened, so it never says whether an address is known.
+    - **31.6 Privacy.** The subscriptions are personal data (found, exported and erased with the address; erasing also
+      erases the proof and a person's unsubscribe, so a plugin that must remember who left keeps its own suppression
+      or asks the person again); a sign-up never confirmed is purged after 30 days (retention kind `email-bulk-pending`).
+    - **31.7 Not covered.** An admin screen for lists (a plugin shows its own), per-person open and click tracking (the newsletter
+      plan, NW4), a provider's own contact lists (NW2), and a separate sending address or IP for bulk mail.
+
+32. **Editable emails and address watchers for plugins** (built 17 November 2026, batch C8 of [0049](0049-what-belongs-in-core.md)
+    point 9.9; experimental in the SDK, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6, until a second,
+    different plugin uses them: commerce's order confirmation and appointments' booking confirmation are the first two).
+    - **32.1 Templates.** The manifest part `emailTemplates` (needs the `email` capability) declares a plugin's emails by
+      key (lower case letters, digits and hyphens): a title and description in `en` and `nl`, the placeholders (`{name}`,
+      `required` ones must stay in an edited body, a sample for the preview) and the default subject and body in both
+      languages. The loader refuses a plugin whose default uses a placeholder it does not declare or drops a required one,
+      one with a language missing, a key that is not lower case, or an id that is one of core's. The id is
+      `<plugin>.<key>`; edited versions are stored in the same table as core's (`email_templates`, point 30.3), with the
+      same checks, the same `baseUpdatedAt` guard and the same audit action. The Messages screen shows them in a group
+      **Plugins**, named by the plugin in the admin's language, only while the plugin is on (an off plugin's id is NOT_FOUND).
+    - **32.2 Writing one.** `composePluginEmail(ctx, key, language, values)` gives `{ subject, text }` for `sendEmail`: the
+      edited wording or the default, filled as plain text exactly as core's are (point 30.4: a value is never read as a
+      placeholder, the subject is one line, a line that held only an empty placeholder goes). It reads the declaration of the
+      plugin the context belongs to, never another's; a declared placeholder without a value throws (a bug in the plugin),
+      and an edited text that no longer fits is passed over for the default and logged. Core's `composeEmail` is unchanged.
+    - **32.3 Address watchers are events.** A person's address changing is an event on the bus ([0051](0051-one-event-bus.md)),
+      not a mechanism of its own: `team.member.email-changed` (`{ from, to }`, subject the member), emitted in the
+      transaction of the change, by a member's confirmed change of their own address and by an admin's edit. A plugin with the
+      `subscribe` capability hears it in `on` (its full view; the addresses are personal data, so there is no external view for
+      webhooks) and follows the new address in its own records. Visitors' accounts cannot change their address yet; their event
+      comes with that feature. The blocked-address watchers of point 29 (`registerAddressWatcher`, which name the form or booking
+      address an alert is about) stay core's own until the forms plugin (batch E3) needs them.
+    - **32.4 Not covered.** HTML or rich text (plain text only), more languages than English and Dutch, and the plugin's data in a
+      mail's attachments (a plugin builds those itself, as appointments' `.ics`).
 
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
@@ -801,6 +874,9 @@ them services), and a plugin calls one small interface.
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
 | A reminder sent twice, or after it was called off or its plugin switched off | Each notification is claimed before it is sent, by its job or a test's run; calling it off takes its job back, and a call-off and a plugin that is off are checked when it is due | `shade/test/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
 | A plugin sending messages it may not, or another plugin's | Only from the plugin's own context with the `notify` capability; keys are the plugin's own | `notify.test.ts`: "refuses a plugin without the capability, core's own contexts, a planned one without a key, and odd messages" |
+| A notification sent through a channel the person didn't opt into (batch C3) | A message's channels are only those the person chose, decided when it goes; every channel but email needs that choice, whatever the plugin declares; files go by email only | `notify.test.ts`: "never takes a channel the person did not opt into, though the plugin declares it and it is ready (threat: a channel without opt-in)", "goes through the channels the person chose, decided when it goes, and only those the plugin declares" |
+| Spoofed channel choices: a plugin or visitor opting someone else in, or changing their choice (batch C3) | Only the signed-in user of the plugin's own user route reads or writes their own choice (`requestUserOf`, never an id from a body, a schedule or a public route); only among the channels that plugin declares; another plugin's channels stay as chosen | `preferences.test.ts`: "refuses anyone but the signed-in user of the request, a channel the plugin does not offer, and a plugin without notify (threat: spoofed choices)" |
+| A notification lost quietly when a chosen channel is down (batch C3) | It falls back to email, written on the row; with no channel at all it is refused (CONFLICT) or `failed` with the reason | `notify.test.ts`: "falls back to email when a chosen channel is not ready, and fails visibly when nothing can take it" |
 | A listener seeing a change that rolled back (point 27) | Its job is written in the sender's transaction | `shade/test/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener acting with the sender's rights (point 27) | It runs as its own actor (`asPlugin`) and gets only the event | `events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener that is off still acting (point 27) | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |
@@ -818,6 +894,15 @@ them services), and a plugin calls one small interface.
 | A team member locked out by a stale block (point 29) | Link mail always goes and lifts `hard` and `soft`; admins can unblock | `suppressions.test.ts` |
 | The business silently missing form submissions (point 29) | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
 | A mail server's time-out misread as a hard bounce (point 29) | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |
+| Unsubscribe link forgery: one address unsubscribed by guessing another's link, or one link unsubscribing everything (point 31) | The token is 256 random bits of one subscription, looked up exactly and only within the plugin's own rows; any other token is NOT_FOUND | `shade/test/features/email/server/bulk.test.ts`: "unsubscribes with one click, only that list and that address, and stops the mail" |
+| A mail-bomb through sign-ups: one inbox filled, or the instance made to send mail at will (point 31) | One confirmation an hour per subscription and 200 an hour per plugin; the visitor is answered the same either way | `bulk.test.ts`: "sends one confirmation an hour per subscription and a few hundred per plugin, so sign-ups cannot fill an inbox" |
+| Re-subscribing a suppressed address, or an old confirmation link joining someone who left (point 31) | A block refuses the sign-up with no mail; after an unsubscribe only a new confirmation joins; a link from before never does | `bulk.test.ts`: "never mails a bounced or complaining address again on any list, and refuses its sign-ups", "lets a person who left join again, but only through a new confirmation, and never mails them before it", "refuses a confirmation that is wrong, expired, from a link of another plugin, or from before the person left" |
+| Bulk mail using up the room of transactional mail (point 31) | Bulk is logged as `bulk`, left out of the day's limit and capped per plugin on its own | `bulk.test.ts`: "keeps bulk mail out of the day's limit, so a confirmation of an order still goes", "has its own cap per plugin, which another plugin's mail and transactional mail never feel" |
+| A plugin adding headers or its own unsubscribe link, or a header injected through a link (point 31) | Headers are set by core on the bulk door only; links are validated URLs (https), the subject is one line | `bulk.test.ts`: "cannot be reached through sendEmail: a plugin cannot add headers or call a mail bulk itself", "is for plugins with the email capability only, with https links, and a placeholder in the confirmation text" |
+| Mail to someone who left while a failed bulk mail waited on the queue (point 31) | The queue checks the list again on every try | `bulk.test.ts`: "checks again when a failed bulk mail is tried again: someone who left meanwhile gets nothing" |
+| A value or an edit injecting placeholders, markup or header lines into a plugin's email (point 32) | Plain text only; values are filled once and never read as placeholders; the subject is one line of at most 200 characters; an edit may name only declared placeholders | `shade/test/features/email/server/plugin-templates.test.ts`: "fills the placeholders as plain text: a value is never read as a placeholder or as a new header line", "sends the admin's edited wording, refuses an edit that loses a required placeholder or names an unknown one, and goes back to the default" |
+| A plugin reading or writing another plugin's, or core's, email wording (point 32) | `composePluginEmail` reads the declaration of the context's own plugin; an id that is one of core's is refused at load; editing needs `settings.update` | `plugin-templates.test.ts`: "is for the plugin that declared it, and every placeholder needs a value", "refuses a plugin whose declaration does not hold together", "shows them on the Messages screen in a group of their own, named by the plugin, and only while the plugin is on" |
+| A plugin's own records left on an address that changed, or a plugin learning addresses it should not (point 32) | The change is an event heard with `subscribe`, in the full view for trusted plugins only; no external view | `shade/test/features/team/server/password-links.test.ts`: "announces a changed address as an event, for the plugins whose records follow it (decision 0010 point 32)" |
 
 ## Consequences
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.
@@ -944,3 +1029,6 @@ them services), and a plugin calls one small interface.
 - 17 November 2026: `sendWebhookEvent` is removed (a plugin sends with `emit`), the `webhooks` capability takes no `events` list (each event is declared in `emits` with an external view, and is a line of the consent), and a stored tree's `repeat.live` is no longer read (points 20 and 24), batch K2 (mess review rank 2).
 - 17 November 2026: point 14 says untrusted plugins' schedules run on the same `Scheduler`, in their sandbox
   ([0008](0008-one-capabilities-declaration.md) point 11, batch C6 of [0049](0049-what-belongs-in-core.md)).
+- 17 November 2026: point 25 amended with batch C3 ([0049](0049-what-belongs-in-core.md) point 9.6): channels named by their provider, email the first; each person's channel choice and opt-in, routed when a message goes, falling back to email or failing visibly; the appointments plugin's reminders through the visitor's channel; three threat rows with their tests.
+- 17 November 2026: point 31, bulk mail rules (double opt-in with proof, `List-Unsubscribe` with one click, suppression per list, bulk apart from transactional mail; batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9); experimental in the SDK.
+- 17 November 2026: point 32, editable emails for plugins (the manifest part `emailTemplates`, `composePluginEmail`, the Plugins group on the Messages screen) and address watchers as an event (`team.member.email-changed`); batch C8 of [0049](0049-what-belongs-in-core.md) point 9.9; experimental in the SDK.

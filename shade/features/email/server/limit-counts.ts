@@ -1,4 +1,4 @@
-import { and, count, gte, inArray, sql } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { registerUsageCount } from '../../limits/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -9,7 +9,7 @@ const SENT = ['sent', 'retrying', 'bounced', 'complained']
 
 /** What counts toward the emails-per-day limit (decision 0002 point 17): emails sent since midnight in the site's time zone. */
 registerUsageCount('emails-per-day', 'email', async (db, now) => {
-  const [row] = await db.select({ value: count() }).from(emailLog).where(and(gte(emailLog.createdAt, await midnight(db, now)), inArray(emailLog.status, SENT)))
+  const [row] = await db.select({ value: count() }).from(emailLog).where(and(gte(emailLog.createdAt, await midnight(db, now)), inArray(emailLog.status, SENT), eq(emailLog.kind, 'transactional')))
   return row?.value ?? 0
 }, midnight)
 

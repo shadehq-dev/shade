@@ -14,7 +14,7 @@ export const EmailTemplateLanguage = z.enum(EMAIL_TEMPLATE_LANGUAGES)
 export type EmailTemplateLanguage = z.infer<typeof EmailTemplateLanguage>
 
 /** How the Messages list groups the emails. */
-export const EMAIL_TEMPLATE_GROUPS = ['team', 'users', 'forms', 'alerts'] as const
+export const EMAIL_TEMPLATE_GROUPS = ['team', 'users', 'forms', 'alerts', 'plugins'] as const
 export type EmailTemplateGroup = (typeof EMAIL_TEMPLATE_GROUPS)[number]
 
 /**
@@ -266,8 +266,11 @@ export type SendEmailTemplateTestInput = z.input<typeof SendEmailTemplateTestInp
 
 /** One email as the Messages screen shows it: per language the text that goes, whether it is edited, and the default. */
 export interface EmailTemplateView {
-  id: EmailTemplateId
+  /** Core's id (`team.invite`) or a plugin's (`<plugin>.<key>`, decision 0010 point 32). */
+  id: string
   group: EmailTemplateGroup
+  /** Only for a plugin's email: whose it is and what it is called in each language (core's are named in the admin's texts). */
+  plugin?: { name: string, title: Record<EmailTemplateLanguage, string>, description: Record<EmailTemplateLanguage, string> }
   placeholders: { name: string, required: boolean, sample: Record<EmailTemplateLanguage, string> }[]
   languages: Record<EmailTemplateLanguage, EmailText & { edited: boolean, updatedAt: string | null, default: EmailText }>
 }

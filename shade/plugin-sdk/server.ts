@@ -284,6 +284,9 @@ export { pluginCache, type CacheOptions, type CacheTag, type CacheValue, type Pl
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
+// Notify's channels (decision 0049 point 9.6, batch C3), experimental until a second, different plugin uses them: the
+// channels a plugin offers the signed-in user of its user route, and that user's own choice among them (their opt-in).
+export { chooseNotifyChannels, notifyChoices, type NotifyChannelChoice } from '../features/notify/server/preferences.ts'
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
@@ -378,6 +381,12 @@ export { isAvailable } from '../kernel/plugins/switch.ts'
 // Capabilities with a provider in foundation (decision 0010).
 export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
 export type { SendEmailResult } from '../features/email/shared/email.ts'
+// A plugin's emails an admin may edit (decision 0010 point 32, batch C8): declared in the manifest's `emailTemplates`, written with `composePluginEmail`. Experimental.
+export { composePluginEmail } from '../features/email/server/templates.ts'
+export type { PluginEmailTemplate } from '../features/email/server/manifest.ts'
+// Bulk mail rules (decision 0010 point 31, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
+export { confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../features/email/server/bulk.ts'
+export type { BulkSubscriptionRef, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../features/email/shared/bulk.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
 export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'
