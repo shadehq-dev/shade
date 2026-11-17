@@ -31,7 +31,9 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   `apps/api/src/http/controllers/ai.ts`, which refuses a JSON-RPC batch of more than one message (the limit counts
   requests) and imports `@shadestack/core/mcp`, and with it the MCP SDK, on the first call); `GET /api/ai-changes` and `POST /api/ai-changes/:versionId/revert`
   (`apps/api/src/routes/api.ts`, handlers `changes` and `revert` in `apps/api/src/http/controllers/ai.ts`).
-- Tokens: `resolveApiToken` in `shade/features/team/server/team.ts` (mcp tokens resolve only for active ai users).
+- Tokens: `resolveApiToken(ctx, raw, 'mcp')` in `shade/features/team/server/team.ts` (mcp tokens resolve only for active
+  ai users; the actor carries `token: { kind: 'mcp', actions: [] }` and holds what its `ai` member may; its events'
+  principal is `token`).
 - Plugins: a manifest's `mcp.tools` entries are `{ exposure, spec }`; `validatePlugin` and `loadPlugins` in
   `shade/kernel/plugins/loader.ts` require `safe-for-ai` tools to have a fixed action granted to `ai`, not
   forbidden, a `<plugin>_` name prefix, a `.read` action when read-only and none when writing; `activeMcpTools` drops tools of plugins

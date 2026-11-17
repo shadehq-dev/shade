@@ -69,7 +69,7 @@ with "(to be built)" or "(when a client asks)".
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds; the system actor | Built |
 | [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except user profiles, default roles and the islands' sockets |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built |
-| [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); partly built (classes, `CEILINGS`, `decide()` and roles as grants, 16 November 2026) |
+| [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); partly built (classes, `CEILINGS`, `decide()`, roles as grants and tokens, 17 November 2026) |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings |
 
 ### Plugins

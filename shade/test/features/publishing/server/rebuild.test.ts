@@ -43,7 +43,7 @@ describe('requestRebuild', () => {
     setPluginGrants('site-builder', ['rebuild.request'])
     requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')
     expect(requests).toEqual([['site-builder: nightly', pluginActor('site-builder').id]])
-    expect(() => requestRebuild(context({ ...editor, readOnly: true }, 'site-builder'), 'x')).toThrow(/A read token changes nothing/)
+    expect(() => requestRebuild(context({ ...editor, token: { kind: 'read', actions: [] } }, 'site-builder'), 'x')).toThrow(/A read token changes nothing/)
     expect(() => requestRebuild(context(null, 'site-builder'), 'x')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     // Only from a plugin's code, with the context SHADE gave it.
     expect(() => requestRebuild(context(editor), 'x')).toThrow(/called by a plugin's code/)

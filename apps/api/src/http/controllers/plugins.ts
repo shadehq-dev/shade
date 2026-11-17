@@ -75,7 +75,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ctx = await contextFromSession(c, { tokens: true })
       if (!ctx.actor) throw unauthorized()
     } else if (auth === 'token') {
-      ctx = await contextFromToken(c, 'read')
+      ctx = await contextFromToken(c, 'content')
     } else if (auth === 'user') {
       user = await signedInUser(c)
       // The user is not an actor and holds no permissions (decision 0011): the plugin acts as itself (0008).

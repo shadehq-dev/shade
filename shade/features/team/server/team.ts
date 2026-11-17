@@ -5,7 +5,7 @@ import './limit-counts.ts'
 import { programActor, TeamRole } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -13,7 +13,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
-import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, mayHold } from '../../../kernel/permissions.ts'
+import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, dataTokenActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
@@ -349,32 +349,33 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
 }
 
 /**
- * Turns a `Authorization: Bearer <token>` value into an actor.
+ * Turns a `Authorization: Bearer <token>` value into an actor, for the API `surface` it was sent to (decision 0050
+ * point 5).
  *
- * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind ≠ `requiredKind`. A build
- *   token also passes where a read token is required: it reads like one, and may report builds besides.
+ * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind does not serve `surface`
+ *   (`TOKEN_PRESETS`): read and build tokens the content API, data tokens the data API, automation tokens the admin
+ *   API by bearer, MCP tokens MCP, and a program's token the content and data APIs.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
- * - A `program` token (decision 0002 point 14) passes where a read or data token is required, never on MCP, and acts as its
- *   service (`programActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
- *   must still be active.
- * - An `automation` token (decision 0006 point 12) passes only where one is required (the admin API, by bearer) and
- *   acts as its owner, with the owner's role as it is now **and** only its actions (`can`); never an ai user's.
+ * - A `program` token (decision 0002 point 14) acts as its program (`programActor`, named by the token), its own
+ *   principal, with exactly its actions; its owner, the admin who approved it, must still be active.
+ * - Every other token acts as its member, with the member's role as it is now **and** the token's own set
+ *   (`TOKEN_PRESETS`): what the member loses, the token loses at once. An automation token is never an ai user's.
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
  * - No audit entry.
  */
 export async function resolveApiToken(
   ctx: ServiceContext,
   rawToken: string,
-  requiredKind: ApiTokenKind
+  surface: TokenSurface
 ): Promise<Actor | null> {
-  return (await resolveApiTokenUse(ctx, rawToken, requiredKind))?.actor ?? null
+  return (await resolveApiTokenUse(ctx, rawToken, surface))?.actor ?? null
 }
 
 /** `resolveApiToken`, with the token's id: the API records the call under it (its recent calls, `token-requests.ts`). */
 export async function resolveApiTokenUse(
   ctx: ServiceContext,
   rawToken: string,
-  requiredKind: ApiTokenKind
+  surface: TokenSurface
 ): Promise<{ actor: Actor, tokenId: string } | null> {
   if (!rawToken.startsWith('shd_')) return null
   const [row] = await ctx.db
@@ -392,9 +393,7 @@ export async function resolveApiTokenUse(
     .where(eq(apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
-  const kindFits = row.kind === requiredKind || (requiredKind === 'read' && row.kind === 'build')
-    || (row.kind === 'program' && (requiredKind === 'read' || requiredKind === 'data'))
-  if (!row.user.active || !kindFits) return null
+  if (!row.user.active || !TOKEN_PRESETS[row.kind].surfaces.includes(surface)) return null
   if (row.kind === 'mcp' && row.user.role !== 'ai') return null
   if (row.kind === 'automation' && row.user.role === 'ai') return null
 
@@ -404,17 +403,11 @@ export async function resolveApiTokenUse(
       eq(apiTokens.id, row.id),
       or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
-  // A read token only reads, whatever its owner may do (see `can`).
-  if (row.kind === 'read') return { actor: { ...actorOf(row.user), readOnly: true }, tokenId: row.id }
-  // A build token reads, and reports builds (`build.report`).
-  if (row.kind === 'build') return { actor: { ...actorOf(row.user), readOnly: true, build: true }, tokenId: row.id }
-  // A data token only reaches its collections (decision 0006).
-  if (row.kind === 'data') return { actor: { ...actorOf(row.user), grants: row.grants ?? {} }, tokenId: row.id }
   // A program's token acts as the program, with what its declaration uses (decision 0002 point 14).
   if (row.kind === 'program') return { actor: programActor(row.name, row.actions ?? []), tokenId: row.id }
-  // An automation token acts as its owner, with only its actions (decision 0006 point 12).
-  if (row.kind === 'automation') return { actor: { ...actorOf(row.user), automation: row.actions ?? [] }, tokenId: row.id }
-  return { actor: actorOf(row.user), tokenId: row.id }
+  // Every other token acts as its member, within its own set (decision 0050 point 5).
+  const actions = row.kind === 'data' ? dataTokenActions(row.grants ?? {}) : row.kind === 'automation' ? [...row.actions ?? []] : []
+  return { actor: { ...actorOf(row.user), token: { kind: row.kind, actions } }, tokenId: row.id }
 }
 
 /**
@@ -852,7 +845,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
 function automationActionsOf(actor: Actor): string[] {
   // Only a team member who signed in: not the CLI's system actor, a plugin, a service or another token.
   if (actor.role !== 'admin' && actor.role !== 'editor') return []
-  if (actor.readOnly || actor.grants || actor.automation) return []
+  if (actor.token) return []
   return listActions().filter(action => mayHold('token', action) && can(actor, action as Action))
 }
 

@@ -7,7 +7,7 @@ import { assertInPerson } from '../../../kernel/permissions.ts'
 export function memberOf(ctx: ServiceContext): string {
   assertInPerson(ctx.actor)
   const id = teamMemberIdOf(ctx)
-  if (!id || ctx.actor.readOnly || ctx.actor.build || ctx.actor.grants) {
+  if (!id || ctx.actor.token) {
     throw forbidden({ key: 'dashboard.errors.membersOnly' }, 'Only a signed-in team member has a dashboard')
   }
   return id

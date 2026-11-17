@@ -111,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     rebuild: { request: () => {}, flush: async () => {} }
   })
   /** A read token's context, as the read API's middleware makes it. */
-  const token = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', readOnly: true })
+  const token = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
   it('runs a read model as the plugin\'s reader, whoever\'s token calls it', async () => {

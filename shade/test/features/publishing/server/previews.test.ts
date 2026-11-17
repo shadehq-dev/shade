@@ -46,7 +46,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core previews (C14)', () => {
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** A site's read token, as the content API's caller. */
-  const reader = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site', readOnly: true })
+  const reader = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site', token: { kind: 'read', actions: [] } })
   let eva: ServiceContext
   let evaId: string
   let site: string

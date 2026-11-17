@@ -232,7 +232,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   it('refuses everyone but admins', async () => {
     const editor: Actor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }
-    const readToken: Actor = { ...system, readOnly: true }
+    const readToken: Actor = { ...system, token: { kind: 'read', actions: [] } }
     await expect(listAlerts(context(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getAlertRules(context(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(checkAlerts(context(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })

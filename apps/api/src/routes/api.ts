@@ -182,7 +182,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/purge-targets/:id/test', purgeTargets.test)
     .delete('/purge-targets/:id', purgeTargets.destroy)
   // A frontend's builder reports a build with a build token (decision 0017 point 11.2), as the website's builder does.
-  routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('read'), rateLimit(LIMITS.buildReport)] })
+  routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('content'), rateLimit(LIMITS.buildReport)] })
     .post('/:id/builds/report', purgeTargets.report)
 
   // Releases (decision 0012).

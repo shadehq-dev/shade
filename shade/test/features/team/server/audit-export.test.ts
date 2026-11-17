@@ -111,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     await expect(auditExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // An automation token acts for its owner but is never them.
-    await expect(auditExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', automation: ['audit.read'] }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(auditExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['audit.read'] } }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('asks for a second factor that is set up, the right password and days the export takes', async () => {
