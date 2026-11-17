@@ -144,6 +144,7 @@ GET /api/plugins/content-probe/posts                               404       404
 GET /api/plugins/health                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/oauth/:plugin                                     401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/plugins/oauth/callback                                    403       403  403    403    401  401   401  401       401         401 401       401        403
+GET /api/plugins/outbound                                          401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/packages                                          401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/plugins/packages/:name/:version/*                         401       401  404    404    401  401   401  401       401         401 401       401        404
 GET /api/plugins/packages/admin                                    401       401  200    200    401  401   401  401       401         401 401       401        200
@@ -414,6 +415,7 @@ PUT /api/payments/settings                                         401       401
 PUT /api/plugins/capabilities/:name/:capability                    401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/catalog/:name/enabled                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/catalog/:name/settings                            401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/plugins/outbound                                          401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/untrusted/:name/pages/:slug                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404

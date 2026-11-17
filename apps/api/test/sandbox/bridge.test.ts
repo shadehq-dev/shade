@@ -232,7 +232,8 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
     counters = {
       hit: async () => { throw new Error('Redis is not connected (reconnecting)') },
       peek: async () => 0,
-      reset: async () => {}
+      reset: async () => {},
+      keys: async () => []
     }
     const answer = await egress('https://api.example.test/ok')
     expect(answer.status).toBe(503)

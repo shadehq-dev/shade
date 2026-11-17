@@ -162,6 +162,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   // Off, as it is: the sweep must not close the instance it calls.
   'PUT /api/maintenance': { body: { on: false } },
   'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },
+  'PUT /api/plugins/outbound': { body: { plugin: 'no-such-plugin', callsPerMinute: 5 } },
   'POST /api/plugins/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },
   'POST /api/plugins/packages': { body: { file: 'not a package', acceptTrusted: true } },
   'POST /api/plugins/packages/check': { body: { file: 'not a package' } },
