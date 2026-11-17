@@ -28,3 +28,8 @@ export { Slug } from '../kernel/common.ts'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments.ts'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars.ts'
 /** The permission names. A plugin adds its own: `declare module '@shadestack/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
+// Money (decision 0018 point 9; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, VAT from gross, writing and reading.
+export {
+  addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney, netOfGross,
+  parseMoney, rateTenths, scaleMoney, subtractMoney, sumMoney, vatInGross, vatOnNet, type AllocateOptions, type Money, type Rounding
+} from '../kernel/money.ts'
