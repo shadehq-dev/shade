@@ -216,7 +216,8 @@ and should not pause the shop because Mollie was down for three minutes.
    plugins never hear it. Errors leave the instance
    only where the operator says so, in two ways that work together (point 11.5): the official forwarding plugin
    `shade-plugin-error-forwarding` (`plugins/error-forwarding`), and core's own error-reporting port. An error goes
-   once, and with the port's address set, never nowhere.
+   once, and with the port's address set, never nowhere, except what the forwarding plugin's admin keeps in the
+   instance (point 11.5: `'kept'`); the error log stays the record.
 9. **Security testing built in** (old 0071):
    - **An access-control test of every route** (`apps/api/test/sweep/access.test.ts` to `access-4.test.ts`, which run
      `access-sweep.ts` in four parts side by side, with `access-table.ts`): the real app, both container roles, core's
@@ -335,10 +336,12 @@ and should not pause the shop because Mollie was down for three minutes.
       (`apps/api/src/error-reporting/sentry.ts`) posts a Sentry envelope with `fetch`: no user, request, server name or
       breadcrumbs; redirects refused; at most ten sends in flight. Browser errors from sites go only when the operator
       says so as well (`SHADE_ERROR_REPORTING_SITE=true`), for the plugin and the port alike. The forwarding hook is the
-      manifest part `errorForwarding` (`forward(ctx, error)` answering `'sent'` or `'declined'`; one trusted plugin per
+      manifest part `errorForwarding` (`forward(ctx, error)` answering `'sent'`, `'kept'` or `'declined'`; one trusted plugin per
       instance; refused for untrusted plugins; no capability of its own beyond the plugin's `network`). The rule
       (`shade/features/errors/server/forwarding.ts`): a registered forwarder whose plugin is on is called first, with a
-      5-second limit; `'sent'` ends it; `'declined'`, a throw or a timeout goes to the port; no forwarder, or its plugin
+      5-second limit; `'sent'` ends it, and so does `'kept'` (amended 17 November 2026, error-forwarding ER3: the plugin's
+      settings keep the error in the instance, a browser's error by its switch or one sampled out, which only ever sends
+      less); `'declined'`, a throw or a timeout goes to the port; no forwarder, or its plugin
       off or not loaded, goes to the port. The plugin sees errors only once plugins load; the port also catches start-up,
       the plugin loader and a container whose plugins don't load. Without a DSN, a declined error is not sent: the docs
       say the DSN is the fallback. The error log stays the record: the port only copies, never waits
@@ -346,9 +349,11 @@ and should not pause the shop because Mollie was down for three minutes.
       dropped. A forwarder and the port are called for every occurrence of a group.
       The official plugin `shade-plugin-error-forwarding` (`plugins/error-forwarding`, capability `network` only): a
       default server and an optional second one (each an address setting and a secret DSN, since `network.fromSettings`
-      allows a setting's origin and core refuses an address with a key in it), an environment name, whether browser
-      errors go (off), and up to 20 ordered rules by source and plugin (default, other or don't forward; first match
-      wins). "Don't forward", a missing DSN or a browser error with its switch off answers `declined`; a non-2xx answer
+      allows a setting's origin and core refuses an address with a key in it), an environment name, browser errors kept in
+      the instance (the default), forwarded or left to the port, extra scrubbing (long numbers and ids, and the admin's
+      own words), and per rule a sample rate and fields to drop (ER3), and up to 20 ordered rules by source and plugin (default, other or don't forward; first match
+      wins). "Don't forward", a missing DSN or a browser error left to the port answers `declined`; a browser error kept in, or
+      one sampled out, answers `kept`; a non-2xx answer
       throws, so core falls back. It builds the same envelope and sends it with `pluginFetch`.
     - 11.6. **Privacy rules for all of it.** No personal data in logs, traces, metrics or reports: never a request or
       answer body, a header, a cookie, an IP address, an email address, a user's or team member's id or name, a query

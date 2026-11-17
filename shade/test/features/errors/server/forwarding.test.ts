@@ -116,7 +116,16 @@ describe('sending a stored error out (decision 0019 point 11.5)', () => {
     expect(sent.map(error => error.groupId)).toEqual(['declined', 'thrown', 'slow'])
   })
 
-  it('answers other than "sent" count as declined', async () => {
+  it('leaves the port alone when the plugin keeps the error in the instance (amended 17 November 2026)', async () => {
+    const calls = forwarder(async () => 'kept')
+    reportOutside(context({ ...port, browserErrors: true }), group({ reported: 'browser', source: 'site' }), 'new')
+    reportOutside(context(port), group({ id: 'sampled-out' }), 'repeat')
+    await settle()
+    expect(calls).toHaveLength(2)
+    expect(sent).toEqual([])
+  })
+
+  it('answers other than "sent" or "kept" count as declined', async () => {
     forwarder(async () => 'yes' as never)
     reportOutside(context(port), group(), 'new')
     await settle()
