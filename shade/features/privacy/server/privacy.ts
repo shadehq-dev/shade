@@ -67,6 +67,23 @@ export function isAccountTable(table: PgTable): boolean {
 }
 
 /**
+ * Plugin tables referring to accounts that core itself finds, exports and erases by account (a plugin's profile table,
+ * decision 0011 point 6), so they need no `personalData` source of the plugin's: each reader, registered by the part
+ * that keeps them, names a plugin's such tables by SQL name.
+ */
+const coveredTableReaders: ((plugin: object) => readonly string[])[] = []
+
+/** Adds a reader of the account tables a part covers for a plugin (users: its profile table). */
+export function registerCoveredAccountTables(reader: (plugin: object) => readonly string[]): void {
+  coveredTableReaders.push(reader)
+}
+
+/** The plugin's tables, by SQL name, whose rows core finds, exports and erases with the account. */
+export function coveredAccountTables(plugin: object): Set<string> {
+  return new Set(coveredTableReaders.flatMap(reader => reader(plugin)))
+}
+
+/**
  * Where people's accounts are found by email address (users, decision 0011), registered by the part that owns them,
  * so data kept by account id (kv's `forUser`) is found and erased with the person without privacy reading that table.
  */

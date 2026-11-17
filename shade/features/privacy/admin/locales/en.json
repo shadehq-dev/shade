@@ -10,6 +10,7 @@
     "kinds": {
       "userAccount": "Website account",
       "userRoles": "Roles on the website (from plugins)",
+      "userProfiles": "What plugins keep on the account's profile",
       "pluginKv": "What plugins keep for their account (kv)",
       "formSubmissions": "Form submissions",
       "emailLog": "Emails sent to them",

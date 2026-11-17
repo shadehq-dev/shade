@@ -85,6 +85,7 @@
       "passwordWrong": "That password is not right",
       "resetTokenInBody": "The reset token belongs in the request body",
       "hasRole": "The user has this role already",
+      "defaultRole": "Every account with a confirmed address has this role already",
       "alreadyConfirmed": "This address is confirmed already",
       "linkExpired": "This link no longer works",
       "stillNeeded": "User accounts are still needed by a plugin with user roles or routes: switch it off first",

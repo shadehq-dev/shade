@@ -5,7 +5,7 @@ import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plug
 import * as z from 'zod'
 import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
+import { coveredAccountTables, isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -31,10 +31,12 @@ registerManifestPart({
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
-    // A table referring to a user's account holds that user's data: a source must find and erase it (0011).
+    // A table referring to a user's account holds that user's data: a source must find and erase it (0011), unless core
+    // does so itself with the account (a profile table, 0011 point 6).
     const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
+    const covered = coveredAccountTables(plugin)
     for (const table of Object.values(plugin.db?.tables ?? {})) {
-      if (refersToAccount(table) && !erased.has(getTableName(table))) {
+      if (refersToAccount(table) && !erased.has(getTableName(table)) && !covered.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to user accounts: list it in the tables of a personal data source that erases`)
       }
     }

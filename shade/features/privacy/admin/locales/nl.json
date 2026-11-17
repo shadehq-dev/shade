@@ -10,6 +10,7 @@
     "kinds": {
       "userAccount": "Account op de website",
       "userRoles": "Rollen op de website (van plugins)",
+      "userProfiles": "Wat plugins in het profiel van het account bewaren",
       "pluginKv": "Wat plugins voor hun account bewaren (kv)",
       "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",

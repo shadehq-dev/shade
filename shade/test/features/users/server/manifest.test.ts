@@ -1,9 +1,10 @@
-import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { capabilitiesBeyond, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { withRequirementsMet } from '../../../../kernel/plugins/requires.ts'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
+import { userReference } from '../../../../plugin-sdk/server.ts'
 
 /*
  * The manifest's `users` (decision 0011), checked when a plugin loads and when `shade-plugin build` packages
@@ -12,6 +13,11 @@ import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../ex
 
 const locations = pgTable('shop_locations', { id: uuid('id').primaryKey(), name: text('name').notNull() })
 const unusedDb = {} as never
+// Profile tables (decision 0011 point 6): one row per account, and ones that are not.
+const profiles = pgTable('shop_profiles', { id: uuid('id').primaryKey(), userId: userReference('user_id').notNull().unique(), street: text('street') })
+const loose = pgTable('shop_loose', { id: uuid('id').primaryKey(), userId: userReference('user_id') })
+const uniqueByConstraint = pgTable('shop_by_constraint', { userId: userReference('user_id').notNull() }, t => [unique('shop_by_constraint_user').on(t.userId)])
+const twoAccounts = pgTable('shop_two', { userId: userReference('user_id').notNull().primaryKey(), friendId: userReference('friend_id') })
 
 /** A plugin with roles; tests break one rule at a time. */
 function shop(extra: Partial<ShadePlugin> = {}, name = 'shop'): ShadePlugin {
@@ -127,11 +133,47 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ ['x'.repeat(61)]: {} }))).toThrow('must be a short name')
   })
 
-  it('refuses what is not built yet: a role\'s default and a profile table (decision 0011)', () => {
-    expect(() => validatePlugin(rolesWith({ customer: { default: true, can: ['bookings.own'] } }))).toThrow('user role "customer": default is not built yet in this SHADE')
-    expect(() => validatePlugin(shop({ users: { profile: { table: 'shop_locations', column: 'id' } } }))).toThrow('users.profile (a profile table) is not built yet in this SHADE')
+  it('refuses unknown keys of the part and a malformed one', () => {
     expect(() => validatePlugin(shop({ users: { roles: {}, members: true } as never }))).toThrow('users: "members" is not one of roles, profile')
     expect(() => validatePlugin(shop({ users: [] as never }))).toThrow('users must be { roles, profile }')
+  })
+
+  it('accepts a default role every account has, which others may include (decision 0011 point 11)', () => {
+    expect(() => validatePlugin(rolesWith({ customer: { default: true, can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' } }))).not.toThrow()
+    expect(() => validatePlugin(rolesWith({ customer: { default: false, can: ['bookings.own'] }, staff: { can: ['bookings.read'] } }))).not.toThrow()
+    expect(() => validatePlugin(rolesWith({ customer: { default: 'yes', can: ['bookings.own'] } }))).toThrow('user role "customer": default is true, false or left out')
+  })
+
+  it('refuses a default role with a scope, giving roles, including a scoped or giving role, or given by another role', () => {
+    expect(() => validatePlugin(rolesWith({ customer: { default: true, scope: 'locations' } }))).toThrow('user role "customer" is a default role, which every account has everywhere: it has no scope')
+    expect(() => validatePlugin(rolesWith({ fan: {}, customer: { default: true, can: [{ ability: 'users.roles.give', roles: ['fan'] }], includes: ['fan'] } }))).toThrow('user role "customer" is a default role: its members give no roles, or every account could')
+    expect(() => validatePlugin(rolesWith({ staff: { scope: 'locations', can: ['bookings.read'] }, customer: { default: true, includes: ['staff'] } }))).toThrow('user role "customer" is a default role, so it cannot include "staff", which is given per locations')
+    expect(() => validatePlugin(rolesWith({ fan: {}, boss: { includes: ['fan'], can: [{ ability: 'users.roles.give', roles: ['fan'] }] }, customer: { default: true, includes: ['boss'] } }))).toThrow('user role "customer" is a default role, so it cannot include "boss", whose members give roles')
+    expect(() => validatePlugin(rolesWith({ customer: { default: true }, boss: { includes: ['customer'], can: [{ ability: 'users.roles.give', roles: ['customer'] }] } }))).toThrow('user role "boss" can give "customer", a default role every account has: nobody gives it')
+  })
+
+  it('keeps the scope name organisation for core\'s own scope kind (decision 0054 point 5)', () => {
+    const organisation = pgTable('shop_organisation', { id: uuid('id').primaryKey() })
+    expect(() => validatePlugin(shop({ db: { tables: { locations, organisation }, migrationsFolder: 'migrations' }, users: { roles: { buyer: { scope: 'organisation' } } } }))).toThrow('user role "buyer": scope "organisation" is core\'s own scope kind (decision 0054)')
+  })
+
+  it('accepts a profile table: one of the plugin\'s tables, keyed to the account by a unique column (decision 0011 point 6)', () => {
+    const withProfile = (table: unknown, profile: unknown) => shop({ db: { tables: { locations, extra: table as never }, migrationsFolder: 'migrations' }, users: { roles: shop().users!.roles, profile: profile as never } })
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'user_id' }))).not.toThrow()
+    expect(() => validatePlugin(withProfile(uniqueByConstraint, { table: 'shop_by_constraint', column: 'user_id' }))).not.toThrow()
+    // Core covers the profile table: no personal data source of the plugin's needs to list it.
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'user_id' }))).not.toThrow('refers to user accounts')
+  })
+
+  it('refuses a profile that is no table of the plugin\'s, no column referring to the account, not one row per account, or a table referring to accounts twice', () => {
+    const withProfile = (table: unknown, profile: unknown) => shop({ db: { tables: { locations, extra: table as never }, migrationsFolder: 'migrations' }, users: { roles: shop().users!.roles, profile: profile as never } })
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles' }))).toThrow('users.profile must be { table, column }')
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'user_id', extra: 1 }))).toThrow('users.profile must be { table, column }')
+    expect(() => validatePlugin(withProfile(profiles, { table: 'other_profiles', column: 'user_id' }))).toThrow('users.profile: "other_profiles" is not one of the plugin\'s own tables (db.tables)')
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'owner' }))).toThrow('users.profile: the table shop_profiles has no column "owner"')
+    expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'id' }))).toThrow('users.profile: the column shop_profiles.id must refer to the user account (userReference)')
+    expect(() => validatePlugin(withProfile(loose, { table: 'shop_loose', column: 'user_id' }))).toThrow('users.profile: the column shop_loose.user_id must be unique and not null (one row per account)')
+    expect(() => validatePlugin(withProfile(twoAccounts, { table: 'shop_two', column: 'user_id' }))).toThrow('users.profile: the table shop_two refers to user accounts through another column too')
   })
 
   it('is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)', () => {
@@ -159,5 +201,8 @@ describe('user roles in the manifest (decision 0011)', () => {
     const giving = shop({ shares: { userRoles: ['staff'] }, users: { roles: { customer: {}, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff', 'customer'] }] } } } })
     expect(() => validatePlugin(giving)).not.toThrow()
     expect(capabilitiesBeyond(derivedCapabilities(giving), before)).toEqual(users(['role manager can give customer', 'role manager everywhere', 'shared role staff']))
+    // Making a role the default is new too: every account gets it.
+    const defaulted = derivedCapabilities(shop({ users: { roles: { customer: { default: true, can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }], scope: 'locations' } } } }))
+    expect(capabilitiesBeyond(defaulted, before)).toEqual(users(['role customer for every account']))
   })
 })

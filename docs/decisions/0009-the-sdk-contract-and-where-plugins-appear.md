@@ -131,7 +131,10 @@ where plugins add modules.
    `netOfGross`, `vatOnNet`, `formatMoney` and `parseMoney`, until a second, different plugin (payments, deposits or
    bookkeeping) uses it; commerce is the first. So is `findVisitorSocket` (the lookup of a plugin's socket and the
    messages a visitor may send on it, for the website editor's `listenSocket` and `sendSocket` actions;
-   [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). So are two keys inside
+   the manifest part `users` ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, batch C12): `profile` (commerce
+   is the first user) and a role's `default` (appointments is the first), each until a second, different plugin uses
+   it; the notice names whole parts only, so it says nothing for them, and the changelog lists them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on

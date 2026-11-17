@@ -43,6 +43,13 @@ const flat: ShadePlugin = {
   description: 'Test only',
   users: { roles: { fan: { can: ['cheer'] } } }
 }
+/** A default role every confirmed account has, and one above it that is given (decision 0011 point 11). */
+const everyone: ShadePlugin = {
+  name: 'everyone-roles',
+  version: '1.0.0',
+  description: 'Test only',
+  users: { roles: { regular: { default: true, can: ['visit'] }, vip: { includes: ['regular'], can: ['skip'] } } }
+}
 /** No roles of its own and no requirements: sees nobody's roles. */
 const stranger: ShadePlugin = { name: 'stranger', version: '1.0.0', description: 'Test only' }
 
@@ -54,7 +61,7 @@ describe('user roles (decision 0011)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/user-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, stranger], { db: test.db, migrate: true, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: true, pluginsDir: fixtures })
     const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into user_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
     ;[admin] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' }).returning() as unknown as [{ id: string }]
@@ -126,7 +133,8 @@ describe('user roles (decision 0011)', () => {
 
   it('offers every loaded plugin\'s roles with what they give and can give, and the rows a scoped one is given for', async () => {
     const options = await listUserRoleOptions(ctx())
-    expect(options.map(option => option.role)).toEqual(['flat-roles:fan', 'user-probe:helper', 'user-probe:keeper', 'user-probe:member'])
+    // Never a default role: every confirmed account has it already.
+    expect(options.map(option => option.role)).toEqual(['everyone-roles:vip', 'flat-roles:fan', 'user-probe:helper', 'user-probe:keeper', 'user-probe:member'])
     expect(options.find(option => option.role === 'user-probe:keeper')).toEqual({
       role: 'user-probe:keeper',
       plugin: 'user-probe',
@@ -313,6 +321,25 @@ describe('user roles (decision 0011)', () => {
     expect(await userRolesFor(test.db, ann.id, 'stranger')).toEqual([])
   })
 
+  it('gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0011 point 11)', async () => {
+    const ann = await user('ann@example.test')
+    const kim = await user('kim@example.test', false)
+    expect(await userRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
+    expect(await userRolesFor(test.db, kim.id, 'everyone-roles')).toEqual([])
+    expect(await userRolesFor(test.db, ann.id, 'stranger')).toEqual([])
+    // A role above it is given as any other, and has the default role's abilities too.
+    await giveUserRole(ctx(), ann.id, { role: 'everyone-roles:vip' })
+    expect(await userRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([
+      { role: 'regular', scope: null, abilities: ['visit'] },
+      { role: 'vip', scope: null, abilities: ['skip', 'visit'] }
+    ])
+    await expect(giveUserRole(ctx(), ann.id, { role: 'everyone-roles:regular' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ key: 'users.errors.defaultRole' }] })
+    // A membership given before the role became the default is not counted twice.
+    await test.db.insert(tables.userMemberships).values({ userId: ann.id, role: 'everyone-roles:regular' })
+    expect((await userRolesFor(test.db, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
+    expect(await rolesOf(ann.id)).toEqual(['everyone-roles:regular', 'everyone-roles:vip'])
+  })
+
   it('narrows rows to the scopes where the user has the ability (inScope), and throws without a user', async () => {
     const roles = [{ role: 'helper', scope: places.a, abilities: ['tasks.read'] }, { role: 'member', scope: null, abilities: ['ping', 'tasks.read'] }]
     await test.db.execute(sql`insert into user_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
@@ -343,6 +370,22 @@ describe('user roles (decision 0011)', () => {
     expect(await test.db.select().from(tables.userMemberships)).toEqual([])
   })
 
+  it('finds, exports and erases a plugin\'s profile row with the account, and deletes it with the account (decision 0011 point 6)', async () => {
+    const ann = await user('ann@example.test')
+    const bob = await user('bob@example.test')
+    await test.db.execute(sql`insert into user_probe_profiles (user_id, nickname) values (${ann.id}, 'Annie'), (${bob.id}, 'Bobby')`)
+    const found = await findPersonalData(ctx(), { email: 'ann@example.test' })
+    expect(found.kinds.find(kind => kind.key === 'user-profiles')).toMatchObject({ label: 'privacy.kinds.userProfiles', records: [{ plugin: 'user-probe', userId: ann.id, nickname: 'Annie' }] })
+    const own = await exportOwnPersonalData(ctx(), { email: 'ann@example.test', emailVerified: true })
+    expect(own.kinds.find(kind => kind.key === 'user-profiles')?.records).toHaveLength(1)
+    const erased = await erasePersonalData(ctx(), { email: 'ann@example.test' })
+    expect(erased.deleted['user-profiles']).toBe(1)
+    const left = async () => (await test.db.execute<{ nickname: string }>(sql`select nickname from user_probe_profiles`)).map(row => row.nickname)
+    expect(await left()).toEqual(['Bobby'])
+    await test.db.delete(tables.users).where(eq(tables.users.id, bob.id))
+    expect(await left()).toEqual([])
+  })
+
   it('keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0011)', async () => {
     const kim = await user('kim@example.test')
     await giveUserRole(ctx(), kim.id, { role: 'user-probe:keeper', scope: places.a })
@@ -361,12 +404,12 @@ describe('user roles (decision 0011)', () => {
     // …and a role that names one as its own ability only gives that plugin's ability, which reaches no action.
     const lookalike: ShadePlugin = { name: 'lookalike', version: '1.0.0', description: 'Test only', users: { roles: { boss: { can: ['team.manage'] } } } }
     const [probe] = await loadDevPlugins([`${fixtures}/user-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
     await giveUserRole(ctx(), kim.id, { role: 'lookalike:boss' })
     expect(await userRolesFor(test.db, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
     expect(can(pluginActor('lookalike'), 'team.manage')).toBe(false)
     expect(can(pluginActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
-    await loadPlugins([probe!.plugin, reader, flat, stranger], { db: test.db, migrate: false, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, pluginsDir: fixtures })
   })
 
   it('forgets a plugin\'s memberships when it is uninstalled, and only that plugin\'s', async () => {
