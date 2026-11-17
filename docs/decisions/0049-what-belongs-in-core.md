@@ -84,8 +84,18 @@ part and hook by the web need it serves, the safety core adds and its planned us
       service it requires, registered and approved on the usual path.
    5. (built 15 November 2026, batch A3) **Streams.** `process` and outbound streams stay as primitives for streaming
       connectors; `connections` merged into `network` as its `streams` option, with the same limits.
-   6. (to be built) **Notifications.** notify is the channel layer: email is one channel now, WhatsApp and SMS later, with a
-      per-person channel choice and opt-in.
+   6. (built 17 November 2026, batch C3) **Notifications.** notify is the channel layer: email is one channel now, WhatsApp and SMS later, with a
+      per-person channel choice and opt-in. A channel is registered in notify (`registerNotifyChannel`) and names the
+      provider behind it in the provider registry; it is usable while that provider is ready. A message's channels are
+      decided when it goes, a planned one's too: the channels the person chose that the plugin declares and that are
+      ready, email when they chose nothing. Choosing a channel is the person's opt-in, kept with their user account
+      (by account id, found, downloaded and erased with them and deleted with the account, [0018](0018-privacy-and-the-european-market.md)
+      point 3); every channel but email needs it. When none of their chosen channels can take a message it falls back
+      to email, written on the planned row; when email can't either, `notify` refuses with CONFLICT and a planned one
+      is `failed` with the reason, never skipped quietly. Only the signed-in user of a plugin's user route reads or
+      changes their own choice, among the channels that plugin declares (`notifyChoices`, `chooseNotifyChannels`,
+      experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6). The appointments plugin's
+      reminders are the first user; WhatsApp and SMS providers come with their first plugin.
    7. (to be built) **Payments.** The provider logic (Mollie, later Stripe) becomes an official payments plugin, which commerce and
       appointments' deposits call. Core keeps the safety parts every integration and money-touching plugin needs:
       idempotency, incoming webhook verification and a money amount type.
@@ -96,7 +106,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
-      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels, bulk mail rules, outbound rate limits per plugin and host,
+      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels (built with batch C3, point 6), bulk mail rules, outbound rate limits per plugin and host,
       untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper, and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
@@ -241,3 +251,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: point 9.9's untrusted schedules built with batch C6 ([0008](0008-one-capabilities-declaration.md) point 11: in the sandbox, at most 5, never more often than every 15 minutes, kept in line with the plugins by the worker at each reload), with the `ticker` sandbox package as its user (`apps/api/test/flows/sandbox-schedules.test.ts`); experimental until a second plugin uses them; its threat rows proven.
 - 17 November 2026: point 9.9's OAuth2 client built with batch C2 (`features/plugin-manager/server/oauth.ts`, the manifest part `oauth`: the authorization code flow with PKCE, the state bound to the session, one redirect address, tokens sealed, refreshed, sealed again and revoked by core), with the `oauth-probe` fixture against a mock authorization server as its user; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven; the manual check against Google is Dimitri's.
 - 17 November 2026: point 9.9's token refresh holds no transaction across the provider's call (Dimitri, at phase C wave 1's integration): one container under the kernel's lease, the refresh token claimed in the row (`refreshing_until`) and written back only under that claim, others waiting for the fresh token; the threat row's tests added (concurrent refreshes, a slow provider, a lost lease).
+- 17 November 2026: point 9.6 built with batch C3: notify's channels named by their provider in the provider registry, email the first; each person's channel choice and opt-in kept with their account; routed when a message goes, falling back to email or failing visibly; the appointments plugin's reminders as its user; `notifyChoices` and `chooseNotifyChannels` experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); 0010 point 25 amended and its threat rows proven.

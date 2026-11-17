@@ -15,6 +15,7 @@
       "emailLog": "E-mails aan deze persoon",
       "webhookDeliveries": "Webhookgebeurtenissen waarin ze genoemd worden",
       "notifications": "Meldingen aan hen (herinneringen)",
+      "notifyChannels": "Hoe ze meldingen willen krijgen (hun kanalen)",
       "searchIndex": "Zoekindex (een kopie van items; volgt ze en verdwijnt met ze)",
       "programs": "Wat de eigen programma's bewaren (via hun host)",
       "pluginBackups": "Back-ups van verwijderde plugins",
