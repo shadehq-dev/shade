@@ -56,7 +56,8 @@ export const BUILDS = {
     run: (checkout) => {
       const nuxt = createRequire(join(checkout, 'apps/admin/package.json')).resolve('nuxt/package.json')
       const bin = join(dirname(nuxt), JSON.parse(readFileSync(nuxt, 'utf8')).bin.nuxt)
-      return spawnSync(process.execPath, [bin, 'generate'], { cwd: join(checkout, 'apps/admin'), stdio: 'inherit' })
+      // The e2e build also carries the component gallery (apps/admin/modules/shade-gallery.ts); a production build never does.
+      return spawnSync(process.execPath, [bin, 'generate'], { cwd: join(checkout, 'apps/admin'), stdio: 'inherit', env: { ...process.env, SHADE_ADMIN_GALLERY: '1' } })
     }
   },
   api: {
