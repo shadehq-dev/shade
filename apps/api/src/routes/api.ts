@@ -20,6 +20,7 @@ import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
+import * as pluginOAuth from '../http/controllers/plugin-oauth.ts'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
@@ -288,6 +289,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.group({ prefix: '/plugins/untrusted' }, group => group
     .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData))
+
+  // Plugins' OAuth2 connections (decision 0049 point 9.9, batch C2): session only, never a token, since a connection
+  // is bound to the session that started it. The callback is the instance's one redirect address.
+  personal.group({ prefix: '/plugins/oauth' }, group => group
+    .get('/callback', pluginOAuth.callback)
+    .get('/:plugin', pluginOAuth.index)
+    .post('/:plugin/:provider/start', pluginOAuth.start)
+    .delete('/:plugin/:provider/:account', pluginOAuth.disconnect))
 
   // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/plugins/packages' }, group => group

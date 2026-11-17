@@ -110,6 +110,8 @@ export {
 // Core features' health and the outside services (decision 0004 point 20.6, decision 0019 point 13.10).
 export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../features/health/server/measures.ts'
 export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/health/server/feature-health.ts'
+// The OAuth2 client (decision 0049 point 9.9, batch C2): the admin's connect, callback and disconnect.
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../features/plugin-manager/server/oauth.ts'
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'

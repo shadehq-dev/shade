@@ -42,6 +42,7 @@ DELETE /api/mcp                                                    401       401
 DELETE /api/media/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/plugins/approvals/:id                                  401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/plugins/catalog/backups/:id                            401       401  403    403    401  401   401  401       401         401 401       403        404
+DELETE /api/plugins/oauth/:plugin/:provider/:account               401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/plugins/packages/:name                                 401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/plugins/user-probe/notes/:id                           404       404  404    404    404  404   404  404       404         404 404       404        404
 DELETE /api/previews/shares/:id                                    401       401  404    403    401  401   401  401       401         401 401       401        404
@@ -141,6 +142,8 @@ GET /api/plugins/catalog/switches                                  401       401
 GET /api/plugins/content-probe/mine                                404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/content-probe/posts                               404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/health                                            401       401  403    403    401  401   401  401       401         401 401       200        200
+GET /api/plugins/oauth/:plugin                                     401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/plugins/oauth/callback                                    403       403  403    403    401  401   401  401       401         401 401       401        403
 GET /api/plugins/packages                                          401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/plugins/packages/:name/:version/*                         401       401  404    404    401  401   401  401       401         401 401       401        404
 GET /api/plugins/packages/admin                                    401       401  200    200    401  401   401  401       401         401 401       401        200
@@ -316,6 +319,7 @@ POST /api/plugins/content-probe/posts                              404       404
 POST /api/plugins/content-probe/posts/:id/publish                  404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/packages                                         401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/packages/check                                   401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/plugins/oauth/:plugin/:provider/start                    401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/plugins/packages/restart                                 401       401  403    403    401  401   401  401       401         401 401       401        202
 POST /api/plugins/processes/:name/:process/restart                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/plugins/sandbox-probe/editors                            401       401  200    200    401  401   401  401       401         401 401       200        200

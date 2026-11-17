@@ -469,6 +469,14 @@
       "typeNameToConfirm": "Type the plugin's name to confirm",
       "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance",
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
+      "oauthNoAddress": "Connecting an account needs SHADE_API_URL (or SHADE_ADMIN_URL)",
+      "oauthNoProvider": "The plugin connects to no such provider",
+      "oauthNoClient": "Set the {plugin} plugin's client id and secret first",
+      "oauthRefused": "The account could not be connected. Start again from the plugin's page.",
+      "oauthNeedsContext": "OAuth2 calls are made for a plugin: give it the context SHADE gave the plugin",
+      "oauthNotConnected": "No {provider} account \"{account}\" is connected",
+      "oauthBroken": "The {provider} account \"{account}\" must be connected again",
+      "oauthUnavailable": "{provider} did not answer. Try again later.",
       "checkFields": "Check the fields"
     },
     "secretsRotation": {

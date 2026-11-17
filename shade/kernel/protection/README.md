@@ -15,6 +15,11 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   `verifyByFetchingBack` and the types `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
   `FetchBackVerdict`, experimental (decision 0009 point 6). They take the counters port (`hitRateLimit`) or a
   database, not a `ServiceContext`: they are infrastructure, with no actor, permission check or audit entry.
+- **OAuth2** (decision 0049 point 9.9, batch C2): `shade/kernel/protection/oauth.ts`: `pkcePair`, `pkceChallenge`
+  (`S256`), `oauthState`, `authorizationUrl` (SHADE's own parameters never replaced, `OAUTH_RESERVED_PARAMS`),
+  `readTokenAnswer` and `OAuthTokenError` (`invalid_grant`, `refused`, `malformed`, `unavailable`; never a token in
+  the message), `needsRefresh` (`OAUTH_REFRESH_MARGIN_MS`, a minute), `isLocalPath` (where the callback may lead),
+  `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the plugin manager's (`features/plugin-manager/server/oauth.ts`).
 - **Counters** (decision 0003 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
   A sliding window from two clock-aligned fixed windows: this window's counter is hit (`<key>:<window>`, kept two

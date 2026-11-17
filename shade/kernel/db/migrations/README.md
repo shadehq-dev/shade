@@ -15,6 +15,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0001_errors_site_release` | `error_log.release`: the site build a site error's latest sample came from | A site's error report names its build (`SiteErrorInput.release`), sent on as the error's release (error-forwarding ER1, 17 November 2026) |
 | `0002_entries_published_read_indexes` | `forms_published_version_unique`: a unique index on `forms.published_version_id` where it is set | A published read joins the versions table on it, and a version is one entry's published one (read and publish speed RP1, 17 November 2026); every collection with drafts gets it from the table plan |
 | `0003_publishing_purge_targets_cdn_id` | `purge_targets.zone_id` renamed `cdn_id` | It holds Cloudflare's zone, Fastly's service or Netlify's site, since the Fastly and Netlify purge drivers (batch C11, 17 November 2026) |
+| `0004_plugin_manager_oauth` | `plugin_oauth_grants` (a trusted plugin's connected accounts, tokens sealed) and `plugin_oauth_states` (connections started, bound to a session) | The OAuth2 client (decision 0049 point 9.9, batch C2, 17 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

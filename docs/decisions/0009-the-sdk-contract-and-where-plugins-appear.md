@@ -112,7 +112,7 @@ where plugins add modules.
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
    major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
-   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms`, `payments` and `oauth`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
@@ -120,7 +120,10 @@ where plugins add modules.
    condition for a plugin's own tables, [0050](0050-one-permission-model.md) point 8), until a plugin filters by it. So are
    incoming webhooks ([0049](0049-what-belongs-in-core.md) point 9.9, batch C1): `verifyByFetchingBack` with the types
    `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict`, until a second, different plugin
-   receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So are
+   receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So is the OAuth2
+   client ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2): the manifest part `oauth` and `oauthFetch`,
+   `oauthAccessToken` and `oauthAccounts` with the types `PluginOAuthProvider` and `OAuthAccount`, until a second,
+   different plugin connects accounts with it (the `oauth-probe` fixture is the first user). So are
    `listPublishedSummaries` and its type `PublishedSummary` (the light published read for lists of addresses, read and
    publish speed RP2), until a second plugin uses them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
@@ -516,3 +519,6 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: the manifest part `oauth`, `oauthFetch`, `oauthAccessToken`, `oauthAccounts`, `PluginOAuthProvider` and
+  `OAuthAccount` (the OAuth2 client) are experimental until a second, different plugin connects accounts with them
+  ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2; point 6).

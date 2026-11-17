@@ -29,6 +29,13 @@
       "when": 1794942998869,
       "tag": "0003_publishing_purge_targets_cdn_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794949433762,
+      "tag": "0004_plugin_manager_oauth",
+      "breakpoints": true
     }
   ]
 }

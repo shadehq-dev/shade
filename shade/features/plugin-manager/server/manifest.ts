@@ -9,6 +9,9 @@ import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entri
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts.ts'
 // The capabilities without a provider of their own, and those carried from the core parts (decision 0008).
 import { adminPlaceLines } from './capability-definitions.ts'
+import { OAUTH_NAME, OAUTH_RESERVED_PARAMS } from '../../../kernel/protection/oauth.ts'
+import type { PluginOAuthProvider } from '../shared/oauth.ts'
+import { isDeclaredHost } from './network.ts'
 
 declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
@@ -40,6 +43,13 @@ declare module '../../../kernel/plugins/define' {
      * origins count. Added to the admin's `frame-src` while the plugin is on.
      */
     adminFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
+    /**
+     * OAuth2 providers the plugin connects accounts at (experimental, decision 0049 point 9.9): the authorization code
+     * flow with PKCE, run by core. An admin connects an account from `/api/plugins/oauth/<plugin>/<provider>/start`;
+     * core keeps the tokens sealed, refreshes them before they end, seals them again on `rotate-secrets` and revokes
+     * them when the plugin is uninstalled. The plugin calls the provider's API with `oauthFetch`. Trusted plugins only.
+     */
+    oauth?: Readonly<Record<string, PluginOAuthProvider>>
   }
 }
 
@@ -152,4 +162,55 @@ registerManifestPart({
     if (plugin.adminFrames !== undefined && typeof plugin.adminFrames !== 'function') problems.push('adminFrames must be a function (ctx) giving origins')
   },
   capabilityLines: plugin => (plugin.adminFrames ? { allowedSources: ['admin frame (from its settings)'] } : {})
+})
+
+/** What is wrong with an endpoint address: https, no credentials or fragment; a server-side one on a declared host. */
+function endpointProblem(where: string, value: unknown, hosts: readonly string[] | null): string | null {
+  let url: URL
+  try {
+    url = new URL(String(value))
+  } catch {
+    return `${where} is not an address`
+  }
+  if (url.protocol !== 'https:') return `${where} must be https`
+  if (url.username || url.password || url.hash) return `${where} may not hold credentials or a fragment`
+  if (hosts && (url.port !== '' || !isDeclaredHost(url.hostname, hosts))) return `${where}: ${url.host} is not a host the network capability names`
+  return null
+}
+
+registerManifestPart({
+  key: 'oauth',
+  /**
+   * Each provider: a name like an account's; https endpoints, the token and revocation endpoints on hosts the
+   * `network` capability names (SHADE calls them, the admin's browser only the authorization endpoint); scopes; a
+   * client id setting and a secret client secret setting; no extra parameter SHADE sets itself.
+   */
+  validate: (plugin, problems) => {
+    if (plugin.oauth === undefined) return
+    if (typeof plugin.oauth !== 'object' || plugin.oauth === null) {
+      problems.push('oauth must name providers')
+      return
+    }
+    const hosts = plugin.capabilities?.network?.hosts ?? []
+    const fields = new Set((plugin.settings?.fields ?? []).map(field => field.name))
+    const secrets = new Set<string>(plugin.settings?.secrets ?? [])
+    for (const [name, provider] of Object.entries(plugin.oauth)) {
+      const where = `oauth provider "${name}"`
+      if (!OAUTH_NAME.test(name)) problems.push(`${where}: a name is lower-case letters, digits and dashes, starting with a letter, at most 32`)
+      const found = [
+        endpointProblem(`${where}: authorizeUrl`, provider.authorizeUrl, null),
+        endpointProblem(`${where}: tokenUrl`, provider.tokenUrl, hosts),
+        provider.revokeUrl === undefined ? null : endpointProblem(`${where}: revokeUrl`, provider.revokeUrl, hosts)
+      ]
+      for (const problem of found) if (problem) problems.push(problem)
+      if (!Array.isArray(provider.scopes) || provider.scopes.some(scope => typeof scope !== 'string' || !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(scope))) {
+        problems.push(`${where}: scopes must be a list of scope names`)
+      }
+      if (!fields.has(provider.clientId)) problems.push(`${where}: clientId "${provider.clientId}" is not a setting`)
+      if (provider.clientSecret !== undefined && !secrets.has(provider.clientSecret)) problems.push(`${where}: clientSecret "${provider.clientSecret}" is not a secret setting`)
+      for (const param of Object.keys(provider.authorizeParams ?? {})) {
+        if (OAUTH_RESERVED_PARAMS.includes(param)) problems.push(`${where}: the authorization parameter "${param}" is SHADE's to set`)
+      }
+    }
+  }
 })
