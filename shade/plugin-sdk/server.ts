@@ -50,6 +50,10 @@ export type { PluginExportBody, PluginExportWrite } from '../features/instance-e
 // (decision 0010): processes, the health check, a route's cache and kv.
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities/index.ts'
 export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define.ts'
+// Incoming webhooks (decision 0049 point 9.9, batch C1), experimental until a second, different plugin uses them: a
+// route's `webhook` (signed: plain HMAC, Stripe, Standard Webhooks), and verifying an unsigned one by fetching back.
+export type { PluginRouteWebhook } from '../kernel/plugins/define.ts'
+export { verifyByFetchingBack, type FetchBackOptions, type FetchBackVerdict, type WebhookScheme } from '../kernel/protection/webhooks.ts'
 export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 // Long-lived connections out of a process (decision 0010 point 28): `ctx.connections.open(url, options)`, under the `network` capability's `streams`.
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'

@@ -5,7 +5,7 @@ import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REA
 import type { Context } from 'hono'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
-import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection.ts'
+import { applyRateLimit, applyWebhook, withDelivery, withIdempotency } from '../middleware/protection.ts'
 import { realtimeStream, wantsRealtimeUpdates } from '../realtime.ts'
 import { baseContext } from '../context.ts'
 import type { AppEnv } from '../env.ts'
@@ -97,10 +97,16 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
 
     const hasBody = ['POST', 'PUT', 'PATCH'].includes(c.req.method)
     const rawBody = hasBody ? await c.req.text() : undefined
+    let deliveryId: string | null = null
     if (route.webhook) {
-      // The signing secret is one of the plugin's secret settings; while it is empty every call is refused.
-      const secret = (await readPluginSettings(ctx, match.plugin))[route.webhook.secret]
-      applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
+      // The signing secrets are the plugin's secret settings (sealed in the vault): the current one and, while the
+      // provider rotates, the previous one. While both are empty every call is refused.
+      const settings = await readPluginSettings(ctx, match.plugin)
+      const secretOf = (name: string | undefined) => {
+        const value = name === undefined ? undefined : settings[name]
+        return typeof value === 'string' ? value : undefined
+      }
+      deliveryId = await applyWebhook(c, rawBody ?? '', limitName, route.webhook, [secretOf(route.webhook.secret), secretOf(route.webhook.previousSecret)])
     }
     const request: PluginRequest = {
       params: match.params,
@@ -136,6 +142,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       if (result instanceof Response) return new Response(result.body, result)
       return c.json(answer)
     }
+    if (route.webhook) return withDelivery(c, deliveryId, limitName, rawBody ?? '', run)
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run, user ? `user:${user.id}` : undefined) : run()
   }
 }

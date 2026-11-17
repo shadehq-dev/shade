@@ -352,6 +352,7 @@
         "erase": "Erase",
         "export": "Export",
         "export-own": "Export own data",
+        "webhook-refused": "Webhook refused",
         "rate-limited": "Rate limited",
         "refund": "Refund",
         "connect": "Connect",

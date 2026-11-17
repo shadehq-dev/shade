@@ -9,6 +9,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
+import { verifyByFetchingBack } from '../../../kernel/protection/webhooks.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments.ts'
@@ -245,16 +246,22 @@ const canMovePayment = (from: PaymentStatus, to: PaymentStatus): boolean => PAYM
  *   provider retries the webhook later and the plugin gets another go). Nobody signed in started it: the handler acts
  *   as the plugin itself, with only what its `uses` lists (decision 0008).
  */
-export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string, headers: Record<string, string | undefined> }): Promise<void> {
+export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string }): Promise<void> {
   const provider = await providerFor(ctx)
-  const parsed = provider.parseWebhook(request)
-  if (!parsed) throw validation({ key: 'payments.errors.invalidWebhook' }, 'Invalid webhook', [])
-  // The row is locked before the provider is asked, so webhooks handled at the same moment take turns and the later
-  // one asks later: the last word is the provider's latest. The plugin is told after the lock is let go.
+  // Verified by fetching back (decision 0049 point 9.9): the body only names a payment of the provider's shape. The row
+  // is locked before the provider is asked, so webhooks handled at the same moment take turns and the later one asks
+  // later: the last word is the provider's latest. The plugin is told after the lock is let go.
   const updated = await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, parsed.providerPaymentId)).for('update')
-    if (!row) return null
-    const remote = await provider.getPayment(parsed.providerPaymentId)
+    const verdict = await verifyByFetchingBack(request.rawBody, {
+      ...provider.webhookId,
+      fetch: async (id) => {
+        const [row] = await tx.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, id)).for('update')
+        return row ? { row, remote: await provider.getPayment(id) } : null
+      }
+    })
+    if (!verdict.ok && verdict.reason === 'no-id') throw validation({ key: 'payments.errors.invalidWebhook' }, 'Invalid webhook', [])
+    if (!verdict.ok) return null
+    const { row, remote } = verdict.resource
     const mismatch = remote.status === 'paid' && (remote.amountCents !== row.amountCents || remote.currency !== row.currency)
     const reported: PaymentStatus = mismatch ? 'failed' : remote.status
     // Only an allowed move changes the status (`paid` stays paid; a finished payment never reopens); refunds are taken over either way.

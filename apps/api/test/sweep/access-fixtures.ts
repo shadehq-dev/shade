@@ -39,7 +39,7 @@ export const accessProbe = definePlugin({
         assertCan(ctx.actor, 'access-probe.read' as never)
         return { ok: true }
       } },
-      { method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000, key: 'ip' }, webhook: { header: WEBHOOK_HEADER, secret: 'signing' }, handler: async () => ({ ok: true }) }
+      { method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000, key: 'ip' }, webhook: { scheme: 'hmac', header: WEBHOOK_HEADER, secret: 'signing' }, handler: async () => ({ ok: true }) }
     ]
   }
 })

@@ -4,26 +4,7 @@ import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testin
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { abandonIdempotent, clientKey, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, purgeIdempotencyKeys, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
-
-describe('verifyHmacSignature', () => {
-  const body = '{"id":"tr_123"}'
-  const hex = createHmac('sha256', 'secret').update(body).digest('hex')
-  const base64 = createHmac('sha256', 'secret').update(body).digest('base64')
-
-  it('accepts hex, prefixed hex and base64 signatures of the raw body', () => {
-    expect(verifyHmacSignature('secret', body, hex)).toBe(true)
-    expect(verifyHmacSignature('secret', body, `sha256=${hex}`)).toBe(true)
-    expect(verifyHmacSignature('secret', body, base64)).toBe(true)
-  })
-
-  it('rejects other bodies, other secrets, garbage and empty secrets', () => {
-    expect(verifyHmacSignature('secret', `${body} `, hex)).toBe(false)
-    expect(verifyHmacSignature('other', body, hex)).toBe(false)
-    expect(verifyHmacSignature('secret', body, 'nope')).toBe(false)
-    expect(verifyHmacSignature('', body, createHmac('sha256', '').update(body).digest('hex'))).toBe(false)
-  })
-})
+import { abandonIdempotent, clientKey, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, purgeIdempotencyKeys, RATE_LIMIT_UNAVAILABLE, startIdempotent } from '../../../kernel/protection/protection.ts'
 
 describe('clientKey', () => {
   it('is stable, short, and keyed with its own key derived from the secret, never the secret as is (security review S12)', () => {

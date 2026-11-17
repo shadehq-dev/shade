@@ -126,10 +126,11 @@ export interface PaymentProvider {
   refund(providerPaymentId: string, amountCents: number, reason?: string): Promise<{ providerRefundId: string }>
 
   /**
-   * The payment id in a webhook request, or null. Mollie posts an unsigned form body `id=tr_…` (the safety comes
-   * from re-fetching the payment); signed providers check the signature here, over the raw body.
+   * Where a webhook names the payment, verified by fetching back (`verifyByFetchingBack`, decision 0049 point 9.9):
+   * the body's `field` (a form field or a JSON key) holding an id that is `pattern` whole. Nothing else in the request
+   * is trusted: the payment's state is `getPayment`'s. Mollie posts an unsigned form body `id=tr_…`.
    */
-  parseWebhook(request: { rawBody: string, headers: Record<string, string | undefined> }): { providerPaymentId: string } | null
+  readonly webhookId: { field: string, pattern: RegExp }
 }
 
 /**

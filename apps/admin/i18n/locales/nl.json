@@ -352,6 +352,7 @@
         "erase": "Wissen",
         "export": "Exporteren",
         "export-own": "Eigen gegevens exporteren",
+        "webhook-refused": "Webhook geweigerd",
         "rate-limited": "Te veel verzoeken",
         "refund": "Terugbetalen",
         "connect": "Koppelen",

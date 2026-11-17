@@ -6,10 +6,20 @@ import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEnv } from '../../../src/http/env.ts'
 import { onError } from '../../../src/http/errors.ts'
-import { applyWebhookSignature, rateLimit, withIdempotency } from '../../../src/http/middleware/protection.ts'
+import { applyWebhook, rateLimit, withDelivery, withIdempotency } from '../../../src/http/middleware/protection.ts'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
+
+const STANDARD_SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw'
+const STANDARD_PREVIOUS = 'whsec_bmV3IHNlY3JldCBvZiB0aGUgcHJvdmlkZXI='
+
+/** A Standard Webhooks request's headers, signed as the specification says. */
+function webhookHeaders(secret: string, id: string, body: string, now: number): Record<string, string> {
+  const timestamp = Math.floor(now / 1000)
+  const signature = createHmac('sha256', Buffer.from(secret.slice('whsec_'.length), 'base64')).update(`${id}.${timestamp}.${body}`).digest('base64')
+  return { 'webhook-id': id, 'webhook-timestamp': String(timestamp), 'webhook-signature': `v1,${signature}` }
+}
 
 describe('request protection', () => {
   let test: TestDatabase
@@ -55,8 +65,17 @@ describe('request protection', () => {
       })
       .post('/hook', async (c) => {
         const raw = await c.req.text()
-        applyWebhookSignature(c, raw, 'x-signature', 'hook-secret')
-        return c.json({ ok: true })
+        const deliveryId = await applyWebhook(c, raw, 'hook', { scheme: 'hmac', header: 'x-signature', deliveryIdHeader: 'x-delivery' }, ['hook-secret'])
+        return withDelivery(c, deliveryId, 'hook', raw, async () => {
+          calls++
+          if (raw.includes('boom')) return c.json({ error: 'down' }, 503)
+          return c.json({ handled: calls })
+        })
+      })
+      .post('/standard', async (c) => {
+        const raw = await c.req.text()
+        const deliveryId = await applyWebhook(c, raw, 'standard', { scheme: 'standard' }, [STANDARD_SECRET, STANDARD_PREVIOUS])
+        return withDelivery(c, deliveryId, 'standard', raw, async () => c.json({ handled: ++calls }))
       })
   }
 
@@ -149,7 +168,59 @@ describe('request protection', () => {
     const body = '{"id":"tr_1"}'
     const signature = createHmac('sha256', 'hook-secret').update(body).digest('hex')
     expect((await post('/hook', body, { 'x-signature': signature })).status).toBe(200)
-    expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
+    const refused = await post('/hook', body, { 'x-signature': 'bad' })
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toMatchObject({ error: { code: 'UNAUTHORIZED', message: 'Invalid signature' } })
     expect((await post('/hook', `${body} `, { 'x-signature': signature })).status).toBe(401)
+  })
+
+  it('runs a delivery once: its retry gets the first answer, a failed one runs again (decision 0049 point 9.9)', async () => {
+    const sign = (body: string) => createHmac('sha256', 'hook-secret').update(body).digest('hex')
+    const first = await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}'), 'x-delivery': 'd-1' })
+    expect(await first.json()).toEqual({ handled: 1 })
+    const again = await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}'), 'x-delivery': 'd-1' })
+    expect(again.status).toBe(200)
+    expect(again.headers.get('idempotent-replayed')).toBe('true')
+    expect(await again.json()).toEqual({ handled: 1 })
+    expect(calls).toBe(1)
+    // Another delivery runs; one that failed frees its id for the provider's retry.
+    expect(await (await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}'), 'x-delivery': 'd-2' })).json()).toEqual({ handled: 2 })
+    expect((await post('/hook', '{"boom":1}', { 'x-signature': sign('{"boom":1}'), 'x-delivery': 'd-3' })).status).toBe(503)
+    expect((await post('/hook', '{"boom":1}', { 'x-signature': sign('{"boom":1}'), 'x-delivery': 'd-3' })).status).toBe(503)
+    expect(calls).toBe(4)
+    // Without a delivery id every call runs.
+    await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}') })
+    await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}') })
+    expect(calls).toBe(6)
+  })
+
+  it('refuses a captured Standard Webhooks request sent again: as a duplicate inside the window, as stale after it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const body = '{"type":"invoice.paid"}'
+    const headers = webhookHeaders(STANDARD_SECRET, 'msg_1', body, Date.now())
+    expect(await (await post('/standard', body, headers)).json()).toEqual({ handled: 1 })
+    expect((await post('/standard', body, headers)).headers.get('idempotent-replayed')).toBe('true')
+    vi.setSystemTime(Date.now() + 6 * 60_000)
+    expect((await post('/standard', body, headers)).status).toBe(401)
+    // Signed with the previous secret while the provider rotates: accepted.
+    expect(await (await post('/standard', body, webhookHeaders(STANDARD_PREVIOUS, 'msg_2', body, Date.now()))).json()).toEqual({ handled: 2 })
+    expect(calls).toBe(2)
+  })
+
+  it('audits refused webhook calls once a minute per route, with why, and still refuses when it cannot audit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Math.ceil(Date.now() / 60_000) * 60_000 + 1_000)
+    const audited = async () => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.webhook-refused')
+    const body = '{"a":1}'
+    for (let i = 0; i < 3; i++) expect((await post('/standard', body, { 'webhook-id': 'm', 'webhook-timestamp': '1', 'webhook-signature': 'v1,AAAA' })).status).toBe(401)
+    expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
+    expect((await audited()).map(entry => [entry.targetId, entry.meta])).toEqual([['standard', { reason: 'stale' }], ['hook', { reason: 'bad-signature' }]])
+    vi.setSystemTime(Date.now() + 60_000)
+    await post('/hook', body, {})
+    expect((await audited()).map(entry => entry.meta)).toContainEqual({ reason: 'no-signature' })
+    await test.db.execute(sql`drop table audit_log cascade`)
+    vi.setSystemTime(Date.now() + 60_000)
+    expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
+    expect(reported).toMatchObject([{ source: 'api', scope: 'hook: webhook refusal audit' }])
   })
 })

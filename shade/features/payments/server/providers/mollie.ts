@@ -88,17 +88,14 @@ export function createMollieProvider(options: MollieOptions): PaymentProvider {
       return { status }
     },
 
+    webhookId: { field: 'id', pattern: /tr_[A-Za-z0-9]{4,40}/ },
+
     async refund(providerPaymentId, amountCents, reason) {
       const refund = await call<{ id: string }>('POST', `/payments/${encodeURIComponent(providerPaymentId)}/refunds`, {
         amount: { currency: 'EUR', value: toMollieAmount(amountCents) },
         ...(reason ? { description: reason } : {})
       })
       return { providerRefundId: refund.id }
-    },
-
-    parseWebhook({ rawBody }) {
-      const id = new URLSearchParams(rawBody).get('id')
-      return id && /^tr_[A-Za-z0-9]{4,40}$/.test(id) ? { providerPaymentId: id } : null
     }
   }
 }

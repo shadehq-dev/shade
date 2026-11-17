@@ -94,9 +94,26 @@ part and hook by the web need it serves, the safety core adds and its planned us
       Delivery to other plugins stays per form (an admin connects a form to a plugin and can send again), rebuilt on
       events. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
-      replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id), an OAuth2 client
+      replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
+      2026 with batch C1, below), an OAuth2 client
       with tokens sealed in the vault, notify channels, bulk mail rules, outbound rate limits per plugin and host,
       untrusted schedules, a shared spam helper, and editable email templates and address watchers for plugins.
+      - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
+        (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
+        secret, previousSecret? }` (`PluginRouteWebhook`), the scheme `hmac` (a header, maybe a delivery id header),
+        `stripe` (`t=,v1=`) or `standard` (Standard Webhooks). Before its handler, over the raw body as it arrived:
+        the timestamp first, within five minutes either way, so a captured request is refused before any signature
+        is computed; then the signature with the current or the previous secret (secret settings, sealed in the vault
+        and sealed again on `rotate-secrets`; at most two), every candidate compared in constant time; then the
+        delivery id (`webhook-id`, Stripe's event id, or the declared header) as an idempotency key of the route,
+        kept a day, so a delivery runs once and its retries get the first answer. Every refusal is 401 "Invalid
+        signature", never saying why; why is audited (`protection.webhook-refused`) once per route a minute. A
+        provider that signs nothing (Mollie) is verified by fetching back (`verifyByFetchingBack`): the body is
+        trusted for an id of the provider's shape, whole, and nothing else; the state is what its API answers. Core's
+        Mollie webhook is its first user, through the payment provider port's `webhookId`; core's fixture
+        `webhook-probe` (public SDK only) receives Stripe and Standard Webhooks end to end. Experimental (decision
+        [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6) until a second, different plugin uses it.
+        Webhook routes are trusted plugins' only; a sandbox package's routes cannot declare one yet.
 10. **Paused work is judged by this record.** KA15–KA17, KA4, the quick wins, the update and fleet items and the
     AI-native pass resume only after each is checked against points 1–3.
 
@@ -122,7 +139,13 @@ part and hook by the web need it serves, the safety core adds and its planned us
 | A move to a plugin loses a check core made (permissions, field rules, audit) | The plugin calls the same SDK checks (`assertCan`, `recordAudit`, the entry service's save path); a move keeps its tests and adds a permission sweep for the plugin's routes | (to be built) per batch |
 | AI drafts published without a person once reviews leave core | The rule stays in core's publish path, not in the editorial plugin (point 3) | (to be built) a publishing test: an AI-written version can't be published by the AI or a token |
 | A plugin loads trackers without consent | Load and build refuse site `allowedSources` or `head` parts without a category or exemption; head parts stay inert until granted (point 9.3) | loader and build tests (`test/features/consent/server/manifest.test.ts`), the banner conformance fixture (`@shadestack/client/consent/conformance`) |
-| A forged or replayed provider webhook | Core's verification with timestamps, a replay window and dedupe by delivery id (points 9.7, 9.9) | (to be built) protection tests |
+| A forged provider webhook: another secret, a changed body or a moved timestamp (point 9.9) | The signature over the raw body as it arrived, with the plugin's sealed secret, every candidate compared in constant time; any refusal 401 without saying why | `shade/test/kernel/protection/webhooks.test.ts`: "refuses other bodies, other secrets, garbage, no signature and empty secrets", "refuses a timestamp changed after signing, a changed body, and a header without t or v1"; `apps/api/test/http/controllers/plugins.webhooks.test.ts`: "refuses forged, changed, stale and unsigned Stripe calls with 401, audited once a minute with why" |
+| A captured webhook sent again later (point 9.9) | The signed timestamp within five minutes either way, checked before the signature | `webhooks.test.ts`: "checks the timestamp before the signature: an old or future request is stale, whoever signed it", "refuses a replay outside the window before checking the signature, a forged id and a missing header"; `apps/api/test/http/middleware/protection.test.ts`: "refuses a captured Standard Webhooks request sent again: as a duplicate inside the window, as stale after it" |
+| A delivery replayed inside the window, or a provider's retry handled twice (point 9.9) | The delivery id is an idempotency key of the route, kept a day: the first answer again, the handler not run; a failed delivery frees its id. Standard Webhooks signs the id, so another one cannot be put on a captured request | `protection.test.ts`: "runs a delivery once: its retry gets the first answer, a failed one runs again (decision 0049 point 9.9)"; `plugins.webhooks.test.ts`: "takes a Stripe event signed with the secret, once, however often Stripe delivers it", "takes Standard Webhooks deliveries once each, and refuses one replayed after the window"; e2e `incoming-webhooks.spec.ts` |
+| An old signing secret accepted for ever after a rotation (point 9.9) | At most two secrets, the previous only while its setting is set | `webhooks.test.ts`: "accepts the previous secret while rotating, and never a third"; `plugins.webhooks.test.ts`: "takes the previous secret while the provider rotates, and only while it is set" |
+| A signing secret read from the database (point 9.9) | Secret settings, sealed in the vault and sealed again by `rotate-secrets`; never shown again in the admin | `plugins.webhooks.test.ts`: "keeps the signing secrets sealed in the vault, never as they were typed"; e2e `incoming-webhooks.spec.ts` |
+| A forged status for an unsigned provider (Mollie), or its API made to fetch something else (points 9.7, 9.9) | Verified by fetching back: only an id of the provider's shape, whole, is asked about, and the state is what its API answers | `webhooks.test.ts`: "trusts the body for an id of the provider's shape only, and the state the provider answers", "never asks the provider about an id of another shape, even one the pattern would find inside it"; `shade/test/features/payments/server/providers/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)" |
+| Forged webhooks unseen, or flooding the audit log (point 9.9) | Each refusal's reason audited as `protection.webhook-refused`, once per route a minute; the answer stays 401 when the audit fails | `protection.test.ts`: "audits refused webhook calls once a minute per route, with why, and still refuses when it cannot audit"; e2e `incoming-webhooks.spec.ts` |
 | An unused primitive rots | Each has a fixture plugin and a test (point 2) | (to be built) one fixture per primitive |
 
 ## Consequences
@@ -182,3 +205,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
   point 6).
 - 17 November 2026: the Context's counts are dated as that day's (batch K2, mess review 7b).
 - 17 November 2026: the earlier names of points 9.1 and 9.2 are removed: the capability names `live`, `services` and `events`, `repeat.live`, `shade.live.send` and the manifest part `dataTasks`, batch K2 (mess review rank 2).
+- 17 November 2026: point 9.9's incoming webhook verification built with batch C1 (`kernel/protection/webhooks.ts`: Stripe, Standard Webhooks and plain HMAC, the replay window, two secrets, dedupe by delivery id, verifying by fetching back), with Mollie's webhook and the `webhook-probe` fixture as its users; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven.

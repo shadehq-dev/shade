@@ -14,6 +14,6 @@ export const index = async (c: Ctx) => c.json(await listPayments(c.var.ctx, quer
  * re-fetched. Mollie does not sign it; the re-fetch is the check.
  */
 export async function webhook(c: Ctx) {
-  await handlePaymentWebhook(baseContext(c.var.runtime, 'api'), { rawBody: await c.req.text(), headers: Object.fromEntries(c.req.raw.headers) })
+  await handlePaymentWebhook(baseContext(c.var.runtime, 'api'), { rawBody: await c.req.text() })
   return c.text('OK')
 }

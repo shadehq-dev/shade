@@ -60,7 +60,10 @@ registerManifestPart({
       if (field?.kind !== 'text') problems.push(`secret "${secret}" must be a text setting`)
     }
     for (const route of plugin.server?.routes ?? []) {
-      if (route.webhook && !secrets.has(route.webhook.secret)) problems.push(`webhook route ${route.path}: "${route.webhook.secret}" is not a secret setting`)
+      if (!route.webhook) continue
+      for (const name of [route.webhook.secret, route.webhook.previousSecret]) {
+        if (name !== undefined && !secrets.has(name)) problems.push(`webhook route ${route.path}: "${name}" is not a secret setting`)
+      }
     }
   }
 })

@@ -5,6 +5,7 @@ import type { GrantableRole } from '../actor.ts'
 import type { ContentSources } from '../content-sources.ts'
 import type { ServiceContext } from '../context.ts'
 import type { PluginProcess } from '../processes/supervisor.ts'
+import type { WebhookScheme } from '../protection/webhooks.ts'
 import type { PluginCapabilities } from './capabilities/index.ts'
 import type { PluginTeamRole } from './team-roles.ts'
 
@@ -162,11 +163,11 @@ export interface PluginRoute {
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
   idempotent?: boolean
   /**
-   * Webhook signature check over the raw body before the handler runs. `secret` names the plugin's secret
-   * setting holding the signing secret (`settings.secrets`); while it is empty every call is refused.
+   * An incoming webhook (experimental, decision 0049 point 9.9): checked before the handler runs, over the raw body
+   * (also in `request.rawBody`). See `PluginRouteWebhook`.
    */
-  webhook?: { header: string, secret: string }
-  /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
+  webhook?: PluginRouteWebhook
+  /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, verifying by fetching back). */
   rawBody?: boolean
   /**
    * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
@@ -425,6 +426,16 @@ export type PluginThreadTask = (input: unknown) => unknown
  * `Cache-Control: public, max-age=…, stale-while-revalidate=…` from it on 200 answers that set no cookie, and drops
  * the plugin's own cache headers.
  */
+/**
+ * How an incoming webhook route is checked (experimental, decision 0049 point 9.9; `kernel/protection/webhooks.ts`): the
+ * scheme (`hmac` with its `header` and maybe `deliveryIdHeader`, Stripe's `stripe`, or Standard Webhooks' `standard`),
+ * the timestamp within five minutes for the schemes that sign one, then the signature with `secret` or, while the
+ * provider rotates, `previousSecret`: each names one of the plugin's secret settings (`settings.secrets`, sealed in the
+ * vault). While both are empty every call is refused. A delivery whose id was handled before gets the first answer
+ * again, without running the handler. Every refusal is 401 "Invalid signature", audited once a minute per route.
+ */
+export type PluginRouteWebhook = WebhookScheme & { secret: string, previousSecret?: string }
+
 export interface PluginRouteCache {
   /** Seconds a cache may serve the answer as fresh: a whole number from 1 to 86400 (a day). */
   maxAgeSeconds: number

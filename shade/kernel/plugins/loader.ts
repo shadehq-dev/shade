@@ -23,6 +23,7 @@ import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
 import type { UpgradeBackup } from '../upgrades/backup.ts'
+import { WEBHOOK_SCHEMES } from '../protection/webhooks.ts'
 import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
 
 export interface LoadedPlugins {
@@ -406,6 +407,9 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
     // A webhook is called by a provider's server, never by a user's browser.
     if (auth === 'user' && route.webhook) problems.push(`route ${key}: a user route cannot be a webhook`)
+    if (route.webhook) problems.push(...webhookProblems(key, route.webhook))
+    // A webhook is deduplicated by its delivery id, never by a key the caller picks.
+    if (route.webhook && route.idempotent) problems.push(`route ${key}: a webhook route is not idempotent by Idempotency-Key: its deliveries are kept apart by their id`)
     if (route.answer !== undefined) {
       if (auth !== 'user' && auth !== 'public') problems.push(`route ${key}: only public and user routes say what they answer (pages keep those answers)`)
       else if (!(route.answer instanceof z.ZodType)) problems.push(`route ${key}: answer must be a zod schema`)
@@ -478,6 +482,22 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
   }
   if (typeof limit.limit !== 'number' || !Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`${what} ${key}: rateLimit.limit must be a whole number of at least 1`)
   if (typeof limit.windowMs !== 'number' || !Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`${what} ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
+  return problems
+}
+
+/**
+ * What is wrong with a webhook route's check (decision 0049 point 9.9): a scheme SHADE knows, a header for `hmac`, and
+ * secret setting names (whether they are secret settings is the settings part's to say).
+ */
+export function webhookProblems(key: string, webhook: Readonly<Record<string, unknown>>): string[] {
+  const problems: string[] = []
+  const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0
+  if (!(WEBHOOK_SCHEMES as readonly unknown[]).includes(webhook.scheme)) problems.push(`route ${key}: webhook.scheme must be one of ${WEBHOOK_SCHEMES.join(', ')}`)
+  if (webhook.scheme === 'hmac' && !text(webhook.header)) problems.push(`route ${key}: an hmac webhook names the header of its signature`)
+  if (webhook.scheme !== 'hmac' && (webhook.header !== undefined || webhook.deliveryIdHeader !== undefined)) problems.push(`route ${key}: only an hmac webhook names its headers; ${String(webhook.scheme)} has its own`)
+  if (webhook.deliveryIdHeader !== undefined && !text(webhook.deliveryIdHeader)) problems.push(`route ${key}: webhook.deliveryIdHeader must name a header`)
+  if (!text(webhook.secret)) problems.push(`route ${key}: webhook.secret must name a secret setting`)
+  if (webhook.previousSecret !== undefined && (!text(webhook.previousSecret) || webhook.previousSecret === webhook.secret)) problems.push(`route ${key}: webhook.previousSecret must name another secret setting`)
   return problems
 }
 

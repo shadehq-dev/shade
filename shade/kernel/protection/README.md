@@ -8,8 +8,12 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 ## Code
 
 - **Services**: `shade/kernel/protection/protection.ts`: `hitRateLimit`, `RATE_LIMIT_UNAVAILABLE`,
-  `startIdempotent`, `finishIdempotent`, `abandonIdempotent`, `verifyHmacSignature`, `clientKey`,
-  `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`. Exported from `@shadestack/core/services`. They take the counters port (`hitRateLimit`) or a
+  `startIdempotent`, `finishIdempotent`, `abandonIdempotent`, `clientKey`,
+  `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`; `shade/kernel/protection/webhooks.ts` (incoming webhooks, decision 0049
+  point 9.9, batch C1): `verifyWebhook`, `WebhookScheme`, `WEBHOOK_SCHEMES`, `WEBHOOK_TOLERANCE_MS`,
+  `verifyByFetchingBack`. Exported from `@shadestack/core/services`; the plugin SDK's server entry exports
+  `verifyByFetchingBack` and the types `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
+  `FetchBackVerdict`, experimental (decision 0009 point 6). They take the counters port (`hitRateLimit`) or a
   database, not a `ServiceContext`: they are infrastructure, with no actor, permission check or audit entry.
 - **Counters** (decision 0003 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
@@ -22,13 +26,14 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
-  `withIdempotency`, `applyWebhookSignature`. Used in `apps/api/src/routes/user.ts` (forms),
+  `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/user.ts` (forms),
   `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the plugin dispatcher `controllers/plugins.ts`. It counts on
   the runtime's `redis.ports.counters`. The approval step's re-authentication (`plugins.approve:<team member>`, 5 a
   quarter hour) counts on `ctx.counters`; the sandbox bridge's call limit (`sandbox.calls:<plugin>`, 600 a minute,
   `apps/api/src/sandbox/bridge.ts`) on the bridge context's counters, a fixed window from the plugin's first call.
 - **Plugin routes** (`shade/kernel/plugins/define.ts`, `PluginRoute`): `rateLimit: { limit, windowMs, key }`,
-  `idempotent: true`, `webhook: { header, secret }`, `rawBody: true`. The loader (`validatePlugin`,
+  `idempotent: true`, `webhook: { scheme, secret, previousSecret? }` (`PluginRouteWebhook`, checked by the loader's
+  `webhookProblems` and the settings part), `rawBody: true`. The loader (`validatePlugin`,
   `rateLimitProblems`) checks the limit (decision 0011): public routes must set one, counted per `ip`; user routes
   count per `ip` or `user`; session and token routes per `ip` or `token`; `limit` a whole number of at least 1 and
   `windowMs` of at least 1000. User routes get `DEFAULT_USER_RATE_LIMIT` (60 a minute per
@@ -53,8 +58,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - **Errors**: `RATE_LIMITED` maps to 429 in `apps/api/src/http/errors.ts`; Hono's own 413 passes through.
   `UNAVAILABLE` (a limit that cannot be counted) maps to 503 with `Retry-After: 5`, and the first of every five
   seconds goes to the error log.
-- **Payment webhook**: `handlePaymentWebhook` in `shade/features/payments/server/payments.ts`;
-  `parseWebhook` in `shade/features/payments/server/providers/mollie.ts`.
+- **Payment webhook**: `handlePaymentWebhook` in `shade/features/payments/server/payments.ts`, verified by fetching
+  back with the provider's `webhookId` (Mollie's in `shade/features/payments/server/providers/mollie.ts`).
 - **Spam checks**: `submitForm` in `shade/features/forms/server/forms.ts`, `submit` in
   `book` in `plugins/appointments/server/service.ts`.
 
@@ -72,8 +77,14 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
     `SITE_IMAGES=1`), neither image carries a `.env` file (searched inside the container) or serves one.
   - `apps/api/test/sandbox/host.test.ts`: an untrusted plugin sees no environment variables and no server files.
 
-- `shade/test/kernel/protection/protection.test.ts` (unit on the memory ports + Postgres): HMAC signatures in hex,
-  prefixed hex and base64, and refusal of wrong bodies, secrets, garbage and empty secrets; counting per client and a
+- `shade/test/kernel/protection/webhooks.test.ts` (unit): plain HMAC in hex, prefixed hex and base64, refusing wrong
+  bodies, secrets, garbage, empty secrets and a delivery id that can't be a key; Stripe's `t=,v1=` (several `v1`, the
+  event id as the delivery id), the timestamp checked before the signature (stale either way, whatever the secret), a
+  moved timestamp or a changed body refused; Standard Webhooks against the specification's example and SHADE's own
+  outgoing signer, several signatures in the header, a replay outside the window stale, another id on a captured
+  signature refused; the previous secret accepted while rotating, never a third; fetching back asks the provider only
+  about an id of its shape, whole (no `../`, no prefix, no other field), and says `unknown` for one SHADE doesn't know.
+- `shade/test/kernel/protection/protection.test.ts` (unit on the memory ports + Postgres): counting per client and a
   fresh count once the previous window has passed; no double burst at a window's edge; 20 concurrent hits never pass
   a limit of 5; each window's counter kept two windows; `UNAVAILABLE` without the counters or while they fail;
   idempotency claim, replay, mismatch, per-route keys, freeing after failure and expiry after a day; a row freed between
@@ -93,7 +104,14 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   its egress in the same budget; 503 while the counters do not answer.
 - `apps/api/test/http/middleware/protection.test.ts` (Valkey): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
-  after a 5xx; only correctly signed webhooks pass.
+  after a 5xx; only correctly signed webhooks pass; a delivery runs once (its retry replayed, a failed one run again,
+  each call without an id); a captured Standard Webhooks request is a duplicate inside the window and stale after it;
+  the previous secret accepted; refusals audited once a minute per route with why, still 401 when the audit fails.
+- `apps/api/test/http/controllers/plugins.webhooks.test.ts` (Postgres, the real app): core's `webhook-probe` fixture,
+  written against the plugin SDK only, takes Stripe events and Standard Webhooks deliveries once each with its sealed
+  secret settings; forged, changed, stale and unsigned calls 401 and audited; the previous secret only while it is
+  set; every call refused while no secret is. `e2e/tests/incoming-webhooks.spec.ts`: an admin enters the secrets on the
+  plugin's settings page, deliveries are taken once, a forged one shows in the audit log.
 - `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
   inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
@@ -125,7 +143,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
   role does not serve the user API; CORS preflight allowed only for the site
   origin.
-- `shade/test/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
+- `shade/test/features/payments/server/providers/mollie.test.ts`: the webhook is verified by fetching back, asking
+  Mollie only about a whole `tr_…` id.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
   editor, media, theme, settings, users, tokens, account, plugins, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
@@ -199,12 +218,33 @@ Facts the guide used to give, kept here for developers.
 - An idempotent request first deletes its own key when it is older than 24 hours; the hourly retention kind
   `request-protection` removes the other keys older than a day using the `created_at` index. A key's `created_at` is
   when its current claim was made. Rate-limit counts expire at most two windows after their first request.
-- Plugin webhooks: a route declaring `webhook: { header, secret }` gets an HMAC-SHA256 check of the raw body (hex,
-  base64 or `sha256=`-prefixed, compared in constant time) with the plugin's secret setting; while that setting is
-  empty every call is refused with 401 UNAUTHORIZED "Invalid signature". No catalog plugin receives webhooks yet, so it
-  is tested through a test route. The Mollie webhook `POST /api/v1/user/payments/webhook` has no signature check
-  (Mollie does not sign), and is limited to 300 a minute per IP so nobody can make the API call Mollie endlessly; its
-  body only names a payment (`id=tr_…`, strict pattern).
+- Plugin webhooks (decision 0049 point 9.9, batch C1; experimental): a route declaring `webhook: { scheme, secret,
+  previousSecret? }` is checked before its handler, over the raw body as it arrived, in this order:
+  1. The timestamp, for `stripe` (`t=` in `Stripe-Signature`) and `standard` (`webhook-timestamp`): within five
+     minutes either way (`WEBHOOK_TOLERANCE_MS`), else refused before any signature is computed.
+  2. The signature, with the current secret setting and, while the provider rotates, the previous one (both sealed in
+     the vault, `settings.secrets`; at most two), every candidate compared in constant time: `hmac` signs the raw body
+     (hex, base64 or `sha256=`-prefixed, in its `header`), `stripe` `<t>.<body>` (hex `v1=`, the secret as text) and
+     `standard` `<id>.<timestamp>.<body>` (base64 `v1,`, the bytes of the `whsec_` secret).
+  3. The delivery id (`hmac`: `deliveryIdHeader`, if declared; `stripe`: the event's `id`; `standard`: `webhook-id`,
+     which is signed) is an idempotency key of the route (`webhook <plugin>:<METHOD> <path>`, kept a day): a delivery
+     handled before gets its first answer again (`Idempotent-Replayed: true`) without the handler, one still running
+     409, and a failed one (an exception or a 5xx) frees its id for the provider's retry.
+
+  Every refusal (`no-secret`, `no-signature`, `stale`, `bad-signature`, `bad-delivery-id`) is 401 UNAUTHORIZED
+  "Invalid signature", never saying why. Why is audited as `protection.webhook-refused` (target type `route`, meta
+  `reason`), once per route a minute on the counters port, so a flood of forgeries is one entry; an audit that cannot
+  be written goes to the error log and the answer stays 401. Webhook routes are trusted plugins' (a sandbox package's
+  routes have no `webhook`), never user routes and never `idempotent`. Core's fixture `webhook-probe` receives Stripe
+  and Standard Webhooks; no catalog plugin receives webhooks yet. The `hmac` scheme signs no timestamp, so a replay
+  is stopped only by its delivery id, for a day: prefer a provider's timestamped scheme where it has one.
+- Verifying by fetching back: a provider that signs nothing (Mollie) is verified with `verifyByFetchingBack(rawBody,
+  { field, pattern, fetch })`. The body's form field or JSON key must hold an id that is the provider's `pattern`
+  whole (at most 128 characters), or nothing is asked (`no-id`); the resource's state is what the provider's API
+  answers with SHADE's own credentials, never what the request says (`unknown` when SHADE doesn't know it). The
+  Mollie webhook `POST /api/v1/user/payments/webhook` works so (`webhookId` on the payment provider port), and is
+  limited to 300 a minute per IP so nobody can make the API call Mollie endlessly; its body only names a payment
+  (`id=tr_…`).
 - Request size: `BODY_LIMIT_BYTES` (default 1 MiB, at least 1024) caps every request under `/api`, including the user
   API and webhooks; over it Hono answers 413 plain text "Payload Too Large". The exceptions are the media uploads:
   `POST /api/media` allows ten times the per-file limit (10 × 20 MB, so one video of 100 MB fits) per request, and
