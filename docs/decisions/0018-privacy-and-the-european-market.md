@@ -249,7 +249,9 @@ What changed against the old records:
      2,000 goal–page pairs per site and day (the rest counted on the goal's `(other)` page). A goal counts how often
      something happened, never who: it doesn't touch the day's visitor hash. Unlike `/hit`, `/event` answers 404 for
      a goal not on the list and 400 for a malformed body, so a site's wiring mistakes show. Removing a goal deletes
-     its counts; the retention purge and deleting a site cover them.
+     its counts; the retention purge and deleting a site cover them. The head part and other sites' script send a goal
+     when an element with `data-goal`, or one inside it, is clicked, with the page's path, as a beacon (batch AN2); the
+     plugin gives the website editor *Counted button* and *Counted link* for it. Nothing more is stored.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
@@ -452,3 +454,5 @@ What changed against the old records:
 - 17 November 2026: products store a VAT category instead of the Dutch rate; VAT countries (all 27) apart from the
   *Shipping countries* setting; exports outside the EU at 0% (point 9; batch K3). Analytics goals: the goal list, the
   event route and the counts per day, goal and page (point 7; batch AN1).
+- 17 November 2026: analytics goals counted from clicks on elements with `data-goal`, by the head part's beacon, and
+  the *Counted button* and *Counted link* starters (point 7; batch AN2).
