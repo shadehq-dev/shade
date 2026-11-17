@@ -1,6 +1,6 @@
 /*
  * The admin's design tokens, for compiling a server package's admin classes (tools/admin.ts, roadmap 15.3): Nuxt UI's
- * theme as the admin generates it (apps/admin/.nuxt/ui.css) and the admin's fonts (apps/admin/app/assets/css/main.css).
+ * theme as the admin generates it (apps/admin/.nuxt/ui.css) and the admin's fonts (apps/admin/app/assets/css/shade-theme.css).
  * Referenced only: the classes point at the admin's own CSS variables, which the admin already defines.
  * admin-theme.test.ts checks this copy against the admin's.
  */
@@ -138,8 +138,8 @@
 }
 
 @theme reference {
-  --font-sans: 'Geist', sans-serif;
-  --font-mono: 'Geist Mono', monospace;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @variant light (&:where(.light, .light *));
