@@ -351,21 +351,21 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     const read = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     expect(read.token.prefix).toBe(read.raw.slice(0, 10))
     expect(read.token.userId).toBe(ann.id)
-    const reader = await resolveApiToken(anonymous(), read.raw, 'read')
-    expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
+    const reader = await resolveApiToken(anonymous(), read.raw, 'content')
+    expect(reader).toMatchObject({ id: ann.id, role: 'admin', token: { kind: 'read', actions: [] } })
     // An admin's read token is not an admin: it reads, and nothing else.
     expect(can(reader, 'content.read')).toBe(true)
     expect(can(reader, 'team.manage')).toBe(false)
     await expectCode(createApiToken(context(reader), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
-    expect(await resolveApiToken(anonymous(), read.raw, 'build')).toBeNull()
+    expect(await resolveApiToken(anonymous(), read.raw, 'data')).toBeNull()
     expect(can(reader, 'build.report')).toBe(false)
 
     // A build token reads like a read token, and may also report builds.
     const build = await createApiToken(as(ann), { name: 'site runner', kind: 'build' })
-    const builder = await resolveApiToken(anonymous(), build.raw, 'read')
-    expect(builder).toMatchObject({ id: ann.id, role: 'admin', readOnly: true, build: true })
-    expect(await resolveApiToken(anonymous(), build.raw, 'build')).toMatchObject({ build: true })
+    const builder = await resolveApiToken(anonymous(), build.raw, 'content')
+    expect(builder).toMatchObject({ id: ann.id, role: 'admin', token: { kind: 'build', actions: [] } })
+    expect(await resolveApiToken(anonymous(), build.raw, 'content')).toMatchObject({ token: { kind: 'build' } })
     expect(await resolveApiToken(anonymous(), build.raw, 'mcp')).toBeNull()
     expect(await resolveApiToken(anonymous(), build.raw, 'data')).toBeNull()
     expect(can(builder, 'content.read')).toBe(true)
@@ -383,7 +383,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     const expiring = await createApiToken(as(ann), { name: 'soon', kind: 'read', expiresAt: soon })
     await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
-    expect(await resolveApiToken(anonymous(), expiring.raw, 'read')).toBeNull()
+    expect(await resolveApiToken(anonymous(), expiring.raw, 'content')).toBeNull()
 
     const list = await listApiTokens(as(ann))
     expect(list.map(t => t.name)).toEqual(['soon', 'claude', 'site build'])
@@ -391,7 +391,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(JSON.stringify(list)).not.toContain('tokenHash')
 
     await revokeApiToken(as(ann), read.token.id)
-    expect(await resolveApiToken(anonymous(), read.raw, 'read')).toBeNull()
+    expect(await resolveApiToken(anonymous(), read.raw, 'content')).toBeNull()
     await expectCode(revokeApiToken(as(ann), read.token.id), 'NOT_FOUND')
     await expectCode(revokeApiToken(as(ann), 'not-a-uuid'), 'NOT_FOUND')
   })
@@ -433,14 +433,14 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(JSON.stringify(entry)).not.toContain(made.raw)
 
     // Only where an automation token is asked for: never as a read, data, build or MCP token.
-    for (const kind of ['read', 'data', 'build', 'mcp'] as const) expect(await resolveApiToken(anonymous(), made.raw, kind), kind).toBeNull()
-    const actor = await resolveApiToken(anonymous(), made.raw, 'automation')
-    expect(actor).toMatchObject({ id: ann.id, role: 'admin', automation: ['media.read', 'media.upload', 'settings.read'] })
+    for (const kind of ['content', 'data', 'mcp'] as const) expect(await resolveApiToken(anonymous(), made.raw, kind), kind).toBeNull()
+    const actor = await resolveApiToken(anonymous(), made.raw, 'admin')
+    expect(actor).toMatchObject({ id: ann.id, role: 'admin', token: { kind: 'automation', actions: ['media.read', 'media.upload', 'settings.read'] } })
     expect(can(actor, 'media.upload')).toBe(true)
     expect(can(actor, 'media.delete')).toBe(false)
     expect(can(actor, 'settings.update')).toBe(false)
     // Nothing that stays with people, whatever its list says.
-    const forged = { ...actor!, automation: ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage', 'media.read'] }
+    const forged = { ...actor!, token: { kind: 'automation' as const, actions: ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage', 'media.read'] } }
     for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
     await expectCode(createApiToken(context(forged, 'api'), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     await expectCode(listApiTokens(context(forged, 'api')), 'FORBIDDEN')
@@ -457,29 +457,29 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
 
     // Its owner's rights as they are now: an admin made an editor keeps only what both allow.
     await updateTeamMember(system(), ann.id, { role: 'editor' })
-    const demoted = await resolveApiToken(anonymous(), made.raw, 'automation')
+    const demoted = await resolveApiToken(anonymous(), made.raw, 'admin')
     expect(demoted).toMatchObject({ role: 'editor' })
     expect(can(demoted, 'media.upload')).toBe(true)
     expect(can(demoted, 'settings.read')).toBe(false)
     // Deactivated, it stops; deleted, it is gone.
     await updateTeamMember(system(), ann.id, { active: false })
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
     await updateTeamMember(system(), ann.id, { active: true })
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).not.toBeNull()
     await deleteTeamMember(system(), ann.id)
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
   })
 
   it('expires and revokes automation tokens like the others', async () => {
     const ann = await create('ann@example.com', 'admin')
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     const made = await createApiToken(as(ann), { name: 'script', kind: 'automation', expiresAt: soon, actions: ['media.read'] })
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).not.toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).not.toBeNull()
     await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, made.token.id))
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
     await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() + 60_000) }).where(eq(tables.apiTokens.id, made.token.id))
     await revokeApiToken(as(ann), made.token.id)
-    expect(await resolveApiToken(anonymous(), made.raw, 'automation')).toBeNull()
+    expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
     expect((await listAudit(as(ann), { action: 'tokens.manage' })).items[0]).toMatchObject({ summary: 'Revoked token script', meta: { kind: 'automation' } })
   })
 

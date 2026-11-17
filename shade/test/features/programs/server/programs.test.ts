@@ -203,7 +203,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
     expect((await listAlerts(system())).find(alert => alert.rule === 'programs')!.items[0]).toContain('model')
 
     // The token: on the content and data APIs, never MCP; the program's actor with its uses.
-    for (const kind of ['read', 'data'] as const) {
+    for (const kind of ['content', 'data'] as const) {
       expect(await resolveApiToken(system(), token, kind)).toEqual(programActor('model', ['content.read', 'media.read', 'media.update']))
     }
     expect(await resolveApiToken(system(), token, 'mcp')).toBeNull()
@@ -249,7 +249,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
     expect(await registerProgram(as(ann), { declaration: declaration({ capabilities: { uses: ['content.read'] } }) })).toMatchObject({ status: 'pending', approvedBy: null })
     const again = await approveAsAnn()
     expect(again.token).not.toBe(token)
-    expect(await resolveApiToken(system(), again.token, 'read')).toEqual(programActor('model', ['content.read']))
+    expect(await resolveApiToken(system(), again.token, 'content')).toEqual(programActor('model', ['content.read']))
   })
 
   it('hands an approved declaration to the host, as trusted; a host that is down does not undo the approval (step H5)', async () => {

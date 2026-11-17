@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('managing a plugin\'s team members', () => {
     await expect(listTeamMembers(ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'E' }), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listTeamMembers(ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'C', customRole: 'my-shop.clerk' }), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Its own token never acts for it here.
-    await expect(listTeamMembers(ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Mia', customRole: 'my-shop.manager', automation: ['my-shop.orders.read'] }), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(listTeamMembers(ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Mia', customRole: 'my-shop.manager', token: { kind: 'automation', actions: ['my-shop.orders.read'] } }), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('invites a member into a role it manages, with the same invitation as an admin\'s, audited with the plugin', async () => {

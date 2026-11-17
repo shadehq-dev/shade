@@ -86,7 +86,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
   const admin = () => ctx()
   const editor = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })
   /** A build token's actor: reads, and reports builds. */
-  const builder = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Builder', readOnly: true, build: true })
+  const builder = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Builder', token: { kind: 'build', actions: [] } })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'System' })
   // A build or a deleted file is an event, which the purge hears on the worker and turns into purge jobs (decision
   // 0051): two rounds of queued work, as the worker runs them.

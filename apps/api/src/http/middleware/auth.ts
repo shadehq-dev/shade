@@ -1,5 +1,6 @@
 import { resolveApiTokenUse, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
-import type { ApiTokenKind, Via } from '@shadestack/core/schema'
+import type { TokenSurface } from '@shadestack/core/permissions'
+import type { Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from '../context.ts'
@@ -73,7 +74,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
   if (c.req.header('authorization') !== undefined) {
     if (!options.tokens) throw unauthorized({ key: 'api.errors.sessionOnly' }, 'This route takes a signed-in session, never a token')
     if (c.req.header('cookie') !== undefined) throw unauthorized({ key: 'api.errors.tokenOrCookie' }, 'Send an automation token or a session cookie, not both')
-    return contextFromToken(c, 'automation', 'api')
+    return contextFromToken(c, 'admin', 'api')
   }
   const ctx = baseContext(c.var.runtime, 'admin')
   // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
@@ -85,15 +86,18 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
   return ctx
 }
 
-/** ServiceContext for `Authorization: Bearer <token>` with `kind`; throws UNAUTHORIZED without a valid token. */
+/**
+ * ServiceContext for `Authorization: Bearer <token>` on the API `surface` (decision 0050 point 5): a token whose kind
+ * serves it (`TOKEN_PRESETS`); throws UNAUTHORIZED without a valid one.
+ */
 export async function contextFromToken(
   c: Context<AppEnv>,
-  kind: ApiTokenKind,
-  via: Via = kind === 'mcp' ? 'mcp' : 'api'
+  surface: TokenSurface,
+  via: Via = surface === 'mcp' ? 'mcp' : 'api'
 ): Promise<ServiceContext> {
   const ctx = baseContext(c.var.runtime, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
-  const resolved = match?.[1] ? await resolveApiTokenUse(ctx, match[1], kind) : null
+  const resolved = match?.[1] ? await resolveApiTokenUse(ctx, match[1], surface) : null
   if (resolved) {
     ctx.actor = resolved.actor
     // The call is recorded under the token once it is answered (`recordTokenRequests`).
@@ -116,18 +120,18 @@ export function withSession(options: SessionOptions = {}): MiddlewareHandler<App
 
 /**
  * The content API on the `public` container role (decision 0002 point 3): a read token only. A build token, which also
- * reports builds, and a program's token stay on the `admin` role, as the data API and MCP do. After `withToken('read')`.
+ * reports builds, and a program's token stay on the `admin` role, as the data API and MCP do. After `withToken('content')`.
  */
 export const readTokenOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
   const actor = c.var.ctx.actor
-  if (!actor?.readOnly || actor.build || actor.program) throw unauthorized({ key: 'api.errors.readTokenRequired' }, 'A read token is required here')
+  if (actor?.token?.kind !== 'read') throw unauthorized({ key: 'api.errors.readTokenRequired' }, 'A read token is required here')
   await next()
 }
 
 /** Token routes (site build read API, MCP): sets `ctx` from the bearer token, else 401. No cookies are read. */
-export function withToken(kind: ApiTokenKind, via?: Via): MiddlewareHandler<AppEnv> {
+export function withToken(surface: TokenSurface, via?: Via): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    c.set('ctx', await contextFromToken(c, kind, via))
+    c.set('ctx', await contextFromToken(c, surface, via))
     await next()
   }
 }

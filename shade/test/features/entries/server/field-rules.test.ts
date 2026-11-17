@@ -3,7 +3,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
+import { dataTokenActions, setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
@@ -172,7 +172,7 @@ describe.skipIf(!TEST_DATABASE_URL)('field rules of custom roles (decision 0006 
 
   it('holds for a token of the member: a data token keeps its grants, within its owner\'s field rules', async () => {
     const post = await adminPost()
-    const token = context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer', grants: { [POSTS]: 'write' } })
+    const token = context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer', token: { kind: 'data' as const, actions: dataTokenActions({ [POSTS]: 'write' }) } })
     expect((await getEntry(token, POSTS, post.id)).data).not.toHaveProperty('excerpt')
     await expect(saveEntry(token, POSTS, post.id, { data: { ...post.data }, baseVersionId: post.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
   })

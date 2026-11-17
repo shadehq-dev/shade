@@ -91,7 +91,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   `api_tokens.actions`.
 - The token, in `features/team`: `ApiTokenKind` gains `program` (never accepted by `CreateApiTokenInput`);
   `issueProgramToken` and `deleteProgramToken` (`team/server/index.ts`). `resolveApiToken` accepts a program token
-  where a read or data token is required, never for MCP, and returns `programActor(name, actions)`, while its owner
+  on the `content` and `data` surfaces (its preset), never `mcp`, and returns `programActor(name, actions)`, while its owner
   (the approving admin) is active. `revokeApiToken` refuses one (FORBIDDEN): it goes with its program.
 - The actor, in the kernel: `Role` gains `program`; `programActor` (`kernel/actor.ts`, id `SYSTEM_ACTOR_ID`, name
   `program:<name>`, with `program` and `uses`); `can()` gives it exactly its `uses`, registered and never

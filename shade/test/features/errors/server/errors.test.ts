@@ -217,7 +217,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     await expect(listErrors(context(editor), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setErrorResolved(context(editor), group.id, { resolved: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // An admin's read token reads, but never changes anything.
-    const readToken: Actor = { ...admin, readOnly: true }
+    const readToken: Actor = { ...admin, token: { kind: 'read', actions: [] } }
     expect((await listErrors(context(readToken), {})).total).toBe(1)
     await expect(setErrorResolved(context(readToken), group.id, { resolved: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // No custom role can be given errors.read or errors.manage.

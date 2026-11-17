@@ -312,7 +312,8 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - `createApiToken(ctx, input)` — `tokens.manage`; validates `CreateApiTokenInput`, checks owner and kind, stores
     hash and prefix, audits, returns `{ token, raw }`.
   - `revokeApiToken(ctx, id)` — `tokens.manage`; deletes the row (NOT_FOUND for unknown or malformed ids), audits.
-  - `resolveApiToken(ctx, raw, kind)` — turns a bearer token into an actor or `null`; touches `last_used_at`.
+  - `resolveApiToken(ctx, raw, surface)` — turns a bearer token into an actor or `null`, when the token's kind is
+    accepted on that surface (`content`, `data`, `mcp` or `admin`); touches `last_used_at`.
   - `listAutomationActions(ctx)` — `tokens.manage`; what the caller may give an automation token (their own actions,
     without the `in-person` class).
   - `updateTeamMember` deletes a user's `mcp` tokens when they stop being `ai`.
@@ -330,29 +331,47 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - `GET /api/tokens/actions` — the actions the caller may give an automation token.
   - `GET /api/tokens/:id/requests` — a token's recent calls (below).
   - `DELETE /api/tokens/:id` — revoke; 204.
-- **Token authentication** (`apps/api/src/http/middleware/auth.ts`): `contextFromToken(c, kind)` and the middleware
-  `withToken(kind)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0004):
+- **Token authentication** (`apps/api/src/http/middleware/auth.ts`): `contextFromToken(c, surface)` and the middleware
+  `withToken(surface)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0004):
   `api.ts` the session cookie, and:
-  - `/api/v1/content/*` → `withToken('read')` (`routes/content.ts`, actions in `controllers/content.ts`); a build
-    token passes too (`resolveApiToken` accepts `build` where `read` is required). On the `public` container role
-    `readTokenOnly` follows (`http/middleware/auth.ts`): a read token only, never a build or program token (decision
-    0002 point 3).
+  - `/api/v1/content/*` → `withToken('content')` (`routes/content.ts`, actions in `controllers/content.ts`); a build
+    token and a program's token pass too, because their presets list `content`. On the `public` container role
+    `readTokenOnly` follows (`http/middleware/auth.ts`): `token.kind === 'read'` only, never a build or program token
+    (decision 0002 point 3).
   - `/api/mcp` → `withToken('mcp')` and the rate limit (`routes/mcp.ts`); `controllers/ai.ts` (`mcp`) also refuses any
     actor that is not `ai`, then hands over to `handleMcpHttpRequest` in `shade/features/ai/server/mcp/http.ts`
     (stateless Streamable HTTP).
-  - `/api/plugins/<plugin>/*` routes with `auth: 'token'` → `contextFromToken(c, 'read')`
+  - `/api/plugins/<plugin>/*` routes with `auth: 'token'` → `contextFromToken(c, 'content')`
     (`apps/api/src/http/controllers/plugins.ts`). See [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
-- **Build tokens**: kind `build`. `resolveApiToken` gives the actor `readOnly` and
-  `build`; `can` (`shade/kernel/permissions.ts`) grants `build.report` only to an actor with `build`, within the
-  owner's role (admin, editor), and otherwise treats it as a read token. `reportBuild`
+- **Token presets** (decision 0050 point 5): a member acting through an API token carries one field on the actor,
+  `token: { kind, actions }` (`kind`: `read`, `build`, `data`, `automation`, `mcp`; `actions`: the actions chosen for it, a
+  data token's collection actions, an automation token's actions, empty for the others). Each kind is a preset in
+  `TOKEN_PRESETS` (`shade/kernel/permissions.ts`): the surfaces it is accepted on and its own set of actions:
+  - `read`: surface `content`; every `….read` action;
+  - `build`: surface `content`; the `….read` actions and `build.report`;
+  - `data`: surface `data`; its collections' actions (`dataTokenActions(grants)`: `read`, or every verb for `write`);
+  - `automation`: surface `admin` (the admin API by bearer); the actions chosen for it;
+  - `mcp`: surface `mcp`; whatever its `ai` member may;
+  - `program`: surfaces `content` and `data`; acts as the program (`programActor`), never as a member.
+  At each request a token holds what both its member's role (as it is now) and its own set allow (`decide`), so a
+  demoted member's tokens lose the right at once (`test/features/team/server/team.tokens.test.ts`: "shrinks every
+  kind of a demoted member's tokens at once", "accepts each kind on its own surfaces only"). The old actor flags `readOnly` (for tokens), `build`, `grants` and
+  `automation` are gone; `readOnly: true` remains only for a plugin's read models (`pluginReader`). Nothing new is
+  stored: `api_tokens.kind`, `grants` and `actions` keep their names, and a token's surface follows from its kind.
+  Readers of the actor check `actor.token`: a dashboard layout and a preview link are a person's (no token of any kind),
+  `automationActionsOf` offers nothing to a token, a read or build token asks for no rebuild, and an event's principal
+  is `token` for every kind of token (an MCP token's events too).
+- **Build tokens**: kind `build`. Its preset holds the `….read` actions and `build.report` (nothing else ever holds
+  `build.report`), within the
+  owner's role (admin, editor). `reportBuild`
   (the website plugin's `server/builds.ts`) asserts `build.report`. Admin: the kind *Build* on the tokens
   screen.
 - **Automation tokens** (decision 0006 point 12):
   - kind `automation`, its actions in `api_tokens.actions` (as a program token's), `actions` on `ApiToken` and
     `CreateApiTokenInput`. `createApiToken` makes one only for the caller, with an expiry and at least one action of
     `automationActionsOf` (the caller's actions that `can` allows now, without the `in-person` class);
-  - `resolveApiToken` accepts it only where `automation` is required, never for an ai user, and gives the owner's
-    actor with `automation` (its actions); `can` (`shade/kernel/permissions.ts`) refuses anything not in that list or
+  - `resolveApiToken` accepts it only on the `admin` surface, never for an ai user, and gives the owner's
+    actor with `token: { kind: 'automation', actions }`; `can` (`shade/kernel/permissions.ts`) refuses anything not in that list or
     in `CEILINGS.token` (classes `in-person` and `reauth`: `team.`, `tokens.`, `programs.` reads, `users.roles`,
     `errors.manage`), then checks the owner's role as usual;
   - `assertInPerson` (`permissions.ts`) refuses it on a person's own account: two-factor, password, email, name,
@@ -367,7 +386,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - **Recent calls** (decision 0006 point 12; KA9): `server/token-requests.ts` and the table `api_token_requests`
   (`team.sql.ts`: `token_id` on delete cascade, `at`, `method`, `route`, `status`, `duration_ms`,
   `client_key`; indexes on (`token_id`, `at`) and `at`).
-  - `resolveApiTokenUse(ctx, raw, kind)` (`team.ts`) is `resolveApiToken` with the token's id; `contextFromToken` sets
+  - `resolveApiTokenUse(ctx, raw, surface)` (`team.ts`) is `resolveApiToken` with the token's id; `contextFromToken` sets
     it as `apiTokenId` on the request, and `recordTokenRequests` (`apps/api/src/http/middleware/token-requests.ts`,
     after the runtime in `bootstrap/app.ts`) hands each answered call to the runtime's `tokenRequests`: the route's
     pattern (`routeOf`, shared with the request log), never the path or the query; the client as `clientKey` (keyed
@@ -391,9 +410,9 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - **Data tokens** (decision 0017):
   - kind `data` and `TokenGrants` (collection slug → `read` | `write`) in `shared/auth.ts`; `api_tokens.grants`. `createApiToken` requires grants for data tokens (existing collections, not
     `pages`) and refuses them for the other kinds;
-  - `resolveApiToken` gives the actor `grants`; `can` (`shade/kernel/permissions.ts`) then allows only
+  - `resolveApiToken` gives the actor `token: { kind: 'data', actions }` with `dataTokenActions(grants)`: only
     `collections.<slug>.read` for `read`, and also create, update, delete and publish for `write`, still within the
-    owner's role;
+    owner's role (`can` in `shade/kernel/permissions.ts`);
   - routes: `apps/api/src/routes/data.ts`, `/api/v1/data/collections/:slug[/:id[/publish|/unpublish]]` with
     `withToken('data')`, reusing `controllers/collections.ts`; described in the OpenAPI document (tag *Data*,
     security `dataToken`);
@@ -406,8 +425,8 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - "creates, limits by kind, expires and revokes API tokens": prefix equals the first 10 characters; the owner defaults to
     the creator; a read token does not resolve as `mcp`; an `mcp` token for a non-ai user is refused; an `mcp`
     token for an ai user resolves to the ai actor; a past expiry is refused and an expired token no longer
-    resolves; a read token does not resolve as `build` and cannot report; a build token resolves where `read` is
-    required, with `readOnly` and `build`, reads and reports but nothing else, and not as `mcp` or `data`; the list is newest first, records last use and never contains the hash; revoked tokens stop working;
+    resolves; a read token cannot report; a build token resolves on `content`, with `token.kind` `build`, reads and
+    reports but nothing else, and not on `mcp` or `data`; the list is newest first, records last use and never contains the hash; revoked tokens stop working;
     revoking twice or with a malformed id is NOT_FOUND.
   - "ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it": an `mcp` token
     stops resolving after its owner becomes an editor.
@@ -539,8 +558,8 @@ Facts the guide used to give, kept here for developers.
   loaded page by page; the expiry date is computed in the browser from today.
 - Creating a token: an unknown owner is NOT_FOUND, an inactive one "User is inactive"; expiry `null` means never. Using
   one: requests send `Authorization: Bearer <token>`; a token is accepted only when it starts with `shd_`, its hash is
-  known, it has not expired, its owner is active, and its kind is the kind the route requires (build passes where read
-  is required); an `mcp` token is also refused when its owner is no longer `ai`; anything else is 401 "A valid API
+  known, it has not expired, its owner is active, and its kind is accepted on the route's surface (build passes on
+  `content` like read); an `mcp` token is also refused when its owner is no longer `ai`; anything else is 401 "A valid API
   token is required". Read/build tokens do not work on `/api/mcp` or `/api/v1/data/*`; MCP tokens not on
   `/api/v1/content/*`. Service tokens work on `/api/v1/content/*` and `/api/v1/data/*`, never `/api/mcp`.
 - Automation tokens work only on the admin API (`/api` and the plugins' session routes under
@@ -551,7 +570,7 @@ Facts the guide used to give, kept here for developers.
   site:content` uses one.
 - Read tokens: the content API's services still check `content.read`, `media.read` and `collections.<slug>.read`
   (public collections), so an owner without read access gets FORBIDDEN; a read token gets only the `….read` actions of
-  its owner's role (`readOnly` on the actor, checked in `can`), so an admin's read token is not an admin on plugin
+  its owner's role (its `token` preset, checked in `can`), so an admin's read token is not an admin on plugin
   routes with `auth: 'token'`. The website plugin's `POST /api/plugins/website/builds/report` takes a build token only;
   a read token or a signed-in user gets 403. Requests with a read token are `via: 'api'`, with an MCP token `via:
   'mcp'`. The site reads `SHADE_API_URL` and `SHADE_API_TOKEN` (declared as a server secret in `site/astro.config.mjs`)

@@ -1,6 +1,6 @@
 // Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
-import type { Actor, GrantableRole, Role } from './actor.ts'
+import type { Actor, ApiTokenKind, GrantableRole, Role } from './actor.ts'
 import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action, type ActionClass, type CoreAction, type PluginActionName } from './actions.ts'
 import { forbidden, permissionRefused, unauthorized } from './errors.ts'
 import { isAvailable } from './plugins/switch.ts'
@@ -453,7 +453,7 @@ export function withinEntryLimit(limit: EntryLimit | null, memberId: string, ent
  * `can` for one entry (decision 0006 point 17): the action, and for editing, deleting or publishing a collection's entry
  * also the actor's entry limit on that collection, given the entry's creator and groups and the actor's own groups.
  */
-export function canOnEntry(actor: Pick<Actor, 'id' | 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin' | 'uses' | 'automation'> | null | undefined, action: Action, entry: EntryOwnership, actorGroups: readonly string[]): boolean {
+export function canOnEntry(actor: Pick<Actor, 'id' | 'role' | 'readOnly' | 'customRole' | 'token' | 'plugin' | 'uses'> | null | undefined, action: Action, entry: EntryOwnership, actorGroups: readonly string[]): boolean {
   return !!actor && decide(actor, action, { entry, groups: actorGroups }).allowed
 }
 
@@ -504,16 +504,38 @@ const pageCollections = new Set<string>()
 /** Whether a data token may be granted this collection (decision 0006: no pages). Its actions must exist too. */
 export const isDataTokenCollection = (slug: string): boolean => !pageCollections.has(slug)
 
-/** Whether a data token's grants allow `collections.<slug>.<verb>`; nothing else is allowed. */
-function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action: string): boolean {
-  const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
-  const access = match ? grants[match[1]!] : undefined
-  if (!access) return false
-  return access === 'write' ? GRANT_WRITE_VERBS.has(match![2]!) : match![2] === 'read'
+/**
+ * Which API a token is accepted on (decision 0050 point 5): the content API (`/api/v1/content`, and a build's report),
+ * the data API (`/api/v1/data`), the admin API by bearer, or MCP (`/api/mcp`).
+ */
+export type TokenSurface = 'content' | 'data' | 'admin' | 'mcp'
+
+/** A team member's token as `decide` reads it: its kind and the actions chosen for it. */
+type ActorToken = NonNullable<Actor['token']>
+
+/**
+ * Each token kind as a preset (decision 0050 point 5): the surfaces it is accepted on, and its own set, what it may
+ * hold whatever its member may: a read token every `….read` action; a build token those and `build.report` (which
+ * nothing else ever holds); a data token its collections' actions (`dataTokenActions`, decision 0006); an automation
+ * token the actions chosen for it (`api_tokens.actions`, decision 0006 point 12); an MCP token whatever its `ai`
+ * member may. A program's token carries the program, its own principal (decision 0002 point 14), never a team member.
+ */
+export const TOKEN_PRESETS: Readonly<Record<ApiTokenKind, { surfaces: readonly TokenSurface[], holds: (action: string, token: ActorToken) => boolean }>> = {
+  read: { surfaces: ['content'], holds: action => action.endsWith('.read') },
+  build: { surfaces: ['content'], holds: action => action.endsWith('.read') || action === 'build.report' },
+  data: { surfaces: ['data'], holds: (action, token) => token.actions.includes(action) },
+  automation: { surfaces: ['admin'], holds: (action, token) => token.actions.includes(action) },
+  mcp: { surfaces: ['mcp'], holds: () => true },
+  program: { surfaces: ['content', 'data'], holds: () => false }
+}
+
+/** A data token's own actions from its collections (decision 0006): `read`, or every verb for `write`. */
+export function dataTokenActions(grants: Readonly<Record<string, 'read' | 'write'>>): string[] {
+  return Object.entries(grants).flatMap(([slug, access]) => (access === 'write' ? [...GRANT_WRITE_VERBS] : ['read']).map(verb => `collections.${slug}.${verb}`))
 }
 
 /** What `decide` reads of an actor: who it is and, for a token, what the token itself allows. */
-export type DecidingActor = Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin' | 'uses' | 'automation'> & { id?: string }
+export type DecidingActor = Pick<Actor, 'role' | 'readOnly' | 'customRole' | 'token' | 'plugin' | 'uses'> & { id?: string }
 
 /** One entry an action is decided on (`canOnEntry`): its creator and groups, and the actor's own groups. */
 export interface DecideTarget {
@@ -532,23 +554,19 @@ export type Decision = { allowed: true } | { allowed: false, reason: Refusal, cl
 
 const ALLOWED: Decision = { allowed: true }
 
-/** Whether the actor is a token of a team member: read, build, data or automation (a token acts as its member too). */
-const isToken = (actor: DecidingActor): boolean => !!(actor.readOnly || actor.build || actor.grants || actor.automation)
-
 /** The holders an actor counts as for the ceilings: one, and a token also as its member's role. */
 function holdersOf(actor: DecidingActor): Holder[] {
   if (actor.role === 'system' || actor.role === 'plugin' || actor.role === 'program') return [actor.role]
   const role: Holder = actor.role === 'admin' ? 'admin' : actor.role === 'ai' ? 'ai' : 'member'
-  return isToken(actor) ? ['token', role] : [role]
+  return actor.token ? ['token', role] : [role]
 }
 
 /**
  * Whether the actor's grants hold `action`: core's own work `SYSTEM_ACTIONS` and reading collections (decision 0006
  * point 14); a plugin's actor its manifest's `uses` (decision 0008), reading only for its read models (decision 0013); a
- * program its declaration's `uses` (decision 0002 point 14); a token its own set (an automation token's actions, a
- * read token's `….read` actions, a build token's with `build.report`, which nothing else ever holds, a data token's
- * collections) and then its member's role; a team member their role's: a custom role's exactly (an unknown one none),
- * else the built-in role's.
+ * program its declaration's `uses` (decision 0002 point 14); a token its own set (`TOKEN_PRESETS`; `build.report` only
+ * a build token's, which nothing else ever holds) and then its member's role; a team member their role's: a custom
+ * role's exactly (an unknown one none), else the built-in role's.
  */
 function holds(actor: DecidingActor, action: string): boolean {
   if (actor.role === 'system') {
@@ -560,9 +578,8 @@ function holds(actor: DecidingActor, action: string): boolean {
     return !!actor.plugin && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
   }
   if (actor.role === 'program') return actor.uses?.includes(action) ?? false
-  if (actor.automation && !actor.automation.includes(action)) return false
-  if (action === 'build.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
-  if (actor.grants && !grantAllows(actor.grants, action)) return false
+  if (actor.token && !TOKEN_PRESETS[actor.token.kind].holds(action, actor.token)) return false
+  if (action === 'build.report' && actor.token?.kind !== 'build') return false
   if (actor.customRole && actor.role === 'editor') return customGrants.get(actor.customRole)?.has(action) ?? false
   return grants.get(actor.role)?.has(action) ?? false
 }
@@ -606,7 +623,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
     if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`)
     if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`)
-    if (actor.automation) throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`)
+    if (actor.token?.kind === 'automation') throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`)
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
   }
 }
@@ -631,7 +648,7 @@ export function assertSignedIn(actor: Actor | null | undefined): asserts actor i
  */
 export function assertInPerson(actor: Actor | null | undefined): asserts actor is Actor {
   assertSignedIn(actor)
-  if (actor.automation) throw forbidden({ key: 'common.errors.automationNotOwnAccount' }, 'An automation token never acts on its owner\'s own account')
+  if (actor.token?.kind === 'automation') throw forbidden({ key: 'common.errors.automationNotOwnAccount' }, 'An automation token never acts on its owner\'s own account')
 }
 
 /** Test helper: restores the core-only permission state. */

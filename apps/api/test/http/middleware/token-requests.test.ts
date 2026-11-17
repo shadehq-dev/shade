@@ -50,8 +50,8 @@ describe.skipIf(!TEST_DATABASE_URL)('recording tokens\' calls', () => {
       })
       .use(recordTokenRequests())
       .onError(onError)
-      .get('/api/v1/content/items/:id', withToken('read'), c => c.json({ ok: true }))
-      .get('/api/v1/content/missing/:id', withToken('read'), () => {
+      .get('/api/v1/content/items/:id', withToken('content'), c => c.json({ ok: true }))
+      .get('/api/v1/content/missing/:id', withToken('content'), () => {
         throw new Error('boom')
       })
       .get('/api/forms/:id', withSession({ tokens: true }), c => c.json({ ok: true }))

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
+import { Actor, ApiTokenKind, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
 import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 // Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
@@ -148,8 +148,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
  * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
  * it, never one that stays with people (the `in-person` class), and always expires.
  */
-export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'program', 'automation'])
-export type ApiTokenKind = z.infer<typeof ApiTokenKind>
+export { ApiTokenKind }
 
 export const ApiToken = z.object({
   id: Id,

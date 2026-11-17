@@ -129,7 +129,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     await startProgram(asAnn(), 'model')
     const first = memory.tokens.get('model')!
     expect(first).toMatch(/^shd_/)
-    expect(await resolveApiToken(system(), first, 'read')).toEqual(programActor('model', ['content.read']))
+    expect(await resolveApiToken(system(), first, 'content')).toEqual(programActor('model', ['content.read']))
     const [row] = await test.db.select().from(programs)
     expect(row!.tokenId).toBe((await programTokens())[0]!.id)
     // Audited with the token's prefix, never the token.
@@ -142,22 +142,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     await startProgram(asAnn(), 'model')
     const second = memory.tokens.get('model')!
     expect(second).not.toBe(first)
-    expect(await resolveApiToken(system(), first, 'read')).toBeNull()
-    expect(await resolveApiToken(system(), second, 'read')).toEqual(programActor('model', ['content.read']))
+    expect(await resolveApiToken(system(), first, 'content')).toBeNull()
+    expect(await resolveApiToken(system(), second, 'content')).toEqual(programActor('model', ['content.read']))
 
     // A start the host refuses (it runs already) or that cannot reach it: the new token goes, the program's stays.
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.hostRefused' })
     memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
-    expect(await resolveApiToken(system(), second, 'read')).not.toBeNull()
+    expect(await resolveApiToken(system(), second, 'content')).not.toBeNull()
     expect(await programTokens()).toHaveLength(1)
 
     // A start that died after the host took its token, before the swap: that token is the program's too.
     const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     // Revoked: every token of the program goes with it, the stray one too (review F3).
     await revokeProgram(asAnn(), 'model')
-    expect(await resolveApiToken(system(), second, 'read')).toBeNull()
-    expect(await resolveApiToken(system(), stray.raw, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), second, 'content')).toBeNull()
+    expect(await resolveApiToken(system(), stray.raw, 'content')).toBeNull()
     expect(await programTokens()).toHaveLength(0)
   })
 
@@ -167,7 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     await stopProgram(asAnn(), 'model')
     await startProgram(asAnn(), 'model')
-    expect(await resolveApiToken(system(), stray.raw, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), stray.raw, 'content')).toBeNull()
     expect(await test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))).toHaveLength(1)
   })
 
@@ -187,7 +187,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
       return started
     }
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notApproved' })
-    expect(await resolveApiToken(system(), memory.tokens.get('model')!, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), memory.tokens.get('model')!, 'content')).toBeNull()
     expect(memory.programs.get('model')).toMatchObject({ status: 'stopped' })
   })
 
@@ -210,9 +210,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     }
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notApproved' })
     // The token of the first approval (with content.read) is gone; the second approval's stays the program's.
-    expect(await resolveApiToken(system(), first, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), first, 'content')).toBeNull()
     expect(memory.programs.get('model')?.status).not.toBe('running')
-    expect(await resolveApiToken(system(), approval!.raw, 'read')).toEqual(programActor('model', []))
+    expect(await resolveApiToken(system(), approval!.raw, 'content')).toEqual(programActor('model', []))
     expect((await test.db.select().from(programs))[0]).toMatchObject({ status: 'approved', tokenId: approval!.id })
     expect((await listAudit(system(), { action: 'programs.start' })).items).toEqual([])
   })

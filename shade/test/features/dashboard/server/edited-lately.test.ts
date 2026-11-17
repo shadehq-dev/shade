@@ -80,6 +80,6 @@ describe.skipIf(!TEST_DATABASE_URL)('edited lately (decision 0009 point 22.1)', 
   })
 
   it('is a team member\'s: a token gets FORBIDDEN', async () => {
-    await expect(editedLately(withActor({ id: adminId, role: 'admin', name: 'token', readOnly: true }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(editedLately(withActor({ id: adminId, role: 'admin', name: 'token', token: { kind: 'read', actions: [] } }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

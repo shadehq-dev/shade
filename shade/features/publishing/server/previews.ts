@@ -48,7 +48,7 @@ function makerOf(ctx: ServiceContext): string {
   assertCan(ctx.actor, 'content.read')
   const id = teamMemberIdOf(ctx)
   const actor = ctx.actor
-  if (!id || !actor || (actor.role !== 'admin' && actor.role !== 'editor') || actor.readOnly || actor.grants || actor.automation) throw forbidden()
+  if (!id || !actor || (actor.role !== 'admin' && actor.role !== 'editor') || actor.token) throw forbidden()
   return id
 }
 

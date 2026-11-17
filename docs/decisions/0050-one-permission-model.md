@@ -1,8 +1,8 @@
 # 0050 — One permission model: principals, roles of grants, ceilings by action class
 
 **Status: Accepted** (15 November 2026). Partly built: points 4 and 7 (the classes, `CEILINGS` and `decide()`, batch P1b
-part 1), and points 2, 3, 9's `users.roles.give` and 10's `grants` column (roles as grants, part 2; 16 November 2026);
-points 1, 5, 6, 8 and the Roles screen are to be built in P1b's parts 3 and 4. Batch P1 of the 0049
+part 1), points 2, 3, 9's `users.roles.give` and 10's `grants` column (roles as grants, part 2; 16 November 2026),
+and point 5 (tokens, part 3; 17 November 2026); points 1, 6, 8 and the Roles screen are to be built in P1b's part 4. Batch P1 of the 0049
 plan (shade-workspace: plans/core-boundary-batches-2026-11-15.md); built before phase C (Dimitri, 17 November 2026), so
 the primitives and the payments, forms, editorial and import plugins are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
 [0008](0008-one-capabilities-declaration.md) point 2 (`uses`), [0011](0011-visitors-routes-and-groups.md) (user roles,
@@ -77,13 +77,15 @@ had to pick which lists its actions go on, and the four new official plugins of 
    verb (publish and delete are `never-ai`) and its definition's `classes` (forms: `never-plugin`), a plugin's in
    `permissions.actions` (`{ '<action>': [<classes>] }`). The type refuses a core action without classes, the loader a
    plugin's, and a test checks that the classes give exactly what the lists gave.
-5. **Tokens are their member's grants intersected with the token's own.** A token stores its own grant set (a list of
-   actions, with collection grants as actions) and its **surface** (which API accepts it: content, data, admin, MCP).
-   The six kinds stay as stored names and become presets: `read` = every `*.read` on the content surface; `build` =
-   `read` plus `build.report`; `data` = chosen collection grants on the data surface; `automation` = chosen actions on
-   the admin surface, never `in-person`; `mcp` = the `ai` member's grants on the MCP surface. At run time a token holds
-   what both its member and its own set allow, so a demoted member's tokens shrink at once. Every kind already reads its
-   member's role at each request (found 16 November 2026); part 3 stores the shape and proves it with a test.
+5. **Tokens are their member's grants intersected with the token's own.** A token has its own grant set (a list of
+   actions, with collection grants as actions) and a **surface** (which API accepts it: content, data, admin, MCP).
+   The six kinds stay as stored names and become presets (`TOKEN_PRESETS`), so the surface follows from the kind and is
+   not stored: `read` = every `*.read` on the content surface; `build` = `read` plus `build.report`; `data` = chosen
+   collection grants on the data surface; `automation` = chosen actions on the admin surface, never `in-person`; `mcp`
+   = the `ai` member's grants on the MCP surface; a program's token serves the content and data surfaces as its
+   program (point 6). A member acting through a token carries `token: { kind, actions }` (the chosen actions of a data
+   or automation token); at run time it holds what both its member's role and its own set allow, so a demoted member's
+   tokens shrink at once. A route asks for a surface (`withToken('content')`), not for a kind.
 6. **Plugins, programs and the system hold grants directly.** A plugin's `uses` and a program's declared uses are their
    grant sets, under the `plugin` and `program` ceilings. The system principal's grant set is `SYSTEM_ACTIONS` with
    read on every collection, as today. A program stays its own principal, not its approving admin's token, as decided
@@ -139,7 +141,8 @@ had to pick which lists its actions go on, and the four new official plugins of 
 | --- | --- | --- |
 | An action registered without a ceiling class reaches plugins, tokens or AI | The type refuses a core action without classes; registration refuses a plugin's | `shade/test/kernel/permissions.test.ts`: "decides the classes of every registered action: core's, collections' and plugins'", "refuses an action without decided classes, or with unknown ones (decision 0050 point 4)" |
 | A custom role widened by the change to grants | Before 0.1.0 there are no stored roles to convert (0002 point 6); the role service builds grants from what an admin chooses, and the access sweep runs on every change | `shade/test/features/team/server/roles.test.ts`; the access sweep (`apps/api/test/sweep`) |
-| A token outlives its member's demotion | Token grants are intersected with the member's at every request | (to be built) a test: demote the member, the token loses the action |
+| A token outlives its member's demotion | Token grants are intersected with the member's at every request | `shade/test/features/team/server/team.tokens.test.ts`: "shrinks every kind of a demoted member's tokens at once" |
+| A token is used on an API it was not made for | Each kind's surfaces are its preset's; a route asks for a surface | `shade/test/features/team/server/team.tokens.test.ts`: "accepts each kind on its own surfaces only"; the access sweep (`apps/api/test/sweep`) |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
 | `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |
 | AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | `shade/test/kernel/permissions.test.ts`: "refuses to the AI exactly what MCP never reached, with publishing and deleting every collection", "refuses a collection that grants the AI publishing or deleting, or names unknown classes" |
@@ -173,3 +176,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
 - 17 November 2026: point 10 amended (batch K0): until 0.1.0, part 3 and C12 use plain generated migrations, no
   conversion tested on data; the audit meta's `manages` and `canGive` became `gives` and `givesRoles`, and the
   conversion's test went with the squashed history ([0002](0002-an-instance-anywhere-docker-runs.md) point 6).
+- 17 November 2026: built in part (batch P1b part 3): tokens are presets of a surface and an own set
+  (`TOKEN_PRESETS`); the actor's `readOnly`, `build`, `grants` and `automation` became `token: { kind, actions }`
+  (point 5). The surface follows from the kind, so nothing new is stored. An MCP token's events now have the
+  principal `token`, as every other kind's.

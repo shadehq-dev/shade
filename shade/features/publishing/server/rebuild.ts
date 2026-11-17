@@ -58,7 +58,7 @@ export function requestRebuild(ctx: ServiceContext, reason: string): void {
   if (!plugin) throw new Error('requestRebuild is called by a plugin\'s code, with the context SHADE gave it')
   const { actor } = ctx
   if (!actor) throw unauthorized()
-  if (actor.role === 'plugin' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.readOnly) {
+  if (actor.role === 'plugin' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.token?.kind === 'read' || actor.token?.kind === 'build') {
     throw forbidden(actor.role === 'plugin'
       ? `Plugin "${plugin}" may not ask for a rebuild: rebuild.request is not in the manifest's uses`
       : actor.role === 'program'

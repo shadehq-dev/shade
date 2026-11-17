@@ -135,7 +135,7 @@ describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open', () => {
   it('is for team members in person in the admin: never anonymous, a token, a plugin or core\'s own work', async () => {
     await expect(heartbeatEntry(context(null), POSTS, postId)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(entryPresence(context({ id: anna.id, role: 'editor', name: 'Anna' }, 'api'), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(entryPresence(context({ id: anna.id, role: 'admin', name: 'Anna', automation: [`collections.${POSTS}.read`] }), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(entryPresence(context({ id: anna.id, role: 'admin', name: 'Anna', token: { kind: 'automation', actions: [`collections.${POSTS}.read`] } }), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(entryPresence(context({ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:entry-probe', plugin: 'entry-probe', uses: [`collections.${POSTS}.read`] }), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(entryPresence(context({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'core' }), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

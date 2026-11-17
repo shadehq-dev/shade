@@ -108,8 +108,8 @@ describe.skipIf(!TEST_DATABASE_URL)('emitting an event (decision 0051)', () => {
     expect(principalOf(pluginActor('shop'))).toEqual({ kind: 'plugin', id: 'shop' })
     const member = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Voorbeeld' } as const
     expect(principalOf(member)).toEqual({ kind: 'member', id: member.id })
-    expect(principalOf({ ...member, readOnly: true })).toEqual({ kind: 'token', id: member.id })
-    expect(principalOf({ ...member, automation: ['collections.posts.read'] })).toEqual({ kind: 'token', id: member.id })
+    expect(principalOf({ ...member, token: { kind: 'read', actions: [] } })).toEqual({ kind: 'token', id: member.id })
+    expect(principalOf({ ...member, token: { kind: 'automation', actions: ['collections.posts.read'] } })).toEqual({ kind: 'token', id: member.id })
     expect(principalOf({ id: member.id, role: 'program', name: 'program:crm', program: 'crm' })).toEqual({ kind: 'program', id: 'crm' })
   })
 

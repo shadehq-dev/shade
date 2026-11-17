@@ -30,7 +30,7 @@ const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[], role: 'admin' | 'public' = 'admin'): void {
   // Every request counts toward the monthly API requests (decision 0002 point 17), before its token is read.
-  const middleware = [countRequests(), privateNoStore, defaultBodyLimit(config), withToken('read'), ...(role === 'public' ? [readTokenOnly] : [])]
+  const middleware = [countRequests(), privateNoStore, defaultBodyLimit(config), withToken('content'), ...(role === 'public' ? [readTokenOnly] : [])]
   define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }), role)
   // The plugins' read models are described as the plugins loaded at start declare them (whether on or off).
   if (document) {

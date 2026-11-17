@@ -281,7 +281,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   `@shadestack/client/render`'s `createSiteClient` (the website plugin's `/pages`, `/pages/by-slug`, `/layout`,
   `/preview`, `/canvas`, `/redirects`).
 - **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
-  `withToken('read')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`, `readPluginModel`)
+  `withToken('content')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`, `readPluginModel`)
   and the entries' published reads (`listPublicEntries`, `getPublicEntry`).
 - **Public addresses**: `shade/features/paths/server/addresses.ts` is the one place that says where entries
   live (cleanup step 4). Address sources register there in order: pages by their slug, then items through their

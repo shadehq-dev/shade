@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, decide, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -67,8 +67,8 @@ describe('data tokens (decision 0006)', () => {
   it('reach only their collections, read or write, within the role of their owner', () => {
     registerCollectionActions([{ slug: 'posts' }, { slug: 'forms' }] as never)
     try {
-      const writer = { role: 'editor' as const, grants: { posts: 'write' as const } }
-      const reader = { role: 'admin' as const, grants: { posts: 'read' as const } }
+      const writer = { role: 'editor' as const, token: { kind: 'data' as const, actions: dataTokenActions({ posts: 'write' as const }) } }
+      const reader = { role: 'admin' as const, token: { kind: 'data' as const, actions: dataTokenActions({ posts: 'read' as const }) } }
       expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
       expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
       expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
@@ -79,7 +79,7 @@ describe('data tokens (decision 0006)', () => {
       expect(can(reader, 'collections.posts.create' as Action)).toBe(false)
       expect(can(reader, 'team.manage')).toBe(false)
       // Still within the owner's role: an ai user's write grant never publishes.
-      expect(can({ role: 'ai', grants: { posts: 'write' } }, 'collections.posts.publish' as Action)).toBe(false)
+      expect(can({ role: 'ai', token: { kind: 'data' as const, actions: dataTokenActions({ posts: 'write' }) } }, 'collections.posts.publish' as Action)).toBe(false)
     } finally {
       resetPermissions()
     }
@@ -96,21 +96,21 @@ describe('admin role', () => {
 
 describe('read tokens', () => {
   it('only read, whatever the owner may do, and never what a person reads only in person (decision 0050)', () => {
-    const token = { ...actor('admin'), readOnly: true as const }
+    const token = { ...actor('admin'), token: { kind: 'read' as const, actions: [] } }
     const inPerson = ['team.read', 'tokens.read', 'programs.read']
     for (const action of CORE_ACTIONS) expect(can(token, action), action).toBe(action.endsWith('.read') && !inPerson.includes(action))
     expect(() => assertCan(token, 'team.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
-    expect(can({ ...actor('ai'), readOnly: true }, 'rebuild.read')).toBe(false) // never more than the role
+    expect(can({ ...actor('ai'), token: { kind: 'read', actions: [] } }, 'rebuild.read')).toBe(false) // never more than the role
   })
 
   it('never report builds; only a build token does', () => {
-    expect(can({ ...actor('admin'), readOnly: true }, 'build.report')).toBe(false)
+    expect(can({ ...actor('admin'), token: { kind: 'read', actions: [] } }, 'build.report')).toBe(false)
     expect(can(actor('admin'), 'build.report')).toBe(false) // a session is not a build either
     expect(can(actor('editor'), 'build.report')).toBe(false)
-    const build = { ...actor('admin'), readOnly: true as const, build: true as const }
+    const build = { ...actor('admin'), token: { kind: 'build' as const, actions: [] } }
     for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe((action.endsWith('.read') && mayHold('token', action)) || action === 'build.report')
-    expect(can({ ...actor('editor'), readOnly: true, build: true }, 'build.report')).toBe(true)
-    expect(can({ ...actor('ai'), readOnly: true, build: true }, 'build.report')).toBe(false) // never more than the role
+    expect(can({ ...actor('editor'), token: { kind: 'build', actions: [] } }, 'build.report')).toBe(true)
+    expect(can({ ...actor('ai'), token: { kind: 'build', actions: [] } }, 'build.report')).toBe(false) // never more than the role
   })
 })
 
@@ -281,7 +281,7 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
     setCustomRoles([{ key: 'writer', actions: ['collections.entry-probe-posts.read'], fieldRules: rules }])
     const editor: Actor = { ...actor('editor'), customRole: 'writer' }
     expect(fieldRulesOf(editor, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
-    const tokens: Actor[] = [{ ...editor, readOnly: true }, { ...editor, grants: { 'entry-probe-posts': 'write' } }, { ...editor, automation: ['collections.entry-probe-posts.read'] }]
+    const tokens: Actor[] = [{ ...editor, token: { kind: 'read', actions: [] } }, { ...editor, token: { kind: 'data' as const, actions: dataTokenActions({ 'entry-probe-posts': 'write' }) } }, { ...editor, token: { kind: 'automation', actions: ['collections.entry-probe-posts.read'] } }]
     for (const token of tokens) expect(fieldRulesOf(token, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
     expect(fieldRulesOf(editor, 'entry-probe-pages')).toEqual({})
     expect(fieldRulesOf(actor('admin'), 'entry-probe-posts')).toEqual({})
@@ -345,7 +345,7 @@ describe('entry limits of custom roles (decision 0006 point 17)', () => {
     setCustomRoles([{ key: 'own', actions: posts('read', 'update'), entryLimits: { 'entry-probe-posts': 'own' } }])
     const holder = editor('own')
     expect(entryLimitOf(holder, 'entry-probe-posts')).toBe('own')
-    for (const token of [{ ...holder, grants: { 'entry-probe-posts': 'write' as const } }, { ...holder, automation: posts('update') }]) {
+    for (const token of [{ ...holder, token: { kind: 'data' as const, actions: dataTokenActions({ 'entry-probe-posts': 'write' as const }) } }, { ...holder, token: { kind: 'automation' as const, actions: posts('update') } }]) {
       expect(entryLimitOf(token, 'entry-probe-posts')).toBe('own')
       expect(canOnEntry(token, update, { createdBy: other, groups: [] }, [])).toBe(false)
     }
@@ -448,7 +448,7 @@ describe('decide (decision 0050 point 7)', () => {
 
   it('says why it refuses: the ceiling with its class, before the grants', () => {
     expect(decide(actor('editor'), 'settings.update')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin' })
-    expect(decide({ ...actor('admin'), automation: ['team.manage'] }, 'team.manage')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
+    expect(decide({ ...actor('admin'), token: { kind: 'automation', actions: ['team.manage'] } }, 'team.manage')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
     expect(decide(pluginActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-plugin' })
     expect(decide(actor('ai'), 'media.upload')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
   })
@@ -479,8 +479,8 @@ describe('roles as grants (decision 0050 points 2 and 3)', () => {
     setCustomRoles([{ key: 'shop.manager', name: 'Manager', plugin: 'shop', grants: [{ action: 'team.roles.give', roles: ['shop.manager', 'shop.clerk'] }] }])
     const holder: Actor = { ...actor('editor'), customRole: 'shop.manager' }
     expect(givableRolesOf(holder)).toEqual(['shop.manager', 'shop.clerk'])
-    expect(givableRolesOf({ ...holder, automation: ['team.roles.give'] })).toEqual([])
-    expect(givableRolesOf({ ...holder, readOnly: true })).toEqual([])
+    expect(givableRolesOf({ ...holder, token: { kind: 'automation', actions: ['team.roles.give'] } })).toEqual([])
+    expect(givableRolesOf({ ...holder, token: { kind: 'read', actions: [] } })).toEqual([])
     expect(givableRolesOf(actor('editor'))).toEqual([])
     expect(givableRolesOf({ ...actor('ai'), customRole: 'shop.manager' })).toEqual([])
     // A grant without roles gives nothing.

@@ -26,9 +26,8 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
   if (actor.role === 'plugin') return { kind: 'plugin', id: actor.plugin ?? actor.name }
   if (actor.role === 'program') return { kind: 'program', id: actor.program ?? actor.name }
   if (actor.role === 'system') return { kind: 'system', id: actor.name }
-  // A token acts as its member, narrowed: read, build, data and automation tokens.
-  const token = actor.readOnly || actor.grants || actor.automation
-  return { kind: token ? 'token' : 'member', id: actor.id }
+  // A token acts as its member, narrowed (decision 0050 point 5): every kind, an MCP token's too.
+  return { kind: actor.token ? 'token' : 'member', id: actor.id }
 }
 
 /**

@@ -5,7 +5,7 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { dataTokenActions, setCustomRoles, type EntryLimit } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
@@ -111,10 +111,10 @@ describe.skipIf(!TEST_DATABASE_URL)('entry limits and entry groups (decision 000
     // The groups at the moment it was made: a group the creator joined since is not copied.
     expect(await getEntryGroups(admin(), POSTS, byCas.id)).toEqual([south.id])
     // A token acts as its owner: its entries are theirs, in their groups.
-    const byToken = await post(context({ ...ann, automation: posts('create') }), 'Token')
+    const byToken = await post(context({ ...ann, token: { kind: 'automation' as const, actions: posts('create') } }), 'Token')
     expect(byToken.meta.createdBy).toBe(ann.id)
     expect(await getEntryGroups(admin(), POSTS, byToken.id)).toEqual([north.id])
-    const byData = await post(context({ ...ann, grants: { [POSTS]: 'write' } }), 'Data')
+    const byData = await post(context({ ...ann, token: { kind: 'data' as const, actions: dataTokenActions({ [POSTS]: 'write' }) } }), 'Data')
     expect(await getEntryGroups(admin(), POSTS, byData.id)).toEqual([north.id])
     // No team member behind these.
     for (const [actor, title] of [[systemActor('test'), 'System'], [{ ...pluginActor('entry-probe'), uses: posts('create') }, 'Plugin'], [{ id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' }, 'Cli']] as const) {
@@ -185,7 +185,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entry limits and entry groups (decision 000
   it('holds for a member\'s tokens: automation and data tokens follow their limits', async () => {
     const { ann, byAnn, byBob } = await team()
     limit('own')
-    for (const token of [{ ...ann, automation: posts('update', 'publish') }, { ...ann, grants: { [POSTS]: 'write' as const } }]) {
+    for (const token of [{ ...ann, token: { kind: 'automation' as const, actions: posts('update', 'publish') } }, { ...ann, token: { kind: 'data' as const, actions: dataTokenActions({ [POSTS]: 'write' as const }) } }]) {
       await expect(publishEntry(context(token), POSTS, byBob.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await publishEntry(context(token), POSTS, byAnn.id, {})
     }

@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     expect(isMcpForbidden('instance.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     await expect(instanceExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(instanceExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', automation: ['media.read'] }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(instanceExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['media.read'] } }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('asks for a second factor that is set up and the right password, and takes a ticket only once, in its session', async () => {
