@@ -68,7 +68,7 @@ with "(to be built)" or "(when a client asks)".
 | Record | Title | Built |
 | --- | --- | --- |
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds; the system actor | Built |
-| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except user profiles, default roles and the islands' sockets |
+| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except the islands' sockets |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built, except the bookkeeping connector and its switch for commerce's invoices |
 | [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); built (P1b, 17 November 2026) |
 | [0054](0054-organisations-group-accounts.md) | Organisations group accounts: a small core part, one scope kind, never tenancy | Accepted (17 November 2026); to be built after phase C (M4) |
@@ -112,7 +112,7 @@ Decided, and waiting for what each names:
   its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),
   and build the primitives before the release (point 2), among them schedules for untrusted plugins
   ([0008](0008-one-capabilities-declaration.md) point 11, built 17 November 2026), a plugin's user profile table and default roles
-  ([0011](0011-visitors-routes-and-groups.md) points 6 and 11) and the islands' sockets
+  ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, built 18 November 2026) and the islands' sockets
   ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
 - **With phase C and the moves of phase E**: how official plugins connect, and one contact per person

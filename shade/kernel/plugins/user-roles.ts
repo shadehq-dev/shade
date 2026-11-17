@@ -27,11 +27,12 @@ export const USERS_ROLES_GIVE = 'users.roles.give'
  * - `scope`: a role given for one row of one of the plugin's own tables, by the table's name without the plugin's
  *   prefix (`locations` for `appointments_locations`), such as a location or a team; a role without one is given as it
  *   is;
- * - `default`: every account with a confirmed address has the role without anyone giving it. Not built yet: the loader
- *   refuses it until it is (decision 0011 point 11).
+ * - `default`: every account with a confirmed address has the role while the plugin is loaded, without anyone giving
+ *   it (decision 0011 point 11): no scope, never one that gives roles or includes one that does, and nobody gives or
+ *   takes it. Core stores no membership for it.
  */
 export interface PluginUserRoleDefinition {
-  /** Not built yet: refused at load (decision 0011). */
+  /** Every account with a confirmed address has it (decision 0011 point 11). */
   default?: boolean
   can?: readonly (string | UsersRolesGiveGrant)[]
   includes?: readonly string[]
@@ -42,20 +43,19 @@ export interface PluginUserRoleDefinition {
 export type PluginUserRoles = Readonly<Record<string, PluginUserRoleDefinition>>
 
 /**
- * A plugin's profile table (decision 0011 point 6): one row of its own per user account, `column` a foreign key to the
- * account, erased, found and exported with it. Not built yet: the loader refuses it until it is.
+ * A plugin's profile table (decision 0011 point 6): what it keeps about a user, one row per account. `table` is the
+ * table's SQL name (one of the plugin's `db.tables`), `column` its column referring to the account (`userReference`),
+ * unique. Core finds and exports the row with the account's data and erases it with the account; the plugin lists the
+ * table in no `personalData` source of its own.
  */
 export interface PluginUserProfile {
   table: string
   column: string
 }
 
-/**
- * The manifest part `users` (decision 0011): the plugin's user roles, and (not built yet) its profile table.
- */
+/** The manifest part `users` (decision 0011): the plugin's user roles and its profile table. */
 export interface PluginUsers {
   roles?: PluginUserRoles
-  /** Not built yet: refused at load (decision 0011). */
   profile?: PluginUserProfile
 }
 
@@ -67,6 +67,12 @@ export const USER_ROLE_KEYS: readonly string[] = ['default', 'can', 'includes', 
 
 /** The keys of the manifest part `users`; any other is refused, never ignored. */
 export const USERS_PART_KEYS: readonly string[] = ['roles', 'profile']
+
+/**
+ * Scope names core keeps for scope kinds of its own, never a plugin's table: `organisation` (decision 0054 point 5, not
+ * built yet), so a plugin's `<plugin>_organisation` table can never be mistaken for one.
+ */
+export const CORE_SCOPE_NAMES: readonly string[] = ['organisation']
 
 const SHORT_KEY = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
@@ -109,6 +115,8 @@ export interface ReadUserRole {
   scope: string | null
   /** The roles its `users.roles.give` grant names. */
   gives: string[]
+  /** Every account with a confirmed address has it (`default: true`). */
+  isDefault: boolean
 }
 
 /** The roles a manifest declares (`users.roles`), as written; undefined for a malformed part. */
@@ -131,7 +139,8 @@ export function userRolesOf(plugin: { users?: unknown }): Record<string, ReadUse
       can: stringsOf(role.can),
       includes: stringsOf(role.includes),
       scope: typeof role.scope === 'string' ? role.scope : null,
-      gives: grant ? stringsOf(grant.roles) : []
+      gives: grant ? stringsOf(grant.roles) : [],
+      isDefault: role.default === true
     }
   }
   return roles
@@ -183,7 +192,8 @@ export const storedUserRole = (plugin: string, role: string): string => `${plugi
  * role or an ability (its own or through `includes`), changes a scope or widens the roles it gives (`users.roles.give`)
  * lists a new line and asks again:
  * `staff`, `staff per locations`, `staff: bookings.read`, `manager can give staff`. A role without a scope is
- * `member everywhere`, so removing a scope (which makes the role apply everywhere) is a new line too.
+ * `member everywhere`, so removing a scope (which makes the role apply everywhere) is a new line too. A default role adds
+ * `customer for every account`, so making a role the default asks again.
  */
 export function userRoleLines(plugin: { users?: unknown }): string[] {
   const roles = userRolesOf(plugin)
@@ -191,6 +201,13 @@ export function userRoleLines(plugin: { users?: unknown }): string[] {
     name,
     roles[name]!.scope ? `${name} per ${roles[name]!.scope}` : `${name} everywhere`,
     ...userRoleAbilities(roles, name).map(ability => `${name}: ${ability}`),
-    ...roles[name]!.gives.map(given => `${name} can give ${given}`)
+    ...roles[name]!.gives.map(given => `${name} can give ${given}`),
+    ...(roles[name]!.isDefault ? [`${name} for every account`] : [])
   ])
+}
+
+/** A manifest's profile table as written (`users.profile`), when it is `{ table, column }` of strings; null otherwise. */
+export function userProfileOf(plugin: { users?: unknown }): PluginUserProfile | null {
+  const profile = isPlainObject(plugin.users) ? plugin.users.profile : undefined
+  return isPlainObject(profile) && typeof profile.table === 'string' && typeof profile.column === 'string' ? { table: profile.table, column: profile.column } : null
 }

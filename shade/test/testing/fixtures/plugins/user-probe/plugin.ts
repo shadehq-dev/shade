@@ -2,6 +2,7 @@ import { definePlugin } from '@shadestack/plugin-sdk/server'
 import { userProbeNotes } from './server/notes.sql.ts'
 import { addNote, deleteNote, eraseNotes, findNotes, listNotes, NoteInput } from './server/notes.ts'
 import { userProbePlaces, userProbeTasks } from './server/places.sql.ts'
+import { userProbeProfiles } from './server/profiles.sql.ts'
 import { changeRole, RoleChangeInput, listTasks } from './server/tasks.ts'
 
 /**
@@ -43,12 +44,14 @@ export default definePlugin({
       member: { can: ['ping'] },
       helper: { scope: 'places', can: ['tasks.read'] },
       keeper: { scope: 'places', includes: ['helper'], can: ['tasks.manage', { ability: 'users.roles.give', roles: ['helper'] }] }
-    }
+    },
+    // A nickname per account, found, exported and erased with it by core (decision 0011 point 6).
+    profile: { table: 'user_probe_profiles', column: 'user_id' }
   },
   // Plugins that require it may check what its helpers may do (shared roles, decision 0011).
   shares: { userRoles: ['helper'] },
   db: {
-    tables: { userProbeNotes, userProbePlaces, userProbeTasks },
+    tables: { userProbeNotes, userProbePlaces, userProbeTasks, userProbeProfiles },
     migrationsFolder: 'migrations'
   },
   // The notes table refers to user accounts: without this the plugin does not load.

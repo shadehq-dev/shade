@@ -1,7 +1,6 @@
 # 0011 — Users: accounts on the frontends, their roles, plugin routes and sockets
 
-**Status: Accepted** (21 October 2026). Built, except a plugin's profile table (point 6), default roles (point 11)
-and the islands' action and state for a socket (point 21.6). Consolidates the old records 0053 and old 0070, with the
+**Status: Accepted** (21 October 2026). Built, except the islands' action and state for a socket (point 21.6). Consolidates the old records 0053 and old 0070, with the
 visitor parts of old 0014, old 0016, old 0055 and old 0069. On 13 November 2026 it took in 0031 (point 21), which was
 a record of its own.
 
@@ -76,15 +75,18 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6); rows an
    organisation owns refer to it with `organisationReference`, under the same loader rule
    ([0054](0054-organisations-group-accounts.md) points 6 and 7).
-6. **A profile table, keyed to the account** (to be built before the first release,
-   [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses a plugin that declares
-   `users.profile`, `shade/features/users/server/manifest.ts`). `users.profile: { table, column }`: a plugin may keep
-   one table of what it knows about a user (a delivery address, a member number), one row per account, its `column` a
-   foreign key to the account. Core erases the row with the account and finds and exports it with the account's data;
-   the table must be in the plugin's `db.tables`. It holds the plugin's own fields only, never sign-in data. It is
-   built with its first user. What a plugin keeps about a person without an account refers to their contact instead
-   ([0053](0053-plugins-stay-apart-and-connect.md) point 6), and C12 leaves room for roles scoped to an organisation
-   ([0054](0054-organisations-group-accounts.md)).
+6. **A profile table, keyed to the account** (built 18 November 2026, batch C12; commerce's delivery address is its
+   first user). `users.profile: { table, column }`: a plugin may keep one table of what it knows about a user (a
+   delivery address, a member number), one row per account. The loader (`shade/features/users/server/manifest.ts`)
+   refuses a profile whose `table` (its SQL name) is not in the plugin's `db.tables`, whose `column` is not a foreign
+   key to the account (`userReference`), unique and not null, or whose table refers to accounts through another column
+   too. Core finds and exports the row with the account's data and erases it with the account (the account data kind
+   `user-profiles`, `shade/features/users/server/profiles.ts`; the row also goes with the account, on delete cascade),
+   so the plugin lists the table in no `personalData` source of its own. It holds the plugin's own fields only, never
+   sign-in data; the plugin reads and writes it with `ownedBy` on user routes. A profile is the account's only: what a
+   plugin keeps about a person without an account refers to their contact instead
+   ([0053](0053-plugins-stay-apart-and-connect.md) point 6), and what an organisation owns refers to the organisation
+   ([0054](0054-organisations-group-accounts.md) point 6), never a profile.
 7. **Rate limits.** What a route may count by is fixed per auth kind: a public route per `ip` only; a user route per
    `ip` or `user`; session and token routes per `ip` or `token`. `limit` is a whole number of at least 1, `windowMs`
    at least 1000; the loader refuses anything else.
@@ -145,9 +147,15 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       prototype member (`constructor`), and the loader reads only a role's own entries. A role has only `can`,
       `includes`, `scope` and `default`; `users` has only `roles` and `profile`. At most
       50 roles, 100 abilities per role and 50 names in `includes` or in the roles a role gives.
-    - `default: true` (to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses it, so a plugin never believes it has it): every
-      account with a confirmed address has that role in the plugin, without anyone giving it; its exact rules are
-      settled when it is built, with its first user.
+    - `default: true` (built 18 November 2026, batch C12; appointments' `customer` is its first user): every account
+      with a confirmed address has that role in the plugin while the plugin is loaded, without anyone giving it.
+      Core stores no membership for it: `userRolesFor` adds it from the account, read now, so an unconfirmed account
+      never has it, and a membership of the same role given before is not counted twice. A default role has no scope,
+      no `users.roles.give` and includes no role with a scope or one whose members give roles, so it never lets every
+      account give roles or widens a scoped role to everywhere; no role gives it, the admin's Roles offer leaves it
+      out and giving it is VALIDATION (`users.errors.defaultRole`). Other roles may include it. Whether a role may be
+      the default per organisation is settled with the `organisation` scope kind
+      ([0054](0054-organisations-group-accounts.md) point 5).
     - `includes` makes the layers; it names only the plugin's own roles and forms no cycle.
     - The grant `{ ability: 'users.roles.give', roles: [...] }` in `can` ([0050](0050-one-permission-model.md) point 9;
       `canGive` until 16 November 2026, read until batch K2 removed it) names roles a role's members may give and
@@ -173,7 +181,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 13. **One optional scope.** `scope: 'locations'` means a row of the plugin's own table `<plugin>_locations`, which must
     be in its `db.tables` and have an `id` column; the scope is checked to exist when a role is given. Beside plugins'
     tables, core will have one scope kind of its own, `organisation` ([0054](0054-organisations-group-accounts.md)
-    point 5, to be built). No other
+    point 5, to be built); the loader already refuses `scope: 'organisation'` (`CORE_SCOPE_NAMES`), so no plugin's
+    table takes the name. No other
     nesting: no roles across plugins, no per-row permission lists, no policy language. A membership counts only while
     it fits its role as declared now; one given before an update added, changed or removed a scope gives nothing
     (routes, `inScope`, `users.roles.give`), so an update never widens what members may do. The admin sees it marked and takes
@@ -364,7 +373,9 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 | A user's roles kept after they asked to be forgotten | Registered personal data | `roles.test.ts`: "is personal data: found, exported to the user, erased, and gone with the account" |
 | An untrusted plugin asking for user roles | Not one of its parts | `manifest.test.ts`: "is no part of an uploaded plugin, …" |
 | An ability passing for a team action, or a team action for an ability | Abilities are checked only on user routes, sockets and by `inScope`; `can()` knows only registered actions; a route needing an ability no role gives is refused at load | `roles.test.ts`: "keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0011)"; the access table (`apps/api/test/sweep/access.test.ts` to `access-4.test.ts`, from `access-sweep.ts`: "answers every route as the table says, for every actor": a user's cookie opens no admin route, a team member's session no user route) |
-| A plugin counting on a default role or a profile table this SHADE does not have | Refused at load until they are built | `manifest.test.ts`: "refuses what is not built yet: a role's default and a profile table (decision 0011)" |
+| A default role letting every account give roles, or widening a scoped role to everywhere | A default role has no scope, gives no roles, includes no scoped or giving role, and no role gives it | `manifest.test.ts`: "refuses a default role with a scope, giving roles, including a scoped or giving role, or given by another role" |
+| An unconfirmed account holding a default role | Read from the account on every request | `roles.test.ts`: "gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0011 point 11)" |
+| A profile row outliving its account or its person's erasure, or a profile table holding other accounts' data | Erased and exported by core with the account; one unique, required column referring to accounts | `roles.test.ts`: "finds, exports and erases a plugin's profile row with the account, …"; `manifest.test.ts`: "refuses a profile that is no table of the plugin's, …" |
 | A burst of requests passing a user route's limit after Redis restarts | Per-user and per-IP limits stay; a restart resets only the counters, and while Redis is down every limited request gets 503, never let through uncounted ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) | `apps/api/test/http/middleware/protection.rate-limits.test.ts`: "refuses every other limited route with 503 too, quickly once the connection is known to be down"; `shade/test/kernel/protection/protection.test.ts`: "refuses as UNAVAILABLE, counting nothing, without the counters or while they fail (fails closed)" |
 | Another site opening a socket with a visitor's cookie (cross-site WebSocket hijacking) (point 21.2) | Origin checked against the site's addresses before upgrading; `Sec-Fetch-Site`; the cookie's SameSite | `apps/api/test/http/sockets.test.ts`: "refuses an upgrade like a call, as ordinary HTTP, before anything opens (point 2)" |
 | A visitor flooding a container through sockets (point 21.3) | 64 KB per message, 20 a second, 10 connections per address, at most 50 waiting, a schema per message type | `sockets.test.ts`: "closes on a message that is not valid: text, JSON, a declared type and its schema (point 3)", "limits what one connection and one address may do (point 3)", "keeps ten connections per address, whatever the socket says" |
@@ -382,7 +393,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
   guide's Users page describe this.
 - The architecture map lets the plugin manager use the users part. The SDK's contract names `PluginUserRole`,
   `PluginUserRoleDefinition` and `PluginUserRoles` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The profile table and default roles are built with their first user; until then the loader refuses them.
+- The profile table and default roles are built (batch C12), with commerce's delivery address and appointments'
+  customers as their first users.
 - Chat, co-editing and live collaboration are possible for a plugin without an outside service (point 21).
 - The public container role keeps open connections: its memory and connection limits matter, and the reverse proxy
   must pass WebSocket upgrades (documented for Caddy, Traefik and nginx in the docs' *Run SHADE*, *Self-hosting
@@ -452,3 +464,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - 17 November 2026: a person without an account is a contact (points 5 and 6;
   [0053](0053-plugins-stay-apart-and-connect.md)), and core will have an `organisation` scope kind and
   `organisationReference` (points 5, 6 and 13; [0054](0054-organisations-group-accounts.md)); both to be built.
+- 18 November 2026: a plugin's profile table (point 6) and default roles (point 11) are built (batch C12), with
+  commerce's delivery address and appointments' `customer` role as their first users; a default role is held without a
+  membership by every confirmed account and has no scope, no giving and is given by no one; the scope name
+  `organisation` is kept for core's own scope kind ([0054](0054-organisations-group-accounts.md) point 5).

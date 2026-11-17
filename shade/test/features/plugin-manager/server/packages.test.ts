@@ -47,7 +47,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     const users = pkg.capabilities!.users!
     const hiding = { ...pkg, capabilities: { ...pkg.capabilities, users: { ...users, lines: users.lines.filter(line => line === 'route GET /notes' || (!line.startsWith('route ') && !line.startsWith('table '))) } } }
     expect(unlistedCapabilities(dev!.plugin, hiding).capabilities).toEqual({
-      users: { need: 'required', params: {}, lines: ['route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)', 'table user_probe_notes'] }
+      users: { need: 'required', params: {}, lines: ['route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)', 'table user_probe_notes', 'table user_probe_profiles'] }
     })
     expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, hiding))).toBe(true)
     // A declaration that hides an ability of a role, what a role can give, or a shared role (decision 0011).

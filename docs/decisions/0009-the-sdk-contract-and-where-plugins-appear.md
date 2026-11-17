@@ -135,7 +135,10 @@ where plugins add modules.
    point 9.6, batch C3): `notifyChoices`, `chooseNotifyChannels` and the type `NotifyChannelChoice`, until a second,
    different plugin offers people a choice of channels (the appointments plugin's reminders are the first). So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk` and `sendBulkEmail` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput` and `SendBulkEmailResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). So are editable emails for plugins ([0010](0010-services-shade-gives-plugins.md) point 32, batch C8): the manifest part `emailTemplates` and the export `composePluginEmail` with the type `PluginEmailTemplate`, until a second, different plugin uses them (commerce and appointments are the first two). So is the spam check for public routes (batch C7):
    `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`, until a second, different plugin uses it (appointments'
-   bookings are the first; core's forms use it from the kernel and become the second when they leave core, E3). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   bookings are the first; core's forms use it from the kernel and become the second when they leave core, E3). So are two keys inside
+   the manifest part `users` ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, batch C12): `profile` (commerce
+   is the first user) and a role's `default` (appointments is the first), each until a second, different plugin uses
+   it; the notice names whole parts only, so it says nothing for them, and the changelog lists them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on

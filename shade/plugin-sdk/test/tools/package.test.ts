@@ -50,7 +50,7 @@ describe('packaging a plugin (decision 0007)', () => {
           'role helper', 'role helper per places', 'role helper: tasks.read', 'role keeper', 'role keeper can give helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read',
           'role member', 'role member everywhere', 'role member: ping',
           'route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /notes', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)',
-          'shared role helper', 'table user_probe_notes'
+          'shared role helper', 'table user_probe_notes', 'table user_probe_profiles'
         ]
       },
       personalData: { need: 'required', params: {}, lines: ['notes'] }
