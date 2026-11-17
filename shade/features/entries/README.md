@@ -44,7 +44,9 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   `<slug>_published_version` (`publishedVersionCheck`, `collection-columns.sql.ts`): a published entry always has its
   published version, so that version can't be deleted from under it either (`shade/test/features/entries/server/collection-columns.test.ts`). A collection's `indexes` may take `where`: a partial
   index over the rows whose top-level scalar fields hold those values
-  (`shade/test/features/entries/server/generate/plan.test.ts`). See
+  (`shade/test/features/entries/server/generate/plan.test.ts`). Published reads look values up in the versions table:
+  it gets every indexed or unique field and config index as a plain index, its `_locales` table `(locale, column)` for
+  them, and the main table `<slug>_published_version_unique` on `published_version_id` where it is set (same test). See
   [Collections](https://docs.shadehq.dev/developers/collections).
 - **Admin API** (`apps/api/src/http/controllers/collections.ts`, under `/api/collections`):
   - `GET /:slug` and `POST /:slug`

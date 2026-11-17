@@ -62,7 +62,10 @@ interface PlanContext {
  * - `notNull` only for `required` fields on the main side when drafts are off; drafts may be incomplete,
  *   so required-ness is enforced by `buildEntrySchema(…, 'publish')`, not by the database.
  * - Indexes: per-field `index`/`unique`, config `indexes`, `status` and `updated_at` on non-singleton main tables,
- *   `(parent_id, position)` on every child table, `(parent_id, version_created_at)` on versions.
+ *   `(parent_id, position)` on every child table, `(parent_id, version_created_at)` on versions. Published reads look
+ *   values up in the versions table, so it gets every per-field and config index of the main table as a plain one
+ *   (versions share values), its `_locales` table `(locale, column)` for those columns, and the main table a unique
+ *   index on `published_version_id` where it is set (the join's index; a version is one entry's published one).
  * - References to media, pages (links) and related entries: `on delete restrict` from main and child tables
  *   (the services report a CONFLICT before the database has to), `on delete set null` from versions tables
  *   (history must never block a delete). Parent references: `on delete cascade`.
@@ -99,16 +102,12 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
   )
 
   // Config-level composite indexes, then the list screen's system indexes.
-  for (const definition of collection.indexes ?? []) {
-    const columns = definition.fields.map(field => columnOf(main, field))
-    const where = Object.entries(definition.where ?? {}).map(([field, value]) => ({ column: columnOf(main, field), value: value as string | number | boolean }))
-    const when = where.length ? `_when_${where.map(part => part.column).join('_')}` : ''
-    main.indexes.push({ name: indexName(`${mainName}_${columns.join('_')}${when}_${definition.unique ? 'unique' : 'idx'}`), columns, unique: !!definition.unique, ...(where.length ? { where } : {}) })
-  }
+  main.indexes.push(...configIndexes(collection, main, true))
   if (!singleton) {
     if (drafts) main.indexes.push({ name: `${mainName}_status_idx`, columns: ['status'], unique: false })
     main.indexes.push({ name: `${mainName}_updated_at_idx`, columns: ['updated_at'], unique: false })
   }
+  if (drafts) main.indexes.push({ name: indexName(`${mainName}_published_version_unique`), columns: ['published_version_id'], unique: true, whereNotNull: ['published_version_id'] })
 
   let versions: TablePlan | null = null
   if (drafts) {
@@ -127,6 +126,7 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
         references: { table: mainName, column: 'id', onDelete: 'cascade' }
       }
     )
+    versions.indexes.push(...configIndexes(collection, versions, false))
     versions.indexes.push({ name: indexName(`${name}_parent_idx`), columns: ['parent_id', 'version_created_at'], unique: false })
   }
 
@@ -136,6 +136,17 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
   const plan: CollectionPlan = { slug: collection.slug, singleton, main, versions }
   assertIdentifierLengths(plan)
   return plan
+}
+
+/** A collection's config `indexes` on `table`; on the versions table never unique (history repeats values). */
+function configIndexes(collection: CollectionConfig, table: TablePlan, onMain: boolean): IndexPlan[] {
+  return (collection.indexes ?? []).map((definition) => {
+    const unique = onMain && !!definition.unique
+    const columns = definition.fields.map(field => columnOf(table, field))
+    const where = Object.entries(definition.where ?? {}).map(([field, value]) => ({ column: columnOf(table, field), value: value as string | number | boolean }))
+    const when = where.length ? `_when_${where.map(part => part.column).join('_')}` : ''
+    return { name: indexName(`${table.name}_${columns.join('_')}${when}_${unique ? 'unique' : 'idx'}`), columns, unique, ...(where.length ? { where } : {}) }
+  })
 }
 
 /** Data columns and child tables of `fields`; system columns are added by the caller. */
@@ -160,7 +171,8 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
     const scalar = (type: ColumnType, extra: Partial<ColumnPlan> = {}): void => {
       const column: ColumnPlan = { name, fieldPath, type, notNull, ...extra }
       if (onMain && field.unique) column.unique = true
-      if (onMain && field.index && !field.unique) {
+      // On the versions table an indexed or unique field gets a plain index: published reads look it up there.
+      if (onMain ? field.index && !field.unique : field.index || field.unique) {
         column.index = true
         table.indexes.push({ name: indexName(`${table.name}_${name}_idx`), columns: [name], unique: false })
       }
@@ -204,7 +216,8 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
 /**
  * Adds a `<table>_locales` table to `table` and every repeater table below it that has translatable columns: id,
  * `parent_id` (cascade), `locale`, then those columns, all nullable (missing text falls back to the default
- * language). Unique per (row, language); a column that is unique on the main table is unique per language.
+ * language). Unique per (row, language); a column that is unique on the main table is unique per language, and on
+ * the versions side a column indexed there is indexed per language (translated slugs, read by published reads).
  */
 function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
   const translatable = table.columns.filter(column => column.translatable)
@@ -231,6 +244,7 @@ function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
     }
     for (const column of translatable) {
       if (column.unique) locales.indexes.push({ name: indexName(`${name}_locale_${column.name}_unique`), columns: ['locale', column.name], unique: true })
+      else if (table.role === 'versions' && column.index) locales.indexes.push({ name: indexName(`${name}_locale_${column.name}_idx`), columns: ['locale', column.name], unique: false })
     }
     table.locales = locales
   }

@@ -156,6 +156,50 @@ describe('planCollection — system columns and versions', () => {
     expect(column(plan.versions!, 'slug').unique).toBeUndefined()
   })
 
+  // RP1 (read and publish speed): published reads look values up in the versions table.
+  it('indexes the versions table on every indexed or unique field and config index, never unique', () => {
+    const plan = planCollection(collection([
+      { kind: 'slug', name: 'slug', label: 'Slug', unique: true },
+      { kind: 'text', name: 'category', label: 'Category', index: true },
+      { kind: 'toggle', name: 'featured', label: 'Featured' },
+      { kind: 'text', name: 'note', label: 'Note' }
+    ], { indexes: [{ fields: ['category', 'note'], unique: true, where: { featured: true } }] }))
+    expect(plan.versions!.indexes).toEqual([
+      { name: 'things_versions_slug_idx', columns: ['slug'], unique: false },
+      { name: 'things_versions_category_idx', columns: ['category'], unique: false },
+      { name: 'things_versions_category_note_when_featured_idx', columns: ['category', 'note'], unique: false, where: [{ column: 'featured', value: true }] },
+      { name: 'things_versions_parent_idx', columns: ['parent_id', 'version_created_at'], unique: false }
+    ])
+    // Unique stays on the main side only: versions share a slug.
+    expect(column(plan.versions!, 'slug').unique).toBeUndefined()
+    expect(plan.main.indexes.find(index => index.name === 'things_category_note_when_featured_unique')?.unique).toBe(true)
+  })
+
+  it('gives the main table a unique index on published_version_id, over the rows that have one', () => {
+    expect(planCollection(pagesCollection).main.indexes).toContainEqual(
+      { name: 'pages_published_version_unique', columns: ['published_version_id'], unique: true, whereNotNull: ['published_version_id'] }
+    )
+    expect(planCollection(collection([{ kind: 'text', name: 'title', label: 'Title' }], { drafts: false })).main.indexes.map(index => index.name))
+      .not.toContain('things_published_version_unique')
+  })
+
+  it('indexes translated indexed or unique columns per language on the versions locales table', () => {
+    const plan = planCollection(collection([
+      { kind: 'slug', name: 'slug', label: 'Slug', unique: true, translatable: true },
+      { kind: 'text', name: 'tag', label: 'Tag', index: true, translatable: true },
+      { kind: 'text', name: 'title', label: 'Title', translatable: true }
+    ]))
+    expect(plan.main.locales!.indexes.map(index => [index.name, index.unique])).toEqual([
+      ['things_locales_parent_locale_unique', true],
+      ['things_locales_locale_slug_unique', true]
+    ])
+    expect(plan.versions!.locales!.indexes).toEqual([
+      { name: 'things_versions_locales_parent_locale_unique', columns: ['parent_id', 'locale'], unique: true },
+      { name: 'things_versions_locales_locale_slug_idx', columns: ['locale', 'slug'], unique: false },
+      { name: 'things_versions_locales_locale_tag_idx', columns: ['locale', 'tag'], unique: false }
+    ])
+  })
+
   it('mirrors repeater and join tables under the versions table', () => {
     const plan = planCollection(footerCollection)
     expect(plan.versions!.children.map(c => c.name)).toEqual(['footer_versions_columns', 'footer_versions_social'])
@@ -224,5 +268,10 @@ describe('renderDrizzleSchema', () => {
     expect(file).toContain('uniqueIndex(\'things_kind_when_default_unique\').on(t.kind).where(sql`' + '${t.default} = true`)')
     // Text is quoted for SQL, then escaped for the template literal it is written into.
     expect(file).toContain('index(\'things_note_when_kind_idx\').on(t.note).where(sql`' + '${t.kind} = ' + '\'it\'\'s \\`\\${x}\\` \\\\\'' + '`)')
+  })
+
+  it('writes the published version index over the rows that have one', () => {
+    const file = renderDrizzleSchema([planCollection(collection([{ kind: 'text', name: 'title', label: 'Title' }]))], { for: 'plugin' })
+    expect(file).toContain('uniqueIndex(\'things_published_version_unique\').on(t.publishedVersionId).where(sql`' + '${t.publishedVersionId} is not null`)')
   })
 })
