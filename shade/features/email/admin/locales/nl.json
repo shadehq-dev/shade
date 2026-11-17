@@ -130,7 +130,8 @@
         "team": "Team",
         "users": "Gebruikers",
         "forms": "Formulieren",
-        "alerts": "Meldingen"
+        "alerts": "Meldingen",
+        "plugins": "Plugins"
       },
       "templates": {
         "team": {
