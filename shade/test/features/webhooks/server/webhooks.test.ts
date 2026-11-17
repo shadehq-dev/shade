@@ -3,8 +3,9 @@ import { postWebhook } from '../../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../features/team/server/kept-data.ts'
-// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
+// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it; put
+// back after a test swaps it.
+import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
@@ -21,7 +22,6 @@ import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { emit } from '../../../../features/events/server/index.ts'
-import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import {
