@@ -110,7 +110,7 @@ export const FIXTURE_SPECS = {
 const SITE_FIXTURES = ['test-consent']
 
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
-export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
+export const FULL_SUITE_SPECS = ['gallery', 'login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
 
 /**
  * The smoke set `--targeted` runs instead of the full suite for what every spec stands on: signing in, editing and
