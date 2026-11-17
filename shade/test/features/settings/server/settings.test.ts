@@ -6,7 +6,7 @@ import { registerCollectionActions, resetPermissions } from '../../../../kernel/
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
-import { getPublicSettings, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
+import { getPublicSettings, getSettings, readLanguages, readSiteSettings, shareSettingsRead, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -87,5 +87,65 @@ describe('site settings', () => {
     expect(settings).toMatchObject({ siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl' } })
     expect(settings).not.toHaveProperty('defaultSeo')
     expect(await getPublicSettings(context('ai'))).toMatchObject({ siteUrl: 'https://example.org' })
+  })
+
+  // Read and publish speed RP4: the API reads the settings row once per request, not once per service that asks.
+  describe('read once per request', () => {
+    /** Counts the SELECTs of the settings row while `work` runs. */
+    async function reads(work: () => Promise<unknown>): Promise<number> {
+      let count = 0
+      const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+      client.options.debug = (_connection, query) => {
+        if (/^select .* from "settings"/.test(query.trim())) count++
+      }
+      try {
+        await work()
+      } finally {
+        client.options.debug = undefined
+      }
+      return count
+    }
+
+    it('reads the row once in a request, however many services ask, and every time outside one', async () => {
+      await updateSettings(context(), { siteName: 'Acme' })
+      expect(await reads(() => withSettingsRead(async () => {
+        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+        expect((await readLanguages(test.db)).default).toBe(DEFAULT_SETTINGS.languages.default)
+        await readSiteSettings(test.db)
+      }))).toBe(1)
+      expect(await reads(async () => {
+        await readSiteSettings(test.db)
+        await readSiteSettings(test.db)
+      })).toBe(2)
+    })
+
+    it('reads again in a transaction, and after a change in the same request', async () => {
+      await withSettingsRead(async () => {
+        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+        expect(await reads(() => test.db.transaction(tx => readSiteSettings(tx)))).toBe(1)
+        await updateSettings(context(), { siteName: 'Acme' })
+        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+      })
+    })
+
+    it('shares the read with a read-only transaction that says so (a plugin’s read model)', async () => {
+      await withSettingsRead(async () => {
+        await readSiteSettings(test.db)
+        expect(await reads(() => test.db.transaction(async (tx) => {
+          shareSettingsRead(tx)
+          await readSiteSettings(Object.create(tx) as typeof tx)
+        }))).toBe(0)
+      })
+    })
+
+    it('sees a change made by another request in the next one', async () => {
+      await withSettingsRead(async () => {
+        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+      })
+      await withSettingsRead(() => updateSettings(context(), { siteName: 'Acme' }))
+      await withSettingsRead(async () => {
+        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+      })
+    })
   })
 })

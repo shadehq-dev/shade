@@ -44,6 +44,11 @@ Never point these scripts at a client's instance: they sign in and fill the sess
 
 ## Reading the numbers
 
+On Windows with Docker Desktop, a query whose message is over about 16 KB waits about 40 ms more on its way to a
+Postgres in Docker reached at `localhost` (the port forward; read and publish speed RP4, 17 November 2026). Measured
+from a Linux container on the same Docker network, the same query takes a millisecond. Numbers from the Windows host
+overstate what sends large statements (events with many moves, upserts of many rows): measure those from a container.
+
 The summary has `http_reqs` (requests per second) and, per named request, `http_req_duration` with p50, p95 and p99.
 A run on one developer machine says how the paths compare and whether a change made one faster, not what a server
 will do. The last measurements and what they led to are in the workspace (shade-workspace:

@@ -318,7 +318,8 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
     hash and prefix, audits, returns `{ token, raw }`.
   - `revokeApiToken(ctx, id)` — `tokens.manage`; deletes the row (NOT_FOUND for unknown or malformed ids), audits.
   - `resolveApiToken(ctx, raw, surface)` — turns a bearer token into an actor or `null`, when the token's kind is
-    accepted on that surface (`content`, `data`, `mcp` or `admin`); touches `last_used_at`.
+    accepted on that surface (`content`, `data`, `mcp` or `admin`); writes `last_used_at` only when the one it read
+    is older than a minute (`TOKEN_TOUCH_INTERVAL_MS`; read and publish speed RP4), so most requests send no write.
   - `listAutomationActions(ctx)` — `tokens.manage`; what the caller may give an automation token (their own actions,
     without the `in-person` class).
   - `updateTeamMember` deletes a user's `mcp` tokens when they stop being `ai`.
