@@ -112,7 +112,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows realtime and notify (decision 0008 point 12)', () => {
+  it('refuses process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -120,10 +120,10 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       files: { maxBytes: 1024, data },
       notify: { channels: ['email'] }
     }
-    for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
+    for (const name of ['process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', {}, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
     }
-    for (const name of ['realtime', 'notify'] as const) {
+    for (const name of ['schedule', 'realtime', 'notify'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
     }
     // So are the entries carried from the trusted plugins' manifest parts.
@@ -174,7 +174,7 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
   it('gives every capability one untrusted property: false, true, only, or the limits of what an untrusted plugin may have', () => {
     const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'users'] as const)
       .map(name => [name, typeof capabilityDefinition(name)?.untrusted === 'function' ? 'limits' : capabilityDefinition(name)?.untrusted]))
-    expect(kinds).toEqual({ http: 'limits', schedule: false, kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', users: false })
+    expect(kinds).toEqual({ http: 'limits', schedule: 'limits', kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', users: false })
     // The limits apply to untrusted plugins only: a trusted plugin's user route and socket are its own.
     expect(validateCapabilities({ http: required({}, ['GET /mine (user)']), realtime: required({}, ['socket /rooms/:room (public)']) }, 'trusted').refused).toEqual([])
     expect(validateCapabilities({ realtime: required({}, ['GET /board', 'socket /rooms/:room (public)']) }, 'untrusted', {}, 'readme-cards').refused)
@@ -194,7 +194,10 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
       'server: user and token routes need a trusted plugin: GET /mine (user)',
       'server needs the users capability, which needs a trusted plugin'
     ])
-    expect(untrusted({ schedules: [{ name: 'tidy', intervalMs: 60_000, run: async () => {} }] })).toEqual(['schedules needs the schedule capability, which needs a trusted plugin'])
+    // Schedules run in the sandbox (decision 0008 point 11), at most 5.
+    const tidy = (name: string) => ({ name, intervalMs: 3_600_000, run: async () => {} })
+    expect(untrusted({ schedules: [tidy('tidy')] })).toEqual([])
+    expect(untrusted({ schedules: ['a', 'b', 'c', 'd', 'e', 'f'].map(tidy) })).toEqual(['schedules: at most 5 schedules: it has 6'])
     expect(untrusted({ db: { tables: {} } } as never)).toEqual(['an untrusted plugin may not have db: it needs no capability an untrusted plugin may have'])
   })
 })

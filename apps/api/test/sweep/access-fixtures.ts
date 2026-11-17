@@ -71,7 +71,8 @@ export const sandboxProbe = untrustedPluginOf({
     return Response.json({ ok: true })
   },
   event: async () => {},
-  health: async () => ({ ok: true })
+  health: async () => ({ ok: true }),
+  schedule: async () => {}
 })
 
 /** What each path parameter is called with. */

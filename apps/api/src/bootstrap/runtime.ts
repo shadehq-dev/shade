@@ -46,7 +46,7 @@ import { waitForMigrations } from './migrations.ts'
 import { createLifecycle, type Lifecycle } from './lifecycle.ts'
 import { followChanges } from './follow.ts'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
-import { createUntrustedSync, type ReloadCause } from './untrusted.ts'
+import { createUntrustedSync, type ReloadCause, type UntrustedReloadStage } from './untrusted.ts'
 import { createThreadTasks } from '../threads/task-threads.ts'
 import { log } from '@shadestack/core/services'
 import { createErrorReporter } from '../error-reporting/sentry.ts'
@@ -109,6 +109,11 @@ export interface Runtime {
    * `cause` names what asked for it (and the time its own steps took) in the warning logged when it is slow.
    */
   reloadUntrustedPlugins(cause?: ReloadCause): Promise<void>
+  /**
+   * Calls `listener` at each stage of every reload of the untrusted plugins (`UntrustedReloadStage`): the worker keeps
+   * their schedules in line with it (decision 0008 point 11). Returns a function that stops it.
+   */
+  followUntrustedPlugins(listener: (stage: UntrustedReloadStage) => void): () => void
   /**
    * Follows the changes other containers make to what this one keeps in memory (decision 0003 point 3; plugin
    * platform design §4.7), instead of polling: the `plugins` and `sandbox` messages reload the switch and the sandbox,
@@ -291,6 +296,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     reloadUntrustedPlugins(cause) {
       return untrusted.reload(cause)
+    },
+    followUntrustedPlugins(listener) {
+      return untrusted.follow(listener)
     },
     async follow() {
       if (followers) return

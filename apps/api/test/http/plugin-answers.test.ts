@@ -215,7 +215,8 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
         return new Response('{"count":1}', { headers: { 'content-type': 'application/json', ...greedy } })
       },
       event: async () => {},
-      health: async () => ({ ok: true })
+      health: async () => ({ ok: true }),
+      schedule: async () => {}
     })
     const routes = Object.fromEntries(plugin.server!.routes.map(route => [`${route.method} /probe${route.path}`, route]))
     const api = app(routes)

@@ -321,17 +321,17 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { allowedSources: {} },
       { guards: async () => [] },
       { onEnable: async () => {} },
-      { services: ['payments' as const] },
-      // Schedules are for trusted plugins only (decision 0007 point 7), by interval or by cron.
-      { schedules: [{ name: 'tidy', intervalMs: 60_000, run: async () => {} }] },
-      { schedules: [{ name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} }] }
+      { services: ['payments' as const] }
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
-    expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} } })])).toThrow(/requires the schedule capability, which needs a trusted plugin/)
+    // Schedules run in the sandbox (decision 0008 point 11), by interval or by cron, with the capability, at most 5.
+    const nightly = (name: string) => ({ name, cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} })
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: [nightly('nightly')] })])).not.toThrow()
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: ['a', 'b', 'c', 'd', 'e', 'f'].map(nightly) })])).toThrow(/at most 5 schedules: it has 6/)
     setUntrustedPlugins([])
   })
 })

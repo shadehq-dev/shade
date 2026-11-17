@@ -431,6 +431,34 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
+   * One run of a schedule (decision 0008 point 11): `POST /__shade/schedules/<name>`, with no body and no actor, as the
+   * plugin's own. The plugin answers when the run is done; anything but 2xx, more than 10 seconds or `signal` aborting
+   * (the worker called the run off) throws, and the scheduler counts the run as failed. What it calls meanwhile goes
+   * through the bridge as its own, with its capabilities and limits.
+   */
+  async schedule(plugin: string, name: string, signal: AbortSignal): Promise<void> {
+    const address = this.addressOf(plugin)
+    if (!address) throw new Error(`the ${plugin} plugin is not running in the sandbox`)
+    const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS)
+    let answer: Response
+    try {
+      answer = await fetch(`http://127.0.0.1:${address.port}/__shade/schedules/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { 'x-shade-inbound': address.inbound },
+        signal: AbortSignal.any([timeout, signal])
+      })
+    } catch (error) {
+      // Called off by the worker: its own reason, so the scheduler knows it from a failure.
+      if (signal.aborted) throw signal.reason
+      if (timeout.aborted) throw new Error(`the ${plugin} plugin's schedule ${name} took longer than 10 seconds`, { cause: error })
+      throw error
+    }
+    // Its answer is not read beyond the status: what a run does is in what it called.
+    await answer.body?.cancel()
+    if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to its schedule ${name}`)
+  }
+
+  /**
    * An untrusted plugin's own health check (decision 0010 point 23): `GET /__shade/health`, answered with
    * `{ ok, note? }` (at most 4 KB). `signal` is the round's limit; anything else throws, which counts as unhealthy.
    */

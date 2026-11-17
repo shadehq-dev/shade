@@ -219,6 +219,15 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
   for (const follow of untrustedFollowers) follow(plugins)
 }
 
+/**
+ * The untrusted plugins' schedules (decision 0008 point 11), named as the trusted plugins' (`<plugin>.<name>`): the
+ * worker's scheduler runs them beside the schedules loaded at start, kept in line at each reload of the untrusted
+ * plugins. Each run is a call into the plugin's sandbox.
+ */
+export function untrustedSchedules(): BackgroundSchedule[] {
+  return untrusted.flatMap(plugin => (plugin.schedules ?? []).map(schedule => ({ ...schedule, name: pluginKey(plugin.name, schedule.name), plugin: plugin.name })))
+}
+
 export interface LoadPluginsOptions {
   db: Database
   /** Apply each plugin's migrations (production start; dev uses `pnpm db:migrate`). */

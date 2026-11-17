@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextRun, parseCron, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
+import { nextRun, parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 
 /*
  * Cron schedules (decision 0010 point 17; plugin platform design §4.8, §8): five fields, the next run through croner
@@ -85,5 +85,23 @@ describe('parseCron and nextRun', () => {
     expect(timeZoneProblem('UTC')).toBeNull()
     expect(timeZoneProblem('Mars/Olympus')).toContain('is not a time zone SHADE knows')
     expect(() => nextRun(parseCron('0 3 * * *'), 'Mars/Olympus', new Date())).toThrow('is not a time zone SHADE knows')
+  })
+})
+
+describe('shortestCronGapMinutes', () => {
+  it('finds the shortest time between two runs, across hours and midnight', () => {
+    const gap = (expression: string) => shortestCronGapMinutes(parseCron(expression))
+    expect(gap('0 3 * * *')).toBe(24 * 60)
+    expect(gap('*/15 * * * *')).toBe(15)
+    expect(gap('*/10 * * * *')).toBe(10)
+    expect(gap('* * * * *')).toBe(1)
+    // 0 and 50 every hour: 50 minutes, then 10 to the next hour.
+    expect(gap('0,50 * * * *')).toBe(10)
+    // Across midnight: 23:55, then 00:05.
+    expect(gap('5,55 0,23 * * *')).toBe(10)
+    expect(gap('30 8-18 * * mon-fri')).toBe(60)
+    expect(gap('7-59/20 * * * *')).toBe(20)
+    // Its days never make a gap shorter: they are left out.
+    expect(gap('0 12 1 * *')).toBe(24 * 60)
   })
 })

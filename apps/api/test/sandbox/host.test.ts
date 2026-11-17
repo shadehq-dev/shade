@@ -63,6 +63,12 @@ export default {
       await shade.kv.set('heard', { event: url.pathname.split('/').pop(), payload: await request.json() })
       return reply({ ok: true })
     }
+    if (url.pathname === '/__shade/schedules/tick') {
+      await shade.kv.increment('ticks')
+      return new Response(null, { status: 204 })
+    }
+    if (url.pathname === '/__shade/schedules/fail') return reply({ error: 'no' }, 500)
+    if (url.pathname === '/__shade/schedules/hang') return new Promise(() => {})
     return reply({ path: url.pathname }, 404)
   }
 }
@@ -82,7 +88,7 @@ describe('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], on: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], on: [], schedules: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
@@ -163,6 +169,23 @@ describe('the sandbox', () => {
     await expect(host.health('counter', signal)).rejects.toThrow('The health answer is not JSON')
     await test.db.delete(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'broken')))
     await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
+  })
+
+  it('runs a schedule as the plugin itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0008 point 11)', async () => {
+    const signal = new AbortController().signal
+    await host.schedule('counter', 'tick', signal)
+    const ticks = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'ticks')
+    expect(ticks?.counter).toBe(1)
+    await expect(host.schedule('counter', 'fail', signal)).rejects.toThrow('the counter plugin answered 500 to its schedule fail')
+    // A schedule it doesn't answer for is no success either.
+    await expect(host.schedule('counter', 'unknown', signal)).rejects.toThrow('answered 404')
+    // Called off (the plugin switched off, the worker stopping): the call ends at once, with the worker's reason.
+    const stop = new AbortController()
+    const hanging = host.schedule('counter', 'hang', stop.signal)
+    const reason = new Error('called off')
+    stop.abort(reason)
+    await expect(hanging).rejects.toBe(reason)
+    await expect(host.schedule('nobody', 'tick', signal)).rejects.toThrow('the nobody plugin is not running in the sandbox')
   })
 
   it('stops reading a health answer at 4 KB, however long the plugin streams', async () => {

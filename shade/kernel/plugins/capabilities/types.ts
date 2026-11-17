@@ -76,7 +76,7 @@ export interface PluginCapabilities {
   // The capabilities settled on 21 October 2026 (decision 0008 point 1).
   /** Lines from `server.routes`: METHOD path, auth, rate limit, cache. */
   http?: CapabilityEntry
-  /** Lines from `schedules`: name, interval or cron with time zone. Trusted plugins only. */
+  /** Lines from `schedules`: name, interval or cron with time zone. Untrusted plugins: at most 5, in the sandbox (decision 0008 point 11). */
   schedule?: CapabilityEntry
   /** The plugin's own key-value storage with atomic counters, in Postgres (decision 0003 point 4). */
   kv?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number, data: CapabilityData }

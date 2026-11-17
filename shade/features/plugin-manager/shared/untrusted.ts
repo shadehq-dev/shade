@@ -101,6 +101,25 @@ export type SandboxRoute = z.infer<typeof SandboxRoute>
 /** The `{name}` placeholders of a sandbox route's realtime topic. */
 export const realtimeTopicParams = (topic: string): string[] => [...topic.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g)].map(match => match[1]!)
 
+/** The shortest time between two runs of an untrusted plugin's schedule, by interval or cron (decision 0008 point 11.3). */
+export const MIN_SANDBOX_SCHEDULE_MINUTES = 15
+/** The most schedules an untrusted plugin may have (decision 0008 point 11.3). */
+export const MAX_SANDBOX_SCHEDULES = 5
+/** The longest interval: a week; anything rarer is a cron expression. */
+const MAX_SANDBOX_INTERVAL_MINUTES = 7 * 24 * 60
+
+/**
+ * A schedule of an untrusted plugin (decision 0008 point 11): its name, and every so many minutes or a five-field cron
+ * expression, in `timeZone` or the site's. SHADE's worker posts to `/__shade/schedules/<name>` in the sandbox at
+ * each due time. A cron expression's own check, that it never runs more often than every 15 minutes, is the server's
+ * (`sandboxScheduleProblems`), so the admin's screens need no cron parser.
+ */
+export const SandboxSchedule = z.union([
+  z.object({ name: Name, intervalMinutes: z.number().int().min(MIN_SANDBOX_SCHEDULE_MINUTES, `At most every ${MIN_SANDBOX_SCHEDULE_MINUTES} minutes`).max(MAX_SANDBOX_INTERVAL_MINUTES) }).strict(),
+  z.object({ name: Name, cron: z.string().max(200), timeZone: z.string().max(100).optional() }).strict()
+])
+export type SandboxSchedule = z.infer<typeof SandboxSchedule>
+
 /** The sandbox package (format 1), `<name>.shade-plugin.json`. */
 export const SandboxPackageFile = z.object({
   format: z.literal(1),
@@ -131,6 +150,12 @@ export const SandboxPackageFile = z.object({
    * minutes, with a 10-second limit, and expects `{ ok, note? }`. Left out, it has none.
    */
   health: z.boolean().optional(),
+  /**
+   * Its schedules (decision 0008 point 11), with the `schedule` capability: at most 5, none more often than every 15
+   * minutes. The worker posts to `POST /__shade/schedules/<name>` at each due time, one run of each at a time, with
+   * the sandbox's 10-second limit.
+   */
+  schedules: z.array(SandboxSchedule).max(MAX_SANDBOX_SCHEDULES, `At most ${MAX_SANDBOX_SCHEDULES} schedules`).default([]),
   /** Admin pages described with fields (decision 0007). */
   adminPages: z.array(SandboxAdminPage).max(5).default([]),
   /**
@@ -158,6 +183,7 @@ export const SandboxPackageFile = z.object({
     if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
   }
   unique(file.adminPages.map(page => page.slug), 'adminPages')
+  unique(file.schedules.map(schedule => schedule.name), 'schedules')
   file.adminPages.forEach((page, index) => unique(page.fields.map(field => field.name), `adminPages.${index}.fields`))
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
