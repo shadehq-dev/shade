@@ -15,11 +15,15 @@ const optional = (params: Record<string, unknown> = {}, lines: string[] = []) =>
 const presence = { processes: { presence: { mode: 'singleton' } } }
 const plugin = (extra: Partial<ShadePlugin> = {}): ShadePlugin => ({ name: 'readme-cards', version: '1.0.0', description: 'Test', ...extra })
 
-describe('a declaration written before realtime was named (decision 0049 point 9.1)', () => {
-  it('reads capabilities.live as realtime, and refuses one that names both', () => {
-    expect(capabilityDeclarationProblems({ live: {} })).toEqual([])
-    expect(resolveCapabilities(plugin(), { live: { need: 'optional' } })).toEqual({ realtime: optional() })
-    expect(capabilityDeclarationProblems({ live: {}, realtime: {} })).toEqual(['capabilities.live is not a capability this SHADE knows'])
+describe('a capability under a name it had before (decision 0049 point 9.1)', () => {
+  it('is an unknown capability: live, services and events are refused', () => {
+    expect(capabilityDeclarationProblems({ live: {}, services: {}, events: {} })).toEqual([
+      'capabilities.live is not a capability this SHADE knows',
+      'capabilities.services is not a capability this SHADE knows',
+      'capabilities.events is not a capability this SHADE knows'
+    ])
+    expect(() => resolveCapabilities(plugin(), { live: { need: 'optional' } })).toThrow('capabilities.live is not a capability this SHADE knows')
+    expect(resolveCapabilities(plugin(), { realtime: { need: 'optional' } })).toEqual({ realtime: optional() })
   })
 })
 
@@ -114,7 +118,6 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       process: presence,
       queue: { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data },
       files: { maxBytes: 1024, data },
-      webhooks: { events: { 'card.made': 'A card was made' } },
       notify: { channels: ['email'] }
     }
     for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
@@ -182,7 +185,7 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
   it('lets an untrusted plugin have a part when its capabilities allow it, the open parts always, and nothing else', () => {
     const route = { method: 'GET' as const, path: '/card.svg', auth: 'public' as const, handler: async () => '' }
     const untrusted = (extra: Partial<ShadePlugin>) => untrustedPartProblems(plugin(extra), Object.keys(extra))
-    expect(UNTRUSTED_OPEN_PARTS).toEqual(expect.arrayContaining(['settings', 'health', 'hooks', 'contributes']))
+    expect(UNTRUSTED_OPEN_PARTS).toEqual(expect.arrayContaining(['settings', 'health', 'contributes']))
     expect(untrusted({ server: { routes: [route] } })).toEqual([])
     // A plugin without routes keeps an empty server; an empty list elsewhere is refused, deny by default.
     expect(untrusted({ server: { routes: [] } })).toEqual([])
@@ -257,25 +260,17 @@ describe('schedule lines (decision 0010 point 17)', () => {
 })
 
 describe('team role lines (plugin roles)', () => {
-  it('lists the roles a role gives the same way whether it names them with team.roles.give or manages (decision 0050)', () => {
-    const roles = (curator: Record<string, unknown>) => ({ name: 'readme-cards', version: '1.0.0', description: 'Cards', capabilities: { teamRoles: {} }, permissions: { actions: { 'readme-cards.cards.read': [] }, roles: { curator: { label: 'Curator', ...curator } } } }) as never
-    const granted = derivedCapabilities(roles({ required: ['readme-cards.cards.read', { action: 'team.roles.give', roles: ['curator'] }] })).teamRoles
-    const managed = derivedCapabilities(roles({ required: ['readme-cards.cards.read'], manages: ['curator'] })).teamRoles
-    expect(granted).toEqual(managed)
-    expect(JSON.stringify(granted)).toContain('role curator manages curator')
-  })
-
   it('lists each role with what it holds and manages, so an update that changes one asks again', () => {
     const manifest = (roles: Record<string, unknown>) => plugin({
       name: 'readme-cards',
       permissions: { actions: { 'readme-cards.cards.read': [], 'readme-cards.cards.manage': [] } as never, roles: roles as never },
       capabilities: { teamRoles: {} }
     })
-    const first = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read'], actions: ['readme-cards.cards.manage'], manages: ['curator'] } })
+    const first = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read', { action: 'team.roles.give', roles: ['curator'] }], actions: ['readme-cards.cards.manage'] } })
     expect(derivedCapabilities(first).teamRoles).toEqual(required({}, ['role curator', 'role curator always holds readme-cards.cards.read', 'role curator holds readme-cards.cards.manage', 'role curator manages curator']))
     expect(resolveCapabilities(first).teamRoles?.lines).toEqual(derivedCapabilities(first).teamRoles?.lines)
     // A required action, a default action or a managed role that is new asks again; one taken away doesn't.
-    const more = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read', 'readme-cards.cards.manage'], manages: ['curator', 'helper'] }, helper: { label: 'Helper' } })
+    const more = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read', 'readme-cards.cards.manage', { action: 'team.roles.give', roles: ['curator', 'helper'] }] }, helper: { label: 'Helper' } })
     expect(asksForMore(resolveCapabilities(first), resolveCapabilities(more))).toEqual(['teamRoles: role curator always holds readme-cards.cards.manage', 'teamRoles: role curator manages helper', 'teamRoles: role helper'])
     expect(asksForMore(resolveCapabilities(more), resolveCapabilities(manifest({ curator: { label: 'Curator' } })))).toEqual([])
   })
@@ -306,11 +301,9 @@ describe('data declarations (decision 0018)', () => {
     expect(capabilityDeclarationProblems({ files: { maxBytes: 1024 } })[0]).toMatch(/^capabilities\.files\.data/)
     expect(capabilityDeclarationProblems({ queue: { queues: {} } })[0]).toMatch(/^capabilities\.queue\.data/)
     // Webhooks keep nothing of the plugin's own (core's delivery log has its own retention); their events are the
-    // plugin's `emits`, so a list of its own may be left out or empty (decision 0051).
+    // plugin's `emits`, so the capability takes no list of its own (decision 0051).
     expect(capabilityDeclarationProblems({ webhooks: {} })).toEqual([])
-    expect(capabilityDeclarationProblems({ webhooks: { events: {} } })).toEqual([])
-    expect(capabilityDeclarationProblems({ webhooks: { events: { 'Order Paid': 'x' } } })[0]).toMatch(/^capabilities\.webhooks\.events/)
-    expect(capabilityDeclarationProblems({ webhooks: { events: { 'order.paid': 'An order was paid' } } })).toEqual([])
+    expect(capabilityDeclarationProblems({ webhooks: { events: { 'order.paid': 'An order was paid' } } })[0]).toMatch(/^capabilities\.webhooks/)
     // Data about a person needs a retention kind, and that kind must be the plugin's own.
     const retention = [{ key: 'cards', label: 'Cards', defaultDays: 30, minDays: 1, purge: async () => 0 }]
     const keeping = (data: Record<string, unknown>, extra: Partial<ShadePlugin> = {}) => {

@@ -8,12 +8,11 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
 import { entryPaths, hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
-import './hooks.ts'
 
 /*
  * Moved addresses (decision 0013). SHADE remembers where every entry with an address was last public, per
  * language (`public_paths`). After a publish it compares that with where they are now and tells the plugins
- * (`onAddressesMoved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
+ * (`paths.addresses.moved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
  * slug is a move too.
  */
@@ -50,8 +49,7 @@ export interface AddressMove {
 
 /**
  * Compares where every entry with an address is with where it was, remembers where it is now, and emits
- * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event; the hook
- * `onAddressesMoved` is its alias). Reads as the system (every public address).
+ * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event). Reads as the system (every public address).
  * One at a time (an advisory lock), reading the addresses inside it: two publishes finishing together (two editors, a
  * release's items) tell each move once, and the second finds what the first stored.
  */

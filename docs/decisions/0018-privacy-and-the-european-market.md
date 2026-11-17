@@ -1,6 +1,7 @@
 # 0018 — Privacy and the European market
 
-**Status: Accepted** (21 October 2026). Built. Consolidates what being built for Dutch and European clients means: old
+**Status: Accepted** (21 October 2026). Built, except the bookkeeping connector and the switch that turns commerce's
+own invoices off while one is on (point 9). Consolidates what being built for Dutch and European clients means: old
 records 0019 (the Dutch and European market), 0026 (retention), 0027 (the consent banner), 0028, 0029 and 0030 (VAT and
 shipping in the shop), 0012 (analytics; one time zone per site), 0025 (analytics in core, replaced), 0041 section 2
 (analytics for other sites), 0047 (the analytics plan), 0054 point 7 (the error log's retention and privacy), 0053
@@ -348,11 +349,11 @@ What changed against the old records:
      a fallback for shops without bookkeeping software.
    - **SHADE does no bookkeeping.** Ledgers, VAT returns, One-Stop-Shop returns, annual accounts and payroll follow tax
      rules that change after the sale, and bookkeeping software keeps them up to date; SHADE does not. What happens
-     after the sale goes to that software through a **bookkeeping connector** (an official plugin, after the first
-     release; Moneybird and Exact Online first): it sends invoices, credit invoices, payments and customers, reads them
+     after the sale goes to that software through a **bookkeeping connector** (to be built: an official plugin, after
+     the first release; Moneybird and Exact Online first): it sends invoices, credit invoices, payments and customers, reads them
      from commerce's events (and later appointments' deposits), and holds no tax rules of its own. With a connector on,
-     the software may issue the invoices instead, and commerce's own invoices are then **off by default**, so there is
-     one series in one place. E-invoices (UBL, Peppol BIS) go out through that software; SHADE never runs a Peppol
+     the software may issue the invoices instead, and commerce's own invoices are then **off by default** (the switch is
+     to be built with the connector), so there is one series in one place. E-invoices (UBL, Peppol BIS) go out through that software; SHADE never runs a Peppol
      access point.
 
 ## Rejected alternatives
@@ -476,3 +477,5 @@ What changed against the old records:
   utm source, medium and campaign (point 7; batch AN3). Analytics page paths: views per day from one page of the
   site to another, from each view's own referrer (point 7; batch AN4). Analytics devices, countries (DB-IP Lite,
   looked up on the instance, the code only), languages and not-found pages (point 7; batch AN5; Dimitri).
+- 17 November 2026: the Status and point 9 mark the bookkeeping connector and the switch for commerce's invoices as to be built (batch
+  K2, mess review 7b and 6c).

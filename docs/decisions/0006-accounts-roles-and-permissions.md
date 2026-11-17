@@ -375,7 +375,7 @@ What changed against the old records:
     - 15.1. **Only the plugin's own.** Each role has a label and description, `required` (the plugin's actions it
       always holds), `actions` (the plugin's actions it holds by default) and, optionally, in `required`, the grant
       `{ action: 'team.roles.give', roles: [...] }` (the plugin's roles whose members a holder may manage; `manages`
-      until 16 November 2026, read until 0.1.0, [0050](0050-one-permission-model.md) point 3). A core action, another
+      until 16 November 2026, read until batch K2 removed it, [0050](0050-one-permission-model.md) point 3). A core action, another
       plugin's action or another plugin's role is refused when the plugin loads. Untrusted plugins have no `permissions`, so no roles.
     - 15.2. **On the Roles screen**, as "<Plugin>: <Role>". An admin may rename a role and add or remove the plugin's
       other actions; the required ones are locked, nothing outside the plugin is offered, and the role service refuses
@@ -747,3 +747,5 @@ check it.
 - 17 November 2026: the Roles screen shows the built-in roles read only beside custom and plugin roles, edits a
   role's grants and answers "why can't they" (points 15 to 17; [0050](0050-one-permission-model.md) points 3 and 7,
   batch P1b part 4).
+- 17 November 2026: a plugin role's `manages`, read until 0.1.0, removed: it gives roles only with `team.roles.give` in
+  `required` (point 15.1), batch K2 (mess review rank 2).

@@ -48,7 +48,7 @@ import { log } from '@shadestack/core/services'
  *
  * What stays in every container: trusted plugins' thread tasks (in the process that runs them: the website's
  * accessibility check in the one that publishes, the worker too when a schedule publishes), and the sandbox of
- * untrusted plugins with its 5-second re-read (`Runtime.follow`): the hooks a schedule fires (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
+ * untrusted plugins with its 5-second re-read (`Runtime.follow`): the events a schedule causes (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
  */
 
 const processesByState = metrics.gauge({

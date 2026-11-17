@@ -15,7 +15,7 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const { data, refresh } = await useFetch<{ packages: InstalledPluginPackage[], restartPending: boolean }>('/api/plugins/packages', { default: () => ({ packages: [], restartPending: false }) })
-const { data: settings } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
+const { data: settings } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/untrusted/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)

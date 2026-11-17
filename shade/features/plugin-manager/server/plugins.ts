@@ -24,7 +24,6 @@ import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
 import { defineEvent, emitEvent } from '../../events/server/index.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-import './hooks.ts'
 import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
 import { listOffFeatures } from '../../settings/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
@@ -50,13 +49,20 @@ function pluginNamed(name: string): ShadePlugin {
 /** The item paths one `plugins.plugin.switched` carries: a plugin may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
-// A plugin was switched on or off (decisions 0007, 0013, 0051): with a switch-off's item pages and where they go.
+// A plugin was switched on or off (decisions 0007, 0013, 0051). Switching off: `redirectItemsTo` is where the admin chose
+// to send its item pages while it is off (or null), `itemPaths` their paths, every language counted, in parts of
+// `ITEM_PATHS_PER_EVENT`; the website plugin's redirects follow them, and remove them when it is switched on again.
 defineEvent({
   name: 'plugins.plugin.switched',
   source: 'plugins',
   description: 'A plugin was switched on or off',
   data: z.strictObject({ plugin: z.string(), enabled: z.boolean(), redirectItemsTo: z.string().nullable(), itemPaths: z.array(z.string()).max(ITEM_PATHS_PER_EVENT) }),
-  external: z.object({ plugin: z.string(), enabled: z.boolean() })
+  external: z.object({ plugin: z.string(), enabled: z.boolean() }),
+  // Its own switch-off waited while it was off: a plugin never hears that.
+  notHeardBy: (event) => {
+    const switched = event.data as { plugin: string, enabled: boolean }
+    return switched.enabled ? null : switched.plugin
+  }
 })
 // A plugin's settings were saved: the names of those that changed, never a value (decision 0051).
 defineEvent({
@@ -181,7 +187,7 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
  * - Off: CONFLICT while a plugin that is on requires it.
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
- * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`onPluginSwitch`, with the
+ * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`plugins.plugin.switched`, with the
  *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0013), and the
  *   site rebuilds when the plugin shows anything there (a head part, collections, user routes).
  */
@@ -286,7 +292,7 @@ async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {
  *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
  * - CONFLICT (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the row was saved since: the form
  *   sends every value, and would put back what someone else changed meanwhile.
- * - Then the hook `onPluginSettings` tells the plugins that are on which settings changed.
+ * - With it, the event `plugins.plugin.settings-changed` tells the plugins that hear it which settings changed.
  */
 export async function updatePluginSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdatePluginSettingsInput>): Promise<PluginInfo> {
   assertCan(ctx.actor, 'plugins.manage')

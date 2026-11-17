@@ -54,7 +54,7 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
   const stamp = Date.now()
   const user = await createTeamMember(page.request, { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' })
   const name = `Bouwtoken ${stamp}`
-  expect((await page.request.post('/api/tokens', { data: { name, kind: 'read', userId: user.id } })).ok()).toBe(true)
+  expect((await page.request.post('/api/tokens', { data: { name, kind: 'read', teamMemberId: user.id } })).ok()).toBe(true)
   expect((await page.request.patch(`/api/team/${user.id}`, { data: { active: false } })).ok()).toBe(true)
 
   await page.goto('/tokens')

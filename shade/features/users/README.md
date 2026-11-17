@@ -135,8 +135,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   also in `withRequirementsMet`); the `users` capability's lines `role …` and `shared role …` (the kinds
   `visitorGroups` and `sharedVisitorGroups` of a package built before).
 - `features/users/server/manifest.ts`: the manifest part `users` (`roles` with `can`, `includes`, `scope`
-  and `default`; `profile`; a role gives roles with `{ ability: 'users.roles.give', roles }` in `can`, which replaced
-  `canGive`, read until 0.1.0, not both): its checks (includes, cycles, the give grant below the role, scopes on the plugin's own
+  and `default`; `profile`; a role gives roles with `{ ability: 'users.roles.give', roles }` in `can`): its checks (includes, cycles, the give grant below the role, scopes on the plugin's own
   tables, no roles per different tables including each other or giving one ability, route abilities a role gives,
   shared roles its own; `default` and `profile` refused until built), registration and consent lines (`role manager
   can give staff`; a package signed before says `assigns`, read the same).

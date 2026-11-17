@@ -244,7 +244,7 @@ describe('team service', () => {
       // An admin makes the AI account an editor, as updateTeamMember does: the row held, its MCP tokens dropped.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bot.id)).for('update')
       await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.teamMemberId, bot.id), eq(tables.apiTokens.kind, 'mcp')))
-      creating = createApiToken(system(), { name: 'Claude', kind: 'mcp', userId: bot.id, expiresAt: null }).catch((caught: unknown) => caught)
+      creating = createApiToken(system(), { name: 'Claude', kind: 'mcp', teamMemberId: bot.id, expiresAt: null }).catch((caught: unknown) => caught)
       await new Promise(resolve => setTimeout(resolve, 150))
       await tx.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, bot.id))
     })
@@ -279,7 +279,7 @@ describe('team service', () => {
     expect(await actorOf(cookie)).toBeNull()
     expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
 
-    const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', userId: ed.id })
+    const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', teamMemberId: ed.id })
     await updateTeamMember(system(), ed.id, { role: 'editor' })
     expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
   })
@@ -350,7 +350,7 @@ describe('team service', () => {
 
     const read = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     expect(read.token.prefix).toBe(read.raw.slice(0, 10))
-    expect(read.token.userId).toBe(ann.id)
+    expect(read.token.teamMemberId).toBe(ann.id)
     const reader = await resolveApiToken(anonymous(), read.raw, 'content')
     expect(reader).toMatchObject({ id: ann.id, role: 'admin', token: { kind: 'read', actions: [] } })
     // An admin's read token is not an admin: it reads, and nothing else.
@@ -375,7 +375,7 @@ describe('team service', () => {
 
     // AI never gets a human's permissions.
     await expectCode(createApiToken(as(ann), { name: 'mcp', kind: 'mcp' }), 'VALIDATION')
-    const mcp = await createApiToken(as(ann), { name: 'claude', kind: 'mcp', userId: bot.id })
+    const mcp = await createApiToken(as(ann), { name: 'claude', kind: 'mcp', teamMemberId: bot.id })
     expect(await resolveApiToken(anonymous(), mcp.raw, 'mcp')).toMatchObject({ role: 'ai' })
 
     const past = new Date(Date.now() - 60 * 60 * 1000).toISOString()
@@ -420,13 +420,13 @@ describe('team service', () => {
     await expectCode(make(['media.read', 'tokens.manage']), 'VALIDATION')
     await expectCode(make(['team.manage']), 'VALIDATION')
     await expectCode(make(['no.such-action']), 'VALIDATION')
-    await expectCode(make(['media.read'], { userId: ed.id }), 'VALIDATION')
+    await expectCode(make(['media.read'], { teamMemberId: ed.id }), 'VALIDATION')
     await expectCode(createApiToken(as(ann), { name: 'x', kind: 'read', actions: ['media.read'] }), 'VALIDATION')
     // The CLI's system actor is nobody: it can make none.
     await expectCode(createApiToken(system(), { name: 'x', kind: 'automation', expiresAt: inAMonth, actions: ['media.read'] }), 'NOT_FOUND')
 
     const made = await make(['media.read', 'media.upload', 'settings.read', 'media.read'])
-    expect(made.token).toMatchObject({ kind: 'automation', userId: ann.id, actions: ['media.read', 'media.upload', 'settings.read'] })
+    expect(made.token).toMatchObject({ kind: 'automation', teamMemberId: ann.id, actions: ['media.read', 'media.upload', 'settings.read'] })
     expect((await listApiTokens(as(ann))).find(token => token.id === made.token.id)?.actions).toEqual(['media.read', 'media.upload', 'settings.read'])
     const [entry] = (await listAudit(as(ann), { action: 'tokens.manage' })).items
     expect(entry).toMatchObject({ summary: `Created automation token site content for ${ann.email}`, meta: { kind: 'automation', actions: ['media.read', 'media.upload', 'settings.read'] } })
@@ -516,7 +516,7 @@ describe('team service', () => {
   it('deletes an account for good, keeping what they did but not who they are', async () => {
     const ann = await create('ann@example.com', 'admin')
     const bea = await create('bea@example.com', 'editor')
-    await createApiToken(as(ann), { name: 'site build', kind: 'read', userId: bea.id })
+    await createApiToken(as(ann), { name: 'site build', kind: 'read', teamMemberId: bea.id })
     await setOwnLocale(as(bea), { locale: 'nl' }) // an audit entry by Bea
 
     await expectCode(deleteTeamMember(as(bea), ann.id), 'FORBIDDEN')

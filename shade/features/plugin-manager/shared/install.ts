@@ -46,8 +46,6 @@ export interface InstallConsent {
   /** Where it shows in the admin besides its pages (decision 0009), for information; and those new since. */
   adminPlaces: PluginAdminPlaces | null
   newAdminPlaces: PluginAdminPlaces
-  /** It hears content being published (a sandbox package's hooks). */
-  hearsPublishing: boolean
 }
 
 /** A server package's summary on the install screen: signed by a trusted key (`package`) or approved (`approval`). */
@@ -68,8 +66,7 @@ export function packageInstallConsent(summary: PluginPackageSummary, path: 'pack
     requires: summary.requires,
     sharedUses: summary.sharedUses,
     adminPlaces: summary.adminPlaces,
-    newAdminPlaces: summary.newAdminPlaces,
-    hearsPublishing: false
+    newAdminPlaces: summary.newAdminPlaces
   }
 }
 
@@ -91,8 +88,7 @@ export function sandboxInstallConsent(consent: PluginConsent): InstallConsent {
     requires: [],
     sharedUses: [],
     adminPlaces: null,
-    newAdminPlaces: {},
-    hearsPublishing: consent.hooks.length > 0
+    newAdminPlaces: {}
   }
 }
 

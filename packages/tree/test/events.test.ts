@@ -324,6 +324,7 @@ describe('actions', () => {
     expect(codes([client([button(on('click', call({ method: 'POST', repeat: { every: 3, while: ex('true') } })))], state)])).toEqual(['action'])
     expect(codes(loading(call({ repeat: { every: 3, while: ex('state.count') } })))).toEqual(['expression'])
     for (const every of [1, 61, 2.5]) expect(codes(loading(call({ repeat: { every, while: ex('true') } }))), String(every)).toEqual(['structure'])
+    expect(codes(loading(call({ repeat: { every: 3, while: ex('true'), live: true } as never })))).toEqual(['structure'])
   })
 
   it('an answer state names a visitor route that says what it answers, and starts as nothing', () => {

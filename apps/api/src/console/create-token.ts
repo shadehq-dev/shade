@@ -140,7 +140,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
     made = await deps.create(actor, {
       name: args.name,
       kind: args.kind,
-      ...(args.kind === 'automation' ? {} : { userId: member.id }),
+      ...(args.kind === 'automation' ? {} : { teamMemberId: member.id }),
       expiresAt: args.expiresAt,
       grants: args.grants,
       actions: args.actions

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 
 describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
-  const withRoute = (route: Record<string, unknown>) => ({ format: 1, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { http: {} }, routes: [route], code: 'export default {}' })
+  const withRoute = (route: Record<string, unknown>) => ({ format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { http: {} }, routes: [route], code: 'export default {}' })
   const cacheIssues = (route: Record<string, unknown>) => (SandboxPackageFile.safeParse(withRoute(route)).error?.issues ?? []).filter(issue => issue.path.includes('cache')).map(issue => issue.message)
   const rateLimit = { limit: 60, windowMs: 60_000 }
 
@@ -15,18 +15,18 @@ describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
   })
 })
 
-describe('a sandbox package built before realtime was named (decision 0049 point 9.1)', () => {
+describe('a sandbox package that names realtime as it was named before (decision 0049 point 9.1)', () => {
   const rateLimit = { limit: 60, windowMs: 60_000 }
-  const file = (extra: Record<string, unknown>) => ({ format: 1, name: 'cards', version: '1.0.0', description: 'Cards', code: 'export default {}', ...extra })
+  const file = (extra: Record<string, unknown>) => ({ format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', code: 'export default {}', ...extra })
 
-  it('reads its capabilities.live and a route\'s live topic as realtime', () => {
-    const parsed = SandboxPackageFile.parse(file({ capabilities: { http: {}, live: { need: 'optional' } }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, live: 'order:{id}' }] }))
+  it('takes capabilities.realtime and a route\'s realtime topic', () => {
+    const parsed = SandboxPackageFile.parse(file({ capabilities: { http: {}, realtime: { need: 'optional' } }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, realtime: 'order:{id}' }] }))
     expect(parsed.capabilities).toEqual({ http: {}, realtime: { need: 'optional' } })
     expect(parsed.routes).toEqual([{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, realtime: 'order:{id}' }])
   })
 
-  it('holds the old topic to the same rules', () => {
-    const parsed = SandboxPackageFile.safeParse(file({ capabilities: { http: {}, live: {} }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, live: 'order:{number}' }] }))
-    expect(parsed.error?.issues.map(issue => issue.message)).toEqual(['{number} is not one of the route\'s :params'])
+  it('refuses capabilities.live and a route\'s live topic', () => {
+    expect(SandboxPackageFile.safeParse(file({ capabilities: { http: {}, live: {} } })).success).toBe(false)
+    expect(SandboxPackageFile.safeParse(file({ capabilities: { http: {} }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, live: 'order:{id}' }] })).success).toBe(false)
   })
 })

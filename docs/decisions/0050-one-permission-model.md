@@ -187,3 +187,5 @@ had to pick which lists its actions go on, and the four new official plugins of 
   answers "why can't they" from `decide()`'s reason; the role API takes and gives grants, and its audit meta says
   `grants`; the SDK has `conditionsOf` and `assertCan` with an entry (experimental); T5, the internal-tool starter, is
   the first user. `assertCan` takes the actor, as everywhere, and the member's groups with the entry (point 8).
+- 17 November 2026: a team role's `manages` and a user role's `canGive`, read until 0.1.0, removed: roles are given only
+  with the grants `team.roles.give` and `users.roles.give` (points 3 and 9), batch K2 (mess review rank 2).

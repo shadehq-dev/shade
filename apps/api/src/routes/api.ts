@@ -215,7 +215,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/crop', media.crop))
 
   // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
-  routes(app, { prefix: '/api/plugins/uploads', middleware: [browser, withSession()] })
+  routes(app, { prefix: '/api/plugins/untrusted', middleware: [browser, withSession()] })
     .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
     .post('', untrustedPlugins.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedPlugins.install)
 
@@ -277,15 +277,15 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
-  // Untrusted plugins (decision 0007), under the area's name `uploads`.
-  api.group({ prefix: '/plugins/uploads' }, group => group
+  // Untrusted plugins (decision 0007), under the area's name `untrusted`.
+  api.group({ prefix: '/plugins/untrusted' }, group => group
     .get('/settings', untrustedPlugins.settings)
     .put('/settings', untrustedPlugins.updateSettings)
     .get('/pages', untrustedPlugins.pages)
     .get('/:name/pages/:slug', untrustedPlugins.page)
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
   // Removing one and exporting its data: session only, never a token (decision 0006 point 12).
-  personal.group({ prefix: '/plugins/uploads' }, group => group
+  personal.group({ prefix: '/plugins/untrusted' }, group => group
     .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData))
 

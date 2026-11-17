@@ -2,7 +2,7 @@
  * The installed plugins, for a console command that reads or writes what they declare (their collections and settings:
  * `export --content`, `import --content`), loaded as the API loads them but without starting anything: no migrations,
  * no routes served, no processes, and no sandbox. An untrusted plugin's manifest is registered as at start; calling its
- * code (a route, a hook, its health check) throws, since the sandbox runs only in the API.
+ * code (a route, an event, its health check) throws, since the sandbox runs only in the API.
  *
  * A plugin that could not be loaded, or that is switched on but not installed here, is named in `leftOut`: what it
  * declares would be missing, so the commands refuse.
@@ -29,7 +29,7 @@ export async function loadConsolePlugins(config: Config, db: Database): Promise<
   const loaded = await loadPlugins(list, { db, migrate: false, pluginDirs: dirs })
   const accepted: ShadePlugin[] = []
   for (const row of await listUntrustedPluginRows(db)) {
-    const plugin = untrustedPluginOf(row, { route: noSandbox, hook: noSandbox, event: noSandbox, health: noSandbox })
+    const plugin = untrustedPluginOf(row, { route: noSandbox, event: noSandbox, health: noSandbox })
     try {
       setUntrustedPlugins([...accepted, plugin])
       accepted.push(plugin)

@@ -19,6 +19,7 @@ Read these first:
 - [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md): what goes in Postgres and what in Redis.
 - [0004](0004-the-code-and-the-api.md): how the code is laid out, and the API.
 - [0007](0007-trusted-and-untrusted-plugins.md): how plugins arrive and how far they are trusted.
+- [0049](0049-what-belongs-in-core.md): what belongs in core; new core work follows its batches.
 
 Some points describe direction that is not built yet. They say so plainly with "(to be built)" or "(when a client
 asks)", in the decision and in the threat model; "Not built yet" below lists them.
@@ -44,7 +45,7 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except update waves, read replicas, parts of graceful shutdown; several instances when a client asks |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks; the host of client code built, not yet released |
 | [0052](0052-native-on-nixos.md) | Native on NixOS: a flake beside the image, experimental in 0.1 | Accepted (15 November 2026); not built yet |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress |
 
@@ -52,7 +53,7 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except counting a feature's errors and serving the admin apart |
+| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart |
 | [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); not built yet, applied batch by batch |
 
 ### Content and publishing
@@ -68,7 +69,7 @@ with "(to be built)" or "(when a client asks)".
 | --- | --- | --- |
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds; the system actor | Built |
 | [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except user profiles, default roles and the islands' sockets |
-| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built |
+| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built, except the bookkeeping connector and its switch for commerce's invoices |
 | [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); built (P1b, 17 November 2026) |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings |
 
@@ -76,9 +77,9 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
+| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built, except schedules for untrusted plugins |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except untrusted plugins' schedules |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 | [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); built (P2b, 16 November 2026); forms and payments adapters with their plugins |
 
@@ -183,7 +184,7 @@ points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not
 
 ## Earlier records
 The 71 earlier records (old 0001 to old 0074; old 0066 to old 0068 were reserved and never written) were replaced on 20
-October 2026 by the 20 records above, which carry every rule, limit, reason, rejected alternative and threat-model row
+October 2026 by records 0001 to 0020 above, which carry every rule, limit, reason, rejected alternative and threat-model row
 that still holds. The old files are deleted from this folder. Git keeps them: the last commit that had them is
 `2d9e7ac7` (`git show 2d9e7ac7:docs/decisions/<file>` in the `shade` repository). Where an old record conflicted with
 the direction of 20 October 2026, the new record states the direction and says what changed.

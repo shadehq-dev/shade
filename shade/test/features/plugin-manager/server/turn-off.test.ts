@@ -14,12 +14,14 @@ import { holdLock } from '../../../testing/locks.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
+// The capability check the plugins' subscriptions ask (subscribe), as the API loads it.
+import '../../../../features/plugin-manager/server/capabilities.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 
 /*
- * The plugin switch as a hook (decision 0013: plugin-manager → redirects became `onPluginSwitch`): the plugins
+ * The plugin switch as an event (decisions 0013 and 0051: `plugins.plugin.switched`): the plugins
  * hear a plugin switched on or off, with where the admin sent its item pages while it is off; the website plugin's
  * redirects follow it. Every plugin that is on after the switch hears it: the plugin itself only when switched on.
  */
@@ -27,7 +29,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 const heard: { by: string, payload: unknown }[] = []
 /** Whether the plugins' guard blocks switching them off (their open business, as the appointments plugin's). */
 let blocked = false
-/** What `onPluginSettings` told. */
+/** What `plugins.plugin.settings-changed` told. */
 const settingsHeard: { by: string, payload: unknown }[] = []
 const listening = (name: string) => definePlugin({
   name,
@@ -35,15 +37,16 @@ const listening = (name: string) => definePlugin({
   description: 'Test only',
   settings: { fields: [{ kind: 'number', name: 'hours', label: 'Hours', min: 0, max: 168, defaultValue: 24 }, { kind: 'text', name: 'note', label: 'Note', maxLength: 50 }] },
   guards: async () => (blocked ? [{ level: 'block' as const, message: 'An appointment in the next 24 hours.' }] : []),
-  hooks: {
-    onPluginSwitch: async (_ctx, payload) => void heard.push({ by: name, payload }),
-    onPluginSettings: async (_ctx, payload) => void settingsHeard.push({ by: name, payload })
+  capabilities: { subscribe: {} },
+  on: {
+    'plugins.plugin.switched': async (_ctx, event) => void heard.push({ by: name, payload: event.data }),
+    'plugins.plugin.settings-changed': async (_ctx, event) => void settingsHeard.push({ by: name, payload: event.data })
   }
 })
 const shop = listening('shop')
 const listener = listening('listener')
 
-describe('the plugin switch as a hook', () => {
+describe('the plugin switch as an event', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

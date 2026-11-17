@@ -125,7 +125,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   plugin's collection by the collections feature part's `validateAll` (`features/entries/server/manifest.ts`), and granted
   by `registerCatalog` once every action is registered; the `Scheduler` gives a plugin's schedule its actor, the
   dispatcher (`apps/api/src/http/controllers/plugins.ts`) its public and user routes, `asPlugin`
-  (`kernel/context.ts`) its payment handlers, and `forPlugin` another plugin's hooks for it its own actor; a data
+  (`kernel/context.ts`) its payment handlers and the events it hears, and `forPlugin` another plugin's checks for it its own actor; a data
   source asks for it with the SDK's `actAsPlugin(ctx)` (`shade/plugin-sdk/server.ts`). `forPlugin` and
   `asPlugin` record each context they make in a `WeakMap` with its plugin; `pluginOfContext` reads it (the
   nearest along the prototypes), and `actAsPlugin` and `getPluginSettings` go by it, never by a `ctx.plugin` the
@@ -145,7 +145,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadPlugins`, with any `SHADE_DEV_PLUGINS` folders in development): validation,
   a plugin whose `shade` range doesn't include `SHADE_VERSION` stops the start, naming both;
   per-plugin migrations (admin role only, with `MIGRATE_ON_START`; each plugin has its own history table
-  `__drizzle_migrations_<name>`), permissions, data sources, payment handlers, routes, MCP tools, hooks and
+  `__drizzle_migrations_<name>`), permissions, data sources, payment handlers, routes, MCP tools, the events they hear and
   schedules. Loading is all-or-nothing: what a plugin declares twice (data sources, collections, retention
   kinds, personal data sources, schedules) and collection tables outside its namespace are refused while validating, and
   should registering still fail, the plugins loaded before are registered again (`registerCatalog`); untrusted
@@ -468,8 +468,8 @@ developer docs.
 - **Shared**: `shade/features/plugin-manager/shared/untrusted.ts`:
   - `SandboxPackageFile`, the sandbox package's schema with every rule above, and its parts (`SandboxRoute`,
     `SandboxBlock`, `SandboxAdminPage`, `SandboxSettingField`);
-  - the hook list (`SANDBOX_HOOKS`, format version 1), `SANDBOX_FORMAT_VERSION` (2: `on`, the catalog events it
-    hears, at most `MAX_SANDBOX_EVENTS`, instead of `hooks`) and the sandbox's names for what a declaration gives beyond kv
+  - `SANDBOX_FORMAT_VERSION` (2, the only version read: `on`, the catalog events it hears, at most
+    `MAX_SANDBOX_EVENTS`; a file without it is refused) and the sandbox's names for what a declaration gives beyond kv
     (`SANDBOX_CAPABILITIES`, `SandboxCapability`: `content:read`, `email:send`, `kv`, `network:request`, as the
     consent, the Plugins screen and the audit list them); its declaration is read by `server/sandbox-capabilities.ts` (`sandboxCapabilitiesOf`);
   - `PluginConsent`, `UntrustedPluginInfo` (`PluginInfo.untrusted`), `UntrustedPluginSettings` (`allowUntrusted`), and
@@ -486,7 +486,7 @@ developer docs.
   - `listUntrustedPluginPages` (plugins that are on);
   - `getUntrustedPluginPage` and `saveUntrustedPluginPage` (checked with `buildEntrySchema` over the page's fields,
     unknown values dropped; audit `plugins.page`). All need `plugins.manage`;
-  - API: `GET /api/plugins/uploads/pages`, `GET` and `PUT /api/plugins/uploads/:name/pages/:slug`;
+  - API: `GET /api/plugins/untrusted/pages`, `GET` and `PUT /api/plugins/untrusted/:name/pages/:slug`;
   - admin: `admin/pages/plugin-pages/[name]/[slug].vue` (`FieldRenderer`), and sidebar links after *Plugins* in
     `apps/admin/app/layouts/default.vue`.
 - **Signatures**: `shade/features/plugin-manager/server/signatures.ts`: `canonicalJson`, `signatureOf` (trusted,
@@ -503,14 +503,14 @@ developer docs.
     a name taken by a server package, installed or waiting for approval though not running before a restart, is
     refused (under the `plugin-packages` and `plugins` locks, in that order), and so is the reverse: `summaryOf` and
     `submitForApproval` read `untrusted_plugins`, not the process's catalog;
-  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes and hooks go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0051) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
+  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0051) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
   - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
     `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
-  route table and the hooks at runtime (`isUntrustedPlugin` tells them apart). What an untrusted plugin may have is
+  route table and the event subscriptions at runtime (`isUntrustedPlugin` tells them apart). What an untrusted plugin may have is
   `validatePlugin`'s for an untrusted plugin: its parts by their capabilities (`untrustedPartProblems` in
   `kernel/plugins/capabilities/judge.ts`, decision 0007 point 7): the open parts (`UNTRUSTED_OPEN_PARTS`: who it is,
-  its declaration, sandbox, settings, hooks, health and contributions), and a part whose every capability allows
+  its declaration, sandbox, settings, health and contributions), and a part whose every capability allows
   untrusted plugins within its limits (each definition's `untrusted`); any other part, and one giving no lines
   (only `server` may), is refused, so a part added later stays closed until its capabilities allow it. `installedPlugins()` returns trusted and untrusted plugins together, so the
   switch, settings and the Plugins screen treat them alike. `uninstallPlugin` refuses them, because removing is
@@ -521,7 +521,7 @@ developer docs.
     403 to any request without the process's secret, so other processes on the server cannot call the plugin as
     an editor; the secret is taken off before the plugin sees the request; and `v8Flags` with
     `--max-old-space-size` from `SANDBOX_MEMORY_MB`). It waits until the plugin answers and calls its routes and
-    hooks with a time limit. `sync` starts and stops processes as plugins are switched, and restarts one whose code
+    events with a time limit. `sync` starts and stops processes as plugins are switched, and restarts one whose code
     changed. Syncs run one at a time; each answers where its time went (`SyncTiming`: waiting behind earlier syncs,
     stopping processes, starting each plugin). A stop sends SIGTERM, then SIGKILL after 3 seconds (a plugin stuck in
     its own code ignores the first). A process that stops by itself after it answered is a crash (`onCrash`, the
@@ -549,8 +549,8 @@ developer docs.
   The caller names what it does (`ReloadCause`, with the time of its own steps, such as saving the switch). A reload
   that takes longer than 2 seconds logs one warning with each step's time, slowest first (`slowReloadWarning` in
   `host.ts`), for example `[sandbox] switching greeter on took 10.0 s: waiting for earlier syncs 9.8 s, …`.
-- **API** (`apps/api/src/routes/api.ts`, `http/controllers/untrusted-plugins.ts`), under `/api/plugins/uploads` (the
-  area keeps its name, a reserved plugin name):
+- **API** (`apps/api/src/routes/api.ts`, `http/controllers/untrusted-plugins.ts`), under `/api/plugins/untrusted` (a
+  reserved plugin name):
   - `GET` and `PUT /settings` (`{ allowUntrusted }`);
   - `POST /check` and `POST /` (the sandbox package, up to 1 MB, with its own size limit);
   - `POST /:name/remove`;
@@ -576,8 +576,8 @@ developer docs.
   - removing with its kv and settings, and `uninstallPlugin` refusing; its planned notifications forgotten with it;
   - the name of a server package installed or waiting for approval refused;
   - no bridge call answered while it is off;
-  - hooks only about public content, with ids;
-  - `on` from format version 2: its consent lines, an immediate-only event refused, its events in the ids view;
+  - format version 2 only, a file without it refused; `on`: its consent lines, an immediate-only event refused, its
+    events in the ids view, an entry's only for a collection with a public API;
   - `stopUntrustedPlugin`: switched off with the reason and `plugins.limit`, cleared by switching it on;
   - a signed sandbox package installed while untrusted plugins are off, a changed file refused, an unknown key counting as unsigned,
     and an unsigned update warned about.
@@ -594,7 +594,7 @@ developer docs.
     count, and a package without `kv` is refused, counted for it;
   - no environment and only workerd's virtual file system;
   - capabilities it lacks answer FORBIDDEN, and `fetch` only reaches its own host over https;
-  - hooks, and stopping it;
+  - the events it hears, and stopping it;
   - one process per plugin, only the new one started, and a sync queued behind another reporting how long it
     waited;
   - the watchdog stopping the plugin that used a whole core for a minute (with a fake sampler, so it runs on any
@@ -619,9 +619,9 @@ Facts the guide used to give, kept here for developers.
 - Plugin secrets are sealed with the vault (AES-256-GCM, key derived from `APP_SECRET`) and stored apart from the other
   settings (the `plugins` table's secrets); the API never returns them; the audit entry `plugins.settings` names the
   changed settings, never their values; export and backups leave secrets out. After a save that changed something,
-  `plugins.plugin.settings-changed` (`{ plugin, changed }`, names only) is written with it, and the hook
-  `onPluginSettings` hears it (decision 0051); a switch writes `plugins.plugin.switched` (`ITEM_PATHS_PER_EVENT` 300
-  item paths an event), which `onPluginSwitch` hears, never by the plugin of its own switch-off;
+  `plugins.plugin.settings-changed` (`{ plugin, changed }`, names only) is written with it, which plugins
+  hear in `on` (decision 0051); a switch writes `plugins.plugin.switched` (`ITEM_PATHS_PER_EVENT` 300 item paths an
+  event), never heard by the plugin of its own switch-off (its declaration's `notHeardBy`);
   tested in `shade/test/features/plugin-manager/server/turn-off.test.ts`.
 - Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
 - The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
@@ -632,8 +632,8 @@ Facts the guide used to give, kept here for developers.
   VALIDATION unless the name is typed; saving settings while the plugin is on must leave them complete (VALIDATION
   otherwise).
 - What "off" means, enforced by the plugin switch (`shade/kernel/plugins/switch.ts`): routes under
-  `/api/plugins/<name>` and `/api/v1/user/<name>` answer 404 like unknown routes; schedules skip their ticks, hooks are
-  skipped, MCP tools are left out of the tool list; its permissions are refused (`can` returns false), admins too;
+  `/api/plugins/<name>` and `/api/v1/user/<name>` answer 404 like unknown routes; schedules skip their ticks, its subscriptions'
+  deliveries wait, MCP tools are left out of the tool list; its permissions are refused (`can` returns false), admins too;
   sidebar entries and collections disappear (following from the refused permissions); its admin pages answer "This
   plugin is switched off." (a 404 in the admin's route middleware, `meta.plugin` set by `modules/shade-plugins.ts`);
   its data sources answer NOT_FOUND; its collections have no item pages; payment status changes are not passed to it.

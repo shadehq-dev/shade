@@ -36,7 +36,7 @@ const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', 
  *   copies or published versions), listing them.
  * - Unpublishes it. Its title is kept for the Trash screen. Audit `collections.<slug>.trash`.
  * - With it, `entries.entry.deleted` (decision 0051): its addresses, reviews and search rows go, the site rebuilds when
- *   it was live, and the plugins' `onEntryDelete` hears it.
+ *   it was live, and the plugins that hear it in `on` do.
  */
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
@@ -92,7 +92,7 @@ async function lockTrashRow(tx: DbOrTx, model: Model, key: Key): Promise<typeof 
  * is live again, with a rebuild).
  * - Permission: delete. NOT_FOUND when it isn't in the trash.
  * - CONFLICT while it uses something that is in the trash (or gone): that is restored first.
- * - Audit `collections.<slug>.untrash`. After commit `entry.saved` (search indexes it again) and the hook `onEntrySave`.
+ * - Audit `collections.<slug>.untrash`. With it `entries.entry.saved` (search indexes it again, plugins hear it).
  */
 export async function restoreEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
   const model = resolveModel(slug)

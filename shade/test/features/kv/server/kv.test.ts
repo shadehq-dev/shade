@@ -27,7 +27,7 @@ import { holdLock } from '../../../testing/locks.ts'
  * trusted plugins (`pluginKv`) and untrusted ones (the bridge's `kv.*`), with the same checks and quotas.
  */
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }) }
 const keepsNothing = { purpose: 'labels.cards', personal: 'none' } as const
 
 describe('pluginKv (decision 0010)', () => {
@@ -73,7 +73,7 @@ describe('pluginKv (decision 0010)', () => {
   /** An untrusted plugin with kv, installed, switched on (the bridge answers only a plugin that is on) and in the sandbox's list. */
   async function untrusted(name: string, capabilities: Record<string, unknown> = { kv: { data: keepsNothing } }) {
     await installSandboxPackage(as(), {
-      file: { format: 1, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
+      file: { format: 1, formatVersion: 2, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
       confirm: name
     })
     await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })

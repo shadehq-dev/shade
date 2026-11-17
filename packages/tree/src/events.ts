@@ -48,8 +48,7 @@ import { valueOf, type Value } from './values.ts'
  * that went well is made again every `every` seconds (2 to 60) while `while` holds, for at most `MAX_REPEAT_MS` from
  * the first: a payment's status the page waits for. With `realtime` too, it is also made again as soon as SHADE says
  * the answer changed (a route with `realtime`, decision 0010 point 24): `every` is then only the safety net, for a page
- * whose connection dropped. A stored tree's `live` (its name before decision 0049 point 9.1) is read as `realtime`
- * (`repeatsRealtime`).
+ * whose connection dropped.
  *
  * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
  * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
@@ -168,7 +167,7 @@ export type Action
     | { action: 'submitForm', form: string }
     | { action: 'sendForm', form?: string | undefined, to: string, status: Name }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression, realtime?: true | undefined, /** @deprecated Stored trees' name for `realtime` (decision 0049 point 9.1); read, never written. */ live?: true | undefined } | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression, realtime?: true | undefined } | undefined }
     | { action: 'playInteraction', interaction: string }
     | { action: 'copyText', text: Expression, status?: Name | undefined }
     | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
@@ -231,8 +230,7 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     result: Name.optional(),
     status: Name.optional(),
     idempotent: z.literal(true).optional(),
-    // `live` is `realtime`'s name in trees stored before decision 0049 point 9.1, read as it (`repeatsRealtime`).
-    repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression, realtime: z.literal(true).optional(), live: z.literal(true).optional() }).optional()
+    repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression, realtime: z.literal(true).optional() }).optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId }),
   // What `text` gives, on the visitor's clipboard: a code to share, an address. `status` (text) says `copied` or
@@ -254,9 +252,4 @@ export function eventTagProblem(tag: string, event: EventName): string | null {
   if (event === 'load') return null
   const tags = EVENT_TAGS[event]
   return tags.includes(tag) ? null : `<${tag}> does not answer ${event}; only ${tags.map(name => `<${name}>`).join(', ')} do`
-}
-
-/** Whether a repeating route call also listens for its route's realtime updates: `realtime`, or a stored tree's `live`. */
-export function repeatsRealtime(repeat: { realtime?: true | undefined, live?: true | undefined } | undefined): boolean {
-  return repeat?.realtime === true || repeat?.live === true
 }

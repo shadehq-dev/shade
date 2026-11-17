@@ -449,8 +449,6 @@
       "capabilityNotFound": "Capability not found",
       "fileNotFound": "File not found",
       "listedTwice": "Listed twice",
-      "hooksInVersion2": "A version 2 package hears events in on, not hooks",
-      "onNeedsVersion2": "Hearing events in on needs formatVersion 2",
       "notContent": "Not content",
       "notWaiting": "Nothing of that name is waiting for approval",
       "realtimePublicGet": "Only a public GET route has realtime updates",
@@ -502,7 +500,6 @@
         "title": "This plugin will be trusted",
         "help": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust."
       },
-      "hearsPublishing": "Hear when pages or content are published",
       "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
       "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
       "requires": {

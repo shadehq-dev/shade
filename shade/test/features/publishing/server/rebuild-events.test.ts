@@ -27,8 +27,13 @@ const listener = definePlugin({
   version: '0.1.0',
   description: 'Test only: writes redirects for moves, and builds',
   uses: ['rebuild.request'],
-  capabilities: { rebuild: {} },
-  hooks: { onAddressesMoved: async (_ctx, { moves }) => void redirects.push(...moves.filter(move => move.from).map(move => `${move.from} → ${move.to}`)) },
+  capabilities: { rebuild: {}, subscribe: {} },
+  on: {
+    'paths.addresses.moved': async (_ctx, event) => {
+      const { moves } = event.data as { moves: { from: string | null, to: string }[] }
+      redirects.push(...moves.filter(move => move.from).map(move => `${move.from} → ${move.to}`))
+    }
+  },
   rebuild: async (_ctx, { reasons }) => void builds.push({ reasons: [...reasons], redirectsSeen: [...redirects] })
 })
 

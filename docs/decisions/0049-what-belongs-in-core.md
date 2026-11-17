@@ -5,7 +5,8 @@ plans/core-boundary-batches-2026-11-15.md), from the two core principles reviews
 how core's code is layered; this record decides what is in core at all.
 
 ## Context
-Core grew to 36 features, about 73k lines and 80 tables in four weeks. Dimitri asked to step back (15 November 2026):
+By 15 November 2026 core had grown to 36 features, about 73k lines and 80 tables in four weeks (a count of that day;
+there are more since). Dimitri asked to step back (15 November 2026):
 core has to be strict, give plugins freedom outside, give less by default than WordPress does, and some features are
 over-complicated in themselves.
 
@@ -62,7 +63,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 9. **The primitives, decided (Dimitri, 15 November 2026).**
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names moved with it (the feature switch row); signed
-      packages' `capabilities.live` and `repeat.live` in stored trees are read as aliases until batch K2.
+      packages' `capabilities.live` and `repeat.live` in stored trees were read as aliases until batch K2, which removed them.
    2. (built 15 November 2026: the names in batch A4; `pendingMigrations`, the backup port and the history row in
       batch B1; the data migrations' registry, `contractAfter`, `upgradePlan` and the order in batch B2) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
       over core and every plugin, an `upgradePlan(target)` (migrations, plugins that no longer fit, data migrations
@@ -70,7 +71,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       become **data migrations** (admin label "background tasks"): registry, types and version rule in the kernel, the
       runner on the queue, and a plugin's `contractAfter` mark so a later version can require one to be done. Stored
       names moved too (batch K0: `data_migrations`, `data-migrations.run`, audit actions `data-migrations.*`); the
-      manifest part `dataTasks` is an alias until batch K2.
+      manifest part `dataTasks` was an alias until batch K2, which removed it.
    3. (built: the manifest 15 November 2026, batch B3a; the banner for every framework, batch B3b; embeds behind consent, batch B3c; proof 16 November 2026, batch B3d, [0018](0018-privacy-and-the-european-market.md) point 6) **Consent.** Enforced, not only declared: a plugin with site `allowedSources` or a site `head` part declares
       consent categories, or an exemption with a reason, at load and at `shade-plugin build`. Categories carry purpose,
       hosts, cookies with durations and a privacy link, and a version that asks again when anything changes. One
@@ -179,3 +180,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: point 9.1's and 9.2's stored names amended (batch K0): until 0.1.0 no stored name stays for old
   data; the data migrations' table, queue and audit actions renamed ([0002](0002-an-instance-anywhere-docker-runs.md)
   point 6).
+- 17 November 2026: the Context's counts are dated as that day's (batch K2, mess review 7b).
+- 17 November 2026: the earlier names of points 9.1 and 9.2 are removed: the capability names `live`, `services` and `events`, `repeat.live`, `shade.live.send` and the manifest part `dataTasks`, batch K2 (mess review rank 2).

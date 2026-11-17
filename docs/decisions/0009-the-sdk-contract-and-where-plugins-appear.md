@@ -112,8 +112,7 @@ where plugins add modules.
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
    major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
-   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations` (and its alias
-   `dataTasks`), `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
@@ -271,9 +270,9 @@ where plugins add modules.
     the admin's screens; it does not contain a hostile package, whose code can add styles of its own at runtime.
 19. **The rest of the SDK's surface**, listed here and used by [0013](0013-website-editing-is-an-official-plugin.md) and
     others: the content API's manifest part (`read`; read models under `/api/v1/content/<plugin>/…`, the `content`
-    capability), `paths` with the `onAddressesMoved` hook, `createPreviewToken` and `readPreviewToken`, the `rebuild`
+    capability), `paths` with the event `paths.addresses.moved`, `createPreviewToken` and `readPreviewToken`, the `rebuild`
     target and `requestRebuild` (the `rebuild` capability), `saveChecks`, `publishChecks`, `publishPrechecks`,
-    `mediaUsers`, `adminFrames`, the `onPluginSwitch` hook, `versionsAwaitingPublish`, a head part for a plugin's site
+    `mediaUsers`, `adminFrames`, the event `plugins.plugin.switched` (heard in `on`), `versionsAwaitingPublish`, a head part for a plugin's site
     parts (an Astro component in every page's `<head>` while the plugin is on, old 0047; a plugin's site part,
     `site/index.ts`, exports only `head`), `crossOrigin: true` on a public route
     (`Cross-Origin-Resource-Policy: cross-origin`), and `callUserRoute` in `@shadestack/client` (entry
@@ -503,3 +502,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
   `PluginEvent` is gone ([0051](0051-one-event-bus.md), P2b part 3; point 6).
 - 17 November 2026: `conditionsOf` and `EntriesCondition` are experimental until a plugin filters by them ([0050](0050-one-permission-model.md)
   point 8, P1b part 4; point 6).
+- 17 November 2026: `dataTasks` and `sendWebhookEvent`, the contract's only deprecated names, are removed with a release note (point 6; decision 0049 point 9.2, 0051), batch K2 (mess review rank 2).
+- 17 November 2026: the manifest part `hooks` and the types `HookHandler`, `HookName` and `HookPayloads` are removed with a
+  release note; a plugin hears `paths.addresses.moved` and `plugins.plugin.switched` in `on` (point 19; 0051), batch K2
+  (mess review rank 2).

@@ -417,7 +417,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendEmailInLanguages: open('a shared service plugins and core call after their own checks: sendEmail once per language of the recipients (decision 0018)'),
   sendEmail: open('a shared service plugins and core call after their own checks; it checks a plugin\'s email capability first, and labels its mail with the plugin from its context (decision 0010 point 7)'),
   sendUserMail: open('Better Auth\'s emails to users (confirm, reset), sent by SHADE itself'),
-  sendWebhookEvent: open(`${PLUGIN_CONTEXT}; it checks the webhooks capability of the plugin first, and sends only events it declares (decision 0010 point 20)`),
   sendRealtimeUpdate: open(`${PLUGIN_CONTEXT}; it checks the realtime capability of the plugin first, and says only "ask again" to pages that may already read the route (decision 0010 point 24)`),
   sendRealtimeMessage: open(`${PLUGIN_CONTEXT}; it checks the realtime capability of the plugin first, and sends only to the topics of the plugin's own sockets (decision 0011 point 21.4)`),
   signIn: open('signing in: anonymous by definition'),

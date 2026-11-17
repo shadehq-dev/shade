@@ -14,7 +14,7 @@ import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, record
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-// What `onErrorReported` hears (decision 0051): the immediate event written with each record.
+// What a forwarder hears in `on` (decision 0051): the immediate event `errors.error.reported` written with each record.
 let heard: { occurrence: string, count: number }[] = []
 subscribe('errors.error.reported', 'test.errors-heard', (_ctx, event) => {
   const { group, occurrence } = event.data as { group: { count: number }, occurrence: string }
@@ -206,7 +206,7 @@ describe('the error log (decision 0019)', () => {
       const reports = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'browser'))
       expect(reports).toMatchObject([{ source: 'plugin:slot-probe', scope: 'widget broken', path: '/x', count: 2 }])
       expect(reports[0]!.fingerprint).not.toBe(kept!.fingerprint)
-      // A browser's groups say so, for the Errors screen and the forwarders (onErrorReported).
+      // A browser's groups say so, for the Errors screen and the forwarders (errors.error.reported).
       const listed = (await listErrors(context(admin), { source: 'plugin:slot-probe', status: 'all' })).items
       expect(listed.map(group => [group.scope, group.reported]).sort()).toEqual([['forms.onSubmission', 'server'], ['widget broken', 'browser']])
     })

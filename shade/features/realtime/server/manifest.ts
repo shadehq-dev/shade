@@ -4,7 +4,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { forgetEventTopics, subscribeEventTopics } from './event-topics.ts'
 import { realtimeProblems, socketLines } from './sockets.ts'
 
-// The realtime capability (decision 0049 point 9.1, was `live`): realtime registers the capability it gives (review
+// The realtime capability (decision 0049 point 9.1): realtime registers the capability it gives (review
 // foundation 3). It has two channels, kept apart on the consent because they are trusted differently. Updates: its lines
 // are the routes with `realtime`, whoever may read such a route's answer hears when it changes; untrusted plugins too
 // (decision 0008 point 12), since an update says only "ask again", to pages that may already read the route. Sockets

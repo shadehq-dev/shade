@@ -324,12 +324,11 @@ them services), and a plugin calls one small interface.
     - Admins set up where events go on one Webhooks screen (`plugins.manage`): an address, its events from core and
       from every plugin that is on, and its delivery log with Send again. Every catalog event with an external view goes
       ([0051](0051-one-event-bus.md)): core's (`entries.entry.published`, `media.file.uploaded`…) and a plugin's while it
-      declares the `webhooks` capability (its events in `emits`, or, until 0.1.0, listed in the capability with what
-      they mean). An entry's saved drafts (`entries.entry.saved`) go only to an address where an admin ticked "Also send
+      declares the `webhooks` capability (its events in `emits`). An entry's saved drafts (`entries.entry.saved`) go only to an address where an admin ticked "Also send
       drafts", with a warning; an event whose view holds personal data says so beside it.
     - The webhooks are a durable subscriber of those events: an event is written with its change, and on the worker
-      each address that takes it gets one delivery and a job of core's queue (point 19). `sendWebhookEvent` is
-      deprecated for `emit`.
+      each address that takes it gets one delivery and a job of core's queue (point 19). A plugin sends
+      one with `emit`; `sendWebhookEvent` was removed in batch K2.
       Six tries, about 1, 2, 4, 8 and 16 minutes apart, through `postWebhook` (https, public addresses only, no
       redirects, the address checked again at each try); a plugin's failed events count on its health card.
     - The delivery log is in Postgres and keeps 30 days by default (retention `webhook-deliveries`), found and erased
@@ -398,7 +397,7 @@ them services), and a plugin calls one small interface.
     ask again. Its other channel is a trusted plugin's sockets ([0011](0011-visitors-routes-and-groups.md) point 21).
     - A public or user `GET` route that says what it answers names its answer's topic
       (`realtime: request => 'order:<id>'`). A page that keeps the answer (a client island's repeating call with
-      `repeat.realtime`; a stored tree's `repeat.live` is read as it) asks the route's own address for
+      `repeat.realtime`) asks the route's own address for
       `text/event-stream`, and the API runs the route as for any call (its rate limit, auth and handler) before it
       opens the stream, so only whoever may read the answer listens.
     - The plugin calls `sendRealtimeUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a
@@ -483,7 +482,7 @@ them services), and a plugin calls one small interface.
       another plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
       (to be built) Untrusted plugins listen later, with the sandbox called at `POST /__shade/events/<event>` as for
       their schedules ([0008](0008-one-capabilities-declaration.md) point 11), when an untrusted plugin needs it.
-    - **27.3 Delivery goes through the event bus** ([0051](0051-one-event-bus.md) point 4): `sendWebhookEvent` emits
+    - **27.3 Delivery goes through the event bus** ([0051](0051-one-event-bus.md) point 4): `emit` writes
       the event in the change's transaction, and each listener's delivery is a job of its queue
       (`plugin:<listener>:on:<event>`) written with it, run after the commit: a listener never sees a change that rolled
       back, never slows the change down, and is retried with backoff when it throws (five retries, from 30 seconds).
@@ -942,3 +941,4 @@ them services), and a plugin calls one small interface.
 - 16 November 2026: webhooks are an adapter of the event bus: core's events with an external view can be sent, drafts
   only where asked, and `sendWebhookEvent` is deprecated for `emit` (point 20; [0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the realtime switch's note on migration 0060 and past audit rows dropped (batch K0: until 0.1.0 nothing is kept for old data, [0002](0002-an-instance-anywhere-docker-runs.md) point 6).
+- 17 November 2026: `sendWebhookEvent` is removed (a plugin sends with `emit`), the `webhooks` capability takes no `events` list (each event is declared in `emits` with an external view, and is a line of the consent), and a stored tree's `repeat.live` is no longer read (points 20 and 24), batch K2 (mess review rank 2).

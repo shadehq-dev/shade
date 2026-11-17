@@ -24,7 +24,7 @@ function shop(extra: Partial<ShadePlugin> = {}, name = 'shop'): ShadePlugin {
       roles: {
         customer: { can: ['bookings.own'] },
         staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' },
-        manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'], scope: 'locations' }
+        manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }], scope: 'locations' }
       }
     },
     server: { routes: [{ method: 'GET', path: '/bookings', auth: { user: 'bookings.read' }, handler: async () => [] }] },
@@ -45,13 +45,11 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ hen: { includes: ['egg'] }, egg: { includes: ['hen'] } }))).toThrow('user roles "hen" → "egg" → "hen" include each other in a cycle')
   })
 
-  it('reads users.roles.give in can as the roles a role gives, the same as canGive, and refuses both at once (decision 0050)', () => {
+  it('reads users.roles.give in can as the roles a role gives, and refuses canGive, its name until batch K2 (decision 0050)', () => {
     const roles = { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' } }
     const giving = (manager: Record<string, unknown>) => rolesWith({ ...roles, manager: { includes: ['staff'], scope: 'locations', ...manager } })
     expect(() => validatePlugin(giving({ can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }] }))).not.toThrow()
-    expect(derivedCapabilities(giving({ can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }] })))
-      .toEqual(derivedCapabilities(giving({ can: ['staff.assign'], canGive: ['staff'] })))
-    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'] }], canGive: ['staff'] }))).toThrow('give roles with users.roles.give or canGive, not both')
+    expect(() => validatePlugin(giving({ can: ['staff.assign'], canGive: ['staff'] }))).toThrow('user role "manager": "canGive" is not one of default, can, includes, scope')
     expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['manager'] }] }))).toThrow('user role "manager" can give itself')
     expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'] }, { ability: 'users.roles.give', roles: ['staff'] }] }))).toThrow('can holds users.roles.give once')
     expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'], scope: 'x' }] }))).toThrow('users.roles.give is { ability: \'users.roles.give\', roles: [...] }')
@@ -59,14 +57,14 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(giving({ can: [{ ability: 'other.thing', roles: ['staff'] }] }))).toThrow('user role "manager": can')
   })
 
-  it('refuses canGive of a role at the same level or above, of itself, or of an unknown one', () => {
+  it('refuses users.roles.give of a role at the same level or above, of itself, or of an unknown one', () => {
     const roles = { staff: { can: ['bookings.read'] }, clerk: { can: ['bookings.read'] }, manager: { includes: ['staff'] } }
-    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], canGive: ['manager'] } }))).toThrow('user role "manager" can give itself')
+    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'users.roles.give', roles: ['manager'] }] } }))).toThrow('user role "manager" can give itself')
     // A role beside it, not below it.
-    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], canGive: ['clerk'] } }))).toThrow('user role "manager" can give "clerk", which is not below it')
+    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'users.roles.give', roles: ['clerk'] }] } }))).toThrow('user role "manager" can give "clerk", which is not below it')
     // A role above it.
-    expect(() => validatePlugin(rolesWith({ ...roles, staff: { canGive: ['manager'] } }))).toThrow('user role "staff" can give "manager", which is not below it')
-    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], canGive: ['owner'] } }))).toThrow('user role "manager" can give "owner", which the plugin does not declare')
+    expect(() => validatePlugin(rolesWith({ ...roles, staff: { can: [{ ability: 'users.roles.give', roles: ['manager'] }] } }))).toThrow('user role "staff" can give "manager", which is not below it')
+    expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'users.roles.give', roles: ['owner'] }] } }))).toThrow('user role "manager" can give "owner", which the plugin does not declare')
   })
 
   it('refuses roles per different tables that include each other or give one ability, so inScope never reads one table\'s ids as another\'s', () => {
@@ -86,7 +84,7 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ staff: { scope: 'users' } }))).toThrow('scope "users" is not one of the plugin\'s own tables')
     const noId = pgTable('shop_rooms', { key: text('key').primaryKey() })
     expect(() => validatePlugin(shop({ db: { tables: { locations, noId }, migrationsFolder: 'migrations' }, users: { roles: { staff: { scope: 'rooms' } } } }))).toThrow('the scope table shop_rooms has no "id" column')
-    expect(() => validatePlugin(rolesWith({ staff: {}, manager: { includes: ['staff'], canGive: ['staff'], scope: 'locations' } })))
+    expect(() => validatePlugin(rolesWith({ staff: {}, manager: { includes: ['staff'], can: [{ ability: 'users.roles.give', roles: ['staff'] }], scope: 'locations' } })))
       .toThrow('user role "manager" is given per locations, so it can only give roles given per locations, not "staff"')
   })
 
@@ -119,10 +117,10 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ staff: { can: ['constructor'] } }))).toThrow('"constructor" is not a name')
     expect(() => validatePlugin(rolesWith({ staff: { can: ['bookings.__proto__'] } }))).toThrow('is not a name')
     expect(() => validatePlugin(rolesWith({ staff: { can: ['toString'] } }))).toThrow('is not a name')
-    expect(() => validatePlugin(rolesWith({ staff: { can: ['x'], admin: true } }))).toThrow('user role "staff": "admin" is not one of default, can, includes, scope, canGive')
+    expect(() => validatePlugin(rolesWith({ staff: { can: ['x'], admin: true } }))).toThrow('user role "staff": "admin" is not one of default, can, includes, scope')
     expect(() => validatePlugin(rolesWith({ staff: { can: 'bookings.read' } }))).toThrow('user role "staff": can must be a list')
     expect(() => validatePlugin(rolesWith({ staff: { can: ['x', 'x'] } }))).toThrow('"x" is listed twice')
-    expect(() => validatePlugin(rolesWith([{ can: ['x'] }]))).toThrow('users.roles must be { <role>: { can, includes, scope, canGive } }')
+    expect(() => validatePlugin(rolesWith([{ can: ['x'] }]))).toThrow('users.roles must be { <role>: { can, includes, scope } }')
     expect(() => validatePlugin(rolesWith(new Map()))).toThrow('users.roles must be')
     expect(() => validatePlugin(rolesWith({ staff: { can: Array.from({ length: 101 }, (_, i) => `a${i}`) } }))).toThrow('has 101 names, more than 100')
     expect(() => validatePlugin(rolesWith(Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`g${i}`, {}]))))).toThrow('users.roles has 51 roles, more than 50')
@@ -142,7 +140,7 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => setUntrustedPlugins([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { user: 'x' }, handler: async () => null }] } } as ShadePlugin])).toThrow('server: user and token routes need a trusted plugin: GET /x (user: x)')
   })
 
-  it('lists the roles on the consent, one line per scope, ability and canGive, so an update that widens them asks again', () => {
+  it('lists the roles on the consent, one line per scope, ability and users.roles.give, so an update that widens them asks again', () => {
     const before = derivedCapabilities(shop())
     expect(before.users?.lines).toEqual([
       'role customer', 'role customer everywhere', 'role customer: bookings.own',
@@ -152,14 +150,14 @@ describe('user roles in the manifest (decision 0011)', () => {
     ])
     const users = (lines: string[]) => ({ users: { need: 'required', params: {}, lines } })
     // A new ability of a lower role reaches every role above it.
-    const widened = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own', 'bookings.delete'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'], scope: 'locations' } } } }))
+    const widened = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own', 'bookings.delete'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }], scope: 'locations' } } } }))
     expect(capabilitiesBeyond(widened, before)).toEqual(users(['role customer: bookings.delete', 'role manager: bookings.delete', 'role staff: bookings.delete']))
     // Removing a scope makes a role apply everywhere: a new line, so the update asks again.
-    const unscoped = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'] }, manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'] } } } }))
+    const unscoped = derivedCapabilities(shop({ users: { roles: { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'] }, manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }] } } } }))
     expect(capabilitiesBeyond(unscoped, before)).toEqual(users(['role manager everywhere', 'role staff everywhere']))
     // Widening can give (here with the manager's scope removed), or sharing a role, is new too; taking an ability away is not.
-    const canGive = shop({ shares: { userRoles: ['staff'] }, users: { roles: { customer: {}, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' }, manager: { includes: ['staff'], canGive: ['staff', 'customer'], can: ['staff.assign'] } } } })
-    expect(() => validatePlugin(canGive)).not.toThrow()
-    expect(capabilitiesBeyond(derivedCapabilities(canGive), before)).toEqual(users(['role manager can give customer', 'role manager everywhere', 'shared role staff']))
+    const giving = shop({ shares: { userRoles: ['staff'] }, users: { roles: { customer: {}, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' }, manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff', 'customer'] }] } } } })
+    expect(() => validatePlugin(giving)).not.toThrow()
+    expect(capabilitiesBeyond(derivedCapabilities(giving), before)).toEqual(users(['role manager can give customer', 'role manager everywhere', 'shared role staff']))
   })
 })

@@ -95,7 +95,7 @@ const untouchable = (part: string): object => new Proxy({}, {
 })
 
 function context(actor: unknown): object {
-  return { db: untouchable('db'), files: untouchable('files'), rebuild: untouchable('rebuild'), hooks: untouchable('hooks'), vault: untouchable('vault'), actor, via: 'admin' }
+  return { db: untouchable('db'), files: untouchable('files'), rebuild: untouchable('rebuild'), vault: untouchable('vault'), actor, via: 'admin' }
 }
 
 /** An editor whose custom role is unknown: their role grants nothing at all. */

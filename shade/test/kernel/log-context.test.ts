@@ -29,7 +29,7 @@ describe('the request id (decision 0019 point 11.1)', () => {
   })
 
   it('goes on a context derived from another, which keeps its own parts', () => {
-    const base = { db: {}, actor: null, via: 'cli', hooks: {} } as unknown as ServiceContext
+    const base = { db: {}, actor: null, via: 'cli' } as unknown as ServiceContext
     const derived = withRequestId(base, 'req-c')
     expect(derived.requestId).toBe('req-c')
     expect(derived.via).toBe('cli')

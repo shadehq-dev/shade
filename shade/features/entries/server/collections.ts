@@ -33,7 +33,6 @@ import { trash } from './trash.ts'
 import { outdatedIn, outdatedLanguages, trackOutdated } from './translation-state.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
 import { emitEntryEvent } from './events.ts'
-import './hooks.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 
@@ -56,7 +55,7 @@ export { deleteEntry } from './trash.ts'
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
  *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id), and the event `entries.entry.<verb>`
- *   (decision 0051: subscribers and plugins' hooks hear it; publishing asks for the rebuild when published content
+ *   (decision 0051: subscribers and plugins' `on` hear it; publishing asks for the rebuild when published content
  *   changed, on the worker).
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the user-facing error.
@@ -432,7 +431,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
  * - Validates with `buildEntrySchema(collection, 'draft')` (`'publish'` without drafts); unchanged data → returns
  *   the entry without a snapshot (autosave must not flood history).
  * - Singletons: `id` is `"1"`; the row is created on first save.
- * - Hook `onEntrySave` (after commit). The published version is untouched.
+ * - The event `entries.entry.saved`. The published version is untouched.
  */
 export async function saveEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
   const model = resolveModel(slug)
@@ -575,7 +574,7 @@ async function saveData(
  *   published; its publish checks run in the transaction with what they gave. CONFLICT when the entry was saved in
  *   between and no version was named (the latest is then another one than was checked).
  * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a rebuild when the collection
- *   has `publicApi`. Hook `onEntryPublish`. Collections without drafts: VALIDATION (they are always live).
+ *   has `publicApi`. The event `entries.entry.published`. Collections without drafts: VALIDATION (they are always live).
  */
 export async function publishEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Entry> {
   const model = resolveModel(slug)

@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "formatVersion": 2,
   "name": "greeter",
   "version": "1.0.0",
   "description": "Greets visitors and counts the greetings.",

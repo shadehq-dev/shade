@@ -55,7 +55,7 @@ function withoutIds(value: unknown): unknown {
 describe('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
@@ -113,7 +113,7 @@ describe('collection service', () => {
       const page = await createPage('Over', 'over')
       const published = await publishEntry(admin(), PAGES, page.id, {})
       expect(published.meta.status).toBe('published')
-      // The subscribers after the failing one still ran, and the plugins' hooks hear the event it wrote.
+      // The subscribers after the failing one still ran, and the plugins hear the event it wrote.
       expect(heard).toEqual(['published'])
       expect(await eventNames()).toContain('entries.entry.published')
     } finally {

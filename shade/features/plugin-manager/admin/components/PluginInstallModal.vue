@@ -138,9 +138,6 @@ function confirm() {
             :previous-version="consent.previousVersion"
             test-prefix="plugin-install"
           />
-          <p v-if="consent.hearsPublishing" class="text-muted">
-            {{ t('pluginManager.install.hearsPublishing') }}
-          </p>
           <p v-if="!trusted" class="text-muted">
             {{ t('pluginManager.install.never') }}
           </p>

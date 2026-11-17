@@ -57,7 +57,7 @@ const configurable = ref<PluginInfo[]>([])
 async function loadPluginPlaces() {
   if (!can('plugins.manage')) return
   const [pages, catalog] = await Promise.all([
-    $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => []),
+    $fetch<UntrustedPluginPageLink[]>('/api/plugins/untrusted/pages').catch(() => []),
     $fetch<PluginInfo[]>('/api/plugins/catalog').catch(() => [])
   ])
   pluginPages.value = pages

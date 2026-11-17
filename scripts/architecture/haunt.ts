@@ -20,7 +20,7 @@ const NOTES: Record<Layer, string> = {
   publishing: 'delivery and rendering',
   content: 'collections, fields, trees, forms, data sources',
   foundation: 'audit, settings, team, email, media, privacy',
-  kernel: 'database, context, errors, permissions, hooks, plugins'
+  kernel: 'database, context, errors, permissions, plugins'
 }
 
 type Rule = 'layer' | 'door'

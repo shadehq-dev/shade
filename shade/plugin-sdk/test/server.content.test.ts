@@ -27,7 +27,8 @@ import {
   unpublishEntry,
   uploadMedia,
   type DataSource,
-  type ServiceContext as SdkContext
+  type ServiceContext as SdkContext,
+  type ShadeEvent
 } from '../server.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
@@ -62,19 +63,20 @@ const publisher = definePlugin({
   uses: ['media.upload', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.delete']
 })
 
-/** What the hooks below saw and did, by plugin: which actor they ran as, and what adding a post gave them. */
+/** What the subscriptions below saw and did, by plugin: which actor they ran as, and what adding a post gave them. */
 const heard = new Map<string, { actor: string | undefined, created: string }>()
-/** A hook that adds a post of its own for the writer's post. */
-const echoHook = (name: string) => async (ctx: ServiceContext, { collection, entry }: { collection: string, entry: { data: Record<string, unknown> } }) => {
-  if (collection !== POSTS || entry.data.title !== 'Started by the writer') return
+/** A subscription to `entries.entry.saved` that adds a post of its own for the writer's post. */
+const echoSaved = (name: string) => async (ctx: ServiceContext, event: ShadeEvent) => {
+  const { collection, entry } = event.data as { collection: string, entry: { data: Record<string, unknown> } | null }
+  if (collection !== POSTS || entry?.data.title !== 'Started by the writer') return
   const outcome = await createEntry(ctx, POSTS, { data: { title: `Echo from ${name}`, slug: `echo-${name}` } })
     .then(() => 'created', (error: { code?: string }) => error.code ?? 'error')
   heard.set(name, { actor: ctx.actor?.name, created: outcome })
 }
-/** Its hook may add nothing: its `uses` are empty. */
-const mute = definePlugin({ name: 'sdk-mute', version: '1.0.0', description: 'Test only', hooks: { onEntrySave: echoHook('sdk-mute') } })
-/** Its hook may add posts: its own `uses` say so. */
-const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', requires, uses: ['collections.entry-probe-posts.create'], hooks: { onEntrySave: echoHook('sdk-echo') } })
+/** Its subscription may add nothing: its `uses` are empty. */
+const mute = definePlugin({ name: 'sdk-mute', version: '1.0.0', description: 'Test only', capabilities: { subscribe: {} }, on: { 'entries.entry.saved': echoSaved('sdk-mute') } })
+/** Its subscription may add posts: its own `uses` say so. */
+const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', requires, uses: ['collections.entry-probe-posts.create'], capabilities: { subscribe: {} }, on: { 'entries.entry.saved': echoSaved('sdk-echo') } })
 
 /** A data source that lists posts as the context it is given, or as the plugin itself (`actAsPlugin`). */
 const postsSource = (name: string, own: boolean, collection: string = POSTS): DataSource => ({
@@ -236,12 +238,12 @@ describe('the plugin SDK’s content services (decision 0008)', () => {
     expect(actAsPlugin(actAsPlugin(own)).actor).toEqual(pluginActor(idle.name))
   })
 
-  it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {
+  it('runs another plugin’s subscription as that plugin, with its own uses and its own name in the audit log', async () => {
     heard.clear()
     await createEntry(context(pluginActor(writer.name), writer.name), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
-    // The hooks hear it on the worker (decision 0051), each as its own plugin.
+    // The subscriptions hear it on the worker (decision 0051), each as its own plugin.
     await runQueuedJobs(context(pluginActor(writer.name), writer.name))
-    // The writer may add posts; the mute plugin's hook may not, though the writer caused it.
+    // The writer may add posts; the mute plugin's subscription may not, though the writer caused it.
     expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
     expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })
     const created = (await audit()).filter(entry => entry.action === 'collections.entry-probe-posts.create').map(entry => entry.actorPlugin).sort()

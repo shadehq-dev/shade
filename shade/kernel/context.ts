@@ -38,7 +38,7 @@ export interface ServiceContext {
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
   /**
-   * The plugin whose code runs with this context (its routes, hooks, schedules, payment handlers, data sources; decision
+   * The plugin whose code runs with this context (its routes, events, schedules, payment handlers, data sources; decision
    * 0009), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
@@ -228,8 +228,8 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
  * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
  * Another plugin's own actor never carries over (decision 0008): when plugin A's schedule or public route writes an entry,
- * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
- * system's actor stays: the hook runs for whoever caused the event, with their own rights.
+ * plugin B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
+ * system's actor stays: the check runs for whoever caused the change, with their own rights.
  */
 export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
@@ -262,7 +262,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
  * dispatcher records both on the context of a user route before the handler runs (decision 0011). What acts for a
  * user (`assignUserRole`) asks `requestUserOf`, so a schedule, a public route, a session route or a context a
  * plugin made up never acts as a user whose id it merely knows, and another plugin's code in that request (its
- * hooks, called through `forPlugin`) never acts as the user of a route that isn't its own.
+ * checks, called through `forPlugin`) never acts as the user of a route that isn't its own.
  */
 const userContexts = new WeakMap<object, { user: string, plugin: string }>()
 
@@ -278,7 +278,7 @@ export function bindRequestUser<C extends object>(ctx: C, userId: string, plugin
 /**
  * The user of the request `ctx` was made for, or null: the nearest recorded context along the
  * prototypes decides (`forPlugin` and transactions derive from it), never a property a plugin can set. Only for the
- * plugin whose user route it is (`pluginOfContext`): another plugin's hook running in that request gets null.
+ * plugin whose user route it is (`pluginOfContext`): another plugin's check running in that request gets null.
  */
 export function requestUserOf(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {

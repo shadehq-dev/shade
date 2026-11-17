@@ -152,7 +152,7 @@ export { ApiTokenKind }
 
 export const ApiToken = z.object({
   id: Id,
-  userId: Id,
+  teamMemberId: Id,
   name: z.string(),
   /** First characters of the raw token, shown in the UI to recognise it (e.g. `shd_3fa9c1`). */
   prefix: z.string(),
@@ -172,10 +172,10 @@ export const CreateApiTokenInput = z.object({
   /** Never `program`: a program's token is made when an admin approves the program (decision 0002 point 14). */
   kind: ApiTokenKind.exclude(['program']),
   /**
-   * User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token
+   * Team member the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token
    * always belongs to the caller.
    */
-  userId: Id.optional(),
+  teamMemberId: Id.optional(),
   /** `null` = never expires. Required for `automation` tokens. */
   expiresAt: Timestamp.nullable().default(null),
   /** Required for `data` tokens, not allowed for the others. */

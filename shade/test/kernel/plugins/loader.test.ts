@@ -65,7 +65,7 @@ describe('validatePlugin', () => {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
     // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).
-    for (const name of ['catalog', 'packages', 'uploads']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
+    for (const name of ['catalog', 'packages', 'untrusted']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     // The user API's prefix, and the visitor API's before it.
     for (const name of ['user', 'visitor']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
   })
@@ -91,7 +91,7 @@ describe('validatePlugin', () => {
   it('rejects a team role naming a core action, another plugin\'s action or another plugin\'s role (plugin roles)', () => {
     const withRoles = (roles: unknown) => testPlugin('my-shop', { permissions: { actions: { 'my-shop.items.read': [], 'my-shop.items.manage': [] } as never, roles: roles as never } })
     expect(() => validatePlugin(withRoles({
-      manager: { label: 'Manager', required: ['my-shop.items.read'], actions: ['my-shop.items.manage'], manages: ['manager', 'clerk'] },
+      manager: { label: 'Manager', required: ['my-shop.items.read', { action: 'team.roles.give', roles: ['manager', 'clerk'] }], actions: ['my-shop.items.manage'] },
       clerk: { label: 'Clerk', required: ['my-shop.items.read'] }
     }))).not.toThrow()
     // Core's actions, the team's above all, never reach a plugin's role.
@@ -101,20 +101,17 @@ describe('validatePlugin', () => {
     }
     expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the plugin\'s own actions')
     // The roles a role gives (`team.roles.give` in `required`, decision 0050 point 3) are the plugin's own only, never
-    // a core role, a custom role or another plugin's; the same for `manages`, read until 0.1.0.
-    for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.manager']) {
+    // a core role, a custom role or another plugin's.
+    for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.manager', 'other-shop.clerk', 'other-shop:clerk']) {
       expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: [other] }] } })), other).toThrow(`"${other}" in team.roles.give is not one of the plugin's own roles`)
     }
     expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).not.toThrow()
-    // One way at a time, only in `required`, only that grant, and naming roles.
-    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: ['boss'] }], manages: ['boss'] } }))).toThrow('give roles with team.roles.give or manages, not both')
+    // Only in `required`, only that grant, and naming roles; `manages` was its name until batch K2, and is refused.
+    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', manages: ['boss'] } }))).toThrow('"manages" is not a part of a role')
     for (const required of [[{ action: 'team.manage' }], [{ action: 'team.roles.give' }], [{ action: 'team.roles.give', roles: ['boss'], fields: {} }], [{ action: 'team.roles.give', roles: ['boss'] }, { action: 'team.roles.give', roles: ['boss'] }]]) {
       expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required } })), JSON.stringify(required)).toThrow('required must be a list of the plugin\'s actions')
     }
     expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', actions: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).toThrow('actions must be a list of the plugin\'s actions')
-    for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.clerk', 'other-shop:clerk']) {
-      expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', manages: [other] } })), other).toThrow(`"${other}" in manages is not one of the plugin's own roles`)
-    }
     expect(() => validatePlugin(withRoles({ Boss: { label: 'Boss' } }))).toThrow('must be a short key')
     expect(() => validatePlugin(withRoles({ boss: { required: [] } }))).toThrow('needs a label')
     expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', grants: ['team.manage'] } }))).toThrow('"grants" is not a part of a role')
@@ -314,7 +311,7 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
-    expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {} }, hooks: {} })])).not.toThrow()
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} } })])).toThrow(/requires the schedule capability, which needs a trusted plugin/)

@@ -236,7 +236,7 @@ const upkeep = { actor: systemActor('plugin roles'), via: 'cli' as const }
  * Keeps the roles the loaded plugins declare (`permissions.roles`, plugin roles) as their custom roles, at start, once
  * the plugins registered their actions:
  * - a new role is added with its label as name, its required and default actions, and the roles it gives
- *   (`team.roles.give`, was `manages`);
+ *   (`team.roles.give`);
  * - a role kept from before takes the plugin's required actions and the roles it gives as declared now, and the
  *   default actions it newly declares; what an admin chose stays (an action the plugin no longer has goes);
  * - a role the plugin no longer declares goes, as on removal (`removePluginRoles`).

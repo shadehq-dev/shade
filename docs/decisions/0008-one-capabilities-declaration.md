@@ -312,14 +312,13 @@ reasons (point 12).
       carries no data. A sandbox package's public `GET` route may say `realtime: 'order:{id}'` (its `:params` as
       `{name}`, never cached); a page asking it for updates listens, as for a trusted plugin's route. The bridge's
       `realtime.send { topic }` (the `shade` module's `shade.realtime.send`) tells those pages the topic changed. A
-      package built before the rename keeps working: its `capabilities.live` and a route's `live` are read as
-      `realtime`, and `shade.live.send` still sends.
+      package that still says `live` (its capability, a route's `live`) is refused as unknown, and `shade.live.send` is gone (batch K2).
       Sockets stay with trusted plugins: their messages carry data.
     - 12.2. **`notify` opens to untrusted plugins for the instance's admins only**, as emailing the admins already is: a
       message to the admins now or at a set time, never to another address. The bridge's `notify.admins { subject,
       text, at?, key? }` sends one notification per active admin (at most 50), now or at `at` under `<key>:<admin id>`;
       `notify.cancel { key }` calls every copy off (`cancelNotificationsUnder`). The `shade` module gains
-      `shade.live.send(topic)`, `shade.notify.toAdmins(subject, text, { at, key })` and `shade.notify.cancel(key)`. Each
+      `shade.realtime.send(topic)`, `shade.notify.toAdmins(subject, text, { at, key })` and `shade.notify.cancel(key)`. Each
       call checks its capability first and counts against the bridge's rate limit per plugin (`sandbox.calls`).
     - 12.3. **`files` stays trusted only**: a file can hold a person's data, and finding, exporting and erasing it goes
       through the plugin's personal data part, which untrusted plugins do not have
@@ -481,3 +480,4 @@ reasons (point 12).
   7, batch B4b; Dimitri, 17 November 2026).
 - 16 November 2026: what a plugin may never be granted is the classes on each action under `CEILINGS.plugin`, and
   `PLUGIN_GRANTABLE_MCP_FORBIDDEN` is gone (point 2; [0050](0050-one-permission-model.md) point 4, batch P1b part 1).
+- 17 November 2026: the capability names `live`, `services` and `events` are no longer read as `realtime`, `programs` and `subscribe` (a package or manifest that declares one is refused as an unknown capability), a sandbox route's `live` and the bridge's `shade.live.send` are gone (point 12), batch K2 (mess review rank 2).

@@ -71,7 +71,7 @@ export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, 
 // What a plugin's `forms.onSubmission` receives (decision 0010).
 export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms.ts'
 
-// Services: context, permissions, errors, audit, hooks.
+// Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
 // A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
 // what `afterCommit` is given runs once it is (waking the worker, realtime updates to pages).
@@ -104,7 +104,7 @@ export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
  *   context core did not make (a copy such as `{ ...ctx }`, or one made up), and for one whose `ctx.plugin` the
  *   plugin's code changed: `ctx.plugin` is not what decides. A context on a transaction (`withDb`, `inTransaction`)
  *   is fine.
- * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
+ * - Not for work an editor started (session routes): keep their context there, so they do
  *   only what they may themselves.
  */
 export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
@@ -148,7 +148,6 @@ export async function conditionsOf(ctx: Pick<ServiceContext, 'db' | 'actor'>, ac
   if (!member || !entries) return null
   return entries === 'own' ? { entries, member } : { entries, member, groups: await groupIdsOf(ctx.db, member) }
 }
-export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks.ts'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers.ts'
 
 // The database: the plugin's own tables use these columns. Core's tables are not part of the SDK (decision 0009): a
@@ -236,9 +235,9 @@ export {
 export { listPublicEntries } from '../features/entries/server/collections.ts'
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
- * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
- * caused (their own rights, never more), and the plugin itself in its schedules, its public and user routes, its
- * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
+ * transaction and is audited as the context's actor. That is the editor on session routes (their own rights, never
+ * more), and the plugin itself in its schedules, its public and user routes, its payment handlers and the events it
+ * hears (`on`), which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
@@ -291,9 +290,7 @@ export type { PluginEventDeclaration } from '../features/events/server/manifest.
 // What it hears (decision 0051 point 5): the manifest part `on`, each entry a `PluginEventListener` (or `{ handler, delivery }`,
 // `PluginSubscription`), run as the plugin with the event's full view.
 export type { PluginEventListener, PluginSubscription } from '../features/events/server/plugin-subscriptions.ts'
-// Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
-export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
-// Realtime (decision 0049 point 9.1, was `live`), its updates channel (decision 0010 point 24): `sendRealtimeUpdate(ctx,
+// Realtime (decision 0049 point 9.1), its updates channel (decision 0010 point 24): `sendRealtimeUpdate(ctx,
 // 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 // Its sockets channel, two-way connections with visitors (decision 0011 point 21): the manifest part `realtime: { sockets }`

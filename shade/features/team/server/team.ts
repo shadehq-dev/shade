@@ -94,7 +94,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
 function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
   return {
     id: row.id,
-    userId: row.teamMemberId,
+    teamMemberId: row.teamMemberId,
     name: row.name,
     prefix: row.prefix,
     kind: row.kind,
@@ -774,7 +774,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
 /**
  * Creates an API token and returns the raw value **once**.
  * - Permission: `tokens.manage`. Validated with `CreateApiTokenInput`.
- * - `userId` defaults to the actor. NOT_FOUND if the user does not exist; VALIDATION if inactive.
+ * - `teamMemberId` defaults to the actor. NOT_FOUND if the user does not exist; VALIDATION if inactive.
  * - `mcp` kind requires the target user to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
@@ -786,7 +786,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
-  const { name, kind, userId, expiresAt, grants, actions: requested } = parseInput(CreateApiTokenInput, input)
+  const { name, kind, teamMemberId, expiresAt, grants, actions: requested } = parseInput(CreateApiTokenInput, input)
   // A data token names its collections (decision 0006); the other kinds have none.
   if (kind === 'data') {
     const slugs = Object.keys(grants)
@@ -801,7 +801,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   const actions = [...new Set(requested)].sort()
   if (kind === 'automation') {
     // Its owner's own actions, chosen one by one (decision 0006 point 12).
-    if (userId && userId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'userId', message: 'An automation token acts as the team member who makes it', key: 'team.errors.automationOwnerOnly' }])
+    if (teamMemberId && teamMemberId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'teamMemberId', message: 'An automation token acts as the team member who makes it', key: 'team.errors.automationOwnerOnly' }])
     if (expiresAt === null) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'expiresAt', message: 'An automation token needs an expiry date', key: 'team.errors.automationNeedsExpiry' }])
     if (!actions.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: 'Choose at least one action', key: 'team.errors.chooseAction' }])
     const allowed = new Set(automationActionsOf(ctx.actor))
@@ -811,7 +811,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: 'Only automation tokens have actions', key: 'team.errors.actionsOnlyAutomation' }])
   }
   // The CLI's system actor has no row: its id is a valid uuid that finds nothing (NOT_FOUND).
-  const ownerId = userId ? userId.toLowerCase() : normalizeUuid(ctx.actor.id)
+  const ownerId = teamMemberId ? teamMemberId.toLowerCase() : normalizeUuid(ctx.actor.id)
   const expires = expiresAt === null ? null : new Date(expiresAt)
   if (expires && expires.getTime() <= Date.now()) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'expiresAt', message: 'Must be in the future', key: 'team.errors.mustBeFuture' }])
@@ -823,7 +823,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     // for it, or goes first and is what is checked (concurrency pass CP1).
     const [owner] = ownerId ? await tx.select().from(teamMembers).where(eq(teamMembers.id, ownerId)).for('share') : []
     if (!owner) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    if (!owner.active) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'userId', message: 'Team member is inactive', key: 'team.errors.memberInactive' }])
+    if (!owner.active) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'teamMemberId', message: 'Team member is inactive', key: 'team.errors.memberInactive' }])
     if (kind === 'mcp' && owner.role !== 'ai') {
       throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account', key: 'team.errors.mcpNeedsAi' }])
     }
@@ -835,7 +835,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
       targetType: 'api_token',
       targetId: created!.id,
       summary: `Created ${kind} token ${name} for ${owner.email}`,
-      meta: { userId: owner.id, kind, prefix: created!.prefix, expiresAt, ...(kind === 'data' ? { grants } : {}), ...(kind === 'automation' ? { actions } : {}) }
+      meta: { teamMemberId: owner.id, kind, prefix: created!.prefix, expiresAt, ...(kind === 'data' ? { grants } : {}), ...(kind === 'automation' ? { actions } : {}) }
     })
     return { token: toApiToken(created!), raw }
   })
@@ -878,7 +878,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
       targetType: 'api_token',
       targetId: deleted.id,
       summary: `Revoked token ${deleted.name}`,
-      meta: { userId: deleted.teamMemberId, kind: deleted.kind, prefix: deleted.prefix }
+      meta: { teamMemberId: deleted.teamMemberId, kind: deleted.kind, prefix: deleted.prefix }
     })
   })
 }

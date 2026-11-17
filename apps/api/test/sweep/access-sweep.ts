@@ -117,7 +117,7 @@ export function accessSweep(file: string): void {
       const ai = await createTeamMember(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
       const formerAi = await createTeamMember(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
       const token = async (kind: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
-        ({ authorization: `Bearer ${(await createApiToken(system, { name: kind, kind, userId, grants })).raw}` })
+        ({ authorization: `Bearer ${(await createApiToken(system, { name: kind, kind, teamMemberId: userId, grants })).raw}` })
       // The tokens of an admin, who holds the most a token can be given.
       credentials.set('read', await token('read', admin.id))
       credentials.set('build', await token('build', admin.id))

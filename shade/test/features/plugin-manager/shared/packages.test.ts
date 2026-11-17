@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packageCapabilities, PluginPackageFile } from '../../../../features/plugin-manager/shared/packages.ts'
+import { PluginPackageFile } from '../../../../features/plugin-manager/shared/packages.ts'
 
 const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], adminPlaces: {}, files })
 
@@ -23,16 +23,12 @@ describe('a plugin package (decision 0007)', () => {
   })
 })
 
-describe('a package signed before realtime was named (decision 0049 point 9.1)', () => {
-  const live = { need: 'optional', params: {}, lines: ['GET /notes/:id', 'socket /rooms/:room (public)'] }
+describe('a package that declares a capability under a name it had before (decision 0049 point 9.1)', () => {
+  const entry = { need: 'optional', params: {}, lines: ['GET /notes/:id', 'socket /rooms/:room (public)'] }
 
-  it('reads its capabilities.live as realtime, its lines and need as they were signed', () => {
-    const parsed = PluginPackageFile.parse({ ...pkg({ 'plugin.mjs': 'export default {}' }), capabilities: { live, kv: { need: 'required', params: {}, lines: [] } } })
-    expect(parsed.capabilities).toEqual({ realtime: live, kv: { need: 'required', params: {}, lines: [] } })
-    expect(packageCapabilities({ capabilities: { live } })).toEqual({ realtime: live })
-  })
-
-  it('refuses one that names both, as an unknown capability', () => {
-    expect(PluginPackageFile.safeParse({ ...pkg({ 'plugin.mjs': 'export default {}' }), capabilities: { live, realtime: live } }).success).toBe(false)
+  it('takes realtime, and refuses live as an unknown capability', () => {
+    const parsed = PluginPackageFile.parse({ ...pkg({ 'plugin.mjs': 'export default {}' }), capabilities: { realtime: entry, kv: { need: 'required', params: {}, lines: [] } } })
+    expect(parsed.capabilities).toEqual({ realtime: entry, kv: { need: 'required', params: {}, lines: [] } })
+    expect(PluginPackageFile.safeParse({ ...pkg({ 'plugin.mjs': 'export default {}' }), capabilities: { live: entry } }).success).toBe(false)
   })
 })

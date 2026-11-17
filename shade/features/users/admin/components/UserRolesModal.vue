@@ -37,7 +37,7 @@ function abilityLabel(id: string): string {
 }
 const roleItems = computed(() => options.value.map(option => ({ label: roleLabel(option.role), value: option.role })))
 const scopeItems = computed(() => (chosen.value?.scopes ?? []).map(row => ({ label: row.label, value: row.id })))
-const canGive = computed(() => !!chosen.value && (!chosen.value.scope || !!scope.value))
+const canSubmit = computed(() => !!chosen.value && (!chosen.value.scope || !!scope.value))
 
 async function give() {
   if (!chosen.value) return
@@ -152,7 +152,7 @@ const givenBy = (membership: UserMembership) => membership.givenBy
             {{ t('users.roles.needsConfirmed') }}
           </p>
           <div class="flex justify-end">
-            <UButton type="submit" :label="t('users.roles.give')" :disabled="!canGive || !user.emailVerified" />
+            <UButton type="submit" :label="t('users.roles.give')" :disabled="!canSubmit || !user.emailVerified" />
           </div>
         </form>
         <p v-else class="text-sm text-muted">

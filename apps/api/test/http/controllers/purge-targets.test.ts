@@ -33,8 +33,8 @@ describe('a frontend’s build report (decision 0017 point 11.2)', () => {
     api = createApp(runtime)
     system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'builder@example.test', name: 'Builder', role: 'admin', password: 'a-long-enough-password' })
-    tokens.build = (await createApiToken(system, { name: 'App builder', kind: 'build', userId: owner.id })).raw
-    tokens.read = (await createApiToken(system, { name: 'App', kind: 'read', userId: owner.id })).raw
+    tokens.build = (await createApiToken(system, { name: 'App builder', kind: 'build', teamMemberId: owner.id })).raw
+    tokens.read = (await createApiToken(system, { name: 'App', kind: 'read', teamMemberId: owner.id })).raw
   })
   afterAll(async () => {
     await test.drop()

@@ -1,9 +1,9 @@
 # 0017 — Frontends: any framework, one rendering core, and their caches
 
-**Status: Accepted** (21 October 2026). Built, except forms drawn from the forms plugin's definitions (point 9) and
-purging frontends' caches on publish (point 11). Consolidates how frontends use SHADE: old records 0004 (static by
+**Status: Accepted** (21 October 2026). Built, except forms drawn from the forms plugin's definitions (point 9) and,
+in point 11, the Fastly and Netlify purge drivers and Caddy's `CDN-Cache-Control`. Consolidates how frontends use SHADE: old records 0004 (static by
 default), 0014 (server islands and on-demand routes), 0032 (any framework over the API), 0041 (sections 1, 3 and 4),
-0042 (section 2: packages per framework), 0047 (points 3 and 4), 0049 (one place for the site's address), 0063 (the
+0042 (section 2: packages per framework), 0047 (points 3 and 4), old 0049 (one place for the site's address), 0063 (the
 rendering core), 0020 (icons and search), 0012 (implementation notes: search), 0017 (the site runner image), and the
 website editor plan ("What the web packages own", B4). On 13 November 2026 it took in 0042 (point 11), which was a
 record of its own.
@@ -684,7 +684,7 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - A client's CDN is not among the drivers (point 11): a driver in core, or a trusted plugin's through the registry.
 
 ## History
-- 20 October 2026: written, consolidating old 0004, 0014, 0032, 0041, 0042 section 2, 0047 points 3 and 4, 0049,
+- 20 October 2026: written, consolidating old 0004, 0014, 0032, 0041, 0042 section 2, 0047 points 3 and 4, old 0049,
   0063, 0020, 0012's search notes and 0017's site runner.
 - 21 October 2026: accepted; names revised to the glossary's.
 - 22 October 2026: the Site URL announced between containers through Redis instead of re-read every 10 seconds
@@ -734,3 +734,4 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 16 November 2026: the purge and the entries' rebuilds hear events of the event bus (`publishing.build.succeeded`,
   `media.file.deleted`, the entries' events); a publish's build waits for its path moves (point 11;
   [0051](0051-one-event-bus.md), P2b part 4).
+- 17 November 2026: the Status names what point 11 still lacks (purging was built on 14 November 2026), and the old record 0049 is written "old 0049" (batch K2, mess review 7b and 7c).

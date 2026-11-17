@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { PgTransaction } from 'drizzle-orm/pg-core'
 import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
-import { assertUnchangedSince, conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
@@ -17,7 +16,7 @@ import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
-import { emit, eventCatalog, eventDeclaration, subscribeAll, type EventDeclaration } from '../../events/server/index.ts'
+import { eventCatalog, eventDeclaration, subscribeAll, type EventDeclaration } from '../../events/server/index.ts'
 import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
 import { generateWebhookSecret, webhookHeaders } from './signing.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
@@ -28,10 +27,10 @@ import './kept-data.ts'
  * Outgoing signed webhooks (decision 0010 point 20): plugins send events, admins choose where
  * they go on the Webhooks screen, and SHADE signs, sends, retries and logs each one.
  *
- * - A plugin declares the events it sends in its `webhooks` capability (`order.paid`: what it means) and sends one with
- *   `sendWebhookEvent(ctx, 'order.paid', data)`, in the transaction of the change it is about: one delivery per
- *   address that takes `<plugin>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery exists
- *   exactly when the change commits.
+ * - A plugin declares the events it sends in its manifest part `emits`, each with an external view (decision 0051), and
+ *   sends one with `emit(ctx, 'order.paid', subject, data)`, in the transaction of the change it is about: one delivery
+ *   per address that takes `<plugin>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
+ *   exists exactly when the change commits. It needs the `webhooks` capability.
  * - Admins (`plugins.manage`: where the plugins' data goes is the admins' to decide, as connecting a form is) add an
  *   address (https, public), pick its events, and see its signing secret once. Audited.
  * - Each message is `{ type, timestamp, data }`, signed with the Standard Webhooks spec (`signing.ts`) and sent
@@ -252,23 +251,6 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
   })
   announceJobs(ctx)
   return toDelivery(row)
-}
-
-/**
- * Sends an event of the plugin `ctx` was made for, with `data`: until 0.1.0 the same as `emit(ctx, event, { type:
- * <plugin>, id: event }, data)` (decision 0051), which writes the event in the change's transaction; the webhooks hear
- * it and send it to every address that takes it. Called outside a transaction, it opens its own. How many addresses take
- * it now. Use `emit`, with the event's subject.
- * @deprecated Use `emit` (decision 0051).
- */
-export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
-  if (!(ctx.db instanceof PgTransaction)) return inTransaction(ctx, tx => sendWebhookEvent(tx, event, data))
-  const plugin = pluginOf(ctx, () => forbidden({ key: 'webhooks.errors.pluginsOwn' }, 'Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
-  const key = `${plugin}.${event}`
-  await emit(ctx, event, { type: plugin, id: event }, data)
-  const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
-    .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${key}`))
-  return endpoints.length
 }
 
 /**

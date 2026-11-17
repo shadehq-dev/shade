@@ -19,6 +19,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { emit } from '../../../../features/events/server/index.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import {
@@ -29,7 +30,6 @@ import {
   listWebhookEndpoints,
   listWebhookEvents,
   resendWebhookDelivery,
-  sendWebhookEvent,
   setWebhookSeams,
   updateWebhookEndpoint,
   webhookQueue,
@@ -46,12 +46,15 @@ const shop = definePlugin({
   name: 'shop',
   version: '1.0.0',
   description: 'Test only',
-  capabilities: { webhooks: { events: { 'order.paid': 'An order was paid', 'order.refunded': 'An order was refunded' } } }
+  emits: { 'order.paid': { description: 'An order was paid', external: true }, 'order.refunded': { description: 'An order was refunded', external: true } },
+  capabilities: { webhooks: {} }
 })
 /** Without the capability: it sends nothing. */
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+/** What the events it sends are about. */
+const order = { type: 'order', id: 'A-1' }
 /** With webhooks optional, which nobody switched on: its events go nowhere, and its code is not told off for it. */
-const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', capabilities: { webhooks: { need: 'optional', events: { 'order.paid': 'An order was paid' } } } })
+const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', emits: { 'order.paid': { description: 'An order was paid', external: true } }, capabilities: { webhooks: { need: 'optional' } } })
 
 /** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
 const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
@@ -100,9 +103,9 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
    * runs the event's delivery to the webhooks, as the worker would (decision 0051): it writes the deliveries.
    */
   const send = async (event: string, data: unknown) => {
-    const taking = await inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
+    const sent = await inTransaction(shopCtx(), txCtx => emit(txCtx, event, order, data))
     await runQueuedJobs(ctx())
-    return taking
+    return (await test.db.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.eventId, sent.id))).length
   }
 
   it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
@@ -157,19 +160,21 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
     // Only from a plugin's own context, with the capability, for an event it declares.
-    await expect(sendWebhookEvent(ctx(), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(emit(ctx(), 'order.paid', order, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // An event the plugin doesn't declare is refused (decision 0051: `emit`).
-    await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toThrow('does not declare the event order.paid')
+    await expect(emit(asPlugin(ctx(null), 'quiet'), 'order.paid', order, {})).rejects.toThrow('does not declare the event order.paid')
     await expect(send('order.lost', {})).rejects.toThrow('does not declare the event order.lost')
     // Optional and skipped: nothing is sent, and the plugin's code goes on.
     await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
-    expect(await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => sendWebhookEvent(txCtx, 'order.paid', {}))).toBe(0)
+    await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => emit(txCtx, 'order.paid', order, {}))
+    await runQueuedJobs(ctx())
+    expect(await test.db.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.plugin, 'maybe'))).toEqual([])
     await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
     await expect(inTransaction(shopCtx(), async (txCtx) => {
-      await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
+      await emit(txCtx, 'order.paid', order, { id: 'gone' })
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
     expect(await runWithRequestId('req-paid', () => send('order.paid', { id: 'o1', email: 'ann@example.org' }))).toBe(1)

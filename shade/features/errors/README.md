@@ -63,9 +63,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
     ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
     DSN's host.
-  - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
-    `HookPayloads`, an immediate alias of `errors.error.reported` (decision 0051): a plugin's handler is not waited
-    for, and its failure is only logged, never recorded; loaded by `exports/manifest-parts.ts`.
+  - `server/errors.ts` also declares the event `errors.error.reported` (`{ group, occurrence: 'new' | 'reopened' |
+    'repeat' }`, decision 0051), heard immediately only: a plugin hears it in `on` with `{ handler, delivery:
+    'immediate', repair }`; its handler is not waited for, and its failure is only logged, never recorded.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
     `SITE_ERROR_BODY_LIMIT`, `ALERT_RULES`, `AlertRule`, `AlertRulesView`, `UpdateAlertRulesInput`, `SecurityAlert`,
     exported via `@shadestack/core/schema`.
@@ -91,9 +91,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
     plugin), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
     `UNHANDLED_REJECTION_WAIT_MS`, one second, then `process.exit(1)`).
-  - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report, { hooks })`, wiring the handlers above;
+  - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report)`, wiring the handlers above;
     packages left out and untrusted plugins that do not load (`plugin:<name>`), a catalog that does not load (`api`), a
-    sandbox sync that fails. While the plugins load, `hooks: false`: the hook waits for them.
+    sandbox sync that fails.
   - `apps/api/src/bootstrap/worker.ts` — the worker container role: `alertsSchedule(runtime.db)` with the other core
     schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
     worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers

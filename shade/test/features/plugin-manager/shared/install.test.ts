@@ -43,8 +43,7 @@ const sandbox: PluginConsent = {
   capabilities: [],
   hosts: [],
   routes: [],
-  hooks: ['onPublish'],
-  on: [],
+  on: ['entries.entry.published'],
   adminPages: [],
   installed: null,
   asksForMore: true,
@@ -62,8 +61,7 @@ describe('the one install screen\'s consent', () => {
       replacesDevelopment: true,
       uses: ['media.read'],
       requires: [{ name: 'shelf' }],
-      adminPlaces: { widgets: ['cards'] },
-      hearsPublishing: false
+      adminPlaces: { widgets: ['cards'] }
     })
     expect(packageInstallConsent({ ...summary, signedBy: null }, 'approval').signer).toEqual({ status: 'approval', key: null })
   })
@@ -77,8 +75,7 @@ describe('the one install screen\'s consent', () => {
       losesSignature: true,
       uses: [],
       requires: [],
-      adminPlaces: null,
-      hearsPublishing: true
+      adminPlaces: null
     })
     expect(sandboxInstallConsent({ ...sandbox, installed: { version: '1.0.0', capabilities: [], hosts: [], adminPages: [] } }).previousVersion).toBe('1.0.0')
   })

@@ -11,7 +11,7 @@ import { roleRuntime } from '../testing/runtime.ts'
 // and a request after one waited behind it, past the test's timeout).
 function app(routes: Record<string, PluginRoute>, role: 'public' | 'all' = 'public') {
   const runtime = roleRuntime(role, { redis: memoryRedis() })
-  const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
+  const loaded = { plugins: [], schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
   return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins, siteOrigin: async () => 'https://www.example.test', frontendOrigins: async () => [] }))
 }
 
@@ -194,6 +194,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
       createdAt: new Date(),
       manifest: {
         format: 1,
+        formatVersion: 2,
         name: 'probe',
         version: '1.0.0',
         description: 'Test only',
@@ -203,7 +204,6 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
           { method: 'GET', path: '/count', auth: 'public' },
           { method: 'GET', path: '/page', auth: 'public' }
         ],
-        hooks: [],
         adminPages: [],
         code: 'export default {}'
       } as never
@@ -214,7 +214,6 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
         if (request.path === '/page') return new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } })
         return new Response('{"count":1}', { headers: { 'content-type': 'application/json', ...greedy } })
       },
-      hook: async () => {},
       event: async () => {},
       health: async () => ({ ok: true })
     })

@@ -29,7 +29,7 @@ export interface Part {
 }
 
 export const PARTS: Record<string, Part> = {
-  'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
+  'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'cache', 'references', 'team'], role: 'site settings and languages' },
@@ -45,7 +45,7 @@ export const PARTS: Record<string, Part> = {
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'consent categories, the banner configurations and receipts' },
-  // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
+  // Core needs it itself (decision 0019): the API, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits', 'events'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
@@ -58,7 +58,7 @@ export const PARTS: Record<string, Part> = {
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'events', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Core features' health and fault boundary (decision 0004 point 20.6) and the outside services SHADE stopped calling (decision 0019 point 13.10); the plugins' health shares its measures.
   'health': { layer: 'foundation', uses: ['audit', 'errors', 'queue', 'settings'], role: 'health: the health round of each core feature, pausing a failing optional feature, and the outside services SHADE stopped calling for a while' },
-  // Realtime (decision 0049 point 9.1, was `live`): updates (decision 0010 point 24, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0011 point 21).
+  // Realtime (decision 0049 point 9.1): updates (decision 0010 point 24, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0011 point 21).
   'realtime': { layer: 'foundation', uses: ['errors', 'events'], role: 'realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors' },
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
   'notify': { layer: 'foundation', uses: ['email', 'privacy', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },

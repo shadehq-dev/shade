@@ -421,8 +421,8 @@ published test vectors, the same on every S3-compatible service.
       gives a draft with every version (a collection without drafts is live again). A trashed entry keeps its unique
       values (slugs, a plugin's one default or one template): another that takes one is refused, naming the trash.
     - 14.5. **Events.** Trashing fires what deleting fired: `entry.deleted` (paths forget its addresses, reviews are
-      withdrawn, search drops it) and the hook `onEntryDelete`. Restoring fires `entry.saved` and `onEntrySave`.
-      Deleting forever fires nothing: every listener acted at the trash, and media has no delete hooks.
+      withdrawn, search drops it; plugins hear it in `on`). Restoring fires `entry.saved`.
+      Deleting forever fires nothing: every listener acted at the trash.
     - 14.6. **Permissions and audit.** The collection's `delete` action, or `media.delete`, for trashing, restoring and
       deleting forever; the Trash lists only what the team member may delete. Audited as `collections.<slug>.trash`,
       `.untrash` and `.purge`, and `media.trash`, `media.untrash` and `media.purge` (`collections.<slug>.restore` is
@@ -622,3 +622,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   [0049](0049-what-belongs-in-core.md), batch S3).
 - 16 November 2026: the search index hears entries through the event bus, its deliveries written in the entry's transaction
   (point 12.4; [0051](0051-one-event-bus.md), P2b part 2).
+- 17 November 2026: the hooks `onEntryDelete` and `onEntrySave`, aliases of the entry events until 0.1.0, removed:
+  plugins hear the events in `on` (point 14.5), batch K2 (mess review rank 2).

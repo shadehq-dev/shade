@@ -27,8 +27,8 @@ describe('contributions between installed plugins (decision 0009)', () => {
     name: 'weather',
     version: '1.0.0',
     createdAt: new Date(),
-    manifest: SandboxPackageFile.parse({ format: 1, name: 'weather', version: '1.0.0', description: 'The forecast.', capabilities: {}, contributes: { editor: { parts: [{ name: 'forecast', label: 'Forecast' }] } }, code: 'export default {}' })
-  }, { route: async () => new Response('{}'), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) })
+    manifest: SandboxPackageFile.parse({ format: 1, formatVersion: 2, name: 'weather', version: '1.0.0', description: 'The forecast.', capabilities: {}, contributes: { editor: { parts: [{ name: 'forecast', label: 'Forecast' }] } }, code: 'export default {}' })
+  }, { route: async () => new Response('{}'), event: async () => {}, health: async () => ({ ok: true }) })
 
   it('hands the receiver what trusted and untrusted plugins that are on give it, and leaves out what doesn\'t fit', async () => {
     await loadPlugins([editor, shop, odd], { db: test.db, migrate: false, pluginsDir: '.' })

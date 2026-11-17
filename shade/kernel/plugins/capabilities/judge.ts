@@ -72,9 +72,9 @@ export function validateCapabilities(resolved: ResolvedCapabilities, trust: Plug
 
 /**
  * The parts an untrusted plugin may have that need no capability (decision 0007; kept open, Dimitri, 16 November 2026):
- * who it is, its declaration, its sandbox, its settings, hooks, health check and contributions.
+ * who it is, its declaration, its sandbox, its settings, health check and contributions.
  */
-export const UNTRUSTED_OPEN_PARTS: readonly string[] = ['name', 'version', 'description', 'shade', 'capabilities', 'sandbox', 'settings', 'hooks', 'health', 'contributes']
+export const UNTRUSTED_OPEN_PARTS: readonly string[] = ['name', 'version', 'description', 'shade', 'capabilities', 'sandbox', 'settings', 'health', 'contributes']
 
 /** Core parts whose whole content becomes capability lines (`derivedCapabilities`): routes, schedules, processes, sources, shares. */
 const CORE_LINE_PARTS: readonly string[] = ['server', 'schedules', 'processes', 'allowedSources', 'shares']

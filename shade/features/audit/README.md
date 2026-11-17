@@ -47,7 +47,7 @@ put
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
   (`api` or `mcp`), `baseContext(runtime, 'api')` for core's user API routes (no actor), the plugin's own actor
   (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their
-  payment handlers (`asPlugin`) and their hooks for another plugin's own work (`forPlugin`), and `cli` for scripts
+  payment handlers and the events they hear (`asPlugin`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
   actor's role; the screen shows *Plugin {name}* (`audit.plugin`) only from it,
   never from `actorName`, and `TeamMemberName` refuses names starting with `plugin:`. Better Auth's database hooks in
@@ -74,7 +74,7 @@ Postgres integration tests, and one Playwright test:
   newest/oldest order.
 - `shade/test/features/team/server/team.two-factor.test.ts` — `Turned on two-factor` recorded as `team.security`.
 - `shade/plugin-sdk/test/server.content.test.ts` and `apps/api/test/http/controllers/plugins.actor.test.ts` — a plugin's writes through the
-  content services, from its routes, its job and another plugin's hooks, recorded with no actor id, the name
+  content services, from its routes, its job and another plugin's subscriptions, recorded with no actor id, the name
   `plugin:<name>` and `actorPlugin`.
 - `shade/test/features/team/server/team.test.ts` — no account can be named `plugin:…`, and an actor merely named so is
   recorded with `actorPlugin` null.
@@ -110,7 +110,7 @@ Facts the guide used to give, kept here for developers.
 - The system actor: `SYSTEM_ACTOR_ID` (`00000000-0000-0000-0000-000000000000`) is the actor id for code that runs with
   no user; it is not a row in `team_members`, so `recordAudit` stores `actor_id` null and keeps the name. Core's own
   work acts as the `system` role named `system: <work>` (via `cli`); a plugin's schedules, routes for visitors and
-  anyone, payment handlers and hooks for another plugin's own work use the same id with role `plugin`, name
+  anyone, payment handlers and the events it hears use the same id with role `plugin`, name
   `plugin:<name>` and `actor_plugin` set. Other services use the same check when filling `updated_by` / `created_by`
   columns.
 - Reading (`listAudit`, `GET /api/audit`, session only, so API tokens cannot read it): newest first by default (`order:

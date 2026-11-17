@@ -73,7 +73,7 @@ code keeps some old names: the table `scheduled_publications`, the routes `/api/
     one left running by a run that stopped is due again after 10 minutes. A schedule publishes in its own transaction
     and is marked done after it: a process that stops between the two publishes the same version again, which changes
     nothing. Publishing requests the rebuild as usual (the rebuild debounce applies). Purging frontends' HTTP caches on
-    publish is decided in [0017](0017-frontends-and-the-rendering-core.md) point 11, still to be built.
+    publish is decided in [0017](0017-frontends-and-the-rendering-core.md) point 11, built on 14 November 2026.
 11. **Pending, done, failed or canceled** stay visible beside the item; a failed one names the reason (required fields
     left empty). A schedule can be canceled before it runs; one whose page or entry was deleted is canceled when its
     time comes. Table `scheduled_publications`, routes under `/api/schedules`.
@@ -184,3 +184,4 @@ code keeps some old names: the table `scheduled_publications`, the routes `/api/
 - 13 November 2026: statuses and paths checked against the code: the scheduled-publish schedule finds due work as the
   system and publishes as the person (point 9); cache purging points to 0017 point 11 (point 10); notify is not used
   for reviews (Not now).
+- 17 November 2026: point 10's cache purging is built (0017 point 11), no longer "still to be built" (batch K2, mess review 7b).

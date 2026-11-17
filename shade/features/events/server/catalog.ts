@@ -48,6 +48,11 @@ export interface EventDeclaration {
    * subscriber can't feed itself through the error log).
    */
   immediateOnly?: true
+  /**
+   * The plugin that never hears this one, whatever its `on` says (`plugins.plugin.switched`: a plugin's own switch-off,
+   * which waited while it was off and is over once it hears it); null for none.
+   */
+  notHeardBy?: (event: ShadeEvent) => string | null
 }
 
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */

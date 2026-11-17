@@ -19,7 +19,7 @@ import { trace } from '../../../../kernel/trace.ts'
 /*
  * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
  * on; after a publish core compares where they are with where they were, remembers it, and tells the plugins
- * (`onAddressesMoved`), whose redirects follow. The entry-probe fixture gives its pages an address at their slug.
+ * (`paths.addresses.moved`), whose redirects follow. The entry-probe fixture gives its pages an address at their slug.
  */
 
 const heard: { moves: AddressMove[], live: string[] }[] = []
@@ -28,7 +28,8 @@ const listener = definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: hears moved addresses',
-  hooks: { onAddressesMoved: async (_ctx, payload) => void heard.push(payload as never) }
+  capabilities: { subscribe: {} },
+  on: { 'paths.addresses.moved': async (_ctx, event) => void heard.push(event.data as never) }
 })
 
 describe('the paths slot (static)', () => {

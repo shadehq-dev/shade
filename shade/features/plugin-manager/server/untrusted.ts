@@ -6,7 +6,7 @@ import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../.
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors.ts'
-import type { HookHandlers } from '../../../kernel/hooks.ts'
+
 import { assertCan } from '../../../kernel/permissions.ts'
 import { readCapped } from '../../../kernel/read-capped.ts'
 import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
@@ -38,7 +38,6 @@ import {
   UntrustedPluginSettings,
   type PluginConsent,
   type PluginSignatureStatus,
-  type SandboxHook,
   type UntrustedPluginSettingsInfo
 } from '../shared/untrusted.ts'
 import { activeAdmins } from '../../team/server/index.ts'
@@ -72,8 +71,7 @@ export interface SandboxRouteRequest {
 /** How core reaches the sandbox; the API provides it (apps/api/src/sandbox/host.ts). */
 export interface SandboxCaller {
   route(plugin: string, request: SandboxRouteRequest): Promise<Response>
-  hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
-  /** An event it hears (format version 2, decision 0051), in its ids view; throws unless the plugin took it. */
+  /** An event it hears (decision 0051), in its ids view; throws unless the plugin took it. */
   event(plugin: string, name: string, payload: unknown): Promise<void>
   /** Its own health check's answer (decision 0010 point 23); throws when it gives none SHADE can read. */
   health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }>
@@ -97,29 +95,6 @@ function pathOf(pattern: string, params: Record<string, string>): string {
 function realtimeTopicOf(template: string, params: Record<string, string>): string | null {
   const topic = template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) => params[name] ?? '')
   return REALTIME_TOPIC.test(topic) ? topic : null
-}
-
-/** What the hooks an untrusted plugin hears carry: names and ids of public content, nothing more. */
-function hookPayload(hook: SandboxHook, payload: unknown): unknown {
-  const value = payload as { collection?: string, entry?: { id?: string, data?: Record<string, unknown> } }
-  if (hook === 'onEntryPublish' || hook === 'onEntryUnpublish') return { collection: value.collection, id: value.entry?.id }
-  // A page: an entry with an address of its own (decision 0013: the website plugin's pages), by its slug.
-  const slugField = value.collection ? getCollection(value.collection)?.slugField : undefined
-  const slug = slugField ? value.entry?.data?.[slugField] : undefined
-  return { pageId: value.entry?.id, slug: typeof slug === 'string' ? slug : '' }
-}
-
-/**
- * The entry hook an untrusted plugin's hook listens to: its own, or for the page hooks of its format (`onPublish`,
- * `onUnpublish`, decision 0007) the entry hooks of collections whose entries have an address of their own
- * (`linkable`: the website plugin's pages, decision 0013).
- */
-const ENTRY_HOOK: Record<SandboxHook, 'onEntryPublish' | 'onEntryUnpublish'> = { onEntryPublish: 'onEntryPublish', onEntryUnpublish: 'onEntryUnpublish', onPublish: 'onEntryPublish', onUnpublish: 'onEntryUnpublish' }
-
-/** Whether an untrusted plugin hears this entry's hook: entries of public collections, and for its page hooks, pages. */
-function hears(hook: SandboxHook, collection: string | undefined): boolean {
-  if (!publicCollection(collection)) return false
-  return hook === 'onEntryPublish' || hook === 'onEntryUnpublish' || !!getCollection(collection!)?.linkable
 }
 
 /** A read model's JSON answer; anything else (a file of its own) is no content an untrusted plugin reads. */
@@ -163,7 +138,7 @@ function declarationOf(resolved: ResolvedCapabilities): PluginCapabilities {
   return Object.fromEntries(capabilityNames().filter(name => resolved[name]).map(name => [name, { ...(resolved[name]!.need === 'optional' ? { need: 'optional' } : {}), ...resolved[name]!.params }])) as PluginCapabilities
 }
 
-/** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its hooks, its capabilities. */
+/** The catalog entry for an untrusted plugin: its settings, its routes passed to the sandbox, its events, its capabilities. */
 export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null, signedBy?: string | null }, sandbox: SandboxCaller): ShadePlugin {
   const { manifest } = row
   const routes: PluginRoute[] = manifest.routes.map(route => ({
@@ -205,18 +180,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
       })
     }
   }))
-  const hooks: HookHandlers = {}
-  for (const entryHook of ['onEntryPublish', 'onEntryUnpublish'] as const) {
-    const listening = manifest.hooks.filter(hook => ENTRY_HOOK[hook] === entryHook)
-    if (!listening.length) continue
-    hooks[entryHook] = async (_ctx: ServiceContext, payload: { collection: string }) => {
-      for (const hook of listening) {
-        if (hears(hook, payload.collection)) await sandbox.hook(row.name, hook, hookPayload(hook, payload))
-      }
-    }
-  }
-  // The events it hears (format version 2): each delivered durably in its ids view (decision 0051), posted to the
-  // sandbox. An entry's only for a collection with a public API, as its hooks (`hears`).
+  // The events it hears: each delivered durably in its ids view (decision 0051), posted to the sandbox. An entry's only
+  // for a collection with a public API.
   const on = Object.fromEntries((manifest.on ?? []).map(name => [name, async (_ctx: ServiceContext, event: ShadeEvent) => {
     if (name.startsWith('entries.') && !publicCollection(event.subject.type)) return
     await sandbox.event(row.name, name, event)
@@ -230,7 +195,6 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     capabilities: declarationOf(resolved),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields, secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
-    hooks,
     ...(Object.keys(on).length ? { on } : {}),
     // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.
     ...(manifest.contributes ? { contributes: manifest.contributes } : {}),
@@ -342,7 +306,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
     throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
   }
   try {
-    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }) }))
   } catch (error) {
     throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }
@@ -375,11 +339,11 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     : null
   // The consent generated from the declaration (decision 0008): each capability, with what is new marked.
   const capabilities = capabilityConsent({ plugin: file.name, version: file.version, trust: 'untrusted', resolved, installed: previous, on: on as ReadonlySet<never> })
-  // A new route (a public one most of all) or hook is more the plugin can do, so an update asks again.
+  // A new route (a public one most of all) or event heard is more the plugin can do, so an update asks again.
   const routeKey = (route: { method: string, path: string, auth: string }) => `${route.method} ${route.path} ${route.auth}`
   const routesBefore = new Set((installed?.manifest.routes ?? []).map(routeKey))
-  const hooksBefore = new Set<string>([...installed?.manifest.hooks ?? [], ...installed?.manifest.on ?? []])
-  const newRoutesOrHooks = file.routes.some(route => !routesBefore.has(routeKey(route))) || [...file.hooks, ...file.on].some(hook => !hooksBefore.has(hook))
+  const heardBefore = new Set<string>(installed?.manifest.on ?? [])
+  const newRoutesOrEvents = file.routes.some(route => !routesBefore.has(routeKey(route))) || file.on.some(event => !heardBefore.has(event))
   return {
     name: file.name,
     version: file.version,
@@ -388,11 +352,10 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     capabilities: sandboxNames(resolved),
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
-    hooks: file.hooks,
     on: file.on,
     adminPages: file.adminPages.map(page => page.title.en),
     installed: before,
-    asksForMore: !before || capabilities.asksForMore || newRoutesOrHooks,
+    asksForMore: !before || capabilities.asksForMore || newRoutesOrEvents,
     consent: capabilities,
     signature,
     losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)

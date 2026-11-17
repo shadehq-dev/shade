@@ -402,7 +402,7 @@ describe('the approval flow (decision 0007)', () => {
 
   it('never approves a sandbox package or one that claims trust: they stay what they are', async () => {
     // A sandbox package (format 1) is always untrusted (decision 0007 point 7).
-    const sandbox = { format: 1, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], hooks: [], code: 'export default {}' }
+    const sandbox = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
     await expect(submitForApproval(as(ann), ON, sandbox)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'format', message: expect.stringContaining('always runs untrusted') }] })
     // A package claiming trust itself is refused, as at install.
     for (const key of ['trust', 'trusted', 'approval']) {

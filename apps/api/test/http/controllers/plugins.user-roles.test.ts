@@ -55,7 +55,7 @@ const forger = definePlugin({
   name: 'forger',
   version: '1.0.0',
   description: 'Test only',
-  users: { roles: { crew: { can: ['work'] }, lead: { includes: ['crew'], canGive: ['crew'] } } },
+  users: { roles: { crew: { can: ['work'] }, lead: { includes: ['crew'], can: [{ ability: 'users.roles.give', roles: ['crew'] }] } } },
   server: {
     routes: [
       { method: 'POST', path: '/public-give', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async (ctx, request) => {
@@ -173,7 +173,7 @@ describe('user roles on plugins’ user routes (decision 0011)', () => {
     expect(await tasks(api, bob.cookie)).toBe(403)
   })
 
-  it('refuses a plugin without canGive giving roles, its own or another plugin’s', async () => {
+  it('refuses a plugin without users.roles.give giving roles, its own or another plugin’s', async () => {
     const api = app()
     const fan = await signedIn(api, 'fan@example.test', '203.0.113.17')
     const bob = await signedIn(api, 'bob@example.test', '203.0.113.18')

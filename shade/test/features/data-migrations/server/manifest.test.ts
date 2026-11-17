@@ -15,7 +15,7 @@ import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fix
 
 /*
  * A trusted plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2): the manifest part `dataMigrations`
- * (or its earlier name `dataTasks`), checked when the plugin loads, run as the plugin's own actor and forgotten when it is uninstalled.
+ * checked when the plugin loads, run as the plugin's own actor and forgotten when it is uninstalled.
  */
 
 const run = async () => ({ cursor: null, done: true, processed: 0 })
@@ -47,11 +47,9 @@ describe('the manifest part dataMigrations', () => {
     expect(() => validatePlugin(plugin({ prices: { version: 1, run, batch: 10 } }))).toThrow('data migration "prices" has keys SHADE does not know: batch')
   })
 
-  it('reads dataTasks as its earlier name, and refuses a plugin that declares both', () => {
-    const earlier = (dataTasks: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataTasks } as unknown as ShadePlugin)
-    expect(() => validatePlugin(earlier({ prices: { version: 1, run } }))).not.toThrow()
-    expect(() => validatePlugin(earlier([{ version: 1, run }]))).toThrow('dataTasks must be { <name>: { version, run } }')
-    expect(() => validatePlugin({ ...earlier({ prices: { version: 1, run } }), dataMigrations: { prices: { version: 1, run } } } as ShadePlugin)).toThrow('declare dataMigrations only: dataTasks is its earlier name')
+  it('does not know dataTasks, its earlier name', () => {
+    const earlier = { name: 'shop', version: '1.0.0', description: 'A shop', dataTasks: { prices: { version: 1, run } } } as unknown as ShadePlugin
+    expect(() => validatePlugin(earlier)).toThrow('"dataTasks" is not a part SHADE knows')
   })
 })
 
@@ -89,7 +87,7 @@ describe('a plugin\'s data migrations (decision 0002 point 6.1)', () => {
     // While the plugin is off its task waits, however often it is claimed: no try is counted and nothing fails.
     setPluginSwitch(['shop'], [])
     expect(await queueDataMigrations(ctx())).toEqual([])
-    const off = definePlugin({ name: 'shop', version: '1.0.0', description: 'Again, under the earlier name', dataTasks: { prices: fillTask(10, {}, 2) } })
+    const off = definePlugin({ name: 'shop', version: '1.0.0', description: 'Again', dataMigrations: { prices: fillTask(10, {}, 2) } })
     await loadPlugins([off], { db: test.db, migrate: false, pluginsDir: '.' })
     expect(await queueDataMigrations(ctx())).toEqual(['shop:prices'])
     for (let attempt = 1; attempt <= 8; attempt++) await runQueuedJobs(ctx(), attempt, new Date(Date.now() + 3600_000))

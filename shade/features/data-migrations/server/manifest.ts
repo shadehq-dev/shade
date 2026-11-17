@@ -1,5 +1,4 @@
 import { like } from 'drizzle-orm'
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { shortKeyProblem } from '../../../kernel/plugins/names.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -17,8 +16,6 @@ declare module '../../../kernel/plugins/define' {
      * a higher `version` runs the migration again from the beginning; `pauseMs` (0–60000, default 1000) waits between batches.
      */
     dataMigrations?: Readonly<Record<string, DataMigration>>
-    /** @deprecated Use `dataMigrations`, the same part under its earlier name (decision 0049 point 9.2). */
-    dataTasks?: Readonly<Record<string, DataMigration>>
     /**
      * The plugin's own data migrations that must be done before this version runs (decision 0002 point 6.1; decision
      * 0049 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
@@ -36,29 +33,14 @@ const PAUSE_MAX_MS = 60_000
 /** The plugins' migrations registered by the last load, so a new load forgets them. */
 let registered: string[] = []
 
-/**
- * A plugin's data migrations, under the part's name or its earlier one (`dataTasks`, decision 0049 point 9.2), with
- * the key they were found under for the problems' words.
- */
-function migrationsOf(plugin: ShadePlugin): { key: 'dataMigrations' | 'dataTasks', value: unknown } | undefined {
-  const { dataMigrations, dataTasks } = plugin as { dataMigrations?: unknown, dataTasks?: unknown }
-  if (dataMigrations !== undefined) return { key: 'dataMigrations', value: dataMigrations }
-  return dataTasks === undefined ? undefined : { key: 'dataTasks', value: dataTasks }
-}
-
 registerManifestPart({
   key: 'dataMigrations',
-  // Each `<name>: { version, run, pauseMs? }`. An untrusted plugin with migrations (under either name) is refused: the part needs no capability it may have.
+  // Each `<name>: { version, run, pauseMs? }`. An untrusted plugin with migrations is refused: the part needs no capability it may have.
   validate: (plugin, problems) => {
-    const found = migrationsOf(plugin)
-    if (!found) return
-    if (found.key === 'dataMigrations' && (plugin as { dataTasks?: unknown }).dataTasks !== undefined) {
-      problems.push('declare dataMigrations only: dataTasks is its earlier name')
-      return
-    }
-    const { key, value } = found
+    const value = plugin.dataMigrations
+    if (value === undefined) return
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      problems.push(`${key} must be { <name>: { version, run } }`)
+      problems.push('dataMigrations must be { <name>: { version, run } }')
       return
     }
     for (const [name, migration] of Object.entries(value as Record<string, unknown>)) {
@@ -79,15 +61,12 @@ registerManifestPart({
     registered = []
   },
   register: (plugin) => {
-    for (const [name, task] of Object.entries((migrationsOf(plugin)?.value ?? {}) as Readonly<Record<string, DataMigration>>)) {
+    for (const [name, task] of Object.entries(plugin.dataMigrations ?? {})) {
       registerPluginDataMigration(plugin.name, name, task)
       registered.push(dataMigrationId(plugin.name, name))
     }
   }
 })
-
-// The earlier name, known so a plugin that still uses it loads; `dataMigrations` above checks and registers it.
-registerManifestPart({ key: 'dataTasks' })
 
 // What must be done before this version runs; an untrusted plugin has none (`untrustedPartProblems`).
 registerManifestPart({

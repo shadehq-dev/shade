@@ -83,7 +83,7 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
 /**
  * Every problem of a plugin's manifest part `users` and the abilities its user routes need (decision 0011): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, what is not built yet (a role's `default`, the
- * part's `profile`), `includes` of a role it doesn't have or in a cycle, `users.roles.give` (or `canGive`) of a role that is not below it
+ * part's `profile`), `includes` of a role it doesn't have or in a cycle, `users.roles.give` of a role that is not below it
  * (itself, its level or above), a scope that is not one of the plugin's own tables, roles per different tables that
  * include each other or give one ability, a scoped role giving one without that scope, a route ability no role gives,
  * and `shares.userRoles` of a role it doesn't have.
@@ -100,7 +100,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
   }
   const declared = declaredUserRoles(plugin)
   if (declared !== undefined) {
-    if (!isPlainObject(declared)) return ['users.roles must be { <role>: { can, includes, scope, canGive } }']
+    if (!isPlainObject(declared)) return ['users.roles must be { <role>: { can, includes, scope } }']
     const names = Object.keys(declared)
     if (names.length > USER_ROLE_LIMITS.roles) return [`users.roles has ${names.length} roles, more than ${USER_ROLE_LIMITS.roles}`]
     for (const name of names) {
@@ -110,7 +110,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
       }
       const role = declared[name]
       if (!isPlainObject(role)) {
-        problems.push(`user role "${name}" must be { can, includes, scope, canGive }`)
+        problems.push(`user role "${name}" must be { can, includes, scope }`)
         continue
       }
       for (const key of Object.keys(role).filter(key => !USER_ROLE_KEYS.includes(key))) problems.push(`user role "${name}": "${key.slice(0, 40)}" is not one of ${USER_ROLE_KEYS.join(', ')}`)
@@ -125,9 +125,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
         if (grant.roles === undefined || Object.keys(grant).some(key => key !== 'ability' && key !== 'roles')) problems.push(`user role "${name}": users.roles.give is { ability: 'users.roles.give', roles: [...] }`)
         problems.push(...listProblems(`user role "${name}": users.roles.give`, grant.roles, isUserRoleName, USER_ROLE_LIMITS.links))
       }
-      if (grants.length && role.canGive !== undefined) problems.push(`user role "${name}": give roles with users.roles.give or canGive, not both`)
       problems.push(...listProblems(`user role "${name}": includes`, role.includes, isUserRoleName, USER_ROLE_LIMITS.links))
-      problems.push(...listProblems(`user role "${name}": canGive`, role.canGive, isUserRoleName, USER_ROLE_LIMITS.links))
       if (role.scope !== undefined && (typeof role.scope !== 'string' || !isUserRoleName(role.scope))) problems.push(`user role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations)`)
     }
     if (problems.length) return problems

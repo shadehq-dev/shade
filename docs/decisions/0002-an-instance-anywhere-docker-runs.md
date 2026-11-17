@@ -58,7 +58,7 @@ sensitive, deploy, write, delete and root, each including the ones below it.
 so whoever read the status learnt only that the process listened; nothing outside the deploy template checked that the
 database held the migrations the image expects; and on SIGTERM the `admin` and `public` container roles closed the
 database pool under the requests in flight and cut open live streams (Server-Sent Events, up to 5 minutes each,
-`LIVE_STREAM_MS` in `apps/api/src/http/live.ts`) and keep-alive connections, within Docker's default 10 seconds. The
+`REALTIME_STREAM_MS` in `apps/api/src/http/realtime.ts`) and keep-alive connections, within Docker's default 10 seconds. The
 worker's work already stopped well: schedule runs, processes and queued jobs each within their timeouts.
 
 **Closing an instance on purpose (point 16).** An instance had no "back soon" state. A restore
@@ -222,7 +222,7 @@ is preparation. Several instances stay one client's; one instance never holds se
      cursor is any JSON value, null for the first batch. Their types, registry and version rule are the kernel's
      (`kernel/upgrades/data-migrations.ts`, batch B2); the runner below stays on the queue. Core registers its tasks in
      code (`registerDataMigration`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
-     version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, still loads, deprecated), and an untrusted plugin with tasks is refused. They need no capability:
+     version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, was removed in batch K2), and an untrusted plugin with tasks is refused. They need no capability:
      a trusted plugin can already write its own data.
    - **Stored** in Postgres, one row per task in `data_migrations`: its version, state (`pending`,
      `running`, `done`, `failed` or `paused`), cursor, batches done, processed and total, the failed tries of the batch
@@ -933,3 +933,6 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   plugins' histories squashed into one baseline each, again just before 0.1.0; a database with an earlier history is
   refused, not converted. The data migrations' runner and stored names say data migration (`data_migrations`,
   `data-migrations.run`; point 6.1).
+- 17 November 2026: the Context names the stream's limit by its current name, `REALTIME_STREAM_MS` in `apps/api/src/http/realtime.ts`
+  (batch K2, mess review 7b).
+- 17 November 2026: the manifest part `dataTasks` (the earlier name of `dataMigrations`) is removed from the code, the SDK's contract and the docs, batch K2 (mess review rank 2).

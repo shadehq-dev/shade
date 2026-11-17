@@ -21,7 +21,7 @@ import { trace } from '../../../../kernel/trace.ts'
 describe('releases', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {

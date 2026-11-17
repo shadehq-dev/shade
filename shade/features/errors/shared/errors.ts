@@ -19,14 +19,14 @@ export type ErrorAuthor = 'server' | 'browser'
 export interface ErrorGroup {
   id: string
   source: ErrorSource
-  /** The plugin whose code failed (a hook, a job, a sandbox), when it was one. */
+  /** The plugin whose code failed (a subscription, a job, a sandbox), when it was one. */
   plugin: string | null
-  /** The hook or job it came from (`onEntryPublish`, `retention.purge`). */
+  /** The job or task it came from (`retention.purge`). */
   scope: string | null
   /**
    * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
-   * an editor's browser (decision 0019). A browser's name, message and stack are its text, or an attacker's: an
-   * `onErrorReported` forwarder sends them on as such, and nothing quotes them in an alert or an email (0019).
+   * an editor's browser (decision 0019). A browser's name, message and stack are its text, or an attacker's: a
+   * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0019).
    */
   reported: ErrorAuthor
   name: string

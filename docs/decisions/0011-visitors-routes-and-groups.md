@@ -29,7 +29,7 @@ This is a system inside a system, so its limits are part of the decision: it is 
 companies ([0001](0001-what-shade-is.md)), not multi-tenant software sold to many organisations.
 
 **Names** (the glossary, shade-docs `content/1.start/3.glossary.md`): **users**, **user roles** in the manifest part
-`users`, `can`, `canGive`, the route auth `'user' | { user: '<ability>' }`, `request.user`, **user routes**, the action
+`users`, `can`, `users.roles.give`, the route auth `'user' | { user: '<ability>' }`, `request.user`, **user routes**, the action
 `users.roles`, the capability `users`, and the **user API** under `/api/v1/user/*`. "Visitor" still means anyone on
 the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's
 `visitorAccounts` keep the word. What untrusted plugins are is [0007](0007-trusted-and-untrusted-plugins.md); what a
@@ -137,14 +137,14 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     - Core stores a role as `<plugin>:<role>` and shows abilities as `<plugin>.<ability>`. A role name is a short key
       (lowercase letters, digits and dashes, at most 60 characters), an ability short keys joined by dots; neither is a
       prototype member (`constructor`), and the loader reads only a role's own entries. A role has only `can`,
-      `includes`, `scope`, `canGive` (read until 0.1.0) and `default`; `users` has only `roles` and `profile`. At most
+      `includes`, `scope` and `default`; `users` has only `roles` and `profile`. At most
       50 roles, 100 abilities per role and 50 names in `includes` or in the roles a role gives.
     - `default: true` (to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses it, so a plugin never believes it has it): every
       account with a confirmed address has that role in the plugin, without anyone giving it; its exact rules are
       settled when it is built, with its first user.
     - `includes` makes the layers; it names only the plugin's own roles and forms no cycle.
     - The grant `{ ability: 'users.roles.give', roles: [...] }` in `can` ([0050](0050-one-permission-model.md) point 9;
-      `canGive` until 16 November 2026, read until 0.1.0, not both at once) names roles a role's members may give and
+      `canGive` until 16 November 2026, read until batch K2 removed it) names roles a role's members may give and
       take: only roles below it (included directly or through
       others), never itself, one beside it or above it. A scoped role gives only roles with the same scope, in its own
       scope; a role without one may give any role below it, in any scope.
@@ -153,7 +153,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     - The roles, their scopes, abilities (with those of included roles) and what they can give are capabilities on the
       consent, a line each (`staff per locations`, `staff: bookings.read`, `manager can give staff`,
       `customer everywhere`). An update that adds a role or ability, changes or removes a scope, makes a role the
-      default, or widens `canGive` asks again; taking something away asks nothing. A package whose manifest declares
+      default, or widens `users.roles.give` asks again; taking something away asks nothing. A package whose manifest declares
       more than its signed `capabilities` is left out at start, and a package without them is refused. User routes are
       listed with the ability they need (`GET /bookings (bookings.read)`).
 12. **Core keeps the memberships** in `user_memberships`: the user (`user_id`, on delete cascade), the role (`role`),
@@ -168,7 +168,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     be in its `db.tables` and have an `id` column; the scope is checked to exist when a role is given. No other
     nesting: no roles across plugins, no per-row permission lists, no policy language. A membership counts only while
     it fits its role as declared now; one given before an update added, changed or removed a scope gives nothing
-    (routes, `inScope`, `canGive`), so an update never widens what members may do. The admin sees it marked and takes
+    (routes, `inScope`, `users.roles.give`), so an update never widens what members may do. The admin sees it marked and takes
     it or gives the role again. A membership whose scope row is deleted stays and matches no row.
 14. **Core checks before the plugin's code runs.** A route declares `auth: { user: 'bookings.manage' }`. The
     dispatcher reads the session (401 without one), then the user's memberships (`userRolesFor`), and answers 403
@@ -185,7 +185,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       the admin role, never in a custom role, never in a plugin's `uses`, never over MCP. A role whose members give
       roles says so before it is given. Roles go only to accounts with a confirmed address. API:
       `GET /api/users/roles`, `GET|POST /api/users/:id/roles`, `DELETE /api/users/:id/roles/:membership`.
-    - Users give roles only through `canGive`, with `assignUserRole(ctx, by, change)`; `change` names the user
+    - Users give roles only through `users.roles.give`, with `assignUserRole(ctx, by, change)`; `change` names the user
       (`{ id }` or `{ email }`), the role, the scope and whether to give or take. Core reads the giver's memberships
       now, never what the plugin hands over, and refuses (FORBIDDEN) another plugin's role, one none of the giver's
       roles can give, a scope where the giver is not in that role, and the giver's own roles; an unknown or unconfirmed
@@ -326,8 +326,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 | Making the OpenAPI document rebuild on every request | Kept until a plugin switches; in maintenance mode core's routes only | `apps/api/test/http/openapi.test.ts`: "is built once and kept until a plugin is switched, or other plugins are loaded"; `apps/api/test/http/middleware/maintenance.test.ts`: "always serves the health checks, security.txt and the OpenAPI document, …" |
 | A user calling a staff route without the role | 403 before the handler; 401 first without a session | `apps/api/test/http/controllers/plugins.user-roles.test.ts`: "answers 403 before the handler to a user without the role, and lets a member in"; e2e `e2e/tests/user-roles.spec.ts`; appointments `e2e/site/staff.spec.ts`: "without signing in, or without a role, …" |
 | Staff of location A reading location B | `inScope` with the memberships' scopes | `plugins.user-roles.test.ts`: "keeps a helper of one place to that place's rows (inScope) …"; `shade/test/features/users/server/roles.test.ts`: "narrows rows to the scopes …"; appointments `test/server/service.test.ts`: "shows staff the appointments of their own location only, …", `staff.spec.ts`: "a staff member sees and cancels the appointments of their own location only" |
-| A manager making themselves or others a manager, giving staff elsewhere, or another plugin's role | `assignUserRole`'s checks; `canGive` kept below by the loader | `plugins.user-roles.test.ts`: "lets a keeper give the helper role in their own place only, never their own level, another plugin's role or to themselves"; `roles.test.ts`: "lets a keeper give and take …"; `shade/test/features/users/server/manifest.test.ts`: "refuses canGive of a role at the same level or above, …"; appointments `service.test.ts`: "lets a manager give and take the staff role in their own location only, …" |
-| A plugin without `canGive` giving roles, or another way | The SDK's only write path; the table is outside the SDK | `plugins.user-roles.test.ts`: "refuses a plugin without canGive giving roles, its own or another plugin's"; `roles.test.ts`: "refuses giving roles through the SDK for a plugin without canGive, …" |
+| A manager making themselves or others a manager, giving staff elsewhere, or another plugin's role | `assignUserRole`'s checks; `users.roles.give` kept below by the loader | `plugins.user-roles.test.ts`: "lets a keeper give the helper role in their own place only, never their own level, another plugin's role or to themselves"; `roles.test.ts`: "lets a keeper give and take …"; `shade/test/features/users/server/manifest.test.ts`: "refuses canGive of a role at the same level or above, …"; appointments `service.test.ts`: "lets a manager give and take the staff role in their own location only, …" |
+| A plugin without `users.roles.give` giving roles, or another way | The SDK's only write path; the table is outside the SDK | `plugins.user-roles.test.ts`: "refuses a plugin without users.roles.give giving roles, its own or another plugin's"; `roles.test.ts`: "refuses giving roles through the SDK for a plugin without canGive, …" |
 | A plugin giving roles in a schedule, on a public or session route, or with a `by` from the body | Only as the request's own user | `roles.test.ts`: "gives roles only as the user of the request: never …"; `plugins.user-roles.test.ts`: "gives roles only as the user who called the route: …" |
 | Another plugin's hook giving roles as the request's user | `requestUserOf` answers only for the route's plugin | `roles.test.ts`: "never lets another plugin's hook, run inside a plugin's user request, give roles as that request's user" |
 | Shipped code making a user route's context with `userRouteContext` | The build refuses the import; the API's module hooks refuse loading it | `shade/plugin-sdk/test/tools/package.test.ts`: "refuses a plugin whose shipped code imports the SDK's testing entry; …"; `apps/api/test/plugins/plugin-modules.test.ts`: "never loads the SDK's testing entries for a package, however it names them …" |
@@ -421,3 +421,5 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
   point 2).
 - 16 November 2026: `canGive` is the grant `users.roles.give` in a role's `can`, read as before until 0.1.0 (point 4;
   [0050](0050-one-permission-model.md) point 9, batch P1b part 2).
+- 17 November 2026: `canGive`, read until 0.1.0, removed: a role gives roles only with `users.roles.give` in its `can`
+  (point 4), batch K2 (mess review rank 2).

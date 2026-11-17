@@ -1,12 +1,16 @@
 # Engineering principles
 
-These rules apply to every change in this repo. They sit on top of the project's own conventions in AGENTS.md; when the two disagree, the project conventions win.
+These rules apply to every change in this repo. They sit on top of the project's own conventions in its AGENTS.md or CLAUDE.md; when the two disagree, the project conventions win.
+
+One source: SHADE's `engineering-principles.md`. The SHADE workspace copies it into the docs, the site, the official plugins and itself (`pnpm copies --write`), and its `pnpm test` fails while a copy differs: change it in SHADE, not in a copy.
 
 ## Before changing code
 
 **Chesterton's Fence.** Don't remove or replace code until you know why it's there. Read the code the change touches and the code that calls it, and trace the real flow before choosing a solution.
 
 **Principle of Least Astonishment.** Follow the patterns, naming and structure already used in this repo. New code should look like it was written by the same person as the code around it.
+
+**British English in text people read.** The site, the admin's texts and the docs use British spelling (colour, licence, organisation) and dates such as 16 November 2026. Code identifiers, CSS properties, API and package fields and proper names stay as they are (`color`, `license`, Apache License 2.0).
 
 ## Scope
 
@@ -30,7 +34,7 @@ These rules apply to every change in this repo. They sit on top of the project's
 
 **Composition over Inheritance.** Prefer small functions and composables over class hierarchies and base classes.
 
-**Tests in a mirrored tree.** Tests live outside the code that runs, in a `test/` folder per package root that mirrors the source path: `src/x/y.ts` is tested by `test/x/y.test.ts`. A test goes where the file it would fail for is; one that fits no single file goes in a named folder of `test/` (`sweep/`, `flows/`, `contract/`, `migrations/`, `checks/`), not a made-up mirror. Helpers and fixtures only tests use go in `test/testing/`, and the name is `fixtures`. What a package exports for others, such as a testing entry, stays in its source.
+**Tests in a mirrored tree.** Tests live outside the code that runs, in a `test/` folder at each package's root that mirrors the source path: in SHADE `src/x/y.ts` is tested by `test/x/y.test.ts`, in a plugin `server/cart.ts` by `test/server/cart.test.ts`, and in the site `src/lib/sitemap.ts` by `test/src/lib/sitemap.test.ts`. A test goes where the file it would fail for is; one that fits no single file goes in a named folder of `test/` (`sweep/`, `flows/`, `contract/`, `migrations/`, `checks/`), not a made-up mirror. Helpers and fixtures only tests use go in `test/testing/`, and the name is `fixtures`. What a package exports for others, such as a testing entry, stays in its source. Browser tests stay in `e2e/`.
 
 ## Safety
 

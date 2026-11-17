@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { serve, type ServerType } from '@hono/node-server'
 import type { BridgeContext, SandboxCaller, SandboxRouteRequest } from '@shadestack/core/services'
-import type { SandboxHook } from '@shadestack/core/schema'
 import { createBridge } from './bridge.ts'
 import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
 import { loggerFor, readCapped } from '@shadestack/core/services'
@@ -16,7 +15,7 @@ import { loggerFor, readCapped } from '@shadestack/core/services'
  * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
  * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
  * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
- * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `hook` call into
+ * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `event` call into
  * a plugin, with a time limit.
  */
 
@@ -415,20 +414,8 @@ export class SandboxHost implements SandboxCaller {
     }
   }
 
-  async hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void> {
-    const address = this.addressOf(plugin)
-    if (!address) return
-    const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/hooks/${hook}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-shade-inbound': address.inbound },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(CALL_TIMEOUT_MS)
-    })
-    if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to ${hook}`)
-  }
-
   /**
-   * An event the plugin hears (sandbox format version 2, decision 0051), in its ids view: `POST /__shade/events/<name>`.
+   * An event the plugin hears (decision 0051), in its ids view: `POST /__shade/events/<name>`.
    * Throws unless it answers 2xx, so the delivery is tried again and, at its last try, listed among the failed ones.
    */
   async event(plugin: string, name: string, payload: unknown): Promise<void> {

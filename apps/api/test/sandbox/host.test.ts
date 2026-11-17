@@ -59,8 +59,8 @@ export default {
       if (await shade.kv.get('broken')) return new Response('not today', { headers: { 'content-type': 'text/plain' } })
       return reply({ ok: true, note: 'Counting' })
     }
-    if (url.pathname.startsWith('/__shade/hooks/')) {
-      await shade.kv.set('heard', { hook: url.pathname.split('/').pop(), payload: await request.json() })
+    if (url.pathname.startsWith('/__shade/events/')) {
+      await shade.kv.set('heard', { event: url.pathname.split('/').pop(), payload: await request.json() })
       return reply({ ok: true })
     }
     return reply({ path: url.pathname }, 404)
@@ -82,7 +82,7 @@ describe('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], hooks: [], on: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], on: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
@@ -149,10 +149,11 @@ describe('the sandbox', () => {
     expect(await (await call('/count')).json()).toMatchObject({ actor: null })
   })
 
-  it('passes hooks to the plugin', async () => {
-    await host.hook('counter', 'onPublish', { pageId: 'p1', slug: 'about' })
+  it('passes the events it hears to the plugin (decision 0051)', async () => {
+    const event = { id: 'e1', name: 'entries.entry.published', subject: { type: 'posts', id: 'p1' }, data: null }
+    await host.event('counter', 'entries.entry.published', event)
     const heard = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'heard')
-    expect(heard?.value).toEqual({ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } })
+    expect(heard?.value).toEqual({ event: 'entries.entry.published', payload: event })
   })
 
   it('asks the plugin its own health check, and refuses an answer that is not { ok, note } (decision 0010 point 23)', async () => {
@@ -185,7 +186,7 @@ describe('the sandbox', () => {
       name: 'nokv',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], hooks: [], adminPages: [] } as never
+      manifest: { format: 1, formatVersion: 2, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], on: [], adminPages: [] } as never
     })
     await test.db.insert(tables.plugins).values({ name: 'nokv', enabled: true, settings: {} })
     await host.sync([{ name: 'counter', code: CODE }, { name: 'nokv', code: CODE }])
