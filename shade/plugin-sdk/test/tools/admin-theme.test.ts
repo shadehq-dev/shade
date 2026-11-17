@@ -18,8 +18,10 @@ describe('the SDK’s copy of the admin theme', () => {
   })
 
   it('has the admin’s fonts', () => {
-    const main = readFileSync(new URL('../../../../apps/admin/app/assets/css/main.css', import.meta.url), 'utf8')
+    const theme = readFileSync(new URL('../../../../apps/admin/app/assets/css/shade-theme.css', import.meta.url), 'utf8')
     const sdk = readFileSync(new URL('../../tools/admin-theme.css', import.meta.url), 'utf8')
-    for (const font of main.match(/--font-[a-z]+: [^;]+;/g) ?? []) expect(sdk).toContain(font)
+    const fonts = theme.match(/--font-[a-z]+: [^;]+;/g) ?? []
+    expect(fonts).toHaveLength(2)
+    for (const font of fonts) expect(sdk).toContain(font)
   })
 })
