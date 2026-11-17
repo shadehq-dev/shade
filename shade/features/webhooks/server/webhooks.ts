@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
-import { assertUnchangedSince, conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, notFound, parseInput, refusedAction, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
@@ -254,6 +254,21 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
 }
 
 /**
+ * Whether a plugin may send its events to the webhooks now. Only the webhooks capability's own refusal (an optional one
+ * left off) means its events go nowhere; any other failure of the check is thrown, so the delivery is tried again and
+ * recorded as failed instead of dropped.
+ */
+async function maySend(ctx: ServiceContext): Promise<boolean> {
+  try {
+    await requireCapability(ctx, 'webhooks')
+    return true
+  } catch (error) {
+    if (refusedAction(error) === 'capability.webhooks') return false
+    throw error
+  }
+}
+
+/**
  * The webhooks hear every event with an external view (decision 0051 point 6): durably, in that view, on the worker. Each
  * address that takes it gets one delivery, logged, signed and resent as before; a plugin's event only while it may send
  * (on, with `webhooks` active); an entry's drafts only to an address that takes drafts. Delivered twice, it writes no
@@ -262,7 +277,7 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
 subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx, event) => {
   const declaration = eventDeclaration(event.name)
   if (!declaration || !sendable(declaration)) return
-  if (declaration.plugin && !await requireCapability(asPlugin(ctx, declaration.source), 'webhooks').then(() => true, () => false)) return
+  if (declaration.plugin && !await maySend(asPlugin(ctx, declaration.source))) return
   const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${event.name}`, declaration.externalOptIn ? eq(webhookEndpoints.sendDrafts, true) : undefined))
   if (!endpoints.length) return

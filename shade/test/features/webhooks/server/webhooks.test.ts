@@ -3,9 +3,10 @@ import { postWebhook } from '../../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../features/team/server/kept-data.ts'
-// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { eq } from 'drizzle-orm'
+// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it; put
+// back after a test swaps it.
+import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
@@ -14,6 +15,7 @@ import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { runWithRequestId } from '../../../../kernel/log-context.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
@@ -195,6 +197,32 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     // Nothing goes to an address that is off.
     await updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/in', events: ['shop.order.paid'], enabled: false })
     expect(await send('order.paid', { id: 'o2' })).toBe(0)
+  })
+
+  it('drops a plugin\'s event only when webhooks itself is refused, and tries again when the check fails', async () => {
+    await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    // The event's delivery to the webhooks (not the deliveries' own queue) that has not finished.
+    const waiting = () => test.db.select().from(tables.queueOutbox).where(and(isNull(tables.queueOutbox.finishedAt), ne(tables.queueOutbox.queue, webhookQueue.name)))
+    try {
+      // The check fails for another reason (its database): never taken for "may not send", the event waits to be
+      // tried again (and is recorded as failed on its outbox row after its last try).
+      await inTransaction(shopCtx(), txCtx => emit(txCtx, 'order.paid', order, { id: 'o1' }))
+      setCapabilityCheck(async () => {
+        throw new Error('the database went away')
+      })
+      await runQueuedJobs(ctx())
+      expect(await test.db.select().from(tables.webhookDeliveries)).toEqual([])
+      expect(await waiting()).toHaveLength(1)
+
+      // Back: the next try writes the delivery and sends it.
+      setCapabilityCheck(activeCapabilityParams)
+      await runQueuedJobs(ctx(), 2, new Date(Date.now() + 60 * 60_000))
+      await runQueuedJobs(ctx(), 1, new Date(Date.now() + 60 * 60_000))
+      expect(await waiting()).toEqual([])
+      expect(received.map(message => JSON.parse(message.body).data)).toEqual([{ id: 'o1' }])
+    } finally {
+      setCapabilityCheck(activeCapabilityParams)
+    }
   })
 
   it('tries six times, calls it failed after the last, counts it for the plugin\'s health, and sends it again when asked', async () => {
