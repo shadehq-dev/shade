@@ -279,7 +279,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007).
-  'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health',
+  'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound',
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'entry', 'error', 'events', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'media',

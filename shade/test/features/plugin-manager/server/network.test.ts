@@ -12,6 +12,9 @@ import { networkRefusal } from '../../../../kernel/plugins/capabilities/index.ts
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
 import { OutboundFailure } from '../../../../kernel/outbound.ts'
 import { createVault } from '../../../../kernel/vault.ts'
+import { useOutboundCounters } from '../../../../kernel/outbound-limit.ts'
+import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../../../features/plugin-manager/server/outbound-limits.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isDeclaredHost, networkVerdict, pluginFetch, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -77,6 +80,7 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     settings: { fields: [{ kind: 'text', name: 'hookUrl', label: 'Hook' }], secrets: ['hookUrl'] },
     capabilities: { network: { hosts: ['api.example.test', '*.cdn.example.test'], fromSettings: ['hookUrl'] } }
   })
+  const limited = definePlugin({ name: 'limited', version: '1.0.0', description: 'Calls out, little', capabilities: { network: { hosts: ['api.example.test'], callsPerMinute: 2 } } })
   const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Calls nothing', capabilities: {} })
   const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Calls out if allowed', capabilities: { network: { need: 'optional', hosts: ['api.example.test'] } } })
 
@@ -104,7 +108,7 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
     port = (server.address() as AddressInfo).port
     restore = stubPluginNetwork({ resolve: async host => answers(host), dial: () => ({ host: '127.0.0.1', port }), ca: TEST_TLS_CERT })
-    await loadPlugins([fetcher, quiet, maybe], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadPlugins([fetcher, limited, quiet, maybe], { db: test.db, migrate: false, pluginsDir: '.' })
   })
   afterAll(async () => {
     restore()
@@ -114,9 +118,10 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     await test.drop()
   })
   beforeEach(async () => {
+    useOutboundCounters(memoryCoordination().counters)
     answers = () => [PUBLIC]
     seen.length = 0
-    for (const table of [tables.plugins, tables.pluginCapabilities, tables.pluginRefusals]) await test.db.delete(table)
+    for (const table of [tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.pluginOutboundLimits]) await test.db.delete(table)
   })
 
   const as = (): ServiceContext => ({
@@ -228,5 +233,40 @@ describe('pluginFetch (decision 0008 point 3)', () => {
       vi.useRealTimers()
     }
     expect(await refusals()).toBe(0)
+  })
+
+  it('refuses a call at once over the plugin\'s limit, never sends it, and counts no refusal (decision 0008 point 3)', async () => {
+    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(120)
+    expect(await outboundLimitOf(test.db, 'limited')).toBe(2)
+    await pluginFetch(own('limited'), 'https://api.example.test/1')
+    await pluginFetch(own('limited'), 'https://api.example.test/2')
+    const error = await pluginFetch(own('limited'), 'https://api.example.test/3').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(OutboundFailure)
+    expect(error).toMatchObject({ reason: 'throttled', target: 'api.example.test' })
+    expect(seen).toHaveLength(2)
+    expect(await refusals('limited')).toBe(0)
+    // Its own counter: another plugin calling the same host is not held back.
+    expect((await pluginFetch(own('fetcher'), 'https://api.example.test/1')).status).toBe(200)
+  })
+
+  it('lets an admin lower a limit, never raise it, and reads it at the next call; it shows on the page with the use', async () => {
+    const admin = as()
+    await expect(setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: 121 })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(setOutboundLimit(admin, { plugin: 'nobody', callsPerMinute: 5 })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(setOutboundLimit({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eve' }, via: 'admin' } as ServiceContext, { plugin: 'fetcher', callsPerMinute: 5 })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: 1 })
+    // A plugin that declared 2 and an admin who said 1: the lowest holds; an admin's 50 would not raise a declared 2.
+    await setOutboundLimit(admin, { plugin: 'limited', callsPerMinute: 50 })
+    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(1)
+    expect(await outboundLimitOf(test.db, 'limited')).toBe(2)
+    await pluginFetch(own('fetcher'), 'https://api.example.test/1')
+    await expect(pluginFetch(own('fetcher'), 'https://api.example.test/2')).rejects.toMatchObject({ reason: 'throttled' })
+    const page = await listOutboundCalls(admin)
+    expect(page.calls).toEqual([{ plugin: 'fetcher', host: 'api.example.test', calls: 2, throttled: 1, limit: 1 }])
+    expect(page.limits.find(entry => entry.plugin === 'fetcher')).toEqual({ plugin: 'fetcher', limit: 1, declared: null, admin: 1 })
+    expect(page.limits.find(entry => entry.plugin === 'limited')).toEqual({ plugin: 'limited', limit: 2, declared: 2, admin: 50 })
+    expect((await test.db.select().from(tables.auditLog)).filter(row => row.action === 'plugins.outbound-limit')).toHaveLength(2)
+    await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: null })
+    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(120)
   })
 })

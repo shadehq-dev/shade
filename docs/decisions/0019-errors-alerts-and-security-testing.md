@@ -733,3 +733,5 @@ than an outside tester would. An audit export is a copy of personal data that re
   runner is removed, [0051](0051-one-event-bus.md)).
 - 17 November 2026: the hook `onErrorReported`, an alias of `errors.error.reported` until 0.1.0, removed: a forwarder
   hears the event in `on`, immediately (points 3 and 8), batch K2 (mess review rank 2).
+- 17 November 2026: a plugin's calls out also count against a limit per plugin and host, checked before the breaker, which
+  never sees a throttled call (point 13; [0008](0008-one-capabilities-declaration.md) point 3, batch C5).

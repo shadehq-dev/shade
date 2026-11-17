@@ -20,6 +20,7 @@ import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
+import * as outboundCalls from '../http/controllers/outbound-calls.ts'
 import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
@@ -325,6 +326,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
+
+  // Plugins' calls out and the limits on them (decision 0008 point 3): the use beside the breakers, and an admin's tighter limit.
+  api.group({ prefix: '/plugins/outbound' }, group => group
+    .get('', outboundCalls.index)
+    .put('', outboundCalls.update))
 
   // The core features' health and pausing (decision 0004 point 20.6).
   api.get('/features/health', featureHealth.index)

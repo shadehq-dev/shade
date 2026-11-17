@@ -272,6 +272,9 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     },
     async reset(key) {
       keys.delete(`counter:${key}`)
+    },
+    async keys(prefix) {
+      return [...keys.keys()].filter(key => key.startsWith(`counter:${prefix}`) && read(key)).map(key => key.slice('counter:'.length))
     }
   }
 
