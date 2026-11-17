@@ -23,9 +23,9 @@ for (const size of SIZES) {
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
       await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /dark/ : /light|^$/)
 
-      // Checked first; the sticky header is then taken out of the way, so it doesn't cover a section's top edge.
+      // Checked first; then a tall window, so no section sits under the sticky header or is cut by a scroll.
       await expectAccessible(page)
-      await page.addStyleTag({ content: '[data-slot="header"] { display: none !important }' })
+      await page.setViewportSize({ width: size.width, height: 4000 })
 
       const sections = gallery.locator('section[data-testid^="gallery-"]')
       const count = await sections.count()
@@ -36,7 +36,6 @@ for (const size of SIZES) {
         const section = sections.nth(index)
         const id = (await section.getAttribute('id'))!
         const file = `${size.name}-${mode}-${id}.png`
-        await section.scrollIntoViewIfNeeded()
         const image = await section.screenshot({ animations: 'disabled', path: folder ? join(folder, file) : undefined })
         await testInfo.attach(file, { body: image, contentType: 'image/png' })
       }
