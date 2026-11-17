@@ -1,0 +1,101 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { listPublishedSummaries } from '../../../../features/entries/server/published.ts'
+import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+
+// The light published read (read and publish speed RP2): what lists of addresses need, without populate, media or links.
+describe('listPublishedSummaries', () => {
+  let test: TestDatabase
+
+  afterAll(() => {
+    resetEntryProbe()
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await loadEntryProbe(test.db)
+    await test.db.insert(tables.settings).values({
+      id: 1,
+      values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] }, defaultSeo: { titleTemplate: '%s' } } as never
+    })
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const admin = (): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} }
+  })
+
+  const page = async (title: string, slug: string, noindex = false) => {
+    const created = await createEntry(admin(), PAGES, { data: { title, slug, seo: { noindex } } })
+    await publishEntry(admin(), PAGES, created.id, {})
+    return created
+  }
+
+  it('gives the published version only, never a draft or a newer unpublished save', async () => {
+    const about = await page('Over ons', 'over-ons', true)
+    const draft = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept' } })
+    await saveEntry(admin(), PAGES, about.id, { data: { title: 'Nieuw', slug: 'nieuw' }, baseVersionId: about.meta.latestVersionId })
+
+    const summaries = await listPublishedSummaries(admin(), PAGES, { fields: ['seo.noindex'] })
+    expect(summaries).toHaveLength(1)
+    expect(summaries[0]).toMatchObject({ id: about.id, slug: 'over-ons', title: 'Over ons', fields: { 'seo.noindex': true } })
+    expect(typeof summaries[0]!.publishedAt).toBe('string')
+    expect(typeof summaries[0]!.updatedAt).toBe('string')
+    expect(summaries.map(summary => summary.id)).not.toContain(draft.id)
+  })
+
+  it('reads a language with its translated slug and title, falling back where they are missing', async () => {
+    const about = await page('Over ons', 'over-ons')
+    const contact = await page('Contact', 'contact')
+    const en = await saveEntry(admin(), PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), PAGES, about.id, { versionId: en.meta.latestVersionId! })
+
+    const english = await listPublishedSummaries(admin(), PAGES, { locale: 'en' })
+    expect(english.find(summary => summary.id === about.id)).toMatchObject({ slug: 'about-us', title: 'About us' })
+    expect(english.find(summary => summary.id === contact.id)).toMatchObject({ slug: 'contact', title: 'Contact' })
+    // The default language is untouched; a hidden language is refused as the content API refuses it.
+    expect((await listPublishedSummaries(admin(), PAGES, {})).find(summary => summary.id === about.id)).toMatchObject({ slug: 'over-ons' })
+    await expect(listPublishedSummaries(admin(), PAGES, { locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('reads only the ids asked for, and nothing for ids that are not published entries', async () => {
+    const one = await page('Een', 'een')
+    await page('Twee', 'twee')
+    expect((await listPublishedSummaries(admin(), PAGES, { ids: [one.id, 'not-a-uuid', '00000000-0000-4000-8000-000000000000'] })).map(summary => summary.id)).toEqual([one.id])
+    expect(await listPublishedSummaries(admin(), PAGES, { ids: [] })).toEqual([])
+  })
+
+  it('refuses a field the public API hides, an unknown one and one that is not a plain value', async () => {
+    // A form's notify addresses are not public (publicApi.fields).
+    const form = await createEntry(admin(), 'forms', {
+      data: { title: 'Contact', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks', notify: 'owner@example.org' }
+    })
+    await publishEntry(admin(), 'forms', form.id, {})
+    expect((await listPublishedSummaries(admin(), 'forms', { fields: ['submitLabel'] }))[0]).toMatchObject({ id: form.id, title: 'Contact', fields: { submitLabel: 'Send' } })
+    await expect(listPublishedSummaries(admin(), 'forms', { fields: ['notify'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(listPublishedSummaries(admin(), PAGES, { fields: ['seo.nothing'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(listPublishedSummaries(admin(), PAGES, { fields: ['seo'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('reads a collection without drafts from its main table, and refuses a reader without read access', async () => {
+    const note = await createEntry(admin(), NOTES, { data: { title: 'Notitie', rank: 3 } })
+    expect(await listPublishedSummaries(admin(), NOTES, { fields: ['rank'] })).toMatchObject([{ id: note.id, slug: null, title: 'Notitie', fields: { rank: 3 } }])
+    const plugin = Object.create(admin(), { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:nobody', plugin: 'nobody' } } }) as ServiceContext
+    await expect(listPublishedSummaries(plugin, PAGES, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+})

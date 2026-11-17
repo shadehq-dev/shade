@@ -1,16 +1,17 @@
 import { and, asc, count, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import { columnName, propertyName } from '../shared/index.ts'
-import { EntryFilter, PublishedEntryListQuery, type PublishedEntry } from '../shared/entries.ts'
+import { EntryFilter, PublishedEntryListQuery, PublishedSummaryQuery, type PublishedEntry, type PublishedSummary } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { notFound, parseInput } from '../../../kernel/errors.ts'
+import { notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { can as checkCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import type { FieldDescriptor } from '../../../fields/index.ts'
-import { hasTranslatable } from '../../../fields/index.ts'
+import { fieldType, hasTranslatable, isTranslatable } from '../../../fields/index.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 import { getPublicMedia } from '../../media/server/index.ts'
 import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
@@ -250,6 +251,82 @@ export async function listPublicEntries(
   const total = await countPublished(ctx.db, model, condition)
   await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true, locale)
   return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** A plain field of `model` by its path (`seo.noindex`, through groups), or null. */
+function plainField(model: Model, path: string): { field: FieldDescriptor, column: string } | null {
+  const names = path.split('.')
+  let fields = model.fields
+  for (const [index, name] of names.entries()) {
+    const field = fields.find(candidate => candidate.name === name)
+    if (!field) return null
+    if (index === names.length - 1) return fieldType(field).scalar ? { field, column: columnName(...names) } : null
+    const nested = fieldType(field).nested?.(field)
+    if (nested?.table !== 'same') return null
+    fields = nested.fields
+  }
+  return null
+}
+
+/**
+ * Published entries without their content (read and publish speed RP2): id, slug, title, dates and the plain `fields`
+ * asked for, in `locale` with the default language's text where a translation is missing, in the public API's order.
+ * One query: the published versions (or the main table without drafts) and the language's translations beside them;
+ * no populate, media or links. Same rules as `listPublicEntries`: NOT_FOUND without `publicApi`, the read action, only
+ * `publicApi.fields` (a hidden or unknown field is VALIDATION, never left out). Experimental in the plugin SDK.
+ */
+export async function listPublishedSummaries(ctx: ServiceContext, slug: string, query: z.input<typeof PublishedSummaryQuery>): Promise<PublishedSummary[]> {
+  const model = publicModel(ctx, slug)
+  const parsed = parseInput(PublishedSummaryQuery, query)
+  const visible = publicView(model)
+  const asked = (parsed.fields ?? []).map((path) => {
+    const found = visible.fields.some(field => field.name === path.split('.')[0]) ? plainField(model, path) : null
+    if (!found) throw validation(`"${path}" is no public plain field of ${slug}`, [{ path: 'fields', message: `"${path}" is no public plain field` }])
+    return { path, ...found }
+  })
+  const ids = parsed.ids?.map(normalizeUuid).filter((id): id is string => !!id)
+  if (ids && !ids.length) return []
+  const locale = await publicLanguage(ctx.db, parsed.locale)
+
+  const side = model.versions ?? model.main
+  const table = side.table
+  const slugField = model.config.slugField && visible.fields.some(field => field.name === model.config.slugField) ? model.config.slugField : null
+  const translatable = (name: string) => isTranslatable(model.fields.find(field => field.name === name)!)
+  const wanted = [
+    ...(slugField ? [{ key: 'slug', column: columnName(slugField), translatable: translatable(slugField) }] : []),
+    ...(visible.titleField ? [{ key: 'title', column: columnName(visible.titleField), translatable: translatable(visible.titleField) }] : []),
+    ...asked.map(field => ({ key: `field:${field.path}`, column: field.column, translatable: isTranslatable(field.field) }))
+  ]
+  const locales: PgTable | undefined = locale ? side.locales[''] : undefined
+  const select: Record<string, PgColumn> = {
+    id: idColumn(model),
+    publishedAt: model.versions ? column(model.main.table, 'published_at') : column(table, 'updated_at'),
+    updatedAt: model.versions ? column(table, 'version_created_at') : column(table, 'updated_at')
+  }
+  for (const value of wanted) {
+    select[value.key] = column(table, value.column)
+    if (locales && value.translatable) select[`translated:${value.key}`] = column(locales, value.column)
+  }
+
+  let rows = ctx.db.select(select).from(table).$dynamic()
+  if (model.versions) rows = rows.innerJoin(model.main.table, eq(column(model.main.table, 'published_version_id'), column(table, 'id')))
+  if (locales && locale) rows = rows.leftJoin(locales, and(eq(column(locales, 'parent_id'), column(table, 'id')), eq(column(locales, 'locale'), locale)))
+  const found = await rows
+    .where(and(ids ? inArray(idColumn(model), ids) : undefined, model.versions ? undefined : notTrashed(model)))
+    .orderBy(...orderSql(visible, table, model.main.table, publicDefaultSort(model), idColumn(model))) as Record<string, unknown>[]
+
+  const valueOf = (row: Record<string, unknown>, key: string) => {
+    const translated = row[`translated:${key}`]
+    return translated === null || translated === undefined || translated === '' ? row[key] ?? null : translated
+  }
+  return found.map(row => ({
+    id: String(row.id),
+    slug: slugField ? (valueOf(row, 'slug') as string | null) : null,
+    title: visible.titleField ? (valueOf(row, 'title') as string | null) : null,
+    publishedAt: toIso((row.publishedAt ?? row.updatedAt) as Date),
+    updatedAt: toIso(row.updatedAt as Date),
+    fields: Object.fromEntries(asked.map(field => [field.path, valueOf(row, `field:${field.path}`)]))
+  }))
 }
 
 /**
