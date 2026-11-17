@@ -58,6 +58,7 @@ const help = computed(() => locked.value
 <template>
   <fieldset v-if="field.kind === 'toggle'" :disabled="locked || readOnly" class="contents">
     <SettingRow
+      :name="fieldPath"
       :label="shown.label"
       :description="help"
       :error="issue"

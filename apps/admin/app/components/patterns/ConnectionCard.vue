@@ -34,7 +34,7 @@ const id = useId()
         </p>
       </div>
       <span class="inline-flex shrink-0 items-center gap-1.5 text-sm" data-slot="status">
-        <span class="size-2 rounded-full" :class="connected ? 'bg-success' : 'bg-accented'" aria-hidden="true" />
+        <span class="size-2 rounded-full border" :class="connected ? 'border-success bg-success' : 'border-(--ui-text-dimmed)'" aria-hidden="true" />
         {{ connected ? t('common.patterns.connection.connected') : t('common.patterns.connection.notConnected') }}
       </span>
     </div>
