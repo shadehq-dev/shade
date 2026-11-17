@@ -13,7 +13,9 @@ registers, the part that asks reads through its front door).
 
 - Addresses: `server/addresses.ts`.
   - `registerAddressSource` (`AddressSource`: `name`, `covers(collection)`, `list(ctx, languages)`, optional
-    `paths(...)`) and `registerItemPaths`. A plugin gives them in its manifest's `paths: { addresses, itemPaths }`
+    `paths(...)` and `moved(ctx, languages, entry)`) and `registerItemPaths`. `moved` gives the addresses a publish of
+    `entry` may have moved (an item's own; null when only a full read can say, such as a template's publish), and
+    `movedAddresses` gathers them as `publicAddresses` does. A plugin gives them in its manifest's `paths: { addresses, itemPaths }`
     (`server/manifest.ts`: names start with the plugin's, a source needs `covers` and `list`); they count only while
     the plugin is on, and the earlier source wins an address two of them claim.
   - `publicAddresses(ctx, languages)`: every address of every source in every public language, sorted by path. The
@@ -26,10 +28,14 @@ registers, the part that asks reads through its front door).
   link to what has an address without reading this part.
 - Moves: `server/moves.ts` and the table `server/paths.sql.ts` (`public_paths`: `<id>:<locale>` to the path last
   public).
-  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores only those that changed and emits
+  - `followPublicPaths(ctx, published?)` compares the addresses now with the stored ones, stores only those that changed and emits
     `paths.addresses.moved` in the same transaction (`MOVES_PER_EVENT` 100 moves an event; decision 0051), which a
     plugin hears in `on` (its full view `{ moves, live }`, `live` read when it is delivered). One at a time under the
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
+    With `published` (the subscriber passes the entry it heard) only `movedAddresses` and their rows in `public_paths`
+    are read; every address is, when a source returns null or another entry's row holds one of those paths in that
+    language (read and publish speed RP3; `shade/test/features/paths/server/moves.test.ts`, "following only what a
+    publish moved").
   - It runs as a durable subscriber (`paths.moves`, decision 0051) of `entries.entry.published` for a collection with
     addresses, on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
