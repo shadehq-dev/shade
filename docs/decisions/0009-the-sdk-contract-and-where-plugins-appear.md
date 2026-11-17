@@ -321,6 +321,9 @@ where plugins add modules.
     - Not a capability and not on the consent: data handed over gives the giver nothing of the receiver's, and the
       receiver decides what it takes. Rejected: a core part per kind of data (`starters` in core would put website
       words into core), and a plugin-to-plugin API through `requires` (bookings would need website editing).
+    - (to be built) A contributed starter may ask for one item of one of its giver's data sources when an admin adds
+      it ("which form?"), and is then added once per item; the website's own `form: true` goes. A receiver may accept
+      panels for its own screens the same way ([0053](0053-plugins-stay-apart-and-connect.md) points 4 and 5).
 22. **Dashboard modules** (`shade/features/dashboard`; Dimitri, 11 November 2026). The dashboard is a layout of modules
     each team member may arrange. The plugins' part stays `admin.widgets` (point 12), whose entries are the modules; the
     name did not change.
@@ -534,3 +537,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 17 November 2026: the manifest part `oauth`, `oauthFetch`, `oauthAccessToken`, `oauthAccounts`, `PluginOAuthProvider` and
   `OAuthAccount` (the OAuth2 client) are experimental until a second, different plugin connects accounts with them
   ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2; point 6).
+- 17 November 2026: a contributed starter may ask for one item of its giver's data source, and receivers may accept
+  panels for their screens (point 21; [0053](0053-plugins-stay-apart-and-connect.md), to be built).

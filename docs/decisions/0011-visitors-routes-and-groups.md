@@ -72,13 +72,19 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    row. A plugin table with a foreign key to user accounts must be listed in an erasing `personalData` source, or the
    plugin does not load (privacy's `registerAccountTable`). A user's id kept in a plain column, without the foreign
    key, cannot be told apart from any other value: that is the plugin's own fault, and the plugins guide says so.
+   (to be built) A person met before or beside an account is a contact, referred to with `contactReference` and
+   linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6); rows an
+   organisation owns refer to it with `organisationReference`, under the same loader rule
+   ([0054](0054-organisations-group-accounts.md) points 6 and 7).
 6. **A profile table, keyed to the account** (to be built before the first release,
    [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses a plugin that declares
    `users.profile`, `shade/features/users/server/manifest.ts`). `users.profile: { table, column }`: a plugin may keep
    one table of what it knows about a user (a delivery address, a member number), one row per account, its `column` a
    foreign key to the account. Core erases the row with the account and finds and exports it with the account's data;
    the table must be in the plugin's `db.tables`. It holds the plugin's own fields only, never sign-in data. It is
-   built with its first user.
+   built with its first user. What a plugin keeps about a person without an account refers to their contact instead
+   ([0053](0053-plugins-stay-apart-and-connect.md) point 6), and C12 leaves room for roles scoped to an organisation
+   ([0054](0054-organisations-group-accounts.md)).
 7. **Rate limits.** What a route may count by is fixed per auth kind: a public route per `ip` only; a user route per
    `ip` or `user`; session and token routes per `ip` or `token`. `limit` is a whole number of at least 1, `windowMs`
    at least 1000; the loader refuses anything else.
@@ -165,7 +171,9 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     Uninstalling a plugin backs its memberships up with its data and removes them, so a reinstalled plugin's roles
     start empty.
 13. **One optional scope.** `scope: 'locations'` means a row of the plugin's own table `<plugin>_locations`, which must
-    be in its `db.tables` and have an `id` column; the scope is checked to exist when a role is given. No other
+    be in its `db.tables` and have an `id` column; the scope is checked to exist when a role is given. Beside plugins'
+    tables, core will have one scope kind of its own, `organisation` ([0054](0054-organisations-group-accounts.md)
+    point 5, to be built). No other
     nesting: no roles across plugins, no per-row permission lists, no policy language. A membership counts only while
     it fits its role as declared now; one given before an update added, changed or removed a scope gives nothing
     (routes, `inScope`, `users.roles.give`), so an update never widens what members may do. The admin sees it marked and takes
@@ -441,3 +449,6 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - 17 November 2026: the islands' bundle budget raised from 217 k to 219.5 k of source when phase C wave 1 merged batch C13
   (Dimitri: "up the budget"): the socket state and actions are in every framework's entry, and the largest merged entry,
   Nuxt's, is 218,427 bytes (Next 218,194, SvelteKit 217,457), so about 1 k of room is kept (point 21.6).
+- 17 November 2026: a person without an account is a contact (points 5 and 6;
+  [0053](0053-plugins-stay-apart-and-connect.md)), and core will have an `organisation` scope kind and
+  `organisationReference` (points 5, 6 and 13; [0054](0054-organisations-group-accounts.md)); both to be built.
