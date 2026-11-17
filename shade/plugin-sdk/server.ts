@@ -381,6 +381,9 @@ export { isAvailable } from '../kernel/plugins/switch.ts'
 // Capabilities with a provider in foundation (decision 0010).
 export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
 export type { SendEmailResult } from '../features/email/shared/email.ts'
+// Bulk mail rules (decision 0010 point 31, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
+export { confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../features/email/server/bulk.ts'
+export type { BulkSubscriptionRef, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../features/email/shared/bulk.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
 export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'

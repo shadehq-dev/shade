@@ -64,6 +64,13 @@
       "when": 1794956694708,
       "tag": "0008_notify_sent_via",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794956730009,
+      "tag": "0009_email_bulk_subscriptions",
+      "breakpoints": true
     }
   ]
 }

@@ -133,7 +133,7 @@ where plugins add modules.
    messages a visitor may send on it, for the website editor's `listenSocket` and `sendSocket` actions;
    [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). So are notify's channel choices ([0049](0049-what-belongs-in-core.md)
    point 9.6, batch C3): `notifyChoices`, `chooseNotifyChannels` and the type `NotifyChannelChoice`, until a second,
-   different plugin offers people a choice of channels (the appointments plugin's reminders are the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   different plugin offers people a choice of channels (the appointments plugin's reminders are the first). So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk` and `sendBulkEmail` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput` and `SendBulkEmailResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -542,3 +542,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 17 November 2026: a contributed starter may ask for one item of its giver's data source, and receivers may accept
   panels for their screens (point 21; [0053](0053-plugins-stay-apart-and-connect.md), to be built).
 - 17 November 2026: `notifyChoices`, `chooseNotifyChannels` and `NotifyChannelChoice` are experimental until a second, different plugin offers people a choice of notify channels ([0049](0049-what-belongs-in-core.md) point 9.6, batch C3; point 6).
+- 17 November 2026: bulk mail rules (`requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail` and their types) are experimental until a second, different plugin uses them ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4; point 6).
