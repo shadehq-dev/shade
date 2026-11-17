@@ -178,6 +178,8 @@ overrides:
   '@typescript-eslint/typescript-estree>minimatch@>=7.0.0 <11.0.1': 11.0.3
   '@nuxt/ui>@nuxt/fonts': 1.2.0
 
+pnpmfileChecksum: sha256-NR6KDrQ7+WF79vH5kjmQXrnOwTwMnEbzse+GlcCbaBE=
+
 importers:
 
   .:
