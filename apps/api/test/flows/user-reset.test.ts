@@ -1,5 +1,5 @@
 import { createTeamAuth, createTeamMember, createUserAuth, hashPassword, sendUserMail, SYSTEM_ACTOR_ID, type UserMail } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +23,7 @@ const ADMIN = 'http://localhost:3000'
 /** An email as the email driver gets it. */
 type Sent = { to: string[], subject: string, text?: string }
 
-describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () => {
+describe('a user’s link to choose a password', () => {
   let test: TestDatabase
   let redis: RedisPorts
 

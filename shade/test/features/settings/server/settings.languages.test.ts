@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
@@ -11,7 +11,7 @@ import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/int
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
+describe('site languages', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

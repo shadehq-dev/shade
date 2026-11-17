@@ -107,7 +107,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
   `updateFrontend` locks the row and refuses a change over a newer one (`baseUpdatedAt` against `updated_at`,
   which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
-  `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook. The
+  `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook; a
+  database that fails there goes to its `onError` (never "no frontends"), and the plugins' rebuild targets still run. The
   user API's CORS rules (`apps/api/src/routes/user.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
   channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
@@ -128,7 +129,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     frontend still previewing, and its maker (`readingActorOf`, team) still active; then reads as the maker, so
     their role, custom role and field rules apply now (`previewEntryVersion`, entries). A release gives its items'
     versions and what it unpublishes; FORBIDDEN as the maker becomes the expiry message (UNAUTHORIZED).
-  - `listPreviewShares`, `revokePreviewShare` (its maker, or the collection's update action / `releases.manage`;
+  - `listPreviewShares` (the newest 100), `revokePreviewShare` (its maker, or the collection's update action / `releases.manage`;
     audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a plugin's own token
     at a frontend's preview route; SDK, experimental).
   - Routes: `POST /api/collections/:slug/:id/preview`, `POST /api/releases/:id/preview`, `DELETE

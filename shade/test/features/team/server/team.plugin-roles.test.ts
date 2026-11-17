@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { loadPlugins } from '../../../../exports/plugins.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -42,7 +42,7 @@ const shop = (name: string): ShadePlugin => ({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('managing a plugin\'s team members', () => {
+describe('managing a plugin\'s team members', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
 

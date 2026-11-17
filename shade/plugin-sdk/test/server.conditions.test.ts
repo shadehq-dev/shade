@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../exports/tables.ts'
 import type { ServiceContext } from '../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
 import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
@@ -13,7 +13,7 @@ import { pluginActor } from '../../kernel/actor.ts'
  * `conditionsOf` (decision 0050 point 8, experimental): the `entries` condition of the caller's grant of a plugin's own
  * action, as a filter for the plugin's own tables: `own` with the member, `group` with the member's groups, or null.
  */
-describe.skipIf(!TEST_DATABASE_URL)('conditionsOf (decision 0050 point 8)', () => {
+describe('conditionsOf (decision 0050 point 8)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

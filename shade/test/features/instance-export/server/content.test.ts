@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clearCollections, resetPermissions } from '../../../../plugin-sdk/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadPlugins } from '../../../../kernel/plugins/loader.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -56,7 +56,7 @@ const read = async (body: AsyncIterable<Uint8Array>) => {
   return Buffer.concat(parts)
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('a content export (decision 0003 point 11.12)', () => {
+describe('a content export (decision 0003 point 11.12)', () => {
   let test: TestDatabase
   let root: string
   const vault = createVault('v'.repeat(32))

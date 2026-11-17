@@ -7,7 +7,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -61,7 +61,7 @@ const mailer = definePlugin({
 /** Without `forms`: it cannot receive submissions. */
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
-describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010)', () => {
+describe('form submissions for plugins (decision 0010)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

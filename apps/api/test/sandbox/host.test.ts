@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { memoryCoordination, recordError } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { captureLog } from '../testing/log.ts'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { sandboxCrashes } from '../../src/bootstrap/capture.ts'
@@ -68,7 +68,7 @@ export default {
 }
 `
 
-describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
+describe('the sandbox', () => {
   let test: TestDatabase
   let host: SandboxHost
   const seen: string[] = []

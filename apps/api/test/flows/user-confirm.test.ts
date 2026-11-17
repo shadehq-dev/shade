@@ -1,5 +1,5 @@
 import { createUserAuth, sendUserMail, type UserMail } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ const SITE = 'https://www.example.test'
 /** An email as the email driver gets it. */
 type Sent = { to: string[], subject: string, text?: string }
 
-describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
+describe('confirming a user’s address', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let mails: UserMail[]

@@ -1,4 +1,4 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { sql } from 'drizzle-orm'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,7 +7,7 @@ import { readJournal } from '@shadestack/core/upgrades'
 
 const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
 
-describe.skipIf(!TEST_DATABASE_URL)('the migrations a backup records (decision 0003 point 9)', () => {
+describe('the migrations a backup records (decision 0003 point 9)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

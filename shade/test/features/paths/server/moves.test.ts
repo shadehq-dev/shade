@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -45,7 +45,7 @@ describe('the paths slot (static)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
+describe('moved addresses', () => {
   let test: TestDatabase
 
   afterAll(() => resetEntryProbe())

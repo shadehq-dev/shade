@@ -1,5 +1,5 @@
 import { setFeatureSwitch } from '@shadestack/core/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppEnv } from '../../src/http/env.ts'
@@ -42,7 +42,7 @@ describe('featureOn', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the routes of an optional feature, in the real app', () => {
+describe('the routes of an optional feature, in the real app', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

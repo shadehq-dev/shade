@@ -11,13 +11,13 @@ import '../../../../features/backups/server/alerts.ts'
 import { BackupManifest } from '../../../../features/backups/shared/backups.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { captureLog } from '../../../testing/log.ts'
 import { chunks, fakeTarget } from '../../../testing/backups.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0003 point 9)', () => {
+describe('backups (decision 0003 point 9)', () => {
   let test: TestDatabase
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }

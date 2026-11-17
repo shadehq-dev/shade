@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleGrants, roleView } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -30,7 +30,7 @@ describe('what a custom role may hold', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
+describe('custom roles', () => {
   let test: TestDatabase
   let auth: TeamAuth
 
@@ -275,7 +275,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
+describe('plugin roles', () => {
   let test: TestDatabase
 
   const ACTIONS = ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.orders.manage', 'my-shop.stock.manage']

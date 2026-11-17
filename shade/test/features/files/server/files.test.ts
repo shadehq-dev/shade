@@ -6,7 +6,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -40,7 +40,7 @@ const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test
 const bytes = (text: string) => new TextEncoder().encode(text)
 const pdf = { contentType: 'application/pdf' }
 
-describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 point 21)', () => {
+describe('private files of plugins (decision 0010 point 21)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

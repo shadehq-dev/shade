@@ -1,5 +1,5 @@
 import { backgroundWorkStatus, manualClock, relayOutbox, type ManualClock, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -149,7 +149,7 @@ describe('startBackground', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the missing worker in the error log (decision 0019)', () => {
+describe('the missing worker in the error log (decision 0019)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

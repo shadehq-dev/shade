@@ -1,6 +1,6 @@
 import { clientKey, createApiToken, type TokenCall } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { withSession, withToken } from '../../../src/http/middleware/auth.ts'
@@ -18,7 +18,7 @@ import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 const SECRET = 'x'.repeat(32)
 const IP = '203.0.113.7'
 
-describe.skipIf(!TEST_DATABASE_URL)('recording tokens\' calls', () => {
+describe('recording tokens\' calls', () => {
   let test: TestDatabase
   let read: { id: string, raw: string }
   let automation: { id: string, raw: string }

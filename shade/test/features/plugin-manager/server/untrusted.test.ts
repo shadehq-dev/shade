@@ -4,7 +4,7 @@ import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
@@ -99,7 +99,7 @@ describe('the plugin file', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
+describe('uploaded plugins', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const keys = generatePluginKeys()

@@ -4,7 +4,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -67,7 +67,7 @@ function withoutItemIds(value: unknown): unknown {
 }
 const linesOf = (file: Buffer | undefined) => (file?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => withoutItemIds(JSON.parse(line)))
 
-describe.skipIf(!TEST_DATABASE_URL)('importing a content export (decision 0003 point 11.12)', () => {
+describe('importing a content export (decision 0003 point 11.12)', () => {
   let source: TestDatabase
   let target: TestDatabase
   let sourceRoot: string

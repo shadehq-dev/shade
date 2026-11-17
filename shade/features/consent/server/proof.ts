@@ -56,10 +56,13 @@ export async function recordConsentConfiguration(db: Database, categories: reado
   })
 }
 
-/** Every configuration the banner has had, newest first. Permission `settings.update` (admins). */
-export async function listConsentConfigurations(ctx: ServiceContext): Promise<ConsentConfigurationView[]> {
+/**
+ * The configurations the banner has had, newest first: the latest `limit` (100), as a receipt names its own by id.
+ * Permission `settings.update` (admins).
+ */
+export async function listConsentConfigurations(ctx: ServiceContext, limit = 100): Promise<ConsentConfigurationView[]> {
   assertCan(ctx.actor, 'settings.update')
-  const rows = await ctx.db.select().from(consentConfigurations).orderBy(desc(consentConfigurations.liveFrom))
+  const rows = await ctx.db.select().from(consentConfigurations).orderBy(desc(consentConfigurations.liveFrom), desc(consentConfigurations.id)).limit(limit)
   return rows.map(row => ({ id: row.id, categories: row.categories, shadeVersion: row.shadeVersion, liveFrom: toIso(row.liveFrom), liveTo: toIsoOrNull(row.liveTo) }))
 }
 

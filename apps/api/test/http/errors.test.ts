@@ -1,5 +1,5 @@
 import { assertCan, breakerUnavailable, conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -10,7 +10,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 
-describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', () => {
+describe('the error log over HTTP (decision 0019)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeEach(async () => {

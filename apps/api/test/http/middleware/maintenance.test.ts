@@ -1,6 +1,6 @@
 import { setMaintenance, setMaintenanceForced } from '@shadestack/core/plugins'
 import { createTeamMember } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'
 import { maintenancePass } from '../../../src/http/middleware/maintenance.ts'
@@ -45,7 +45,7 @@ describe('what maintenance mode lets through', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('maintenance mode in the real app', () => {
+describe('maintenance mode in the real app', () => {
   const ADMIN = 'https://admin.example.test'
   const SITE = 'https://www.example.test'
   let test: TestDatabase

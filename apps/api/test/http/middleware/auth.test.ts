@@ -1,6 +1,6 @@
 import { createApiToken, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { withToken } from '../../../src/http/middleware/auth.ts'
@@ -9,7 +9,7 @@ import { onError } from '../../../src/http/errors.ts'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 
 /** The MCP endpoint's token check (the route itself is mounted behind it in app.ts). */
-describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
+describe('MCP endpoint tokens', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

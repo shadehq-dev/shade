@@ -9,14 +9,15 @@ import { runMigrations } from './migrate.ts'
 /**
  * Integration-test helper: a fresh, migrated Postgres database per call.
  *
- * Tests are skipped unless `SHADE_TEST_DATABASE_URL` points at a server whose user may create databases. `pnpm test`
- * sets it: the `postgres-test` container of docker-compose.yml, started first, or the server in SHADE_TEST_DATABASE_URL
- * (scripts/test-database.mjs).
+ * `SHADE_TEST_DATABASE_URL` points at a server whose user may create databases. `pnpm test` sets it: the `postgres-test`
+ * container of docker-compose.yml, started first, or the server in SHADE_TEST_DATABASE_URL (scripts/test-database.mjs).
+ * Without it a test that asks for a database fails with {@link NO_TEST_DATABASE}, never skips: a run without a database
+ * must not pass as green.
  *
  * Each database is named `shade_test_<random>`, so tests never see each other's rows; `drop()` removes it.
  *
  * ```ts
- * describe.skipIf(!TEST_DATABASE_URL)('users', () => {
+ * describe('users', () => {
  *   let test: TestDatabase
  *   beforeEach(async () => { test = await createTestDatabase() })
  *   afterEach(() => test.drop())
@@ -29,6 +30,9 @@ import { runMigrations } from './migrate.ts'
  * servers start from a copy of the same template (`copyOfTemplate`).
  */
 export const TEST_DATABASE_URL = process.env.SHADE_TEST_DATABASE_URL
+
+/** Why a test that needs Postgres fails when no server is set. */
+const NO_TEST_DATABASE = 'SHADE_TEST_DATABASE_URL is not set, so this test has no Postgres server. Run it through `pnpm test` (it starts the postgres-test container; Docker must be running) or set SHADE_TEST_DATABASE_URL to a server whose user may create databases.'
 
 export interface TestDatabase {
   db: Database
@@ -132,7 +136,7 @@ export async function copyOfTemplate(server: string, name: string, slot: number)
 }
 
 export async function createTestDatabase(): Promise<TestDatabase> {
-  if (!TEST_DATABASE_URL) throw new Error('SHADE_TEST_DATABASE_URL is not set')
+  if (!TEST_DATABASE_URL) throw new Error(NO_TEST_DATABASE)
   const source = await migratedTemplate(TEST_DATABASE_URL, templatePrefix(SLOT))
   const name = `shade_test_${randomBytes(6).toString('hex')}`
   const admin = postgres(TEST_DATABASE_URL, { max: 1, onnotice: () => {} })

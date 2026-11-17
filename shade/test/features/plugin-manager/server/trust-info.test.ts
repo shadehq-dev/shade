@@ -2,7 +2,7 @@
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { keyFingerprint } from '../../../../kernel/plugins/signing.ts'
@@ -34,7 +34,7 @@ const sandboxPackage = {
 
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
 
-describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)', () => {
+describe('trust on the Plugins page (decision 0007)', () => {
   let test: TestDatabase
   const keys = generatePluginKeys()
   const trustedPluginKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]

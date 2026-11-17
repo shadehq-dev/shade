@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('advisoryLock', () => {
+describe('advisoryLock', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

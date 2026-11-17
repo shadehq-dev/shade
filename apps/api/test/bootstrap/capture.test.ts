@@ -1,4 +1,4 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ import { testRuntime } from '../testing/runtime.ts'
  * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
  * what fails ends up in the log with its source.
  */
-describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0019)', () => {
+describe('where the API catches what fails (decision 0019)', () => {
   let test: TestDatabase
   let runtime: Runtime
   let captured: ReturnType<typeof captureLog>

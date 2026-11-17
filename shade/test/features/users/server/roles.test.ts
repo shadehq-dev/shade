@@ -8,7 +8,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../../exports/plugins.ts'
 import { forPlugin, bindRequestUser } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, mayHold } from '../../../../kernel/permissions.ts'
 import { assignUserRole, inScope } from '../../../../plugin-sdk/server.ts'
 import { checkAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -46,7 +46,7 @@ const flat: ShadePlugin = {
 /** No roles of its own and no requirements: sees nobody's roles. */
 const stranger: ShadePlugin = { name: 'stranger', version: '1.0.0', description: 'Test only' }
 
-describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
+describe('user roles (decision 0011)', () => {
   let test: TestDatabase
   let places: { a: string, b: string }
   let admin: { id: string }

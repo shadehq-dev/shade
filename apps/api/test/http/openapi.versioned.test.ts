@@ -1,4 +1,4 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { testApp } from '../testing/app.ts'
 
@@ -16,7 +16,7 @@ interface Document {
   paths: Record<string, Record<string, Operation>>
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document (decision 0004)', () => {
+describe('the versioned API and its OpenAPI document (decision 0004)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

@@ -4,7 +4,7 @@ import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
-import { createTestDatabase, TEST_DATABASE_URL } from '../../../kernel/db/testing.ts'
+import { createTestDatabase } from '../../../kernel/db/testing.ts'
 import { can, listActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
 import { formsCollection } from '../../../features/entries/shared/builtin/forms.ts'
 import { CORE_ACTIONS } from '../../../kernel/actions.ts'
@@ -494,7 +494,7 @@ describe('loadPlugins', () => {
       .rejects.toThrow(/no migrations/)
   })
 
-  it.skipIf(!TEST_DATABASE_URL)('runs plugin migrations with a per-plugin migrations table only when migrate is true', async () => {
+  it('runs plugin migrations with a per-plugin migrations table only when migrate is true', async () => {
     const test = await createTestDatabase()
     try {
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
@@ -511,7 +511,7 @@ describe('loadPlugins', () => {
     }
   }, 30_000)
 
-  it.skipIf(!TEST_DATABASE_URL)('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0002 point 6)', async () => {
+  it('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0002 point 6)', async () => {
     const test = await createTestDatabase()
     try {
       resetPermissions()
@@ -545,7 +545,7 @@ describe('loadPlugins', () => {
     }
   }, 30_000)
 
-  it.skipIf(!TEST_DATABASE_URL)('takes the migrations of a plugin from its own folder when it lives elsewhere (development mode)', async () => {
+  it('takes the migrations of a plugin from its own folder when it lives elsewhere (development mode)', async () => {
     const test = await createTestDatabase()
     try {
       resetPermissions()

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { setMaintenance } from '../../../../kernel/maintenance.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -7,7 +7,7 @@ import { createRebuildTrigger } from '../../../../features/publishing/server/reb
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../features/publishing/server/rebuild.ts'
 
 /* Rebuilds are held in maintenance mode and asked for once when it ends (decision 0002 point 16.2). */
-describe.skipIf(!TEST_DATABASE_URL)('the rebuild trigger in maintenance mode', () => {
+describe('the rebuild trigger in maintenance mode', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

@@ -2,7 +2,7 @@ import { roleGrants } from '@shadestack/core/permissions'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
 import { setFeatureSwitch } from '@shadestack/core/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'
 import { testApp } from '../../testing/app.ts'
@@ -14,7 +14,7 @@ import { testRedis, type TestRedis } from '../../testing/redis.ts'
  * Who else has an entry open (decision 0010 point 24, KA2): the editors' heartbeats and streams, on two containers that
  * share one Redis (the test Redis), as two team members' browsers would reach them behind a load balancer.
  */
-describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open, over the API', () => {
+describe('who else has an entry open, over the API', () => {
   const ADMIN = 'https://admin.example.test'
   let test: TestDatabase
   let redis: TestRedis

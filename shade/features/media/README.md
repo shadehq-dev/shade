@@ -24,7 +24,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/trash.ts`: the library's part of the trash (decision 0005 point 14): `deleteMedia` (to the trash: the row
     locked `FOR UPDATE`, refused while something outside the trash uses it, files kept), `restoreMedia`, `purgeMedia`
     (refused while anything uses it, entries in the trash included; then its files), `trashedMedia` (for the Trash
-    screen, entries' `listTrash`) and `purgeExpiredMedia` (retention's `trash` kind: files through `media_orphans`).
+    screen, entries' `listTrash`) and `purgeExpiredMedia` (retention's `trash` kind: files through `media_orphans`; at most 500 per hourly run, the oldest first).
     `server/rows.ts` holds what both read: `findRow` (the library's or the trash's), `usageOf` (`{ trashed }`) and
     `deleteOrRemember`. Every read but the trash's leaves trashed items out: `listMedia`, `getMedia`, `findMediaTypes`,
     `mediaBriefsOf` (so a reference to one is missing), the public reads and the export; `mediaStorageKeys` and the

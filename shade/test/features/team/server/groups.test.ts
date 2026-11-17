@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTeamGroup, deleteTeamGroup, groupIdsOf, listTeamGroups, updateTeamGroup } from '../../../../features/team/server/groups.ts'
 
-// Team groups (decision 0006 point 17). Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set.
+// Team groups (decision 0006 point 17). Integration tests against Postgres.
 
-describe.skipIf(!TEST_DATABASE_URL)('team groups (decision 0006 point 17)', () => {
+describe('team groups (decision 0006 point 17)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

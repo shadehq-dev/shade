@@ -2,7 +2,7 @@ import { useBreakers } from '@shadestack/core/services'
 import { eq } from 'drizzle-orm'
 import { memoryCoordination, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testRedis } from '../testing/redis.ts'
 import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
@@ -25,7 +25,7 @@ describe('egressVerdict', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 3)', () => {
+describe('the sandbox\'s egress (decision 0008 point 3)', () => {
   let test: TestDatabase
   const sent: string[] = []
   /** What the stand-in internet answers, by path. */

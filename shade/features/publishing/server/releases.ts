@@ -6,7 +6,7 @@ import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { deferredContext } from './deferred.ts'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { reasonOf } from './failure-reason.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -279,6 +279,12 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
 /** Whether a publish item is live already as it would put it (the version kept when it was added; older rows have none: the latest then). */
 const isLive = (item: ItemRow, state: ItemState) => state.status === 'published' && state.publishedVersionId === (item.versionId ?? state.latestVersionId)
 
+/** A refusal (a `ShadeError`) is left out, for the transaction to give again with its reason; anything else (the database) is thrown. */
+const refusedAsNull = (error: unknown): null => {
+  if (isShadeError(error)) return null
+  throw error
+}
+
 /**
  * The prechecks of the release's publish items (decision 0013), run before its transaction so slow checks (the website's
  * accessibility check) hold no lock and no connection while they run; by item id. An item whose prechecks failed is
@@ -289,9 +295,9 @@ async function precheckItems(ctx: ServiceContext, items: readonly ItemRow[]): Pr
   for (const item of items) {
     if (item.action !== 'publish') continue
     // One that can't be read now (gone, not the caller's) fails in the transaction, with its reason.
-    const state = await stateOf(ctx, item.collection, item.entryId).catch(() => null)
+    const state = await stateOf(ctx, item.collection, item.entryId).catch(refusedAsNull)
     if (!state || state.status === 'missing' || isLive(item, state)) continue
-    const found = await precheckPublish(ctx, item.collection, item.entryId, item.versionId ? { versionId: item.versionId } : {}).then(result => ({ result }), () => null)
+    const found = await precheckPublish(ctx, item.collection, item.entryId, item.versionId ? { versionId: item.versionId } : {}).then(result => ({ result }), refusedAsNull)
     if (found) prechecked.set(item.id, found.result)
   }
   return prechecked

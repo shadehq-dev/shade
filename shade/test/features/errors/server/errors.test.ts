@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { subscribe } from '../../../../features/events/server/index.ts'
 import { listActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -23,7 +23,7 @@ subscribe('errors.error.reported', 'test.errors-heard', (_ctx, event) => {
 
 const HOUR = 60 * 60 * 1000
 
-describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
+describe('the error log (decision 0019)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

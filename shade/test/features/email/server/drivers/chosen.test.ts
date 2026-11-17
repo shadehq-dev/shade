@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { log } from '../../../../../kernel/log.ts'
 import type { EmailDriver } from '../../../../../kernel/ports.ts'
 import { trace } from '../../../../../kernel/trace.ts'
@@ -13,7 +13,7 @@ import type { EmailSettings } from '../../../../../features/email/shared/email.t
 /*
  * The email settings as stored and the driver they choose (decision 0010 point 29): shared by sending and the bounces.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the chosen email driver', () => {
+describe('the chosen email driver', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const smtp: EmailSettings = { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info' } }

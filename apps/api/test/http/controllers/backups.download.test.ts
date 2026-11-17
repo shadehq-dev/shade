@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createTeamMember, runBackup, type RestoreSource } from '@shadestack/core/services'
 import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'
 import { memoryRedis } from '../../testing/redis.ts'
@@ -22,7 +22,7 @@ vi.mock('../../../src/bootstrap/backups.ts', async (importOriginal) => {
  * Downloading a backup through the admin's API (decision 0003 point 10): session only, admins only, signing in again first; the
  * download is a form post answered with the `.tar` as a file to save, its exact size given.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the backup download routes', () => {
+describe('the backup download routes', () => {
   const ADMIN = 'https://admin.example.test'
   let test: TestDatabase
   let api: ReturnType<typeof createApp>

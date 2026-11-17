@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { settleDelivery } from '../../kernel/deliveries.ts'
 
 /** A delivery table as webhooks, forms and email keep one: a status and the count of tries. */
@@ -12,7 +12,7 @@ const deliveries = pgTable('test_deliveries', {
   error: text('error')
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('settleDelivery (state machines audit, S2)', () => {
+describe('settleDelivery (state machines audit, S2)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

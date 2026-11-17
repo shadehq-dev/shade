@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { memoryBreakers, throughBreaker, useBreakers } from '../../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { listOutsideServices, retryOutsideService } from '../../../../features/health/server/outside-services.ts'
 
@@ -15,7 +15,7 @@ const failing = () => Promise.resolve(new Response('', { status: 503 }))
 const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
 const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
 
-describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0019 point 13)', () => {
+describe('outside services (decision 0019 point 13)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

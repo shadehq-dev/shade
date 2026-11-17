@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import type { ShadeMessage } from '../../../../kernel/ports.ts'
@@ -15,7 +15,7 @@ import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../te
 
 // Who else has an entry open (decision 0010 point 24, KA2), on Postgres with the ports in memory.
 
-describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open', () => {
+describe('who else has an entry open', () => {
   let test: TestDatabase
   let ports: MemoryCoordination
   let anna: { id: string }

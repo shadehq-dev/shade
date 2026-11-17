@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
@@ -17,11 +17,11 @@ import { resolveModel } from '../../../../features/entries/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
+// Integration tests against Postgres (kernel/db/testing.ts).
 
 const doc = (...paragraphs: string[]) => ({ type: 'doc', content: paragraphs.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 
-describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
+describe('search (decision 0005 point 12)', () => {
   let test: TestDatabase
 
   afterAll(() => {

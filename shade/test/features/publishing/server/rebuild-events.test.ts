@@ -2,7 +2,7 @@
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -32,7 +32,7 @@ const listener = definePlugin({
   rebuild: async (_ctx, { reasons }) => void builds.push({ reasons: [...reasons], redirectsSeen: [...redirects] })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the rebuild as a subscriber (decision 0051)', () => {
+describe('the rebuild as a subscriber (decision 0051)', () => {
   let test: TestDatabase
   let trigger: RebuildTrigger
   afterAll(() => resetEntryProbe())

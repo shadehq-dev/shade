@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TeamMember, TeamRole } from '../../../../features/team/shared/auth.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, registerCollectionActions, resetPermissions, TOKEN_PRESETS, type TokenSurface } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createApiToken, createTeamMember, resolveApiToken, updateTeamMember } from '../../../../features/team/server/team.ts'
@@ -15,7 +15,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * preset of the surfaces it is accepted on.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('tokens as their member\'s grants and their own (decision 0050 point 5)', () => {
+describe('tokens as their member\'s grants and their own (decision 0050 point 5)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

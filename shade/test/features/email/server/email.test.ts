@@ -9,7 +9,7 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import { asPlugin, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo.ts'
@@ -49,7 +49,7 @@ describe('Brevo driver', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
+describe('email service', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   let failWith: string | null

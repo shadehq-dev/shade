@@ -1,5 +1,5 @@
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, type LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // A plugin with read models only, loaded with core's entry-probe fixture as the other API tests load plugins.
@@ -31,7 +31,7 @@ const shelf = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s read models on the read API', () => {
+describe('a plugin\'s read models on the read API', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let token: string

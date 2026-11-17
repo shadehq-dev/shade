@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { exportedUsers, type ExportedUser } from '../../../../features/users/server/export.ts'
 import { userAccounts, userMemberships, users, userSessions } from '../../../../features/users/server/users.sql.ts'
 
 /*
  * Users in an instance's export (decision 0003 point 11.2): an allow-list of what is exported, a page of 500 at a time.
  */
-describe.skipIf(!TEST_DATABASE_URL)('users in the instance export', () => {
+describe('users in the instance export', () => {
   let test: TestDatabase
   const all = async () => {
     const out: ExportedUser[] = []

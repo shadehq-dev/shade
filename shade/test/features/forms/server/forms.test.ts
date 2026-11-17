@@ -3,7 +3,7 @@ import '../../../../features/team/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -18,7 +18,7 @@ import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
+describe('form builder', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
 
@@ -90,6 +90,15 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     expect([...found.keys()]).toEqual([id.toUpperCase()])
     expect(found.get(id.toUpperCase())!.fields.map(field => [field.id, field.required])).toEqual([['f0', true], ['f1', true], ['f2', false], ['f3', true]])
     expect(found.get(id.toUpperCase())!.consent).toBeNull()
+  })
+
+  it('gives a database failure as it is, never as "Form not found" (mess review 4d)', async () => {
+    const { id } = await form()
+    const gone = await createTestDatabase()
+    await gone.drop()
+    const error = await submitForm(Object.create(ctx(null), { db: { value: gone.db } }) as ServiceContext, id, { values: {}, elapsedMs: 9000 }, { ip: null }).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('takes a valid submission of a published form, and emails it', async () => {

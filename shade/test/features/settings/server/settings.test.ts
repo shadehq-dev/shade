@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
@@ -14,7 +14,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its
  * own table, and a secret setting of the plugin.
  */
-describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
+describe('site settings', () => {
   let test: TestDatabase
   let rebuilds: string[]
   beforeEach(async () => {

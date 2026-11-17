@@ -2,7 +2,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
 import { forbidden, forPlugin, giveUserRole, inTransaction, sendRealtimeMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, setFeatureSwitch, setPluginSwitch, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
 import { WebSocket } from 'ws'
@@ -63,7 +63,7 @@ const chat = definePlugin({
   ] }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision 0011 point 21)', () => {
+describe('two-way connections with visitors (decision 0011 point 21)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

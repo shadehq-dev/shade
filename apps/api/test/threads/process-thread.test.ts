@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq } from 'drizzle-orm'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadPlugins, setPluginSwitch } from '@shadestack/core/plugins'
 import { memoryCoordination } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
@@ -17,7 +17,7 @@ import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } f
 
 const fixture = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins/process-probe', import.meta.url))
 
-describe.skipIf(!TEST_DATABASE_URL)('runProcessThread', () => {
+describe('runProcessThread', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

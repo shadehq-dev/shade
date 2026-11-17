@@ -1,10 +1,10 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { dataMigrationsTable } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { unmetContracts } from '../../src/bootstrap/plugin-loading.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('the plugins left out at start for a data migration not done (decision 0049 point 9.2)', () => {
+describe('the plugins left out at start for a data migration not done (decision 0049 point 9.2)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

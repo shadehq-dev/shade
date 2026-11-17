@@ -2,7 +2,7 @@ import { and, eq, like } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -18,7 +18,7 @@ import { meanwhile } from '../../../testing/meanwhile.ts'
 
 const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
-describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
+describe('password links', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   /** The rate limits' counters (the password checks on the account steps count on them). */

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
@@ -14,7 +14,7 @@ import { readCoreSettings, readProviderSecrets, readProviderSettings, writeCoreS
  * The store of providers' settings (decision 0010 point 4): settings in the clear, secrets sealed with the vault and
  * never handed back except to server code; core's own rows (retention, alerts, backups) read through a schema.
  */
-describe.skipIf(!TEST_DATABASE_URL)('provider settings storage', () => {
+describe('provider settings storage', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 

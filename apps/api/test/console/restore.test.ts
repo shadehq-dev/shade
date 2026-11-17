@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { emptyDatabase, isDatabaseEmpty, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { auditLog, maintenance, media, pluginFileData, teamMembers } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
@@ -15,7 +15,7 @@ import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../..
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.org' }
 
-describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0003 point 9.6)', () => {
+describe('the restore command (decision 0003 point 9.6)', () => {
   let live: TestDatabase
   let other: TestDatabase
   const key = randomBytes(32)

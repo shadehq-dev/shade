@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
 import { loadEntryProbe, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
@@ -24,7 +24,7 @@ import { signUpUser } from '../../testing/auth.ts'
 const SITE = 'https://www.example.test'
 const fixtures = fileURLToPath(new URL('../../../../../shade/test/testing/fixtures/plugins', import.meta.url))
 
-describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)', () => {
+describe('a plugin acting as itself (decision 0008)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

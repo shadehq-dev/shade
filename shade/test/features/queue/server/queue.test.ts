@@ -5,7 +5,7 @@ import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { currentRequestId, runWithRequestId } from '../../../../kernel/log-context.ts'
 import { span as traceSpan } from '../../../../kernel/trace.ts'
 import { recordSpans } from '../../../testing/trace.ts'
@@ -66,7 +66,7 @@ const ofForms = defineQueue<{ text: string }>({
   giveUp: async () => {}
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', () => {
+describe('core\'s queues (decision 0010 point 19)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -362,7 +362,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the outbox backlog for the metrics (decision 0019 point 11.4)', () => {
+describe('the outbox backlog for the metrics (decision 0019 point 11.4)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

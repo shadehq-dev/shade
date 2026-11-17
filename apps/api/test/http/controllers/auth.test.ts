@@ -1,4 +1,4 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppEnv } from '../../../src/http/env.ts'
@@ -18,7 +18,7 @@ function signInRoutes(app: Hono<AppEnv>) {
     .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
+describe('passkey sign-in', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let handled: number
@@ -80,7 +80,7 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('password and code sign-in', () => {
+describe('password and code sign-in', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let tried: string[]

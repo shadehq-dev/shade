@@ -1,6 +1,6 @@
 import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
 import { createTeamAuth, createUserAuth, untrustedPluginOf } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +25,7 @@ import { postJson } from '../../testing/http.ts'
 
 const SITE = 'https://www.example.test'
 
-describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the containers of an instance', () => {
+describe('rate limits on Valkey, shared by the containers of an instance', () => {
   let test: TestDatabase
   let redis: TestRedis
   /** Requests that got past the limits to Better Auth. */

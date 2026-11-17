@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { createApiToken, createTeamMember, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, findVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
@@ -55,7 +55,7 @@ const echo = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)', () => {
+describe('plugins’ routes for users (decision 0011)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

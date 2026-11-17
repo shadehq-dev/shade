@@ -142,16 +142,19 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
 /**
  * Calls every frontend's build hook (POST, 10 seconds each, `postWebhook`: https and public addresses only, the rule
  * the input schema saves by; the connection pinned to the checked address; a redirect is never followed and says where
- * it points) and keeps the outcome on the frontend. Called by the rebuild trigger with each rebuild; never throws.
- * `network`: stand-ins for the network (tests); `onFailure` hears each failure (the rebuild trigger puts it in the error
- * log).
+ * it points) and keeps the outcome on the frontend. Called by the rebuild trigger with each rebuild. A build hook that
+ * fails is an outcome, never thrown: `onFailure` hears it (the rebuild trigger puts it in the error log). A database
+ * that can't be read or written is thrown (after every hook was called), so it is never taken for "no frontends".
+ * `network`: stand-ins for the network (tests).
  */
 export async function rebuildFrontends(db: DbOrTx, network: OutboundSeams = {}, onFailure?: (name: string, error: string) => Promise<void>): Promise<void> {
-  const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl)).catch(() => [])
-  await Promise.all(rows.map(async (row) => {
+  const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl))
+  const outcomes = await Promise.allSettled(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
     const { ok, error } = await postWebhook(row.buildHookUrl!, { ...network, owner: 'publishing', redirectMessage: buildHookRedirectMessage })
-    await db.update(frontendsTable).set({ lastRebuildAt: new Date(), lastRebuildOk: ok, lastRebuildError: error }).where(eq(frontendsTable.id, row.id)).catch(() => {})
-    if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed').catch(() => {})
+    await db.update(frontendsTable).set({ lastRebuildAt: new Date(), lastRebuildOk: ok, lastRebuildError: error }).where(eq(frontendsTable.id, row.id))
+    if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed')
   }))
+  const failed = outcomes.find(outcome => outcome.status === 'rejected')
+  if (failed) throw failed.reason
 }

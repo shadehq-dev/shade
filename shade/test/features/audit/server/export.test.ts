@@ -1,6 +1,6 @@
 import { asc, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { AUDIT_EXPORT_PAGE, csvCell, earliestAuditDay, exportLine, writeAuditExport } from '../../../../features/audit/server/export.ts'
 import { AuditExportQuery, type AuditEntry } from '../../../../features/audit/shared/audit.ts'
@@ -53,7 +53,7 @@ describe('the export file (decision 0019 point 12)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('reading the log for an export (decision 0019 point 12)', () => {
+describe('reading the log for an export (decision 0019 point 12)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

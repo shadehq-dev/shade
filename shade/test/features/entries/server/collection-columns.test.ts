@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 
 /*
  * A published entry always has its published version (`publishedVersionCheck`, collection-columns.sql.ts; state
@@ -10,7 +10,7 @@ const PUBLISHED = '11111111-1111-4111-8111-111111111111'
 const DRAFT = '22222222-2222-4222-8222-222222222222'
 const VERSION = '33333333-3333-4333-8333-333333333333'
 
-describe.skipIf(!TEST_DATABASE_URL)('a published entry has its version', () => {
+describe('a published entry has its version', () => {
   let test: TestDatabase
   const query = <T extends Record<string, unknown>>(text: string) => test.db.$client.unsafe(text) as unknown as Promise<T[]>
 

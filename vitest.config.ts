@@ -17,7 +17,7 @@ const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/test/blocks/**', 'pack
  * uses; a part of the route sweep (`accessSweep`, apps/api/test/sweep/access-sweep.ts) makes its database there.
  */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
-const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL|TEST_REDIS_URL|accessSweep\(/.test(readFileSync(file, 'utf8'))
+const needsDatabase = (file: string) => /createTestDatabase|testInstance\(|TEST_DATABASE_URL|TEST_REDIS_URL|accessSweep\(/.test(readFileSync(file, 'utf8'))
 const database = files.filter(needsDatabase)
 
 /**

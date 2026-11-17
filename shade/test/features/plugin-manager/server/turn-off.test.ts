@@ -6,7 +6,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 // The team tells email each admin's language (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { isPluginOn } from '../../../../kernel/plugins/switch.ts'
@@ -43,7 +43,7 @@ const listening = (name: string) => definePlugin({
 const shop = listening('shop')
 const listener = listening('listener')
 
-describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
+describe('the plugin switch as a hook', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { listEmailLog, updateEmailSettings } from '../../../../features/email/server/email.ts'
@@ -53,7 +53,7 @@ describe('the catalog', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('email templates', () => {
+describe('email templates', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   let adminId: string

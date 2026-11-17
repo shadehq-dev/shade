@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase } from '../../../../kernel/db/testing.ts'
 import { configureLog, log } from '../../../../kernel/log.ts'
 import { loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/loader.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -212,7 +212,7 @@ describe('the manifest part errorForwarding', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('recordError and the port', () => {
+describe('recordError and the port', () => {
   it('sends the stored, scrubbed error and returns at once, even when the send hangs', async () => {
     const test = await createTestDatabase()
     try {

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 import { definePlugin } from '../../kernel/plugins/define.ts'
 import { callProgram } from '../server.ts'
 import { fakeProgramHost, testInstance, type TestInstance } from '../testing.ts'
@@ -17,7 +16,7 @@ const plugin = definePlugin({
   capabilities: { programs: { names: ['price-model'] } }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('fakeProgramHost', () => {
+describe('fakeProgramHost', () => {
   let shop: TestInstance
   beforeAll(async () => {
     shop = await testInstance([plugin])
