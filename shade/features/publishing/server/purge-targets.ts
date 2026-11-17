@@ -13,7 +13,7 @@ import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { generateWebhookSecret } from '../../webhooks/server/index.ts'
-import { PurgeTargetInput, ROUTES_CACHE_TAG, TEST_CACHE_TAG, type PurgeError, type PurgeFront, type PurgeOutcome, type PurgeTarget, type PurgeTargetCreated } from '../shared/purge-targets.ts'
+import { isCdnDriver, PurgeTargetInput, ROUTES_CACHE_TAG, TEST_CACHE_TAG, type PurgeError, type PurgeFront, type PurgeOutcome, type PurgeTarget, type PurgeTargetCreated } from '../shared/purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
 import { PURGE_DRIVERS, type PurgeRequest, type PurgeResult } from './purge/index.ts'
 import { purgeTargets, type PendingPurge } from './purge-targets.sql.ts'
@@ -88,7 +88,7 @@ export async function listPurgeTargets(ctx: ServiceContext): Promise<PurgeTarget
 }
 
 /**
- * Adds a purge target. Permission `settings.update`. VALIDATION for a frontend that isn't listed. The Cloudflare token
+ * Adds a purge target. Permission `settings.update`. VALIDATION for a frontend that isn't listed. A CDN's token
  * is sealed with the vault and never returned; a purge webhook gets a new signing secret, given back this once.
  * Audit `settings.update`.
  */
@@ -109,7 +109,7 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
       fronts: parsed.fronts,
       frontendId,
       driver: parsed.driver,
-      zoneId: parsed.driver === 'cloudflare' ? parsed.zoneId : null,
+      zoneId: isCdnDriver(parsed.driver) ? parsed.zoneId : null,
       url: parsed.driver === 'webhook' ? parsed.url : null,
       tokenSealed: ctx.vault!.seal(token)
     }).returning()

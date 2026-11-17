@@ -130,6 +130,30 @@ describe('purging frontends\' caches (decision 0017 point 11)', () => {
     ]))
   })
 
+  it('adds Fastly by service and Netlify by site, each id checked in its own shape, and purges them through the queue', async () => {
+    const SERVICE = 'SU1Z0isxPaozGVKXdv0eY'
+    const SITE = '3970e0fe-8564-4903-9a55-c5f8de49fb8b'
+    await expect(createPurgeTarget(admin(), { name: 'Fastly', fronts: 'site', driver: 'fastly', zoneId: 'not a service', token: TOKEN }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'zoneId', key: 'publishing.errors.serviceId' })] })
+    await expect(createPurgeTarget(admin(), { name: 'Netlify', fronts: 'site', driver: 'netlify', zoneId: 'my-site', token: 'short' }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'zoneId', key: 'publishing.errors.siteId' }), expect.objectContaining({ path: 'token' })] })
+
+    // Fastly's service id keeps its case; Netlify's site id is a UUID, kept in lower case. Neither keeps an address.
+    const fastlyTarget = await createPurgeTarget(admin(), { name: 'Fastly', fronts: 'site', driver: 'fastly', zoneId: SERVICE, token: TOKEN, url: 'https://ignored.example.org' })
+    const netlifyTarget = await createPurgeTarget(admin(), { name: 'Netlify', fronts: 'api', driver: 'netlify', zoneId: SITE.toUpperCase(), token: TOKEN })
+    expect(fastlyTarget).toMatchObject({ secret: null, target: { driver: 'fastly', zoneId: SERVICE, url: null, tokenSaved: true } })
+    expect(netlifyTarget).toMatchObject({ secret: null, target: { driver: 'netlify', zoneId: SITE, url: null, tokenSaved: true } })
+    expect(JSON.stringify(await listPurgeTargets(admin()))).not.toContain(TOKEN)
+
+    answer = { status: 202 }
+    await clearCachesNow(admin())
+    await runQueuedJobs(system())
+    expect(received.map(call => call.url).sort()).toEqual(['https://api.fastly.com/service/SU1Z0isxPaozGVKXdv0eY/purge_all', 'https://api.netlify.com/api/v1/purge'])
+    expect(received.find(call => call.url.includes('fastly'))!.headers['fastly-key']).toBe(TOKEN)
+    expect(JSON.parse(received.find(call => call.url.includes('netlify'))!.body)).toEqual({ site_id: SITE, cache_tags: ['shade-routes'] })
+    expect((await listPurgeTargets(admin())).map(target => target.lastPurge)).toEqual([expect.objectContaining({ ok: true, status: 202 }), expect.objectContaining({ ok: true, status: 202 })])
+  })
+
   it('purges Cloudflare by host, tag and URL on its own fixed host with the token, at most 30 values a call', async () => {
     const { target } = await cloudflareTarget('media')
     const urls = Array.from({ length: CLOUDFLARE_PER_CALL * 2 + 10 }, (_, index) => `https://media.example.org/media/${index}.jpg`)

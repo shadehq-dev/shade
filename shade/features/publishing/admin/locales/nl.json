@@ -169,6 +169,8 @@
       "scheduleNotFound": "Planning niet gevonden",
       "scheduleDone": "Deze planning is al uitgevoerd of geannuleerd",
       "zoneId": "Een zone-ID is 32 tekens, 0-9 en a-f",
+      "serviceId": "Een service-ID is 16 tot 32 letters en cijfers",
+      "siteId": "Een project-ID ziet eruit als 3970e0fe-8564-4903-9a55-c5f8de49fb8b",
       "purgeToken": "Plak het API-token",
       "purgeWebhookHttps": "Een purge-webhook moet met https:// beginnen",
       "purgeFrontend": "Kies de frontend",
@@ -182,7 +184,7 @@
     },
     "purge": {
       "title": "CDN-caches",
-      "description": "Caches vóór deze website, de andere frontends, de API of de mediabestanden, zoals Cloudflare. SHADE leegt ze na elke publicatie, zodat bezoekers een wijziging direct na de build zien in plaats van wanneer de kopie in de cache verloopt.",
+      "description": "Caches vóór deze website, de andere frontends, de API of de mediabestanden, zoals Cloudflare, Fastly of Netlify. SHADE leegt ze na elke publicatie, zodat bezoekers een wijziging direct na de build zien in plaats van wanneer de kopie in de cache verloopt.",
       "none": "Geen caches om te legen.",
       "noPurgeTitle": "Na publiceren wordt geen cache geleegd",
       "noPurge": "Deze omgeving lijkt achter een CDN te staan. Zonder cache in deze lijst zien bezoekers mogelijk oude pagina’s tot de kopie van het CDN verloopt. Voeg het CDN hier toe, zodat SHADE het na elke build leegt.",
@@ -200,12 +202,28 @@
       "driver": "Dienst",
       "drivers": {
         "cloudflare": "Cloudflare",
+        "fastly": "Fastly",
+        "netlify": "Netlify",
         "webhook": "Purge-webhook"
       },
-      "zoneId": "Zone-ID",
-      "zoneIdHelp": "Op de overzichtspagina van de zone in Cloudflare, onder API.",
+      "ids": {
+        "cloudflare": {
+          "label": "Zone-ID",
+          "help": "Op de overzichtspagina van de zone in Cloudflare, onder API.",
+          "token": "Een token met alleen Zone › Cache Purge, voor alleen deze zone. Het wordt versleuteld bewaard en niet meer getoond."
+        },
+        "fastly": {
+          "label": "Service-ID",
+          "help": "Op de pagina van de service in Fastly, naast de naam.",
+          "token": "Een token met alleen de scopes purge_select en purge_all, voor alleen deze service. Het wordt versleuteld bewaard en niet meer getoond."
+        },
+        "netlify": {
+          "label": "Project-ID",
+          "help": "In Netlify onder Project configuration › General › Project details (vroeger Site ID).",
+          "token": "Een personal access token. Netlify kan er geen tot één project beperken: het bereikt elk project van het account dat het maakte. Het wordt versleuteld bewaard en niet meer getoond."
+        }
+      },
       "token": "API-token",
-      "tokenHelp": "Een token met alleen Zone › Cache Purge, voor alleen deze zone. Het wordt versleuteld bewaard en niet meer getoond.",
       "tokenSaved": "Token opgeslagen.",
       "url": "Adres",
       "urlHelp": "SHADE stuurt hier een ondertekende POST met de hosts, tags en adressen om te legen. Het moet met https:// beginnen.",
@@ -238,8 +256,8 @@
         "onDelete": "Het adres van een verwijderd bestand wordt geleegd."
       },
       "errors": {
-        "token": "Het CDN weigerde het token. Controleer of het deze zone mag legen.",
-        "rejected": "Het CDN weigerde het verzoek. Controleer de zone-ID of het adres.",
+        "token": "Het CDN weigerde het token. Controleer of het deze zone, service of dit project mag legen.",
+        "rejected": "Het CDN weigerde het verzoek. Controleer de zone-, service- of project-ID, of het adres.",
         "limited": "De cache vroeg SHADE te wachten. Het wordt opnieuw geprobeerd.",
         "answered": "De cache antwoordde met een fout ({status}).",
         "redirect": "Het adres antwoordde met een doorverwijzing, die SHADE niet volgt. Werk het adres bij.",

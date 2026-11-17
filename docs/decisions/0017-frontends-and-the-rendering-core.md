@@ -1,7 +1,7 @@
 # 0017 — Frontends: any framework, one rendering core, and their caches
 
 **Status: Accepted** (21 October 2026). Built, except forms drawn from the forms plugin's definitions (point 9) and,
-in point 11, the Fastly and Netlify purge drivers and Caddy's `CDN-Cache-Control`. Consolidates how frontends use SHADE: old records 0004 (static by
+in point 11, Caddy's `CDN-Cache-Control`. Consolidates how frontends use SHADE: old records 0004 (static by
 default), 0014 (server islands and on-demand routes), 0032 (any framework over the API), 0041 (sections 1, 3 and 4),
 0042 (section 2: packages per framework), 0047 (points 3 and 4), old 0049 (one place for the site's address), 0063 (the
 rendering core), 0020 (icons and search), 0012 (implementation notes: search), 0017 (the site runner image), and the
@@ -460,8 +460,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
     searchable. Beside it, the content API's full-text search (`GET /api/v1/content/search`,
     [0005](0005-collections-fields-languages-and-media.md) point 12) serves every other frontend, the admin and MCP;
     Pagefind stays for static sites built with `@shadestack/astro`, since it needs no server at all.
-11. **Purging frontends' HTTP caches on publish** (built 14 November 2026, as 11.9 says; the Fastly and Netlify drivers
-    and Caddy's `CDN-Cache-Control` to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2). Builds on point 6 (the site is static, a CDN in the
+11. **Purging frontends' HTTP caches on publish** (built 14 November 2026, the Fastly and Netlify drivers on 17 November
+    2026, as 11.9 says; Caddy's `CDN-Cache-Control` to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2). Builds on point 6 (the site is static, a CDN in the
     client's own account is optional; other frontends and their build hooks),
     [0013](0013-website-editing-is-an-official-plugin.md) (the rebuild target and the site's builds),
     [0012](0012-drafts-schedules-reviews-and-releases.md) (scheduled publish and releases),
@@ -507,7 +507,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
     - 11.6. **The token lives with the target**, sealed with the vault as provider secrets are
       (`shade/features/providers/server/settings.ts`). Only `settings.update` sets it; it is shown masked, never
       returned, never in a plugin's context, never in a log line. The settings ask for the narrowest token the CDN has
-      (Cloudflare: purge on one zone). Changes are audited as `settings.update`.
+      (Cloudflare: purge on one zone; Fastly: the purge scopes on one service; Netlify has nothing narrower than a
+      personal access token, and the form says so). Changes are audited as `settings.update`.
     - 11.7. **Sent on the queue.** Each target gets a `publishing.purge` job
       ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8) with retries after 1, 2 and 4
       minutes, through the outbound rules (`kernel/post-webhook.ts`: https, public addresses, no redirects). At most one
@@ -525,6 +526,17 @@ deleted image or erased page left on a CDN for as long as it keeps it.
         Standard Webhooks headers as outgoing webhooks are; its body is
         `{ type: 'cache.purge', timestamp, data: { hosts, tags, urls } }`, at most 500 URLs a message; SHADE makes its
         signing secret and shows it once, as the Webhooks screen does, so the webhook target has no token field.
+      - **Fastly and Netlify** (17 November 2026, batch C11), each on its own fixed host, every purge hard, any 2xx
+        done; their requests follow the providers' documented APIs, cited beside each request in `purge/fastly.ts`
+        and `purge/netlify.ts`, and are held to them by contract tests on a fake provider. Fastly is by service, with
+        a token in `Fastly-Key` that has only `purge_select` and `purge_all`: everything is `purge_all` on the
+        service (Fastly has no purge by host, so a service with more domains is cleared whole), tags go as
+        `surrogate_keys` (at most 256 a call), URLs one a call as host and path, and past 25 URLs the service is
+        purged whole. Never Fastly's soft purge: it only marks a copy stale, and a stale copy may still be served,
+        which erasure (11.3) doesn't allow. Netlify is by site (its Project ID), with a personal access token as a
+        bearer token, at `api.netlify.com/api/v1/purge`: everything is `site_id` alone, tags go as `cache_tags`
+        (Netlify reads `Cache-Tag`), and a URL purges the site whole, since Netlify purges no single URL. The target's
+        `zone_id` holds the CDN's id of what is purged: the zone, the service or the site.
       - **What a target is in front of** (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or
         `media` (the files' public address). A media target purges a deleted file's address when media deletes a stored
         file (the event `media.file.deleted`, decision 0051): forever from the trash, by retention through the orphans job,
@@ -548,7 +560,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
         CDN (`CF-Ray`, `CDN-Loop`, `X-Amz-Cf-Id`, `Fastly-Client-IP`, `CDN-RequestId`).
       - **Clear cache now with no targets** queues nothing, audits nothing and answers `{ targets: 0 }`; the screens say no
         CDN caches are set and point to Settings › CDN caches.
-      - **Not yet**: the Fastly and Netlify drivers. Caddy's `CDN-Cache-Control` for site pages with a purge target is left
+      - **Not yet**: Caddy's `CDN-Cache-Control` for site pages with a purge target is left
         for a site setting later (Dimitri, 14 November 2026): the site's Caddy can't know a target exists without one.
 
 ## Rejected alternatives
@@ -735,3 +747,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   `media.file.deleted`, the entries' events); a publish's build waits for its path moves (point 11;
   [0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the Status names what point 11 still lacks (purging was built on 14 November 2026), and the old record 0049 is written "old 0049" (batch K2, mess review 7b and 7c).
+- 17 November 2026: the Fastly and Netlify purge drivers built: Fastly by service, Netlify by site, hard purges only,
+  their requests checked against each provider's documented API (point 11.9; batch C11).
