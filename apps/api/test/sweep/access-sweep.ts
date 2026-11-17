@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
+import { roleGrants } from '@shadestack/core/permissions'
 import {
   createApiToken,
   createCustomRole,
@@ -108,7 +109,7 @@ export function accessSweep(file: string): void {
 
       system = systemContext(test.db)
       // A custom role that may read media and the posts, nothing else (decision 0006).
-      await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', `collections.${POSTS}.read`] })
+      await createCustomRole(system, { key: 'media-reader', name: 'Media reader', grants: roleGrants({ actions: ['media.read', `collections.${POSTS}.read`] }) })
       const admin = await createTeamMember(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
       await createTeamMember(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
       const custom = await createTeamMember(system, { email: 'custom@example.test', name: 'Custom', role: 'editor', customRole: 'media-reader', password: PASSWORD })

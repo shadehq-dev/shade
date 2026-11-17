@@ -55,23 +55,28 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     after each change in that process, which announces it on the `roles` channel; every other process re-reads them
     at once, and every 60 seconds in case the message was lost (`Runtime.follow()`;
     [Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling));
-  - API: `GET /api/roles`, `GET /api/roles/actions`, `POST /api/roles`, `PUT` and `DELETE /api/roles/:key`
-    (`controllers/roles.ts`);
-  - admin: `admin/pages/roles.vue`, the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan`
-    registers the signed-in team member's own role from `/api/auth/me`.
+  - API: `GET /api/roles`, `GET /api/roles/actions`, `GET /api/roles/built-in` (`listBuiltInRoles`: the admin,
+    editor and AI roles with what they hold now, `builtInGrantsOf`), `GET /api/roles/why?member=&action=`
+    (`explainPermission`: `decide`'s answer for a member as they sign in, decision 0050 point 7; the caller is checked
+    before the question is read), `POST /api/roles`, `PUT` and `DELETE /api/roles/:key` (`controllers/roles.ts`);
+  - admin: `admin/pages/roles.vue` (every role: the built-in ones read only, custom and plugin roles, and the
+    "Why can't they?" card), the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan` registers the
+    signed-in team member's own role from `/api/auth/me`.
   - A custom role is stored as one `custom_roles.grants` list (decision 0050 points 2 and 3): an action with optional conditions, `fields` on a
-    collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The Roles
-    screen and the API still edit a role as actions, field rules and entry limits: `roleView(grants)` and
-    `roleGrants(view)` (`kernel/permissions.ts`) convert between the two. The member payload's `customRole` carries
-    `grants`. The audit log's meta says `actions`, `fieldRules` and `entryLimits` as the Roles screen does, and `gives` for the roles a plugin role gives.
+    collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The API
+    takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `plugin:<name>`); `checkGrants`
+    refuses conditions that are not a collection's (the same `fields` on each of its grants, `entries` only on update,
+    delete and publish: `team.errors.grantConditions`). The Roles screen edits them as actions, field rules and entry
+    limits per collection: `roleView(grants)` and `roleGrants(view)` (`kernel/permissions.ts`) convert. The member
+    payload's `customRole` carries `grants`. The audit log's meta says `grants` (on an update `added`, `removed`, and
+    the grants with conditions when those changed), and `gives` for the roles a plugin role gives.
   - field rules (decision 0006 point 16): the `fields` of a collection's grants, per collection the top-level
-    fields that are `read` or `hidden`; `fieldRules` in the role's inputs (`edit` dropped, left out on an update:
-    kept), checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
+    fields that are `read` or `hidden`, checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
     top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
     role (as `grants`). The entries apply them (`../entries/README.md`, "Field rules").
-  - entry limits (decision 0006 point 17): the `entries` of a collection's grants, per collection `group` or `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
+  - entry limits (decision 0006 point 17): the `entries` of a collection's grants, per collection `group` or `own`, checked by
     `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
     plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
     role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in

@@ -5,7 +5,7 @@ import { pluginActor, programActor, systemActor } from '../../../../kernel/actor
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, mayHold, registerCollectionActions, setCustomRoles } from '../../../../kernel/permissions.ts'
+import { can, roleGrants, mayHold, registerCollectionActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { formsCollection } from '../../../../features/entries/shared/builtin/forms.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -110,8 +110,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
       expect(isMcpForbidden(action)).toBe(true)
     }
     // No custom role may hold them; a declaration's `uses` gives a program's actor nothing of them either.
-    await expect(createCustomRole(as(ann), { key: 'ops', name: 'Ops', actions: ['programs.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await createCustomRole(as(ann), { key: 'ops', name: 'Ops', actions: ['media.read'] })
+    await expect(createCustomRole(as(ann), { key: 'ops', name: 'Ops', grants: roleGrants({ actions: ['programs.read'] }) })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await createCustomRole(as(ann), { key: 'ops', name: 'Ops', grants: roleGrants({ actions: ['media.read'] }) })
     const refused = [
       context({ id: ann.id, role: 'editor', name: 'Ed' }),
       context({ id: ann.id, role: 'editor', name: 'Ops', customRole: 'ops' }),

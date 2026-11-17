@@ -11,7 +11,10 @@ import { assignUserRoleAs } from '../features/users/server/roles.ts'
 import { media, teamMembers, users } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
-import { assertCan } from '../kernel/permissions.ts'
+import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
+import { groupIdsOf } from '../features/team/server/index.ts'
+import { teamMemberIdOf } from '../kernel/actor.ts'
+import type { Action } from '../kernel/actions.ts'
 
 import { recordError } from '../features/errors/server/index.ts'
 import type { PublishedMedia } from '../features/media/shared/media.ts'
@@ -127,7 +130,24 @@ export { assertCan, can } from '../kernel/permissions.ts'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
-export { teamMemberIdOf } from '../kernel/actor.ts'
+export { teamMemberIdOf }
+
+/**
+ * The `entries` condition of the caller's grant of `action` (decision 0050 points 2 and 8), for a plugin's queries on
+ * its own tables: `own` (only rows the team member created) or `group` (rows of their team groups, and their own), with
+ * the member and their groups; null when the grant reaches every row, and for a caller who is no team member (a plugin's
+ * own actor, a program, core's own work). Check the action first (`assertCan`); this only narrows. A collection's
+ * entries need nothing: the entry services apply it. Experimental in 0.1.
+ */
+export type EntriesCondition = { entries: 'own', member: string } | { entries: 'group', member: string, groups: string[] }
+
+/** The caller's `entries` condition on `action` (`EntriesCondition`), or null. Experimental in 0.1. */
+export async function conditionsOf(ctx: Pick<ServiceContext, 'db' | 'actor'>, action: Action): Promise<EntriesCondition | null> {
+  const member = teamMemberIdOf(ctx)
+  const entries = member ? entriesConditionOf(ctx.actor, action) : null
+  if (!member || !entries) return null
+  return entries === 'own' ? { entries, member } : { entries, member, groups: await groupIdsOf(ctx.db, member) }
+}
 export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks.ts'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers.ts'
 

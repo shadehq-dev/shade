@@ -271,8 +271,9 @@ What changed against the old records:
     holding exactly the actions its approved declaration uses ([0002](0002-an-instance-anywhere-docker-runs.md) point
     14). A person's name may not start with `plugin:` or `program:`. None of them gets a custom role. These roles, and
     custom roles, are the team's only; users have the roles plugins declare ([0011](0011-visitors-routes-and-groups.md)).
-11. **Custom roles**: a named set of actions, stored in `custom_roles` (a key such as `blog-editor`, a name, a
-    description, its actions), made on the Roles screen by admins.
+11. **Custom roles**: a named set of grants ([0050](0050-one-permission-model.md) point 2: actions with their
+    conditions), stored in `custom_roles` (a key such as `blog-editor`, a name, a description, its grants), made on the
+    Roles screen by admins, where the built-in roles show beside them, read only.
     - It replaces an editor's defaults: a team member with the `editor` role and a custom role has exactly its actions.
       Admins, AI accounts, plugins, the system and services cannot get one.
     - It may hold every registered action (core's, each collection's, the plugins'), except what stays with admins:
@@ -743,3 +744,6 @@ check it.
 - 16 November 2026: a custom role is a set of grants (`custom_roles.grants`, migration `0071_team_role_grants`):
   field rules and entry limits are conditions on its grants, and `manages` is the grant `team.roles.give` (points 15
   to 17; [0050](0050-one-permission-model.md) points 2 and 3, batch P1b part 2).
+- 17 November 2026: the Roles screen shows the built-in roles read only beside custom and plugin roles, edits a
+  role's grants and answers "why can't they" (points 15 to 17; [0050](0050-one-permission-model.md) points 3 and 7,
+  batch P1b part 4).

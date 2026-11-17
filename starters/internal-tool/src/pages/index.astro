@@ -1,0 +1,122 @@
+---
+/**
+ * The stock: every item with its count, 50 to a page (`?page=2`), and a field per row to set a new count. A change is
+ * saved against the item as this page read it, so one made by someone else in between is never overwritten: the page
+ * says so and shows the item as it is now. Replace the markup and styles with the team's own.
+ */
+import { STOCK_COUNT_FIELD, STOCK_TITLE_FIELD } from 'astro:env/server'
+import { DataError, getItem, listStock, saveItem } from '../lib/data'
+import { parseCount } from '../lib/stock'
+
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1)
+let notice: { kind: 'saved' | 'error', text: string } | null = null
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  const id = form.get('id')
+  const count = parseCount(form.get('count'))
+  if (typeof id !== 'string' || count === null) {
+    notice = { kind: 'error', text: 'Give a whole number of 0 or more.' }
+  } else {
+    try {
+      // Saved against the item as the page showed it (its version and `updatedAt` came with the form), over its fields
+      // as they are now: a change made since is refused (409), never overwritten.
+      const current = await getItem(id)
+      const version = form.get('versionId')
+      const read = { ...current, meta: { updatedAt: String(form.get('updatedAt') ?? ''), latestVersionId: typeof version === 'string' && version ? version : null } }
+      const saved = await saveItem(read, { [STOCK_COUNT_FIELD]: count })
+      notice = { kind: 'saved', text: `${String(saved.data[STOCK_TITLE_FIELD] ?? id)}: ${count}` }
+    } catch (error) {
+      if (!(error instanceof DataError)) throw error
+      notice = {
+        kind: 'error',
+        text: error.status === 409
+          ? 'Someone changed this item since the page was opened. It shows as it is now: try again.'
+          : error.status === 403 ? `The tool may not change this: ${error.message}` : error.message
+      }
+    }
+  }
+}
+
+let stock: Awaited<ReturnType<typeof listStock>> | null = null
+let failed: string | null = null
+try {
+  stock = await listStock(page)
+} catch (error) {
+  if (!(error instanceof DataError)) throw error
+  failed = error.status === 401 ? 'The data token is missing or no longer valid.' : error.message
+}
+const pages = stock ? Math.max(1, Math.ceil(stock.total / stock.perPage)) : 1
+const titleOf = (data: Record<string, unknown>) => String(data[STOCK_TITLE_FIELD] ?? '')
+const countOf = (data: Record<string, unknown>): number => {
+  const count = data[STOCK_COUNT_FIELD]
+  return typeof count === 'number' ? count : 0
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Stock</title>
+  </head>
+  <body>
+    <main>
+      <h1>Stock</h1>
+      {notice && <p role="status" class={notice.kind}>{notice.text}</p>}
+      {failed && <p role="alert" class="error">{failed}</p>}
+      {stock && (
+        <table>
+          <caption>{stock.total} items</caption>
+          <thead>
+            <tr><th scope="col">Item</th><th scope="col">Count</th><th scope="col">Changed</th><th scope="col"><span class="hidden">New count</span></th></tr>
+          </thead>
+          <tbody>
+            {stock.items.map(item => (
+              <tr>
+                <th scope="row">{titleOf(item.data)}</th>
+                <td>{countOf(item.data)}</td>
+                <td><time datetime={item.meta.updatedAt}>{new Date(item.meta.updatedAt).toLocaleString('en-GB')}</time></td>
+                <td>
+                  <form method="post" action={`?page=${page}`}>
+                    <input type="hidden" name="id" value={item.id} />
+                    <input type="hidden" name="updatedAt" value={item.meta.updatedAt} />
+                    <input type="hidden" name="versionId" value={item.meta.latestVersionId ?? ''} />
+                    <label>
+                      <span class="hidden">New count for {titleOf(item.data)}</span>
+                      <input name="count" type="number" min="0" step="1" required value={countOf(item.data)} />
+                    </label>
+                    <button type="submit">Save</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {pages > 1 && (
+        <nav aria-label="Pages">
+          {page > 1 && <a href={`?page=${page - 1}`}>Previous</a>}
+          <span>Page {page} of {pages}</span>
+          {page < pages && <a href={`?page=${page + 1}`}>Next</a>}
+        </nav>
+      )}
+    </main>
+  </body>
+</html>
+
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; color: #1a1a1a; }
+  main { max-width: 60rem; margin: 0 auto; }
+  table { width: 100%; border-collapse: collapse; }
+  caption { text-align: left; color: #555; padding-bottom: 0.5rem; }
+  th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd; }
+  form { display: flex; gap: 0.5rem; }
+  input[type='number'] { width: 6rem; }
+  .saved { color: #0a6b2c; }
+  .error { color: #a61b1b; }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  nav { display: flex; gap: 1rem; margin-top: 1rem; }
+</style>

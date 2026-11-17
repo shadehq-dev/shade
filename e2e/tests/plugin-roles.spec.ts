@@ -11,7 +11,7 @@ test('the Roles screen shows a plugin\'s role with its required actions locked a
   const card = page.getByTestId('role-slot-probe.lead')
   await expect(card.getByRole('heading', { name: 'Slot probe: Probe lead' })).toBeVisible()
   await expect(card.getByText('Leads the probe team')).toBeVisible()
-  await expect(card.getByTestId('role-manages')).toHaveText('Its team members manage: Slot probe: Probe helper, Slot probe: Probe lead')
+  await expect(card.getByTestId('role-gives')).toHaveText('Its team members manage: Slot probe: Probe helper, Slot probe: Probe lead')
 
   await card.getByRole('button', { name: 'Edit' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit Slot probe: Probe lead' })
@@ -27,8 +27,8 @@ test('the Roles screen shows a plugin\'s role with its required actions locked a
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 
   // A forged request can't take the required action off, nor add one from outside the plugin.
-  expect((await page.request.put('/api/roles/slot-probe.lead', { data: { name: 'slotProbe.roles.lead', actions: ['slot-probe.write'] } })).status()).toBe(422)
-  expect((await page.request.put('/api/roles/slot-probe.lead', { data: { name: 'slotProbe.roles.lead', actions: ['slot-probe.read', 'media.read'] } })).status()).toBe(422)
+  expect((await page.request.put('/api/roles/slot-probe.lead', { data: { name: 'slotProbe.roles.lead', grants: [{ action: 'slot-probe.write' }] } })).status()).toBe(422)
+  expect((await page.request.put('/api/roles/slot-probe.lead', { data: { name: 'slotProbe.roles.lead', grants: [{ action: 'slot-probe.read' }, { action: 'media.read' }] } })).status()).toBe(422)
   // Nor delete it while the plugin is installed.
   expect((await page.request.delete('/api/roles/slot-probe.lead')).status()).toBe(409)
 })

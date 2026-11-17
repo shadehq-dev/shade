@@ -277,7 +277,7 @@
     },
     "customRoles": {
       "pageTitle": "Roles",
-      "intro": "Custom roles give editors exactly the actions you choose, for example \"Blog editor: only posts\". Give one to an editor on the Team page; it replaces the editor defaults.",
+      "intro": "Every role in one place. The built-in roles show what they hold; custom roles give editors exactly the actions you choose, for example \"Blog editor: only posts\". Give one to an editor on the Team page; it replaces the editor defaults.",
       "none": "No custom roles yet. Editors without one have the editor defaults.",
       "new": "New role",
       "editTitle": "Edit {name}",
@@ -295,8 +295,8 @@
       "deleteFailed": "Could not delete the role",
       "deleted": "{name} deleted",
       "requiredAction": "Always held: the plugin needs it",
-      "manages": "Its team members manage: {roles}",
-      "managesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
+      "gives": "Its team members manage: {roles}",
+      "givesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
       "pluginOnly": "A plugin’s role holds only that plugin’s own actions.",
       "fields": "Fields",
       "fieldsIntro": "Per collection this role may read, each field can be read only or hidden. A field left on Edit follows the collection’s own actions.",
@@ -315,6 +315,30 @@
         "all": "All entries",
         "group": "Their group’s entries",
         "own": "Only their own"
+      },
+      "builtIn": "Built-in roles",
+      "builtInSummary": "{actions} actions",
+      "builtInNote": "A built-in role can’t be changed. Make a custom role to give an editor other actions.",
+      "custom": "Custom roles",
+      "view": "View",
+      "why": {
+        "title": "Why can’t they?",
+        "intro": "Pick a team member and an action to see whether they may do it, and if not, why.",
+        "member": "Team member",
+        "action": "Action",
+        "check": "Check",
+        "failed": "Could not check this",
+        "allowed": "{member} may do this: {action}.",
+        "switched-off": "{member} can’t do this now: {action}. Its plugin or feature is switched off.",
+        "not-granted": "{member} can’t do this: {action}. Their role, {role}, doesn’t include it. Add it to the role, or give them another role.",
+        "condition": "{member} can do this only for some entries: {action}.",
+        "ceiling": {
+          "admin": "{member} can’t do this: {action}. It stays with admins, whatever a role holds.",
+          "in-person": "{member} can’t do this: {action}. Only a person signed in can, never a token.",
+          "reauth": "{member} can’t do this: {action}. It needs signing in again, never a token.",
+          "never-plugin": "{member} can’t do this: {action}. No plugin or program may.",
+          "never-ai": "{member} can’t do this: {action}. The AI never may: a person does it."
+        }
       }
     },
     "errors": {
@@ -358,7 +382,8 @@
       "pluginRoleInstalled": "This role belongs to the {plugin} plugin: it goes when the plugin is removed",
       "needsRole": "Give this team member a role to reactivate them: their plugin role is gone",
       "groupNotFound": "Group not found",
-      "groupTaken": "A group \"{name}\" already exists"
+      "groupTaken": "A group \"{name}\" already exists",
+      "grantConditions": "Field rules and entry limits belong to a collection: the same on each of its actions, and entry limits only on editing, deleting and publishing."
     },
     "groups": {
       "tab": "Groups",

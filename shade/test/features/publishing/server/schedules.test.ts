@@ -2,6 +2,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import { roleGrants } from '../../../../kernel/permissions.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -158,13 +159,13 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
 
   it('runs with the custom role the editor has then (decision 0006)', async () => {
     const actions = ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish']
-    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
+    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', grants: roleGrants({ actions }) })
     const pia = await createTeamMember(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(asPia, { title: 'Spring sale', slug: 'spring-sale' })
     await createSchedule(asPia, { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(5) })
     // The role loses publishing before the time: it fails, though a plain editor could publish.
-    await updateCustomRole(system(), 'page-publisher', { name: 'Page publisher', actions: actions.filter(action => action !== 'collections.entry-probe-pages.publish') })
+    await updateCustomRole(system(), 'page-publisher', { name: 'Page publisher', grants: roleGrants({ actions: actions.filter(action => action !== 'collections.entry-probe-pages.publish') }) })
     await runDueSchedules(system(), new Date(Date.now() + 6 * 60_000))
     expect((await listSchedules(system(), { type: 'entry', collection: PAGES, id: page.id }))[0]).toMatchObject({ status: 'failed' })
     expect((await getPage(system(), page.id)).status).toBe('draft')

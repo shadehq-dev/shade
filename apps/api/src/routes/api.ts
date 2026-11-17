@@ -129,9 +129,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/releases/:id/preview', previews.release)
     .delete('/previews/shares/:id', previews.revoke)
 
-  // Custom roles (decision 0006).
+  // Roles (decision 0006, decision 0050): custom and plugin roles, the built-in ones read only, and "why can't they".
   personal.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
+    .get('/roles/built-in', roles.builtIn)
+    .get('/roles/why', roles.why)
     .post('/roles', roles.store)
     .put('/roles/:key', roles.update)
     .delete('/roles/:key', roles.destroy)

@@ -30,8 +30,8 @@ test('a custom role hides one field and makes another read only', async ({ page,
   await expect(fields.getByText('2 fields set')).toBeVisible()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId(`role-${key}`)).toBeVisible()
-  const role = (await (await page.request.get('/api/roles')).json() as { key: string, fieldRules: unknown }[]).find(found => found.key === key)
-  expect(role?.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
+  const role = (await (await page.request.get('/api/roles')).json() as { key: string, grants: { action: string, fields?: Record<string, string> }[] }[]).find(found => found.key === key)
+  expect(role?.grants.filter(grant => grant.fields).map(grant => [grant.action, grant.fields])).toEqual(['collections.entry-probe-posts.create', 'collections.entry-probe-posts.read', 'collections.entry-probe-posts.update'].map(action => [action, { excerpt: 'hidden', date: 'read' }]))
 
   await createTeamMember(page.request, { email, name: 'Wim Writer', role: 'editor', password, customRole: key })
   const created = await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: `Fietsen ${stamp}`, slug: `fietsen-${stamp}`, date: '2026-11-01', excerpt: `Geheime samenvatting ${stamp}` } } })

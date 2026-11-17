@@ -1,3 +1,4 @@
+import { roleGrants } from '@shadestack/core/permissions'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
 import { setFeatureSwitch } from '@shadestack/core/plugins'
@@ -33,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open, over the API', 
     one = testApp(test.db, { ...options, redis: redis.connect('one') })
     two = testApp(test.db, { ...options, redis: redis.connect('two') })
     const system = systemContext(test.db)
-    await createCustomRole(system, { key: 'pages-only', name: 'Pages only', actions: ['collections.entry-probe-pages.read'] })
+    await createCustomRole(system, { key: 'pages-only', name: 'Pages only', grants: roleGrants({ actions: ['collections.entry-probe-pages.read'] }) })
     await createTeamMember(system, { email: 'anna@example.test', name: 'Anna', role: 'editor', password: 'een-lang-genoeg-wachtwoord' })
     await createTeamMember(system, { email: 'bram@example.test', name: 'Bram', role: 'editor', password: 'een-lang-genoeg-wachtwoord' })
     await createTeamMember(system, { email: 'cas@example.test', name: 'Cas', role: 'editor', customRole: 'pages-only', password: 'een-lang-genoeg-wachtwoord' })

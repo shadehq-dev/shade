@@ -277,7 +277,7 @@
     },
     "customRoles": {
       "pageTitle": "Rollen",
-      "intro": "Eigen rollen geven redacteuren precies de acties die jij kiest, bijvoorbeeld \"Blogredacteur: alleen berichten\". Geef er een aan een redacteur op de pagina Team; die vervangt de standaardrechten van een redacteur.",
+      "intro": "Alle rollen op één plek. De ingebouwde rollen tonen wat ze mogen; eigen rollen geven redacteuren precies de acties die je kiest, bijvoorbeeld \"Blogredacteur: alleen berichten\". Geef er een aan een redacteur op de Team-pagina; die vervangt de standaard van redacteuren.",
       "none": "Nog geen eigen rollen. Redacteuren zonder rol hebben de standaardrechten.",
       "new": "Nieuwe rol",
       "editTitle": "{name} bewerken",
@@ -295,8 +295,8 @@
       "deleteFailed": "Kon de rol niet verwijderen",
       "deleted": "{name} verwijderd",
       "requiredAction": "Altijd: de plugin heeft dit nodig",
-      "manages": "Teamleden met deze rol beheren: {roles}",
-      "managesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
+      "gives": "Teamleden met deze rol beheren: {roles}",
+      "givesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
       "pluginOnly": "Een rol van een plugin heeft alleen de eigen acties van die plugin.",
       "fields": "Velden",
       "fieldsIntro": "Per collectie die deze rol mag bekijken kan elk veld alleen-lezen of verborgen zijn. Een veld op Bewerken volgt de eigen acties van de collectie.",
@@ -315,6 +315,30 @@
         "all": "Alle items",
         "group": "Items van hun groep",
         "own": "Alleen hun eigen"
+      },
+      "builtIn": "Ingebouwde rollen",
+      "builtInSummary": "{actions} acties",
+      "builtInNote": "Een ingebouwde rol kun je niet wijzigen. Maak een eigen rol om een redacteur andere acties te geven.",
+      "custom": "Eigen rollen",
+      "view": "Bekijken",
+      "why": {
+        "title": "Waarom mag iemand iets niet?",
+        "intro": "Kies een teamlid en een actie om te zien of die het mag, en zo niet, waarom.",
+        "member": "Teamlid",
+        "action": "Actie",
+        "check": "Bekijken",
+        "failed": "Dit kon niet worden bekeken",
+        "allowed": "{member} mag dit: {action}.",
+        "switched-off": "{member} mag dit nu niet: {action}. De plug-in of functie staat uit.",
+        "not-granted": "{member} mag dit niet: {action}. Hun rol, {role}, bevat het niet. Voeg het toe aan de rol, of geef ze een andere rol.",
+        "condition": "{member} mag dit alleen bij sommige items: {action}.",
+        "ceiling": {
+          "admin": "{member} mag dit niet: {action}. Het blijft bij beheerders, wat een rol ook bevat.",
+          "in-person": "{member} mag dit niet: {action}. Alleen een ingelogd persoon mag het, nooit een token.",
+          "reauth": "{member} mag dit niet: {action}. Het vraagt opnieuw inloggen, nooit een token.",
+          "never-plugin": "{member} mag dit niet: {action}. Geen plug-in of programma mag het.",
+          "never-ai": "{member} mag dit niet: {action}. De AI mag het nooit: een persoon doet het."
+        }
       }
     },
     "errors": {
@@ -358,7 +382,8 @@
       "pluginRoleInstalled": "Deze rol hoort bij de plugin {plugin}: hij verdwijnt als de plugin wordt verwijderd",
       "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen",
       "groupNotFound": "Groep niet gevonden",
-      "groupTaken": "Er bestaat al een groep \"{name}\""
+      "groupTaken": "Er bestaat al een groep \"{name}\"",
+      "grantConditions": "Veldregels en itemgrenzen horen bij een collectie: dezelfde bij elk van haar acties, en itemgrenzen alleen bij bewerken, verwijderen en publiceren."
     },
     "groups": {
       "tab": "Groepen",

@@ -416,7 +416,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   it('raises the admins rule for custom roles and for an admin made active again, not for an editor', async () => {
     const [anna, ed] = [await user('anna@example.org'), await user('ed@example.org')]
-    await audit('roles.create', 'Created the role Reviewer', at(0.5), { actions: ['content.read'] })
+    await audit('roles.create', 'Created the role Reviewer', at(0.5), { grants: [{ action: 'content.read' }] })
     await audit('roles.update', 'Changed the role Reviewer', at(0.5), { added: ['media.upload'], removed: [] })
     await audit('roles.delete', 'Deleted the role Old', at(0.5))
     await audit('team.manage', 'Updated user anna@example.org', at(0.5), { changes: { active: { from: false, to: true } } }, { targetType: 'team-member', targetId: anna.id })

@@ -205,7 +205,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
 
   // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
   // page never does (plugin configuration stays with admins, whatever the plugin's actions).
-  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['content.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'] } })
+  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, grants: ['content.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'].map(action => ({ action })) } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
   await createTeamMember(page.request, { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` })

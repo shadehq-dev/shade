@@ -250,6 +250,14 @@ export function listActions(): string[] {
 }
 
 /**
+ * The actions a built-in role holds now (decision 0050 point 3: roles of origin `core`), A–Z: the admin every
+ * registered action, the editor and AI roles their defaults with what collections and plugins grant them.
+ */
+export function builtInGrantsOf(role: GrantableRole | 'admin'): string[] {
+  return [...grants.get(role) ?? []].sort()
+}
+
+/**
  * What a team member may do with one field of a collection's entries (decision 0006 point 16): change it (`edit`), only
  * see it (`read`) or not see it at all (`hidden`). Set per top-level field; the fields inside a group, repeater or blocks
  * field follow it.
@@ -599,13 +607,21 @@ export function decide(actor: DecidingActor, action: string, target?: DecideTarg
     if (refused) return { allowed: false, reason: 'ceiling', class: refused }
   }
   if (!holds(actor, action)) return { allowed: false, reason: 'not-granted' }
-  if (target) {
-    const collection = COLLECTION_ACTION.exec(action)
-    if (collection && LIMITED_VERBS.has(collection[2]!) && !withinEntryLimit(entryLimitOf(actor, collection[1]!), actor.id ?? '', target.entry, target.groups)) {
-      return { allowed: false, reason: 'condition' }
-    }
+  if (target && !withinEntryLimit(entriesConditionOf(actor, action), actor.id ?? '', target.entry, target.groups)) {
+    return { allowed: false, reason: 'condition' }
   }
   return ALLOWED
+}
+
+/**
+ * The `entries` condition of the actor's grant of `action` (decision 0050 point 2): `own`, `group`, or null for every
+ * entry. A collection's update, delete and publish take their collection's limit (`entryLimitOf`); a plugin's own
+ * action the condition on its grant, which the plugin applies to its own tables (the SDK's `conditionsOf`).
+ */
+export function entriesConditionOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, action: string): EntryLimit | null {
+  const collection = COLLECTION_ACTION.exec(action)
+  if (collection) return LIMITED_VERBS.has(collection[2]!) ? entryLimitOf(actor, collection[1]!) : null
+  return customGrantsOf(actor)?.get(action)?.entries ?? null
 }
 
 /** True when `actor` may perform `action` (`decide`); anonymous (`null`) actors never may. */
@@ -615,11 +631,12 @@ export function can(actor: DecidingActor | null | undefined, action: Action): bo
 
 /**
  * Throws UNAUTHORIZED for anonymous callers and FORBIDDEN when `decide` refuses `action` (a `permissionRefused`, which
- * the API counts per actor, decision 0019). The first line of every core service. Narrows `actor` to non-null.
+ * the API counts per actor, decision 0019). The first line of every core service. Narrows `actor` to non-null. With
+ * `target` (an entry, its creator and groups, and the actor's own groups), also the grant's `entries` condition on it.
  */
-export function assertCan(actor: Actor | null | undefined, action: Action): asserts actor is Actor {
+export function assertCan(actor: Actor | null | undefined, action: Action, target?: DecideTarget): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (!decide(actor, action).allowed) {
+  if (!decide(actor, action, target).allowed) {
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
     if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`)
     if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`)

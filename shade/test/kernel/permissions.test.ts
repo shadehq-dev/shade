@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entriesConditionOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -503,5 +503,42 @@ describe('roles as grants (decision 0050 points 2 and 3)', () => {
       { action: 'team.roles.give', roles: ['shop.clerk'] }
     ])
     expect(roleView(grants)).toEqual({ ...view, actions: [...view.actions].sort() })
+  })
+})
+
+describe('conditions on any grant, and the built-in roles (decision 0050 points 2, 3 and 8)', () => {
+  afterEach(() => resetPermissions())
+
+  it('reads a plugin action\'s entries condition from its grant, and a collection\'s from its limit', () => {
+    registerActions('shop', { 'shop.orders.read': [], 'shop.orders.manage': [] } as never)
+    registerCollectionActions([{ slug: 'notes' }] as never)
+    setCustomRoles([{ key: 'clerk', grants: [{ action: 'shop.orders.read', entries: 'group' }, { action: 'shop.orders.manage' }, { action: 'collections.notes.update', entries: 'own' }, { action: 'collections.notes.read' }] }])
+    const clerk: Actor = { ...actor('editor'), customRole: 'clerk' }
+    expect(entriesConditionOf(clerk, 'shop.orders.read')).toBe('group')
+    expect(entriesConditionOf(clerk, 'shop.orders.manage')).toBeNull()
+    expect(entriesConditionOf(clerk, 'collections.notes.update')).toBe('own')
+    expect(entriesConditionOf(clerk, 'collections.notes.read')).toBeNull()
+    expect(entriesConditionOf(actor('editor'), 'shop.orders.read')).toBeNull()
+  })
+
+  it('checks one row with assertCan and its target: the creator, or a group shared with the member', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    setCustomRoles([{ key: 'clerk', grants: [{ action: 'shop.orders.read', entries: 'group' }] }])
+    const clerk: Actor = { ...actor('editor'), customRole: 'clerk' }
+    const row = (createdBy: string | null, groups: string[]) => ({ entry: { createdBy, groups }, groups: ['north'] })
+    expect(() => assertCan(clerk, 'shop.orders.read' as Action, row(clerk.id, []))).not.toThrow()
+    expect(() => assertCan(clerk, 'shop.orders.read' as Action, row('someone', ['north']))).not.toThrow()
+    expect(() => assertCan(clerk, 'shop.orders.read' as Action, row('someone', ['south']))).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    // Without a row, the grant alone decides.
+    expect(() => assertCan(clerk, 'shop.orders.read' as Action)).not.toThrow()
+  })
+
+  it('lists what each built-in role holds now', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never, { editor: ['shop.orders.read'] } as never)
+    expect(builtInGrantsOf('admin')).toContain('shop.orders.read')
+    expect(builtInGrantsOf('admin')).toContain('settings.update')
+    expect(builtInGrantsOf('editor')).toContain('shop.orders.read')
+    expect(builtInGrantsOf('editor')).not.toContain('settings.update')
+    expect(builtInGrantsOf('ai')).toEqual([...builtInGrantsOf('ai')].sort())
   })
 })
