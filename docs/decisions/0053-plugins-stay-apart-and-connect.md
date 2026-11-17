@@ -1,11 +1,11 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Proposed** (17 November 2026). Nothing of it is built. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Nothing of it is built. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
-core keeps. It would amend [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a contributed
-starter may ask), [0011](0011-visitors-routes-and-groups.md) points 5 and 6 (the contact beside the account) and
-[0018](0018-privacy-and-the-european-market.md) (finding and erasing a person by contact).
+core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a
+contributed starter may ask), [0011](0011-visitors-routes-and-groups.md) points 5 and 6 (the contact beside the
+account) and [0018](0018-privacy-and-the-european-market.md) point 3 (finding and erasing a person by contact).
 
 ## Context
 Dimitri asked (17 November 2026) which building blocks are missing for the official plugins to work together as
@@ -33,9 +33,10 @@ another or each stays in its own plugin, open to connections. A reading of the c
   and list columns (D2, D3) are planned for core's entries only.
 - **MCP tools**: only website editing has them, so an AI building a page can't read or set up products, services or
   forms.
-- **The shared primitives forms and commerce stand on** are planned and unbuilt: webhook verification (C1), notify
+- **The shared primitives forms and commerce stand on** are part built. Incoming webhook verification (C1) is merged
+  (shade#249), and the money type (C9) is being integrated with C2, C5, C6 and C13 as phase C's first wave. Notify
   channels (C3), a spam helper (C7, the honeypot is written twice today, in core's forms and in appointments),
-  plugins' email templates (C8), a money type (C9) and uploads on plugin routes (D7).
+  plugins' email templates (C8) and uploads on plugin routes (D7) are still to be built.
 
 ## Decision
 1. **Each plugin owns its own data and screens; no plugin owns a part of another.** A plugin connects to others in
@@ -86,7 +87,11 @@ another or each stays in its own plugin, open to connections. A reading of the c
    5. A plugin sees only its own rows of a contact. Seeing what others know is the admin's People screen, where each
       plugin adds a panel for a contact (point 5); the team member needs each plugin's own read action.
    6. The profile table of 0011 point 6 stays for what a plugin keeps about an account; a contact is the person
-      before and beside any account.
+      before and beside any account. An organisation groups accounts ([0054](0054-organisations-group-accounts.md));
+      it holds no contacts.
+   7. A contact is found by its email address now. It may later carry a confirmed phone number, for notify's
+      WhatsApp and SMS channels (C3): a second way to find and confirm the same contact, confirmed the same way, not a
+      second kind of contact.
    (to be built, as batch C12b beside C12; commerce's orders, appointments' bookings and the forms plugin's
    submissions are its first users)
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
@@ -94,7 +99,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
    and actions as a framework-free client entry of their own package; the website editor's starters use them like any
    other frontend (T2). Website editing is one frontend, not the way in. (to be built, T2)
-9. **Order.** The shared primitives come first (C1, C3, C7, C8, C9, D7), then the contact (point 6) and D8 (point 3),
+9. **Order.** The shared primitives come first: C1 is built and C9 is in phase C's first wave; C3, C7 and C8 follow
+   in phase C, and D7 comes with E3. Then the contact (point 6, beside C12) and D8 (point 3, with E2),
    then the payments plugin (E2) and the forms plugin (E3) with points 2 and 4, then panels (point 5), MCP tools
    (point 7) and the headless helpers (point 8).
 
@@ -137,10 +143,13 @@ another or each stays in its own plugin, open to connections. A reading of the c
 ## Revisit when
 - A pair of plugins needs an answer from each other without one requiring the other: events and contributions were
   not enough.
-- A client asks for contact fields shared by every plugin (a phone number, a company): that is a CRM, a plugin of its
-  own.
-- A contact needs more than an email address to be found (people known only by phone).
+- A client asks for contact fields shared by every plugin (a company, a postal address): that is a CRM, a plugin of
+  its own.
+- A contact needs to be found by something other than an email address or a confirmed phone number.
 
 ## History
 - 17 November 2026: proposed, from Dimitri's question about the building blocks between official plugins and his
   answer that a shared person is necessary, and a reading of the code at workspace `origin/main` that day.
+- 17 November 2026: accepted by Dimitri, with two changes: a contact may later carry a confirmed phone number for
+  notify's channels (point 6.7), and the Context and the order (point 9) say what of phase C is built or in its first
+  wave. 0009 point 21, 0011 points 5 and 6 and 0018 point 3 amended; C12b added to the batch plan.
