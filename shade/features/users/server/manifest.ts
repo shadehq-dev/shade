@@ -9,6 +9,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import {
   declaredUserRoles,
   includedUserRoles,
+  givesGrantsOf,
   isPlainObject,
   isAbilityName,
   isUserRoleName,
@@ -31,7 +32,7 @@ declare module '../../../kernel/plugins/define' {
      * The plugin's part of users (decision 0011). `roles`: its user roles, by short name: people with different jobs on
      * the frontend, such as staff of a location and their managers. Each gives the abilities it `can`, has those of the
      * roles it `includes`, may be given for one row of one of the plugin's tables (`scope: 'locations'` for
-     * `<plugin>_locations`, a table with an `id`), and lets its members give and take the roles it `canGive` (roles it
+     * `<plugin>_locations`, a table with an `id`), and lets its members give and take the roles its `users.roles.give` names (roles it
      * includes, in their own scope). User routes need an ability with `auth: { user: 'bookings.read' }`; `inScope`
      * narrows rows to the scopes where the user has one; `assignUserRole` is the only way the plugin gives roles.
      * Stored as `<plugin>:<role>`; on the install consent, and an update that widens them asks again. A role's
@@ -82,7 +83,7 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
 /**
  * Every problem of a plugin's manifest part `users` and the abilities its user routes need (decision 0011): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, what is not built yet (a role's `default`, the
- * part's `profile`), `includes` of a role it doesn't have or in a cycle, `canGive` of a role that is not below it
+ * part's `profile`), `includes` of a role it doesn't have or in a cycle, `users.roles.give` (or `canGive`) of a role that is not below it
  * (itself, its level or above), a scope that is not one of the plugin's own tables, roles per different tables that
  * include each other or give one ability, a scoped role giving one without that scope, a route ability no role gives,
  * and `shares.userRoles` of a role it doesn't have.
@@ -115,7 +116,16 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
       for (const key of Object.keys(role).filter(key => !USER_ROLE_KEYS.includes(key))) problems.push(`user role "${name}": "${key.slice(0, 40)}" is not one of ${USER_ROLE_KEYS.join(', ')}`)
       // Decision 0011 point 11: default roles are to be built; until they are, a plugin that declares one does not load.
       if (role.default !== undefined) problems.push(`user role "${name}": default is not built yet in this SHADE`)
-      problems.push(...listProblems(`user role "${name}": can`, role.can, isAbilityName, USER_ROLE_LIMITS.abilities))
+      // `can`: abilities, and at most one grant `{ ability: 'users.roles.give', roles }` (decision 0050 point 9).
+      const grants = givesGrantsOf(role.can)
+      const abilities = Array.isArray(role.can) ? role.can.filter(item => !grants.includes(item as Record<string, unknown>)) : role.can
+      problems.push(...listProblems(`user role "${name}": can`, abilities, isAbilityName, USER_ROLE_LIMITS.abilities))
+      if (grants.length > 1) problems.push(`user role "${name}": can holds users.roles.give once`)
+      for (const grant of grants) {
+        if (grant.roles === undefined || Object.keys(grant).some(key => key !== 'ability' && key !== 'roles')) problems.push(`user role "${name}": users.roles.give is { ability: 'users.roles.give', roles: [...] }`)
+        problems.push(...listProblems(`user role "${name}": users.roles.give`, grant.roles, isUserRoleName, USER_ROLE_LIMITS.links))
+      }
+      if (grants.length && role.canGive !== undefined) problems.push(`user role "${name}": give roles with users.roles.give or canGive, not both`)
       problems.push(...listProblems(`user role "${name}": includes`, role.includes, isUserRoleName, USER_ROLE_LIMITS.links))
       problems.push(...listProblems(`user role "${name}": canGive`, role.canGive, isUserRoleName, USER_ROLE_LIMITS.links))
       if (role.scope !== undefined && (typeof role.scope !== 'string' || !isUserRoleName(role.scope))) problems.push(`user role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations)`)
@@ -163,7 +173,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
     for (const name of Object.keys(roles)) {
       const role = roles[name]!
       const below = new Set(includedUserRoles(roles, name))
-      for (const given of role.canGive) {
+      for (const given of role.gives) {
         if (!Object.hasOwn(roles, given)) problems.push(`user role "${name}" can give "${given}", which the plugin does not declare`)
         else if (given === name) problems.push(`user role "${name}" can give itself: a role's members may only give roles below their own`)
         else if (!below.has(given)) problems.push(`user role "${name}" can give "${given}", which is not below it: a role gives only roles it includes (directly or through others), never one at its own level or above`)

@@ -257,6 +257,14 @@ describe('schedule lines (decision 0010 point 17)', () => {
 })
 
 describe('team role lines (plugin roles)', () => {
+  it('lists the roles a role gives the same way whether it names them with team.roles.give or manages (decision 0050)', () => {
+    const roles = (curator: Record<string, unknown>) => ({ name: 'readme-cards', version: '1.0.0', description: 'Cards', capabilities: { teamRoles: {} }, permissions: { actions: { 'readme-cards.cards.read': [] }, roles: { curator: { label: 'Curator', ...curator } } } }) as never
+    const granted = derivedCapabilities(roles({ required: ['readme-cards.cards.read', { action: 'team.roles.give', roles: ['curator'] }] })).teamRoles
+    const managed = derivedCapabilities(roles({ required: ['readme-cards.cards.read'], manages: ['curator'] })).teamRoles
+    expect(granted).toEqual(managed)
+    expect(JSON.stringify(granted)).toContain('role curator manages curator')
+  })
+
   it('lists each role with what it holds and manages, so an update that changes one asks again', () => {
     const manifest = (roles: Record<string, unknown>) => plugin({
       name: 'readme-cards',

@@ -37,7 +37,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     the Errors screen says).
   - `server/alerts.ts` — the rules (`failed-sign-ins`, `rate-limited`, `new-token`, `plugins`, `admins` — users
     created as admins, role and custom role changes, admins made active again, `roles.create` and `roles.update` —,
-    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.canGive`, decision
+    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.canGive`, a key the audit meta keeps, decision
     0011) —,
     `permission-refusals`, `plugin-refusals` — one plugin acting as itself refused `PLUGIN_REFUSAL_SURGE` (10) times
     in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and

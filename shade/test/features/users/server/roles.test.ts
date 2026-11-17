@@ -133,7 +133,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
       name: 'keeper',
       abilities: ['user-probe.tasks.manage', 'user-probe.tasks.read'],
       includes: ['user-probe:helper'],
-      canGive: ['user-probe:helper'],
+      gives: ['user-probe:helper'],
       scope: 'places',
       scopes: [{ id: places.b, label: 'Noord' }, { id: places.a, label: 'Zuid' }]
     })

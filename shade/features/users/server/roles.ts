@@ -23,7 +23,7 @@ import './kept-data.ts'
  * User roles (decision 0011): plugins declare them (the users feature part registers them here), core keeps who has
  * which (`user_memberships`) and checks them before a plugin's code runs. Roles are given and taken in two ways only,
  * both audited: by admins on the user's screen (`users.roles`), and by users whose role can give lower ones
- * (`canGive`), through the SDK's `assignUserRole`, in their own scopes and the plugin's own roles only.
+ * (`users.roles.give`, decision 0050 point 9), through the SDK's `assignUserRole`, in their own scopes and the plugin's own roles only.
  */
 
 /** A role of a loaded plugin, as the feature part registered it. */
@@ -37,7 +37,8 @@ interface RegisteredRole {
   abilities: string[]
   /** Every role it includes, directly or through others, by short name. */
   includes: string[]
-  canGive: string[]
+  /** The roles its members give and take (`users.roles.give`). */
+  gives: string[]
   /** Its scope table, when it has one. */
   scope: { name: string, table: PgTable, id: PgColumn, label: PgColumn | null } | null
 }
@@ -66,7 +67,7 @@ export function registerUserRoles(plugin: { name: string, users?: unknown, requi
       stored: storedUserRole(plugin.name, name),
       abilities: userRoleAbilities(declared, name),
       includes: includedUserRoles(declared, name),
-      canGive: [...declared[name]!.canGive],
+      gives: [...declared[name]!.gives],
       scope: scopeName && table && id ? { name: scopeName, table, id, label: columns.find(column => column.name === 'name' || column.name === 'title') ?? null } : null
     })
   }
@@ -76,7 +77,7 @@ export function registerUserRoles(plugin: { name: string, users?: unknown, requi
 /**
  * True when a membership fits its role as the plugin declares it now (decision 0011): for a scoped role, a scope given
  * for that same table; for a role without one, no scope. One given before the role had a scope, for another table, or
- * before its scope was removed gives nothing (routes, `inScope`, `canGive`): an update never widens what an existing
+ * before its scope was removed gives nothing (routes, `inScope`, `users.roles.give`): an update never widens what an existing
  * member may do. The admin sees it marked, and can take it.
  */
 export function membershipFits(role: Pick<RegisteredRole, 'scope'>, row: { scope: string | null, scopeTable: string | null }): boolean {
@@ -189,7 +190,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
         role: role.stored,
         scope,
         // A role whose members give roles themselves is a security alert when given (decision 0019).
-        canGive: role.canGive.length > 0,
+        canGive: role.gives.length > 0,
         by: change.by
       }
     })
@@ -209,9 +210,9 @@ export const AssignUserRoleInput = z.strictObject({
  * A user gives or takes a role of `plugin` (decision 0011), as the SDK's `assignUserRole` asks; core checks, from the
  * memberships now, never from what the plugin hands over:
  * - the role is `plugin`'s own, never another plugin's (shared or not): FORBIDDEN;
- * - the giver has a role of `plugin` that can give it (`canGive`), which `validatePlugin` keeps to the roles it
+ * - the giver has a role of `plugin` that can give it (`users.roles.give`), which `validatePlugin` keeps to the roles it
  *   includes, so never their own level or above; for a scoped role, in a scope where they have that role themselves
- *   (or a role without a scope that can give it): FORBIDDEN otherwise, also for a plugin with no `canGive` at all;
+ *   (or a role without a scope that can give it): FORBIDDEN otherwise, also for a plugin with no `users.roles.give` at all;
  * - never their own roles, and only an account with a confirmed address (FORBIDDEN, NOT_FOUND for none);
  * - the scope is a row of the role's scope table (VALIDATION);
  * - `byUserId` is the user of the request `ctx` was made for (`bindRequestUser`, which only the plugin dispatcher calls
@@ -232,8 +233,8 @@ export async function assignUserRoleAs(ctx: ServiceContext, plugin: string, byUs
     const target = await accountOf(tx, change.user)
     if (!target || !target.emailVerified) throw notFound({ key: 'users.errors.noConfirmedUser' }, 'No user account with a confirmed address')
     if (target.id === by) throw forbidden({ key: 'users.errors.ownRoles' }, 'A user cannot change their own roles')
-    // The giver's roles of this plugin, now: those whose `canGive` has the role.
-    const givers = new Map([...roles.values()].filter(candidate => candidate.plugin === plugin && candidate.canGive.includes(role.name)).map(giver => [giver.stored, giver]))
+    // The giver's roles of this plugin, now: those whose `users.roles.give` names the role.
+    const givers = new Map([...roles.values()].filter(candidate => candidate.plugin === plugin && candidate.gives.includes(role.name)).map(giver => [giver.stored, giver]))
     // Locked until this change is written, so an admin taking the giver's role meanwhile waits for it, or wins.
     const held = givers.size
       ? (await tx.select({ role: userMemberships.role, scope: userMemberships.scope, scopeTable: userMemberships.scopeTable }).from(userMemberships)
@@ -255,7 +256,7 @@ const optionOf = (role: RegisteredRole): Omit<UserRoleOption, 'scopes'> => ({
   name: role.name,
   abilities: role.abilities.map(ability => `${role.plugin}.${ability}`),
   includes: role.includes.map(name => storedUserRole(role.plugin, name)),
-  canGive: role.canGive.map(name => storedUserRole(role.plugin, name)),
+  gives: role.gives.map(name => storedUserRole(role.plugin, name)),
   scope: role.scope?.name ?? null
 })
 
@@ -364,7 +365,7 @@ export async function takeUserRole(ctx: ServiceContext, userId: string, membersh
       targetType: 'user',
       targetId: row.userId,
       summary: `Took the user role ${row.role}${row.scope ? ` in ${role?.scope?.name ?? 'scope'} ${row.scope}` : ''}`,
-      meta: { change: 'take', role: row.role, scope: row.scope, canGive: (role?.canGive.length ?? 0) > 0, by: { teamMember: ctx.actor!.id } }
+      meta: { change: 'take', role: row.role, scope: row.scope, canGive: (role?.gives.length ?? 0) > 0, by: { teamMember: ctx.actor!.id } }
     })
   })
   return listUserMemberships(ctx, userId)

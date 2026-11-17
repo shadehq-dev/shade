@@ -52,19 +52,21 @@ export const TeamMember = z.object({
   name: z.string(),
   role: TeamRole,
   /**
-   * Editors only: their custom role (decision 0006), whose actions replace the editor defaults. `actions` lets the
-   * admin check permissions for the signed-in user (`useCan`).
+   * Editors only: their custom role (decision 0006), whose grants replace the editor defaults (decision 0050 point 3).
+   * `grants` lets the admin check permissions for the signed-in user (`useCan`), hide and lock fields by their field
+   * rules (`fields`) and show the Team screen to a holder of `team.roles.give`.
    */
   customRole: z.object({
     key: CustomRoleKey,
     name: z.string(),
-    actions: z.array(z.string()),
+    grants: z.array(z.object({
+      action: z.string(),
+      fields: z.record(z.string(), z.enum(['read', 'hidden'])).optional(),
+      entries: z.enum(['own', 'group']).optional(),
+      roles: z.array(CustomRoleKey).optional()
+    })),
     /** A plugin's role: the plugin that declares it. */
-    plugin: z.string().optional(),
-    /** A plugin's role: the roles whose members its holder may manage on the Team screen. */
-    manages: z.array(CustomRoleKey).optional(),
-    /** Its field rules (decision 0006 point 16): the entry editor hides and locks fields with them. */
-    fieldRules: z.record(z.string(), z.record(z.string(), z.enum(['read', 'hidden']))).optional()
+    plugin: z.string().optional()
   }).nullable(),
   active: z.boolean(),
   /**

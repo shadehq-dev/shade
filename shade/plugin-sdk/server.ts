@@ -37,9 +37,9 @@ export {
   type ShadePlugin
 } from '../kernel/plugins/define.ts'
 // User roles (decision 0011): what the manifest part `users` declares.
-export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles.ts'
+export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers, UsersRolesGiveGrant } from '../kernel/plugins/user-roles.ts'
 // Plugin roles: the team roles `permissions.roles` declares.
-export type { PluginTeamRole } from '../kernel/plugins/team-roles.ts'
+export type { PluginTeamRole, TeamRolesGiveGrant } from '../kernel/plugins/team-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
 // A plugin's own shape in an instance's export (decision 0003 point 11.4): the manifest's `export`.
 export type { PluginExportBody, PluginExportWrite } from '../features/instance-export/server/manifest.ts'
@@ -178,7 +178,7 @@ export function inScope(column: PgColumn, user: Pick<PluginUser, 'id' | 'roles'>
   return scopes.length ? inArray(column, scopes) : sql`false`
 }
 /**
- * Gives or takes one of the plugin's own user roles (decision 0011), for a user whose role can give it (`canGive`): the
+ * Gives or takes one of the plugin's own user roles (decision 0011), for a user whose role can give it (`users.roles.give`): the
  * only way a plugin gives roles. `by` is the user route's `request.user`; core checks, from the memberships now:
  * - the role is this plugin's (never another plugin's, shared or not), and one of `by`'s roles of this plugin can give
  *   it, which is always a role below their own;

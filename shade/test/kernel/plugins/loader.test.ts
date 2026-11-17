@@ -100,7 +100,18 @@ describe('validatePlugin', () => {
       expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: [action] } })), action).toThrow(`"${action}" in actions is not one of the plugin's own actions`)
     }
     expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the plugin\'s own actions')
-    // `manages` names only the plugin's own roles: never a core role, a custom role or another plugin's.
+    // The roles a role gives (`team.roles.give` in `required`, decision 0050 point 3) are the plugin's own only, never
+    // a core role, a custom role or another plugin's; the same for `manages`, read until 0.1.0.
+    for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.manager']) {
+      expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: [other] }] } })), other).toThrow(`"${other}" in team.roles.give is not one of the plugin's own roles`)
+    }
+    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).not.toThrow()
+    // One way at a time, only in `required`, only that grant, and naming roles.
+    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: ['boss'] }], manages: ['boss'] } }))).toThrow('give roles with team.roles.give or manages, not both')
+    for (const required of [[{ action: 'team.manage' }], [{ action: 'team.roles.give' }], [{ action: 'team.roles.give', roles: ['boss'], fields: {} }], [{ action: 'team.roles.give', roles: ['boss'] }, { action: 'team.roles.give', roles: ['boss'] }]]) {
+      expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required } })), JSON.stringify(required)).toThrow('required must be a list of the plugin\'s actions')
+    }
+    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', actions: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).toThrow('actions must be a list of the plugin\'s actions')
     for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.clerk', 'other-shop:clerk']) {
       expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', manages: [other] } })), other).toThrow(`"${other}" in manages is not one of the plugin's own roles`)
     }

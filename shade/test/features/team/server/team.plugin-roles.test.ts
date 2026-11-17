@@ -20,7 +20,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * Plugin roles: a holder of a plugin role with `manages` manages the members of those roles on the Team screen, and
+ * Plugin roles: a holder of a plugin role with `team.roles.give` (decision 0050 point 3, was `manages`) manages the members of those roles on the Team screen, and
  * nobody else, in core's team services, whatever the request says.
  */
 
@@ -34,7 +34,7 @@ const shop = (name: string): ShadePlugin => ({
   permissions: {
     actions: { [`${name}.orders.read`]: [], [`${name}.stock.manage`]: [] } as never,
     roles: {
-      manager: { label: 'Manager', required: [`${name}.orders.read`], manages: ['manager', 'clerk'] },
+      manager: { label: 'Manager', required: [`${name}.orders.read`, { action: 'team.roles.give', roles: ['manager', 'clerk'] }] },
       clerk: { label: 'Clerk', required: [`${name}.stock.manage`] },
       // Managed by nobody but admins.
       auditor: { label: 'Auditor', required: [`${name}.orders.read`] }

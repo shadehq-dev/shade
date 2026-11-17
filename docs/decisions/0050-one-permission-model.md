@@ -1,7 +1,8 @@
 # 0050 — One permission model: principals, roles of grants, ceilings by action class
 
 **Status: Accepted** (15 November 2026). Partly built: points 4 and 7 (the classes, `CEILINGS` and `decide()`, batch P1b
-part 1, 16 November 2026); points 1 to 3, 5, 6 and 8 to 10 are to be built in P1b's parts 2 to 4. Batch P1 of the 0049
+part 1), and points 2, 3, 9's `users.roles.give` and 10's `grants` column (roles as grants, part 2; 16 November 2026);
+points 1, 5, 6, 8 and the Roles screen are to be built in P1b's parts 3 and 4. Batch P1 of the 0049
 plan (shade-workspace: plans/core-boundary-batches-2026-11-15.md); built before phase C (Dimitri, 17 November 2026), so
 the primitives and the payments, forms, editorial and import plugins are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
 [0008](0008-one-capabilities-declaration.md) point 2 (`uses`), [0011](0011-visitors-routes-and-groups.md) (user roles,
@@ -133,10 +134,10 @@ had to pick which lists its actions go on, and the four new official plugins of 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An action registered without a ceiling class reaches plugins, tokens or AI | The type refuses a core action without classes; registration refuses a plugin's | `shade/test/kernel/permissions.test.ts`: "decides the classes of every registered action: core's, collections' and plugins'", "refuses an action without decided classes, or with unknown ones (decision 0050 point 4)" |
-| The migration widens a custom role | Rows are converted one to one; the access sweep runs before and after | (to be built) a migration test on data, and the existing access sweep (`apps/api/test/sweep`) |
+| The migration widens a custom role | Rows are converted one to one; the access sweep runs before and after | `shade/test/migrations/role-grants-migration.test.ts`: "turns each role's actions, rules, limits and manages into grants, as the role service builds them", "gives every member the same permissions as before"; the access sweep (`apps/api/test/sweep`) before and after |
 | A token outlives its member's demotion | Token grants are intersected with the member's at every request | (to be built) a test: demote the member, the token loses the action |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
-| `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin` | (to be built) a scope test |
+| `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |
 | AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | `shade/test/kernel/permissions.test.ts`: "refuses to the AI exactly what MCP never reached, with publishing and deleting every collection", "refuses a collection that grants the AI publishing or deleting, or names unknown classes" |
 | The classes widen what a list refused | Each list is checked against the classes it became | `shade/test/kernel/permissions.test.ts`: "refuses to custom roles exactly what stayed with admins", "refuses to plugins and programs exactly what was forbidden to plugins", "refuses to tokens exactly what was forbidden to automation tokens"; the access sweep (`apps/api/test/sweep`) before and after |
 
@@ -161,3 +162,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
   (point 5), maintenance stays a request's check (point 7), and the five places the mess review found are in the
   Context. Decided with it: a read or build token never holds the `in-person` reads (`team.read`, `tokens.read`,
   `programs.read`), and no collection may give the `ai` role publishing or deleting (Dimitri, 16 November 2026).
+- 16 November 2026: built in part (batch P1b part 2): roles are grants (`custom_roles.grants`, migration
+  `0071_team_role_grants`), `team.roles.give` (classes `in-person` and `never-ai`) replaces `manages`, and
+  `users.roles.give` replaces `canGive`; both earlier names are read until 0.1.0 (Dimitri, 16 November 2026). The
+  Roles screen still edits actions, field rules and entry limits until part 4.

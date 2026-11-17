@@ -56,7 +56,7 @@
       "choose": "Choose a role",
       "abilities": "Members may: {abilities}",
       "noAbilities": "Members may do nothing extra yet.",
-      "canGive": "Members of this role may give others these roles themselves: {roles}. Giving it raises a security alert.",
+      "gives": "Members of this role may give others these roles themselves: {roles}. Giving it raises a security alert.",
       "scope": "For which {scope}",
       "chooseScope": "Choose one",
       "needsConfirmed": "Roles are given only to accounts with a confirmed email address.",

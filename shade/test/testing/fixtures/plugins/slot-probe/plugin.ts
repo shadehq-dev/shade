@@ -36,7 +36,7 @@ export default definePlugin({
   permissions: {
     actions: ACTIONS,
     roles: {
-      lead: { label: 'slotProbe.roles.lead', description: 'slotProbe.roles.leadDescription', required: ['slot-probe.read'], actions: ['slot-probe.write'], manages: ['lead', 'helper'] },
+      lead: { label: 'slotProbe.roles.lead', description: 'slotProbe.roles.leadDescription', required: ['slot-probe.read', { action: 'team.roles.give', roles: ['lead', 'helper'] }], actions: ['slot-probe.write'] },
       helper: { label: 'slotProbe.roles.helper' }
     }
   },

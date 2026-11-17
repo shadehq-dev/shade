@@ -42,7 +42,7 @@ export default definePlugin({
     roles: {
       member: { can: ['ping'] },
       helper: { scope: 'places', can: ['tasks.read'] },
-      keeper: { scope: 'places', includes: ['helper'], can: ['tasks.manage'], canGive: ['helper'] }
+      keeper: { scope: 'places', includes: ['helper'], can: ['tasks.manage', { ability: 'users.roles.give', roles: ['helper'] }] }
     }
   },
   // Plugins that require it may check what its helpers may do (shared roles, decision 0011).

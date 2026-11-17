@@ -132,11 +132,11 @@ const givenBy = (membership: UserMembership) => membership.givenBy
               {{ chosen.abilities.length ? t('users.roles.abilities', { abilities: chosen.abilities.map(abilityLabel).join(', ') }) : t('users.roles.noAbilities') }}
             </p>
             <UAlert
-              v-if="chosen.canGive.length"
+              v-if="chosen.gives.length"
               color="warning"
               variant="subtle"
               icon="i-lucide-shield-alert"
-              :description="t('users.roles.canGive', { roles: chosen.canGive.map(roleLabel).join(', ') })"
+              :description="t('users.roles.gives', { roles: chosen.gives.map(roleLabel).join(', ') })"
             />
             <UFormField v-if="chosen.scope" :label="t('users.roles.scope', { scope: chosen.scope })">
               <USelect
