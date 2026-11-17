@@ -294,7 +294,8 @@ What changed against the old records:
     - Every change is audited (`roles.create`, `roles.update`, `roles.delete`, and `team.update` when a team member's
       role changes), and raises the `admins` security alert.
 12. **API tokens are SHADE's own**, for systems, not people: hashed, shown once, with expiry, revocation and last use
-    tracked; managed on the API tokens screen with `tokens.manage`, where a token's **kind** and, for a data token, its
+    tracked (to the minute: written only when the one stored is older, so a request sends no write for it most of the
+    time); managed on the API tokens screen with `tokens.manage`, where a token's **kind** and, for a data token, its
     collections and their access, or for an automation token its actions, are chosen.
     - **read**: only reads, whatever its owner may do. **build**: reads like a read token and may report builds
       (`build.report`); no other token does. **mcp**: for AI accounts' MCP clients; an account leaving the `ai` role
@@ -749,3 +750,5 @@ check it.
   batch P1b part 4).
 - 17 November 2026: a plugin role's `manages`, read until 0.1.0, removed: it gives roles only with `team.roles.give` in
   `required` (point 15.1), batch K2 (mess review rank 2).
+- 17 November 2026: a token's last use is written only when the one stored is older than a minute, instead of an UPDATE
+  on every request (point 12; read and publish speed RP4).

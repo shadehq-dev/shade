@@ -26,6 +26,10 @@ trigger, errors) come in part 4.
   `ctx` is on (`withDb(ctx, tx)`, or `inTransaction`'s context) and gives it back; it throws outside a transaction, for
   an undeclared event, for data that doesn't fit its schema or is over 64 KB (`EVENT_DATA_MAX_BYTES`), and past a chain
   of 8 (`EVENT_CHAIN_MAX`: each event emitted while a subscriber handles another, `runInEvent`, is its child).
+  `emitEvents(ctx, [{ name, subject, data }, …])` writes several the same way, together: each is checked first (one
+  refused writes none), one statement writes the events and two each durable subscriber's deliveries, however many
+  (read and publish speed RP4; `emitEvent` is its one-event case). The paths follow, a plugin switch's item paths and
+  the deleted media files emit theirs with it (`test/features/events/server/emit.test.ts`, "several at once").
   It writes one delivery per durable subscriber with the event and runs the immediate ones after the commit, so it
   needs a transaction SHADE runs (`inTransaction`; one opened by hand is refused). `principalOf(actor)` names who
   caused it. `emit(ctx, name, subject, data)` is the SDK's: a plugin's own declared event, by its name in `emits`

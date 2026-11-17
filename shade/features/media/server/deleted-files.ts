@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
-import { defineEvent, emitEvent } from '../../events/server/index.ts'
+import { defineEvent, emitEvents } from '../../events/server/index.ts'
 
 /*
  * A stored file was deleted (decision 0017 point 11.3; 0049's extension point D5, decision 0051): one event per file,
@@ -30,7 +30,7 @@ export async function mediaFilesDeleted(ctx: ServiceContext, keys: readonly stri
   if (!keys.length) return
   try {
     await inTransaction(ctx, async (tx) => {
-      for (const key of keys) await emitEvent(tx, 'media.file.deleted', { type: 'file', id: key }, { url: ctx.files.url(key) })
+      await emitEvents(tx, keys.map(key => ({ name: 'media.file.deleted', subject: { type: 'file', id: key }, data: { url: ctx.files.url(key) } })))
     })
   } catch (error) {
     log.error('deleted media files: their events were not written', { error })

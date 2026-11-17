@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { defineEvent, emitEvent, extendExternalView, subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
 import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, type PublishedAddress } from './addresses.ts'
@@ -88,9 +88,10 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
       await tx.insert(publicPaths).values(rows.slice(at, at + 500))
         .onConflictDoUpdate({ target: publicPaths.key, set: { path: sql`excluded.path`, updatedAt: new Date() } })
     }
-    for (let at = 0; at < moves.length; at += MOVES_PER_EVENT) {
-      await emitEvent(here, 'paths.addresses.moved', { type: 'paths', id: 'addresses' }, { moves: moves.slice(at, at + MOVES_PER_EVENT) })
-    }
+    // Together (`emitEvents`, read and publish speed RP4): a template's move writes dozens of them.
+    const parts: { moves: AddressMove[] }[] = []
+    for (let at = 0; at < moves.length; at += MOVES_PER_EVENT) parts.push({ moves: moves.slice(at, at + MOVES_PER_EVENT) })
+    await emitEvents(here, parts.map(data => ({ name: 'paths.addresses.moved', subject: { type: 'paths', id: 'addresses' }, data })))
   })
   return moves
 }

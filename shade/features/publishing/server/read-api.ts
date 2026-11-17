@@ -5,6 +5,7 @@ import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
+import { shareSettingsRead } from '../../settings/server/index.ts'
 
 /*
  * The read API's manifest part for plugins (decision 0013): a plugin adds read models under its own prefix,
@@ -138,6 +139,8 @@ export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: 
   return reader.db.transaction(async (tx) => {
     await tx.execute(sql`set transaction read only`)
     await tx.execute(sql`select 1`)
+    // Read-only, so it may take the request's read of the site settings (read and publish speed RP4).
+    shareSettingsRead(tx)
     return read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext)
   })
 }

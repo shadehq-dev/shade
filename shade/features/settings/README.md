@@ -20,7 +20,10 @@ code it describes.
   cards show with `ChangedMeanwhileAlert` and a reload; a change of the default language takes the `settings.language`
   lock before it looks for content, which entry creation holds shared (`holdDefaultLanguage`), so a first entry being
   stored is waited for and then counted; a changed Site URL or time zone is announced on the `site` channel), `readSiteSettings` (server code and the
-  content API).
+  content API). The API reads the row once per request (`withSettingsRead`, its request middleware; read and publish
+  speed RP4): outside transactions every service that asks gets that read; a transaction reads the row itself, but
+  for a read-only one that shares it (`shareSettingsRead`, the plugins' read models); a change of the settings in the
+  request forgets the read (`test/features/settings/server/settings.test.ts`, "read once per request").
 - **Reading field by field** (`readSettings`): a missing field takes its default, and so does one that no longer fits
   (a time zone the runtime no longer knows), logged once; the others are kept. A save writes such a field back as it
   was stored unless it replaces it (`toStore`), so no default is ever saved that an admin has not seen.

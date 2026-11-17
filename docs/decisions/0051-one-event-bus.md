@@ -53,6 +53,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 3. **Emitting is writing, in the transaction.** `emitEvent(ctx, name, subject, data)`, with `ctx` on the change's
    transaction, writes the event in that transaction (the table `events`; its durable deliveries are jobs of the
    outbox, point 4). An event exists exactly when its change committed. Emitting outside a transaction is refused.
+   Several events of one change are written together with `emitEvents` (one statement for the events, two for each
+   durable subscriber's deliveries), each still checked, delivered and heard on its own.
    It takes the context, not the transaction alone as `enqueue` does: the event names who caused it, its request and
    its parent event, and a plugin may emit only its own (`emit(ctx, 'order.paid', subject, data)`, as
    `<plugin>.order.paid`).
@@ -193,3 +195,5 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   the website, analytics and appointments plugins included, and a plugin still never hears its own switch-off (the
   declaration's `notHeardBy`); untrusted plugins' format version 1 with `onPublish` and `onUnpublish` goes with them,
   batch K2 (mess review rank 2).
+- 17 November 2026: `emitEvents` writes the events of one change together; the paths follow, a plugin switch and the
+  deleted media files use it (point 3; read and publish speed RP4). Core's own: plugins still emit one at a time.

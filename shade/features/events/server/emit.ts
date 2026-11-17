@@ -5,7 +5,7 @@ import { forbidden } from '../../../kernel/errors.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
 import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.ts'
 import { assertRoom } from '../../limits/server/index.ts'
-import { announceJobs, enqueue } from '../../queue/server/index.ts'
+import { announceJobs, enqueueMany } from '../../queue/server/index.ts'
 import { eventDeclaration } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent } from './chain.ts'
 import { events } from './events.sql.ts'
@@ -39,55 +39,88 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
  * plugin emits through `emit`, which names its own.
  */
 export async function emitEvent(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
-  if (!(ctx.db instanceof PgTransaction)) throw new Error(`The event ${name} is emitted outside a transaction: emit it in the transaction of the change it is about`)
-  const declaration = eventDeclaration(name)
-  if (!declaration) throw new Error(`The event ${name} is not declared`)
-  if (declaration.data) {
-    const checked = declaration.data.safeParse(data)
-    if (!checked.success) throw new Error(`The data of ${name} does not fit its declaration: ${checked.error.message}`)
-  }
-  const json = JSON.stringify(data ?? null)
-  if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
+  const [event] = await emitEvents(ctx, [{ name, subject, data }])
+  return event!
+}
+
+/** One of the events `emitEvents` writes. */
+export interface EventToEmit {
+  name: string
+  subject: EventSubject
+  data: unknown
+}
+
+/**
+ * Writes several events as `emitEvent` writes one, in the transaction `ctx` is on, and gives them back in the order
+ * given (read and publish speed RP4: the paths follow writes 53 when a template's item path moves 5,300 items). One
+ * statement for the events and two for each durable subscriber's deliveries, however many events, instead of four or
+ * more an event. Each is checked first, so one that is refused leaves none written. Each subscriber gets each event,
+ * one delivery an event as before (keyed by the event); its `wants` is asked once an event name. After the commit the
+ * immediate subscribers hear each event, in order.
+ */
+export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit[]): Promise<ShadeEvent[]> {
+  if (!(ctx.db instanceof PgTransaction)) throw new Error(`The event ${list[0]?.name ?? '(none)'} is emitted outside a transaction: emit it in the transaction of the change it is about`)
+  if (!list.length) return []
   const parent = handledEvent()
   const depth = parent ? parent.depth + 1 : 0
-  if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
   const requestId = ctx.requestId ?? currentRequestId() ?? null
   const causedBy = principalOf(ctx.actor)
-  const [row] = await ctx.db.insert(events).values({
-    name,
-    source: declaration.source,
-    subjectType: subject.type,
-    subjectId: subject.id,
+  const checked = list.map(({ name, subject, data }) => {
+    const declaration = eventDeclaration(name)
+    if (!declaration) throw new Error(`The event ${name} is not declared`)
+    if (declaration.data) {
+      const fits = declaration.data.safeParse(data)
+      if (!fits.success) throw new Error(`The data of ${name} does not fit its declaration: ${fits.error.message}`)
+    }
+    const json = JSON.stringify(data ?? null)
+    if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
+    if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
+    // The id is made here, so each row written is found again by it whatever order the database answers in.
+    return { id: globalThis.crypto.randomUUID(), name, source: declaration.source, subject, json }
+  })
+  const rows = await ctx.db.insert(events).values(checked.map(item => ({
+    id: item.id,
+    name: item.name,
+    source: item.source,
+    subjectType: item.subject.type,
+    subjectId: item.subject.id,
     causedBy,
     parentId: parent?.id ?? null,
     depth,
     requestId,
-    data: JSON.parse(json) as object
-  }).returning({ id: events.id, at: events.at })
-  const event: ShadeEvent = { id: row!.id, name, source: declaration.source, subject: { type: subject.type, id: subject.id }, at: row!.at.toISOString(), causedBy, requestId, data: JSON.parse(json) as unknown }
-  const subscribers = subscribersOf(name)
+    data: JSON.parse(item.json) as object
+  }))).returning({ id: events.id, at: events.at })
+  const at = new Map(rows.map(row => [row.id, row.at]))
+  const emitted: ShadeEvent[] = checked.map(item => ({ id: item.id, name: item.name, source: item.source, subject: { type: item.subject.type, id: item.subject.id }, at: at.get(item.id)!.toISOString(), causedBy, requestId, data: JSON.parse(item.json) as unknown }))
+
+  // Each durable subscriber's deliveries together, keyed by the event: one delivery waiting per event and subscriber,
+  // however it is asked for again.
   let durable = 0
-  for (const subscriber of subscribers) {
-    if (subscriber.delivery !== 'durable') continue
-    if (subscriber.wants && !await subscriber.wants(ctx.db, name)) continue
-    // Keyed by the event: one delivery waiting per event and subscriber, however it is asked for again.
-    await enqueue(ctx.db, subscriber.queue, { event: event.id }, { key: event.id, eventId: event.id })
-    durable++
+  for (const name of new Set(emitted.map(event => event.name))) {
+    const named = emitted.filter(event => event.name === name)
+    for (const subscriber of subscribersOf(name)) {
+      if (subscriber.delivery !== 'durable') continue
+      if (subscriber.wants && !await subscriber.wants(ctx.db, name)) continue
+      await enqueueMany(ctx.db, subscriber.queue, named.map(event => ({ data: { event: event.id }, key: event.id, eventId: event.id })))
+      durable += named.length
+    }
   }
   // Also the check that this is a transaction SHADE runs: `afterCommit` refuses one opened by hand.
   await afterCommit(ctx, async () => {
     if (durable) announceJobs(ctx)
-    for (const subscriber of subscribers) {
-      if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
-      try {
-        await subscriber.handle(ctx, event)
-      } catch (error) {
-        // At most once: lost, and its repair puts it right.
-        ctx.log.warn('an immediate subscriber failed', { event: name, subscriber: subscriber.key, repair: subscriber.repair, error })
+    for (const event of emitted) {
+      for (const subscriber of subscribersOf(event.name)) {
+        if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
+        try {
+          await subscriber.handle(ctx, event)
+        } catch (error) {
+          // At most once: lost, and its repair puts it right.
+          ctx.log.warn('an immediate subscriber failed', { event: event.name, subscriber: subscriber.key, repair: subscriber.repair, error })
+        }
       }
     }
   })
-  return event
+  return emitted
 }
 
 /**

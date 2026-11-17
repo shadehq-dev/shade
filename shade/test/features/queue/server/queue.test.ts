@@ -12,7 +12,7 @@ import { recordSpans } from '../../../testing/trace.ts'
 import { recordError } from '../../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
-import { cancelJob, consumedQueues, defineQueue, enqueue, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
+import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import '../../../../features/queue/server/kept-data.ts'
 
 /*
@@ -202,6 +202,23 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(await waiting()).toEqual([{ text: 'next week' }])
     expect(await cancelJob(test.db, probe, 'reminder:1')).toBe(true)
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ key: 'reminder:1', outcome: 'done' }])
+  })
+
+  // Read and publish speed RP4: several keyed jobs in two statements (an event's deliveries, emitted together).
+  it('writes keyed jobs together as enqueue writes each, replacing what waits under a key, and refuses a key twice', async () => {
+    const now = Date.now()
+    await enqueue(test.db, probe, { text: 'old' }, { key: 'reminder:1', runAt: new Date(now + 3600_000) })
+    const ids = await enqueueMany(test.db, probe, [
+      { data: { text: 'new' }, key: 'reminder:1', runAt: new Date(now + 7200_000) },
+      { data: { text: 'other' }, key: 'reminder:2', runAt: new Date(now + 3600_000) }
+    ])
+    expect(ids).toHaveLength(2)
+    expect(await waiting()).toEqual([{ text: 'new' }, { text: 'other' }])
+    const rows = await test.db.select().from(tables.queueOutbox)
+    expect(rows.find(row => row.key === 'reminder:1')).toMatchObject({ id: ids[0], runAt: new Date(now + 7200_000) })
+    expect(rows.find(row => row.key === 'reminder:2')?.id).toBe(ids[1])
+    await expect(enqueueMany(test.db, probe, [{ data: { text: 'a' }, key: 'same' }, { data: { text: 'b' }, key: 'same' }])).rejects.toThrow(/keys of their own/)
+    expect(await enqueueMany(test.db, probe, [])).toEqual([])
   })
 
   it('keeps a job that replaces one already sent: the old one ending does not finish the new one (state machines S1)', async () => {

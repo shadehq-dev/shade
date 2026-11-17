@@ -1,4 +1,4 @@
-import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span } from '@shadestack/core/services'
+import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span, withSettingsRead } from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 
@@ -50,7 +50,8 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
     const started = performance.now()
     const incoming = c.req.header('traceparent')
     const method = methodOf(c)
-    await runWithRequestId(requestId, () => span(method, { 'http.request.method': method, 'shade.request_id': requestId }, async (current) => {
+    // The site settings are read once in a request (withSettingsRead, read and publish speed RP4).
+    await runWithRequestId(requestId, () => withSettingsRead(() => span(method, { 'http.request.method': method, 'shade.request_id': requestId }, async (current) => {
       await next()
       const route = routeOf(c)
       const status = c.res.status
@@ -67,6 +68,6 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
         status,
         durationMs: Math.round(performance.now() - started)
       })
-    }, { root: true, kind: 'server', ...(parseTraceParent(incoming, trustIds) && incoming ? { parent: incoming } : {}) }))
+    }, { root: true, kind: 'server', ...(parseTraceParent(incoming, trustIds) && incoming ? { parent: incoming } : {}) })))
   }
 }

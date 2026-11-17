@@ -386,6 +386,7 @@ export async function resolveApiTokenUse(
       grants: apiTokens.grants,
       actions: apiTokens.actions,
       expiresAt: apiTokens.expiresAt,
+      lastUsedAt: apiTokens.lastUsedAt,
       user: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
     })
     .from(apiTokens)
@@ -397,12 +398,15 @@ export async function resolveApiTokenUse(
   if (row.kind === 'mcp' && row.user.role !== 'ai') return null
   if (row.kind === 'automation' && row.user.role === 'ai') return null
 
-  await ctx.db.update(apiTokens)
-    .set({ lastUsedAt: new Date() })
-    .where(and(
-      eq(apiTokens.id, row.id),
-      or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
-    ))
+  // The last use is written at most once an interval, and only sent when the one read is older (read and publish speed
+  // RP4): before, an UPDATE that matched no row went with every request. Two requests at once may both send it; the
+  // condition keeps the second from writing again.
+  const stale = new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)
+  if (!row.lastUsedAt || row.lastUsedAt < stale) {
+    await ctx.db.update(apiTokens)
+      .set({ lastUsedAt: new Date() })
+      .where(and(eq(apiTokens.id, row.id), or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, stale))))
+  }
   // A program's token acts as the program, with what its declaration uses (decision 0002 point 14).
   if (row.kind === 'program') return { actor: programActor(row.name, row.actions ?? []), tokenId: row.id }
   // Every other token acts as its member, within its own set (decision 0050 point 5).

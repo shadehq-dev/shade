@@ -396,6 +396,37 @@ describe('team service', () => {
     await expectCode(revokeApiToken(as(ann), 'not-a-uuid'), 'NOT_FOUND')
   })
 
+  // Read and publish speed RP4: the token's touch is one write a minute, not one UPDATE on every request.
+  it('writes the last use of a token only when the one stored is older than the interval', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const read = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
+    const updates: string[] = []
+    const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+    client.options.debug = (_connection, query) => {
+      if (/^update "api_tokens"/.test(query.trim())) updates.push(query)
+    }
+    const lastUsed = async () => (await test.db.select({ at: tables.apiTokens.lastUsedAt }).from(tables.apiTokens).where(eq(tables.apiTokens.id, read.token.id)))[0]!.at
+    try {
+      // Never used: written at the first use; then not again within the minute.
+      expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
+      const first = await lastUsed()
+      expect(first).not.toBeNull()
+      expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
+      expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
+      expect(updates).toHaveLength(1)
+      expect(await lastUsed()).toEqual(first)
+
+      // Older than the interval: written again.
+      await test.db.update(tables.apiTokens).set({ lastUsedAt: new Date(Date.now() - 61_000) }).where(eq(tables.apiTokens.id, read.token.id))
+      updates.length = 0
+      expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
+      expect(updates).toHaveLength(1)
+      expect((await lastUsed())!.getTime()).toBeGreaterThan(Date.now() - 5_000)
+    } finally {
+      client.options.debug = undefined
+    }
+  })
+
   it('makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0006 point 12)', async () => {
     const ann = await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')
