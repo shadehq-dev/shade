@@ -155,7 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     expect(await checkSandboxPackage(as(), file())).toMatchObject({ name: 'weather', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'], installed: null, asksForMore: true })
     const audit = await test.db.select().from(tables.auditLog)
-    expect(audit.map(entry => entry.action)).toContain('plugins.uploads')
+    expect(audit.map(entry => entry.action)).toContain('plugins.untrusted')
   })
 
   it('refuses an untrusted install in flight when untrusted plugins stop being allowed meanwhile (the concurrency pass)', async () => {

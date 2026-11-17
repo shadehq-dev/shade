@@ -10,7 +10,7 @@ instance default that admins set and a layout of each team member on top of it.
 
 - Shared: `shade/features/dashboard/shared/dashboard.ts`: `DashboardModule`, `SaveDashboardLayoutInput`,
   `DashboardLayoutView`, `DASHBOARD_SIZES` (`small`, `medium`, `wide`) and `MAX_DASHBOARD_MODULES` (24).
-- Table: `shade/features/dashboard/server/dashboard.sql.ts`: `dashboard_layouts` (migration `0032_dashboard_layouts`):
+- Table: `shade/features/dashboard/server/dashboard.sql.ts`: `dashboard_layouts`:
   one row per team member (`owner_id`, cascade) and at most one without an owner, the instance default.
 - Services: `shade/features/dashboard/server/dashboard.ts`: `getDashboardLayout` (own, else the default, else
   `built-in` with no modules, which the admin builds from the modules it knows), `saveDashboardLayout` and

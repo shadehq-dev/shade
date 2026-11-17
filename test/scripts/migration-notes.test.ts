@@ -7,13 +7,13 @@ import { migrationProblems, readmeRows, renames } from '../../scripts/migration-
 const scratch = mkdtempSync(join(tmpdir(), 'shade-migration-notes-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-/* Core's migrations say what they do, and a rename names its test (kernel/db/migrations/README.md, "Adding one"). */
+/* Core's migrations say what they do, and from 0.1.0 a rename names its test (kernel/db/migrations/README.md, "Adding one"). */
 describe('the migrations\' notes (pnpm migrations:notes)', () => {
   it('finds nothing missing in core\'s migrations', () => {
     expect(migrationProblems()).toEqual([])
   })
 
-  it('finds a migration without a header, without a row, and a rename without its test', () => {
+  it('finds a migration without a header, without a row, and, once renames need tests, a rename without its test', () => {
     const checkout = join(scratch, 'shade')
     const dir = join(checkout, 'migrations')
     mkdirSync(join(checkout, 'shade', 'test'), { recursive: true })
@@ -36,7 +36,12 @@ describe('the migrations\' notes (pnpm migrations:notes)', () => {
       '| `0003_tested_rename` | Renames `a`. Tested in `test/rename.test.ts` | A reason |',
       '| `0005_lost_test` | Renames `key`. Tested in `shade/test/gone.test.ts` | A reason |'
     ].join('\n'))
+    // Until 0.1.0 a rename needs no test (decision 0002 point 6): only the header and the row count.
     expect(migrationProblems(dir, checkout)).toEqual([
+      '0001_bare.sql: no header comment (start it with -- lines: what it does and why)',
+      '0002_unlisted: no row in README.md'
+    ])
+    expect(migrationProblems(dir, checkout, { renamesNeedTests: true })).toEqual([
       '0001_bare.sql: no header comment (start it with -- lines: what it does and why)',
       '0002_unlisted: no row in README.md',
       '0004_untested_rename: renames a table or a column, but its README row names no test ("Tested in `…`")',

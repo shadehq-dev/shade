@@ -22,7 +22,7 @@ describe.skipIf(!TEST_DATABASE_URL)('token requests', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'admin' }).returning()
-    const token = (name: string) => ({ userId: user!.id, name, tokenHash: name, prefix: name, kind: 'read' as const })
+    const token = (name: string) => ({ teamMemberId: user!.id, name, tokenHash: name, prefix: name, kind: 'read' as const })
     const [one, two] = await test.db.insert(tables.apiTokens).values([token('one'), token('two')]).returning()
     tokenId = one!.id
     otherId = two!.id

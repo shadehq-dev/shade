@@ -63,7 +63,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   its label as the `legend` and a `label` around each `input type="radio"`, the first one `required`). The Form block
   went with the blocks (editor plan C9).
 - A field's type: `FormFieldType`, the `forms` collection's **Type** options and the `forms_fields_type_check`
-  constraint (migration `0029_forms_radio_field` added `radio`). `checkValue` checks a `select` and a `radio` alike
+  constraint. `checkValue` checks a `select` and a `radio` alike
   (`defaultChoice`). The answers are stored as text with their label, so the submissions screen, the CSV export, the
   email and the plugins' `PluginFormSubmission` need no case per type. **Choices** shows for both kinds of choice
   through `showIf: { field: 'type', in: ['select', 'radio'] }` (`fields/base.ts`, `fieldShown`).

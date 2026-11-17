@@ -46,7 +46,7 @@ What switching optional core features off, pausing and resuming them is made of 
 ### Code
 
 - **The table**: `server/features.sql.ts` (`feature_switches`, one row per optional feature switched off or on again,
-  with its pause; migration `0037_settings_feature_switches`). A feature without a row is on.
+  with its pause). A feature without a row is on.
 - **Services**: `server/features.ts`. `listFeatures` and `setFeature` (`features.manage`: admins; one switch at a time on
   an advisory lock, audited as `features.enable` and `features.disable`; switching off clears a pause, switching on
   again sets `resumedAt`, so the health round counts only what fails from then on), `listOffFeatures`
@@ -72,7 +72,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 ### Code
 
 - **The switch**: `server/maintenance.sql.ts` (`maintenance`, one row: on, the message of at most 200 characters, since,
-  by whom; migration `0042_settings_maintenance`), `server/maintenance.ts` (`readMaintenance`, `refreshMaintenance`,
+  by whom), `server/maintenance.ts` (`readMaintenance`, `refreshMaintenance`,
   `getMaintenance`, `setMaintenanceMode`, `switchMaintenanceAsSystem`), `shared/maintenance.ts` (`MaintenanceInfo`,
   `MaintenanceMessage`, `SetMaintenanceInput`). Audited as `maintenance.on` (also a new message) and `maintenance.off`,
   announced on the `maintenance` channel.

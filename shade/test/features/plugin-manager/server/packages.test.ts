@@ -456,14 +456,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     await test.db.execute(sql.raw(`insert into drizzle.__drizzle_migrations_ledger (hash, created_at) values ('a', 1700000000000)`))
     try {
       await installPluginPackage(ctx(), declaring({ name: 'ledger', version: '1.0.0' }), trusting())
-      await test.db.insert(tables.dataTasks).values({ id: 'ledger:prices', version: 2, state: 'running' })
+      await test.db.insert(tables.dataMigrationsTable).values({ id: 'ledger:prices', version: 2, state: 'running' })
       await expect(installPluginPackage(ctx(), contracting, trusting())).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('its data migration prices must be done at version 2 or later first (version 2 is running)') })
       expect(await test.db.select({ version: tables.pluginPackages.version }).from(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))).toEqual([{ version: '1.0.0' }])
-      await test.db.update(tables.dataTasks).set({ state: 'done', finishedAt: new Date() }).where(eq(tables.dataTasks.id, 'ledger:prices'))
+      await test.db.update(tables.dataMigrationsTable).set({ state: 'done', finishedAt: new Date() }).where(eq(tables.dataMigrationsTable.id, 'ledger:prices'))
       expect(await installPluginPackage(ctx(), contracting, trusting())).toMatchObject({ version: '2.0.0' })
     } finally {
       await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))
-      await test.db.delete(tables.dataTasks)
+      await test.db.delete(tables.dataMigrationsTable)
       await test.db.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
     }
   })

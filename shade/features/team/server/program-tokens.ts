@@ -15,7 +15,7 @@ import { apiTokens } from './team.sql.ts'
 export async function issueProgramToken(tx: DbOrTx, input: { ownerId: string, program: string, actions: readonly string[] }): Promise<{ id: string, raw: string, prefix: string }> {
   const raw = generateToken('shd')
   const [created] = await tx.insert(apiTokens)
-    .values({ userId: input.ownerId, name: input.program, kind: 'program', actions: [...input.actions], tokenHash: hashToken(raw), prefix: raw.slice(0, 10) })
+    .values({ teamMemberId: input.ownerId, name: input.program, kind: 'program', actions: [...input.actions], tokenHash: hashToken(raw), prefix: raw.slice(0, 10) })
     .returning({ id: apiTokens.id, prefix: apiTokens.prefix })
   return { id: created!.id, raw, prefix: created!.prefix }
 }

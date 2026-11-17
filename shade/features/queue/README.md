@@ -25,7 +25,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   last try is given up without running. A job still running when its worker stops, past the stop deadline less five
   seconds, has its signal aborted and is given back at once (`release`), the try not counted (decision 0002 point
   15.3). A handler that throws `QueueHandBack` leaves its job to another container: it goes back after the delay
-  asked (`release` with a delay), its try not counted (a background data task during a rolling update).
+  asked (`release` with a delay), its try not counted (a background data migration during a rolling update).
 - **What stays.** Finished jobs are kept without their data for the retention kind `queue-jobs` (7 days by default).
   Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0002 point 17).
 - **Redis restarts.** Valkey in the deploy template keeps no data on disk. The driver makes a queue's consumer group
@@ -37,9 +37,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 
 ## Code
 
-- `shade/features/queue/server/queue.sql.ts`: `queue_outbox`, migrations `0022_queue_outbox`, `0026_later_work`,
-  `0027_email_on_the_queue`, `0035_queue_outbox_caused_by`, `0036_queue_outbox_trace_parent` and `0069_queue_outbox_event_id` (the event a job
-  delivers, decision 0051).
+- `shade/features/queue/server/queue.sql.ts`: `queue_outbox`, with `event_id` (the event a job delivers, decision 0051).
 - `shade/features/queue/server/queue.ts` (foundation): `defineQueue`, `enqueue`, `cancelJob`, `jobUnfinished`,
   `markJobsRetried` (gave-up jobs an admin tried again, no longer counted in health), `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
   `failedJobsOfFeature` (health); for the event bus (decision 0051) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,
@@ -55,8 +53,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 - The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer. Woken while it
   relays, the relay goes round once more, since the jobs it was woken for may have committed after it read the outbox
   (`apps/api/test/bootstrap/worker.test.ts`).
-- Core's queues: `forms.deliver`, `webhooks.deliver`, `email.send`, `notify.send` and `data-tasks.run` (the batches of
-  background data tasks, `features/data-tasks`).
+- Core's queues: `forms.deliver`, `webhooks.deliver`, `email.send`, `notify.send` and `data-migrations.run` (the batches of
+  background data migrations, `features/data-migrations`).
 
 ## Tests
 

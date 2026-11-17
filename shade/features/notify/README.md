@@ -8,7 +8,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 ## Code
 
 - `shade/features/notify/server/notify.sql.ts`: `notifications` (plugin, key, channel, recipient, subject, body,
-  reply-to, send time, status, sent time, error), migration `0025_notifications`; `0046_notify_sending_state` adds
+  reply-to, send time, status, sent time, error); `0046_notify_sending_state` adds
   `sending`: a try claims a planned notification as `sending` (its sent time the claim time) and settles it `sent`,
   `skipped` or `failed` only once the channel answered. A failure that is no refusal (the database) puts it back to
   `scheduled` and its job tries again; a claim left by a try that was cut off is taken over after 5 minutes.

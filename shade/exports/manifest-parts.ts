@@ -39,8 +39,8 @@ import '../features/plugin-manager/server/manifest.ts'
 import '../features/publishing/server/manifest.ts'
 // Plugins' jobs and the queue capability (decision 0003 point 8).
 import '../features/queue/server/manifest.ts'
-// Plugins' background data tasks (decision 0002 point 6.1).
-import '../features/data-tasks/server/manifest.ts'
+// Plugins' background data migrations (decision 0002 point 6.1).
+import '../features/data-migrations/server/manifest.ts'
 import '../features/privacy/server/manifest.ts'
 import '../features/retention/server/manifest.ts'
 // The programs capability (decision 0002 point 14): the client's programs a trusted plugin calls through the host.

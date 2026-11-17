@@ -110,7 +110,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  * - `admins`: a new admin, or a role change;
  * - `permission-refusals`: a surge of permission refusals by one account;
  * - `plugin-refusals`: a surge of permission refusals of one plugin acting as itself (decision 0008);
- * - `user-roles`: a user given a role whose members give roles themselves (`canGive`, decision 0011), by an
+ * - `user-roles`: a user given a role whose members give roles themselves (audit meta `givesRoles`, decision 0011), by an
  *   admin or by another user;
  * - `new-error`: a new error group;
  * - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing (decision 0004 point 20

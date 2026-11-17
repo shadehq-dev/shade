@@ -267,7 +267,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
     'programs': minute => audit('programs.approve', `Approved the program model ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
-    'user-roles': minute => audit('users.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, canGive: true }),
+    'user-roles': minute => audit('users.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, givesRoles: true }),
     'permission-refusals': async (minute) => {
       const ed = await user('ed@example.org')
       for (let i = 0; i < REFUSAL_SURGE; i++) await countPermissionRefusal(test.db, ed, 'team.manage', at(minute))
@@ -406,10 +406,10 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   })
 
   it('raises the user-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0011)', async () => {
-    await audit('users.roles', 'Gave the user role shop:staff in locations 1', at(0.5), { change: 'give', role: 'shop:staff', scope: '1', canGive: false })
-    await audit('users.roles', 'Took the user role shop:manager in locations 1', at(0.5), { change: 'take', role: 'shop:manager', scope: '1', canGive: true })
+    await audit('users.roles', 'Gave the user role shop:staff in locations 1', at(0.5), { change: 'give', role: 'shop:staff', scope: '1', givesRoles: false })
+    await audit('users.roles', 'Took the user role shop:manager in locations 1', at(0.5), { change: 'take', role: 'shop:manager', scope: '1', givesRoles: true })
     expect(await checkAlerts(context(), at(1))).toEqual([])
-    await audit('users.roles', 'Gave the user role shop:manager in locations 1, as a user whose role can give it', at(1.5), { change: 'give', role: 'shop:manager', scope: '1', canGive: true })
+    await audit('users.roles', 'Gave the user role shop:manager in locations 1, as a user whose role can give it', at(1.5), { change: 'give', role: 'shop:manager', scope: '1', givesRoles: true })
     expect(await checkAlerts(context(), at(2))).toEqual(['user-roles'])
     expect((await listAlerts(context()))[0]).toMatchObject({ rule: 'user-roles', count: 1, items: ['Gave the user role shop:manager in locations 1, as a user whose role can give it'] })
   })

@@ -5,7 +5,6 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
  * The alert rules an admin switched (decision 0019 point 7): one row per rule ever switched; a rule without one is on.
- * Was the `alerts` row of `provider_settings` until migration 0063.
  */
 export const securityAlertRules = pgTable('security_alert_rules', {
   rule: text('rule').primaryKey(),
@@ -16,8 +15,7 @@ export const securityAlertRules = pgTable('security_alert_rules', {
 
 /**
  * When the alerts job last looked, so every event is seen once (one row, or none before the first check), and the
- * rules that failed, each with where it must look again from (review F3). Was the `alerts-checked` row of
- * `provider_settings` until migration 0063.
+ * rules that failed, each with where it must look again from (review F3).
  */
 export const securityAlertChecks = pgTable('security_alert_checks', {
   /** Always true: the table holds one row. */

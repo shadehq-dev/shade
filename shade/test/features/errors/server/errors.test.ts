@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -205,17 +204,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     })
   })
 
-  it('marks the groups browsers wrote: site errors as they come, and those stored before (migration 0005)', async () => {
+  it('marks the groups browsers wrote: site errors as they come', async () => {
     await reportSiteError(context(), { message: 'cart is undefined', path: '/winkel' })
     await recordError(context(), { source: 'api', error: sameError() })
     expect((await test.db.select().from(tables.errorLog)).map(group => [group.source, group.reported]).sort()).toEqual([['api', 'server'], ['site', 'browser']])
     expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ reported: 'browser' })
-
-    // The rows as they were before the column: the migration marks the site's groups only.
-    const migration = readFileSync(new URL('../../../../kernel/db/migrations/0005_errors_error_log_reported.sql', import.meta.url), 'utf8')
-    await test.db.execute(sql.raw('ALTER TABLE "error_log" DROP COLUMN "reported"'))
-    for (const statement of migration.split('--> statement-breakpoint')) await test.db.execute(sql.raw(statement))
-    expect((await test.db.select().from(tables.errorLog)).map(group => [group.source, group.reported]).sort()).toEqual([['api', 'server'], ['site', 'browser']])
   })
 
   it('shows the log to admins only, and changes it only with errors.manage', async () => {

@@ -61,8 +61,6 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
 - `kernel/plugins/capabilities/types.ts`: `CAPABILITY_ALIASES` and `withCapabilityAliases`, read wherever a declaration
   comes in (`resolveCapabilities`, `capabilityDeclarationProblems`, the package schemas in `plugin-manager/shared`), so a
   package signed with `capabilities.live` keeps its signature and runs.
-- Migration 0060 moves the feature switch row, the capability states and untrusted plugins' stored manifests; past audit
-  rows keep `live` (`shade/test/migrations/realtime-migration.test.ts`).
 
 ## The switch
 

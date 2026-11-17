@@ -217,8 +217,8 @@ export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSub
 export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
-// Background data tasks (decision 0002 point 6.1): the worker queues them at start; Settings shows and steers them.
-export { dataTaskRecords, listDataTasks, pauseDataTask, queueDataTasks, resumeDataTask, retryDataTask } from '../features/data-tasks/server/index.ts'
+// Background data migrations (decision 0002 point 6.1): the worker queues them at start; Settings shows and steers them.
+export { dataMigrationRecords, listDataMigrations, pauseDataMigration, queueDataMigrations, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0051 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'

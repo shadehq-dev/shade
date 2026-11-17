@@ -193,7 +193,7 @@ export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string
 
 /**
  * Marks the jobs of `queue` under `key` that gave up as `retried`: an admin tried their work again (a failed
- * background data task's Retry), so they no longer count against their feature's or plugin's health. How many.
+ * background data migration's Retry), so they no longer count against their feature's or plugin's health. How many.
  */
 export async function markJobsRetried(tx: DbOrTx, queue: { name: string }, key: string): Promise<number> {
   const marked = await tx.update(queueOutbox).set({ outcome: 'retried' })

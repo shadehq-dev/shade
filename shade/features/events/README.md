@@ -91,4 +91,3 @@ trigger, errors) come in part 4.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/features/events/server/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
   only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.
-- `shade/test/migrations/subscribe-migration.test.ts`: the capability `events` renamed `subscribe` (migration 0068).

@@ -106,7 +106,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`frontends`: name, origin, build hook and the last call's outcome), `server/frontends.ts`
   (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
   `updateFrontend` locks the row and refuses a change over a newer one (`baseUpdatedAt` against `updated_at`,
-  migration 0049, which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
+  which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
   `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook. The
   user API's CORS rules (`apps/api/src/routes/user.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
@@ -115,7 +115,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `admin/components/FrontendsCard.vue` on the settings page. A frontend's builder reports its builds with a build
   token (`reportFrontendBuild`, `POST /api/frontends/:id/builds/report`, `controllers/purge-targets.ts`), kept as
   `last_build_*` and shown on the card beside the last rebuild. A frontend may name its preview route
-  (`preview_path`, *Preview address*, migration 0066), where core's previews go.
+  (`preview_path`, *Preview address*), where core's previews go.
 - **Core previews of entries and releases** (C14, built in T1; decisions 0013 point 14 and 0017 point 3):
   `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `PreviewLinkResult`, `PreviewShare`,
   `ContentPreview`, `ContentPreviewQuery`), `server/previews.sql.ts` (`preview_shares`: share links, never their token),

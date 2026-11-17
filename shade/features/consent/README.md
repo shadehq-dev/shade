@@ -31,7 +31,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   only while it asks or when asking fails; `publicConsentCategories(categories, locale)`; `siteConsent(ctx, locale)`,
   used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
 - Proof (decision 0018 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
-  (migration 0065). `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
+ . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
   version) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
   receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
   `POST /api/v1/user/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);

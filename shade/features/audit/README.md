@@ -49,7 +49,7 @@ put
   (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their
   payment handlers (`asPlugin`) and their hooks for another plugin's own work (`forPlugin`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
-  actor's role (migration `0002_audit_actor_plugin`); the screen shows *Plugin {name}* (`audit.plugin`) only from it,
+  actor's role; the screen shows *Plugin {name}* (`audit.plugin`) only from it,
   never from `actorName`, and `TeamMemberName` refuses names starting with `plugin:`. Better Auth's database hooks in
   `shade/features/team/server/auth.ts` write `team.login` and passkey entries.
 

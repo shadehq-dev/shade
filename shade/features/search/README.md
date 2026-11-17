@@ -8,7 +8,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 
 ## Code
 
-- Table: `server/search.sql.ts`, `search_documents` (migration 0040): one row per entry, language and kind (`published`
+- Table: `server/search.sql.ts`, `search_documents`: one row per entry, language and kind (`published`
   for the content API, `working` for the admin), with the text by field (`parts`) and a weighted `tsvector`. Derived
   data: it can be emptied and built again from the entries. `search_normalize(text)` (same migration) removes accents
   where the database has `unaccent`.

@@ -87,7 +87,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   `programs.revoke`).
 - `shade/features/programs/server/programs.sql.ts`: `programs` (name pk, description, declaration jsonb,
   image_digest, status `program_status`, approved_by → team member set null, approved_at, token_id → `api_tokens` set
-  null, created_at, updated_at); migration `0028_services` (renamed by `0061_programs`), which also adds the token kind `program` and
+  null, created_at, updated_at)), with the token kind `program` and
   `api_tokens.actions`.
 - The token, in `features/team`: `ApiTokenKind` gains `program` (never accepted by `CreateApiTokenInput`);
   `issueProgramToken` and `deleteProgramToken` (`team/server/index.ts`). `resolveApiToken` accepts a program token

@@ -14,8 +14,7 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
   imports, `entry-imports`, 30 days), the trash (`trash`, 30 days, in `trash/server/trash.ts`, which deletes expired
   entries and then media), the plugin
   manager (backups); plugins through their manifest's `retention`. Stored in its own table `retention_periods`
-  (`server/retention.sql.ts`, one row per kind with its days, migration 0062; the `provider_settings` row `retention`
-  until migration 0063), saved under the `retention-periods` lock and audited on the target `retention`.
+  (`server/retention.sql.ts`, one row per kind with its days), saved under the `retention-periods` lock and audited on the target `retention`.
 - Plugins: the manifest's `retention` field (`shade/kernel/plugins/define.ts`), registered by the loader with
   the plugin's name as key prefix. A kind has `key`, `label` (admin translation key), optional `help`,
   `defaultDays`, `minDays`, optional `fixed`, and `purge(db, before, now)` returning how many records went.

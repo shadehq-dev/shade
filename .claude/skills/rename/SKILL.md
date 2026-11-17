@@ -1,6 +1,6 @@
 ---
 name: rename
-description: Rename something in SHADE (a part, a type, a function, an export, a table, a column, an action, an audit action, a setting key, a manifest part or an SDK name) without losing stored data or leaving the old word behind. Use for any rename, a glossary change, or "call X Y from now on".
+description: Rename something in SHADE (a part, a type, a function, an export, a table, a column, an action, an audit action, a setting key, a manifest part or an SDK name) in place, leaving no old word behind (until 0.1.0 stored names too, with no alias). Use for any rename, a glossary change, or "call X Y from now on".
 ---
 
 # Renaming
@@ -10,17 +10,18 @@ Read AGENTS.md "Glossary" first: it names what is current and what was renamed.
 ## 1. Sort the names
 - **Code names**: files, folders, types, functions, exports, routes, admin texts. Renamed directly, everywhere.
 - **Stored names**: tables, columns, types, enum values, and names kept in rows (actions, audit actions, audit target
-  types, settings keys, a package `format`). Data holds them, so they need a migration (step 3), or they keep their old
-  name on purpose; AGENTS.md then lists the old name as one that stays.
+  types, settings keys, queue names, a package `format`). Until 0.1.0 they are renamed in place too, in the schema
+  and the code (step 3); none keeps its old name because of data (decision 0002 point 6).
 
 ## 2. No aliases
 Nothing is released yet: a rename is a clean break, with no aliases, fallbacks or deprecated copies of the old name
 (decision 0020 point 4). Old names live only in the records: decision 0004 point 18 lists every earlier name and the
 pull request that changed it; add yours there.
 
-## 3. Stored names: a migration written by hand
-Never let `db:generate` guess a rename: it may drop and re-add the column. Follow the `migration` skill: a `--custom`
-migration, tested on a database holding rows under the old names.
+## 3. Stored names: a generated migration
+Until 0.1.0 there is no data to keep: rename in the `*.sql.ts` and the code, and let `db:generate` write the migration
+(the `migration` skill). No `UPDATE` of old rows and no test on data. From 0.1.0 on, the `migration` skill's full
+rules apply.
 
 ## 4. Every place that names it
 - `grep -rn` the old word in code, tests, admin locales (`en` and `nl`), comments and READMEs; leave only migrations
@@ -37,4 +38,4 @@ migration, tested on a database holding rows under the old names.
   from the SHADE workspace").
 
 ## 5. Check
-`pnpm lint`, `pnpm typecheck`, `pnpm test:affected`, the migration's test, and `pnpm test:e2e:affected`.
+`pnpm lint`, `pnpm typecheck`, `pnpm test:affected` and `pnpm test:e2e:affected`.

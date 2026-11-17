@@ -17,8 +17,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   windows) and the previous one read with `peek`, weighted by how much of it still lies in the last `windowMs`. The
   keys are `<REDIS_PREFIX>counter:<limit name>:<client>:<window>`, the client an HMAC of the address, token, account
   or user with `APP_SECRET`. Without the port, or when Redis does not answer, it throws `UNAVAILABLE` (503): a limit
-  never lets a request through uncounted. Until 23 October 2026 the counts were in Postgres (`rate_limits`, dropped
-  by migration `0014_protection_rate_limits_to_redis`).
+  never lets a request through uncounted. Until 23 October 2026 the counts were in Postgres (`rate_limits`).
 - **Tables** (`shade/kernel/protection/protection.sql.ts`): `idempotency_keys` (key, route, request_hash, status
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).

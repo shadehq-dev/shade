@@ -196,22 +196,27 @@ is preparation. Several instances stay one client's; one instance never holds se
      migrations applied, the container that ran it, `<role>@<host>`, and when; migration 0064). No person starts an
      upgrade today; the preflight (U1) will name the admin who does.
 
-   One exception was accepted while nothing was live: old 0058's node tree conversion and old 0059's move of the
-   website's tables to the plugin (core's `0008_site_tables_to_a_plugin`, the plugin's `0000_website`) ship no way back
-   besides the backup (old 0058 point 11, old 0059 point 7). Under the same exception, the naming pull requests of
-   21 and 22 October 2026 ([0004](0004-the-code-and-the-api.md) point 18) renamed tables, columns and enum values: each
-   rename is a hand-written custom migration (not one drizzle-kit guesses), and the action names stored in custom roles
-   are migrated with it, with a test that a role keeps exactly its actions under their new names. Once instances are
-   live, a release that converts stored data in place, renames, or moves tables between owners needs its own answer in
-   its record: a rollback script, or two releases. Such a release says so in its release notes, and the operator
-   switches maintenance on before pulling it (point 16.6).
+   **Until 0.1.0** (Dimitri, 17 November 2026; batch K0): no instance is live, so there is no data to protect. A
+   schema change is a plain migration `db:generate` writes from the tables in code. An old name is renamed in place,
+   in the schema, with no alias, no kept stored name and no conversion of rows, and no migration is tested on a
+   database holding data. Core's history and each plugin's were squashed into one baseline (`0000_baseline`) on
+   17 November 2026, and are squashed again just before 0.1.0; a database migrated by an earlier history is refused
+   with a message to reset it (`runMigrations`, `kernel/db/migrate.ts`), never converted. Migration numbers that
+   records cite from before 17 November 2026 name the earlier history (in git). The bullets above about releases
+   that only add, and the paragraph below, are the rules from 0.1.0 on. Before then, old 0058's node tree conversion,
+   old 0059's move of the website's tables and the naming pull requests of 21 and 22 October 2026
+   ([0004](0004-the-code-and-the-api.md) point 18) shipped without a way back besides the backup.
+
+   From 0.1.0 on, the full rules hold: a release that converts stored data in place, renames, or moves tables between
+   owners is a hand-written migration (never one drizzle-kit guesses), tested on a database holding data, and needs
+   its own answer in its record: a rollback script, or two releases. Such a release says so in its release notes, and
+   the operator switches maintenance on before pulling it (point 16.6).
    6.1 **Data migrations: the "copy" of expand and contract** (14 November 2026, called background data tasks until
    15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.2; "background tasks" in the admin; shade-workspace:
    plans/kernel-additions-2026-11-14.md, KA11). A release that changes how data is stored adds the new column or table
    (expand), copies the data in the background while the old image and the new one both still work, switches reads, and
    removes the old a release later (contract), so it needs no maintenance mode. The copy is a data migration
-   (`shade/features/data-tasks/README.md`; the kernel's names say data migration since batch B2, the runner and the
-   stored names keep "data task"):
+   (`shade/features/data-migrations/README.md`):
    - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
      and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
      cursor is any JSON value, null for the first batch. Their types, registry and version rule are the kernel's
@@ -219,15 +224,15 @@ is preparation. Several instances stay one client's; one instance never holds se
      code (`registerDataMigration`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
      version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, still loads, deprecated), and an untrusted plugin with tasks is refused. They need no capability:
      a trusted plugin can already write its own data.
-   - **Stored** in Postgres, one row per task in `data_tasks` (migration 0056): its version, state (`pending`,
+   - **Stored** in Postgres, one row per task in `data_migrations`: its version, state (`pending`,
      `running`, `done`, `failed` or `paused`), cursor, batches done, processed and total, the failed tries of the batch
      under way with the last error, and when it started and finished. A done task keeps its row, so the same version
      never runs twice.
    - **Queued at start.** The worker, once the migrations are in and the plugins loaded, queues every task the database
      has not seen and every one whose registered version is higher than the stored one, which starts again from the
-     beginning (`queueDataTasks`; an upsert, so two workers starting at once queue it once). An older image beside a
+     beginning (`queueDataMigrations`; an upsert, so two workers starting at once queue it once). An older image beside a
      newer one leaves a higher stored version alone.
-   - **A batch per job.** Each batch is a job of core's queue `data-tasks.run` (one at a time per worker), and runs in one
+   - **A batch per job.** Each batch is a job of core's queue `data-migrations.run` (one at a time per worker), and runs in one
      transaction with the task's row locked: what it writes and the cursor it reached are kept together or not at all.
      A worker that dies mid-batch loses only that batch, and the job's next try (or the relay's resend) starts it again
      from the last cursor. The lock keeps one batch of a task at a time across containers: a copy of the job that finds
@@ -245,8 +250,8 @@ is preparation. Several instances stay one client's; one instance never holds se
      it is switched on. Uninstalling a plugin forgets its tasks' rows.
    - **On Settings** (Background tasks, admins only, `features.manage`, as the features' switches beside it): each
      task's state, processed of total, and its last error, with Pause (its waiting batch is taken back; a batch running
-     now ends first), Resume, and Retry for a failed one, each audited (`data-tasks.pause`, `data-tasks.resume`,
-     `data-tasks.retry`). A failed task's batch counts as a job that gave up of the required feature `data-tasks`, so it
+     now ends first), Resume, and Retry for a failed one, each audited (`data-migrations.pause`, `data-migrations.resume`,
+     `data-migrations.retry`). A failed task's batch counts as a job that gave up of the required feature `data-migrations`, so it
      shows among the features that need attention on the Plugins page and raises the `feature-health` alert
      ([0004](0004-the-code-and-the-api.md) point 20.6), until an admin retries it: Retry marks that job `retried`
      (`markJobsRetried`), so it no longer counts.
@@ -780,7 +785,7 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | The `public` container role (visitor traffic) reached with more than reading: a build or program token, the data API, MCP | It serves the content API to read tokens only (`readTokenOnly`), without the build's route, and mounts neither the data API nor MCP | `apps/api/test/sweep/access.test.ts`: "serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0002 point 3)"; `apps/api/test/bootstrap/app.test.ts`: "public role serves the content API, but not the build route, the data API or MCP (decision 0002 point 3)"; `pnpm deploy:smoke`: "public: serves the content API to a read token", "public: refuses the content API without a token or with a build token", "public: serves neither the data API nor MCP" |
 | A singleton process running on two workers at once | A Redis lease per process; a lost renewal stops it at once; a new worker waits in standby | `shade/test/kernel/processes/supervisor.test.ts`: "runs a singleton process on one worker only", "stops a singleton at once when its lease is lost", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases" |
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | shade-workspace: `pnpm migrations:check` (point 6), in the workspace's CI (old 0017's registry pipeline was never built) |
-| A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing" |
+| A database migrated by a squashed history, half converted | Until 0.1.0 nothing is converted: the runner refuses a history without the baseline and says to reset (point 6); from 0.1.0, renames are hand-written migrations tested on data | `shade/test/kernel/db/migrate.test.ts`: "fails with a reset message when core's history lacks the baseline", "fails the same way for a plugin's history" |
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
 | A program calling SHADE beyond what it declared (point 14) | A token per program (kind `program`), limited to its declared actions and never one that stays with admins, on the content and data APIs only (never MCP), audited as `program:<name>`; it stops with its approving admin's account and goes when the program is revoked | `shade/test/features/programs/server/programs.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself", "gives an approved program a token, shown once, that does exactly what it declared, as program:<name>", "ends the token when the admin who approved it is deactivated, as every token of theirs", "revokes a program with its token: its next call is refused, and it may wait for approval again"; `e2e/tests/programs.spec.ts`: "approves a program after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0002 point 14)" |
 | A program's token leaking (point 14) | Only its hash is kept in SHADE; a new one at every start replaces the last; on the host it is in the 0600 state file, never logged, never answered by a route, never on a `docker` command line (`--env NAME` without its value); audit entries hold its prefix only | `shade/test/features/programs/server/host.test.ts`: "gives the program a new token at every start, through the host; the old one goes once the host has it (step H6)"; shade-programs `test/programs.test.ts`: "keeps SHADE's token for restarts and never shows it, and a new start brings a new one", "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network"; shade-programs `test/store.test.ts`: "is kept in a JSON file and read back"; shade-programs `test/docker.test.ts`: "gives the echo program its SHADE token and address, never on a command line". Not tested: that SHADE keeps only the hash, the state folder's mode 0700, and that the host never logs the token |
@@ -923,3 +928,8 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   names keep "data task" (point 6.1; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).
 - 16 November 2026: the host's repository and image renamed `shade-services` → `shade-programs`, its address
   `http://shade-programs:8090` (point 14).
+- 17 November 2026: point 6 amended (batch K0, Dimitri): until 0.1.0, schema changes are plain generated migrations,
+  old names are renamed in place without aliases or kept stored names, and nothing is tested on data; core's and the
+  plugins' histories squashed into one baseline each, again just before 0.1.0; a database with an earlier history is
+  refused, not converted. The data migrations' runner and stored names say data migration (`data_migrations`,
+  `data-migrations.run`; point 6.1).

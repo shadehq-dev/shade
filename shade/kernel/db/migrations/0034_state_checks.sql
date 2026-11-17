@@ -1,2 +1,0 @@
--- A finished job in the queue's outbox always says how it ended (the state machines audit, S2): every write path sets finished_at and outcome together, so the database now refuses the rest.
-ALTER TABLE "queue_outbox" ADD CONSTRAINT "queue_outbox_finished_outcome_check" CHECK ("queue_outbox"."finished_at" is null or "queue_outbox"."outcome" is not null);

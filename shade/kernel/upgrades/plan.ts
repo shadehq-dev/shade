@@ -29,7 +29,7 @@ export interface UpgradeState {
   plugins: readonly PlanPlugin[]
   /** The stamps in the history tables: core's, and each plugin's by name. */
   applied: { core: readonly number[], plugins: Readonly<Record<string, readonly number[]>> }
-  /** The data migrations' rows (`data_tasks`). */
+  /** The data migrations' rows (`data_migrations`). */
   dataMigrations: readonly DataMigrationRecord[]
   /** The data migrations this image registers, by id → version: those the database has not seen yet are open too. */
   registered?: Readonly<Record<string, number>>

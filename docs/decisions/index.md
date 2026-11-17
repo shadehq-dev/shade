@@ -27,7 +27,7 @@ The words the records use were settled with Dimitri on 21 October 2026: the team
 plugins, capabilities, manifest parts, schedules, processes, the content API, rebuilds and builds, the kernel and its
 layers. The glossary lists each with its Dutch admin word and what it replaces (shade-docs
 `content/1.start/3.glossary.md`). The naming pull requests renamed the code to match
-([0004](0004-the-code-and-the-api.md) point 18 lists what keeps an old name because it is stored). The records' file
+([0004](0004-the-code-and-the-api.md) point 18 lists the earlier names; until 0.1.0 none is kept because it is stored, [0002](0002-an-instance-anywhere-docker-runs.md) point 6). The records' file
 names keep the words they were written with.
 
 ## The records

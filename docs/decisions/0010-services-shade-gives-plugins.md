@@ -410,8 +410,7 @@ them services), and a plugin calls one small interface.
     - The `realtime` capability's update lines are the routes with `realtime`, worded apart from its sockets on the
       consent. It is for both kinds of plugin: an untrusted plugin's public `GET` route may say
       `realtime: 'order:{id}'` (never cached) and it sends updates through the bridge (`realtime.send`), rate limited
-      per plugin ([0008](0008-one-capabilities-declaration.md) point 12). The feature switch is `realtime`
-      (migration 0060 moved the `live` row); past audit rows keep `live`.
+      per plugin ([0008](0008-one-capabilities-declaration.md) point 12). The feature switch is `realtime`.
     - Realtime updates on team members' screens (built 14 November 2026, the entry editor's "who else has this open"
       first): the admin's editor listens to a server-sent stream of its own at the same origin, with the session
       cookie (`/api/collections/<slug>/<id>/presence`), on a team topic between containers (`team:entries:<slug>:<id>`).
@@ -942,3 +941,4 @@ them services), and a plugin calls one small interface.
   and the queue `events.deliver` are gone (point 27; [0051](0051-one-event-bus.md), P2b part 3).
 - 16 November 2026: webhooks are an adapter of the event bus: core's events with an external view can be sent, drafts
   only where asked, and `sendWebhookEvent` is deprecated for `emit` (point 20; [0051](0051-one-event-bus.md), P2b part 4).
+- 17 November 2026: the realtime switch's note on migration 0060 and past audit rows dropped (batch K0: until 0.1.0 nothing is kept for old data, [0002](0002-an-instance-anywhere-docker-runs.md) point 6).

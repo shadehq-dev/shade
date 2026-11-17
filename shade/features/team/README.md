@@ -59,22 +59,19 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     (`controllers/roles.ts`);
   - admin: `admin/pages/roles.vue`, the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan`
     registers the signed-in team member's own role from `/api/auth/me`.
-  - A custom role is stored as one `custom_roles.grants` list (decision 0050 points 2 and 3, migration 0071, which
-    replaced `actions`, `field_rules`, `entry_limits` and `manages`): an action with optional conditions, `fields` on a
+  - A custom role is stored as one `custom_roles.grants` list (decision 0050 points 2 and 3): an action with optional conditions, `fields` on a
     collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The Roles
     screen and the API still edit a role as actions, field rules and entry limits: `roleView(grants)` and
     `roleGrants(view)` (`kernel/permissions.ts`) convert between the two. The member payload's `customRole` carries
-    `grants`. The audit log's meta keeps its old keys (`manages`, `actions`, `fieldRules`, `entryLimits`).
-  - field rules (decision 0006 point 16): the `fields` of a collection's grants (before migration 0071
-    `custom_roles.field_rules`, 0052), per collection the top-level
+    `grants`. The audit log's meta says `actions`, `fieldRules` and `entryLimits` as the Roles screen does, and `gives` for the roles a plugin role gives.
+  - field rules (decision 0006 point 16): the `fields` of a collection's grants, per collection the top-level
     fields that are `read` or `hidden`; `fieldRules` in the role's inputs (`edit` dropped, left out on an update:
     kept), checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
     top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
     role (as `grants`). The entries apply them (`../entries/README.md`, "Field rules").
-  - entry limits (decision 0006 point 17): the `entries` of a collection's grants (`custom_roles.entry_limits` before
-    migration `0071_team_role_grants`), per collection `group` or `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
+  - entry limits (decision 0006 point 17): the `entries` of a collection's grants, per collection `group` or `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
     `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
     plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
     role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in
@@ -89,7 +86,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
-  and `declared` (migration `0047_team_plugin_roles`); a role gives the plugin's roles with the grant
+  and `declared`; a role gives the plugin's roles with the grant
   `{ action: 'team.roles.give', roles }` in its `required` list (`manages` is read as that grant until 0.1.0, not both;
   only roles of the same plugin, never core roles; the action is `in-person` and `never-ai`, and admins' own custom roles
   can't hold it):
@@ -322,9 +319,9 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - **Hashing**: `generateToken`, `hashToken` in `shade/features/team/server/crypto.ts`.
 - **Schemas**: `ApiTokenKind` (was `ApiTokenScope`), `ApiToken`, `CreateApiTokenInput`, `CreatedApiToken` in
   `shade/features/team/shared/auth.ts`.
-- **Table**: `api_tokens` in `shade/features/team/server/team.sql.ts` — `id`, `user_id` (cascade), `name`,
-  `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`program`/`automation`, `automation` since migration 0029; `scope` until migration 0017, naming pull request 8), `last_used_at`, `expires_at`, `created_at`; index on
-  `user_id`.
+- **Table**: `api_tokens` in `shade/features/team/server/team.sql.ts` — `id`, `team_member_id` (cascade), `name`,
+  `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`program`/`automation`, `last_used_at`, `expires_at`, `created_at`; index on
+  `team_member_id`. The admin API's `ApiToken.userId` and `CreateApiTokenInput.userId` name the team member.
 - **Admin screen**: `shade/features/team/admin/pages/tokens.vue`; texts under `users.tokens.*` in
   `shade/features/team/admin/locales/{en,nl}.json`; sidebar entry in `shade/features/team/admin/nav.ts`.
 - **API routes** (`apps/api/src/http/controllers/team.ts`, session cookie):
@@ -368,7 +365,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen; it names actions with
     the shell's `useActionLabel`, never by their ids) and the action count in the list, each action's name on hover.
 - **Recent calls** (decision 0006 point 12; KA9): `server/token-requests.ts` and the table `api_token_requests`
-  (`team.sql.ts`, migration 0054: `token_id` on delete cascade, `at`, `method`, `route`, `status`, `duration_ms`,
+  (`team.sql.ts`: `token_id` on delete cascade, `at`, `method`, `route`, `status`, `duration_ms`,
   `client_key`; indexes on (`token_id`, `at`) and `at`).
   - `resolveApiTokenUse(ctx, raw, kind)` (`team.ts`) is `resolveApiToken` with the token's id; `contextFromToken` sets
     it as `apiTokenId` on the request, and `recordTokenRequests` (`apps/api/src/http/middleware/token-requests.ts`,

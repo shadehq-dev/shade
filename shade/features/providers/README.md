@@ -25,8 +25,7 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
   it): every switch of a provider, every save that can leave one unusable and every plugin switch takes
   `withProviderLock` in its transaction (a plugin switch after its own `plugins` lock), then checks and writes in that
   same transaction.
-- **The settings store**: `server/providers.sql.ts` (`provider_settings`, one row per name; no row means not set up; was
-  `service_settings`, renamed in migration 0031) and `server/settings.ts`. `readProviderSettings` gives the settings and
+- **The settings store**: `server/providers.sql.ts` (`provider_settings`, one row per name; no row means not set up) and `server/settings.ts`. `readProviderSettings` gives the settings and
   which secrets are stored, never their values. `readProviderSecrets` opens the sealed secrets for the provider's own
   server code (missing or unreadable: null). `writeProviderSettings` saves in the caller's transaction, one save of a
   provider at a time (lock `provider:<name>`): a secret string replaces the stored one (trimmed), `null` removes it and
@@ -35,9 +34,8 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
   a vault throws.
 - **Core's own rows**: the same table keeps one row of core's state beside the providers' settings, read through a
   schema with `readCoreSettings` and written with `writeCoreSettings` (no secrets): the plugin manager's
-  `secrets-rotation` mark. The alert rules, the retention periods and the backups' settings were rows here until
-  migration 0063; they are in their own parts' tables now (`security_alert_rules` and `security_alert_checks` of errors,
-  `retention_periods`, `backup_settings`). A caller that reads a provider's settings to write them back takes
+  `secrets-rotation` mark. The alert rules, the retention periods and the backups' settings are in their own parts' tables
+  (`security_alert_rules` and `security_alert_checks` of errors, `retention_periods`, `backup_settings`). A caller that reads a provider's settings to write them back takes
   `lockProviderSettings` before it reads (email's webhook renewal); tested with two saves lined up at the lock
   (`test/testing/locks.ts`) in email's tests.
 

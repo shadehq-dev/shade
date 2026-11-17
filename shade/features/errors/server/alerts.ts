@@ -47,7 +47,7 @@ export const PLUGIN_REFUSAL_SURGE = 10
 /** An alert takes in repeats for this long, and only then can a rule raise (and email) another. */
 export const ALERT_THROTTLE_MS = HOUR_MS
 
-/** The audit target of a change to the rules' switches (`security_alert_rules`; `provider` before migration 0063). */
+/** The audit target of a change to the rules' switches (`security_alert_rules`). */
 const SETTINGS_TARGET = 'alerts'
 const MAX_ITEMS = 10
 

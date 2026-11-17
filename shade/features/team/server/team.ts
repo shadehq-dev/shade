@@ -62,7 +62,7 @@ const publicTeamMemberColumns = {
 /** Every API token column except the hash. */
 const publicTokenColumns = {
   id: apiTokens.id,
-  userId: apiTokens.userId,
+  teamMemberId: apiTokens.teamMemberId,
   name: apiTokens.name,
   prefix: apiTokens.prefix,
   kind: apiTokens.kind,
@@ -94,7 +94,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
 function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
   return {
     id: row.id,
-    userId: row.userId,
+    userId: row.teamMemberId,
     name: row.name,
     prefix: row.prefix,
     kind: row.kind,
@@ -388,7 +388,7 @@ export async function resolveApiTokenUse(
       user: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
     })
     .from(apiTokens)
-    .innerJoin(teamMembers, eq(teamMembers.id, apiTokens.userId))
+    .innerJoin(teamMembers, eq(teamMembers.id, apiTokens.teamMemberId))
     .where(eq(apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
@@ -648,7 +648,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       if (deactivated || becameAi) await tx.delete(authSessions).where(eq(authSessions.userId, userId))
       if (becameAi) await tx.delete(authAccounts).where(credential(userId))
       if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(apiTokens).where(and(eq(apiTokens.userId, userId), eq(apiTokens.kind, 'mcp')))
+        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, userId), eq(apiTokens.kind, 'mcp')))
       }
 
       const [updated] = await tx.update(teamMembers)
@@ -835,7 +835,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
       throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'kind', message: 'MCP tokens must belong to an AI account', key: 'team.errors.mcpNeedsAi' }])
     }
     const [created] = await tx.insert(apiTokens)
-      .values({ userId: owner.id, name, kind, grants, actions, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
+      .values({ teamMemberId: owner.id, name, kind, grants, actions, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',
@@ -885,7 +885,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
       targetType: 'api_token',
       targetId: deleted.id,
       summary: `Revoked token ${deleted.name}`,
-      meta: { userId: deleted.userId, kind: deleted.kind, prefix: deleted.prefix }
+      meta: { userId: deleted.teamMemberId, kind: deleted.kind, prefix: deleted.prefix }
     })
   })
 }
