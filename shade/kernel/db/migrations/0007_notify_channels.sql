@@ -1,3 +1,5 @@
+-- Notify's channels (decision 0049 point 9.6, batch C3, 17 November 2026): each person's choice of channels
+-- (`notify_channel_choices`) and the channels a notification went through (`notifications.sent_via`).
 CREATE TABLE "notify_channel_choices" (
 	"user_id" uuid NOT NULL,
 	"channel" text NOT NULL,
