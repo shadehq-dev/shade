@@ -73,7 +73,27 @@
       "required": "Required",
       "invalid": "Not a valid value"
     },
-    "technicalDetails": "Technical details"
+    "technicalDetails": "Technical details",
+    "patterns": {
+      "stat": {
+        "up": "{percent}% more",
+        "down": "{percent}% fewer",
+        "same": "The same",
+        "new": "New: none before"
+      },
+      "barChart": {
+        "summary": "In all: {total}. Highest: {label}, {value}.",
+        "none": "Nothing yet: every bar is zero.",
+        "showTable": "Show as a table"
+      },
+      "copy": {
+        "copy": "Copy",
+        "copied": "Copied",
+        "failed": "Could not copy: select it and copy it yourself.",
+        "show": "Show {label}",
+        "hide": "Hide {label}"
+      }
+    }
   },
   "app": {
     "skipToContent": "Skip to content",

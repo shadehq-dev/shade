@@ -48,10 +48,16 @@ export const ADMIN_HOST_IMPORTS = [
  * - the field editors themselves, one per field kind (`FieldText`, `FieldSelect`, …: `field`, `v-model`), which
  *   `FieldRenderer` picks by the field's kind;
  * - `RelativeTime`: how long ago a moment was, for lists (`value`: an ISO time), with the exact moment on hover in the
- *   site's time zone.
+ *   site's time zone;
+ * - the admin patterns (plan admin-patterns, decision 0009 point 16), built from Nuxt UI and the theme only, experimental
+ *   until a second screen uses each (`apps/admin/app/components/patterns`, shown in the gallery): `PageHeader` (a
+ *   page's title, lead, actions and note), `StatCard` in a `StatRow` (a figure with its change on the period before),
+ *   `RankList` (ranked values with a bar behind each), `BarChart` (bars with a text summary and a table), `CopyField`
+ *   (a value to copy, optionally masked) and `SectionLabel` (the mono, uppercase label).
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer', 'RelativeTime',
+  'BarChart', 'CopyField', 'PageHeader', 'RankList', 'SectionLabel', 'StatCard', 'StatRow',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
 ] as const

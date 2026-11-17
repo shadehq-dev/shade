@@ -11,7 +11,56 @@
     "patterns": {
       "heading": "Patronen",
       "title": "Patronen",
-      "empty": "Nog geen patronen. Elk patroon komt erbij met een regel in gallery/patterns/index.ts."
+      "empty": "Nog geen patronen. Elk patroon komt erbij met een regel in gallery/patterns/index.ts.",
+      "pageHeader": {
+        "title": "Paginakop",
+        "name": "Je website",
+        "lead": "Paginaweergaven en bezoekers, door SHADE zelf geteld.",
+        "note": "Geen cookies, geen profielen",
+        "period": "Periode",
+        "days": "Laatste {count} dagen",
+        "export": "Exporteren"
+      },
+      "statCard": {
+        "title": "Kengetallen",
+        "views": "Paginaweergaven",
+        "visitors": "Bezoekers",
+        "orders": "Bestellingen",
+        "goals": "Doelen bereikt",
+        "revenue": "Omzet",
+        "compared": "dan de 30 dagen ervoor",
+        "help": "Betaalde bestellingen, inclusief btw."
+      },
+      "rankList": {
+        "title": "Ranglijst",
+        "pages": "Meest bezochte pagina's",
+        "campaigns": "Campagnes",
+        "countries": "Landen",
+        "autumn": "Herfstuitverkoop",
+        "launch": "Lanceringsweek",
+        "none": "(geen campagne)",
+        "empty": "Nog geen paginaweergaven geteld."
+      },
+      "barChart": {
+        "title": "Staafdiagram",
+        "caption": "Paginaweergaven en bezoekers per dag",
+        "day": "Dag",
+        "views": "Paginaweergaven",
+        "visitors": "Bezoekers"
+      },
+      "copyField": {
+        "title": "Kopieerveld",
+        "script": "Scripttag",
+        "key": "API-sleutel",
+        "dsn": "Adres van de foutenserver"
+      },
+      "sectionLabel": {
+        "title": "Sectielabel",
+        "work": "Werk",
+        "settings": "Instellingen",
+        "eyebrow": "Verbonden",
+        "body": "Een label boven de inhoud van een kaart, een groep in de navigatie of een groep instellingen."
+      }
     },
     "parts": {
       "title": "Nuxt UI-onderdelen",

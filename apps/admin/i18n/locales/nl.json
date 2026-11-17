@@ -73,7 +73,27 @@
       "required": "Verplicht",
       "invalid": "Geen geldige waarde"
     },
-    "technicalDetails": "Technische details"
+    "technicalDetails": "Technische details",
+    "patterns": {
+      "stat": {
+        "up": "{percent}% meer",
+        "down": "{percent}% minder",
+        "same": "Gelijk",
+        "new": "Nieuw: eerder geen"
+      },
+      "barChart": {
+        "summary": "In totaal: {total}. Hoogste: {label}, {value}.",
+        "none": "Nog niets: elke staaf is nul.",
+        "showTable": "Toon als tabel"
+      },
+      "copy": {
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "failed": "Kopiëren lukte niet: selecteer het en kopieer het zelf.",
+        "show": "{label} tonen",
+        "hide": "{label} verbergen"
+      }
+    }
   },
   "app": {
     "skipToContent": "Naar de inhoud",

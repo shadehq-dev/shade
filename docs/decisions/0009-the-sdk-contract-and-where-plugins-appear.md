@@ -131,7 +131,7 @@ where plugins add modules.
    `netOfGross`, `vatOnNet`, `formatMoney` and `parseMoney`, until a second, different plugin (payments, deposits or
    bookkeeping) uses it; commerce is the first. So is `findVisitorSocket` (the lookup of a plugin's socket and the
    messages a visitor may send on it, for the website editor's `listenSocket` and `sendSocket` actions;
-   [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). So is each admin pattern among the admin host components (point 16), until a second screen uses it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -261,10 +261,33 @@ where plugins add modules.
     routes' origin check, and an overflow group past 50 new groups an hour. Errors a plugin's code raises outside Vue (a
     timer, a promise nobody waits for) are not Vue's to catch, so no part boundary reports them. How the error log
     treats browser reports is [0019](0019-errors-alerts-and-security-testing.md).
-16. **Field forms as host components.** `ADMIN_HOST_COMPONENTS` (`shade/features/plugin-manager/shared/admin-host.ts`)
-    lists what a plugin's screens build forms with: `FieldForm` (a form from field descriptors with the server's issues
-    beside them; `EntryForm` is built on it), `FieldRenderer`, and every field kind's editor. They are part of the
-    contract; `apps/admin/test/app/plugin-host.test.ts` checks the admin has each.
+16. **Field forms and admin patterns as host components.** `ADMIN_HOST_COMPONENTS`
+    (`shade/features/plugin-manager/shared/admin-host.ts`) lists what a plugin's screens build forms with: `FieldForm`
+    (a form from field descriptors with the server's issues beside them; `EntryForm` is built on it), `FieldRenderer`,
+    and every field kind's editor. They are part of the contract; `apps/admin/test/app/plugin-host.test.ts` checks the
+    admin has each.
+
+    **Admin patterns are host components too** (18 November 2026, plan admin-patterns). Beside the field forms,
+    `ADMIN_HOST_COMPONENTS` lists the admin's layout and data patterns (`apps/admin/app/components/patterns`), built
+    from Nuxt UI and the theme only. Each is in the SDK's contract (point 5) and marked experimental until a second
+    screen uses it; an experimental pattern may change without the deprecation of point 6. Nuxt UI's own components
+    (buttons, inputs, selects, badges, tabs, modals, alerts, the dashboard shell) stay what plugins build everything else
+    with, styled only through the generated theme; SHADE doesn't wrap them. The rules for a pattern:
+    1. It is something Nuxt UI doesn't have, built from Nuxt UI parts and the theme's variables, with no colour or
+       radius of its own; a value the tokens lack goes into the tokens (`shade-brand`), not into the component.
+    2. It is accessible as a whole: every chart has a table or a text summary, every status a word beside its colour,
+       and it works by keyboard and at 375 px.
+    3. It ships with the screen that first needs it, is shown in each of its states in the admin's component gallery
+       (`apps/admin/gallery`, development only), and leaves the experimental list when a second screen uses it.
+
+    The patterns (AP1, analytics' report the first user): `PageHeader` (a page's title below the navbar's, its lead
+    line, its controls in the `actions` slot and an optional note), `StatCard` in a `StatRow` (a figure in mono with
+    its change on the period before, in words), `RankList` (ranked values with a bar behind each), `BarChart` (bars in
+    one colour with a line of text and a "Show as a table" view), `CopyField` (a value to copy, optionally masked) and
+    `SectionLabel` (the mono, uppercase label). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
+    in step with every Nuxt UI release, for no gain the theme doesn't already give), and a separate
+    `@shadestack/plugin-sdk/admin` package (a plugin's pages take the admin's components from the host at runtime,
+    decision [0007](0007-trusted-and-untrusted-plugins.md), so a package would ship a second copy).
 17. **Where a package shows is on the consent, for information.** Widgets, panels and settings sections give a plugin no
     data access its admin code did not have, but a widget runs by itself in every eligible team member's session each
     time the dashboard loads. So `shade-plugin build` writes the places (widgets' ids, panels' collections, settings
@@ -539,3 +562,6 @@ part from breaking a screen, not a hostile one from doing what the team member m
   ([0049](0049-what-belongs-in-core.md) point 9.9, batch C2; point 6).
 - 17 November 2026: a contributed starter may ask for one item of its giver's data source, and receivers may accept
   panels for their screens (point 21; [0053](0053-plugins-stay-apart-and-connect.md), to be built).
+- 18 November 2026: admin patterns are host components (point 16): `PageHeader`, `StatCard`, `StatRow`, `RankList`,
+  `BarChart`, `CopyField` and `SectionLabel`, experimental until a second screen uses each (point 6; plan
+  admin-patterns, AP1).

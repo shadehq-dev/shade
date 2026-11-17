@@ -686,6 +686,8 @@
       "watchEffect": { "since": "0.1.0", "kind": "import" }
     },
     "admin host components": {
+      "BarChart": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "CopyField": { "since": "0.1.0", "kind": "component", "experimental": true },
       "FieldDate": { "since": "0.1.0", "kind": "component" },
       "FieldEmails": { "since": "0.1.0", "kind": "component" },
       "FieldFile": { "since": "0.1.0", "kind": "component" },
@@ -704,7 +706,12 @@
       "FieldText": { "since": "0.1.0", "kind": "component" },
       "FieldTextarea": { "since": "0.1.0", "kind": "component" },
       "FieldToggle": { "since": "0.1.0", "kind": "component" },
-      "RelativeTime": { "since": "0.1.0", "kind": "component" }
+      "PageHeader": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "RankList": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "RelativeTime": { "since": "0.1.0", "kind": "component" },
+      "SectionLabel": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "StatCard": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "StatRow": { "since": "0.1.0", "kind": "component", "experimental": true }
     }
   },
   "releases": {
@@ -837,7 +844,8 @@
         "Following only what a publish moved (read and publish speed RP3, 17 November 2026): an `AddressSource` may give `moved(ctx, languages, entry)`, the addresses a publish of `entry` may have moved in every public language (an item's own; an empty list when it moves none of the source's entries; `null` when only a full read can say, such as a template page's publish). Without it SHADE reads `list` after every publish, as before. SHADE reads every address all the same when another entry's stored path is one of them. The testing entry's `followPublicPaths(ctx, published?)` takes the published entry the way SHADE's own subscriber passes it.",
         "Money (decision 0018 point 9, batch C9; experimental until a second, different plugin uses it): `Money` (a money amount: `{ amount, currency }`, an integer in the currency's minor units and an ISO 4217 code) with `money`, `isMoney`, `currencyDigits`, `addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`, `multiplyMoney` and `compareMoney` (arithmetic that refuses to mix currencies and any money amount that is not a safe integer), `isZeroMoney`, `scaleMoney` (a share of a money amount, rounded once), `allocateMoney` with `AllocateOptions` (splits a money amount over whole-number weights without losing a minor unit), `vatInGross`, `netOfGross` and `vatOnNet` (VAT from a gross or net amount, the rate with one decimal at most, via `rateTenths`), `formatMoney` (per locale, through `Intl.NumberFormat`) and `parseMoney` (what an admin typed, or null). Rounding (`Rounding`, each function's `rounding`) is `half-up` (half away from zero) by default, and `half-even` for a rule that says so. In the shared entry and, as every shared name is, the server entry.",
         "Calls out are limited per plugin and host (decision 0008 point 3, batch C5, 17 November 2026; experimental until a second, different plugin adopts it): every call a plugin makes through `pluginFetch` or an untrusted plugin's `fetch` counts against 120 calls a minute to each host. Over the limit the call is refused at once and never queued: `pluginFetch` throws an `OutboundFailure` with the new reason `throttled` (`OutboundFailureReason` gains it) and `retryAt`, the end of the minute; an untrusted plugin's `fetch` gets a 429 with `Retry-After` and the reason `throttled` in its body. A plugin may declare fewer in its `network` capability, `callsPerMinute` (1 to 120; more is refused), and an admin may set fewer on the Plugins page; the lowest holds. No new export.",
-        "A reported error's level (decision 0019 point 2, phase C wave 1, 17 November 2026): `reportError(ctx, error, scope, { level: 'warning' })` records something that went wrong while the work around it went on; `ErrorLevel` is `'error'` (the default) or `'warning'`. A warning is listed on the Errors screen and counted, never fires the `new-error` alert and never makes the plugin unhealthy. `ReportedError` gains `level`, which a forwarder sends as the error server's level of the same name."
+        "A reported error's level (decision 0019 point 2, phase C wave 1, 17 November 2026): `reportError(ctx, error, scope, { level: 'warning' })` records something that went wrong while the work around it went on; `ErrorLevel` is `'error'` (the default) or `'warning'`. A warning is listed on the Errors screen and counted, never fires the `new-error` alert and never makes the plugin unhealthy. `ReportedError` gains `level`, which a forwarder sends as the error server's level of the same name.",
+        "Admin patterns as host components (decision 0009 point 16, plan admin-patterns AP1, 18 November 2026; experimental until a second screen uses each): beside the field forms, a plugin's admin screens use `PageHeader` (a page's `title`, `lead`, `note` and its `actions` slot), `StatCard` (`label`, `value`, `previous` for the change on the period before, `compared`, `help`) in a `StatRow` (`columns`), `RankList` (`items` of `label`, `value`, `detail`, `title`, `key`; `mono`, `empty`, a `label` slot), `BarChart` (`items` of `key`, `label`, `value`, `more`; `caption`, `labelHeader`, `valueHeader`, `columns`, `table`, `size`; a text summary and a table beside the bars), `CopyField` (`value`, `label`, `masked`, `failedText`) and `SectionLabel` (`as`) by name, built from Nuxt UI and the admin's theme only."
       ]
     }
   }
