@@ -1,0 +1,22 @@
+{
+  "name": "@shadestack/starter-internal-tool",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "An internal tool for a team on SHADE in Astro, not a website: a stock view that reads and changes one collection through the data API with a data token, on the server only, behind a password.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.11",
+    "astro": "^7.4.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

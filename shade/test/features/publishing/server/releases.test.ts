@@ -2,6 +2,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import { roleGrants } from '../../../../kernel/permissions.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, createPage, deletePage, getPage, loadEntryProbe, publishPage, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -110,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
 
   it('publishes nothing when one item cannot go live, and says which and why', async () => {
     // May publish pages, not posts.
-    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish', 'collections.entry-probe-posts.read', 'releases.read', 'releases.manage'] })
+    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', grants: roleGrants({ actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'collections.entry-probe-pages.publish', 'collections.entry-probe-posts.read', 'releases.read', 'releases.manage'] }) })
     const pia = await createTeamMember(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(eva, { title: 'Opening', slug: 'opening' })

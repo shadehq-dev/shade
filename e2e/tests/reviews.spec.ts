@@ -12,7 +12,7 @@ test('a writer submits for review, a reviewer sends back and then approves', asy
   const password = `a-long-enough-password-${stamp}`
   const title = `Opening hours ${stamp}`
 
-  const role = await page.request.post('/api/roles', { data: { key: `writer-${stamp}`, name: `Writer ${stamp}`, actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] } })
+  const role = await page.request.post('/api/roles', { data: { key: `writer-${stamp}`, name: `Writer ${stamp}`, grants: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'].map(action => ({ action })) } })
   expect(role.ok()).toBe(true)
   await createTeamMember(page.request, { email, name: 'Wendy Writer', role: 'editor', password, customRole: `writer-${stamp}` })
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title, slug: `opening-hours-${stamp}` } } })

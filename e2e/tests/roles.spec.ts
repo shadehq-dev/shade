@@ -47,14 +47,14 @@ test('says when someone else changed the role meanwhile, and reloads it (concurr
   const stamp = Date.now()
   const key = `botsing-${stamp}`
   const posts = ['collections.entry-probe-posts.read']
-  expect((await page.request.post('/api/roles', { data: { key, name: `Botsing ${stamp}`, description: '', actions: posts } })).ok()).toBe(true)
+  expect((await page.request.post('/api/roles', { data: { key, name: `Botsing ${stamp}`, description: '', grants: posts.map(action => ({ action })) } })).ok()).toBe(true)
   await page.goto('/roles')
   await page.getByTestId(`role-${key}`).getByRole('button', { name: 'Edit' }).click()
   const dialog = page.getByRole('dialog', { name: `Edit Botsing ${stamp}` })
   await expect(dialog.getByLabel('Description')).toHaveValue('')
 
   // Another admin gives the role an action while the dialog is open.
-  expect((await page.request.put(`/api/roles/${key}`, { data: { name: `Botsing ${stamp}`, description: 'Hun beschrijving', actions: [...posts, 'collections.entry-probe-posts.update'] } })).ok()).toBe(true)
+  expect((await page.request.put(`/api/roles/${key}`, { data: { name: `Botsing ${stamp}`, description: 'Hun beschrijving', grants: [...posts, 'collections.entry-probe-posts.update'].map(action => ({ action })) } })).ok()).toBe(true)
   await dialog.getByLabel('Description').fill('Mijn beschrijving')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog.getByTestId('role-conflict')).toContainText('Someone else changed this meanwhile')
@@ -69,4 +69,44 @@ test('says when someone else changed the role meanwhile, and reloads it (concurr
   const card = page.getByTestId(`role-${key}`)
   await expect(card.getByText('Mijn beschrijving')).toBeVisible()
   await expect(card.getByText('2 actions · 0 team members')).toBeVisible()
+})
+
+/*
+ * Every role in one place (decision 0050 points 3 and 7): the built-in roles read only, and "Why can't they?" answering
+ * with decide's reason for a team member and an action.
+ */
+test('shows the built-in roles read only, and says why a member can\'t do something', async ({ page }) => {
+  const stamp = Date.now()
+  const role = `posts-only-${stamp}`
+  const created = await page.request.post('/api/roles', { data: { key: role, name: `Posts only ${stamp}`, grants: [{ action: 'collections.entry-probe-posts.read' }, { action: 'collections.entry-probe-posts.update' }] } })
+  expect(created.ok(), await created.text()).toBe(true)
+  await createTeamMember(page.request, { email: `wren-${stamp}@example.test`, name: `Wren ${stamp}`, role: 'editor', password: `a-long-enough-password-${stamp}`, customRole: role })
+
+  await page.goto('/roles')
+  const editor = page.getByTestId('role-built-in-editor')
+  await expect(editor.getByRole('heading', { name: 'Editor' })).toBeVisible()
+  await editor.getByRole('button', { name: 'View' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Editor' })
+  await expect(dialog.getByTestId('role-built-in')).toHaveText('A built-in role can’t be changed. Make a custom role to give an editor other actions.')
+  await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0)
+  await expect(dialog.getByTestId('role-actions').getByLabel('Posts: Edit')).toBeChecked()
+  await expect(dialog.getByTestId('role-actions').getByLabel('Posts: Edit')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  const why = page.getByTestId('role-why')
+  await why.getByTestId('role-why-member').click()
+  await page.getByPlaceholder('Search…').last().fill(`Wren ${stamp}`)
+  await page.getByRole('option', { name: `Wren ${stamp}` }).click()
+  await why.getByTestId('role-why-action').click()
+  await page.getByPlaceholder('Search…').last().fill('Posts: Publish')
+  await page.getByRole('option', { name: 'Posts: Publish' }).click()
+  await why.getByTestId('role-why-check').click()
+  await expect(why.getByTestId('role-why-answer')).toHaveText(`Wren ${stamp} can’t do this: Posts: Publish. Their role, Posts only ${stamp}, doesn’t include it. Add it to the role, or give them another role.`)
+
+  await why.getByTestId('role-why-action').click()
+  await page.getByPlaceholder('Search…').last().fill('Settings: Edit')
+  await page.getByRole('option', { name: 'Settings: Edit' }).first().click()
+  await why.getByTestId('role-why-check').click()
+  await expect(why.getByTestId('role-why-answer')).toHaveText(`Wren ${stamp} can’t do this: Settings: Edit. It stays with admins, whatever a role holds.`)
 })

@@ -117,7 +117,8 @@ where plugins add modules.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
-   `PluginEventListener` and `PluginSubscription`. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   `PluginEventListener` and `PluginSubscription`. So is `conditionsOf` with its type `EntriesCondition` (a grant's `entries`
+   condition for a plugin's own tables, [0050](0050-one-permission-model.md) point 8), until a plugin filters by it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -500,3 +501,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   is built ([0051](0051-one-event-bus.md), P2b part 1; point 6).
 - 16 November 2026: `PluginEventListener` and `PluginSubscription` are experimental while the event bus is built, and
   `PluginEvent` is gone ([0051](0051-one-event-bus.md), P2b part 3; point 6).
+- 17 November 2026: `conditionsOf` and `EntriesCondition` are experimental until a plugin filters by them ([0050](0050-one-permission-model.md)
+  point 8, P1b part 4; point 6).

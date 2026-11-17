@@ -12,7 +12,7 @@ const repo = fileURLToPath(new URL('../..', import.meta.url))
 describe('the starters\' check (scripts/starters.mjs)', () => {
   it('finds every starter, each a private package that builds', () => {
     const found = starters(repo)
-    expect(found.map(starter => starter.name)).toEqual(['astro', 'content-site', 'next', 'nuxt', 'sveltekit'])
+    expect(found.map(starter => starter.name)).toEqual(['astro', 'content-site', 'internal-tool', 'next', 'nuxt', 'sveltekit'])
     for (const { name, manifest } of found) {
       expect(manifest.name).toBe(`@shadestack/starter-${name}`)
       expect(manifest).toMatchObject({ private: true })

@@ -132,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('managing a plugin\'s team members', () => {
   })
 
   it('refuses giving a role outside the list: core\'s roles, an admin\'s role, another plugin\'s, none', async () => {
-    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: [] })
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: [] })
     await loadCustomRoles(test.db)
     const { as } = await manager()
     const carl = await member('carl@example.test', 'my-shop.clerk')

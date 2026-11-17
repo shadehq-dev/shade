@@ -1,8 +1,8 @@
 # 0050 — One permission model: principals, roles of grants, ceilings by action class
 
-**Status: Accepted** (15 November 2026). Partly built: points 4 and 7 (the classes, `CEILINGS` and `decide()`, batch P1b
-part 1), points 2, 3, 9's `users.roles.give` and 10's `grants` column (roles as grants, part 2; 16 November 2026),
-and point 5 (tokens, part 3; 17 November 2026); points 1, 6, 8 and the Roles screen are to be built in P1b's part 4. Batch P1 of the 0049
+**Status: Accepted** (15 November 2026). Built (batch P1b, 16 and 17 November 2026): the classes, `CEILINGS` and
+`decide()` (part 1), roles as grants (part 2), tokens (part 3), and the Roles screen with "why can't they", the SDK's
+`conditionsOf` and `assertCan` with an entry, and the internal-tool starter (part 4). Batch P1 of the 0049
 plan (shade-workspace: plans/core-boundary-batches-2026-11-15.md); built before phase C (Dimitri, 17 November 2026), so
 the primitives and the payments, forms, editorial and import plugins are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
 [0008](0008-one-capabilities-declaration.md) point 2 (`uses`), [0011](0011-visitors-routes-and-groups.md) (user roles,
@@ -95,12 +95,15 @@ had to pick which lists its actions go on, and the four new official plugins of 
    unknown action too), or `condition` (field or entry). It checks in that order. Maintenance stays a request's check,
    before any service (`allowTeamMember`). `can()` and `assertCan` become thin
    wrappers; `canOnEntry` passes the entry as target. The reason feeds the refusal messages, the refusal counters and
-   a "why can't I" line on the Roles screen.
+   a "why can't they" line on the Roles screen (`GET /api/roles/why`, for a member as they sign in).
 8. **What new plugins build on.** A plugin declares its actions with classes (`permissions.actions`), default grants
-   for `editor` and `ai` (`permissions.grants`), its team roles (`permissions.roles`), and calls `assertCan(ctx,
-   action, { entry })`. Entries of collections get field and entry conditions applied by the entry services, so a
-   plugin that saves through the SDK needs nothing more. For its own tables, `conditionsOf(ctx, action)` returns the
-   `entries` condition as a filter (own, group) for its queries. In particular:
+   for `editor` and `ai` (`permissions.grants`), its team roles (`permissions.roles`), and calls `assertCan(actor,
+   action, { entry, groups })` (the row's creator and groups, and the member's). Entries of collections get field and
+   entry conditions applied by the entry services, so a plugin that saves through the SDK needs nothing more. For its
+   own tables, `conditionsOf(ctx, action)` returns the `entries` condition as a filter (own, group, with the member's
+   groups) for its queries; both experimental in 0.1. The Roles screen offers the `entries` condition on collections;
+   on a plugin's own actions it comes with the first plugin that filters by it (forms, E3), so an admin never sets a
+   condition no plugin reads. In particular:
    - **payments:** `payments.refund` and `payments.read` with classes; commerce's refund keeps calling it as the
      member who pressed Refund;
    - **forms:** submissions as the plugin's own table; `forms.submissions.read` can carry the `entries` condition
@@ -122,8 +125,8 @@ had to pick which lists its actions go on, and the four new official plugins of 
     roles stay code. Audit action names do not change. Until 0.1.0 these are plain generated migrations, with no
     conversion of rows and no test on data ([0002](0002-an-instance-anywhere-docker-runs.md) point 6, amended
     17 November 2026); an audit entry's meta takes the current words (`gives` for the roles a plugin role gives, was
-    `manages`; `givesRoles` on a user role given, was `canGive`), and the Roles screen's `actions`, `fieldRules` and
-    `entryLimits` stay its words until part 4.
+    `manages`; `givesRoles` on a user role given, was `canGive`; a role's `grants`, with `added` and `removed` on an
+    update, was `actions`, `fieldRules` and `entryLimits`).
 
 ## Rejected alternatives
 - **A policy engine** (OPA, Cedar, Casbin): a dependency and a policy language between a developer and the rules,
@@ -180,3 +183,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
   (`TOKEN_PRESETS`); the actor's `readOnly`, `build`, `grants` and `automation` became `token: { kind, actions }`
   (point 5). The surface follows from the kind, so nothing new is stored. An MCP token's events now have the
   principal `token`, as every other kind's.
+- 17 November 2026: built (batch P1b part 4): the Roles screen shows every role, the built-in ones read only, and
+  answers "why can't they" from `decide()`'s reason; the role API takes and gives grants, and its audit meta says
+  `grants`; the SDK has `conditionsOf` and `assertCan` with an entry (experimental); T5, the internal-tool starter, is
+  the first user. `assertCan` takes the actor, as everywhere, and the member's groups with the entry (point 8).

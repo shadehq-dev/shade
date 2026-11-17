@@ -4,14 +4,14 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleView } from '../../../../kernel/permissions.ts'
+import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleGrants, roleView } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
+import { createCustomRole, deleteCustomRole, explainPermission, listAssignableActions, listBuiltInRoles, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { loadPlugins } from '../../../../exports/plugins.ts'
@@ -66,12 +66,55 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
-  const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create', 'collections.entry-probe-posts.update', 'media.read', 'media.upload'] }
+  const blogActions = ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create', 'collections.entry-probe-posts.update', 'media.read', 'media.upload']
+  const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', grants: roleGrants({ actions: blogActions }) }
+  /** The blog editor's grants with changes: actions, field rules and entry limits, as the Roles screen sends them. */
+  const blogGrants = (view: { actions?: string[], fieldRules?: Parameters<typeof roleGrants>[0]['fieldRules'], entryLimits?: Parameters<typeof roleGrants>[0]['entryLimits'] } = {}) => roleGrants({ actions: view.actions ?? blogActions, fieldRules: view.fieldRules, entryLimits: view.entryLimits })
+
+  it('shows the built-in roles with what they hold now, for admins only (decision 0050 point 3)', async () => {
+    const roles = await listBuiltInRoles(admin())
+    expect(roles.map(role => [role.key, role.origin])).toEqual([['admin', 'core'], ['editor', 'core'], ['ai', 'core']])
+    const editor = roles.find(role => role.key === 'editor')!
+    expect(editor.grants).toContainEqual({ action: 'collections.entry-probe-posts.update' })
+    expect(editor.grants).not.toContainEqual({ action: 'settings.update' })
+    expect(roles.find(role => role.key === 'admin')!.grants).toContainEqual({ action: 'settings.update' })
+    await expect(listBuiltInRoles(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eva' }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('answers why a member may or may not do something, with decide\'s reason (decision 0050 point 7)', async () => {
+    await createCustomRole(admin(), blogEditor)
+    const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
+    const ida = await createTeamMember(admin(), { email: 'ida@example.test', name: 'Ida', role: 'editor', password: PASSWORD })
+    const why = (member: string, action: string) => explainPermission(admin(), { member, action })
+
+    expect(await why(eva.id, 'collections.entry-probe-posts.update')).toEqual({ allowed: true, role: 'blog-editor' })
+    expect(await why(eva.id, 'collections.entry-probe-pages.update')).toEqual({ allowed: false, reason: 'not-granted', role: 'blog-editor' })
+    expect(await why(eva.id, 'settings.update')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin', role: 'blog-editor' })
+    expect(await why(ida.id, 'collections.entry-probe-pages.update')).toEqual({ allowed: true, role: 'editor' })
+    expect(await why(ida.id, 'nobody.knows')).toEqual({ allowed: false, reason: 'not-granted', role: 'editor' })
+    await expect(why('00000000-0000-4000-8000-000000000999', 'media.read')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(explainPermission(admin(), { member: eva.id })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Admins only, and the caller is checked before the question is read.
+    await expect(explainPermission(context({ id: eva.id, role: 'editor', name: 'Eva', customRole: 'blog-editor' }), { member: eva.id, action: 'media.read' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(explainPermission(context(null), {})).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('refuses conditions that are not a collection\'s: some of its grants only, or an entry limit on reading', async () => {
+    const posts = 'collections.entry-probe-posts'
+    const refused = (grants: { action: string, fields?: Record<string, 'read' | 'hidden'>, entries?: 'own' | 'group' }[]) =>
+      expect(createCustomRole(admin(), { key: 'odd', name: 'Odd', grants })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'grants', key: 'team.errors.grantConditions' })] })
+    await refused([{ action: `${posts}.read`, fields: { excerpt: 'read' } }, { action: `${posts}.update` }])
+    await refused([{ action: `${posts}.read`, entries: 'own' }])
+    await refused([{ action: 'media.read', entries: 'own' }])
+    // As the screen sends them (`roleGrants`), they are taken.
+    const role = await createCustomRole(admin(), { key: 'fine', name: 'Fine', grants: roleGrants({ actions: [`${posts}.read`, `${posts}.update`], fieldRules: { 'entry-probe-posts': { excerpt: 'read' } }, entryLimits: { 'entry-probe-posts': 'own' } }) })
+    expect(role.grants).toEqual([{ action: `${posts}.read`, fields: { excerpt: 'read' } }, { action: `${posts}.update`, fields: { excerpt: 'read' }, entries: 'own' }])
+  })
 
   it('lets a role read the settings, but not the records with personal data behind them', async () => {
     // Visitors, payments and the email log need private.read, which stays with admins (architecture review 2, bug 4).
-    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['settings.read', 'content.read'] })
-    await expect(createCustomRole(admin(), { key: 'snoop', name: 'Snoop', description: '', actions: ['private.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: roleGrants({ actions: ['settings.read', 'content.read'] }) })
+    await expect(createCustomRole(admin(), { key: 'snoop', name: 'Snoop', description: '', grants: roleGrants({ actions: ['private.read'] }) })).rejects.toMatchObject({ code: 'VALIDATION' })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Olga', customRole: 'office' }
     expect(can(actor, 'settings.read')).toBe(true)
     expect(can(actor, 'private.read')).toBe(false)
@@ -82,14 +125,14 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     const { key, ...form } = blogEditor
     const read = await createCustomRole(admin(), blogEditor)
     // One admin takes uploading off; another, whose form was open from before, adds the settings.
-    const withoutUploads = form.actions.filter(action => action !== 'media.upload')
-    const changed = await updateCustomRole(admin(), key, { ...form, actions: withoutUploads, baseUpdatedAt: read.updatedAt })
+    const withoutUploads = blogActions.filter(action => action !== 'media.upload')
+    const changed = await updateCustomRole(admin(), key, { ...form, grants: roleGrants({ actions: withoutUploads }), baseUpdatedAt: read.updatedAt })
     expect(changed.updatedAt).not.toBe(read.updatedAt)
-    await expect(updateCustomRole(admin(), key, { ...form, actions: [...form.actions, 'settings.read'], baseUpdatedAt: read.updatedAt }))
+    await expect(updateCustomRole(admin(), key, { ...form, grants: roleGrants({ actions: [...blogActions, 'settings.read'] }), baseUpdatedAt: read.updatedAt }))
       .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
-    expect((await listCustomRoles(admin()))[0]!.actions).toEqual([...withoutUploads].sort())
+    expect(roleView((await listCustomRoles(admin()))[0]!.grants).actions).toEqual([...withoutUploads].sort())
     // From the role as it is now, the save goes through.
-    expect((await updateCustomRole(admin(), key, { ...form, actions: [...withoutUploads, 'settings.read'], baseUpdatedAt: changed.updatedAt })).actions).toContain('settings.read')
+    expect(roleView((await updateCustomRole(admin(), key, { ...form, grants: roleGrants({ actions: [...withoutUploads, 'settings.read'] }), baseUpdatedAt: changed.updatedAt })).grants).actions).toContain('settings.read')
   })
 
   it('answers CONFLICT, not a database error, for a role made with the same key at the same moment (concurrency pass CP1)', async () => {
@@ -122,10 +165,11 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
 
   it('gives an editor exactly the role\'s actions instead of the editor defaults', async () => {
     const role = await createCustomRole(admin(), blogEditor)
-    expect(role).toMatchObject({ key: 'blog-editor', users: 0, actions: [...blogEditor.actions].sort() })
+    expect(role).toMatchObject({ key: 'blog-editor', users: 0 })
+    expect(roleView(role.grants).actions).toEqual([...blogActions].sort())
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
     // The member carries the role's grants (decision 0050 point 3), one per action.
-    expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', grants: [...blogEditor.actions].sort().map(action => ({ action })) })
+    expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', grants: [...blogActions].sort().map(action => ({ action })) })
 
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(can(actor, 'collections.entry-probe-posts.update' as Action)).toBe(true)
@@ -150,7 +194,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     await createCustomRole(admin(), blogEditor)
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor' })
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
-    await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, actions: [...blogEditor.actions, 'collections.entry-probe-posts.publish'] })
+    await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ actions: [...blogActions, 'collections.entry-probe-posts.publish'] }) })
     expect(can(actor, 'collections.entry-probe-posts.publish' as Action)).toBe(true)
     const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
     expect(audit?.meta).toEqual({ added: ['collections.entry-probe-posts.publish'], removed: [] })
@@ -162,58 +206,56 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
 
   it('keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)', async () => {
-    const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read', title: 'edit' } } as const
-    const created = await createCustomRole(admin(), { ...blogEditor, fieldRules: rules })
-    // `edit` is the collection's own permission: never stored.
-    expect(created.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
+    // A rule of `edit` is the collection's own permission: dropped before it reaches the grants.
+    const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } } as const
+    const created = await createCustomRole(admin(), { ...blogEditor, grants: blogGrants({ fieldRules: rules }) })
+    expect(roleView(created.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor' })
     expect(roleView((await getCurrentTeamMember(context({ ...actor, id: eva.id }))).customRole!.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
 
-    const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } })
-    expect(changed.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
+    const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } }) })
+    expect(roleView(changed.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'read' })
     const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
-    expect(audit?.meta).toEqual({ added: [], removed: [], fieldRules: { 'entry-probe-posts': { excerpt: 'read' } } })
-    // Left out, the rules stay as they are; an empty object takes them all off.
-    expect((await updateCustomRole(admin(), 'blog-editor', blogEditor)).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
-    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: {} })).fieldRules).toEqual({})
+    expect(audit?.meta).toEqual({ added: [], removed: [], grants: ['create', 'read', 'update'].map(verb => ({ action: `collections.entry-probe-posts.${verb}`, fields: { excerpt: 'read' } })) })
+    // An update sends the whole grants: grants without conditions take the rules off.
+    expect(roleView((await updateCustomRole(admin(), 'blog-editor', blogEditor)).grants).fieldRules).toEqual({})
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({})
 
     // Only top-level fields of registered collections.
-    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { nope: { title: 'read' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules' }] })
-    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-pages': { 'seo.title': 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: [{ action: 'collections.nope.read', fields: { title: 'read' } }] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: [{ action: 'collections.entry-probe-pages.read', fields: { 'seo.title': 'hidden' } }] })).rejects.toMatchObject({ code: 'VALIDATION' })
     // A collection's title field may be read only, never hidden.
-    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { title: 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules', message: expect.stringContaining('title field') }] })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ fieldRules: { 'entry-probe-posts': { title: 'hidden' } } }) })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants', message: expect.stringContaining('title field') }] })
   })
 
   it('keeps entry limits per collection, which reach the permission check and the audit (decision 0006 point 17)', async () => {
-    const created = await createCustomRole(admin(), { ...blogEditor, entryLimits: { 'entry-probe-posts': 'own', 'entry-probe-pages': 'all' } })
-    // `all` is every entry: never stored.
-    expect(created.entryLimits).toEqual({ 'entry-probe-posts': 'own' })
+    // A limit of `all` is every entry: dropped before it reaches the grants.
+    const created = await createCustomRole(admin(), { ...blogEditor, grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'own' } }) })
+    expect(roleView(created.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('own')
     const audit = async (action: string) => (await test.db.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
-    expect(await audit('roles.create')).toMatchObject({ entryLimits: { 'entry-probe-posts': 'own' } })
+    expect(await audit('roles.create')).toMatchObject({ grants: expect.arrayContaining([{ action: 'collections.entry-probe-posts.update', entries: 'own' }]) })
 
-    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { 'entry-probe-posts': 'group' } })).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
+    expect(roleView((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'group' } }) })).grants).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
     expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('group')
-    expect(await audit('roles.update')).toEqual({ added: [], removed: [], entryLimits: { 'entry-probe-posts': 'group' } })
-    // Left out, the limits stay; an empty object takes them all off.
-    expect((await updateCustomRole(admin(), 'blog-editor', blogEditor)).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
-    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: {} })).entryLimits).toEqual({})
+    expect(await audit('roles.update')).toEqual({ added: [], removed: [], grants: [{ action: 'collections.entry-probe-posts.update', entries: 'group' }] })
+    // An update sends the whole grants: grants without limits take them off.
+    expect(roleView((await updateCustomRole(admin(), 'blog-editor', blogEditor)).grants).entryLimits).toEqual({})
     expect(entryLimitOf(actor, 'entry-probe-posts')).toBeNull()
 
     // Only registered collections of more than one entry.
-    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { nope: 'own' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'entryLimits' }] })
-    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { 'entry-probe-menu': 'own' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'entryLimits', message: expect.stringContaining('single entry') }] })
-    await expect(createCustomRole(admin(), { ...blogEditor, key: 'other', entryLimits: { 'entry-probe-posts': 'mine' as never } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: [{ action: 'collections.nope.update', entries: 'own' }] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ actions: [...blogActions, 'collections.entry-probe-menu.update'], entryLimits: { 'entry-probe-menu': 'own' } }) })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants', message: expect.stringContaining('single entry') }] })
+    await expect(createCustomRole(admin(), { ...blogEditor, key: 'other', grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'mine' as never } }) })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('refuses admins\' actions, unknown actions and keys, roles for non-editors, and deleting a role in use', async () => {
-    await expect(createCustomRole(admin(), { ...blogEditor, actions: ['team.manage'] })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(createCustomRole(admin(), { ...blogEditor, actions: ['pages.fly'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createCustomRole(admin(), { ...blogEditor, grants: [{ action: 'team.manage' }] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createCustomRole(admin(), { ...blogEditor, grants: [{ action: 'pages.fly' }] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createCustomRole(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'E' }), blogEditor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await createCustomRole(admin(), blogEditor)
     await expect(createCustomRole(admin(), blogEditor)).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -284,32 +326,34 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
   it('keeps a plugin\'s roles under <plugin>.<role>, with the required and default actions, and what they manage', async () => {
     await start(shop())
     expect(await listCustomRoles(admin())).toEqual([
-      expect.objectContaining({ key: 'my-shop.clerk', name: 'myShop.roles.clerk', plugin: 'my-shop', required: ['my-shop.stock.manage'], actions: ['my-shop.stock.manage'], manages: [] }),
-      expect.objectContaining({ key: 'my-shop.manager', name: 'myShop.roles.manager', description: 'Runs the shop', plugin: 'my-shop', required: ['my-shop.orders.read', 'my-shop.orders.refund'], actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'], manages: ['my-shop.clerk', 'my-shop.manager'] })
+      expect.objectContaining({ key: 'my-shop.clerk', name: 'myShop.roles.clerk', plugin: 'my-shop', required: ['my-shop.stock.manage'], grants: [{ action: 'my-shop.stock.manage' }] }),
+      expect.objectContaining({ key: 'my-shop.manager', name: 'myShop.roles.manager', description: 'Runs the shop', plugin: 'my-shop', required: ['my-shop.orders.read', 'my-shop.orders.refund'], grants: roleGrants({ actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'], gives: ['my-shop.clerk', 'my-shop.manager'] }) })
     ])
     const manager = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Mia', customRole: 'my-shop.manager' }
     expect(can(manager, 'my-shop.orders.refund' as Action)).toBe(true)
     expect(can(manager, 'my-shop.stock.manage' as Action)).toBe(false)
     // An admin's own roles keep none of a plugin's parts.
-    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['my-shop.orders.read'] })
-    expect(await roleOf('office')).toMatchObject({ plugin: null, required: [], manages: [] })
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: roleGrants({ actions: ['my-shop.orders.read'] }) })
+    expect(await roleOf('office')).toMatchObject({ plugin: null, required: [] })
+    expect(roleView((await roleOf('office'))!.grants).gives).toEqual([])
   })
 
   it('lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin', async () => {
     await start(shop())
-    const changed = await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', description: 'Runs it', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
-    expect(changed).toMatchObject({ name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'], manages: ['my-shop.clerk', 'my-shop.manager'] })
+    const changed = await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', description: 'Runs it', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] }) })
+    expect(changed).toMatchObject({ name: 'Shop boss' })
+    expect(roleView(changed.grants)).toMatchObject({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'], gives: ['my-shop.clerk', 'my-shop.manager'] })
     // A required action can't be taken off, even by a request the screen never makes.
-    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'actions', message: expect.stringContaining('my-shop.orders.refund') }] })
+    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read'] }) })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'actions', message: expect.stringContaining('my-shop.orders.refund') }] })
     // Core's actions, the team's and another plugin's never join a plugin role.
     for (const action of ['media.read', 'content.read', 'team.manage', 'other-shop.orders.read']) {
-      await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }), action).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }) }), action).rejects.toMatchObject({ code: 'VALIDATION' })
     }
-    expect(await roleOf('my-shop.manager')).toMatchObject({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    expect(roleView((await roleOf('my-shop.manager'))!.grants).actions).toEqual(['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'])
     // It holds no collection's actions, so no field rules either (decision 0006 point 16).
-    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund'], fieldRules: { 'entry-probe-posts': { excerpt: 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules' }] })
+    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: [{ action: 'my-shop.orders.read', fields: { excerpt: 'hidden' } }, { action: 'my-shop.orders.refund' }] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants' }] })
     // Only a plugin makes its roles: an admin can't make one in its name.
-    await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', actions: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', grants: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('refuses deleting a plugin role while the plugin is installed', async () => {
@@ -321,20 +365,20 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
   it('on an update adds what the plugin newly declares, and never puts back what an admin took off', async () => {
     await start(shop())
     // The admin takes the default action off and adds another.
-    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] }) })
     // The update makes the default action required, declares one more default and manages one role less.
     const updated = shop({ ...ROLES, manager: { ...ROLES.manager, required: [...ROLES.manager.required, 'my-shop.orders.manage'], actions: ['my-shop.stock.manage'], manages: ['clerk'] } })
     await start(updated)
-    expect(await roleOf('my-shop.manager')).toMatchObject({
-      name: 'Shop boss',
-      required: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'],
+    const kept = (await roleOf('my-shop.manager'))!
+    expect(kept).toMatchObject({ name: 'Shop boss', required: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
+    expect(roleView(kept.grants)).toMatchObject({
       actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'],
-      manages: ['my-shop.clerk']
+      gives: ['my-shop.clerk']
     })
     // The admin takes the new default off: loading again doesn't put it back.
-    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
+    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] }) })
     await start(updated)
-    expect(await roleOf('my-shop.manager')).toMatchObject({ actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
+    expect(roleView((await roleOf('my-shop.manager'))!.grants).actions).toEqual(['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'])
   })
 
   it('removing the plugin takes its roles away and deactivates their members, who keep their history', async () => {

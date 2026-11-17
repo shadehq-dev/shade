@@ -5,12 +5,12 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { assertCan, entryLimitProblem, fieldRuleProblem, listActions, roleGrants, roleView, setCustomRoles, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
+import { assertCan, builtInGrantsOf, decide, entryLimitProblem, fieldRuleProblem, listActions, roleGrants, roleView, setCustomRoles, type EntryLimits, type FieldRules, type Grant } from '../../../kernel/permissions.ts'
 import { declaredActionsOf, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-roles.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole, type EntryLimitsInput, type FieldRulesInput } from '../shared/roles.ts'
+import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, WhyQuery, type BuiltInRole, type CustomRole, type WhyAnswer } from '../shared/roles.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { authSessions } from './team.sql.ts'
 import { teamScopeOf } from './scope.ts'
@@ -19,7 +19,7 @@ import { teamScopeOf } from './scope.ts'
  * Custom roles (decision 0006): named sets of grants for editors (decision 0050 points 2 and 3), kept in `custom_roles`.
  * The permission check reads them from memory (`setCustomRoles`): loaded at start and after each change here; every
  * other container re-reads them when a change is announced (the `roles` message) and every 60 seconds (decision 0003
- * point 3). The Roles screen still edits a role as actions, field rules and entry limits (`roleView`, `roleGrants`).
+ * point 3). The Roles screen edits a role's grants, with a collection's field rules and entry limits on its grants.
  */
 
 /** Loads the roles in this process, and tells the other containers to (after the change committed). */
@@ -54,42 +54,53 @@ function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'pl
 type CustomRoleRow = typeof customRoles.$inferSelect
 
 /**
- * A role's field rules as stored (decision 0006 point 16): `edit` and collections left without rules dropped. VALIDATION for
- * a collection or a top-level field that does not exist, and for any rule on a plugin's role, which holds no
- * collection's actions.
+ * A role's field rules as stored (decision 0006 point 16). VALIDATION for a collection or a top-level field that does
+ * not exist, and for any rule on a plugin's role, which holds no collection's actions.
  */
-function checkFieldRules(input: z.infer<typeof FieldRulesInput>, role?: Pick<CustomRoleRow, 'plugin'>): FieldRules {
-  const rules: FieldRules = {}
-  for (const [collection, fields] of Object.entries(input)) {
-    const kept = Object.fromEntries(Object.entries(fields).filter(([, access]) => access !== 'edit')) as FieldRules[string]
-    if (Object.keys(kept).length) rules[collection] = kept
-  }
+function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'plugin'>): void {
   const problem = role?.plugin && Object.keys(rules).length
     ? `The ${role.plugin} plugin's role holds no collection's actions, so it has no field rules`
     : fieldRuleProblem(rules)
-  if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'fieldRules', message: problem }])
-  return rules
+  if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
 
 /**
- * A role's entry limits as stored (decision 0006 point 17): `all` dropped. VALIDATION for a collection that does not
- * exist or holds a single entry, and for any limit on a plugin's role, which holds no collection's actions.
+ * A role's entry limits as stored (decision 0006 point 17). VALIDATION for a collection that does not exist or holds a
+ * single entry, and for any limit on a plugin's role, which holds no collection's actions.
  */
-function checkEntryLimits(input: z.infer<typeof EntryLimitsInput>, role?: Pick<CustomRoleRow, 'plugin'>): EntryLimits {
-  const limits: EntryLimits = Object.fromEntries(Object.entries(input).filter(([, limit]) => limit !== 'all')) as EntryLimits
+function checkEntryLimits(limits: EntryLimits, role?: Pick<CustomRoleRow, 'plugin'>): void {
   const problem = role?.plugin && Object.keys(limits).length
     ? `The ${role.plugin} plugin's role holds no collection's actions, so it has no entry limits`
     : entryLimitProblem(limits)
-  if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'entryLimits', message: problem }])
-  return limits
+  if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
 
-/** Whether two sets of entry limits are the same, whatever their order. */
-const sameLimits = (a: EntryLimits, b: EntryLimits) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+/** A grant as text that is the same whatever the order of its keys and fields. */
+const grantText = (grant: Grant): string => JSON.stringify([grant.action, Object.entries(grant.fields ?? {}).sort(), grant.entries ?? null, [...grant.roles ?? []].sort()])
+const sameGrants = (a: readonly Grant[], b: readonly Grant[]): boolean =>
+  JSON.stringify(a.map(grantText).sort()) === JSON.stringify(b.map(grantText).sort())
 
-/** Whether two sets of field rules are the same, whatever their order. */
-const sameRules = (a: FieldRules, b: FieldRules) => JSON.stringify(sortedRules(a)) === JSON.stringify(sortedRules(b))
-const sortedRules = (rules: FieldRules) => Object.keys(rules).sort().map(collection => [collection, Object.entries(rules[collection]!).sort()])
+/**
+ * A role's grants as stored (decision 0050 point 2), from what the Roles screen sent: its actions checked
+ * (`checkActions`), a collection's field rules and entry limit checked, and the grants made from them as the kernel
+ * keeps them (`roleGrants`), with a plugin role's `team.roles.give` as the plugin declared it (`gives`). VALIDATION
+ * when the conditions sent differ from those: a collection's field rules on only some of its grants, an entry limit
+ * on reading or creating, or a condition on an action that is no collection's.
+ */
+function checkGrants(input: readonly Grant[], role?: Pick<CustomRoleRow, 'plugin' | 'required'>, gives: readonly string[] = []): Grant[] {
+  const actions = checkActions(input.map(grant => grant.action), role)
+  const view = roleView(input)
+  checkFieldRules(view.fieldRules, role)
+  checkEntryLimits(view.entryLimits, role)
+  const made = roleGrants({ actions, fieldRules: view.fieldRules, entryLimits: view.entryLimits })
+  if (!sameGrants(made, input)) {
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: 'Field rules and entry limits are a collection\'s: the same on each of its grants, entry limits only on editing, deleting and publishing', key: 'team.errors.grantConditions' }])
+  }
+  return roleGrants({ actions, fieldRules: view.fieldRules, entryLimits: view.entryLimits, gives })
+}
+
+/** A role's grants that carry a condition: what its audit entry records when they change. */
+const conditional = (grants: readonly Grant[]): Grant[] => grants.filter(grant => grant.fields || grant.entries)
 
 /** The actions a plugin's role may hold: the plugin's own, as registered now. */
 function pluginActions(plugin: string): string[] {
@@ -98,6 +109,7 @@ function pluginActions(plugin: string): string[] {
 
 const sorted = (list: readonly string[]): string[] => [...new Set(list)].sort()
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item, index) => item === b[index])
+const actionsOf = (grants: readonly Grant[]): string[] => roleView(grants).actions
 
 /** The actions an admin can choose from on the Roles screen. Permission: `team.manage`. */
 export async function listAssignableActions(ctx: ServiceContext): Promise<string[]> {
@@ -115,26 +127,48 @@ export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]
 }
 
 function toCustomRole(row: CustomRoleRow, users: number): CustomRole {
-  const view = roleView(row.grants)
-  return { key: row.key, name: row.name, description: row.description, actions: view.actions, plugin: row.plugin, required: row.required, manages: view.gives, fieldRules: view.fieldRules, entryLimits: view.entryLimits, users, updatedAt: row.updatedAt.toISOString() }
+  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, users, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
- * Creates a custom role, with its field rules (decision 0006 point 16) and entry limits (point 17). Permission: `team.manage`. VALIDATION for
- * actions that are unknown or stay with admins, and for field rules naming a collection or field that does not exist;
- * CONFLICT for a key that is taken. Audit `roles.create`.
+ * The built-in roles (decision 0050 point 3: origin `core`) with the actions each holds now, for the Roles screen,
+ * which shows them beside the others and never changes them. Permission: `team.manage`.
+ */
+export async function listBuiltInRoles(ctx: ServiceContext): Promise<BuiltInRole[]> {
+  assertCan(ctx.actor, 'team.manage')
+  return (['admin', 'editor', 'ai'] as const).map(key => ({ key, origin: 'core', grants: builtInGrantsOf(key).map(action => ({ action })) }))
+}
+
+/**
+ * "Why can't they?" (decision 0050 point 7): whether a team member may perform an action now, and if not, `decide`'s
+ * reason (switched off, a ceiling with its class, no grant of it). As the member signs in, never as a token of theirs.
+ * Permission: `team.manage`. NOT_FOUND for a member that does not exist.
+ */
+export async function explainPermission(ctx: ServiceContext, input: unknown): Promise<WhyAnswer> {
+  assertCan(ctx.actor, 'team.manage')
+  const { member, action } = parseInput(WhyQuery, input)
+  const [row] = await ctx.db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, member))
+  if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  const decision = decide({ id: row.id, role: row.role, customRole: row.customRole }, action)
+  const role = row.role === 'editor' && row.customRole ? row.customRole : row.role
+  return decision.allowed ? { allowed: true, role } : { allowed: false, reason: decision.reason, ...(decision.class ? { class: decision.class } : {}), role }
+}
+
+/**
+ * Creates a custom role from its grants, with their field rules (decision 0006 point 16) and entry limits (point 17).
+ * Permission: `team.manage`. VALIDATION for actions that are unknown or stay with admins, for field rules naming a
+ * collection or field that does not exist, and for conditions that are not a collection's (`checkGrants`); CONFLICT for
+ * a key that is taken. Audit `roles.create` with its grants.
  */
 export async function createCustomRole(ctx: ServiceContext, input: z.input<typeof CreateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
-  const { key, name, description, actions: chosen, fieldRules: chosenRules, entryLimits: chosenLimits } = parseInput(CreateCustomRoleInput, input)
-  const actions = checkActions(chosen)
-  const fieldRules = checkFieldRules(chosenRules ?? {})
-  const entryLimits = checkEntryLimits(chosenLimits ?? {})
+  const { key, name, description, grants: chosen } = parseInput(CreateCustomRoleInput, input)
+  const grants = checkGrants(chosen)
   const created = await ctx.db.transaction(async (tx) => {
     // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
-    const [row] = await tx.insert(customRoles).values({ key, name, description, grants: roleGrants({ actions, fieldRules, entryLimits }) }).onConflictDoNothing({ target: customRoles.key }).returning()
+    const [row] = await tx.insert(customRoles).values({ key, name, description, grants }).onConflictDoNothing({ target: customRoles.key }).returning()
     if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
-    await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions, ...(Object.keys(fieldRules).length ? { fieldRules } : {}), ...(Object.keys(entryLimits).length ? { entryLimits } : {}) } })
+    await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
     return row
   })
   await customRolesChanged(ctx)
@@ -142,27 +176,24 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 }
 
 /**
- * Changes a custom role's name, description, actions, field rules and entry limits (left out: they stay); its users get them on their
- * next request. Permission:
+ * Changes a custom role's name, description and grants; its users get them on their next request. Permission:
  * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
  * own or a required action left out (its `team.roles.give` stays as the plugin declared it). With `baseUpdatedAt` (the role as
  * the form read it), CONFLICT `common.errors.changedMeanwhile` when someone else saved it since, so a stale form never puts back an action
- * another admin took off (concurrency pass CP1). Audit `roles.update` with the actions added and removed, and the field rules
- * and entry limits when they changed.
+ * another admin took off (concurrency pass CP1). Audit `roles.update` with the actions added and removed, and the
+ * grants with conditions when those changed.
  */
 export async function updateCustomRole(ctx: ServiceContext, key: string, input: z.input<typeof UpdateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
-  const { name, description, actions: chosen, fieldRules: chosenRules, entryLimits: chosenLimits, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
+  const { name, description, grants: chosen, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
   await ctx.db.transaction(async (tx) => {
     const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     assertUnchangedSince(baseUpdatedAt, before.updatedAt)
-    const was = roleView(before.grants)
-    const actions = checkActions(chosen, before)
-    const fieldRules = chosenRules === undefined ? was.fieldRules : checkFieldRules(chosenRules, before)
-    const entryLimits = chosenLimits === undefined ? was.entryLimits : checkEntryLimits(chosenLimits, before)
     // A plugin role's `team.roles.give` stays as the plugin declared it.
-    const grants = roleGrants({ actions, fieldRules, entryLimits, gives: was.gives })
+    const grants = checkGrants(chosen, before, roleView(before.grants).gives)
+    const was = actionsOf(before.grants)
+    const actions = actionsOf(grants)
     // Always later than the version read, even within its millisecond: a form read before this save must not match it.
     const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
     await tx.update(customRoles).set({ name, description, grants, updatedAt }).where(eq(customRoles.key, key))
@@ -171,7 +202,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
       targetType: 'role',
       targetId: key,
       summary: `Changed the role ${name}`,
-      meta: { added: actions.filter(action => !was.actions.includes(action)), removed: was.actions.filter(action => !actions.includes(action)), ...(sameRules(fieldRules, was.fieldRules) ? {} : { fieldRules }), ...(sameLimits(entryLimits, was.entryLimits) ? {} : { entryLimits }), ...(before.plugin ? { plugin: before.plugin } : {}) }
+      meta: { added: actions.filter(action => !was.includes(action)), removed: was.filter(action => !actions.includes(action)), ...(sameGrants(conditional(grants), conditional(before.grants)) ? {} : { grants: conditional(grants) }), ...(before.plugin ? { plugin: before.plugin } : {}) }
     })
   })
   await customRolesChanged(ctx)
@@ -230,7 +261,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
         if (!before) {
           const actions = sorted([...required, ...defaults])
           await tx.insert(customRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), plugin: plugin.name, required, declared: defaults })
-          await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, actions, required, gives } })
+          await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, grants: roleGrants({ actions, gives }), required } })
           continue
         }
         // Newly declared defaults join; an admin's choices stay, within the plugin's actions.

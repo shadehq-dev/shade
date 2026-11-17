@@ -612,6 +612,11 @@
               "pattern": "^\\/",
               "type": "string"
             },
+            "release": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$",
+              "type": "string"
+            },
             "stack": {
               "maxLength": 8000,
               "type": "string"
