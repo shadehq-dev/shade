@@ -128,6 +128,12 @@
       "resendOne": "{event} opnieuw versturen naar {subscriber}",
       "resent": "Opnieuw verstuurd",
       "resendFailed": "Kon het niet opnieuw versturen"
+    },
+    "level": "Niveau",
+    "allLevels": "Fouten en waarschuwingen",
+    "levels": {
+      "error": "Fout",
+      "warning": "Waarschuwing"
     }
   }
 }

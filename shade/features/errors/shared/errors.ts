@@ -15,10 +15,21 @@ export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:
 /** Who wrote an error's sample: SHADE's own code, or a browser (decision 0019). */
 export type ErrorAuthor = 'server' | 'browser'
 
+/**
+ * How bad it is (decision 0019 point 11.6): `error`, something failed (the default, and every group before levels); or
+ * `warning`, something went wrong that the work around it survived (a courtesy message that could not go out). A
+ * warning is listed and counted like an error, never fires the `new-error` alert and never makes a plugin unhealthy.
+ */
+export const ERROR_LEVELS = ['error', 'warning'] as const
+export const ErrorLevel = z.enum(ERROR_LEVELS)
+export type ErrorLevel = z.infer<typeof ErrorLevel>
+
 /** One group of errors: the same error (by fingerprint), however often it happened. */
 export interface ErrorGroup {
   id: string
   source: ErrorSource
+  /** `error` or `warning` (decision 0019 point 11.6). */
+  level: ErrorLevel
   /** The plugin whose code failed (a subscription, a job, a sandbox), when it was one. */
   plugin: string | null
   /** The job or task it came from (`retention.purge`). */
@@ -58,7 +69,9 @@ export type ErrorStatus = z.infer<typeof ErrorStatus>
 export const ErrorListQuery = ListQuery.extend({
   status: ErrorStatus.default('open'),
   /** `api`, `hook`, `job`, `sandbox`, `site`, or a plugin's `plugin:<name>`. */
-  source: z.string().regex(/^(api|hook|job|sandbox|site|plugin:[a-z][a-z0-9-]*)$/).optional()
+  source: z.string().regex(/^(api|hook|job|sandbox|site|plugin:[a-z][a-z0-9-]*)$/).optional(),
+  /** Only errors or only warnings; both when left out. */
+  level: ErrorLevel.optional()
 })
 export type ErrorListQuery = z.infer<typeof ErrorListQuery>
 

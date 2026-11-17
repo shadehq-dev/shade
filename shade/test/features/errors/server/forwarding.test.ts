@@ -13,7 +13,7 @@ import { recordError } from '../../../../features/errors/server/errors.ts'
 import type { ErrorGroup } from '../../../../features/errors/shared/errors.ts'
 
 const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
-  id: 'g1', source: 'api', plugin: null, scope: null, reported: 'server', name: 'TypeError', message: 'boom', stack: null,
+  id: 'g1', source: 'api', level: 'error', plugin: null, scope: null, reported: 'server', name: 'TypeError', message: 'boom', stack: null,
   requestId: 'req-1', method: null, path: null, version: '0.1.0', release: null, count: 1,
   firstSeenAt: '2026-11-11T10:00:00.000Z', lastSeenAt: '2026-11-11T10:00:00.000Z', resolvedAt: null, reopenedAt: null, daily: [],
   ...over

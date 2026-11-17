@@ -128,6 +128,12 @@
       "resendOne": "Resend {event} to {subscriber}",
       "resent": "Sent again",
       "resendFailed": "Could not send it again"
+    },
+    "level": "Level",
+    "allLevels": "Errors and warnings",
+    "levels": {
+      "error": "Error",
+      "warning": "Warning"
     }
   }
 }

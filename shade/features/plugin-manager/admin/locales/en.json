@@ -291,7 +291,8 @@
       "seeWebhooks": "Open Webhooks",
       "note": "The plugin says: {note}",
       "lastAnswer": "Last checked {date}",
-      "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes."
+      "notRunYet": "The plugin's own check has not run yet. It runs every 5 minutes.",
+      "warnings": "{count} warning in the last two hours. Warnings never make a plugin unhealthy. | {count} warnings in the last two hours. Warnings never make a plugin unhealthy."
     },
     "processes": {
       "title": "Processes",

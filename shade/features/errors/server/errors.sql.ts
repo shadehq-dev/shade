@@ -12,6 +12,8 @@ export const errorLog = pgTable('error_log', {
   fingerprint: text('fingerprint').notNull().unique(),
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: text('source').notNull(),
+  /** `error` or `warning` (decision 0019 point 11.6): a warning never fires `new-error` or makes a plugin unhealthy. */
+  level: text('level', { enum: ['error', 'warning'] }).notNull().default('error'),
   plugin: text('plugin'),
   /** The core feature whose schedule or queue failed (decision 0004 point 20.6), for its health; null for the rest. */
   feature: text('feature'),

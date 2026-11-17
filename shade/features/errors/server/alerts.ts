@@ -186,8 +186,9 @@ registerAlertRule('plugin-refusals', async (db, since, now) => {
 
 // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0019) is the
 // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
+// Errors only: a warning is listed on the Errors screen and never alerts (decision 0019 point 11.6).
 registerAlertRule('new-error', async (db, since, now) => {
-  const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now))
+  const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now), eq(errorLog.level, 'error'))
   const browser = or(eq(errorLog.reported, 'browser'), eq(errorLog.source, 'site'))!
   const [total] = await db.select({
     value: count(),

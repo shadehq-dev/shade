@@ -43,6 +43,13 @@
       "when": 1794952092954,
       "tag": "0005_plugin_manager_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794955017603,
+      "tag": "0006_errors_level",
+      "breakpoints": true
     }
   ]
 }

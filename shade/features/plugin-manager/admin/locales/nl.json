@@ -291,7 +291,8 @@
       "seeWebhooks": "Open Webhooks",
       "note": "De plugin meldt: {note}",
       "lastAnswer": "Laatst gecontroleerd op {date}",
-      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten."
+      "notRunYet": "De eigen controle van de plugin heeft nog niet gelopen. Die loopt elke 5 minuten.",
+      "warnings": "{count} waarschuwing in de afgelopen twee uur. Waarschuwingen maken een plugin nooit ongezond. | {count} waarschuwingen in de afgelopen twee uur. Waarschuwingen maken een plugin nooit ongezond."
     },
     "processes": {
       "title": "Processen",

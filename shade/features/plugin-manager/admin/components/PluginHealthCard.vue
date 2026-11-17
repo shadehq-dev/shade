@@ -74,6 +74,13 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         </ULink>
       </li>
     </ul>
+    <!-- Warnings never make the plugin unhealthy (decision 0019 point 11.6): said apart, with the way to them. -->
+    <p v-if="health.measured.warnings" class="text-muted" :data-testid="`plugin-warnings-${health.plugin}`">
+      {{ t('pluginManager.health.warnings', health.measured.warnings) }}
+      <ULink to="/errors?level=warning" class="underline">
+        {{ t('pluginManager.health.seeErrors') }}
+      </ULink>
+    </p>
     <p v-if="health.own" class="text-muted">
       <span v-if="ownNote">{{ t('pluginManager.health.note', { note: ownNote }) }} · </span>
       {{ t('pluginManager.health.lastAnswer', { date: formatDate(health.own.checkedAt) }) }}

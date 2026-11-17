@@ -10,7 +10,7 @@ import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorSource } from '../shared/errors.ts'
+import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
 // What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
 import { reportOutside } from './forwarding.ts'
@@ -30,6 +30,11 @@ import { currentRequestId } from '../../../kernel/log-context.ts'
 /** What a capture point reports. */
 export interface ErrorReport {
   source: ErrorSource
+  /**
+   * `warning` for something that went wrong while the work around it went on (decision 0019 point 11.6): listed and
+   * counted, never the `new-error` alert, never a plugin's health. `error` when left out.
+   */
+  level?: ErrorLevel
   /** Whatever was thrown: an Error, or anything else. */
   error: unknown
   /** The plugin whose code failed. */
@@ -73,9 +78,10 @@ function prepare(report: ErrorReport, now: Date) {
   }
   const plugin = report.plugin ?? null
   return {
-    print: fingerprint({ source: report.source, plugin, feature: report.feature ?? null, ...sample, group: report.group }),
+    print: fingerprint({ source: report.source, plugin, feature: report.feature ?? null, ...sample, group: report.group, level: report.level ?? 'error' }),
     values: {
       source: report.source,
+      level: report.level ?? 'error',
       plugin,
       feature: report.feature ?? null,
       scope: report.scope ? report.scope.slice(0, 200) : null,
@@ -250,27 +256,28 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
 /**
  * How many errors SHADE's own capture points recorded for `plugin` in this hour and the hour before (the error log
  * counts per hour): its routes, hooks, schedules, processes and sandbox. What browsers reported is left out, since
- * anyone can send it. For the plugin's measured health (decision 0010 point 23); every caller checks first.
+ * anyone can send it. For the plugin's measured health (decision 0010 point 23); every caller checks first. `level`
+ * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0019 point 11.6).
  */
-export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date()): Promise<number> {
+export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
   const [row] = await db.select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
-    .where(and(eq(errorLog.plugin, plugin), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
+    .where(and(eq(errorLog.plugin, plugin), eq(errorLog.level, level), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
   return row?.value ?? 0
 }
 
 /**
  * The errors SHADE recorded for optional core features' schedules and queued jobs (`ErrorReport.feature`), per feature and
  * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0004 point 20
- * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports are left out. Every
- * caller checks first.
+ * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports and warnings are left
+ * out. Every caller checks first.
  */
 export async function featureErrorHours(db: DbOrTx, from: Date): Promise<{ feature: string, hour: Date, count: number }[]> {
   const rows = await db.select({ feature: errorLog.feature, hour: errorLogHours.hour, count: sql<number>`sum(${errorLogHours.count})`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
-    .where(and(isNotNull(errorLog.feature), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, hourOf(from))))
+    .where(and(isNotNull(errorLog.feature), eq(errorLog.level, 'error'), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, hourOf(from))))
     .groupBy(errorLog.feature, errorLogHours.hour)
   return rows.flatMap(row => (row.feature ? [{ feature: row.feature, hour: row.hour, count: row.count }] : []))
 }
@@ -314,6 +321,7 @@ function toGroup(row: typeof errorLog.$inferSelect, daily?: number[]): ErrorGrou
   return {
     id: row.id,
     source: row.source as ErrorSource,
+    level: row.level === 'warning' ? 'warning' : 'error',
     plugin: row.plugin,
     scope: row.scope,
     reported: row.reported === 'browser' ? 'browser' : 'server',
@@ -335,8 +343,8 @@ function toGroup(row: typeof errorLog.$inferSelect, daily?: number[]): ErrorGrou
 }
 
 /**
- * The error groups, last seen first: open ones (the default), resolved ones, or all; by source; `search` matches the
- * name and the message. Permission `errors.read` (admins only).
+ * The error groups, last seen first: open ones (the default), resolved ones, or all; by source; by level (`error` or
+ * `warning`, both when left out); `search` matches the name and the message. Permission `errors.read` (admins only).
  */
 export async function listErrors(ctx: ServiceContext, query: z.input<typeof ErrorListQuery>, now = new Date()): Promise<Paginated<ErrorGroup>> {
   assertCan(ctx.actor, 'errors.read')
@@ -345,6 +353,7 @@ export async function listErrors(ctx: ServiceContext, query: z.input<typeof Erro
   if (parsed.status === 'open') filters.push(isNull(errorLog.resolvedAt))
   if (parsed.status === 'resolved') filters.push(isNotNull(errorLog.resolvedAt))
   if (parsed.source) filters.push(eq(errorLog.source, parsed.source))
+  if (parsed.level) filters.push(eq(errorLog.level, parsed.level))
   if (parsed.search) filters.push(or(ilike(errorLog.name, likePattern(parsed.search)), ilike(errorLog.message, likePattern(parsed.search)))!)
   const where = filters.length ? and(...filters) : undefined
   const { limit, offset } = pageOf(parsed)

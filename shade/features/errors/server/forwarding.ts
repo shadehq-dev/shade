@@ -62,6 +62,7 @@ export function reportedError(group: ErrorGroup, occurrence: ReportedError['occu
   return {
     groupId: group.id,
     source: group.source,
+    level: group.level,
     plugin: group.plugin,
     name: group.name,
     message: group.message,
