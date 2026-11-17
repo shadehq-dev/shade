@@ -31,7 +31,7 @@ import { currentRequestId } from '../../../kernel/log-context.ts'
 export interface ErrorReport {
   source: ErrorSource
   /**
-   * `warning` for something that went wrong while the work around it went on (decision 0019 point 11.6): listed and
+   * `warning` for something that went wrong while the work around it went on (decision 0019 point 2): listed and
    * counted, never the `new-error` alert, never a plugin's health. `error` when left out.
    */
   level?: ErrorLevel
@@ -257,7 +257,7 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
  * How many errors SHADE's own capture points recorded for `plugin` in this hour and the hour before (the error log
  * counts per hour): its routes, hooks, schedules, processes and sandbox. What browsers reported is left out, since
  * anyone can send it. For the plugin's measured health (decision 0010 point 23); every caller checks first. `level`
- * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0019 point 11.6).
+ * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0019 point 2).
  */
 export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
   const [row] = await db.select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })

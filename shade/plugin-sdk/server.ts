@@ -64,7 +64,7 @@ export type { ThreadTaskResult } from '../kernel/ports.ts'
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'
 export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts'
 export type { ReportedError } from '../kernel/ports.ts'
-// How bad a reported error is (decision 0019 point 11.6): `reportError(ctx, error, scope, { level: 'warning' })`.
+// How bad a reported error is (decision 0019 point 2): `reportError(ctx, error, scope, { level: 'warning' })`.
 export type { ErrorLevel } from '../features/errors/shared/errors.ts'
 import type { ErrorLevel } from '../features/errors/shared/errors.ts'
 // The logger on a plugin's context, `ctx.log` (decision 0019 point 11.2).

@@ -606,7 +606,7 @@ export interface ReportedError {
   groupId: string
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: string
-  /** `error` or `warning` (decision 0019 point 11.6): an error server's level of the same name. */
+  /** `error` or `warning` (decision 0019 point 2): an error server's level of the same name. */
   level: 'error' | 'warning'
   plugin: string | null
   name: string

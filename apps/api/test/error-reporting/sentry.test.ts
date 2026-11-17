@@ -53,7 +53,7 @@ describe('the Sentry envelope sender (decision 0019 point 11.5)', () => {
     expect(event!.tags).toEqual({ source: 'plugin:notes', role: 'api' })
   })
 
-  it('sends a warning at Sentry’s warning level (decision 0019 point 11.6)', async () => {
+  it('sends a warning at Sentry’s warning level (decision 0019 point 2)', async () => {
     const { calls, fetchStub } = capture()
     await createSentrySender({ dsn, role: 'api', fetch: fetchStub, now: () => now })({ ...error, level: 'warning' })
     const [, , event] = lines(calls[0]!)

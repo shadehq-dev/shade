@@ -145,12 +145,14 @@ describe('security alerts (decision 0019)', () => {
     const [ed] = await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, 'ed@example.org'))
     for (let i = 0; i < REFUSAL_SURGE - 1; i++) await countPermissionRefusal(test.db, ed!, 'settings.update', at(0.5))
     await recordError(context(null), { source: 'api', error: new Error('Something broke') }, at(0.5))
+    // A warning is listed, never alerted (decision 0019 point 2).
+    await recordError(context(null), { source: 'api', level: 'warning', error: new Error('Something went wrong around it') }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
     await countPermissionRefusal(test.db, ed!, 'settings.update', at(1.5))
     expect(await checkAlerts(context(), at(2))).toEqual(['permission-refusals'])
     const alerts = await listAlerts(context())
     expect(alerts.find(alert => alert.rule === 'permission-refusals')!.items[0]).toBe(`${REFUSAL_SURGE} refused actions this hour by Ed (editor), the last one settings.update`)
-    expect(alerts.find(alert => alert.rule === 'new-error')!.items[0]).toBe('api: Error: Something broke')
+    expect(alerts.find(alert => alert.rule === 'new-error')).toMatchObject({ count: 1, items: ['api: Error: Something broke'] })
   })
 
   it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)', async () => {

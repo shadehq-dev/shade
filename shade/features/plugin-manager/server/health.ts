@@ -26,7 +26,7 @@ import { processHealthOf } from './process-status.ts'
  * - Measured: its processes on the current workers (failed or in backoff is unhealthy), how its schedules' last runs
  *   ended (a failed last run is unhealthy; kept in Redis by the worker's scheduler, `recordScheduleRun`), and the
  *   errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy; its warnings are counted
- *   apart and never make it unhealthy, decision 0019 point 11.6), and the form submissions it
+ *   apart and never make it unhealthy, decision 0019 point 2), and the form submissions it
  *   was not given after all their tries (any is unhealthy until an admin sends them again: a job that gave up shows
  *   where it belongs, and counts here; decision 0010 point 19), and likewise its webhook events that did not get
  *   through (point 20).
@@ -51,7 +51,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     return { schedule: schedule.name, lastRun: run ? { ok: run.ok, ...(run.waited ? { waited: true as const } : {}), at: new Date(run.at).toISOString() } : null }
   }))
   const errors = await pluginErrorCount(db, plugin.name, now)
-  // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0019 point 11.6).
+  // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0019 point 2).
   const warnings = await pluginErrorCount(db, plugin.name, now, 'warning')
   const failedDeliveries = await failedDeliveriesOf(db, plugin.name)
   const failedWebhooks = await failedWebhooksOf(db, plugin.name)

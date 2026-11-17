@@ -74,7 +74,7 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         </ULink>
       </li>
     </ul>
-    <!-- Warnings never make the plugin unhealthy (decision 0019 point 11.6): said apart, with the way to them. -->
+    <!-- Warnings never make the plugin unhealthy (decision 0019 point 2): said apart, with the way to them. -->
     <p v-if="health.measured.warnings" class="text-muted" :data-testid="`plugin-warnings-${health.plugin}`">
       {{ t('pluginManager.health.warnings', health.measured.warnings) }}
       <ULink to="/errors?level=warning" class="underline">

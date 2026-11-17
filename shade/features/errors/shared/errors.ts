@@ -16,7 +16,7 @@ export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:
 export type ErrorAuthor = 'server' | 'browser'
 
 /**
- * How bad it is (decision 0019 point 11.6): `error`, something failed (the default, and every group before levels); or
+ * How bad it is (decision 0019 point 2): `error`, something failed (the default, and every group before levels); or
  * `warning`, something went wrong that the work around it survived (a courtesy message that could not go out). A
  * warning is listed and counted like an error, never fires the `new-error` alert and never makes a plugin unhealthy.
  */
@@ -28,7 +28,7 @@ export type ErrorLevel = z.infer<typeof ErrorLevel>
 export interface ErrorGroup {
   id: string
   source: ErrorSource
-  /** `error` or `warning` (decision 0019 point 11.6). */
+  /** `error` or `warning` (decision 0019 point 2). */
   level: ErrorLevel
   /** The plugin whose code failed (a subscription, a job, a sandbox), when it was one. */
   plugin: string | null

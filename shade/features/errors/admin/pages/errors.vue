@@ -110,7 +110,7 @@ const columns = computed<TableColumn<ErrorGroup>[]>(() => [
     accessorKey: 'message',
     header: t('errors.columns.error'),
     cell: ({ row }) => h('div', { class: 'flex max-w-xl flex-col items-start gap-1 whitespace-normal' }, [
-      // A warning says so; an error is the rest of the list (decision 0019 point 11.6).
+      // A warning says so; an error is the rest of the list (decision 0019 point 2).
       row.original.level === 'warning' ? h(UBadge, { 'variant': 'subtle', 'color': 'warning', 'size': 'sm', 'data-testid': 'error-level-warning' }, () => t('errors.levels.warning')) : null,
       h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${serverMessage(row.original.message).slice(0, 200)}`),
       row.original.path ? h('span', { class: 'font-mono text-xs text-muted break-all' }, `${row.original.method ?? ''} ${row.original.path}`.trim()) : null,

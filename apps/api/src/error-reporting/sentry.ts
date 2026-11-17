@@ -54,7 +54,7 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, ro
     event_id: options.eventId,
     timestamp: options.now.getTime() / 1000,
     platform: 'node',
-    // Sentry's levels include both of the error log's (decision 0019 point 11.6).
+    // Sentry's levels include both of the error log's (decision 0019 point 2).
     level: error.level,
     // A site's error carries its build's release; the rest SHADE's version.
     release: error.release ?? `shade@${error.version}`,
