@@ -12,7 +12,7 @@ const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/c
 describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
     expect(e2eScope(['docs/decisions/0002-an-instance-anywhere-docker-runs.md', 'shade/features/media/README.md',
-      'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs'], SPECS))
+      'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs', '.pnpmfile.cjs'], SPECS))
       .toEqual({ full: false, reasons: [], specs: [], site: false, smoke: [] })
   })
 
