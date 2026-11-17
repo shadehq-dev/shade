@@ -1,0 +1,146 @@
+# 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
+
+**Status: Proposed** (17 November 2026). Nothing of it is built. It sorts the extension points 0049 already plans
+(D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
+integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
+core keeps. It would amend [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a contributed
+starter may ask), [0011](0011-visitors-routes-and-groups.md) points 5 and 6 (the contact beside the account) and
+[0018](0018-privacy-and-the-european-market.md) (finding and erasing a person by contact).
+
+## Context
+Dimitri asked (17 November 2026) which building blocks are missing for the official plugins to work together as
+natively as website editing and commerce, and as forms will once it is a plugin; and whether a plugin owns a part of
+another or each stays in its own plugin, open to connections. A reading of the code that day:
+
+- **Each plugin stays in its own package.** No official plugin imports another's server code or tables. Commerce,
+  appointments and analytics import `@shadestack/plugin-website/sdk` as an optional peer, only to write the starters
+  they hand over (`plugins/commerce/server/starters.ts`, likewise in the others).
+- **Contributions flow one way.** Website editing is the only receiver, of one key: `accepts: { starters }`
+  (`plugins/website/plugin.ts`, `plugins/website/shared/starters.ts`). Commerce, appointments and analytics give.
+  A contributed starter is fixed JSON. Website's own Form starter asks for a form when it is added (`form: true`,
+  `AddStarterInput.form`); a contributed one cannot ask for anything.
+- **The event bus has no official listener.** Commerce emits `order.created`, `order.paid`, `order.cancelled` and
+  `order.refunded`; no official plugin has an `on` part ([0051](0051-one-event-bus.md)). The forms and payments
+  adapters wait for their plugins (0051 point 6).
+- **`requires` and `shares` are unused** by the official plugins. There is no call from one plugin to another
+  (D8 is planned with the payments plugin, E2).
+- **Data binding** across plugins is core's data sources: commerce's `productsSource` is the only one.
+- **Every plugin keeps its own copy of a person.** `commerce_orders.email` and `appointments_bookings.email` are plain
+  text; core's form submissions keep answers by position. They meet only in privacy's find and erase by email
+  (each plugin's `personalData` source). Nothing can say "this person booked, ordered and wrote to us", and the
+  profile table of 0011 point 6 covers people who signed in, not the guests who place most orders and bookings.
+- **The admin can't be extended across plugins.** `admin.settings` sections add to a plugin's own page; editor slots
+  and list columns (D2, D3) are planned for core's entries only.
+- **MCP tools**: only website editing has them, so an AI building a page can't read or set up products, services or
+  forms.
+- **The shared primitives forms and commerce stand on** are planned and unbuilt: webhook verification (C1), notify
+  channels (C3), a spam helper (C7, the honeypot is written twice today, in core's forms and in appointments),
+  plugins' email templates (C8), a money type (C9) and uploads on plugin routes (D7).
+
+## Decision
+1. **Each plugin owns its own data and screens; no plugin owns a part of another.** A plugin connects to others in
+   four ways only, chosen in this order:
+   1. **Contributions**: data one plugin hands another, which the receiver checks and uses
+      ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21). Neither requires the other. For what
+      shows inside another plugin: starters in the website editor, panels on another plugin's screens.
+   2. **Events**: a fact one plugin states and others hear ([0051](0051-one-event-bus.md)). Neither requires the
+      other. For what happens after: an order paid, a form sent, a booking confirmed.
+   3. **Calls**: a typed function one plugin offers and another calls (point 3). Only with `requires`, so only where
+      one plugin can't do its job without the other: commerce taking a payment.
+   4. **Core's shared primitives**: what every plugin needs the same way, kept once in core (the contact of point 6,
+      money, notify, spam checks, email templates).
+
+   A giver may use the receiver's SDK to write what it contributes, as an optional peer; it never imports the
+   receiver's server code or tables, at build time or at run time.
+2. **Events first.** Integration between commerce, appointments and forms goes through events wherever nobody waits
+   for an answer. The forms plugin emits `forms.submission.received` (shade-workspace:
+   plans/forms-next-2026-11-17.md); the payments plugin emits `payments.payment.<status>`; commerce and appointments
+   hear what they act on. An admin connects a form to a plugin as a subscription with a filter on the form
+   (0051 point 6). (to be built, with E2 and E3)
+3. **Calls between plugins (D8).** A plugin offers functions in a manifest part (`provides`), each with a Zod input
+   and answer, the same shape as a route's typed answer. A plugin that `requires` it calls them by name with checked
+   input and gets a checked answer. The call runs for whoever caused it (`forPlugin`), and the offering plugin checks
+   permissions as in its own routes. Untrusted plugins neither offer nor call (0009 point 20). First users: commerce
+   calls payments to start a payment, appointments for a deposit. (to be built, with E2)
+4. **Contributed starters may ask for one item.** A contributed starter may declare one pick: an item of one of its
+   giver's data sources, chosen when an admin adds it ("which form?", "which product?", "which service?"). The editor
+   shows the source's items, fills the chosen id into the starter's defaults and allows the starter once per item, as
+   its own Form starter does today. Website's Form starter becomes this, given by the forms plugin; `form: true` goes.
+   A plugin that offers a pick offers the data source too, so the same items bind in any frontend. (to be built,
+   with E3)
+5. **Panels across plugins are contributions too.** A plugin whose screens others may add to declares what it accepts
+   (`accepts: { orderPanels }` on commerce, for example), as the website editor accepts starters; the giver's panel is
+   an admin module, shown only while both are on and only to whom the receiver's screen shows. Core's own screens get
+   their slots as 0049 point 8 plans (D2, D3). (to be built, each with its first user)
+6. **One contact per person, kept by core.** Core keeps a `contacts` table: one row per email address a plugin met,
+   with or without an account.
+   1. A contact holds the address (normalised), when it was confirmed, the language last used and the account it
+      belongs to, if any. Nothing else: what a plugin knows about the person stays in the plugin's own tables.
+   2. The SDK gets `contactReference(name)` (a column referring to a contact, like `userReference`) and
+      `findOrAddContact(ctx, { email, language })`, which returns the contact's id and never says whether it was new.
+   3. A contact is confirmed only when the person proves the address: a confirmation link a plugin sends through
+      core, or signing in. An account is linked to a contact only by a confirmed address.
+   4. Plugins' tables with a `contactReference` are personal data by construction: privacy finds, exports and erases
+      by contact, through each plugin's `personalData` source, and a contact is erased with everything that refers to
+      it. Find by email stays for plain columns that predate it.
+   5. A plugin sees only its own rows of a contact. Seeing what others know is the admin's People screen, where each
+      plugin adds a panel for a contact (point 5); the team member needs each plugin's own read action.
+   6. The profile table of 0011 point 6 stays for what a plugin keeps about an account; a contact is the person
+      before and beside any account.
+   (to be built, as batch C12b beside C12; commerce's orders, appointments' bookings and the forms plugin's
+   submissions are its first users)
+7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
+   page can also read and set up what the page shows. (to be built, per plugin)
+8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
+   and actions as a framework-free client entry of their own package; the website editor's starters use them like any
+   other frontend (T2). Website editing is one frontend, not the way in. (to be built, T2)
+9. **Order.** The shared primitives come first (C1, C3, C7, C8, C9, D7), then the contact (point 6) and D8 (point 3),
+   then the payments plugin (E2) and the forms plugin (E3) with points 2 and 4, then panels (point 5), MCP tools
+   (point 7) and the headless helpers (point 8).
+
+## Rejected alternatives
+- **A plugin owning a part of another** (commerce's starters living in website editing, website code in commerce):
+  each pair would tie two release lines together, and a client without website editing would carry its code.
+- **An integration plugin per pair** (commerce-for-website, forms-for-commerce): the number of plugins grows with
+  every pair, and each breaks when either side changes.
+- **Calls without `requires`**: a call that may find nobody answering makes every caller handle a missing plugin;
+  events and contributions already serve the cases where neither needs the other.
+- **A contacts plugin the others require**: every official plugin would require it, it would be core in all but
+  name, and privacy's erasure, which core guarantees ([0049](0049-what-belongs-in-core.md) point 1), would depend on a
+  plugin being on.
+- **Matching people by email alone** (today): typos split one person into two, an address someone else typed joins
+  two, and nothing can be confirmed or linked to an account.
+- **Contacts holding every plugin's fields** (a CRM in core): a product feature in core (0049 point 3), and one
+  table every plugin writes to.
+- **A core part per kind of contribution** (`starters` or `panels` in core): it puts the receivers' words into core
+  (0009 point 21).
+
+## Threat model
+| Threat | Answer | Test |
+| --- | --- | --- |
+| A visitor learns whether an address is known (enumeration) | `findOrAddContact` answers the same either way and public routes never return a contact | To be built |
+| Someone types another person's address and sees their orders or bookings | Data of a contact shows to a visitor only through a confirmed address or the linked account; an unconfirmed contact links to no account | To be built |
+| A plugin reads what another plugin keeps about a contact | The contact holds no plugin data; each plugin reads only its own tables; the People screen checks each plugin's read action | To be built |
+| Erasure misses a copy | Every `contactReference` column must be in an erasing `personalData` source or the plugin does not load, as for `userReference` (0011 point 5) | To be built |
+| A plugin calls another beyond what its user may do | Calls run for whoever caused them and the offering plugin checks as in its routes; untrusted plugins can't call | To be built |
+| A contributed panel or starter shows data its viewer may not see | The receiver checks each contribution with its schema and shows panels only where its own screen shows; the giver's module reads through its own routes and actions | To be built |
+
+## Consequences
+- New in core: the `contacts` table and its SDK names (`contactReference`, `findOrAddContact`), privacy by contact,
+  the People screen, the `provides` part and the call (D8).
+- New in the website plugin: a starter's pick; its Form starter moves to the forms plugin.
+- Commerce, appointments and the forms plugin refer to a contact instead of keeping a bare email; they emit and hear
+  events and offer MCP tools; commerce and appointments ship headless helpers.
+- The glossary gets **contact** (NL contact): a person known by an email address, with or without an account.
+- The batch plan gets C12b and adds points 4, 5 and 7 to the batches that build their first users.
+
+## Revisit when
+- A pair of plugins needs an answer from each other without one requiring the other: events and contributions were
+  not enough.
+- A client asks for contact fields shared by every plugin (a phone number, a company): that is a CRM, a plugin of its
+  own.
+- A contact needs more than an email address to be found (people known only by phone).
+
+## History
+- 17 November 2026: proposed, from Dimitri's question about the building blocks between official plugins and his
+  answer that a shared person is necessary, and a reading of the code at workspace `origin/main` that day.
