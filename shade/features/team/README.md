@@ -59,15 +59,22 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     (`controllers/roles.ts`);
   - admin: `admin/pages/roles.vue`, the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan`
     registers the signed-in team member's own role from `/api/auth/me`.
-  - field rules (decision 0006 point 16): `custom_roles.field_rules` (migration 0052), per collection the top-level
+  - A custom role is stored as one `custom_roles.grants` list (decision 0050 points 2 and 3, migration 0071, which
+    replaced `actions`, `field_rules`, `entry_limits` and `manages`): an action with optional conditions, `fields` on a
+    collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The Roles
+    screen and the API still edit a role as actions, field rules and entry limits: `roleView(grants)` and
+    `roleGrants(view)` (`kernel/permissions.ts`) convert between the two. The member payload's `customRole` carries
+    `grants`. The audit log's meta keeps its old keys (`manages`, `actions`, `fieldRules`, `entryLimits`).
+  - field rules (decision 0006 point 16): the `fields` of a collection's grants (before migration 0071
+    `custom_roles.field_rules`, 0052), per collection the top-level
     fields that are `read` or `hidden`; `fieldRules` in the role's inputs (`edit` dropped, left out on an update:
     kept), checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
     top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
-    role (`TeamMember.customRole.fieldRules`). The entries apply them (`../entries/README.md`, "Field rules").
-  - entry limits (decision 0006 point 17): `custom_roles.entry_limits` (migration 0057), per collection `group` or
-    `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
+    role (as `grants`). The entries apply them (`../entries/README.md`, "Field rules").
+  - entry limits (decision 0006 point 17): the `entries` of a collection's grants (`custom_roles.entry_limits` before
+    migration `0071_team_role_grants`), per collection `group` or `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
     `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
     plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
     role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in
@@ -82,16 +89,19 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
-  `manages` and `declared` (migration `0047_team_plugin_roles`):
-  - `server/roles.ts`: `syncPluginRoles` (at start, by the admin container role: adds new roles, takes `required` and
-    `manages` as declared, adds newly declared defaults and keeps the admin's choices, drops roles no longer declared),
+  and `declared` (migration `0047_team_plugin_roles`); a role gives the plugin's roles with the grant
+  `{ action: 'team.roles.give', roles }` in its `required` list (`manages` is read as that grant until 0.1.0, not both;
+  only roles of the same plugin, never core roles; the action is `in-person` and `never-ai`, and admins' own custom roles
+  can't hold it):
+  - `server/roles.ts`: `syncPluginRoles` (at start, by the admin container role: adds new roles, takes `required`
+    (with its grants) as declared, adds newly declared defaults and keeps the admin's choices, drops roles no longer declared),
     `removePluginRoles` (a package removed, `removePluginPackage`: the roles go, their members are deactivated and
     marked `team_members.needs_role`, which `updateTeamMember` clears only with a role chosen in the request that
     reactivates them; the Team list shows *Needs a role* and *Give a role and reactivate*),
     `updateCustomRole` (only the plugin's actions, never without a required one), `deleteCustomRole` (CONFLICT while
     the plugin is installed), `listGivableRoles` (`GET /api/team/roles`);
   - `server/scope.ts`: `teamScopeOf`, `assertManages`, `assertGives`. An admin manages everyone; an editor whose
-    plugin role has `manages` lists, creates (invited, no password), changes (role within the list, active) and
+    plugin role has the `team.roles.give` grant (`givableRolesOf`) lists, creates (invited, no password), changes (role within the list, active) and
     deletes only members whose role is in it, and invites them (`sendInvitation`). Audited with `plugin` in the meta;
   - admin: `useRoleName` ("Shop: Shop manager"), the locked required actions in `ActionPicker.vue`, the Team screen
     for a managing editor (`useManagesTeam`, the nav entry's and page's `orManagesTeam`).

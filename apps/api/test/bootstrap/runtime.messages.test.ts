@@ -174,7 +174,7 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
     // Container A loaded it; B's memory is its own (here they share a process, so B's is reset by hand).
     setCustomRoles([])
     expect(customRoleOf('translator')).toBeNull()
-    await eventually(() => expect(customRoleOf('translator')?.actions).toEqual(['content.read']))
+    await eventually(() => expect(customRoleOf('translator')?.grants).toEqual([{ action: 'content.read' }]))
   })
 
   it('switches a plugin in another container at once', async () => {

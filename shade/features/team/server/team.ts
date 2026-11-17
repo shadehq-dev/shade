@@ -79,8 +79,8 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
     email: row.email,
     name: row.name,
     role: row.role,
-    // The role's name and actions from the roles the API loaded (decision 0006).
-    customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, actions: [] } : null,
+    // The role's name and grants from the roles the API loaded (decision 0006, decision 0050 point 3).
+    customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, grants: [] } : null,
     active: row.active,
     needsRole: row.needsRole,
     twoFactorEnabled: row.twoFactorEnabled,
@@ -484,7 +484,7 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
       ? or(ilike(teamMembers.name, likePattern(parsed.search)), ilike(teamMembers.email, likePattern(parsed.search)))
       : undefined,
     parsed.role ? eq(teamMembers.role, parsed.role) : undefined,
-    scope.all ? undefined : and(eq(teamMembers.role, 'editor'), inArray(teamMembers.customRole, [...scope.manages]))
+    scope.all ? undefined : and(eq(teamMembers.role, 'editor'), inArray(teamMembers.customRole, [...scope.gives]))
   )
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([

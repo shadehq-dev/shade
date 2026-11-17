@@ -9,7 +9,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { roleGrants, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { systemActor } from '../../../../kernel/actor.ts'
 import { createEntry, deleteEntry, getEntry, listEntries, listEntryVersions, publishEntry } from '../../../../features/entries/server/collections.ts'
@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('importing entries (decision 0005 point 15)'
     })
     // The role `writer`: creates posts, may not change them; its excerpt hidden, its date read only.
     setCustomRoles([{ key: 'writer', actions: verbs(POSTS, 'read', 'create'), fieldRules: { [POSTS]: { excerpt: 'hidden', date: 'read' } } }])
-    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: verbs(POSTS, 'read', 'create') })
+    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', grants: roleGrants({ actions: verbs(POSTS, 'read', 'create') }) })
     const [eva] = await test.db.insert(tables.teamMembers).values({ email: 'eva@example.org', name: 'Eva', role: 'editor' }).returning()
     const [wim] = await test.db.insert(tables.teamMembers).values({ email: 'wim@example.org', name: 'Wim', role: 'editor', customRole: 'writer' }).returning()
     editor = { id: eva!.id, role: 'editor', name: 'Eva' }

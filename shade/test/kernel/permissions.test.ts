@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, canOnEntry, CEILINGS, ceilingOf, classesOf, customRoleOf, decide, listActions, mayHold, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, decide, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -288,7 +288,7 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
     expect(fieldRulesOf(actor('editor'), 'entry-probe-posts')).toEqual({})
     expect(fieldRulesOf({ ...actor('ai'), customRole: 'writer' }, 'entry-probe-posts')).toEqual({})
     expect(fieldRulesOf(null, 'entry-probe-posts')).toEqual({})
-    expect(customRoleOf('writer')?.fieldRules).toEqual(rules)
+    expect(roleView(customRoleOf('writer')!.grants).fieldRules).toEqual(rules)
   })
 
   it('name a registered collection and one of its top-level fields', () => {
@@ -355,7 +355,7 @@ describe('entry limits of custom roles (decision 0006 point 17)', () => {
     expect(entryLimitOf(actor('editor'), 'entry-probe-posts')).toBeNull()
     expect(entryLimitOf(pluginActor('entry-probe'), 'entry-probe-posts')).toBeNull()
     expect(entryLimitOf(systemActor('x'), 'entry-probe-posts')).toBeNull()
-    expect(customRoleOf('own')?.entryLimits).toEqual({ 'entry-probe-posts': 'own' })
+    expect(roleView(customRoleOf('own')!.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
   })
 
   it('name a registered collection of more than one entry', () => {
@@ -404,7 +404,9 @@ describe('the classes of every action (decision 0050 point 4)', () => {
 
   it('refuses to custom roles exactly what stayed with admins', () => {
     registerCollectionActions(catalog)
-    for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action))
+    // Since part 2 (decision 0050 point 3): `team.roles.give` is a plugin role's, for its own plugin's roles only
+    // (`isAssignable` keeps it from admins' custom roles), as `manages` was.
+    for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action) || action === 'team.roles.give')
   })
 
   it('refuses to plugins and programs exactly what was forbidden to plugins', () => {
@@ -423,7 +425,8 @@ describe('the classes of every action (decision 0050 point 4)', () => {
   it('refuses to the AI exactly what MCP never reached, with publishing and deleting every collection', () => {
     registerCollectionActions(catalog)
     for (const action of listActions()) {
-      const old = onList(OLD.mcpForbidden, action) || /^collections\.[^.]+\.(?:publish|delete)$/.test(action)
+      // `team.roles.give` (part 2, was `manages`) is never the AI's either.
+      const old = onList(OLD.mcpForbidden, action) || /^collections\.[^.]+\.(?:publish|delete)$/.test(action) || action === 'team.roles.give'
       expect(mayHold('ai', action), action).toBe(!old)
     }
   })
@@ -466,5 +469,39 @@ describe('decide (decision 0050 point 7)', () => {
     expect(decide(editor, 'collections.notes.read', theirs)).toEqual({ allowed: true })
     // Without the entry, the grant alone decides.
     expect(decide(editor, 'collections.notes.update')).toEqual({ allowed: true })
+  })
+})
+
+describe('roles as grants (decision 0050 points 2 and 3)', () => {
+  afterEach(() => resetPermissions())
+
+  it('gives the roles of a plugin role\'s team.roles.give to its holder in person, never to a token of theirs or the AI', () => {
+    setCustomRoles([{ key: 'shop.manager', name: 'Manager', plugin: 'shop', grants: [{ action: 'team.roles.give', roles: ['shop.manager', 'shop.clerk'] }] }])
+    const holder: Actor = { ...actor('editor'), customRole: 'shop.manager' }
+    expect(givableRolesOf(holder)).toEqual(['shop.manager', 'shop.clerk'])
+    expect(givableRolesOf({ ...holder, automation: ['team.roles.give'] })).toEqual([])
+    expect(givableRolesOf({ ...holder, readOnly: true })).toEqual([])
+    expect(givableRolesOf(actor('editor'))).toEqual([])
+    expect(givableRolesOf({ ...actor('ai'), customRole: 'shop.manager' })).toEqual([])
+    // A grant without roles gives nothing.
+    setCustomRoles([{ key: 'shop.manager', name: 'Manager', plugin: 'shop', grants: [{ action: 'team.roles.give' }] }])
+    expect(givableRolesOf(holder)).toEqual([])
+  })
+
+  it('keeps an admin\'s own roles from team.roles.give: only a plugin\'s team role holds it', () => {
+    expect(isAssignable('team.roles.give')).toBe(false)
+    expect(isAssignable('content.read')).toBe(true)
+  })
+
+  it('turns the Roles screen\'s view into grants and back, conditions on the grants they narrow', () => {
+    const view = { actions: ['collections.notes.update', 'collections.notes.read', 'content.read'], fieldRules: { notes: { body: 'read' as const } }, entryLimits: { notes: 'group' as const }, gives: ['shop.clerk'] }
+    const grants = roleGrants(view)
+    expect(grants).toEqual([
+      { action: 'collections.notes.read', fields: { body: 'read' } },
+      { action: 'collections.notes.update', fields: { body: 'read' }, entries: 'group' },
+      { action: 'content.read' },
+      { action: 'team.roles.give', roles: ['shop.clerk'] }
+    ])
+    expect(roleView(grants)).toEqual({ ...view, actions: [...view.actions].sort() })
   })
 })

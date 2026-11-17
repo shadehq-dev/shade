@@ -56,7 +56,7 @@
       "choose": "Kies een rol",
       "abilities": "Leden mogen: {abilities}",
       "noAbilities": "Leden mogen nog niets extra.",
-      "canGive": "Leden met deze rol mogen anderen zelf deze rollen geven: {roles}. Hem geven geeft een beveiligingsmelding.",
+      "gives": "Leden met deze rol mogen anderen zelf deze rollen geven: {roles}. Hem geven geeft een beveiligingsmelding.",
       "scope": "Voor welke {scope}",
       "chooseScope": "Kies er een",
       "needsConfirmed": "Rollen worden alleen gegeven aan accounts met een bevestigd e-mailadres.",

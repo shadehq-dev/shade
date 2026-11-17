@@ -85,7 +85,7 @@ export const userMemberships = pgTable('user_memberships', {
   scopeTable: text('scope_table'),
   /** The admin who gave it (null when a user did, or the admin was deleted). */
   givenByTeamMember: uuid('given_by_team_member').references(() => teamMembers.id, { onDelete: 'set null' }),
-  /** The user who gave it, through a plugin's `canGive` (null when an admin did, or that account is gone). */
+  /** The user who gave it, through a plugin's `users.roles.give` (null when an admin did, or that account is gone). */
   givenByUser: uuid('given_by_user').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [

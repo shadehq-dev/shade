@@ -45,6 +45,20 @@ describe('user roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ hen: { includes: ['egg'] }, egg: { includes: ['hen'] } }))).toThrow('user roles "hen" → "egg" → "hen" include each other in a cycle')
   })
 
+  it('reads users.roles.give in can as the roles a role gives, the same as canGive, and refuses both at once (decision 0050)', () => {
+    const roles = { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' } }
+    const giving = (manager: Record<string, unknown>) => rolesWith({ ...roles, manager: { includes: ['staff'], scope: 'locations', ...manager } })
+    expect(() => validatePlugin(giving({ can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }] }))).not.toThrow()
+    expect(derivedCapabilities(giving({ can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }] })))
+      .toEqual(derivedCapabilities(giving({ can: ['staff.assign'], canGive: ['staff'] })))
+    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'] }], canGive: ['staff'] }))).toThrow('give roles with users.roles.give or canGive, not both')
+    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['manager'] }] }))).toThrow('user role "manager" can give itself')
+    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'] }, { ability: 'users.roles.give', roles: ['staff'] }] }))).toThrow('can holds users.roles.give once')
+    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give', roles: ['staff'], scope: 'x' }] }))).toThrow('users.roles.give is { ability: \'users.roles.give\', roles: [...] }')
+    expect(() => validatePlugin(giving({ can: [{ ability: 'users.roles.give' }] }))).toThrow('users.roles.give is { ability')
+    expect(() => validatePlugin(giving({ can: [{ ability: 'other.thing', roles: ['staff'] }] }))).toThrow('user role "manager": can')
+  })
+
   it('refuses canGive of a role at the same level or above, of itself, or of an unknown one', () => {
     const roles = { staff: { can: ['bookings.read'] }, clerk: { can: ['bookings.read'] }, manager: { includes: ['staff'] } }
     expect(() => validatePlugin(rolesWith({ ...roles, manager: { includes: ['staff'], canGive: ['manager'] } }))).toThrow('user role "manager" can give itself')

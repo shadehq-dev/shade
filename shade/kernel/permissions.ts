@@ -250,28 +250,6 @@ export function listActions(): string[] {
 }
 
 /**
- * Custom roles by key (decision 0006): the actions each allows. Set from the database by the API, and by the admin
- * for the signed-in user's own role.
- */
-const customGrants = new Map<string, Set<string>>()
-const customNames = new Map<string, string>()
-/** Plugin roles: the plugin that declares each, and the roles whose members its holders may manage. */
-const customPlugins = new Map<string, { plugin: string, manages: string[] }>()
-
-/** A custom role as the permission check keeps it; `plugin` and `manages` for a plugin's role only. */
-export interface KeptCustomRole {
-  key: string
-  name: string
-  actions: string[]
-  plugin?: string
-  manages?: string[]
-  /** Its field rules (decision 0006 point 16), only when it has some. */
-  fieldRules?: FieldRules
-  /** Its entry limits (decision 0006 point 17), only when it has some. */
-  entryLimits?: EntryLimits
-}
-
-/**
  * What a team member may do with one field of a collection's entries (decision 0006 point 16): change it (`edit`), only
  * see it (`read`) or not see it at all (`hidden`). Set per top-level field; the fields inside a group, repeater or blocks
  * field follow it.
@@ -281,8 +259,6 @@ export type FieldAccess = 'edit' | 'read' | 'hidden'
 export type FieldRule = Exclude<FieldAccess, 'edit'>
 /** A custom role's field rules: per collection slug, its top-level fields that are read only or hidden. */
 export type FieldRules = Record<string, Record<string, FieldRule>>
-
-const customFieldRules = new Map<string, FieldRules>()
 
 /**
  * Which entries of a collection a team member may change (decision 0006 point 17): those sharing a group with them, or
@@ -295,56 +271,166 @@ export type EntryLimits = Record<string, EntryLimit>
 /** The verbs an entry limit holds to the member's entries: editing, deleting and publishing (unpublishing, scheduling). */
 export const LIMITED_VERBS: ReadonlySet<string> = new Set(['update', 'delete', 'publish'])
 
-const customEntryLimits = new Map<string, EntryLimits>()
+/**
+ * The action that lets a plugin role's holder give and take that plugin's roles on the Team screen (decision 0050
+ * point 3, was a role's `manages`). Its grant always names the roles (`roles`); without them it gives nothing. Only a
+ * plugin's team role holds it, and only for roles of the same plugin.
+ */
+export const TEAM_ROLES_GIVE = 'team.roles.give'
 
-/** Replaces the custom roles. Actions that are not registered (a removed plugin) are simply never granted. */
-export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null }[]): void {
+/**
+ * One grant of a role (decision 0050 point 2): an action, narrowed by conditions. `fields` (a collection's actions
+ * only): per top-level field, `read` or `hidden`; `entries` (a collection's update, delete and publish only): `own` or
+ * `group`; `roles` (`team.roles.give` only): the roles, by key, it gives. A condition only narrows.
+ */
+export interface Grant {
+  action: string
+  fields?: Record<string, FieldRule>
+  entries?: EntryLimit
+  roles?: string[]
+}
+
+/**
+ * Custom roles by key (decision 0006): each role's grants by action. Set from the database by the API, and by the admin
+ * for the signed-in user's own role. Plugin roles (decision 0050 point 3) are custom roles of origin `plugin:<name>`.
+ */
+const customGrants = new Map<string, ReadonlyMap<string, Grant>>()
+const customNames = new Map<string, string>()
+/** Plugin roles: the plugin that declares each. */
+const customPlugins = new Map<string, string>()
+
+/** A custom role as the permission check keeps it; `plugin` for a plugin's role only. */
+export interface KeptCustomRole {
+  key: string
+  name: string
+  grants: Grant[]
+  plugin?: string
+}
+
+/**
+ * A custom role to keep (`setCustomRoles`): its grants, as stored; or, as a test or the SDK's testing entry describes
+ * one, its actions with field rules and entry limits, made into grants as the Roles screen's are (`roleGrants`).
+ */
+export type CustomRoleToKeep = { key: string, name?: string, plugin?: string | null } & (
+  | { grants: readonly Grant[] }
+  | { actions: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null, gives?: readonly string[] }
+)
+
+/** Replaces the custom roles. Grants of actions that are not registered (a removed plugin) are simply never held. */
+export function setCustomRoles(roles: readonly CustomRoleToKeep[]): void {
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
-  customFieldRules.clear()
-  customEntryLimits.clear()
   for (const role of roles) {
-    customGrants.set(role.key, new Set(role.actions))
+    const grants = 'grants' in role ? role.grants : roleGrants(role)
+    customGrants.set(role.key, new Map(grants.map(grant => [grant.action, grant])))
     customNames.set(role.key, role.name ?? role.key)
-    if (role.plugin) customPlugins.set(role.key, { plugin: role.plugin, manages: [...role.manages ?? []] })
-    if (role.fieldRules && Object.keys(role.fieldRules).length) customFieldRules.set(role.key, role.fieldRules)
-    if (role.entryLimits && Object.keys(role.entryLimits).length) customEntryLimits.set(role.key, role.entryLimits)
+    if (role.plugin) customPlugins.set(role.key, role.plugin)
   }
 }
 
 /** A custom role as last set (`setCustomRoles`), or null when unknown. */
 export function customRoleOf(key: string): KeptCustomRole | null {
-  const actions = customGrants.get(key)
-  if (!actions) return null
+  const grants = customGrants.get(key)
+  if (!grants) return null
   const plugin = customPlugins.get(key)
-  const fieldRules = customFieldRules.get(key)
-  const entryLimits = customEntryLimits.get(key)
-  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}), ...(fieldRules ? { fieldRules } : {}), ...(entryLimits ? { entryLimits } : {}) }
+  return { key, name: customNames.get(key) ?? key, grants: [...grants.values()], ...(plugin ? { plugin } : {}) }
+}
+
+/** The grants of the actor's custom role, when they are an editor with one. */
+function customGrantsOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined): ReadonlyMap<string, Grant> | undefined {
+  return actor?.customRole && actor.role === 'editor' ? customGrants.get(actor.customRole) : undefined
+}
+
+/** A role's grants on one collection (`collections.<slug>.<verb>`), each with its verb. */
+function collectionGrants(grants: ReadonlyMap<string, Grant>, collection: string): [string, Grant][] {
+  const prefix = `collections.${collection}.`
+  return [...grants].filter(([action]) => action.startsWith(prefix)).map(([action, grant]) => [action.slice(prefix.length), grant])
 }
 
 const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
 
 /**
- * The fields of `collection` the actor may only read or may not see (decision 0006 point 16), by top-level field name;
- * a field not listed follows the collection's own permission. Only an editor with a custom role has any, and every token
- * of theirs (read, data, automation) the same, since a token acts within its owner's role. Admins, editors with the
- * defaults, AI team members, plugins, services and core's own work have none.
+ * The fields of `collection` the actor may only read or may not see (decision 0006 point 16), by top-level field name:
+ * the `fields` condition of their role's grants on the collection; a field not listed follows the collection's own
+ * permission. Only an editor with a custom role has any, and every token of theirs (read, data, automation) the same,
+ * since a token acts within its owner's role. Admins, editors with the defaults, AI team members, plugins, services
+ * and core's own work have none.
  */
 export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): Readonly<Record<string, FieldRule>> {
-  if (!actor?.customRole || actor.role !== 'editor') return NO_FIELD_RULES
-  return customFieldRules.get(actor.customRole)?.[collection] ?? NO_FIELD_RULES
+  const grants = customGrantsOf(actor)
+  if (!grants) return NO_FIELD_RULES
+  return collectionGrants(grants, collection).find(([, grant]) => grant.fields)?.[1].fields ?? NO_FIELD_RULES
 }
 
 /**
- * How far the actor's changes to the entries of `collection` reach (decision 0006 point 17): `group`, `own`, or null
- * for every entry. Only an editor with a custom role has a limit, and every token of theirs the same, since a token acts
- * within its owner's role. Admins, editors with the defaults, AI team members, plugins, services and core's own work have
- * none.
+ * How far the actor's changes to the entries of `collection` reach (decision 0006 point 17): the `entries` condition of
+ * their role's update, delete or publish grant on it, `group`, `own`, or null for every entry. Only an editor with a
+ * custom role has a limit, and every token of theirs the same, since a token acts within its owner's role. Admins,
+ * editors with the defaults, AI team members, plugins, services and core's own work have none.
  */
 export function entryLimitOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): EntryLimit | null {
-  if (!actor?.customRole || actor.role !== 'editor') return null
-  return customEntryLimits.get(actor.customRole)?.[collection] ?? null
+  const grants = customGrantsOf(actor)
+  if (!grants) return null
+  return collectionGrants(grants, collection).find(([verb, grant]) => LIMITED_VERBS.has(verb) && grant.entries)?.[1].entries ?? null
+}
+
+/**
+ * The roles the actor may give and take on the Team screen through `team.roles.give` (decision 0050 point 3): those its
+ * grant names, when `decide` allows the action (a person signed in, never a token); none otherwise.
+ */
+export function givableRolesOf(actor: DecidingActor | null | undefined): readonly string[] {
+  if (!actor || !decide(actor, TEAM_ROLES_GIVE).allowed) return []
+  return customGrantsOf(actor)?.get(TEAM_ROLES_GIVE)?.roles ?? []
+}
+
+/**
+ * A role as the Roles screen shows and edits it (until it edits grants itself): the actions it holds, the field rules
+ * and entry limits on its collections' grants, and the roles its `team.roles.give` names.
+ */
+export interface RoleView {
+  actions: string[]
+  fieldRules: FieldRules
+  entryLimits: EntryLimits
+  gives: string[]
+}
+
+const COLLECTION_VERB = /^collections\.([^.]+)\.([a-z]+)$/
+
+/** A role's grants as the Roles screen shows them (`RoleView`); `team.roles.give` is not among its actions. */
+export function roleView(grants: readonly Grant[]): RoleView {
+  const view: RoleView = { actions: [], fieldRules: {}, entryLimits: {}, gives: [] }
+  for (const grant of grants) {
+    if (grant.action === TEAM_ROLES_GIVE) {
+      view.gives = [...grant.roles ?? []]
+      continue
+    }
+    view.actions.push(grant.action)
+    const collection = COLLECTION_VERB.exec(grant.action)?.[1]
+    if (!collection) continue
+    if (grant.fields && Object.keys(grant.fields).length) view.fieldRules[collection] = { ...grant.fields }
+    if (grant.entries) view.entryLimits[collection] = grant.entries
+  }
+  view.actions.sort()
+  return view
+}
+
+/**
+ * A role's grants from what the Roles screen sets (decision 0050 point 2): one grant per action; a collection's field
+ * rules on each of its grants, its entry limit on its update, delete and publish grants; the roles it gives as one
+ * `team.roles.give` grant. Rules and limits of a collection the role holds no action of are left out: they narrowed
+ * nothing.
+ */
+export function roleGrants(view: { actions: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null, gives?: readonly string[] }): Grant[] {
+  const grants: Grant[] = [...new Set(view.actions)].sort().map((action) => {
+    const match = COLLECTION_VERB.exec(action)
+    if (!match) return { action }
+    const fields = view.fieldRules?.[match[1]!]
+    const entries = LIMITED_VERBS.has(match[2]!) ? view.entryLimits?.[match[1]!] : undefined
+    return { action, ...(fields && Object.keys(fields).length ? { fields: { ...fields } } : {}), ...(entries ? { entries } : {}) }
+  })
+  if (view.gives?.length) grants.push({ action: TEAM_ROLES_GIVE, roles: [...new Set(view.gives)] })
+  return grants.sort((a, b) => (a.action < b.action ? -1 : a.action > b.action ? 1 : 0))
 }
 
 /** Who created an entry and the groups it belongs to: what an entry limit is checked against. */
@@ -556,8 +642,6 @@ export function resetPermissions(): void {
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
-  customFieldRules.clear()
-  customEntryLimits.clear()
   collectionFields.clear()
   singletonCollections.clear()
   collectionTitles.clear()

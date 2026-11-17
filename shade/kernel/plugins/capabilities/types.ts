@@ -113,7 +113,7 @@ export interface PluginCapabilities {
   payments?: CapabilityEntry
   /** The plugin's own calendars and bookings (decision 0010 point 8). Trusted plugins only. */
   calendars?: CapabilityEntry
-  /** Lines from the `users` part and user routes: roles, scopes, can, canGive, default, profile, tables, shared roles. */
+  /** Lines from the `users` part and user routes: roles, scopes, can, users.roles.give, default, profile, tables, shared roles. */
   users?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry

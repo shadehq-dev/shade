@@ -372,32 +372,36 @@ What changed against the old records:
     plugin's name, under `<plugin>.<role>`, and given to an editor like any custom role. So "not too many admins" is
     solved without widening any role.
     - 15.1. **Only the plugin's own.** Each role has a label and description, `required` (the plugin's actions it
-      always holds), `actions` (the plugin's actions it holds by default) and, optionally, `manages` (the plugin's
-      roles whose members a holder may manage). A core action, another plugin's action or another plugin's role is
-      refused when the plugin loads. Untrusted plugins have no `permissions`, so no roles.
+      always holds), `actions` (the plugin's actions it holds by default) and, optionally, in `required`, the grant
+      `{ action: 'team.roles.give', roles: [...] }` (the plugin's roles whose members a holder may manage; `manages`
+      until 16 November 2026, read until 0.1.0, [0050](0050-one-permission-model.md) point 3). A core action, another
+      plugin's action or another plugin's role is refused when the plugin loads. Untrusted plugins have no `permissions`, so no roles.
     - 15.2. **On the Roles screen**, as "<Plugin>: <Role>". An admin may rename a role and add or remove the plugin's
       other actions; the required ones are locked, nothing outside the plugin is offered, and the role service refuses
-      both, a forged request included. `manages` is shown and fixed by the plugin. A plugin's role can't be deleted
+      both, a forged request included. The roles it gives are shown and fixed by the plugin. A plugin's role can't be deleted
       while the plugin is installed.
-    - 15.3. **Managing the plugin's members.** A holder of a role with `manages` may, on the Team screen, list, invite
+    - 15.3. **Managing the plugin's members.** A holder of a role with `team.roles.give` may, on the Team screen, list, invite
       and create (with an invitation, never a password), move between the listed roles, deactivate and delete the team
       members whose role is listed, and nobody else; never give another role or make an admin, never change the roles,
       never reach another core screen. Core's team services check it (`teamScopeOf`, `features/team/server/scope.ts`):
-      a non-admin manages a member only when the member's current role and the role given are both in `manages` of the
-      role the caller holds. The same invitation, expiry and rate limits as an admin's; each change audited as
+      a non-admin manages a member only when the member's current role and the role given are both among the roles
+      the `team.roles.give` grant of the role the caller holds names (`givableRolesOf`: a person signed in, never a
+      token or the AI, as the action is `in-person` and `never-ai`). The same invitation, expiry and rate limits as an admin's; each change audited as
       `team.manage` with the plugin's name. It is no grant the plugin's code can use: there is no SDK service for it
       yet (an `inviteTeamMember`, limited to the roles the caller's role manages, may come later).
     - 15.4. **Updates, turning off and removal.** The roles are a consent entry (`teamRoles`,
       [0008](0008-one-capabilities-declaration.md)): an update that adds a role, a required or default action or a
       managed role asks again. At start, an update's newly declared actions are added; what an admin chose is never
-      undone, and `required` and `manages` follow the manifest. Turned off, nothing changes. Removed, the plugin's roles
+      undone, and `required` and the roles it gives follow the manifest. Turned off, nothing changes. Removed, the plugin's roles
       go and their members are deactivated: kept, with their audit history, unable to sign in until an admin gives them
       another role. They are marked (`team_members.needs_role`), and reactivating one needs a role in the same request
       (the editor defaults count when chosen on purpose), never the fallback.
 16. **Field rules of custom roles** (14 November 2026). On the Roles screen, each collection a custom role may read
     expands to its fields, each **Edit**, **Read only** or **Hidden** (Dimitri, 14 November 2026). Edit is the
     collection's own permission and is never stored, so a role changes nothing until someone sets a field.
-    - 16.1. **Stored with the role**, `custom_roles.field_rules`: per collection slug, the top-level fields that are read
+    - 16.1. **Stored with the role**, as the `fields` condition of its grants of that collection (`custom_roles.grants`
+      since migration `0071_team_role_grants`, [0050](0050-one-permission-model.md) point 2; `custom_roles.field_rules`
+      before): per collection slug, the top-level fields that are read
       only or hidden. Rules are per top-level field: the fields inside a group, repeater or blocks field follow theirs,
       as the permission model never went below a collection. The Roles service refuses a collection or field that does
       not exist, Hidden for a collection's title field (it shows in briefs, pickers, the trash and the audit log, so it
@@ -446,7 +450,9 @@ What changed against the old records:
       (`group`: an entry sharing at least one group with the member, and the entries they created) or **Only their own**
       (`own`: `createdBy` is the member). One setting rather than one per action: an editor who may publish only some
       entries but edit all of them is what reviews already give (a role without publish). Stored with the role,
-      `custom_roles.entry_limits` (migration `0057_team_groups_and_entry_limits`), checked like field rules (a collection
+      as the `entries` condition of its update, delete and publish grants of that collection (`custom_roles.grants`
+      since migration `0071_team_role_grants`; `custom_roles.entry_limits` from migration
+      `0057_team_groups_and_entry_limits`), checked like field rules (a collection
       that does not exist, a singleton, or any limit on a plugin's role is refused) and announced to every container as
       custom roles are (point 11). `canOnEntry` (`kernel/permissions.ts`) is `can` with the condition.
     - 17.4. **Enforced in core's services.** Saving (every language), restoring a version (and so reverting an AI
@@ -628,7 +634,7 @@ used).
 | A flood of user sign-ins keeping the team out, or exhausting memory | Two lines, the team first, at most 50 waiting and 10 seconds each, then 503 | `shade/test/features/team/server/crypto.limit.test.ts`: "keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first", "refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line" |
 | A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them; `can()` refuses admins' actions to a custom role whatever its stored row lists | `shade/test/kernel/permissions.test.ts`: "never grant an action that stays with admins, whatever the stored role lists", "cannot be given email.send, which only the system and admins hold"; `shade/test/features/team/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
 | A plugin's role holding a core action, another plugin's action or another plugin's role (point 15) | The loader refuses the manifest; the Roles service refuses the action, a forged request too, and never takes a required one off | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `roles.test.ts`: "lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin"; `e2e/tests/plugin-roles.spec.ts`: "the Roles screen shows a plugin's role with its required actions locked and only the plugin's actions" |
-| A plugin role's holder managing anyone outside its `manages`, giving a core role, an admin's role or another plugin's, or making an admin (point 15) | Core's team services check the member's role and the role given against the caller's role's `manages` | `shade/test/features/team/server/team.plugin-roles.test.ts`: "refuses giving a role outside the list: core's roles, an admin's role, another plugin's, none", "refuses touching a member outside the list, whatever the request", "lists only the members of the roles it manages"; `e2e/tests/plugin-roles.spec.ts`: "a lead sees only the members of the roles it manages on the Team screen, and invites one" |
+| A plugin role's holder managing anyone outside its `team.roles.give`, giving a core role, an admin's role or another plugin's, or making an admin (point 15) | Core's team services check the member's role and the role given against the caller's role's `manages` | `shade/test/features/team/server/team.plugin-roles.test.ts`: "refuses giving a role outside the list: core's roles, an admin's role, another plugin's, none", "refuses touching a member outside the list, whatever the request", "lists only the members of the roles it manages"; `e2e/tests/plugin-roles.spec.ts`: "a lead sees only the members of the roles it manages on the Team screen, and invites one" |
 | An update undoing an admin's choices, or a removed plugin's members keeping access (point 15) | Updates only add; removal deactivates the members | `roles.test.ts`: "on an update adds what the plugin newly declares, and never puts back what an admin took off", "removing the plugin takes its roles away and deactivates their members, who keep their history" |
 | A team member reading, searching or changing a field their custom role hides or makes read only, through the admin, the API, a token, a related entry, a version, a comparison or a restore (point 16) | The entry services apply the role's field rules on every read and write; the Roles service keeps rules to real fields and away from plugin roles | `shade/test/features/entries/server/field-rules.test.ts`: "leaves hidden fields out of what the admin reads: lists, entries, versions and what changed", "refuses filtering, sorting and searching on a hidden field", "leaves hidden fields out of related entries read with depth", "keeps read-only and hidden fields as stored on a save, and refuses one sent changed, naming it", "gives read-only and hidden fields their defaults on a create", "guards another language's text the same way", "restores a version without touching the fields the member may not change", "holds for a token of the member: a data token keeps its grants, within its owner's field rules"; `shade/test/features/search/server/search.test.ts`: "never finds an entry by a field the team member's role hides (decision 0006 point 16)"; `shade/test/kernel/permissions.test.ts`: "apply to an editor with the role and to every token of theirs, and to nobody else"; `permissions.test.ts`: "never hide a collection's title field: it shows in pickers, the trash and the audit log, so it may only be read only"; `roles.test.ts`: "keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)"; `e2e/tests/field-rules.spec.ts`: "a custom role hides one field and makes another read only" |
 | A team member editing, deleting, publishing or restoring an entry outside their custom role's entry limit, through the admin, the API, a token, a version restore, the trash, a schedule, a review or a bulk action (point 17) | The entry services check the limit on the entry's locked row after their own permission check; publishing's schedules and reviews check it before they act; each item of a bulk action is a request of its own | `shade/test/features/entries/server/entry-limits.test.ts`: "limited to their own entries, lets a member change those, and view but not change the others", "limited to their group's entries, lets a member change those and their own, never another group's", "holds for restoring a version and deleting forever", "checks each item of a bulk action, so a mix of entries is partly done and the refused ones are reported", "holds for a member's tokens: automation and data tokens follow their limits", "holds for schedules and reviews: scheduling, approving and sending back count as publishing"; `shade/test/kernel/permissions.test.ts`: "limit editing, deleting and publishing to their own entries, or their groups' (and their own), never viewing or creating", "apply to an editor with the role and every token of theirs, and to nobody else"; `e2e/tests/entry-limits.spec.ts`: "a custom role limited to the group's entries: another group views, the same group edits" |
@@ -734,3 +740,6 @@ check it.
   (points 3, 12 and 13; [0050](0050-one-permission-model.md) point 4, batch P1b part 1); a read or build token no
   longer holds `team.read`, `tokens.read` or `programs.read`, and no collection gives the `ai` role publishing or
   deleting (Dimitri, 16 November 2026).
+- 16 November 2026: a custom role is a set of grants (`custom_roles.grants`, migration `0071_team_role_grants`):
+  field rules and entry limits are conditions on its grants, and `manages` is the grant `team.roles.give` (points 15
+  to 17; [0050](0050-one-permission-model.md) points 2 and 3, batch P1b part 2).

@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleView } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     let creating: Promise<unknown> | null = null
     await test.db.transaction(async (tx) => {
       // Another admin's create of the same key, not yet committed.
-      await tx.insert(tables.customRoles).values({ key: blogEditor.key, name: 'Other', description: '', actions: [] })
+      await tx.insert(tables.customRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
       creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
       await new Promise(resolve => setTimeout(resolve, 150))
     })
@@ -124,7 +124,8 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     const role = await createCustomRole(admin(), blogEditor)
     expect(role).toMatchObject({ key: 'blog-editor', users: 0, actions: [...blogEditor.actions].sort() })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
-    expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', actions: [...blogEditor.actions].sort() })
+    // The member carries the role's grants (decision 0050 point 3), one per action.
+    expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', grants: [...blogEditor.actions].sort().map(action => ({ action })) })
 
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(can(actor, 'collections.entry-probe-posts.update' as Action)).toBe(true)
@@ -168,7 +169,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor' })
-    expect((await getCurrentTeamMember(context({ ...actor, id: eva.id }))).customRole?.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
+    expect(roleView((await getCurrentTeamMember(context({ ...actor, id: eva.id }))).customRole!.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
 
     const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } })
     expect(changed.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })

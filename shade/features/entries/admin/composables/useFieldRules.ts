@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue'
-import type { FieldRule } from '../../../../kernel/permissions.ts'
+import { roleView, type FieldRule } from '../../../../kernel/permissions.ts'
 
 /**
  * The signed-in team member's field rules for a collection (decision 0006 point 16), by top-level field name: `read`
@@ -10,7 +10,8 @@ export function useFieldRules(collection: MaybeRefOrGetter<string>) {
   const { user } = useSession()
   return computed<Readonly<Record<string, FieldRule>>>(() => {
     const current = user.value
-    return current?.role === 'editor' ? current.customRole?.fieldRules?.[toValue(collection)] ?? {} : {}
+    const grants = current?.role === 'editor' ? current.customRole?.grants : undefined
+    return grants ? roleView(grants).fieldRules[toValue(collection)] ?? {} : {}
   })
 }
 

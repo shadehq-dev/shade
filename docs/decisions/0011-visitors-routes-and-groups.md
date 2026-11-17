@@ -128,7 +128,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       roles: {
         customer: { default: true, can: ['bookings.own'] },
         staff: { includes: ['customer'], can: ['bookings.read', 'bookings.manage'], scope: 'locations' },
-        manager: { includes: ['staff'], can: ['staff.assign'], canGive: ['staff'], scope: 'locations' }
+        manager: { includes: ['staff'], can: ['staff.assign', { ability: 'users.roles.give', roles: ['staff'] }], scope: 'locations' }
       },
       profile: { table: 'appointments_profiles', column: 'user_id' }
     }
@@ -137,13 +137,15 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     - Core stores a role as `<plugin>:<role>` and shows abilities as `<plugin>.<ability>`. A role name is a short key
       (lowercase letters, digits and dashes, at most 60 characters), an ability short keys joined by dots; neither is a
       prototype member (`constructor`), and the loader reads only a role's own entries. A role has only `can`,
-      `includes`, `scope`, `canGive` and `default`; `users` has only `roles` and `profile`. At most 50 roles, 100
-      abilities per role and 50 names in `includes` or `canGive`.
+      `includes`, `scope`, `canGive` (read until 0.1.0) and `default`; `users` has only `roles` and `profile`. At most
+      50 roles, 100 abilities per role and 50 names in `includes` or in the roles a role gives.
     - `default: true` (to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses it, so a plugin never believes it has it): every
       account with a confirmed address has that role in the plugin, without anyone giving it; its exact rules are
       settled when it is built, with its first user.
     - `includes` makes the layers; it names only the plugin's own roles and forms no cycle.
-    - `canGive` names roles a role's members may give and take: only roles below it (included directly or through
+    - The grant `{ ability: 'users.roles.give', roles: [...] }` in `can` ([0050](0050-one-permission-model.md) point 9;
+      `canGive` until 16 November 2026, read until 0.1.0, not both at once) names roles a role's members may give and
+      take: only roles below it (included directly or through
       others), never itself, one beside it or above it. A scoped role gives only roles with the same scope, in its own
       scope; a role without one may give any role below it, in any scope.
     - One ability, one scope table: roles per different tables never include each other, and no ability is given by
@@ -417,3 +419,5 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - 15 November 2026: a plugin's profile table (point 6), default roles (point 11) and the islands' sockets (point
   21.6) are built before the first release, no longer with their first user (Dimitri; [0049](0049-what-belongs-in-core.md)
   point 2).
+- 16 November 2026: `canGive` is the grant `users.roles.give` in a role's `can`, read as before until 0.1.0 (point 4;
+  [0050](0050-one-permission-model.md) point 9, batch P1b part 2).

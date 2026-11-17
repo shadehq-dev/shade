@@ -15,7 +15,7 @@ export interface UserRoleOption {
   abilities: string[]
   includes: string[]
   /** The roles its members may give and take themselves. */
-  canGive: string[]
+  gives: string[]
   /** Its scope table's name (`locations`), or null for a role given as it is. */
   scope: string | null
   /** The rows of its scope table (by their name or title), at most 200. */

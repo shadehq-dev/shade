@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { TeamRole, Via } from '../actor.ts'
-import type { EntryLimits, FieldRules } from '../permissions.ts'
+import type { Grant } from '../permissions.ts'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
 
 /*
@@ -14,15 +14,20 @@ export const roleEnum = pgEnum('role', enumValues(TeamRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**
- * Custom roles (decision 0006): a named set of actions an admin chose on the Roles screen. An editor with one has
- * exactly these actions instead of the editor defaults.
+ * Custom roles (decision 0006): a named set of grants (decision 0050 point 3), made by an admin on the Roles screen or
+ * declared by a plugin. An editor with one holds exactly these grants instead of the editor defaults.
  */
 export const customRoles = pgTable('custom_roles', {
   /** `blog-editor`. */
   key: text('key').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
-  actions: jsonb('actions').$type<string[]>().notNull().default([]),
+  /**
+   * Its grants (decision 0050 point 2): each an action, with the conditions that narrow it: `fields` on a collection's
+   * grants (field rules, decision 0006 point 16), `entries` on its update, delete and publish (entry limits, point 17),
+   * `roles` on a plugin role's `team.roles.give` (the roles a holder gives and takes on the Team screen).
+   */
+  grants: jsonb('grants').$type<Grant[]>().notNull().default([]),
   /**
    * Plugin roles: the plugin that declares the role in its manifest (`permissions.roles`), whose key is then
    * `<plugin>.<role>`; null for a role an admin made. Its actions are only the plugin's own.
@@ -30,24 +35,11 @@ export const customRoles = pgTable('custom_roles', {
   plugin: text('plugin'),
   /** A plugin role's actions it always holds (its manifest's `required`): an admin can't remove them. */
   required: jsonb('required').$type<string[]>().notNull().default([]),
-  /** A plugin role's roles (full keys) whose members a holder may manage on the Team screen, as the manifest says. */
-  manages: jsonb('manages').$type<string[]>().notNull().default([]),
   /**
    * A plugin role's default actions as last declared (its manifest's `actions`): an update adds the ones it newly
    * declares, and never puts back one an admin took off.
    */
   declared: jsonb('declared').$type<string[]>().notNull().default([]),
-  /**
-   * Its field rules (decision 0006 point 16): per collection slug, the top-level fields that are read only or hidden; a
-   * field not listed follows the collection's own permission. Always `{}` for a plugin's role.
-   */
-  fieldRules: jsonb('field_rules').$type<FieldRules>().notNull().default({}),
-  /**
-   * Its entry limits (decision 0006 point 17): per collection slug, `group` (entries sharing a group with the member, and
-   * their own) or `own` (only those they created) for editing, deleting and publishing; a collection not listed is
-   * unlimited. Always `{}` for a plugin's role.
-   */
-  entryLimits: jsonb('entry_limits').$type<EntryLimits>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

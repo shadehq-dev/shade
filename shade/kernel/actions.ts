@@ -29,6 +29,12 @@ export const CORE_ACTIONS = [
 
   'team.read',
   'team.manage',
+  /**
+   * Give and take a plugin's team roles on the Team screen (decision 0050 point 3, was a role's `manages`): its grant
+   * names the roles. Held through a plugin's team role, for roles of the same plugin; admins manage everyone with
+   * `team.manage`.
+   */
+  'team.roles.give',
 
   'tokens.read',
   'tokens.manage',
@@ -140,6 +146,8 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
   'users.roles': ['admin', 'in-person'],
   'team.read': ['admin', 'in-person'],
   'team.manage': ['admin', 'in-person'],
+  // Not `admin`: a plugin's team role holds it, for its own plugin's roles only (`team/server/roles.ts`).
+  'team.roles.give': ['in-person', 'never-ai'],
   'tokens.read': ['admin', 'in-person'],
   'tokens.manage': ['admin', 'in-person'],
   'audit.read': ['admin'],

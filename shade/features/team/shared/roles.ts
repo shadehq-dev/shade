@@ -1,13 +1,16 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { mayHold, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
+import { mayHold, TEAM_ROLES_GIVE, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
 
-/** Whether an action may be part of a custom role: every action under the team roles' ceiling (`CEILINGS.member`). */
+/**
+ * Whether an action may be part of a custom role: every action under the team roles' ceiling (`CEILINGS.member`), but
+ * `team.roles.give`, which only a plugin's team role holds, as its manifest declares it.
+ */
 export function isAssignable(action: string): boolean {
-  return mayHold('member', action)
+  return mayHold('member', action) && action !== TEAM_ROLES_GIVE
 }
 
 /** A role's field rules as a form sends them: `edit` is accepted and dropped. */
