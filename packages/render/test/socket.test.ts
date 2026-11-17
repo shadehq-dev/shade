@@ -11,8 +11,10 @@ class FakeSocket extends EventTarget {
   readyState = 0
   sent: string[] = []
   closedWith: number | undefined
-  constructor(readonly url: string) {
+  readonly url: string
+  constructor(url: string) {
     super()
+    this.url = url
     FakeSocket.all.push(this)
   }
 
