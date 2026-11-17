@@ -10,6 +10,7 @@ import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadPlugins } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { readPluginsOnWith } from '../../../../features/providers/server/registry.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
@@ -64,6 +65,9 @@ describe('payments', () => {
     fake = fakeProvider()
     await loadPlugins(PLUGINS, { db: test.db, migrate: false, pluginsDir: '.' })
     setPluginSwitch(['shop', 'rentals', 'quiet'], ['shop', 'rentals', 'quiet'])
+    // Which plugins are on comes from the switch in memory here, not the plugins table, even when the plugin manager
+    // (which reads the table) is among this file's imports.
+    readPluginsOnWith(null)
   })
   afterEach(async () => {
     clearPaymentHandlers()
