@@ -434,6 +434,7 @@
       "SiteHeadProps": { "since": "0.1.0", "kind": "type" },
       "SiteSettings": { "since": "0.1.0", "kind": "type" },
       "Slug": { "since": "0.1.0", "kind": "value" },
+      "SpamCheckFields": { "since": "0.1.0", "kind": "value", "experimental": true },
       "TimeSlot": { "since": "0.1.0", "kind": "type" },
       "Timestamp": { "since": "0.1.0", "kind": "value" },
       "defineCollection": { "since": "0.1.0", "kind": "value" },
@@ -447,6 +448,7 @@
       "currencyDigits": { "since": "0.1.0", "kind": "value", "experimental": true },
       "formatMoney": { "since": "0.1.0", "kind": "value", "experimental": true },
       "isMoney": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "isSpam": { "since": "0.1.0", "kind": "value", "experimental": true },
       "isZeroMoney": { "since": "0.1.0", "kind": "value", "experimental": true },
       "money": { "since": "0.1.0", "kind": "value", "experimental": true },
       "multiplyMoney": { "since": "0.1.0", "kind": "value", "experimental": true },
@@ -461,6 +463,7 @@
       "vatOnNet": { "since": "0.1.0", "kind": "value", "experimental": true },
       "AllocateOptions": { "since": "0.1.0", "kind": "type", "experimental": true },
       "Money": { "since": "0.1.0", "kind": "type", "experimental": true },
+      "SPAM_CHECK_RATE_LIMIT": { "since": "0.1.0", "kind": "value", "experimental": true },
       "Rounding": { "since": "0.1.0", "kind": "type", "experimental": true }
     },
     "@shadestack/plugin-sdk/testing": {
