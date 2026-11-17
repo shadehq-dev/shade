@@ -18,6 +18,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0004_plugin_manager_outbound_limits` | New table `plugin_outbound_limits` | An admin's tighter limit on a plugin's calls out to each host (decision 0008 point 3, batch C5, 17 November 2026) |
 | `0005_plugin_manager_oauth` | `plugin_oauth_grants` (a trusted plugin's connected accounts, tokens sealed, `refreshing_until` the claim of one container's refresh) and `plugin_oauth_states` (connections started, bound to a session) | The OAuth2 client (decision 0049 point 9.9, batch C2, 17 November 2026) |
 | `0006_errors_level` | `error_log.level`: `error` (the default, so every group already logged) or `warning` | A warning is listed and counted, never fires `new-error` and never makes a plugin unhealthy (decision 0019 point 2, phase C wave 1, 17 November 2026) |
+| `0007_contacts` | New table `contacts`: the address (normalised, unique), `confirmed_at`, `language` and `account_id` (set to null when the account goes) | One contact per person, kept by core, which plugins' rows refer to instead of a bare address (decision 0053 point 6, batch C12b, 18 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

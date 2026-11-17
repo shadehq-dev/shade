@@ -8,7 +8,7 @@ import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { assignUserRoleAs } from '../features/users/server/roles.ts'
-import { media, teamMembers, users } from '../exports/tables.ts'
+import { contacts, media, teamMembers, users } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
@@ -184,6 +184,34 @@ export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<Pl
     return sql`${column} in (select ${users.id} from ${users} where ${users.email} = ${user.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+}
+// Contacts (decision 0053 point 6), experimental until a second, different plugin's data refers to them: one contact per
+// email address, kept by core, which a plugin's rows refer to instead of keeping a bare address.
+export { confirmContact, findOrAddContact } from '../features/contacts/server/contacts.ts'
+/**
+ * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
+ * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin
+ * does not load; that source finds and erases by the `contactIds` it is given. A contact is never deleted while a row
+ * refers to it (on delete restrict): rows the law keeps keep their contact. Experimental.
+ */
+export const contactReference = (name: string) => uuid(name).references(() => contacts.id, { onDelete: 'restrict' })
+/**
+ * The address of the contact a `contactReference` column refers to, as an SQL expression to select or filter on
+ * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
+ */
+export function contactEmail(column: PgColumn): SQL<string> {
+  return sql<string>`(select ${contacts.email} from ${contacts} where ${contacts.id} = ${column})`
+}
+/**
+ * The where-clause for "only this user's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
+ * contacts linked to the user's account or of their address, which is confirmed (`request.user`). Without a user it
+ * throws UNAUTHORIZED instead of matching every row. Experimental.
+ */
+export function ownedByContact(column: PgColumn, user: Pick<PluginUser, 'id' | 'email'> | null | undefined): SQL {
+  if (!user || typeof user.id !== 'string' || !user.id || typeof user.email !== 'string' || !user.email.trim()) {
+    throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  }
+  return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${user.id} or ${contacts.email} = ${user.email.trim().toLowerCase()})`
 }
 /**
  * The where-clause for "rows in a scope where this user has this ability" (decision 0011), on a column holding a

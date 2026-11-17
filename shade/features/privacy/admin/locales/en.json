@@ -9,6 +9,8 @@
     "download": "Download (JSON)",
     "kinds": {
       "userAccount": "Website account",
+      "contacts": "Contact: their email address, as your plugins know it",
+      "contactsKept": "A contact stays while records the law keeps (such as orders) still refer to it.",
       "userRoles": "Roles on the website (from plugins)",
       "pluginKv": "What plugins keep for their account (kv)",
       "formSubmissions": "Form submissions",

@@ -10,6 +10,8 @@ import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
 // kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
 import '../../../../features/kv/server/manifest.ts'
+// Contacts listen for sign-ins (decision 0053 point 6.3), as the API loads them.
+import '../../../../features/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserMail, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
@@ -97,6 +99,10 @@ describe('user accounts', () => {
     const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(signedIn.ok).toBe(true)
     expect(cookiesOf(signedIn)).toMatch(/^shade_user\.session_token=/)
+    // Signing in proved the address: its contact is confirmed and linked to the account (decision 0053 point 6.3).
+    const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann@example.org'))
+    expect(contact).toMatchObject({ accountId: ann!.id })
+    expect(contact!.confirmedAt).not.toBeNull()
     // A spent link still only signs in with the password.
     await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])

@@ -72,10 +72,11 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    row. A plugin table with a foreign key to user accounts must be listed in an erasing `personalData` source, or the
    plugin does not load (privacy's `registerAccountTable`). A user's id kept in a plain column, without the foreign
    key, cannot be told apart from any other value: that is the plugin's own fault, and the plugins guide says so.
-   (to be built) A person met before or beside an account is a contact, referred to with `contactReference` and
-   linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6); rows an
-   organisation owns refer to it with `organisationReference`, under the same loader rule
-   ([0054](0054-organisations-group-accounts.md) points 6 and 7).
+   A person met before or beside an account is a contact, referred to with `contactReference` (on delete restrict)
+   and linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6),
+   under the same loader rule (privacy's `registerContactTable`); a user route reads its user's rows of a contact with
+   `ownedByContact`. (to be built) Rows an organisation owns refer to it with `organisationReference`, under the same
+   loader rule ([0054](0054-organisations-group-accounts.md) points 6 and 7).
 6. **A profile table, keyed to the account** (to be built before the first release,
    [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses a plugin that declares
    `users.profile`, `shade/features/users/server/manifest.ts`). `users.profile: { table, column }`: a plugin may keep
@@ -452,3 +453,4 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - 17 November 2026: a person without an account is a contact (points 5 and 6;
   [0053](0053-plugins-stay-apart-and-connect.md)), and core will have an `organisation` scope kind and
   `organisationReference` (points 5, 6 and 13; [0054](0054-organisations-group-accounts.md)); both to be built.
+- 18 November 2026: the contact is built (point 5; batch C12b): `contactReference`, `ownedByContact` and the loader rule.

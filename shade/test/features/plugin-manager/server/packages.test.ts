@@ -135,6 +135,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       sidebarGroup: null,
       widgets: [],
       panels: [],
+      contactPanels: [],
       settings: [],
       permissions: { actions: { 'dev-probe.read': [] }, grants: {} },
       collections: [expect.objectContaining({ slug: 'dev-probe-items', labels: { singular: 'Probe item', plural: 'Probe items' } })],
