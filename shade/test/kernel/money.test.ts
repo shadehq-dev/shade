@@ -123,7 +123,7 @@ describe('money', () => {
       for (let i = 0; i < 3000; i++) {
         const total = int(next, 2_000_000) - 1_000_000
         const weights = Array.from({ length: 1 + int(next, 6) }, () => int(next, 100_000))
-        if (weights.every(w => w === 0)) weights[0] = 1
+        if (!weights.some(w => w !== 0)) weights[0] = 1
         for (const remainder of ['largest-remainder', 'largest-weight'] as const) {
           const parts = allocateMoney(eur(total), weights, { remainder })
           expect(parts).toHaveLength(weights.length)
