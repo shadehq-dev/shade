@@ -28,7 +28,7 @@ const seams: OutboundSeams = {
   }
 }
 
-const purge = (request: Partial<PurgeRequest>) => netlify.purge({ zoneId: SITE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
+const purge = (request: Partial<PurgeRequest>) => netlify.purge({ cdnId: SITE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
 
 describe('the Netlify purge driver (decision 0017 point 11.5)', () => {
   beforeEach(() => {
@@ -70,7 +70,7 @@ describe('the Netlify purge driver (decision 0017 point 11.5)', () => {
   })
 
   it('refuses a target without a site id without calling out', async () => {
-    expect(await netlify.purge({ zoneId: null, url: null, token: TOKEN }, { hosts: ['www.example.org'], tags: [], urls: [] }, seams)).toEqual({ ok: false, error: 'rejected', status: null })
+    expect(await netlify.purge({ cdnId: null, url: null, token: TOKEN }, { hosts: ['www.example.org'], tags: [], urls: [] }, seams)).toEqual({ ok: false, error: 'rejected', status: null })
     expect(calls).toEqual([])
   })
 })

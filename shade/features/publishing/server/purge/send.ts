@@ -24,7 +24,7 @@ export type PurgeResult
 /** A target as its driver sends to it: the settings and the token opened from the vault. */
 export interface PurgeCredentials {
   /** Cloudflare's zone, Fastly's service or Netlify's site. */
-  zoneId: string | null
+  cdnId: string | null
   url: string | null
   token: string
 }

@@ -62,7 +62,7 @@ export interface PurgeTarget {
   frontendId: string | null
   driver: PurgeDriverName
   /** The CDN's id of what is purged: Cloudflare's zone, Fastly's service or Netlify's site (else null). */
-  zoneId: string | null
+  cdnId: string | null
   /** The purge webhook's https address (else null). */
   url: string | null
   /** Whether a token (a CDN's) or signing secret (webhook) is saved; the token itself is never returned. */
@@ -115,7 +115,7 @@ export const PurgeTargetInput = z.object({
   fronts: z.enum(PURGE_FRONTS),
   frontendId: Id.nullable().default(null),
   driver: z.enum(PURGE_DRIVERS),
-  zoneId: z.string().trim().max(64).nullable().default(null),
+  cdnId: z.string().trim().max(64).nullable().default(null),
   token: z.string().trim().max(400).nullable().default(null),
   url: z.string().trim().max(2000).nullable().default(null)
 }).superRefine((value, issues) => {
@@ -123,13 +123,13 @@ export const PurgeTargetInput = z.object({
   if (value.fronts === 'frontend' && !value.frontendId) issue('frontendId', 'Choose the frontend', 'publishing.errors.purgeFrontend')
   if (isCdnDriver(value.driver)) {
     const id = CDN_IDS[value.driver]
-    const given = id.lower ? value.zoneId?.toLowerCase() : value.zoneId
-    if (!given || !id.pattern.test(given)) issue('zoneId', id.message, id.key)
+    const given = id.lower ? value.cdnId?.toLowerCase() : value.cdnId
+    if (!given || !id.pattern.test(given)) issue('cdnId', id.message, id.key)
     if (!value.token || value.token.length < 20) issue('token', 'Paste the API token', 'publishing.errors.purgeToken')
   } else if (!value.url || buildHookProblem(value.url) !== null) {
     issue('url', 'A purge webhook must start with https://', 'publishing.errors.purgeWebhookHttps')
   }
-}).transform(value => (isCdnDriver(value.driver) && CDN_IDS[value.driver].lower && value.zoneId ? { ...value, zoneId: value.zoneId.toLowerCase() } : value))
+}).transform(value => (isCdnDriver(value.driver) && CDN_IDS[value.driver].lower && value.cdnId ? { ...value, cdnId: value.cdnId.toLowerCase() } : value))
 export type PurgeTargetInput = z.infer<typeof PurgeTargetInput>
 
 /** A builder's report on a core frontend's build (decision 0017 point 11.2), as the website plugin's builder sends it. */

@@ -27,7 +27,7 @@ const seams: OutboundSeams = {
   }
 }
 
-const purge = (request: Partial<PurgeRequest>) => fastly.purge({ zoneId: SERVICE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
+const purge = (request: Partial<PurgeRequest>) => fastly.purge({ cdnId: SERVICE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
 
 describe('the Fastly purge driver (decision 0017 point 11.5)', () => {
   beforeEach(() => {
@@ -85,7 +85,7 @@ describe('the Fastly purge driver (decision 0017 point 11.5)', () => {
   })
 
   it('refuses a target without a service id without calling out', async () => {
-    expect(await fastly.purge({ zoneId: null, url: null, token: TOKEN }, { hosts: ['www.example.org'], tags: [], urls: [] }, seams)).toEqual({ ok: false, error: 'rejected', status: null })
+    expect(await fastly.purge({ cdnId: null, url: null, token: TOKEN }, { hosts: ['www.example.org'], tags: [], urls: [] }, seams)).toEqual({ ok: false, error: 'rejected', status: null })
     expect(calls).toEqual([])
   })
 })

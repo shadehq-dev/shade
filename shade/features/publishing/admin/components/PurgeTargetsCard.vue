@@ -16,7 +16,7 @@ const { data, refresh } = await useFetch<PurgeTargetList>('/api/purge-targets', 
 const { data: frontends } = await useFetch<Frontend[]>('/api/frontends', { default: () => [] })
 
 const adding = ref(false)
-const form = reactive({ name: '', fronts: 'site' as PurgeFront, frontendId: '', driver: 'cloudflare' as PurgeDriverName, zoneId: '', token: '', url: '' })
+const form = reactive({ name: '', fronts: 'site' as PurgeFront, frontendId: '', driver: 'cloudflare' as PurgeDriverName, cdnId: '', token: '', url: '' })
 const errors = ref<Record<string, string>>({})
 /** A new purge webhook's signing secret, shown this once. */
 const secret = ref<string | null>(null)
@@ -26,7 +26,7 @@ const driverItems = computed(() => PURGE_DRIVERS.map(value => ({ value, label: t
 const frontendItems = computed(() => frontends.value.map(frontend => ({ value: frontend.id, label: frontend.name })))
 
 function open() {
-  Object.assign(form, { name: '', fronts: 'site', frontendId: '', driver: 'cloudflare', zoneId: '', token: '', url: '' })
+  Object.assign(form, { name: '', fronts: 'site', frontendId: '', driver: 'cloudflare', cdnId: '', token: '', url: '' })
   errors.value = {}
   secret.value = null
   adding.value = true
@@ -39,7 +39,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
     fronts: form.fronts,
     frontendId: form.fronts === 'frontend' ? form.frontendId || null : null,
     driver: form.driver,
-    ...(isCdnDriver(form.driver) ? { zoneId: form.zoneId, token: form.token } : { url: form.url })
+    ...(isCdnDriver(form.driver) ? { cdnId: form.cdnId, token: form.token } : { url: form.url })
   }
   try {
     const created = await $fetch<PurgeTargetCreated>('/api/purge-targets', { method: 'POST', body })
@@ -235,12 +235,12 @@ function whenPurged(target: PurgeTarget): string {
         <template v-if="isCdnDriver(form.driver)">
           <UFormField
             :label="t(`publishing.purge.ids.${form.driver}.label`)"
-            name="zoneId"
+            name="cdnId"
             required
             :help="t(`publishing.purge.ids.${form.driver}.help`)"
-            :error="errors.zoneId"
+            :error="errors.cdnId"
           >
-            <UInput v-model="form.zoneId" class="w-full font-mono" autocomplete="off" />
+            <UInput v-model="form.cdnId" class="w-full font-mono" autocomplete="off" />
           </UFormField>
           <UFormField
             :label="t('publishing.purge.token')"

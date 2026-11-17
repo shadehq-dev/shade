@@ -536,7 +536,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
         which erasure (11.3) doesn't allow. Netlify is by site (its Project ID), with a personal access token as a
         bearer token, at `api.netlify.com/api/v1/purge`: everything is `site_id` alone, tags go as `cache_tags`
         (Netlify reads `Cache-Tag`), and a URL purges the site whole, since Netlify purges no single URL. The target's
-        `zone_id` holds the CDN's id of what is purged: the zone, the service or the site.
+        `cdn_id` (`cdnId`; `zone_id` until 17 November 2026) holds the CDN's id of what is purged: the zone, the
+        service or the site.
       - **What a target is in front of** (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or
         `media` (the files' public address). A media target purges a deleted file's address when media deletes a stored
         file (the event `media.file.deleted`, decision 0051): forever from the trash, by retention through the orphans job,
@@ -748,4 +749,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   [0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the Status names what point 11 still lacks (purging was built on 14 November 2026), and the old record 0049 is written "old 0049" (batch K2, mess review 7b and 7c).
 - 17 November 2026: the Fastly and Netlify purge drivers built: Fastly by service, Netlify by site, hard purges only,
-  their requests checked against each provider's documented API (point 11.9; batch C11).
+  their requests checked against each provider's documented API; the purge targets' `zone_id` renamed `cdn_id`,
+  since it holds every CDN's id (Dimitri; point 11.9; batch C11).

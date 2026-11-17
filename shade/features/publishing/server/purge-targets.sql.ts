@@ -23,7 +23,7 @@ export const purgeTargets = pgTable('purge_targets', {
   /** `cloudflare`, `fastly`, `netlify` or `webhook` (`PurgeDriverName`). */
   driver: text('driver').notNull(),
   /** The CDN's id of what is purged: Cloudflare's zone, Fastly's service or Netlify's site. */
-  zoneId: text('zone_id'),
+  cdnId: text('cdn_id'),
   /** The purge webhook's address. */
   url: text('url'),
   /** The CDN's API token, or the purge webhook's signing secret: sealed with the vault, never returned. */

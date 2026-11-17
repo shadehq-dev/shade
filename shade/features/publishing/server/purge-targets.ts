@@ -72,7 +72,7 @@ function targetOf(row: Row): PurgeTarget {
     fronts: row.fronts as PurgeFront,
     frontendId: row.frontendId,
     driver: row.driver as PurgeTarget['driver'],
-    zoneId: row.zoneId,
+    cdnId: row.cdnId,
     url: row.url,
     tokenSaved: !!row.tokenSealed,
     waiting: !!row.pending,
@@ -109,7 +109,7 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
       fronts: parsed.fronts,
       frontendId,
       driver: parsed.driver,
-      zoneId: isCdnDriver(parsed.driver) ? parsed.zoneId : null,
+      cdnId: isCdnDriver(parsed.driver) ? parsed.cdnId : null,
       url: parsed.driver === 'webhook' ? parsed.url : null,
       tokenSealed: ctx.vault!.seal(token)
     }).returning()
@@ -273,7 +273,7 @@ async function send(ctx: ServiceContext, row: Row, request: PurgeRequest): Promi
   if (!token) return { ok: false, error: 'secret', status: null }
   const driver = PURGE_DRIVERS[row.driver as PurgeTarget['driver']]
   if (!driver) return { ok: false, error: 'rejected', status: null }
-  return driver.purge({ zoneId: row.zoneId, url: row.url, token }, request, seams)
+  return driver.purge({ cdnId: row.cdnId, url: row.url, token }, request, seams)
 }
 
 /**

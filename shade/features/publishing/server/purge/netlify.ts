@@ -21,11 +21,11 @@ export const NETLIFY_API = 'https://api.netlify.com/api/v1'
 
 export const netlify: PurgeDriver = {
   async purge(target, request, seams) {
-    if (!target.zoneId) return { ok: false, error: 'rejected', status: null }
+    if (!target.cdnId) return { ok: false, error: 'rejected', status: null }
     const whole = request.hosts.length > 0 || request.urls.length > 0
     if (!whole && !request.tags.length) return { ok: true, status: null }
     // POST /api/v1/purge { site_id[, cache_tags] }: an empty `cache_tags` purges nothing, so it is left out for a whole purge.
-    const body = whole ? { site_id: target.zoneId } : { site_id: target.zoneId, cache_tags: request.tags }
+    const body = whole ? { site_id: target.cdnId } : { site_id: target.cdnId, cache_tags: request.tags }
     return postPurge(`${NETLIFY_API}/purge`, JSON.stringify(body), { authorization: `Bearer ${target.token}` }, seams)
   }
 }

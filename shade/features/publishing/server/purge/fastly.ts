@@ -28,8 +28,8 @@ export const FASTLY_MAX_URL_CALLS = 25
 
 export const fastly: PurgeDriver = {
   async purge(target, request, seams) {
-    if (!target.zoneId) return { ok: false, error: 'rejected', status: null }
-    const service = `${FASTLY_API}/service/${encodeURIComponent(target.zoneId)}`
+    if (!target.cdnId) return { ok: false, error: 'rejected', status: null }
+    const service = `${FASTLY_API}/service/${encodeURIComponent(target.cdnId)}`
     const headers = { 'fastly-key': target.token, 'accept': 'application/json' }
     const send = (url: string, body: string | null) => postPurge(url, body, headers, seams)
 
