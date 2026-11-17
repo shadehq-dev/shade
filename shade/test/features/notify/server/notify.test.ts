@@ -1,6 +1,6 @@
 // What the team's own settings need, and the capability check the API runs, as the API registers them.
 import '../../../../features/team/server/kept-data.ts'
-import '../../../../features/plugin-manager/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
@@ -9,7 +9,9 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
+import { permissionRefused } from '../../../../kernel/errors.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -121,6 +123,37 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     expect(sent.map(message => message.to)).toEqual([['ann@example.org']])
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:f6')))[0]).toMatchObject({ status: 'sent' })
     expect(await jobs()).toEqual([])
+  })
+
+  it('skips one only when notify itself is refused, and tries again when the check fails', async () => {
+    const job = { attempt: 1, last: false, signal: new AbortController().signal }
+    const status = async (key: string) => (await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, key)))[0]
+    await notify(salonCtx(), reminder(), { key: 'reminder:k1', at: new Date(Date.now() + hour) })
+    await notify(salonCtx(), reminder(), { key: 'reminder:k2', at: new Date(Date.now() + hour) })
+    try {
+      // The capability's own refusal (an optional notify an admin left off): skipped, said so.
+      setCapabilityCheck(async (checkCtx, capability) => {
+        if (capability === 'notify') throw permissionRefused('capability.notify', 'The salon plugin does not have the notify capability (left off)', 'salon')
+        return activeCapabilityParams(checkCtx, capability)
+      })
+      await notifyQueue.handle(ctx(system), { id: (await status('reminder:k1'))!.id }, job)
+      expect(await status('reminder:k1')).toMatchObject({ status: 'skipped', error: 'The plugin no longer has the notify capability' })
+
+      // The check fails for another reason (its database): never taken for "skipped", it waits and its job tries again.
+      setCapabilityCheck(async () => {
+        throw new Error('the database went away')
+      })
+      const id = (await status('reminder:k2'))!.id
+      await expect(notifyQueue.handle(ctx(system), { id }, job)).rejects.toThrow('the database went away')
+      expect(await status('reminder:k2')).toMatchObject({ status: 'scheduled', sentAt: null })
+
+      setCapabilityCheck(activeCapabilityParams)
+      await notifyQueue.handle(ctx(system), { id }, job)
+      expect(await status('reminder:k2')).toMatchObject({ status: 'sent' })
+      expect(sent).toHaveLength(1)
+    } finally {
+      setCapabilityCheck(activeCapabilityParams)
+    }
   })
 
   it('marks a planned one sent only once it went: a send cut off midway goes later, one still running is not sent twice', async () => {

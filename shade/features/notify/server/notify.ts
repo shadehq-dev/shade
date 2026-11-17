@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { systemActor } from '../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
+import { forbidden, parseInput, refusedAction, ShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
@@ -140,8 +140,9 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
   try {
     if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
-    await requireCapability(asPlugin(ctx, row.plugin), 'notify').catch(() => {
-      throw new Skipped('The plugin no longer has the notify capability')
+    // Only the capability's own refusal skips it; a check that fails otherwise (the database) is tried again.
+    await requireCapability(asPlugin(ctx, row.plugin), 'notify').catch((error: unknown) => {
+      throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
     })
     // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
     const result = await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
