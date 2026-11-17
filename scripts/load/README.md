@@ -42,12 +42,30 @@ Without more, a load test measures the 429s. To measure the sign-in itself:
 
 Never point these scripts at a client's instance: they sign in and fill the session table.
 
-## Reading the numbers
+## From a Linux container
 
-On Windows with Docker Desktop, a query whose message is over about 16 KB waits about 40 ms more on its way to a
-Postgres in Docker reached at `localhost` (the port forward; read and publish speed RP4, 17 November 2026). Measured
-from a Linux container on the same Docker network, the same query takes a millisecond. Numbers from the Windows host
-overstate what sends large statements (events with many moves, upserts of many rows): measure those from a container.
+On Windows and macOS, Docker Desktop's port forward adds about 40 ms to every statement over about 16 KB on its way from
+the host to a Postgres in Docker at `localhost` (measured with postgres.js alone: 1 ms up to 16,000 bytes, 44 ms from
+16,500 on; read and publish speed RP4, 17 November 2026). From a Linux container on the same Docker network the same
+statement takes a millisecond. So a script run from such a host measures the forward wherever a path sends large
+statements (events with many moves, upserts of many rows), not SHADE.
+
+`linux.mjs` runs a script of this folder where a server would: in `node:26-alpine` on the test containers' network
+(`shade_default`), against `postgres-test` and `redis-test`, with SHADE's core installed there from the lockfile (the
+store kept in the Docker volume `shade-load-cache`; the first run takes about a minute). From SHADE's folder:
+
+```sh
+node scripts/load/linux.mjs scripts/load/follow.ts
+```
+
+`--source <a SHADE checkout>` measures that checkout with this folder's scripts (main against a branch: before and
+after). `POSTS`, `RUNS` and `SHADE_TEST_SLOT` pass through.
+
+| Script | What it measures |
+| --- | --- |
+| `follow.ts` | Following addresses after one post's publish and after every post's address moved (`POSTS`, 5,300: as many moves, a hundred an event), and emitting 1, 53 and 500 `paths.addresses.moved` events in one transaction, one at a time and together; on the entry-probe fixture's posts, in JSON |
+
+## Reading the numbers
 
 The summary has `http_reqs` (requests per second) and, per named request, `http_req_duration` with p50, p95 and p99.
 A run on one developer machine says how the paths compare and whether a change made one faster, not what a server

@@ -162,21 +162,55 @@ export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T,
     const [row] = await tx.insert(queueOutbox).values(values).returning({ id: queueOutbox.id })
     return row!.id
   }
-  // Twice at most: the relay may mark the waiting job sent between the two statements. The second time it can't: the
+  const [id] = await enqueueMany(tx, queue, [{ data, key: options.key, ...(options.runAt ? { runAt: options.runAt } : {}), ...(options.eventId ? { eventId: options.eventId } : {}) }])
+  return id!
+}
+
+/** One of the jobs `enqueueMany` writes: its data under its own key. */
+export interface KeyedJob<T> {
+  data: T
+  key: string
+  runAt?: Date
+  eventId?: string
+}
+
+/**
+ * Writes several jobs of `queue`, each under its own key, as `enqueue` writes one (a job waiting under a key is replaced),
+ * in two statements however many (read and publish speed RP4: an event's deliveries, written together when an
+ * operation emits many). Their outbox ids, in the order given. The keys must differ.
+ */
+export async function enqueueMany<T>(tx: DbOrTx, queue: QueueDefinition<T>, jobs: readonly KeyedJob<T>[]): Promise<string[]> {
+  if (!jobs.length) return []
+  if (new Set(jobs.map(job => job.key)).size !== jobs.length) throw new Error(`Jobs of ${queue.name} enqueued together need keys of their own`)
+  // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0019 point 11.1).
+  const causedBy = currentRequestId() ?? null
+  const traceParent = currentTraceParent() ?? null
+  const now = new Date()
+  const ids = new Map<string, string>()
+  let rest = jobs.map(job => ({ queue: queue.name, payload: job.data as object, runAt: job.runAt ?? now, key: job.key, causedBy, traceParent, eventId: job.eventId ?? null }))
+  // Twice at most: the relay may mark a waiting job sent between the two statements. The second time it can't: the
   // job waiting is then this one, not committed yet.
-  for (let round = 0; round < 2; round++) {
-    // A job of this key already sent may still be running: its row is finished as replaced, so the new job gets a row
+  for (let round = 0; round < 2 && rest.length; round++) {
+    const keys = rest.map(row => row.key)
+    // A job of the key already sent may still be running: its row is finished as replaced, so the new job gets a row
     // of its own, which that job's ending (`finish`) can't mark done (state machines audit, S1), and its copy in the
     // queue is skipped at its next try (`stillWaiting`).
     await tx.update(queueOutbox).set({ finishedAt: new Date(), outcome: 'replaced', payload: {} })
-      .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, options.key), isNull(queueOutbox.finishedAt), isNotNull(queueOutbox.sentAt)))
+      .where(and(eq(queueOutbox.queue, queue.name), inArray(queueOutbox.key, keys), isNull(queueOutbox.finishedAt), isNotNull(queueOutbox.sentAt)))
     // Only a job not sent yet takes the new data; a sent one keeps the data it was sent with.
-    const [row] = await tx.insert(queueOutbox).values(values)
-      .onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, causedBy: values.causedBy, traceParent: values.traceParent }, setWhere: isNull(queueOutbox.sentAt) })
-      .returning({ id: queueOutbox.id })
-    if (row) return row.id
+    const written = await tx.insert(queueOutbox).values(rest)
+      .onConflictDoUpdate({
+        target: [queueOutbox.queue, queueOutbox.key],
+        targetWhere: waitingWithKey,
+        set: { payload: sql`excluded.payload`, runAt: sql`excluded.run_at`, causedBy: sql`excluded.caused_by`, traceParent: sql`excluded.trace_parent` },
+        setWhere: isNull(queueOutbox.sentAt)
+      })
+      .returning({ id: queueOutbox.id, key: queueOutbox.key })
+    for (const row of written) ids.set(row.key!, row.id)
+    rest = rest.filter(row => !ids.has(row.key))
   }
-  throw new Error(`The job "${options.key}" of ${queue.name} was sent again while it was being replaced`)
+  if (rest.length) throw new Error(`The job "${rest[0]!.key}" of ${queue.name} was sent again while it was being replaced`)
+  return jobs.map(job => ids.get(job.key)!)
 }
 
 /**

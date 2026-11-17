@@ -8,7 +8,7 @@ import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { defineEvent, emit, emitEvent, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 
 /*
@@ -124,6 +124,73 @@ describe('emitting an event (decision 0051)', () => {
     const kept: ShadeEvent = await inTransaction(ctx(), tx => emitEvent(tx, 'probe.thing.kept', thing, { note: 'x' }))
     expect(await eventInView(ctx(), kept, 'full')).toEqual(kept)
     expect(await eventInView(ctx(), kept, 'external')).toBeNull()
+  })
+
+  // Read and publish speed RP4: an operation that emits many events (the paths follow, 53 of them) writes them together.
+  describe('several at once (emitEvents)', () => {
+    const things = (count: number) => Array.from({ length: count }, (_, size) => ({ name: 'probe.thing.happened', subject: { type: 'thing', id: `t-${size}` }, data: { size, owner: 'Voorbeeld' } }))
+    /** The statements on events and the outbox while `work` runs. */
+    async function statements(work: () => Promise<unknown>): Promise<string[]> {
+      const seen: string[] = []
+      const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+      client.options.debug = (_connection, query) => {
+        if (/"(events|queue_outbox)"/.test(query)) seen.push(query.trim().split(' ').slice(0, 3).join(' '))
+      }
+      try {
+        await work()
+      } finally {
+        client.options.debug = undefined
+      }
+      return seen
+    }
+
+    it('writes every event and one delivery per durable subscriber and event, in a few statements however many', async () => {
+      subscribe('probe.thing.happened', 'probe-batch-a', async () => {})
+      subscribe('probe.thing.happened', 'probe-batch-b', async () => {})
+      try {
+        let emitted: ShadeEvent[] = []
+        const seen = await statements(() => inTransaction(ctx(), async (tx) => {
+          emitted = await emitEvents(tx, things(53))
+        }))
+        // One insert of the events, and per subscriber one update and one insert of the deliveries.
+        expect(seen).toHaveLength(5)
+        expect(emitted.map(event => (event.data as { size: number }).size)).toEqual([...Array(53).keys()])
+        expect(emitted.map(event => event.subject.id)).toEqual(things(53).map(item => item.subject.id))
+        const rows = await stored()
+        expect(new Set(rows.map(row => row.id))).toEqual(new Set(emitted.map(event => event.id)))
+        for (const key of ['probe-batch-a', 'probe-batch-b']) {
+          const deliveries = await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, `events:${key}`))
+          expect(deliveries.map(row => row.eventId).sort()).toEqual(emitted.map(event => event.id).sort())
+          expect(deliveries.every(row => row.key === row.eventId)).toBe(true)
+        }
+      } finally {
+        unsubscribe('probe.thing.happened', 'probe-batch-a')
+        unsubscribe('probe.thing.happened', 'probe-batch-b')
+      }
+    })
+
+    it('runs each immediate subscriber once per event, in order, after the commit', async () => {
+      const heard: number[] = []
+      let committed = false
+      subscribe('probe.thing.happened', 'probe-batch-now', async (_ctx, event) => void heard.push(committed ? (event.data as { size: number }).size : -1), { delivery: 'immediate', repair: 'nothing: a test' })
+      try {
+        await inTransaction(ctx(), async (tx) => {
+          await emitEvents(tx, things(3))
+          expect(heard).toEqual([])
+          committed = true
+        })
+        expect(heard).toEqual([0, 1, 2])
+      } finally {
+        unsubscribe('probe.thing.happened', 'probe-batch-now')
+      }
+    })
+
+    it('refuses the whole list when one does not fit, writing none of them', async () => {
+      await expect(inTransaction(ctx(), tx => emitEvents(tx, [...things(2), { name: 'probe.thing.happened', subject: thing, data: { size: 'big' } }])))
+        .rejects.toThrow(/does not fit its declaration/)
+      expect(await stored()).toEqual([])
+      expect(await inTransaction(ctx(), tx => emitEvents(tx, []))).toEqual([])
+    })
   })
 
   describe('a plugin\'s events (the manifest part emits)', () => {

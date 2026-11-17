@@ -21,7 +21,7 @@ import { resolveModel } from '../../entries/server/index.ts'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins.ts'
 import type { UntrustedPluginInfo } from '../shared/untrusted.ts'
 import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
-import { defineEvent, emitEvent } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, emitEvents } from '../../events/server/index.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
@@ -256,9 +256,9 @@ export async function switchPlugin(
     // The other plugins hear it (decision 0013): its item pages are gone or back. A switch-off's paths in parts, each
     // event under 64 KB (decision 0051).
     const paths = enabled ? [] : turnOff.itemPaths
-    for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) {
-      await emitEvent(withDb(ctx, tx), 'plugins.plugin.switched', { type: 'plugin', id: name }, { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: paths.slice(at, at + ITEM_PATHS_PER_EVENT) })
-    }
+    const parts: string[][] = []
+    for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) parts.push(paths.slice(at, at + ITEM_PATHS_PER_EVENT))
+    await emitEvents(withDb(ctx, tx), parts.map(itemPaths => ({ name: 'plugins.plugin.switched', subject: { type: 'plugin', id: name }, data: { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths } })))
     return true
   })
 
