@@ -22,6 +22,7 @@ import type { PluginUser, PluginUserRole } from '../kernel/plugins/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 // Every part of the manifest (each feature declares its own part, decision 0004).
 import '../exports/manifest-parts.ts'
+import type { ErrorLevel } from '../features/errors/shared/errors.ts'
 
 export * from './shared.ts'
 
@@ -66,7 +67,6 @@ export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts
 export type { ReportedError } from '../kernel/ports.ts'
 // How bad a reported error is (decision 0019 point 2): `reportError(ctx, error, scope, { level: 'warning' })`.
 export type { ErrorLevel } from '../features/errors/shared/errors.ts'
-import type { ErrorLevel } from '../features/errors/shared/errors.ts'
 // The logger on a plugin's context, `ctx.log` (decision 0019 point 11.2).
 export type { Logger as PluginLogger } from '../kernel/log.ts'
 // Spans on a plugin's context, `ctx.trace` (decision 0019 point 11.3).

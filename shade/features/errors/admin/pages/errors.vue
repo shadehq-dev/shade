@@ -226,7 +226,12 @@ onBeforeUnmount(() => clearInterval(timer))
               <USelect v-model="source" :items="sourceItems" class="w-full" />
             </UFormField>
             <UFormField :label="t('errors.level')">
-              <USelect v-model="level" :items="levelItems" class="w-full" data-testid="error-level-filter" />
+              <USelect
+                v-model="level"
+                :items="levelItems"
+                class="w-full"
+                data-testid="error-level-filter"
+              />
             </UFormField>
           </ListFilters>
           <ListError v-if="error" :error="error" @retry="refresh()" />
