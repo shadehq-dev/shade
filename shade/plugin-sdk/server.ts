@@ -302,7 +302,7 @@ export type { PluginEventHandlers, PluginEventListener, PluginSubscription } fro
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 // Its sockets channel, two-way connections with visitors (decision 0011 point 21): the manifest part `realtime: { sockets }`
 // and `sendRealtimeMessage(ctx, topic, type, data)`.
-export { sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
+export { findVisitorSocket, sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'

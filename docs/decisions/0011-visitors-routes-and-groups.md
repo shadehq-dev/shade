@@ -270,12 +270,24 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       ([0019](0019-errors-alerts-and-security-testing.md) point 11): `shade_socket_connections_open`,
       `shade_socket_closes_total{reason}`, `shade_socket_messages_total{direction}`. A renewed session cookie is not
       passed on in the upgrade's answer.
-    - 21.6. **The islands' action and state** (to be built before the first release, with the website plugin;
-      [0049](0049-what-belongs-in-core.md) point 2): a socket state holding the last
-      messages, within the islands' bundle budget (`@shadestack/render/island`,
-      [0017](0017-frontends-and-the-rendering-core.md)). They are the website plugin's engine, not core's
-      ([0013](0013-website-editing-is-an-official-plugin.md)): core gives the socket route and the SDK's handler and
-      send function only. Until then a plugin's own client code uses the socket.
+    - 21.6. **The islands' actions and state** (built, batch C13 of [0049](0049-what-belongs-in-core.md), 18 November 2026,
+      experimental until a second, different plugin gives islands a socket; appointments' Free times, live is the first
+      user): the website plugin's engine, not core's ([0013](0013-website-editing-is-an-official-plugin.md)), in
+      `@shadestack/render/island` with its code in a chunk of its own (`socket.ts`), loaded only by a page whose island listens.
+      - A `socket` state holds what `listenSocket` hears: `{ status, count, type }`, `status` being `connecting`, `open`, `closed` or
+        `failed`, `count` the messages heard and `type` the last one's. The page is rendered with it `closed`, so without
+        JavaScript the server-rendered state stays as it was; nothing listens until the browser runs the island.
+      - `listenSocket` (a `load` action) names the plugin, the socket's declared path (`/rooms/:room`, its `:params` given
+        by expressions) and the state; `then` (up to 4 actions, checked as on `load`, never a socket) runs after each message
+        and when the connection is back after a drop. `sendSocket` sends `{ type, data }` on it; the plugin's schema decides, and
+        `validateTree` checks the type against the plugin's `messages` through `visitorSockets` (`findVisitorSocket` in the SDK).
+      - The connection comes back after a drop, waiting 1 s and then twice as long up to 30 s, with jitter, and gives up after 8
+        tries that never opened; not after a close the plugin or SHADE meant (1000, 1003, 1007, 1008, 1009, 4403, 4404). It ends
+        when the island leaves the page (`stop`).
+      - A plugin's message data is not bound: core cannot type what a plugin sends, so a message means "look again" and `then`
+        reads the route (the plugin's `GET`, typed by its answer). Typed message data waits for a plugin that declares it.
+      - Within the islands' bundle budget (point 21.6's own limit, [0017](0017-frontends-and-the-rendering-core.md)): see the
+        history line of 18 November 2026 for the size.
     - 21.7. **Server-Sent Events stay** for one-way updates: they work through every proxy and need nothing new.
 
 ## Rejected alternatives
@@ -423,3 +435,6 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
   [0050](0050-one-permission-model.md) point 9, batch P1b part 2).
 - 17 November 2026: `canGive`, read until 0.1.0, removed: a role gives roles only with `users.roles.give` in its `can`
   (point 4), batch K2 (mess review rank 2).
+- 18 November 2026: the islands' action and state for sockets (point 21.6) are built (batch C13): the `socket` state and the
+  actions `listenSocket` and `sendSocket`, with appointments' Free times, live as their first user; the island bundle is 1.4 k
+  of source over its 217 k budget in the largest framework entry, reported rather than raised.
