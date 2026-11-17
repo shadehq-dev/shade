@@ -19,7 +19,6 @@ export interface MoneyField<N extends string = string> extends BaseField<N> {
 /** The conventions an amount is written in per admin language: English the European way (`€12.50`), as dates are. */
 const moneyLocale = (locale: string) => (locale === 'en' ? 'en-GB' : locale)
 
-
 /** Euros typed in the admin to cents, rounded to the cent; null stays null. */
 export const toCents = (euros: number | null | undefined): number | null => (euros === null || euros === undefined || Number.isNaN(euros) ? null : Math.round(euros * 100))
 /** Cents to euros for an input; null stays null. */
