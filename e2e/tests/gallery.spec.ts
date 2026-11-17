@@ -64,7 +64,8 @@ test('the gallery shows every admin pattern, and their controls work by keyboard
 
   // A stat's change is said in words, not only by an arrow.
   await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('20% more than the 30 days before')
-  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('New: none before')
+  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('The same as the 30 days before')
+  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('New: none in the 30 days before')
 
   // A chart says its figures in a line of text, and in a table on request.
   const chart = page.getByTestId('gallery-pattern-bar-chart')

@@ -79,7 +79,11 @@
         "up": "{percent}% meer",
         "down": "{percent}% minder",
         "same": "Gelijk",
-        "new": "Nieuw: eerder geen"
+        "new": "Nieuw: eerder geen",
+        "upThan": "{percent}% meer dan {compared}",
+        "downThan": "{percent}% minder dan {compared}",
+        "sameThan": "Gelijk aan {compared}",
+        "newThan": "Nieuw: geen in {compared}"
       },
       "barChart": {
         "summary": "In totaal: {total}. Hoogste: {label}, {value}.",

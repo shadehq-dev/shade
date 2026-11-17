@@ -79,7 +79,11 @@
         "up": "{percent}% more",
         "down": "{percent}% fewer",
         "same": "The same",
-        "new": "New: none before"
+        "new": "New: none before",
+        "upThan": "{percent}% more than {compared}",
+        "downThan": "{percent}% fewer than {compared}",
+        "sameThan": "The same as {compared}",
+        "newThan": "New: none in {compared}"
       },
       "barChart": {
         "summary": "In all: {total}. Highest: {label}, {value}.",
