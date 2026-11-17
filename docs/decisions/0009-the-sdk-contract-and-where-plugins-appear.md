@@ -122,7 +122,9 @@ where plugins add modules.
    `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict`, until a second, different plugin
    receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So are
    `listPublishedSummaries` and its type `PublishedSummary` (the light published read for lists of addresses, read and
-   publish speed RP2), until a second plugin uses them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   publish speed RP2), until a second plugin uses them. So are notify's channel choices ([0049](0049-what-belongs-in-core.md)
+   point 9.6, batch C3): `notifyChoices`, `chooseNotifyChannels` and the type `NotifyChannelChoice`, until a second,
+   different plugin offers people a choice of channels (the appointments plugin's reminders are the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -516,3 +518,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: `notifyChoices`, `chooseNotifyChannels` and `NotifyChannelChoice` are experimental until a second, different plugin offers people a choice of notify channels ([0049](0049-what-belongs-in-core.md) point 9.6, batch C3; point 6).

@@ -15,6 +15,7 @@
       "emailLog": "Emails sent to them",
       "webhookDeliveries": "Webhook events that named them",
       "notifications": "Notifications to them (reminders)",
+      "notifyChannels": "How they chose to be notified (their channels)",
       "searchIndex": "Search index (a copy of entries; it follows them and is removed with them)",
       "programs": "What the client's programs keep (through their host)",
       "pluginBackups": "Backups of uninstalled plugins",

@@ -281,6 +281,9 @@ export { pluginCache, type CacheOptions, type CacheTag, type CacheValue, type Pl
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
+// Notify's channels (decision 0049 point 9.6, batch C3), experimental until a second, different plugin uses them: the
+// channels a plugin offers the signed-in user of its user route, and that user's own choice among them (their opt-in).
+export { chooseNotifyChannels, notifyChoices, type NotifyChannelChoice } from '../features/notify/server/preferences.ts'
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
