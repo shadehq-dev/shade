@@ -116,7 +116,7 @@ where plugins add modules.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
-   `PluginEventListener` and `PluginSubscription`. So is `conditionsOf` with its type `EntriesCondition` (a grant's `entries`
+   `PluginEventListener`, `PluginSubscription`, `PluginEventHandlers`, `EventPayloads` and `EventPayload`. So is `conditionsOf` with its type `EntriesCondition` (a grant's `entries`
    condition for a plugin's own tables, [0050](0050-one-permission-model.md) point 8), until a plugin filters by it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
@@ -503,6 +503,8 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 17 November 2026: `conditionsOf` and `EntriesCondition` are experimental until a plugin filters by them ([0050](0050-one-permission-model.md)
   point 8, P1b part 4; point 6).
 - 17 November 2026: `dataTasks` and `sendWebhookEvent`, the contract's only deprecated names, are removed with a release note (point 6; decision 0049 point 9.2, 0051), batch K2 (mess review rank 2).
+- 17 November 2026: `PluginEventHandlers`, `EventPayloads` and `EventPayload` (each event's data typed in `on`) are
+  experimental while the event bus is built ([0051](0051-one-event-bus.md), batch K2b; point 6).
 - 17 November 2026: the manifest part `hooks` and the types `HookHandler`, `HookName` and `HookPayloads` are removed with a
   release note; a plugin hears `paths.addresses.moved` and `plugins.plugin.switched` in `on` (point 19; 0051), batch K2
   (mess review rank 2).
