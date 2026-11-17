@@ -29,7 +29,8 @@ export const forms = pgTable('forms', {
 }, t => [
   publishedVersionCheck('forms', t.status, t.publishedVersionId),
   index('forms_status_idx').on(t.status),
-  index('forms_updated_at_idx').on(t.updatedAt)
+  index('forms_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('forms_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const formsLocales = pgTable('forms_locales', {

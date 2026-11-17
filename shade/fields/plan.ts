@@ -50,6 +50,8 @@ export interface IndexPlan {
   unique: boolean
   /** A partial index: only rows whose columns hold these values (a collection's `indexes[].where`). */
   where?: { column: string, value: string | number | boolean }[]
+  /** A partial index over the rows where these columns are set (the main table's `published_version_id`). */
+  whereNotNull?: string[]
 }
 
 export interface TablePlan {

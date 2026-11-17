@@ -175,6 +175,10 @@ function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string
       used.sql = true
       line += `.where(sql\`${index.where.map(part => `\${t.${camel(part.column)}} = ${sqlLiteral(part.value)}`).join(' and ')}\`)`
     }
+    if (index.whereNotNull?.length) {
+      used.sql = true
+      line += `.where(sql\`${index.whereNotNull.map(column => `\${t.${camel(column)}} is not null`).join(' and ')}\`)`
+    }
     extras.push(line)
   }
 

@@ -36,6 +36,13 @@
       "when": 1794522318808,
       "tag": "0004_entry_probe_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794936869605,
+      "tag": "0005_entry_probe_published_read_indexes",
+      "breakpoints": true
     }
   ]
 }

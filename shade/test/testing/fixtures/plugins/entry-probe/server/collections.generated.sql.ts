@@ -41,7 +41,8 @@ export const entryProbePages = pgTable('entry_probe_pages', {
   publishedVersionCheck('entry_probe_pages', t.status, t.publishedVersionId),
   index('entry_probe_pages_title_idx').on(t.title),
   index('entry_probe_pages_status_idx').on(t.status),
-  index('entry_probe_pages_updated_at_idx').on(t.updatedAt)
+  index('entry_probe_pages_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('entry_probe_pages_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const entryProbePagesLocales = pgTable('entry_probe_pages_locales', {
@@ -68,6 +69,8 @@ export const entryProbePagesVersions = pgTable('entry_probe_pages_versions', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   content: jsonb('content')
 }, t => [
+  index('entry_probe_pages_versions_title_idx').on(t.title),
+  index('entry_probe_pages_versions_slug_idx').on(t.slug),
   index('entry_probe_pages_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
@@ -80,7 +83,9 @@ export const entryProbePagesVersionsLocales = pgTable('entry_probe_pages_version
   seoDescription: text('seo_description')
 }, t => [
   foreignKey({ name: 'entry_probe_pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbePagesVersions.id] }).onDelete('cascade'),
-  uniqueIndex('entry_probe_pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+  uniqueIndex('entry_probe_pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale),
+  index('entry_probe_pages_versions_locales_locale_title_idx').on(t.locale, t.title),
+  index('entry_probe_pages_versions_locales_locale_slug_idx').on(t.locale, t.slug)
 ])
 
 // ─── entry-probe-menu (singleton) ─────────────────────────────────────────────────────────────────
@@ -100,6 +105,7 @@ export const entryProbeMenu = pgTable('entry_probe_menu', {
 }, t => [
   singletonCheck('entry_probe_menu', t.id),
   publishedVersionCheck('entry_probe_menu', t.status, t.publishedVersionId),
+  uniqueIndex('entry_probe_menu_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`),
   linkKindCheck('entry_probe_menu_button_kind_check', t.buttonKind),
   check('entry_probe_menu_align_check', sql`${t.align} in ('left', 'right')`)
 ])
@@ -203,7 +209,8 @@ export const entryProbePosts = pgTable('entry_probe_posts', {
   index('entry_probe_posts_title_idx').on(t.title),
   index('entry_probe_posts_date_idx').on(t.date),
   index('entry_probe_posts_status_idx').on(t.status),
-  index('entry_probe_posts_updated_at_idx').on(t.updatedAt)
+  index('entry_probe_posts_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('entry_probe_posts_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const entryProbePostsLocales = pgTable('entry_probe_posts_locales', {
@@ -229,6 +236,9 @@ export const entryProbePostsVersions = pgTable('entry_probe_posts_versions', {
   imageId: uuid('image_id').references(() => media.id, { onDelete: 'set null' }),
   body: jsonb('body').$type<RichTextValue>()
 }, t => [
+  index('entry_probe_posts_versions_title_idx').on(t.title),
+  index('entry_probe_posts_versions_slug_idx').on(t.slug),
+  index('entry_probe_posts_versions_date_idx').on(t.date),
   index('entry_probe_posts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
@@ -241,7 +251,9 @@ export const entryProbePostsVersionsLocales = pgTable('entry_probe_posts_version
   body: jsonb('body').$type<RichTextValue>()
 }, t => [
   foreignKey({ name: 'entry_probe_posts_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbePostsVersions.id] }).onDelete('cascade'),
-  uniqueIndex('entry_probe_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+  uniqueIndex('entry_probe_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale),
+  index('entry_probe_posts_versions_locales_locale_title_idx').on(t.locale, t.title),
+  index('entry_probe_posts_versions_locales_locale_slug_idx').on(t.locale, t.slug)
 ])
 
 // ─── entry-probe-cards ────────────────────────────────────────────────────────────────────────────
@@ -255,7 +267,8 @@ export const entryProbeCards = pgTable('entry_probe_cards', {
 }, t => [
   publishedVersionCheck('entry_probe_cards', t.status, t.publishedVersionId),
   index('entry_probe_cards_status_idx').on(t.status),
-  index('entry_probe_cards_updated_at_idx').on(t.updatedAt)
+  index('entry_probe_cards_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('entry_probe_cards_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const entryProbeCardsLocales = pgTable('entry_probe_cards_locales', {

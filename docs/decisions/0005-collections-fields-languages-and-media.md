@@ -79,6 +79,10 @@ published test vectors, the same on every S3-compatible service.
    Everything else is real columns, indexes, foreign keys and join tables, as in an application written for the data.
 3. **Drafts and history.** The main table is the working copy. `<collection>_versions`, with the same typed columns,
    holds immutable snapshots; `published_version_id` points at the live one.
+   - Published reads look values up in the versions table, so it gets each indexed or unique field and each config
+     index of the main table as a plain index (versions share a slug), its `_locales` table `(locale, column)` for
+     those columns, and the main table a unique index on `published_version_id` where it is set: a version is one
+     entry's published one (`shade/test/features/entries/server/generate/plan.test.ts`).
    - A draft may be incomplete; publishing needs complete content.
    - Concurrent edits are guarded; a save that changes nothing makes no snapshot.
    - Restoring an old version makes it a new version; nothing is rewritten.
@@ -624,3 +628,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   (point 12.4; [0051](0051-one-event-bus.md), P2b part 2).
 - 17 November 2026: the hooks `onEntryDelete` and `onEntrySave`, aliases of the entry events until 0.1.0, removed:
   plugins hear the events in `on` (point 14.5), batch K2 (mess review rank 2).
+- 17 November 2026: published reads are indexed: the versions tables get the main table's indexes as plain ones, and
+  `published_version_id` a unique one (point 3; read and publish speed RP1).
