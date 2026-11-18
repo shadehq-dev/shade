@@ -129,6 +129,21 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   `APP_SECRET` alone, so a new one signs everyone out. `server/secrets-rotation.ts`: `countOldTwoFactorSecrets` and
   `resealTwoFactorSecrets` (batches, a row written only if unchanged), the encryption itself `reencryptTwoFactorValue`
   in `auth.ts` (loaded on first use). Tested in `shade/test/features/team/server/secrets-rotation.test.ts` (Postgres).
+- **Taking a copy of the instance's data** (decision 0003 point 10): `server/take-data.ts`, the one way a copy leaves the
+  instance, for every kind. A kind is a `DataProducer` (`kind`, its admin-only `action`, `source`, an `options` schema,
+  `assertAvailable`, `check`, `prepare`), passed in by the API (`apps/api/src/http/controllers/take-data.ts`, which lists
+  them: `backup` from `features/backups`); `dataProducerOf` finds one (NOT_FOUND `team.takeData.errors.noKind`).
+  `takeDataFactors` and `takeDataPasskeyOptions` for the dialog; `confirmTakeData` (signing in again with the password
+  and a second factor, 5 tries in 15 minutes per admin; a five-minute ticket bound to the admin, the session, the kind
+  and the options, used once); `startTakeData` (the ticket taken, a lease per kind for one at a time, five a day per kind,
+  then the producer's `prepare`, the audit entry `data.taken` with `kind`, `bytes`, `ipHash` and the producer's own
+  fields, and the email to every admin in the producer's template, all before the first byte; the lease and what the
+  producer holds are given back when the body ends, fails or is dropped). Both refuse with CONFLICT
+  (`team.takeData.errors.emailNotSetUp`) until email is set up. Shared inputs `shared/take-data.ts`
+  (`ConfirmTakeDataInput`, `TakeDataInput`, `TakeDataFactors`). Routes `/api/instance/data/:kind/factors`, `…/options`,
+  `…/confirm` and `POST /api/instance/data/:kind` (a form post), session only. Admin: `admin/components/TakeDataModal.vue`,
+  one dialog for every kind, with the kind's title, button and wording in its props and default slot. Tested in
+  `shade/test/features/team/server/take-data.test.ts` (two made-up kinds) and per kind beside the kind.
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests

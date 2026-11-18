@@ -49,12 +49,7 @@
       "cron": "Not a cron expression: five fields, such as 0 3 * * *",
       "busy": "A backup is running or already asked for. Wait for it to end.",
       "notSetUp": "Built-in backups are off: there is no SHADE_BACKUP_URL.",
-      "needsSecondFactor": "Set up two-factor or a passkey on your account page before you download a backup",
-      "emailNotSetUp": "Set up email first: every admin is emailed when a backup is downloaded",
-      "noBackup": "There is no backup {id} in the bucket that opens",
-      "confirmationLapsed": "Sign in again to download: that confirmation was used, has expired, or is for another session or backup",
-      "downloadRunning": "Another backup is being downloaded. Try again when it is done.",
-      "downloadsPerDay": "At most {count} backups can be downloaded a day. Try again tomorrow."
+      "noBackup": "There is no backup {id} in the bucket that opens"
     },
     "now": {
       "label": "Back up now",
@@ -77,21 +72,7 @@
       "modalTitle": "Download a backup",
       "what": "Backup {id}, taken {date}: one .tar file of {size}, with a README on restoring it.",
       "keyNote": "The file is encrypted. To open it you need the backup key, which is never in the admin. Ask whoever runs your server.",
-      "seen": "Every download is in the audit log and emailed to every admin. One download runs at a time, and at most five a day.",
-      "loading": "Loading…",
-      "needsSecondFactor": "Downloading a backup needs two-factor or a passkey. Set one up on your account page first.",
-      "accountPage": "Account page",
-      "needsEmail": "Set up email before you download a backup: every admin is emailed about each download.",
-      "emailPage": "Open Email",
-      "reauthenticate": "Sign in again",
-      "password": "Password",
-      "code": "Two-factor code",
-      "passkey": "You confirm with your passkey after pressing Download.",
-      "usePasskey": "Use a passkey instead",
-      "useCode": "Use a code instead",
       "confirm": "Download",
-      "passkeyFailed": "The passkey did not confirm",
-      "started": "The download has started",
       "startedHelp": "Your browser saves the file. A large backup takes a while.",
       "failed": "Could not download the backup"
     }

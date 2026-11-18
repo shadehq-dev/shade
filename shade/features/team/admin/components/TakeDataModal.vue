@@ -1,14 +1,26 @@
 <script setup lang="ts">
-import type { BackupDownloadFactors, DownloadableBackup } from '../../shared/backups'
+import type { TakeDataFactors } from '../../shared/take-data'
 
 /**
- * Downloading one backup (decision 0003 point 10): what the file is (encrypted; the key is not in the admin), then signing in
- * again with the password and a two-factor code or a passkey. The confirmation gives a ticket for five minutes, and a
- * form post with it makes the browser save the `.tar` as it streams. Without email set up, the dialog says so and
- * links to the Email screen (every admin is emailed about a download); an admin with neither second factor is sent to
- * their account page before anything is asked.
+ * Taking a copy of the instance's data (decision 0003 point 10), for every kind: the kind's own words on what the file
+ * is (its props and the default slot), then signing in again with the password and a two-factor code or a passkey. The
+ * confirmation gives a ticket for five minutes, and a form post with it makes the browser save the file as it streams.
+ * Without email set up, the dialog says so and links to the Email screen (every admin is emailed about each copy); an
+ * admin with neither second factor is sent to their account page before anything is asked.
  */
-const props = defineProps<{ backup: DownloadableBackup }>()
+const props = defineProps<{
+  /** The kind of copy: `backup`. */
+  kind: string
+  /** What to take, as the kind takes it (a backup's `{ id }`). */
+  options?: Record<string, unknown>
+  title: string
+  /** The confirm button's label, such as "Download". */
+  confirmLabel: string
+  /** The toast's help once the browser saves the file. */
+  startedHelp: string
+  /** The toast's title when it could not start. */
+  failed: string
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
@@ -19,7 +31,8 @@ watch(open, (value) => {
   if (!value) emit('close')
 })
 
-const factors = ref<BackupDownloadFactors | null>(null)
+const base = computed(() => `/api/instance/data/${encodeURIComponent(props.kind)}`)
+const factors = ref<TakeDataFactors | null>(null)
 const loadError = ref<string | null>(null)
 const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
@@ -28,7 +41,7 @@ const busy = ref(false)
 
 onMounted(async () => {
   try {
-    factors.value = await $fetch<BackupDownloadFactors>('/api/backups/download/factors')
+    factors.value = await $fetch<TakeDataFactors>(`${base.value}/factors`)
     method.value = factors.value.twoFactor ? 'code' : 'passkey'
   } catch (error) {
     loadError.value = apiErrorMessage(error)
@@ -37,25 +50,24 @@ onMounted(async () => {
 
 const hasSecondFactor = computed(() => !!factors.value && (factors.value.twoFactor || factors.value.passkey))
 const ready = computed(() => hasSecondFactor.value && !!password.value && (method.value === 'passkey' || !!code.value.trim()))
-const size = computed(() => `${(props.backup.bytes / 1_048_576).toFixed(1)} MB`)
 
 /** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
 async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
   if (method.value === 'code') return { code: code.value.trim() }
-  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>('/api/backups/download/options', { method: 'POST' })
+  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>(`${base.value}/options`, { method: 'POST' })
   const assertion = await passkeys.assert(options)
   if (!assertion) {
-    toast.add({ title: t('backups.download.passkeyFailed'), color: 'error' })
+    toast.add({ title: t('team.takeData.passkeyFailed'), color: 'error' })
     return null
   }
   return { passkey: assertion }
 }
 
-/** A form post the browser answers with a file to save: the download streams to disk instead of into memory. */
+/** A form post the browser answers with a file to save: the copy streams to disk instead of into memory. */
 function saveWith(ticket: string) {
   const form = document.createElement('form')
   form.method = 'POST'
-  form.action = `/api/backups/${encodeURIComponent(props.backup.id)}/download`
+  form.action = base.value
   form.hidden = true
   const field = document.createElement('input')
   field.type = 'hidden'
@@ -67,20 +79,20 @@ function saveWith(ticket: string) {
   form.remove()
 }
 
-async function download() {
+async function take() {
   busy.value = true
   try {
     const factor = await secondFactor()
     if (!factor) return
-    const { ticket } = await $fetch<{ ticket: string }>(`/api/backups/${encodeURIComponent(props.backup.id)}/download/confirm`, {
+    const { ticket } = await $fetch<{ ticket: string }>(`${base.value}/confirm`, {
       method: 'POST',
-      body: { password: password.value, ...factor }
+      body: { password: password.value, ...factor, options: props.options ?? {} }
     })
     saveWith(ticket)
-    toast.add({ title: t('backups.download.started'), description: t('backups.download.startedHelp'), color: 'success' })
+    toast.add({ title: t('team.takeData.started'), description: props.startedHelp, color: 'success' })
     open.value = false
   } catch (error) {
-    toast.add({ title: t('backups.download.failed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: props.failed, description: apiErrorMessage(error), color: 'error' })
   } finally {
     password.value = ''
     code.value = ''
@@ -92,28 +104,19 @@ async function download() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t('backups.download.modalTitle')"
+    :title="title"
     :dismissible="!busy"
     :close="!busy"
   >
     <template #body>
-      <div class="flex flex-col gap-4 text-sm" data-testid="backup-download">
-        <p>
-          {{ t('backups.download.what', { id: backup.id, date: formatDate(backup.createdAt), size }) }}
-        </p>
-        <UAlert
-          color="info"
-          variant="subtle"
-          icon="i-lucide-key-round"
-          :description="t('backups.download.keyNote')"
-          data-testid="backup-download-key-note"
-        />
+      <div class="flex flex-col gap-4 text-sm" data-testid="take-data">
+        <slot />
         <p class="text-muted">
-          {{ t('backups.download.seen') }}
+          {{ t('team.takeData.seen') }}
         </p>
 
         <p v-if="!factors && !loadError" class="text-muted">
-          {{ t('backups.download.loading') }}
+          {{ t('team.takeData.loading') }}
         </p>
         <UAlert
           v-if="loadError"
@@ -126,8 +129,8 @@ async function download() {
           color="error"
           variant="subtle"
           icon="i-lucide-mail"
-          :description="t('backups.download.needsEmail')"
-          data-testid="backup-download-email-first"
+          :description="t('team.takeData.needsEmail')"
+          data-testid="take-data-email-first"
         >
           <template #actions>
             <UButton
@@ -135,7 +138,7 @@ async function download() {
               color="neutral"
               variant="outline"
               size="sm"
-              :label="t('backups.download.emailPage')"
+              :label="t('team.takeData.emailPage')"
             />
           </template>
         </UAlert>
@@ -144,8 +147,8 @@ async function download() {
           color="error"
           variant="subtle"
           icon="i-lucide-key-round"
-          :description="t('backups.download.needsSecondFactor')"
-          data-testid="backup-download-needs-second-factor"
+          :description="t('team.takeData.needsSecondFactor')"
+          data-testid="take-data-needs-second-factor"
         >
           <template #actions>
             <UButton
@@ -153,41 +156,41 @@ async function download() {
               color="neutral"
               variant="outline"
               size="sm"
-              :label="t('backups.download.accountPage')"
+              :label="t('team.takeData.accountPage')"
             />
           </template>
         </UAlert>
 
         <section v-if="factors?.email && hasSecondFactor" class="flex flex-col gap-2">
           <h3 class="font-medium text-highlighted">
-            {{ t('backups.download.reauthenticate') }}
+            {{ t('team.takeData.reauthenticate') }}
           </h3>
-          <UFormField :label="t('backups.download.password')" name="password">
+          <UFormField :label="t('team.takeData.password')" name="password">
             <UInput
               v-model="password"
               type="password"
               autocomplete="current-password"
               class="w-full"
-              data-testid="backup-download-password"
+              data-testid="take-data-password"
             />
           </UFormField>
-          <UFormField v-if="method === 'code'" :label="t('backups.download.code')" name="code">
+          <UFormField v-if="method === 'code'" :label="t('team.takeData.code')" name="code">
             <UInput
               v-model="code"
               autocomplete="one-time-code"
               class="w-full"
-              data-testid="backup-download-code"
+              data-testid="take-data-code"
             />
           </UFormField>
           <p v-else class="text-muted">
-            {{ t('backups.download.passkey') }}
+            {{ t('team.takeData.passkey', { confirm: confirmLabel }) }}
           </p>
           <UButton
             v-if="factors.twoFactor && factors.passkey"
             color="neutral"
             variant="link"
             class="self-start px-0"
-            :label="method === 'code' ? t('backups.download.usePasskey') : t('backups.download.useCode')"
+            :label="method === 'code' ? t('team.takeData.usePasskey') : t('team.takeData.useCode')"
             @click="method = method === 'code' ? 'passkey' : 'code'"
           />
         </section>
@@ -205,11 +208,11 @@ async function download() {
         <UButton
           v-if="!factors || factors.email"
           icon="i-lucide-download"
-          :label="t('backups.download.confirm')"
+          :label="confirmLabel"
           :loading="busy"
           :disabled="!ready"
-          data-testid="backup-download-confirm"
-          @click="download"
+          data-testid="take-data-confirm"
+          @click="take"
         />
       </div>
     </template>

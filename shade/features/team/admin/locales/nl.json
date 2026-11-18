@@ -402,6 +402,30 @@
       "deleteDescription": "De teamleden verlaten de groep, en geen enkel item hoort er nog bij.",
       "deleteFailed": "Kon de groep niet verwijderen",
       "deleted": "{name} verwijderd"
+    },
+    "takeData": {
+      "seen": "Elke kopie staat in de auditlog en gaat per e-mail naar elke beheerder. Er loopt er één tegelijk, en hoogstens vijf per dag.",
+      "loading": "Laden…",
+      "needsSecondFactor": "Dit vraagt om tweestapsverificatie of een passkey. Stel die eerst in op je accountpagina.",
+      "accountPage": "Accountpagina",
+      "needsEmail": "Stel eerst e-mail in: elke beheerder krijgt een e-mail over elke kopie van de gegevens van de omgeving.",
+      "emailPage": "E-mail openen",
+      "reauthenticate": "Opnieuw aanmelden",
+      "password": "Wachtwoord",
+      "code": "Tweestapscode",
+      "passkey": "Je bevestigt met je passkey nadat je op {confirm} drukt.",
+      "usePasskey": "Een passkey gebruiken",
+      "useCode": "Een code gebruiken",
+      "passkeyFailed": "De passkey heeft niet bevestigd",
+      "started": "De download is begonnen",
+      "errors": {
+        "noKind": "Er is geen kopie van de gegevens van de omgeving die {kind} heet",
+        "needsSecondFactor": "Stel eerst tweestapsverificatie of een passkey in op je accountpagina voordat je een kopie van de gegevens van de omgeving neemt",
+        "emailNotSetUp": "Stel eerst e-mail in: elke beheerder krijgt een e-mail als er een kopie van de gegevens van de omgeving wordt genomen",
+        "confirmationLapsed": "Meld je opnieuw aan: die bevestiging is gebruikt, verlopen of hoort bij een andere sessie of kopie",
+        "running": "Er wordt al een kopie van deze soort gemaakt. Probeer het opnieuw als die klaar is.",
+        "perDay": "Er kunnen hoogstens {count} kopieën van deze soort per dag worden genomen. Probeer het morgen opnieuw."
+      }
     }
   }
 }

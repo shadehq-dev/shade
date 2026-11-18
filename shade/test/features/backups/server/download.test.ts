@@ -12,9 +12,9 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { runBackup } from '../../../../features/backups/server/backup.ts'
-import { BACKUP_DOWNLOADS_PER_DAY, backupDownloadFactors, confirmBackupDownload, listDownloadableBackups, startBackupDownload } from '../../../../features/backups/server/download.ts'
+import { backupDataProducer, listDownloadableBackups } from '../../../../features/backups/server/download.ts'
+import { confirmTakeData, startTakeData, takeDataFactors } from '../../../../features/team/server/take-data.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
-import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
 import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
@@ -26,9 +26,10 @@ import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../testin
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * Downloading a backup from the admin (decision 0003 point 10): admins only, after signing in again with the password and a
- * second factor; a ticket for one backup, one session, five minutes, used once; the `.tar` streamed from the bucket with
- * every part checked; audited with the IP as a keyed hash; one at a time and five a day. Real team sign-in and codes.
+ * Downloading a backup from the admin (decision 0003 point 10): the producer `backup` on the one way a copy of the
+ * instance's data leaves it (the shell's own rules are in `test/features/team/server/take-data.test.ts`): admins only; a
+ * ticket for one backup; the `.tar` streamed from the bucket with every part checked; audited as `data.taken` with the IP
+ * as a keyed hash; emailed in the backup's own wording. Real team sign-in and codes.
  */
 
 const PASSWORD = 'a long enough password'
@@ -89,6 +90,7 @@ describe('downloading a backup (decision 0003 point 10)', () => {
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
   const source = () => ({ target: bucket.target, key })
+  const producer = () => backupDataProducer(source())
   let step = 0
   const code = () => totp(annApp.totpURI, Date.now() + 30_000 * (step++ % 2))
   const signInAs = async (email: string) => cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
@@ -99,8 +101,8 @@ describe('downloading a backup (decision 0003 point 10)', () => {
       db: test.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.db), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date(at)
     })
   }
-  const ticketFor = async (id: string) => (await confirmBackupDownload(as(ann), identity(annCookie), source(), id, { password: PASSWORD, code: code() })).ticket
-  const download = async (id: string, ticket: string) => startBackupDownload(as(ann), identity(annCookie), source(), id, { ticket }, { ip: '203.0.113.7' })
+  const ticketFor = async (id: string) => (await confirmTakeData(as(ann), producer(), identity(annCookie), { password: PASSWORD, code: code(), options: { id } })).ticket
+  const download = async (ticket: string) => startTakeData(as(ann), producer(), identity(annCookie), { ticket }, { ip: '203.0.113.7' })
 
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -138,19 +140,23 @@ describe('downloading a backup (decision 0003 point 10)', () => {
     const listed = await listDownloadableBackups(as(ann), source())
     expect(listed.map(backup => backup.id)).toEqual([second.id, first.id])
     expect(listed[0]!.bytes).toBeGreaterThan(second.parts.reduce((total, part) => total + part.bytes, 0))
-    expect(await backupDownloadFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: true })
+    expect(await takeDataFactors(as(ann), producer())).toEqual({ twoFactor: true, passkey: false, email: true })
 
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
-    await expect(confirmBackupDownload(as(bob), identity(bobCookie), source(), first.id, { password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'backups.errors.needsSecondFactor' })
-    await expect(confirmBackupDownload(as(ann), identity(annCookie), source(), first.id, { password: 'wrong password', code: code() })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(confirmBackupDownload(as(ann), identity(annCookie), source(), 'backup-20200101T000000Z', { password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(confirmTakeData(as(bob), producer(), identity(bobCookie), { password: PASSWORD, code: '123456', options: { id: first.id } })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.takeData.errors.needsSecondFactor' })
+    await expect(confirmTakeData(as(ann), producer(), identity(annCookie), { password: 'wrong password', code: code(), options: { id: first.id } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirmTakeData(as(ann), producer(), identity(annCookie), { password: PASSWORD, code: code(), options: { id: 'backup-20200101T000000Z' } })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'backups.errors.noBackup' })
+    await expect(confirmTakeData(as(ann), producer(), identity(annCookie), { password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Without a bucket, nothing is read: NOT_FOUND after the permission check.
+    await expect(confirmTakeData(as(ann), backupDataProducer(null), identity(annCookie), { password: PASSWORD, code: code(), options: { id: first.id } })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'backups.errors.notSetUp' })
+    await expect(startTakeData(as(ann), backupDataProducer(null), identity(annCookie), { ticket: 'made-up' }, { ip: null })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'backups.errors.notSetUp' })
   })
 
   it('streams the backup as it is in the bucket, with a README and no key, audited with the IP hashed', async () => {
     const manifest = await backUp('2026-11-11T03:00:00Z')
     const ticket = await ticketFor(manifest.id)
-    const started = await download(manifest.id, ticket)
+    const started = await download(ticket)
     expect(started.filename).toBe(`${manifest.id}.tar`)
     const chunksOut: Uint8Array[] = []
     for await (const chunk of started.body) chunksOut.push(chunk)
@@ -164,12 +170,13 @@ describe('downloading a backup (decision 0003 point 10)', () => {
     expect(readme).toContain(`restore --from ${manifest.id}.tar`)
     expect(readme).not.toContain(key.toString('base64'))
 
-    const entries = await listAudit(system(), { action: 'backups.download' })
-    expect(entries.items).toMatchObject([{ targetId: manifest.id, actorName: 'Ann', meta: { bytes: started.bytes, ipHash: vault.hash('203.0.113.7') } }])
+    expect(started.contentType).toBe('application/x-tar')
+    const entries = await listAudit(system(), { action: 'data.taken' })
+    expect(entries.items).toMatchObject([{ targetType: 'backup', targetId: manifest.id, actorName: 'Ann', meta: { kind: 'backup', bytes: started.bytes, ipHash: vault.hash('203.0.113.7') } }])
     expect(JSON.stringify(entries.items)).not.toContain('203.0.113.7')
 
     // The ticket is used up.
-    await expect(download(manifest.id, ticket)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'backups.errors.confirmationLapsed' })
+    await expect(download(ticket)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.takeData.errors.confirmationLapsed' })
   })
 
   it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
@@ -178,45 +185,21 @@ describe('downloading a backup (decision 0003 point 10)', () => {
     await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
     await test.db.insert(tables.emailTemplates).values({ template: 'alerts.backup-downloaded', language: 'nl', subject: 'Back-up {backup} door {who}', body: '{who} nam {backup} mee ({takenAt}).' })
     const manifest = await backUp('2026-11-11T03:00:00Z')
-    await download(manifest.id, await ticketFor(manifest.id))
+    await download(await ticketFor(manifest.id))
     expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: `Back-up ${manifest.id} door Ann`, text: `Ann nam ${manifest.id} mee (${manifest.createdAt}).` })
     expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: a backup was downloaded')
   })
 
-  it('takes a ticket only for its backup, and ends the stream with an error when a part does not match its manifest', async () => {
+  it('streams the backup its ticket was given for, and ends the stream with an error when a part does not match its manifest', async () => {
     const older = await backUp('2026-11-10T03:00:00Z')
     const manifest = await backUp('2026-11-11T03:00:00Z')
-    await expect(download(older.id, await ticketFor(manifest.id))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await untar((await download(await ticketFor(older.id))).body)
 
     const part = `${manifest.id}/${manifest.parts[0]!.object}`
     const changed = Buffer.from(bucket.objects.get(part)!)
     changed[10] = changed[10]! ^ 1
     bucket.objects.set(part, changed)
-    const started = await download(manifest.id, await ticketFor(manifest.id))
+    const started = await download(await ticketFor(manifest.id))
     await expect(untar(started.body)).rejects.toThrow('does not match its manifest')
-  })
-
-  it('refuses until email is set up, so every admin is always told', async () => {
-    const manifest = await backUp('2026-11-11T03:00:00Z')
-    const ticket = await ticketFor(manifest.id)
-    await test.db.delete(providerSettings)
-    expect(await backupDownloadFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: false })
-    const refused = { code: 'CONFLICT', key: 'backups.errors.emailNotSetUp' }
-    await expect(confirmBackupDownload(as(ann), identity(annCookie), source(), manifest.id, { password: PASSWORD, code: code() })).rejects.toMatchObject(refused)
-    await expect(download(manifest.id, ticket)).rejects.toMatchObject(refused)
-  })
-
-  it('runs one download at a time, gives the lease back when a stream ends, and allows five a day', async () => {
-    const manifest = await backUp('2026-11-11T03:00:00Z')
-    // Signing in again is limited too (5 tries in 15 minutes): each ticket here comes 16 minutes after the one before.
-    const ticketFor = async (id: string) => {
-      await clock.advance(16 * 60_000)
-      return (await confirmBackupDownload(as(ann), identity(annCookie), source(), id, { password: PASSWORD, code: code() })).ticket
-    }
-    const first = await download(manifest.id, await ticketFor(manifest.id))
-    await expect(download(manifest.id, await ticketFor(manifest.id))).rejects.toMatchObject({ code: 'CONFLICT', key: 'backups.errors.downloadRunning' })
-    await untar(first.body)
-    for (let i = 1; i < BACKUP_DOWNLOADS_PER_DAY; i++) await untar((await download(manifest.id, await ticketFor(manifest.id))).body)
-    await expect(download(manifest.id, await ticketFor(manifest.id))).rejects.toMatchObject({ code: 'RATE_LIMITED', key: 'backups.errors.downloadsPerDay' })
   })
 })

@@ -175,6 +175,8 @@ export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type Tok
 export * from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
 export * from '../features/team/server/password-links.ts'
+// The one way a copy of the instance's data leaves it (decision 0003 point 10), and its producers (`backupDataProducer`).
+export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../features/team/server/take-data.ts'
 export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
 export * from '../features/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/plugin-manager/server/outbound-limits.ts'
@@ -198,7 +200,7 @@ export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
 // Usage limits per instance (decision 0002 point 17): the operator's limits, the Usage card and the counts.
 export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../features/limits/server/index.ts'
 // Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
-export { backupDownloadFactors, backupDownloadPasskeyOptions, confirmBackupDownload, downloadReadme, listDownloadableBackups, startBackupDownload, BACKUP_DOWNLOADS_PER_DAY, BACKUP_DOWNLOAD_TICKET_TTL_MS, type BackupDownload, type DownloadIdentity } from '../features/backups/server/index.ts'
+export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../features/backups/server/index.ts'
 // Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
 export { confirmInstanceExport, instanceExportFactors, instanceExportPasskeyOptions, importContent, startContentExport, startInstanceExport, INSTANCE_EXPORTS_PER_DAY, INSTANCE_EXPORT_TICKET_TTL_MS, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportIdentity, type InstanceExportParts } from '../features/instance-export/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'

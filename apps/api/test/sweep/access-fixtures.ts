@@ -81,6 +81,8 @@ export const PARAMS: Record<string, string> = {
   // Not the instance's webhook token (decision 0010 point 29): every actor gets 404.
   token: 'not-the-webhook-token',
   versionId: ID,
+  // The backup: there is no bucket in the sweep, so an admin's confirmation and copy answer 404.
+  kind: 'backup',
   itemId: ID,
   submission: ID,
   delivery: ID,
@@ -187,11 +189,11 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PATCH /api/retention': { body: { days: {} } },
   'PATCH /api/backups': { body: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } },
   'POST /api/backups/run': { body: {} },
-  'POST /api/backups/:id/download/confirm': { body: { password: 'wrong', code: '123456' } },
-  'POST /api/backups/:id/download': { body: { ticket: 'none' } },
   'POST /api/audit/export/confirm': { body: { password: 'wrong', code: '123456', format: 'csv', query: { from: '2026-11-01', to: '2026-11-01' } } },
   'POST /api/audit/export': { body: { ticket: 'none' } },
   'POST /api/audit/export/result': { body: { ticket: 'none' } },
+  'POST /api/instance/data/:kind/confirm': { body: { password: 'wrong', code: '123456', options: { id: 'backup-x' } } },
+  'POST /api/instance/data/:kind': { body: { ticket: 'none' } },
   'POST /api/instance/export/confirm': { body: { password: 'wrong', code: '123456' } },
   'POST /api/instance/export': { body: { ticket: 'none' } },
   'POST /api/outside-services/retry': { body: { key: 'payments:api.mollie.com' } },
