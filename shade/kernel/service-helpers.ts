@@ -63,3 +63,15 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
   }
   return false
 }
+
+/**
+ * True when `error` (or its cause) says a row others still refer to can't go: a foreign key violation, or a restrict
+ * violation (`on delete restrict`).
+ */
+export function isForeignKeyViolation(error: unknown): boolean {
+  for (let e: unknown = error; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    const code = (e as { code?: string }).code
+    if (code === '23503' || code === '23001') return true
+  }
+  return false
+}

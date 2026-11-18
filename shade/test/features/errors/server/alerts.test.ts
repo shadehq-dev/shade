@@ -533,12 +533,12 @@ describe('security alerts (decision 0019)', () => {
     expect((await checkAlerts(context(), at(1))).sort()).toEqual(['admins', 'new-token', 'plugins'])
 
     const records = personalDataSources().find(source => source.key === 'security-records')!
-    const found = await records.find(context(), 'al@example.org', []) as { kind: string, rule: string }[]
+    const found = await records.find(context(), 'al@example.org', [], []) as { kind: string, rule: string }[]
     expect(found.filter(record => record.kind === 'alert').map(record => record.rule).sort()).toEqual(['admins', 'new-token'])
     // Bob did the plugin install and the role change.
-    const bobs = await records.find(context(), 'bob@example.org', []) as { kind: string, rule: string }[]
+    const bobs = await records.find(context(), 'bob@example.org', [], []) as { kind: string, rule: string }[]
     expect(bobs.map(record => record.rule).sort()).toEqual(['admins', 'plugins'])
     // Someone else entirely: nothing.
-    expect(await records.find(context(), 'ed@example.org', [])).toEqual([])
+    expect(await records.find(context(), 'ed@example.org', [], [])).toEqual([])
   })
 })

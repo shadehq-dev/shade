@@ -155,8 +155,8 @@ describe('blocked addresses', () => {
     expect(await watchedSuppressionsSince(test.db, at(6), at(6))).toEqual([])
 
     const source = personalDataSources().find(entry => entry.key === 'email-suppressions')!
-    expect(await source.find(context(), 'ed@example.org', [])).toMatchObject([{ reason: 'complaint', source: 'brevo' }])
-    expect(await source.erase!(context(), 'ed@example.org', [])).toBe(1)
+    expect(await source.find(context(), 'ed@example.org', [], [])).toMatchObject([{ reason: 'complaint', source: 'brevo' }])
+    expect(await source.erase!(context(), 'ed@example.org', [], [])).toBe(1)
     expect((await suppressedAmong(test.db, ['ed@example.org'])).size).toBe(0)
 
     expect(retentionTargets().find(kind => kind.key === 'email-suppressions')).toMatchObject({ defaultDays: 365, minDays: 30 })

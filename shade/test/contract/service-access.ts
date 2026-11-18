@@ -207,6 +207,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   retryOutsideService: checks({ key: 'payments:api.mollie.com' }),
   setOutboundLimit: checks({ plugin: 'shop', callsPerMinute: 5 }),
   listOutboundCalls: checks(),
+  listContacts: checks(),
+  getContact: checks('00000000-0000-4000-8000-000000000001'),
   startOAuth: checks('session', { plugin: 'shop', provider: 'google' }),
   finishOAuth: open('the OAuth2 callback the provider sends the admin back to: finished only in the session that started it, with its state taken once, else one 403 (audited `protection.oauth-refused`; decision 0049 point 9.9)'),
   listOAuthAccounts: checks('shop'),
@@ -458,6 +460,9 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
 
   // A database and no actor: they cannot check one, so every caller has checked before (or is SHADE itself).
   abandonIdempotent: internal(PROTECTION),
+  contactIdsOf: internal('privacy\'s own read of the contacts of an address and its accounts, inside a privacy service that checked already (decision 0053 point 6)'),
+  findOrAddContact: internal('a trusted plugin\'s code makes or finds the contact of an address it was given (an order, a booking) and links or confirms nothing, answering the same either way (decision 0053 point 6)'),
+  confirmContact: internal('a trusted plugin\'s code marks a contact confirmed once the person followed the link it sent to the address; it links no account (decision 0053 point 6)'),
   accountIdsOf: internal('privacy\'s own read of the accounts with an address, inside a privacy service that checked already (decision 0018)'),
   alertsSchedule: internal(CORE_WORK),
   customRolesChanged: internal('loads the custom roles again and tells the other containers, after a change committed in a service that checked first'),

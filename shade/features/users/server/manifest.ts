@@ -1,5 +1,5 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
 import { routeUserAbility } from '../../../kernel/plugins/define.ts'
 import { snakeName } from '../../../kernel/plugins/names.ts'
 import { sharedUserAbilityProblems } from '../../../kernel/plugins/requires.ts'
@@ -15,6 +15,8 @@ import {
   isUserRoleName,
   sharedUserRolesOf,
   abilityRef,
+  CORE_SCOPE_NAMES,
+  userProfileOf,
   userRoleAbilities,
   userRoleLines,
   userRolesOf,
@@ -23,6 +25,8 @@ import {
   USERS_PART_KEYS,
   type PluginUsers
 } from '../../../kernel/plugins/user-roles.ts'
+import { isAccountTable } from '../../privacy/server/index.ts'
+import { columnNamed, registerUserProfile, resetUserProfiles } from './profiles.ts'
 import { registerUserRoles, resetUserRoles } from './roles.ts'
 
 declare module '../../../kernel/plugins/define' {
@@ -35,8 +39,9 @@ declare module '../../../kernel/plugins/define' {
      * `<plugin>_locations`, a table with an `id`), and lets its members give and take the roles its `users.roles.give` names (roles it
      * includes, in their own scope). User routes need an ability with `auth: { user: 'bookings.read' }`; `inScope`
      * narrows rows to the scopes where the user has one; `assignUserRole` is the only way the plugin gives roles.
-     * Stored as `<plugin>:<role>`; on the install consent, and an update that widens them asks again. A role's
-     * `default` and the part's `profile` (a profile table) are not built yet and are refused. Not for untrusted plugins.
+     * Stored as `<plugin>:<role>`; on the install consent, and an update that widens them asks again. A role with
+     * `default: true` is every confirmed account's, given by nobody. `profile`: the plugin's profile table, one row per
+     * account, found, exported and erased with it by core. Not for untrusted plugins.
      */
     users?: PluginUsers
   }
@@ -81,9 +86,38 @@ function includeCycles(roles: ReturnType<typeof userRolesOf>): string[][] {
 const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new Map(Object.values(plugin.db?.tables ?? {}).map(table => [getTableName(table), table] as const))
 
 /**
+ * What is wrong with a plugin's profile table (decision 0011 point 6): not `{ table, column }`, not one of its own
+ * tables, a column that does not refer to the user account or is not unique and required (one row per account), or a
+ * table that refers to accounts through another column too (core erases the rows only by this one).
+ */
+function profileProblems(plugin: { name: string, users?: unknown, db?: { tables?: Record<string, PgTable> } }, profile: unknown): string[] {
+  const shape = 'users.profile must be { table, column }: the SQL name of one of the plugin\'s tables and its column referring to the user account'
+  if (!isPlainObject(profile) || Object.keys(profile).some(key => key !== 'table' && key !== 'column')) return [shape]
+  const read = userProfileOf(plugin)
+  if (!read) return [shape]
+  const table = tablesOf(plugin).get(read.table)
+  if (!table) return [`users.profile: "${read.table.slice(0, 80)}" is not one of the plugin's own tables (db.tables)`]
+  const column = columnNamed(table, read.column)
+  if (!column) return [`users.profile: the table ${read.table} has no column "${read.column.slice(0, 80)}"`]
+  const config = getTableConfig(table)
+  const toAccounts = config.foreignKeys.filter(key => isAccountTable(key.reference().foreignTable))
+  const problems: string[] = []
+  if (!toAccounts.some(key => key.reference().columns.length === 1 && key.reference().columns[0]!.name === column.name)) problems.push(`users.profile: the column ${read.table}.${column.name} must refer to the user account (userReference)`)
+  if (toAccounts.some(key => key.reference().columns.some(other => other.name !== column.name))) problems.push(`users.profile: the table ${read.table} refers to user accounts through another column too; a profile table refers to them only through ${column.name}`)
+  const alone = (columns: readonly unknown[]) => columns.length === 1 && (columns[0] as { name?: unknown }).name === column.name
+  const unique = column.primary || column.isUnique
+    || config.primaryKeys.some(key => alone(key.columns))
+    || config.uniqueConstraints.some(constraint => alone(constraint.columns))
+    || config.indexes.some(index => index.config.unique && alone(index.config.columns))
+  if (!unique || !column.notNull) problems.push(`users.profile: the column ${read.table}.${column.name} must be unique and not null (one row per account)`)
+  return problems
+}
+
+/**
  * Every problem of a plugin's manifest part `users` and the abilities its user routes need (decision 0011): a malformed
- * part, an unknown or prototype name, too many names, unknown keys, what is not built yet (a role's `default`, the
- * part's `profile`), `includes` of a role it doesn't have or in a cycle, `users.roles.give` of a role that is not below it
+ * part, an unknown or prototype name, too many names, unknown keys, a profile table that is not one (`profileProblems`),
+ * a default role with a scope, giving roles, including one with a scope or one that gives, or given by a role,
+ * a scope named after one of core's own scope kinds, `includes` of a role it doesn't have or in a cycle, `users.roles.give` of a role that is not below it
  * (itself, its level or above), a scope that is not one of the plugin's own tables, roles per different tables that
  * include each other or give one ability, a scoped role giving one without that scope, a route ability no role gives,
  * and `shares.userRoles` of a role it doesn't have.
@@ -94,8 +128,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
   if (part !== undefined) {
     if (!isPlainObject(part)) return ['users must be { roles, profile }']
     for (const key of Object.keys(part).filter(key => !USERS_PART_KEYS.includes(key))) problems.push(`users: "${key.slice(0, 40)}" is not one of ${USERS_PART_KEYS.join(', ')}`)
-    // Decision 0011 point 6: the profile table is to be built; until it is, a plugin that declares one does not load.
-    if (part.profile !== undefined) problems.push('users.profile (a profile table) is not built yet in this SHADE')
+    if (part.profile !== undefined) problems.push(...profileProblems(plugin, part.profile))
     if (problems.length) return problems
   }
   const declared = declaredUserRoles(plugin)
@@ -114,8 +147,7 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
         continue
       }
       for (const key of Object.keys(role).filter(key => !USER_ROLE_KEYS.includes(key))) problems.push(`user role "${name}": "${key.slice(0, 40)}" is not one of ${USER_ROLE_KEYS.join(', ')}`)
-      // Decision 0011 point 11: default roles are to be built; until they are, a plugin that declares one does not load.
-      if (role.default !== undefined) problems.push(`user role "${name}": default is not built yet in this SHADE`)
+      if (role.default !== undefined && typeof role.default !== 'boolean') problems.push(`user role "${name}": default is true, false or left out`)
       // `can`: abilities, and at most one grant `{ ability: 'users.roles.give', roles }` (decision 0050 point 9).
       const grants = givesGrantsOf(role.can)
       const abilities = Array.isArray(role.can) ? role.can.filter(item => !grants.includes(item as Record<string, unknown>)) : role.can
@@ -127,6 +159,8 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
       }
       problems.push(...listProblems(`user role "${name}": includes`, role.includes, isUserRoleName, USER_ROLE_LIMITS.links))
       if (role.scope !== undefined && (typeof role.scope !== 'string' || !isUserRoleName(role.scope))) problems.push(`user role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations)`)
+      // Core's own scope kinds are never a plugin's table (decision 0054 point 5: `organisation`, not built yet).
+      else if (typeof role.scope === 'string' && CORE_SCOPE_NAMES.includes(role.scope)) problems.push(`user role "${name}": scope "${role.scope}" is core's own scope kind (decision 0054), which this SHADE does not have yet`)
     }
     if (problems.length) return problems
 
@@ -146,6 +180,25 @@ function userRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof regis
       }
     }
     for (const cycle of includeCycles(roles)) problems.push(`user roles ${cycle.map(member => `"${member}"`).join(' → ')} include each other in a cycle`)
+    if (problems.length) return problems
+
+    // A default role is every confirmed account's (decision 0011 point 11): held everywhere, by everyone, so it has no
+    // scope, never lets its members give roles (itself or through a role it includes) and never widens a scoped role
+    // to everywhere; nobody gives or takes it.
+    for (const name of Object.keys(roles)) {
+      const role = roles[name]!
+      if (role.isDefault) {
+        if (role.scope) problems.push(`user role "${name}" is a default role, which every account has everywhere: it has no scope`)
+        if (role.gives.length) problems.push(`user role "${name}" is a default role: its members give no roles, or every account could`)
+        for (const included of includedUserRoles(roles, name)) {
+          if (roles[included]!.scope) problems.push(`user role "${name}" is a default role, so it cannot include "${included}", which is given per ${roles[included]!.scope}`)
+          else if (roles[included]!.gives.length) problems.push(`user role "${name}" is a default role, so it cannot include "${included}", whose members give roles`)
+        }
+      }
+      for (const given of role.gives) {
+        if (Object.hasOwn(roles, given) && roles[given]!.isDefault) problems.push(`user role "${name}" can give "${given}", a default role every account has: nobody gives it`)
+      }
+    }
     if (problems.length) return problems
 
     // One ability, one scope table: `inScope` reads a membership's scope as an id of the column it is given, so the
@@ -202,8 +255,14 @@ registerManifestPart({
   validateAll: (plugins, problems) => {
     problems.push(...sharedUserAbilityProblems(plugins).map(entry => entry.problem))
   },
-  reset: () => resetUserRoles(),
-  register: plugin => registerUserRoles(plugin, tablesOf(plugin)),
+  reset: () => {
+    resetUserRoles()
+    resetUserProfiles()
+  },
+  register: (plugin) => {
+    registerUserRoles(plugin, tablesOf(plugin))
+    registerUserProfile(plugin, tablesOf(plugin))
+  },
   // On the consent, under the users capability: the user roles, their scope, abilities and what they can give, one
   // line each.
   capabilityLines: (plugin) => {

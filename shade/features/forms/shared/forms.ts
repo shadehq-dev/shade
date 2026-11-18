@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
+import { SpamCheckFields } from '../../../kernel/spam.ts'
 import { ConsentText, GivenConsent } from '../../consent/shared/index.ts'
 
 /*
@@ -38,10 +39,8 @@ export const FormSubmitInput = z.object({
   /** Values by field id. Checked against the form's fields by the service. */
   values: z.record(z.string().max(64), z.union([z.string().max(10_000), z.boolean()])),
   pageId: Id.optional(),
-  /** Honeypot: people leave it empty; filled-in submissions are dropped quietly. */
-  website: z.string().max(500).optional(),
-  /** Milliseconds the form was open; very fast submissions are bots. */
-  elapsedMs: z.number().int().min(0).optional(),
+  /** The spam check's honeypot (`website`) and fill time (`elapsedMs`): filled-in or very fast submissions are dropped quietly. */
+  ...SpamCheckFields,
   /** The consent checkbox's text, when the visitor ticked it (kept with the submission). */
   consent: ConsentText.optional()
 })

@@ -22,15 +22,13 @@ import { deliveriesOf, queueDeliveries } from './deliveries.ts'
 import { formSubmissionsCsv } from './export.ts'
 import { formSubmissions } from './forms.sql.ts'
 import { log } from '../../../kernel/log.ts'
+import { isSpam } from '../../../kernel/spam.ts'
 
 /*
  * The form builder (decision 0010). Editors build forms in the `forms` collection; visitors send them through
  * `submitForm` (public); editors read the submissions. Only published forms take submissions, and only their
  * fields: anything else a visitor sends is ignored.
  */
-
-/** Submissions faster than this after the form loaded are bots. */
-const MIN_FILL_MS = 3000
 
 /** Only a form that isn't there is "not found"; anything else (the database) is thrown as it is. */
 const missingAsNull = (error: unknown): null => {
@@ -168,7 +166,8 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: ValidationI
 /**
  * A visitor sends a form. **Public**: no permission check; these are the protection:
  * - only published forms, and only their fields (other keys are ignored), each checked against its type;
- * - honeypot or filled in under 3 seconds → pretend success, store nothing; the route's rate limit per IP;
+ * - the spam check (`isSpam`: honeypot, or filled in under 3 seconds) → pretend success, store nothing; the route's
+ *   rate limit per IP (`SPAM_CHECK_RATE_LIMIT`);
  * - a form with a consent checkbox refuses a submission without it (VALIDATION on `consent`);
  * - only a keyed hash of the IP is kept.
  * Once it is stored and committed, each plugin connected to the form receives it in the background, as the plugin
@@ -181,7 +180,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   const parsed = parseInput(FormSubmitInput, input)
   const { form, translated, notify } = await publishedForm(ctx, id)
   // A bot fills the hidden field, is too fast, or leaves out the time the form was open (the site always sends it).
-  if (parsed.website || parsed.elapsedMs === undefined || parsed.elapsedMs < MIN_FILL_MS) return { ok: true }
+  if (isSpam(parsed)) return { ok: true }
 
   const issues: ValidationIssue[] = []
   // A form with a consent checkbox needs it ticked (decision 9): the text sent must be the form's, in one of its

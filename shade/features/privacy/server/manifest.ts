@@ -5,7 +5,7 @@ import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plug
 import * as z from 'zod'
 import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
+import { coveredAccountTables, isAccountTable, isContactTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -31,11 +31,17 @@ registerManifestPart({
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
-    // A table referring to a user's account holds that user's data: a source must find and erase it (0011).
+    // A table referring to a user's account holds that user's data: a source must find and erase it (0011), unless core
+    // does so itself with the account (a profile table, 0011 point 6).
     const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
+    const covered = coveredAccountTables(plugin)
     for (const table of Object.values(plugin.db?.tables ?? {})) {
-      if (refersToAccount(table) && !erased.has(getTableName(table))) {
+      if (refersToAccount(table) && !erased.has(getTableName(table)) && !covered.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to user accounts: list it in the tables of a personal data source that erases`)
+      }
+      // Likewise a table referring to a contact (0053 point 6): privacy finds and erases the person by contact.
+      if (refersToContact(table) && !erased.has(getTableName(table))) {
+        problems.push(`table "${getTableName(table)}" refers to contacts: list it in the tables of a personal data source that erases`)
       }
     }
   },
@@ -51,8 +57,8 @@ registerManifestPart({
       registerPersonalData({
         ...source,
         key,
-        find: (ctx, email, accountIds) => find(forPlugin(ctx, plugin.name), email, accountIds),
-        ...(erase ? { erase: (ctx, email, accountIds) => erase(forPlugin(ctx, plugin.name), email, accountIds) } : {})
+        find: (ctx, email, accountIds, contactIds) => find(forPlugin(ctx, plugin.name), email, accountIds, contactIds),
+        ...(erase ? { erase: (ctx, email, accountIds, contactIds) => erase(forPlugin(ctx, plugin.name), email, accountIds, contactIds) } : {})
       })
       registered.push(key)
     }
@@ -60,7 +66,7 @@ registerManifestPart({
   // On the consent screen: the personal data it keeps (personalData), and its tables holding users' data (users).
   capabilityLines: (plugin) => {
     const sources = (plugin.personalData ?? []).map(source => source.key)
-    const tables = Object.values(plugin.db?.tables ?? {}).filter(refersToAccount).map(table => `table ${getTableName(table)}`)
+    const tables = Object.values(plugin.db?.tables ?? {}).filter(table => refersToAccount(table) || refersToContact(table)).map(table => `table ${getTableName(table)}`)
     return { ...(sources.length ? { personalData: sources } : {}), ...(tables.length ? { users: tables } : {}) }
   }
 })
@@ -75,6 +81,11 @@ registerCapability<Record<string, never>>({
   canBeOptional: false,
   available: () => true
 })
+
+/** True when one of the table's foreign keys points at a table of contacts (`contactReference`, 0053 point 6). */
+function refersToContact(table: PgTable): boolean {
+  return getTableConfig(table).foreignKeys.some(key => isContactTable(key.reference().foreignTable))
+}
 
 /** True when one of the table's foreign keys points at a table of people's accounts (`userReference`). */
 function refersToAccount(table: PgTable): boolean {

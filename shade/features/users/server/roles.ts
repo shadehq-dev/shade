@@ -41,6 +41,8 @@ interface RegisteredRole {
   gives: string[]
   /** Its scope table, when it has one. */
   scope: { name: string, table: PgTable, id: PgColumn, label: PgColumn | null } | null
+  /** Every account with a confirmed address has it, without a membership (`default: true`). */
+  isDefault: boolean
 }
 
 /** Every loaded plugin's roles, by stored name, and what each plugin requires and shares. */
@@ -68,7 +70,8 @@ export function registerUserRoles(plugin: { name: string, users?: unknown, requi
       abilities: userRoleAbilities(declared, name),
       includes: includedUserRoles(declared, name),
       gives: [...declared[name]!.gives],
-      scope: scopeName && table && id ? { name: scopeName, table, id, label: columns.find(column => column.name === 'name' || column.name === 'title') ?? null } : null
+      scope: scopeName && table && id ? { name: scopeName, table, id, label: columns.find(column => column.name === 'name' || column.name === 'title') ?? null } : null,
+      isDefault: declared[name]!.isDefault
     })
   }
   plugins.set(plugin.name, { requires: Object.keys(requiredPlugins(plugin)), shares: sharedUserRolesOf(plugin) })
@@ -109,7 +112,8 @@ function visibleRoles(plugin: string): Map<string, { role: string, abilities: st
 /**
  * A user's roles as `plugin` sees them (decision 0011), read from the memberships now: what a user route's
  * `request.user.roles` holds, and what its `{ user: '<ability>' }` is checked against. Another plugin's roles only when
- * a plugin it requires shares them.
+ * a plugin it requires shares them. The default roles (`default: true`) come with every account whose address is
+ * confirmed, without a membership: read from the account now too, so an unconfirmed one never has them.
  */
 export async function userRolesFor(db: DbOrTx, userId: string, plugin: string): Promise<PluginUserRole[]> {
   if (!seesRoles(plugin)) return []
@@ -118,10 +122,17 @@ export async function userRolesFor(db: DbOrTx, userId: string, plugin: string): 
   const rows = await db.select({ role: userMemberships.role, scope: userMemberships.scope, scopeTable: userMemberships.scopeTable }).from(userMemberships)
     .where(and(eq(userMemberships.userId, userId), inArray(userMemberships.role, [...visible.keys()])))
     .orderBy(asc(userMemberships.role), asc(userMemberships.scope))
-  return rows.filter(row => membershipFits(visible.get(row.role)!.source, row)).map((row) => {
+  const held: PluginUserRole[] = rows.filter(row => membershipFits(visible.get(row.role)!.source, row)).map((row) => {
     const seen = visible.get(row.role)!
     return { role: seen.role, scope: row.scope, abilities: seen.abilities }
   })
+  const defaults = [...visible.values()].filter(seen => seen.source.isDefault && !held.some(role => role.role === seen.role))
+  if (!defaults.length) return held
+  const key = normalizeUuid(userId)
+  const [account] = key ? await db.select({ confirmed: users.emailVerified }).from(users).where(eq(users.id, key)) : []
+  if (!account?.confirmed) return held
+  return [...held, ...defaults.map(seen => ({ role: seen.role, scope: null, abilities: seen.abilities }))]
+    .sort((a, b) => a.role.localeCompare(b.role) || (a.scope ?? '').localeCompare(b.scope ?? ''))
 }
 
 /** The account a change is for: by id, or by its (lowercase) address. */
@@ -264,13 +275,15 @@ const optionOf = (role: RegisteredRole): Omit<UserRoleOption, 'scopes'> => ({
 const SCOPE_OPTIONS = 200
 
 /**
- * Every loaded plugin's user roles (decision 0011), with what each gives and can give, and the rows it can be given for
- * (a location, a team) when it has a scope. Permission `users.roles`.
+ * Every loaded plugin's user roles that can be given (decision 0011; never a default role, which every account has),
+ * with what each gives and can give, and the rows it can be given for (a location, a team) when it has a scope.
+ * Permission `users.roles`.
  */
 export async function listUserRoleOptions(ctx: ServiceContext): Promise<UserRoleOption[]> {
   assertCan(ctx.actor, 'users.roles')
   const options: UserRoleOption[] = []
-  for (const role of [...roles.values()].sort((a, b) => a.stored.localeCompare(b.stored))) {
+  // A default role is every confirmed account's already: nobody gives it.
+  for (const role of [...roles.values()].filter(role => !role.isDefault).sort((a, b) => a.stored.localeCompare(b.stored))) {
     const scopes = role.scope
       ? (await ctx.db.select({ id: role.scope.id, label: role.scope.label ?? role.scope.id }).from(role.scope.table).orderBy(asc(role.scope.label ?? role.scope.id)).limit(SCOPE_OPTIONS))
           .map(row => ({ id: String(row.id), label: String(row.label ?? row.id) }))
@@ -333,13 +346,14 @@ export async function listUserMemberships(ctx: ServiceContext, userId: string): 
 /**
  * An admin gives a user a role (decision 0011): any loaded plugin's, for one of its scope rows when it has a scope, to
  * an account with a confirmed address. Permission `users.roles`. NOT_FOUND; VALIDATION for an unknown role or scope,
- * and when the user has it already. Audited as `users.roles`; a role that can give others raises a security alert.
+ * a default role (every confirmed account has it), and when the user has it already. Audited as `users.roles`; a role that can give others raises a security alert.
  */
 export async function giveUserRole(ctx: ServiceContext, userId: string, input: z.input<typeof GiveUserRoleInput>): Promise<UserMembership[]> {
   assertCan(ctx.actor, 'users.roles')
   const { role: name, scope } = parseInput(GiveUserRoleInput, input)
   const role = roles.get(name)
   if (!role) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'No plugin has this user role', key: 'users.errors.noPluginRole' }])
+  if (role.isDefault) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Every account with a confirmed address has this role already', key: 'users.errors.defaultRole' }])
   await ctx.db.transaction(async (tx) => {
     const user = await accountOf(tx, { id: userId })
     if (!user) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')

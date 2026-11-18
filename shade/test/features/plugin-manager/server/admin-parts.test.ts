@@ -7,7 +7,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { asksForMore, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
-import { adminFilesOf, adminPartsView, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
+import { adminFilesOf, adminPartsView, adminPlacesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { adminFrameOrigins, pluginHasAdminPart } from '../../../../features/plugin-manager/server/admin-parts.ts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
@@ -54,6 +54,16 @@ describe('the admin slot (decision 0009)', () => {
       pages: [{ path: '/plugins/slot-test/home', file: 'admin/Home.vue' }]
     }))).not.toThrow()
     expect(() => validatePlugin(slotProbe)).not.toThrow()
+  })
+
+  it('takes panels on the People screen’s contacts, each with an action the plugin has, once each (decision 0053 point 6.5)', () => {
+    const contactPanel = { id: 'orders', label: 'Orders', file: 'admin/ContactOrders.vue', requires: 'slot-test.read' }
+    expect(() => validatePlugin(withAdmin({ contactPanels: [contactPanel] }))).not.toThrow()
+    expect(adminPlacesOf({ contactPanels: [contactPanel] } as PluginAdmin)).toEqual({ contactPanels: ['orders'] })
+    expect(adminFilesOf({ contactPanels: [contactPanel] } as PluginAdmin)).toEqual(['admin/ContactOrders.vue'])
+    expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, requires: 'other-plugin.read' }] }))).toThrow(/contact panel "orders"/)
+    expect(() => validatePlugin(withAdmin({ contactPanels: [contactPanel, contactPanel] }))).toThrow(/contact panel "orders" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['forms'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
@@ -221,6 +231,7 @@ describe('the admin parts the server knows of', () => {
       // A module's defaults (decision 0009 point 22): every size, in the default layout, no settings.
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
+      contactPanels: [],
       settings: []
     })
   })

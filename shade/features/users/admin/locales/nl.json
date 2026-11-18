@@ -85,6 +85,7 @@
       "passwordWrong": "Dat wachtwoord klopt niet",
       "resetTokenInBody": "Het resettoken hoort in de body van het verzoek",
       "hasRole": "De gebruiker heeft deze rol al",
+      "defaultRole": "Elk account met een bevestigd adres heeft deze rol al",
       "alreadyConfirmed": "Dit adres is al bevestigd",
       "linkExpired": "Deze link werkt niet meer",
       "stillNeeded": "Gebruikersaccounts zijn nog nodig voor een plugin met gebruikersrollen of -routes: zet die eerst uit",

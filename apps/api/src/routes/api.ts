@@ -18,6 +18,7 @@ import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
+import * as contacts from '../http/controllers/contacts.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
 import * as outboundCalls from '../http/controllers/outbound-calls.ts'
@@ -418,6 +419,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/password-link', users.sendPasswordLink)
     .post('/:id/sign-out', users.signOut)
     .delete('/:id', users.destroy))
+
+  // Contacts, the People screen (decision 0053 point 6): session only, as the users are.
+  personal.group({ prefix: '/contacts' }, group => group
+    .get('', contacts.index)
+    .get('/:id', contacts.show))
 
   // Forms' submissions (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
   api.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group

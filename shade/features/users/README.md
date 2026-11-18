@@ -21,6 +21,9 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     link's own path when its fragment holds `confirm` or `reset`). The
     on/off setting is stored as provider settings under
     `user-accounts` (`shade/features/providers/server/settings.ts`).
+  - `server/sign-in.ts`: `onUserSignIn(listener)`, what other parts do after a user signed in with a confirmed
+    address (Better Auth's `session.create.after` in `server/auth.ts` calls `userSignedIn`): contacts confirms the
+    contact of the address and links it to the account (decision 0053 point 6.3).
   - `server/auth.ts`: `userBetterAuth(options)`, imported on the first (async) `createUserAuth(options)` of
     `server/auth-loader.ts`, which core's barrel exports with `handleUserAuth`, `confirmUserAddress` and
     `resolveUserSession`; the settings and links both read are in `server/auth-common.ts`, so nothing that only
@@ -137,13 +140,19 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 - `features/users/server/manifest.ts`: the manifest part `users` (`roles` with `can`, `includes`, `scope`
   and `default`; `profile`; a role gives roles with `{ ability: 'users.roles.give', roles }` in `can`): its checks (includes, cycles, the give grant below the role, scopes on the plugin's own
   tables, no roles per different tables including each other or giving one ability, route abilities a role gives,
-  shared roles its own; `default` and `profile` refused until built), registration and consent lines (`role manager
-  can give staff`; a package signed before says `assigns`, read the same).
+  shared roles its own; a default role without a scope, giving or a scoped or giving role below it, and given by no
+  role; no scope named `organisation`, core's own scope kind of decision 0054; a profile table of the plugin's own,
+  keyed to the account by one unique, required `userReference` column), registration and consent lines (`role manager
+  can give staff`, `role customer for every account`; a package signed before says `assigns`, read the same).
+- `features/users/server/profiles.ts`: the registry of loaded plugins' profile tables (decision 0011 point 6); the
+  account data kind `user-profiles` finds, exports and erases their rows with the account, and the privacy part's
+  `registerCoveredAccountTables` lets a profile table refer to accounts without a `personalData` source of the plugin's.
 - `features/users/server/users.sql.ts`: `user_memberships` (columns `user_id`, `role`, `given_by_team_member`,
   `given_by_user`), with the scope's table name (`scope_table`) beside
   the scope; `membershipFits` in `roles.ts` counts a membership only while it fits its role's scope as declared now (`outdated` for the admin otherwise).
 - `features/users/server/roles.ts`: the registry of loaded plugins' roles; `userRolesFor` (a user's
-  roles as one plugin sees them, read by the dispatcher on every request); `assignUserRoleAs` (behind the SDK's
+  roles as one plugin sees them, read by the dispatcher on every request, with the default roles of a confirmed
+  account added without a membership); `assignUserRoleAs` (behind the SDK's
   `assignUserRole`: only as the user `bindRequestUser` recorded on the request's context with the plugin
   whose route it is (`requestUserOf` answers only for that plugin's context, never another plugin's hook), in
   `kernel/context.ts`, with the giver's roles read `FOR SHARE`); the admin's `listUserRoleOptions`, `listUserMemberships`, `giveUserRole`,
