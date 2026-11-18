@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { slugify } from '../../../kernel/common'
 import type { FieldOf } from '../../descriptor'
 
 /**
