@@ -4,7 +4,7 @@
  * languages, and the footer with the consent banner's settings link. The banner shows only while a switched-on
  * plugin asks for consent (analytics, say). Replace the markup and styles with the site's own.
  */
-import { ConsentBanner, ConsentSettingsLink, siteWords } from '@shadestack/astro/site'
+import { ConsentBanner, ConsentSettingsLink } from '@shadestack/astro/site'
 import { SHADE_API_URL, SHADE_USER_URL } from 'astro:env/server'
 import { siteIn } from '../lib/content'
 import { wordsIn } from '../lib/words'
@@ -41,7 +41,7 @@ const consent = !noindex && site.consent.length > 0
     <link rel="sitemap" href="/sitemap.xml" />
   </head>
   <body>
-    <a class="skip" href="#main">{siteWords(locale).skipToContent}</a>
+    <a class="skip" href="#main">{site.words.skipLink}</a>
     <header>
       <a class="name" href={`/${locale}/`}>{site.settings.siteName}</a>
       <form role="search" action={`/${locale}/search`} method="get">
@@ -61,9 +61,9 @@ const consent = !noindex && site.consent.length > 0
     </main>
     <footer>
       <p>© {new Date().getFullYear()} {site.settings.siteName}</p>
-      {consent && <p><ConsentSettingsLink locale={locale} /></p>}
+      {consent && <p><ConsentSettingsLink words={site.words.consent} /></p>}
     </footer>
-    {consent && <ConsentBanner categories={site.consent} locale={locale} configuration={site.consentConfiguration} userApiUrl={userApiUrl} />}
+    {consent && <ConsentBanner categories={site.consent} words={site.words.consent} configuration={site.consentConfiguration} userApiUrl={userApiUrl} />}
   </body>
 </html>
 

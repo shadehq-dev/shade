@@ -1,4 +1,4 @@
-import type { PublishedConsentCategory } from '@shadestack/core/schema'
+import type { PublishedConsentCategory, PublishedSiteWords } from '@shadestack/core/schema'
 import type { DeclaredCookie } from './cookies.ts'
 import type { ConsentCategoryVersion } from './store.ts'
 
@@ -27,46 +27,12 @@ export interface ConsentBannerOptions {
   userApiUrl?: string
 }
 
-const DUTCH = {
-  title: 'Jouw privacy',
-  intro: 'Deze site gebruikt alleen wat nodig is. Voor de onderdelen hieronder vragen we eerst je toestemming; je kunt je keuze altijd aanpassen.',
-  necessary: 'Alleen noodzakelijk',
-  save: 'Keuze opslaan',
-  all: 'Alles toestaan',
-  settings: 'Privacy-instellingen',
-  more: 'Meer over',
-  why: 'Waarom',
-  hosts: 'Laadt van',
-  cookies: 'Cookies',
-  session: 'tot je de browser sluit',
-  days: (days: number) => (days === 1 ? '1 dag' : `${days} dagen`),
-  firstParty: 'van deze site',
-  thirdParty: 'van een andere partij',
-  privacy: 'Privacyverklaring',
-  receipt: 'Kenmerk van je keuze'
-}
+/** The banner's words: the site data's `words.consent`, in the page's language (core's language files, batch ES2b). */
+export type ConsentWords = PublishedSiteWords['consent']
 
-const ENGLISH: typeof DUTCH = {
-  title: 'Your privacy',
-  intro: 'This site only uses what it needs. For the parts below we ask your permission first; you can change your choice at any time.',
-  necessary: 'Only necessary',
-  save: 'Save choice',
-  all: 'Allow all',
-  settings: 'Privacy settings',
-  more: 'More about',
-  why: 'Why',
-  hosts: 'Loads from',
-  cookies: 'Cookies',
-  session: 'until you close the browser',
-  days: (days: number) => (days === 1 ? '1 day' : `${days} days`),
-  firstParty: 'set by this site',
-  thirdParty: 'set by another party',
-  privacy: 'Privacy statement',
-  receipt: 'Reference of your choice'
-}
-
-/** The banner's words in a page's language: Dutch on Dutch pages, English otherwise. */
-export const consentWords = (locale: string): typeof DUTCH => (locale.toLowerCase().startsWith('nl') ? DUTCH : ENGLISH)
+/** `{name}` in a word filled in with its value; other braces stay as written. */
+export const fillWord = (text: string, values: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? String(values[name]) : whole))
 
 /** Text for HTML: `&`, `<`, `>` and `"` written as references, so it can stand in text and in a quoted attribute. */
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -80,39 +46,38 @@ export function consentBannerData(categories: readonly PublishedConsentCategory[
   }
 }
 
-function categoryHtml(category: PublishedConsentCategory, index: number, words: typeof DUTCH): string {
+function categoryHtml(category: PublishedConsentCategory, index: number, words: ConsentWords): string {
   const cookie = (item: PublishedConsentCategory['cookies'][number]) =>
-    `<li><code>${escape(item.name)}</code>, ${item.firstParty ? words.firstParty : words.thirdParty}, ${item.duration === 'session' ? words.session : words.days(item.duration.days)}</li>`
+    `<li><code>${escape(item.name)}</code>, ${escape(item.firstParty ? words.firstParty : words.thirdParty)}, ${escape(item.duration === 'session' ? words.session : item.duration.days === 1 ? words.day : fillWord(words.days, { days: item.duration.days }))}</li>`
   const details = [
-    `<p><strong>${words.why}:</strong> ${escape(category.purpose)}</p>`,
-    category.hosts.length ? `<p><strong>${words.hosts}:</strong></p><ul>${category.hosts.map(host => `<li>${escape(host.replace(/^https:\/\//, ''))}</li>`).join('')}</ul>` : '',
-    category.cookies.length ? `<p><strong>${words.cookies}:</strong></p><ul>${category.cookies.map(cookie).join('')}</ul>` : '',
-    category.privacyUrl ? `<p><a href="${escape(category.privacyUrl)}" rel="noopener noreferrer" target="_blank">${words.privacy}</a></p>` : ''
+    `<p><strong>${escape(words.why)}:</strong> ${escape(category.purpose)}</p>`,
+    category.hosts.length ? `<p><strong>${escape(words.hosts)}:</strong></p><ul>${category.hosts.map(host => `<li>${escape(host.replace(/^https:\/\//, ''))}</li>`).join('')}</ul>` : '',
+    category.cookies.length ? `<p><strong>${escape(words.cookies)}:</strong></p><ul>${category.cookies.map(cookie).join('')}</ul>` : '',
+    category.privacyUrl ? `<p><a href="${escape(category.privacyUrl)}" rel="noopener noreferrer" target="_blank">${escape(words.privacy)}</a></p>` : ''
   ].join('')
   return `<li><label class="shade-consent__option" for="shade-consent-${index}"><input type="checkbox" id="shade-consent-${index}" name="consent" value="${escape(category.key)}"><span><strong>${escape(category.label)}</strong><span class="shade-consent__description">${escape(category.description)}</span></span></label>`
-    + `<details class="shade-consent__details"><summary>${words.more} ${escape(category.label)}</summary>${details}</details></li>`
+    + `<details class="shade-consent__details"><summary>${escape(fillWord(words.more, { label: category.label }))}</summary>${details}</details></li>`
 }
 
 /**
- * The banner's HTML for these categories in a page's language: its content, which each framework's wrapper puts in a
+ * The banner's HTML for these categories, in the words given (the site data's `words.consent`): its content, which each framework's wrapper puts in a
  * `<div class="shade-consent-root">`. Empty for no categories: the site then shows no banner.
  */
-export function consentBannerHtml(categories: readonly PublishedConsentCategory[], locale: string, options: ConsentBannerOptions = {}): string {
+export function consentBannerHtml(categories: readonly PublishedConsentCategory[], words: ConsentWords, options: ConsentBannerOptions = {}): string {
   if (!categories.length) return ''
-  const words = consentWords(locale)
   const data = consentBannerData(categories, options)
   return `<section class="shade-consent" aria-labelledby="shade-consent-title" data-shade-consent-data="${escape(JSON.stringify(data))}" hidden>`
-    + `<h2 id="shade-consent-title" class="shade-consent__title">${words.title}</h2>`
-    + `<p class="shade-consent__intro">${words.intro}</p>`
+    + `<h2 id="shade-consent-title" class="shade-consent__title">${escape(words.title)}</h2>`
+    + `<p class="shade-consent__intro">${escape(words.intro)}</p>`
     + `<ul class="shade-consent__list">${categories.map((category, index) => categoryHtml(category, index, words)).join('')}</ul>`
     + '<div class="shade-consent__actions">'
-    + `<button type="button" class="shade-consent__button" data-consent-action="necessary">${words.necessary}</button>`
-    + `<button type="button" class="shade-consent__button" data-consent-action="save">${words.save}</button>`
-    + `<button type="button" class="shade-consent__button" data-consent-action="all">${words.all}</button>`
+    + `<button type="button" class="shade-consent__button" data-consent-action="necessary">${escape(words.necessary)}</button>`
+    + `<button type="button" class="shade-consent__button" data-consent-action="save">${escape(words.save)}</button>`
+    + `<button type="button" class="shade-consent__button" data-consent-action="all">${escape(words.all)}</button>`
     + '</div>'
-    + (data.receipts ? `<p class="shade-consent__receipt" data-consent-receipt hidden>${words.receipt}: <code></code></p>` : '')
+    + (data.receipts ? `<p class="shade-consent__receipt" data-consent-receipt hidden>${escape(words.receipt)}: <code></code></p>` : '')
     + '</section>'
-    + `<button type="button" class="shade-consent__reopen" data-consent-reopen hidden>${words.settings}</button>`
+    + `<button type="button" class="shade-consent__reopen" data-consent-reopen hidden>${escape(words.settings)}</button>`
 }
 
 /** The class of the element each framework puts the banner's HTML in. */
@@ -123,6 +88,6 @@ export const CONSENT_ROOT_CLASS = 'shade-consent-root'
  * hidden until the runtime finds a banner on the page. While a page has one, the floating *Privacy settings* button
  * stays hidden.
  */
-export function consentSettingsLinkHtml(locale: string): string {
-  return `<button type="button" class="shade-consent-settings" data-shade-consent-settings hidden>${consentWords(locale).settings}</button>`
+export function consentSettingsLinkHtml(words: ConsentWords): string {
+  return `<button type="button" class="shade-consent-settings" data-shade-consent-settings hidden>${escape(words.settings)}</button>`
 }

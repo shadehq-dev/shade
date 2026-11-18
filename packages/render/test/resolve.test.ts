@@ -3,11 +3,13 @@ import type { ComponentInterface, TreeNode } from '@shadestack/tree'
 import { RENDER_LIMITS } from '../src/limits.ts'
 import { pageHtml } from '../src/page.ts'
 import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from '../src/resolve.ts'
+import { CONFORMANCE_WORDS } from '../src/conformance/fixtures.ts'
 import type { ResolvedServerIsland } from '../src/resolved.ts'
 import { bound, el, ex, lit, text, tree } from '../src/test-helpers.ts'
 import { WIDGETS } from '../src/widgets.ts'
 
-const render = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => resolvePage({ tree: tree(...nodes), locale: 'en', ...input })
+// The site data's words (German, as a `de.json` in core gives them): the widgets say only what they are given.
+const render = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => resolvePage({ tree: tree(...nodes), locale: 'en', words: CONFORMANCE_WORDS, ...input })
 const html = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => pageHtml(render(nodes, input))
 const codes = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => render(nodes, input).issues.map(issue => issue.code)
 
@@ -528,20 +530,21 @@ describe('resolvePage: widgets', () => {
   it('writes a mode switch as a button showing the mode, hidden until its script shows it, never in an interactive part', () => {
     // Both modes' icon and word, the dark one hidden; the name's start for the script; no pressed state (UI review 6b).
     const written = html([widget('m', 'shade:mode-switch', {})])
-    expect(written).toMatch(/^<shade-mode-switch><button type="button" class="shade-mode-switch" data-label="Colour mode" hidden><span class="shade-mode-switch__light"><shade-icon><svg [^>]*aria-hidden="true">.*<\/svg><\/shade-icon> Light<\/span><span class="shade-mode-switch__dark" hidden><shade-icon><svg .*<\/svg><\/shade-icon> Dark<\/span><\/button><\/shade-mode-switch>$/)
+    expect(written).toMatch(/^<shade-mode-switch><button type="button" class="shade-mode-switch" data-label="Farbmodus" hidden><span class="shade-mode-switch__light"><shade-icon><svg [^>]*aria-hidden="true">.*<\/svg><\/shade-icon> Hell<\/span><span class="shade-mode-switch__dark" hidden><shade-icon><svg .*<\/svg><\/shade-icon> Dunkel<\/span><\/button><\/shade-mode-switch>$/)
     expect(written).not.toContain('aria-pressed')
-    const dutch = html([widget('m', 'shade:mode-switch', {})], { locale: 'nl' })
-    expect(dutch).toContain('data-label="Kleurmodus"')
-    expect(dutch).toContain(' Licht</span>')
-    expect(dutch).toContain(' Donker</span>')
+    // Without the site data's words, and none of its own: not rendered, and the issue says why.
+    const unworded = render([widget('m', 'shade:mode-switch', {})], { words: undefined })
+    expect(pageHtml(unworded)).toBe('')
+    expect(unworded.issues.map(issue => issue.reason)).toEqual(['shade:mode-switch needs the site data\'s words'])
     expect(html([widget('m', 'shade:mode-switch', { label: lit({ en: 'Theme' }), light: lit({ en: 'Day' }), dark: lit({ en: 'Night' }) })])).toMatch(/data-label="Theme".* Day<\/span>.* Night<\/span>/)
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('m', 'shade:mode-switch', {})] } as TreeNode
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A mode switch can\'t stand in an interactive part')
   })
 
   it('writes a pause control as a button hidden until its script shows it, never in an interactive part', () => {
-    expect(html([widget('p', 'shade:pause-motion', {})])).toBe('<shade-pause-motion><button type="button" class="shade-pause-motion" aria-pressed="false" hidden>Pause animations</button></shade-pause-motion>')
-    expect(html([widget('p', 'shade:pause-motion', {})], { locale: 'nl' })).toContain('>Animaties pauzeren</button>')
+    expect(html([widget('p', 'shade:pause-motion', {})])).toBe('<shade-pause-motion><button type="button" class="shade-pause-motion" aria-pressed="false" hidden>Animationen anhalten</button></shade-pause-motion>')
+    expect(render([widget('p', 'shade:pause-motion', {})], { words: undefined }).issues.map(issue => issue.code)).toEqual(['widget'])
+    expect(html([widget('p', 'shade:pause-motion', { label: lit({ en: 'Stop' }) })], { words: undefined })).toContain('>Stop</button>')
     expect(html([widget('p', 'shade:pause-motion', { label: lit({ en: 'Stop the motion' }) })])).toContain('>Stop the motion</button>')
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('p', 'shade:pause-motion', {})] } as TreeNode
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A pause control can\'t stand in an interactive part')
@@ -583,7 +586,7 @@ describe('resolvePage: widgets', () => {
   // A menu's links are a plain list until `shade-menu` upgrades it (roles, hidden, tabindex); its button needs the script.
   it('renders a dialog and a menu, refusing a menu item whose link is not allowed', () => {
     expect(html([widget('d', 'shade:dialog', { label: lit({ en: 'Open' }), title: lit({ en: 'Terms' }) }, { content: [text('c', 'Read')] })]))
-      .toBe('<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Open</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Terms</h2><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body">Read</div></dialog></shade-dialog>')
+      .toBe('<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Open</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Terms</h2><button type="button" class="shade-dialog__close">Schließen</button></div><div class="shade-dialog__body">Read</div></dialog></shade-dialog>')
     const items = [widget('m1', 'shade:menu-item', { label: lit({ en: 'Docs' }), link: lit({ kind: 'url', url: 'https://example.com/docs', newTab: true }) })]
     expect(html([widget('m', 'shade:menu', { label: lit({ en: 'More' }) }, { items })]))
       .toBe('<shade-menu class="shade-menu"><button type="button" id="shade:page:1-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:1-menu" hidden>More</button><ul id="shade:page:1-menu" class="shade-menu__list" aria-labelledby="shade:page:1-button"><li><a class="shade-menu__item" href="https://example.com/docs" target="_blank" rel="noopener noreferrer">Docs</a></li></ul></shade-menu>')

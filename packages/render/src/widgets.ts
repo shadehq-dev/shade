@@ -30,12 +30,26 @@ export { DIALOG_LEVELS, EMBED_RATIOS, isWidgetName, WIDGETS, type WidgetName } f
 export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY, startingMode } from './mode.ts'
 export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion.ts'
 
-/** What an embed's notice says, in a page's language: Dutch on Dutch pages, English otherwise. */
-export function embedWords(locale: string): { notice: (host: string) => string, privacy: string, load: string, always: (label: string) => string } {
-  return locale.toLowerCase().startsWith('nl')
-    ? { notice: host => `Dit laadt van ${host}, pas als je het toestaat.`, privacy: 'Privacyverklaring', load: 'Alleen deze laden', always: label => `Altijd toestaan: ${label}` }
-    : { notice: host => `This loads from ${host} only once you allow it.`, privacy: 'Privacy statement', load: 'Load this one', always: label => `Always allow: ${label}` }
+/**
+ * The words SHADE's widgets say when the editor gave none, and an embed's notice: the site data's `words`, in the page's
+ * language (core's language files, batch ES2b). The rendering core chooses no words itself: it shows what it's given.
+ * `{host}` and `{label}` are filled in here.
+ */
+export interface RenderWords {
+  skipLink: string
+  close: string
+  navigation: string
+  menu: string
+  colourMode: string
+  light: string
+  dark: string
+  pauseMotion: string
+  embed: { notice: string, privacy: string, load: string, always: string }
 }
+
+/** `{name}` in a word filled in with its value; other braces stay as written. */
+export const fillWord = (text: string, values: Readonly<Record<string, string>>): string =>
+  text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? values[name]! : whole))
 
 /**
  * The origin an embed's address loads from, when it is one of the category's hosts (`https://host`, or `https://*.domain`
@@ -66,17 +80,16 @@ export const embedRatioClass = (ratio: string) => `shade-embed--${ratio.replace(
  * address and title are carried in data attributes; `@shadestack/client/consent`'s runtime makes the frame (and checks
  * the address again). The same markup as `consentEmbedHtml`, held to it by the conformance suite.
  */
-export function embedMarkup(marks: AttributeValues, embed: { category: string, url: string, host: string, title: string, ratio: string, label: string, privacyUrl: string | null, locale: string }): TemplateNode {
-  const words = embedWords(embed.locale)
+export function embedMarkup(marks: AttributeValues, embed: { category: string, url: string, host: string, title: string, ratio: string, label: string, privacyUrl: string | null }, words: RenderWords['embed']): TemplateNode {
   const text = (value: string): TemplateNode => ({ kind: 'text', text: value })
   return widgetElement('div', { 'class': `shade-embed ${embedRatioClass(embed.ratio)}`, 'data-shade-embed': embed.category, 'data-shade-embed-src': embed.url, 'data-shade-embed-title': embed.title, ...marks }, [
     widgetElement('div', { class: 'shade-embed__facade' }, [
       widgetElement('p', { class: 'shade-embed__title' }, [text(embed.title)]),
-      widgetElement('p', { class: 'shade-embed__notice' }, [text(words.notice(embed.host))]),
+      widgetElement('p', { class: 'shade-embed__notice' }, [text(fillWord(words.notice, { host: embed.host }))]),
       ...embed.privacyUrl ? [widgetElement('p', { class: 'shade-embed__privacy' }, [widgetElement('a', { href: embed.privacyUrl, rel: 'noopener noreferrer', target: '_blank' }, [text(words.privacy)])])] : [],
       widgetElement('div', { class: 'shade-embed__actions' }, [
         widgetElement('button', { 'type': 'button', 'class': 'shade-embed__button', 'data-shade-embed-load': '' }, [text(words.load)]),
-        widgetElement('button', { 'type': 'button', 'class': 'shade-embed__button', 'data-shade-embed-always': '' }, [text(words.always(embed.label))])
+        widgetElement('button', { 'type': 'button', 'class': 'shade-embed__button', 'data-shade-embed-always': '' }, [text(fillWord(words.always, { label: embed.label }))])
       ])
     ])
   ])

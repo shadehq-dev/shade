@@ -44,7 +44,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     through `pluginFetch`, with the site runner's `/rebuild` exception), `listBuildHooks` (the plugin's own calls) and
     `reportBuildHooks` (`build.report`, audited). The site's builds screen, Rebuild now and the site runner's report
     route are the website plugin's (`server/builds.ts`).
-  - `server/public.ts`: `getPublicSite` and `readPluginModel` (the content API's site and plugins' read models). The
+  - `server/public.ts`: `getPublicSite` and `readPluginModel` (the content API's site and plugins' read models), and
+    `siteWords`: the site data's `words` (`PublishedSiteWords`, batch ES2b), core's `site.*` texts (`shade/locales`) in
+    the site data's language with ES2's fallback, which the frontend packages show as given (the skip link, the
+    widgets' own words, the consent banner, an embed's notice); tested in
+    `shade/test/features/publishing/server/public.test.ts` (German from a `de.json` fixture). The
     preview links and the page read models are the website plugin's (`server/preview.ts`, `server/read.ts`).
   - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,

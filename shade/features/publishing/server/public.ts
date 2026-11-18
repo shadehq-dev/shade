@@ -8,7 +8,8 @@ import { publicLanguage, readSiteSettings } from '../../settings/server/index.ts
 import { getPublicMedia } from '../../media/server/index.ts'
 import { languagesOf, type PublishedLanguages } from '../../paths/server/index.ts'
 import { siteConsent } from '../../consent/server/index.ts'
-import { PublishedSiteData } from '../shared/public.ts'
+import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
+import { PublishedSiteData, PublishedSiteWords } from '../shared/public.ts'
 import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
 
 /*
@@ -28,6 +29,25 @@ function publicLocale(languages: PublishedLanguages, locale: string | undefined)
   if (!locale || locale === languages.default) return languages.default
   if (!languages.visible.includes(locale)) throw notFound(`The site has no language "${locale}"`)
   return locale
+}
+
+/**
+ * The words the frontend packages show, in `language` (batch ES2b): core's texts under `site.` (`shade/locales`), each
+ * from the first of the page's language, its primary, the site's default and English that has it, as ES2's emails are.
+ * A language file that leaves a word out falls back word by word; a word no file has fails here, not on a page.
+ */
+export function siteWords(language: string, siteDefault: string): PublishedSiteWords {
+  const catalogue = coreCatalogue()
+  const messages = messagesFrom(catalogue, language, siteDefault, 'core')
+  const keys = new Set(Object.values(catalogue).flatMap(texts => Object.keys(texts)).filter(key => key.startsWith('site.')))
+  const words: Record<string, unknown> = {}
+  for (const key of keys) {
+    const path = key.split('.').slice(1)
+    let at = words
+    for (const part of path.slice(0, -1)) at = (at[part] ??= {}) as Record<string, unknown>
+    at[path.at(-1)!] = messages.t(key)
+  }
+  return PublishedSiteWords.parse(words)
 }
 
 /**
@@ -51,6 +71,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   return { ...parts, ...PublishedSiteData.parse({
     ...parts,
     locale: code,
+    words: siteWords(code, languages.default),
     // The site name in this language (known issue 3.7).
     settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
     plugins: pluginsOn(),

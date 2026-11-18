@@ -5,19 +5,20 @@
  * switched-on plugin declares a consent category (empty otherwise), never in the editors' preview.
  */
 import type { PublishedConsentCategory } from '@shadestack/core/schema'
-import { consentBannerHtml, CONSENT_ROOT_CLASS } from '@shadestack/client/consent'
+import { consentBannerHtml, CONSENT_ROOT_CLASS, type ConsentWords } from '@shadestack/client/consent'
 import '@shadestack/client/consent.css'
 
 interface Props {
   categories: PublishedConsentCategory[]
-  locale: string
+  /** The site data's `words.consent`: the banner's words in the page's language. */
+  words: ConsentWords
   /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
   configuration?: string | null
   userApiUrl?: string
 }
 
-const { categories, locale, configuration, userApiUrl } = Astro.props
-const html = consentBannerHtml(categories, locale, { configuration, ...(userApiUrl ? { userApiUrl } : {}) })
+const { categories, words, configuration, userApiUrl } = Astro.props
+const html = consentBannerHtml(categories, words, { configuration, ...(userApiUrl ? { userApiUrl } : {}) })
 ---
 {html && <div class={CONSENT_ROOT_CLASS} set:html={html} />}
 
