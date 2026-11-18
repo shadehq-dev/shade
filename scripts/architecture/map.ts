@@ -75,6 +75,7 @@ export const PARTS: Record<string, Part> = {
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
 
   // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
+  'codes': { layer: 'business', uses: ['contacts'], role: 'codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0055 point 7.8)' },
   'contacts': { layer: 'business', role: 'contacts: one per email address a plugin met, with or without an account (decisions 0053 point 6, 0055 point 7.1)' },
   'mailing-lists': { layer: 'business', uses: ['contacts'], role: 'mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0010 point 31, 0055 point 7.12)' },
   'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0055 point 7.2)' },

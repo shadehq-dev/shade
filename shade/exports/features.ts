@@ -10,6 +10,7 @@ import backups from '../features/backups/feature.ts'
 import cache from '../features/cache/feature.ts'
 import calendars from '../features/calendars/feature.ts'
 import consent from '../features/consent/feature.ts'
+import codes from '../business/codes/feature.ts'
 import contacts from '../business/contacts/feature.ts'
 import dashboard from '../features/dashboard/feature.ts'
 import data from '../features/data/feature.ts'
@@ -58,6 +59,7 @@ registerFeatures({
   cache,
   calendars,
   consent,
+  codes,
   contacts,
   dashboard,
   data,

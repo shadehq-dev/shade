@@ -225,6 +225,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },
   'POST /api/v1/user/content-probe/posts': { body: { title: 'From the sweep' } },
   'POST /api/v1/user/errors': { body: { message: 'Swept', path: '/' } },
+  'POST /api/v1/user/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
+  'POST /api/v1/user/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/user/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
   'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
   'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }

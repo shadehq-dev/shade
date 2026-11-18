@@ -230,6 +230,7 @@ GET /api/v1/user/account/data                                      401       200
 GET /api/v1/user/auth/*                                            404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/content-probe/mine                                401       200  401    401    401  401   401  401       401         401 401       401        401
 GET /api/v1/user/content-probe/posts                               200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/user/links                                             404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/sandbox-probe/open                                200       200  200    200    200  200   200  200       200         200 200       200        200
 GET /api/v1/user/user-probe/members/ping                           401       403  401    401    401  401   401  401       401         401 401       401        401
 GET /api/v1/user/user-probe/notes                                  401       200  401    401    401  401   401  401       401         401 401       401        401
@@ -397,6 +398,9 @@ POST /api/v1/user/content-probe/posts/:id/publish                  403       403
 POST /api/v1/user/email/events/:token                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/errors                                           204       204  204    204    204  204   204  204       204         204 204       204        204
 POST /api/v1/user/forms/:id/submit                                 404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/user/links                                            404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/user/links/peek                                       200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/user/links/redeem                                     200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/payments/webhook                                 409       409  409    409    409  409   409  409       409         409 409       409        409
 POST /api/v1/user/sandbox-probe/editors                            404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/slot-probe/check                                 404       404  404    404    404  404   404  404       404         404 404       404        404

@@ -46,6 +46,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     await (path === '/health' || path === '/health/live' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
     // A plugin's cross-origin public route (decision 0010), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    // A page SHADE serves on the API with its own policy (a signed link's page), which loads only what its policy names.
+    if (c.var.pagePolicy) c.res.headers.set('content-security-policy', c.var.pagePolicy)
     // A plugin route's answer, last of all: SHADE's Cache-Control from the route, nosniff, and the policy (the SVG
     // one for an SVG), replacing what the handler or the sandbox sent (decision 0010 point 22).
     if (c.var.pluginAnswer) finishPluginAnswer(c.var.pluginAnswer, c.req, c.res)

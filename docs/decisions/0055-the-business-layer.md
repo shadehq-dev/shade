@@ -66,10 +66,15 @@ wrong breaks a law, money or capacity.
    7. **Numbering** (built in EB2): gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
       asks; a Postgres sequence leaves gaps and is not used. First users: commerce's invoices, orders and credit
       invoices (replacing its two tables), then memberships, donations and quotes.
-   8. **Codes and signed links**: a code or link bound to one purpose, expiring, kept only as a hash, redeemed
-      atomically under a use limit, with a readable alphabet for codes people type. First users: the contact
-      confirmation link 0053 point 6 left unbuilt, appointments' confirm and cancel links, event tickets' QR codes,
-      discount codes (commerce-next SH1), organisation invites (0054 point 4) and newsletter double opt-in.
+   8. **Codes and signed links** (built, EB3): a code or link bound to one purpose, expiring, kept only as a keyed
+      hash (its key sealed like a provider's secret, so codes outlive a rotation of APP_SECRET), redeemed atomically
+      under a use limit, with a readable alphabet for codes people type. A link names the contact it is sent to, and
+      using it confirms that contact: this is the contact confirmation link of 0053 point 6.3. SHADE serves links
+      itself: the owner of a purpose gives what a link shows and does as data, never HTML, and SHADE shows it on its own
+      page (styled with the site's theme when a plugin gives one) or on a frontend's page of its own, which reads the
+      same data through the user API. First users: appointments' confirm, cancel and reschedule links, then event
+      tickets' QR codes, discount codes (commerce-next SH1), organisation invites (0054 point 4) and newsletter double
+      opt-in.
    9. **Fiscal records**: an issued document (its number from point 7.7, an immutable file, its legal retention:
       seven years in the Netherlands). A fiscal record is kept by law: an erasure counts it as kept until its end
       date, and core's privacy owns that rule (0018 point 3). First users: commerce's invoices and credit invoices,
@@ -118,7 +123,7 @@ wrong breaks a law, money or capacity.
 | The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock, a range under an exclusion on overlap with its buffer | To be built |
 | Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
 | A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
-| A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | To be built |
+| A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
 | A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | To be built |

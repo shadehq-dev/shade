@@ -21,6 +21,11 @@ export interface AppEnv {
      * from it once the answer is final (`finishPluginAnswer`, bootstrap/app.ts), whatever the handler sent.
      */
     pluginAnswer?: PluginAnswer
+    /**
+     * A page SHADE serves on the API with its own Content-Security-Policy (a signed link's page, decision 0055 point
+     * 7.8): set by its action, kept over the API's policy (bootstrap/app.ts).
+     */
+    pagePolicy?: string
   }
 }
 

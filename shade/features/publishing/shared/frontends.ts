@@ -25,6 +25,8 @@ export interface Frontend {
   buildHookProblem: 'address' | 'https' | null
   /** Its preview route's path (`/preview`, C14), where core's preview links go; null for none. */
   previewPath: string | null
+  /** Its page for signed links (`/links`, decision 0055 point 7.8), where SHADE's links land; null for SHADE's own page. */
+  linksPath: string | null
   lastRebuild: { at: string, ok: boolean, error: string | null } | null
   /**
    * The builder's last report on a build (decision 0017 point 11.2), null until it reports: a frontend with a build hook
@@ -60,6 +62,10 @@ export const FrontendInput = z.object({
   /** Its preview route's path (C14): starts with `/`, no query or fragment (the link adds `?token=…`). */
   previewPath: z.string().trim()
     .refine(value => /^\/[^?#\s]*$/.test(value), { message: 'Use a path such as /preview', params: { key: 'publishing.errors.previewPathExample' } }).max(200)
+    .nullable().default(null),
+  /** Its page for signed links: starts with `/`, no query or fragment (a link adds `?owner=…&purpose=…&token=…`). */
+  linksPath: z.string().trim()
+    .refine(value => /^\/[^?#\s]*$/.test(value), { message: 'Use a path such as /links', params: { key: 'publishing.errors.linksPathExample' } }).max(200)
     .nullable().default(null)
 })
 export type FrontendInput = z.infer<typeof FrontendInput>
