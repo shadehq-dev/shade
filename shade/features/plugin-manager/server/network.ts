@@ -1,8 +1,8 @@
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
-import { forbidden, refusedPlugin } from '../../../kernel/errors.ts'
+import { forbidden, refusedPlugin, refusedReason } from '../../../kernel/errors.ts'
 import { networkRefusal } from '../../../kernel/plugins/capabilities/index.ts'
 import { guardedFetch, hostOf, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
-import { countPluginRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { span } from '../../../kernel/trace.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { outboundLimitOf } from './outbound-limits.ts'
@@ -143,7 +143,7 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   } catch (error) {
     // Counted here, so a refusal the plugin catches still counts; the copy thrown is not counted again.
     if (refusedPlugin(error) !== plugin) throw error
-    await countPluginRefusal(ctx.db, plugin, 'capability.network')
+    await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: refusedReason(error), via: ctx.via })
     throw forbidden((error as Error).message)
   }
   const { allowInternal, redirect, ...request } = init
@@ -154,7 +154,7 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
     return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
-    await countPluginRefusal(ctx.db, plugin, 'capability.network')
+    await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
     throw forbidden(networkRefusal(plugin, error.target, error.reason))
   }
 }

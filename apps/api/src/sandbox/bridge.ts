@@ -1,4 +1,4 @@
-import { allowedHostsOf, countPluginRefusal, guardedFetch, outboundLimitOf, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, RATE_LIMIT_UNAVAILABLE, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
+import { allowedHostsOf, guardedFetch, outboundLimitOf, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, RATE_LIMIT_UNAVAILABLE, recordPermissionRefusal, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
 import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -136,7 +136,7 @@ export function createBridge(options: BridgeOptions): Hono {
       return new Response(answer.body, { status: answer.status, headers: passed })
     } catch (error) {
       if (error instanceof OutboundRefusal) {
-        await countPluginRefusal(options.ctx.db, plugin, 'capability.network')
+        await recordPermissionRefusal(options.ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
       // The host's breaker is open (decision 0019 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.

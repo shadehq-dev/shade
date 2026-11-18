@@ -636,12 +636,14 @@ export function can(actor: DecidingActor | null | undefined, action: Action): bo
  */
 export function assertCan(actor: Actor | null | undefined, action: Action, target?: DecideTarget): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (!decide(actor, action, target).allowed) {
-    if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
-    if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`)
-    if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`)
-    if (actor.token?.kind === 'automation') throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`)
-    throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
+  const decision = decide(actor, action, target)
+  if (!decision.allowed) {
+    const { reason } = decision
+    if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, { plugin: actor.plugin, reason })
+    if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`, { reason })
+    if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`, { reason })
+    if (actor.token?.kind === 'automation') throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`, { reason })
+    throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`, { reason })
   }
 }
 

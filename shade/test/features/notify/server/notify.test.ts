@@ -147,7 +147,7 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     try {
       // The capability's own refusal (an optional notify an admin left off): skipped, said so.
       setCapabilityCheck(async (checkCtx, capability) => {
-        if (capability === 'notify') throw permissionRefused('capability.notify', 'The salon plugin does not have the notify capability (left off)', 'salon')
+        if (capability === 'notify') throw permissionRefused('capability.notify', 'The salon plugin does not have the notify capability (left off)', { plugin: 'salon' })
         return activeCapabilityParams(checkCtx, capability)
       })
       await notifyQueue.handle(ctx(system), { id: (await status('reminder:k1'))!.id }, job)

@@ -25,7 +25,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { countPluginRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { providerStatus } from '../../providers/server/index.ts'
 import {
   CapabilityNameSchema,
@@ -304,7 +304,7 @@ async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityN
 
 /** The refusal (decision 0008 point 8): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
 const refusal = (plugin: string, capability: CapabilityName, why: string) =>
-  permissionRefused(`capability.${capability}`, `The ${plugin} plugin does not have the ${capability} capability (${why})`, plugin)
+  permissionRefused(`capability.${capability}`, `The ${plugin} plugin does not have the ${capability} capability (${why})`, { plugin, reason: why })
 
 /** True when the plugin core made `ctx` for has `capability` active; true for core's own contexts (no plugin). */
 export async function hasCapability(ctx: ServiceContext, capability: CapabilityName): Promise<boolean> {
@@ -336,7 +336,7 @@ export async function activeCapabilityParams(ctx: ServiceContext, capability: Ca
 export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
   const why = await missingReason(db, plugin, capability)
   if (!why) return
-  await countPluginRefusal(db, plugin, `capability.${capability}`)
+  await recordPermissionRefusal(db, { kind: 'plugin', plugin, action: `capability.${capability}`, reason: why })
   throw refusal(plugin, capability, why)
 }
 

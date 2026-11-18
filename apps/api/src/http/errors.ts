@@ -1,4 +1,4 @@
-import { countPermissionRefusal, countPluginRefusal, isShadeError, openBreakerIn, refusedAction, refusedPlugin, type ServiceContext } from '@shadestack/core/services'
+import { isShadeError, openBreakerIn, recordPermissionRefusal, refusedAction, refusedPlugin, refusedReason, type ServiceContext } from '@shadestack/core/services'
 import { isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S } from '@shadestack/core/plugins'
 import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
@@ -71,12 +71,17 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     }
     const action = refusedAction(error)
     const plugin = refusedPlugin(error)
-    const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
+    const ctx = c.get('ctx') as ServiceContext | undefined
+    const actor = ctx?.actor
+    const reason = refusedReason(error)
+    const via = ctx?.via ?? 'api'
+    // Recorded on the runtime's own database, never the request's transaction, so a refusal that rolls the request
+    // back is still counted, and audited once an hour (plan F2).
     // A plugin acting as itself is no account (decision 0008): anyone on the internet can make a public route try what
-    // its uses leave out, so it is counted for its own alert, never for the accounts' one.
-    if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
+    // its uses leave out, so it is recorded for its own alert, never for the accounts' one.
+    if (action && plugin && runtime) void recordPermissionRefusal(runtime.db, { kind: 'plugin', plugin, action, reason, via })
     // A program's token is no account either (decision 0002 point 14): it holds only what its declaration uses.
-    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void countPermissionRefusal(runtime.db, actor, action)
+    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void recordPermissionRefusal(runtime.db, { kind: 'permission', actor, action, reason, via })
     const body: ApiErrorBody = {
       error: {
         code: error.code,

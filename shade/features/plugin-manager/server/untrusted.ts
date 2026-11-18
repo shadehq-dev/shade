@@ -5,7 +5,7 @@ import * as z from 'zod'
 import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, validation } from '../../../kernel/errors.ts'
+import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, refusedReason, validation } from '../../../kernel/errors.ts'
 
 import { assertCan } from '../../../kernel/permissions.ts'
 import { readCapped } from '../../../kernel/read-capped.ts'
@@ -18,7 +18,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
-import { countPluginRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
@@ -532,7 +532,7 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
   const state = await untrustedState(db, plugin)
   if (state === 'missing') throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   if (state === 'off') {
-    await countPluginRefusal(db, plugin, 'plugin.off')
+    await recordPermissionRefusal(db, { kind: 'plugin', plugin, action: 'plugin.off', reason: 'switched-off' })
     throw forbidden(`The ${plugin} plugin is switched off`)
   }
 }
@@ -580,7 +580,7 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
         return await kv.increment(key, params.by === undefined ? 1 : params.by as number)
     }
   } catch (error) {
-    if (refusedPlugin(error) === plugin) await countPluginRefusal(ctx.db, plugin, 'capability.kv')
+    if (refusedPlugin(error) === plugin) await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.kv', reason: refusedReason(error) })
     throw error
   }
 }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entriesConditionOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
-import { ShadeError } from '../../kernel/errors.ts'
+import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
 // Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 
@@ -126,6 +126,21 @@ describe('assertCan', () => {
 
   it('passes silently when allowed', () => {
     expect(() => assertCan(actor('editor'), 'media.delete')).not.toThrow()
+  })
+
+  it('carries the action, the plugin and the reason decide() gave, for the refusal\'s audit entry (plan F2)', () => {
+    const refusalOf = (run: () => void): unknown => {
+      try {
+        run()
+      } catch (error) {
+        return error
+      }
+      throw new Error('not refused')
+    }
+    const editor = refusalOf(() => assertCan(actor('ai'), 'media.delete'))
+    expect([refusedAction(editor), refusedPlugin(editor), refusedReason(editor)]).toEqual(['media.delete', null, 'ceiling'])
+    const plugin = refusalOf(() => assertCan(pluginActor('quiet'), 'media.read'))
+    expect([refusedAction(plugin), refusedPlugin(plugin), refusedReason(plugin)]).toEqual(['media.read', 'quiet', 'not-granted'])
   })
 })
 

@@ -353,7 +353,8 @@
         "ai": "AI",
         "maintenance": "Maintenance mode",
         "backups": "Backups",
-        "breakers": "Outside services"
+        "breakers": "Outside services",
+        "refusal": "Refused"
       },
       "verbs": {
         "read": "View",
@@ -416,7 +417,9 @@
         "suppressions": {
           "update": "Block or unblock an address"
         },
-        "reset": "Try again"
+        "reset": "Try again",
+        "permission": "Permission",
+        "plugin": "Plugin"
       }
     },
     "session": {
