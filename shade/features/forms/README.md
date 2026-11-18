@@ -162,7 +162,7 @@ Facts the guide used to give, kept here for developers.
 - `submitForm` rules: a draft or unknown form id gives NOT_FOUND; keys other than the form's are ignored; keys at most
   64 characters, values up to 10,000; Number must be finite; Date an ISO date; all problems returned together as one
   VALIDATION error; a missing consent is VALIDATION on `consent`. Each submission stores `{ id, label, value }` per
-  field, the `page_id` only when it is a published page, and a keyed hash of the IP (`ip_hash`). Consent is kept as
+  field, the `page_id` only when it is a published page, and the IP as a key for submissions alone (`ip_hash`: `visitorKey`, purpose `forms.submissions`, `kernel/visitors.ts`). Consent is kept as
   `consent: { text, at }`; the form's consent text is its column `consent`. CSV is UTF-8 with BOM; values starting with
   `= + - @`, tab or CR are prefixed with `'`. Choices are translated line by line through the textarea's `lines`
   option, checked by `lineCountIssues`.

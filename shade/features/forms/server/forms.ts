@@ -23,6 +23,7 @@ import { formSubmissionsCsv } from './export.ts'
 import { formSubmissions } from './forms.sql.ts'
 import { log } from '../../../kernel/log.ts'
 import { isSpam } from '../../../kernel/spam.ts'
+import { visitorKey } from '../../../kernel/visitors.ts'
 
 /*
  * The form builder (decision 0010). Editors build forms in the `forms` collection; visitors send them through
@@ -202,7 +203,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       formId: form.id,
       answers,
       pageId: page?.id ?? null,
-      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null,
+      ipHash: visitorKey(ctx, 'forms.submissions', meta.ip),
       // What the visitor ticked, and when (known issue 2.8); only a form that asks for consent keeps it.
       consent: consent ? { text: consent, at: new Date().toISOString() } : null
     }).returning()

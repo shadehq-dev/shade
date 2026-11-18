@@ -29,6 +29,8 @@ export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '
 export type { InferSettings } from '../features/entries/shared/infer.ts'
 export { jsonValueType, type FieldDescriptor, type JsonValueType } from '../fields/index.ts'
 export { Slug, slugify } from '../kernel/common.ts'
+// A language tag's primary code (`en-GB` → `en`; batch ES3, experimental).
+export { primaryLanguage } from '../kernel/visitors.ts'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments.ts'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars.ts'
 /** The permission names. A plugin adds its own: `declare module '@shadestack/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
