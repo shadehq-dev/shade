@@ -31,6 +31,11 @@ export interface UserAuthOptions {
   secret: string
   /** Where users reach the user routes (SHADE_USER_URL): email links point here, and the cookie belongs to it. */
   baseURL: string
+  /**
+   * The domain the cookie is set for instead (SHADE_USER_COOKIE_DOMAIN), so its subdomains get it too (the site's
+   * island route on the instance, plan FK1); unset: `baseURL`'s host only.
+   */
+  cookieDomain?: string
   /** The site's origin (the Site URL setting): only it may call these endpoints. */
   siteOrigin: () => Promise<string>
   /** Sends a confirmation or reset email. Failures are the sender's to log. */

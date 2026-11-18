@@ -36,6 +36,7 @@ describe('caddyRedirects', () => {
       { from: '/api/v1/user/sign-in', to: '/b', status: 301 },
       { from: '/api', to: '/b', status: 301 },
       { from: '/_server-islands/Account', to: '/b', status: 301 },
+      { from: '/shade-island', to: '/b', status: 301 },
       { from: '/_astro/x.js', to: '/b', status: 301 },
       { from: '/preview', to: '/b', status: 301 },
       { from: '/preview/canvas', to: '/b', status: 301 },

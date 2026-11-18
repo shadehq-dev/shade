@@ -1,0 +1,30 @@
+{
+  "name": "@shadestack/cloudflare",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "packages/cloudflare"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A SHADE site's static build on Cloudflare Workers with static assets: a wrangler.jsonc template and the Worker that, when switched on, forwards the user API on the site's own domain.",
+  "exports": {
+    ".": "./src/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@shadestack/client": "workspace:*"
+  }
+}

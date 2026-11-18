@@ -313,5 +313,10 @@ Facts the guide used to give, kept here for developers.
   address or while accounts are off, 403 for a change not from the site's own address; a user's rows are kept in a
   column that refers to the account, and SHADE loads such a plugin only when its personal data covers that table.
 - The account page calls the user auth endpoints at `SHADE_USER_URL` (else `SHADE_API_URL`), and the sign-in cookie is
-  set on `SHADE_USER_URL`, so it must be on the site's host; SHADE warns at start when it is not. The admin's *Send
+  set on `SHADE_USER_URL`, so it must be on the site's host; SHADE warns at start when it is not. With
+  `SHADE_USER_COOKIE_DOMAIN` (off unless set) the cookie is set for that domain instead (Better Auth's
+  `crossSubDomainCookies`): the user address's own host, so the site's island route at a subdomain of it gets it (a
+  site on a static host, plan FK1: `islands.api.example.com`), never the static host. The domain must be the user
+  address's or a parent of it (refused at start otherwise); SHADE warns when it takes in the site's own host, which
+  would then get every signed-in visitor's cookie. The admin's *Send
   confirmation email again* on a confirmed address answers CONFLICT.

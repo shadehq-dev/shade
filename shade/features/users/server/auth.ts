@@ -194,6 +194,9 @@ export function userBetterAuth(options: UserAuthOptions) {
     advanced: {
       cookiePrefix: 'shade_user',
       useSecureCookies: url.protocol === 'https:',
+      // For the site's island route at a subdomain of the user address (a site on a static host, plan FK1): the
+      // cookie for the domain the operator set, never a guessed one. Unset: the address's host only.
+      ...(options.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: options.cookieDomain } } : {}),
       // The user's IP is read from the right of X-Forwarded-For, past our own proxies (the site's Caddy, Traefik).
       ipAddress: { trustedProxies: [...INTERNAL_NETWORKS] },
       database: { generateId: 'uuid' }
