@@ -583,6 +583,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT` (the spam check for public routes: honeypot,
   fill time, rate limit) are experimental until a second, different plugin uses them ([0049](0049-what-belongs-in-core.md)
   point 9.9, batch C7; point 6).
+- 18 November 2026: `scrub` (the server entry; its `strict` level hides IBANs, UUIDs and long numbers) is experimental until a second, different plugin uses it ([0019](0019-errors-alerts-and-security-testing.md) point 11.6, batch ES4; point 6).
 - 18 November 2026: admin patterns are host components (point 16): `PageHeader`, `StatCard`, `StatRow`, `RankList`,
   `BarChart`, `CopyField` and `SectionLabel`, experimental until a second screen uses each (point 6; plan
   admin-patterns, AP1).
