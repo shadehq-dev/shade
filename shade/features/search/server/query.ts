@@ -13,14 +13,20 @@ import { configSql, normalizeSql } from './language.ts'
 
 /*
  * Searching the index (decision 0005 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
- * `-word`; any text is safe) in the language's configuration, and run under a statement timeout. Results come in the
- * order of `ts_rank_cd` over the weighted vector, newer first on a tie.
+ * `-word`; any text is safe) in the language's configuration, and run under a statement timeout. One word being typed
+ * comes newest first; anything else in the order of `ts_rank_cd` over the weighted vector, among the newest
+ * `RANKED_MATCHES`, newer first on a tie (`matches`).
  */
 
 /** How long a search may run in the database. */
 export const SEARCH_TIMEOUT_MS = 3_000
 /** The most matches a list takes from the index (the admin's lists and the collection list of the content API). */
 export const LIST_MATCHES = 500
+/**
+ * How many of a query's newest matches are ranked. Ranking reads every match's vector, so a common word on a large site
+ * ranked thousands before the limit (the performance review of 14 November 2026: 150 to 290 ms at 4,500 posts).
+ */
+export const RANKED_MATCHES = 2_000
 
 /** The table's name, for SQL written by hand. */
 const documents = sql.identifier('search_documents')
@@ -67,6 +73,26 @@ export function queryOf(language: string, text: string): SQL {
   return sql`(websearch_to_tsquery(${config}, ${normalizeSql(split.rest)}) ${split.or ? sql.raw('||') : sql.raw('&&')} ${prefix})`
 }
 
+/** Whether the text is one word being typed, matched as a prefix: every match of it ranks about alike. */
+function isOneWord(text: string): boolean {
+  const split = splitLastWord(text)
+  return !!split && !split.rest.trim()
+}
+
+/**
+ * The rows of the index that match the query `q.query` (a `q` the statement defines) and `where`, best first, with their
+ * `rank`, as a subquery: one word being typed newest first (rank 0); anything else ranked among the newest
+ * `RANKED_MATCHES` (decision 0005 point 12.6).
+ */
+function matches(text: string, where: SQL, limit: number, offset = 0): SQL {
+  const matching = sql`select d.* from ${documents} d, q where ${where} and d.vector @@ q.query order by d.entry_at desc, d.entry_id`
+  if (isOneWord(text)) return sql`select m.*, 0::real as rank from (${matching} limit ${limit} offset ${offset}) m`
+  return sql`
+    select m.*, ts_rank_cd(m.vector, q.query) as rank from (${matching} limit ${RANKED_MATCHES}) m, q
+    order by rank desc, m.entry_at desc, m.entry_id
+    limit ${limit} offset ${offset}`
+}
+
 /**
  * The ids of a collection's entries that match, best first. For the entries' lists (`registerEntrySearch`): null while
  * the feature is off, so a list uses its own text filter.
@@ -74,11 +100,11 @@ export function queryOf(language: string, text: string): SQL {
 async function matchingIds(db: DbOrTx, request: EntrySearchRequest): Promise<string[] | null> {
   if (!isFeatureOn('search')) return null
   const language = request.language ?? (await readLanguages(db)).default
+  const where = sql`d.collection = ${request.collection} and d.kind = ${request.scope} and d.language = ${language}`
   const rows = await underTimeout(db, tx => tx.execute<{ entry_id: string }>(sql`
-    select d.entry_id from ${documents} d, (select ${queryOf(language, request.text)} as query) q
-    where d.collection = ${request.collection} and d.kind = ${request.scope} and d.language = ${language} and d.vector @@ q.query
-    order by ts_rank_cd(d.vector, q.query) desc, d.entry_at desc, d.entry_id
-    limit ${LIST_MATCHES}`))
+    with q as (select ${queryOf(language, request.text)} as query)
+    select r.entry_id from (${matches(request.text, where, LIST_MATCHES)}) r
+    order by r.rank desc, r.entry_at desc, r.entry_id`))
   return rows.map(row => row.entry_id)
 }
 
@@ -145,17 +171,10 @@ export async function searchPublished(ctx: ServiceContext, input: SearchInput): 
   if (!collections.length || !isFeatureOn('search')) return { items: [], next: null }
 
   const config = configSql(language)
+  const where = sql`d.kind = 'published' and d.language = ${language} and d.collection in (${sql.join(collections.map(slug => sql`${slug}`), sql`, `)})`
   const rows = await underTimeout(ctx.db, tx => tx.execute<HitRow>(sql`
     with q as (select ${queryOf(language, query.q)} as query),
-    page as (
-      select d.collection, d.entry_id, d.slug, d.title, d.parts, ts_rank_cd(d.vector, q.query) as rank, d.entry_at
-      from ${documents} d, q
-      where d.kind = 'published' and d.language = ${language}
-        and d.collection in (${sql.join(collections.map(slug => sql`${slug}`), sql`, `)})
-        and d.vector @@ q.query
-      order by rank desc, d.entry_at desc, d.entry_id
-      limit ${query.limit + 1} offset ${offset}
-    )
+    page as (${matches(query.q, where, query.limit + 1, offset)})
     select page.collection, page.entry_id, page.slug, page.title,
       coalesce((
         select jsonb_agg(jsonb_build_object('field', p.field, 'text', p.text, 'normalized', p.normalized,

@@ -345,7 +345,9 @@ published test vectors, the same on every S3-compatible service.
       may not read and unknown slugs are left out alike. `createShadeClient` has `search(query, options)`, and
       `@shadestack/client` exports it and its types.
     - 12.6. **Ranking and highlighting.** `ts_rank_cd` over the weighted vector, then the entry's time (newer first),
-      then the id. Each result carries the collection, the entry's id, slug, title and highlights, made for the
+      then the id, among a search's 2,000 newest matches (`RANKED_MATCHES`): ranking reads every match's vector, so a
+      common word on a large site ranked thousands before the limit. One word being typed (the prefix of point 12.5,
+      alone) is not ranked: its matches rank about alike, so they come newest first. Each result carries the collection, the entry's id, slug, title and highlights, made for the
       returned page only: up to two fields per hit, the matched text around the match (`ts_headline`, one fragment of
       at most 30 words), as plain text with the matched ranges (`{ field, text, ranges }`, `[start, end)`), never HTML,
       so a frontend marks them itself. Control characters are the marks, and the index never holds any.
@@ -653,3 +655,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   run saves as its member through [0050](0050-one-permission-model.md) point 11; its own batching stays, not data
   migrations (15.4).
 - 18 November 2026: core has no built-in collection: `forms` moved to the forms plugin as `forms-forms` (Context; batch E3a).
+- 19 November 2026: a search ranks only its 2,000 newest matches, and one word being typed comes newest first
+  (point 12.6; batch G2a, from the performance review of 14 November 2026).

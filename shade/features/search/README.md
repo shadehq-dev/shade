@@ -29,7 +29,8 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   on the Settings screen, which polls every 2 seconds while a build runs; texts in `admin/locales`.
 - Searching: `server/query.ts`: `searchPublished` (the content API's route) and the searcher the entries' lists use
   (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
-  feature is off). Schemas in `shared/search.ts`.
+  feature is off), both ordered by `matches`: one word being typed newest first, anything else ranked among the newest
+  `RANKED_MATCHES` (2,000). Schemas in `shared/search.ts`.
 - The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
 - Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`, which a
   collection list with `search` counts against too; the client's
@@ -38,7 +39,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 
 ## Tests
 
-- `test/features/search/server/search.test.ts` (Postgres): stems, ranking and highlights; quotes, `or` and `-word`;
+- `test/features/search/server/search.test.ts` (Postgres): stems, ranking (only the newest matches, one word being typed newest first) and highlights; quotes, `or` and `-word`;
   accents; drafts and the published version; a field the public API hides; collections the caller may read; limits and
   the cursor; the job per entry and the rebuild, also through the queue's jobs, a page at a time; the feature off.
 - `test/features/search/server/search-text.test.ts`: a json field's text from its plugin's `searchText`, none from a
