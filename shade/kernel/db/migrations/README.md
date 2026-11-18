@@ -23,6 +23,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0009_email_bulk_subscriptions` | A new table `email_bulk_subscriptions` (a plugin's list, an address, its status and the proof of consent, with the confirmation and unsubscribe tokens) and `email_log.kind` (`transactional` by default) | Bulk mail rules: double opt-in, one-click unsubscribe and suppression per list, with bulk mail kept apart from transactional mail (batch C4, 17 November 2026) |
 | `0010_contacts` | New table `contacts`: the address (normalised, unique), `confirmed_at`, `language` and `account_id` (set to null when the account goes) | One contact per person, kept by core, which plugins' rows refer to instead of a bare address (decision 0053 point 6, batch C12b, 18 November 2026) |
 | `0011_email_objections` | New table `email_objections`: `address_hash` (HMAC-SHA256 of an erased address, the key sealed in `provider_settings`) and `since` | An erased person's objection to list mail kept without a readable address (decision 0010 point 31.6, 18 November 2026) |
+| `0012_mailing_lists` | Drops `email_bulk_subscriptions`; new table `mailing_list_subscriptions`: the same proof and tokens, `contact_id` (on delete restrict) instead of `address` | The bulk mail lists keyed to contacts in the business layer (decision 0055 points 7.1 and 7.12, batch EB1, 18 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

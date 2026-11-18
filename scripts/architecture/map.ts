@@ -6,7 +6,7 @@
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The business layer (decision 0055) sits between foundation and content: it uses foundation and the kernel, never content;
- *   content, publishing, management and entry may use it. It has no parts yet.
+ *   content, publishing, management and entry may use it. Its parts live in `business/<name>/`.
  * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
@@ -72,8 +72,12 @@ export const PARTS: Record<string, Part> = {
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
   'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },
-  'contacts': { layer: 'foundation', uses: ['privacy', 'users'], role: 'contacts: one per email address a plugin met, with or without an account (decision 0053 point 6)' },
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
+
+  // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
+  'contacts': { layer: 'business', role: 'contacts: one per email address a plugin met, with or without an account (decisions 0053 point 6, 0055 point 7.1)' },
+  'mailing-lists': { layer: 'business', uses: ['contacts'], role: 'mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0010 point 31, 0055 point 7.12)' },
+  'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0055 point 7.2)' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).

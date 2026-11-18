@@ -104,16 +104,19 @@ export function readGraph(root: string): Graph {
   return { files, imports }
 }
 
-/** The part a file belongs to: `features/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */
+/** The folders that hold one part per subfolder: `features/<name>/` and the business layer's `business/<name>/` (decision 0055). */
+export const PART_FOLDERS: readonly string[] = ['features', 'business']
+
+/** The part a file belongs to: `features/<name>/…` or `business/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */
 export function partOf(file: string): string {
   const segments = file.split('/')
-  return segments[0] === 'features' ? segments[1]! : segments[0]!
+  return PART_FOLDERS.includes(segments[0]!) ? segments[1]! : segments[0]!
 }
 
 /** The file's path inside its part: `features/entries/server/model.ts` → `server/model.ts`. */
 export function pathInPart(file: string): string {
   const segments = file.split('/')
-  return segments.slice(segments[0] === 'features' ? 2 : 1).join('/')
+  return segments.slice(PART_FOLDERS.includes(segments[0]!) ? 2 : 1).join('/')
 }
 
 /** SHADE's core package folder. */

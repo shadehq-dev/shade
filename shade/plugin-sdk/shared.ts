@@ -34,4 +34,4 @@ export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars
 export {
   addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney, netOfGross,
   parseMoney, rateTenths, scaleMoney, subtractMoney, sumMoney, vatInGross, vatOnNet, type AllocateOptions, type Money, type Rounding
-} from '../kernel/money.ts'
+} from '../business/money/shared/index.ts'

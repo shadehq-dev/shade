@@ -13,7 +13,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, type SuppressionReason } from '../shared/email.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
-import { endSubscriptions } from './bulk-state.ts'
+import { endSubscriptions } from './bulk-lists.ts'
 import { keepObjection } from './objections.ts'
 
 /*
@@ -206,7 +206,7 @@ export async function emailEventSeenLately(cache: Cache | undefined): Promise<bo
 }
 
 // Personal data (decision 0018): found, exported and erased with the address. Erasing lets mail reach it again, except
-// list mail after a complaint: that objection is kept as a keyed hash (`objections.ts`, reported by `email-bulk`).
+// list mail after a complaint: that objection is kept as a keyed hash (`objections.ts`, reported by the mailing lists' `mailing-lists`).
 registerPersonalData({
   key: 'email-suppressions',
   label: 'privacy.kinds.emailSuppressions',

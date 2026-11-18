@@ -25,8 +25,9 @@ export interface FeatureManifest {
 /** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
 export const hasManifest = (name: string, parts: Record<string, Part> = PARTS) => !!parts[name] && parts[name].layer !== 'entry' && !OPEN_PARTS.includes(name)
 
-/** Where a part's manifest is: `fields/feature.ts`, `features/<name>/feature.ts`. */
-export const manifestPath = (name: string) => name === 'fields' ? 'fields/feature.ts' : `features/${name}/feature.ts`
+/** Where a part's manifest is: `fields/feature.ts`, `features/<name>/feature.ts`, a business part's `business/<name>/feature.ts`. */
+export const manifestPath = (name: string, parts: Record<string, Part> = PARTS) =>
+  name === 'fields' ? 'fields/feature.ts' : parts[name]?.layer === 'business' ? `business/${name}/feature.ts` : `features/${name}/feature.ts`
 
 const strings = (node: ts.Expression): string[] | null =>
   ts.isArrayLiteralExpression(node) && node.elements.every(ts.isStringLiteral) ? node.elements.map(element => (element as ts.StringLiteral).text) : null
@@ -67,7 +68,7 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   const files = new Set(graph.files)
   for (const name of Object.keys(parts)) {
     if (!hasManifest(name, parts)) continue
-    const path = manifestPath(name)
+    const path = manifestPath(name, parts)
     if (!files.has(path)) {
       found.add(`${name}: no ${path} (a feature declares itself with defineFeature, kernel/feature.ts)`)
       continue
@@ -77,7 +78,7 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
     else manifests.set(name, manifest)
   }
   for (const [name, manifest] of manifests) {
-    const path = manifestPath(name)
+    const path = manifestPath(name, parts)
     for (const need of manifest.needs) {
       if (!hasManifest(need, parts)) found.add(`${path}: needs "${need}", which is no feature (the kernel is every part's)`)
       else if (need === name) found.add(`${path}: needs itself`)
@@ -90,12 +91,12 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   for (const edge of graph.imports) {
     const from = partOf(edge.from), to = partOf(edge.to)
     if (from === to || !manifests.has(from) || !hasManifest(to, parts)) continue
-    if (!manifests.get(from)!.needs.includes(to)) found.add(`${edge.from} -> ${edge.to}: ${manifestPath(from)} does not list "${to}" in needs`)
+    if (!manifests.get(from)!.needs.includes(to)) found.add(`${edge.from} -> ${edge.to}: ${manifestPath(from, parts)} does not list "${to}" in needs`)
     ;(imported.get(from) ?? imported.set(from, new Set()).get(from)!).add(to)
   }
   for (const [name, manifest] of manifests) {
     for (const need of manifest.needs) {
-      if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name)}: lists "${need}" in needs but imports none of its front doors`)
+      if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name, parts)}: lists "${need}" in needs but imports none of its front doors`)
     }
   }
 
@@ -104,7 +105,7 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   const owned = new Map<string, Set<string>>()
   for (const [table, { part }] of owners) (owned.get(part) ?? owned.set(part, new Set()).get(part)!).add(table)
   for (const [name, manifest] of manifests) {
-    const path = manifestPath(name)
+    const path = manifestPath(name, parts)
     for (const table of owned.get(name) ?? []) if (!manifest.tables.includes(table)) found.add(`${path}: owns the table "${table}" but does not list it in tables`)
     for (const table of manifest.tables) if (!owned.get(name)?.has(table)) found.add(`${path}: lists the table "${table}" in tables but does not declare it`)
   }
@@ -116,12 +117,12 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   }
   for (const { file, table } of foreignKeys(graph, read)) {
     const owner = owners.get(table)?.part
-    if (owner && owner !== partOf(file) && !referenceable(table)) found.add(`${file}: foreign key to "${table}" of ${owner}, which ${manifestPath(owner)} does not list in referenceable`)
+    if (owner && owner !== partOf(file) && !referenceable(table)) found.add(`${file}: foreign key to "${table}" of ${owner}, which ${manifestPath(owner, parts)} does not list in referenceable`)
   }
   for (const door of graph.files) {
     if (!manifests.has(partOf(door)) || !(FRONT_DOORS as readonly string[]).includes(pathInPart(door))) continue
     for (const table of exportedTables(graph, read, door)) {
-      if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part)} does not list in referenceable (only referenceable tables leave a part)`)
+      if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part, parts)} does not list in referenceable (only referenceable tables leave a part)`)
     }
   }
   return [...found].sort()
@@ -155,7 +156,7 @@ export function featureListFindings(source: string, parts: Record<string, Part> 
   for (const name of Object.keys(parts)) {
     if (!hasManifest(name, parts)) continue
     if (!listed.has(name)) found.add(`${FEATURE_LIST}: "${name}" is not listed (import its feature.ts and add it to registerFeatures)`)
-    else if (listed.get(name) !== `../${manifestPath(name)}`) found.add(`${FEATURE_LIST}: "${name}" must be imported from ../${manifestPath(name)}`)
+    else if (listed.get(name) !== `../${manifestPath(name, parts)}`) found.add(`${FEATURE_LIST}: "${name}" must be imported from ../${manifestPath(name, parts)}`)
   }
   for (const name of listed.keys()) if (!hasManifest(name, parts)) found.add(`${FEATURE_LIST}: "${name}" is no feature`)
   return [...found].sort()

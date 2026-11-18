@@ -199,7 +199,7 @@ export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<Pl
 }
 // Contacts (decision 0053 point 6), experimental until a second, different plugin's data refers to them: one contact per
 // email address, kept by core, which a plugin's rows refer to instead of keeping a bare address.
-export { confirmContact, findOrAddContact } from '../features/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../business/contacts/server/contacts.ts'
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin
@@ -211,9 +211,7 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  * The address of the contact a `contactReference` column refers to, as an SQL expression to select or filter on
  * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
  */
-export function contactEmail(column: PgColumn): SQL<string> {
-  return sql<string>`(select ${contacts.email} from ${contacts} where ${contacts.id} = ${column})`
-}
+export { contactEmail } from '../business/contacts/server/contacts.ts'
 /**
  * The where-clause for "only this user's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
  * contacts linked to the user's account or of their address, which is confirmed (`request.user`). Without a user it
@@ -425,8 +423,8 @@ export type { SendEmailResult } from '../features/email/shared/email.ts'
 export { composePluginEmail } from '../features/email/server/templates.ts'
 export type { PluginEmailTemplate } from '../features/email/server/manifest.ts'
 // Bulk mail rules (decision 0010 point 31, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
-export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../features/email/server/bulk.ts'
-export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../features/email/shared/bulk.ts'
+export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../business/mailing-lists/server/subscriptions.ts'
+export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
 export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'

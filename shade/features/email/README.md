@@ -190,35 +190,25 @@ Facts the guide used to give, kept here for developers.
   `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
 
-## Bulk mail rules (decision 0010 point 31; experimental)
+## Bulk mail (decision 0010 point 31; experimental)
 
-- `shared/bulk.ts`: the inputs and results (`RequestBulkSubscriptionInput`, `UnsubscribeBulkInput`, `SendBulkEmailInput`,
-  `SendBulkEmailResult`…); links are https (http on localhost), a list key is lower case letters, digits and hyphens.
-- `server/bulk.ts`: `requestBulkSubscription` (double opt-in: a `pending` row with the consent text and times as the proof, a
-  confirmation mail, a cooldown of an hour a subscription and 200 an hour a plugin), `confirmBulkSubscription`,
-  `unsubscribeBulk` (`one-click` or `link`) and `sendBulkEmail` (one confirmed subscriber, `List-Unsubscribe` and
-  `List-Unsubscribe-Post`, a footer in English or Dutch, a cap of `BULK_PER_DAY` a plugin). Plugins' only, with the `email`
-  capability. Tokens: the confirmation's is stored as a SHA-256, the unsubscribe token is random and unique per row.
-- `server/bulk-state.ts`: `confirmedAmong` (also asked by the queue before a retry) and `endSubscriptions` (a hard bounce or
-  a complaint ends the address's subscriptions; called by `recordSuppression`).
-- `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only
-  `sendBulkEmail` passes; the log's `kind` is `bulk` for it, and `limit-counts.ts` leaves `bulk` out of emails-per-day.
-- `importBulkSubscribers` (in `server/bulk.ts`): people who agreed elsewhere, added as `confirmed` with the proof the plugin
-  gives, up to 1000 a call; never a blocked address, an erased person's objection, or anyone who left the list. Counts only.
+The lists themselves are the business layer's mailing lists (`shade/business/mailing-lists`, decision 0055 point 7.1),
+keyed to contacts; email sends their mail, blocks addresses and keeps erased people's objections.
+
+- `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only the
+  lists' `sendBulkEmail` passes; the log's `kind` is `bulk` for it, and `limit-counts.ts` leaves `bulk` out of
+  emails-per-day. The queue's retry asks the lists again who is still confirmed.
+- `server/bulk-lists.ts`: the registry the lists plug into (`registerBulkLists`: `confirmedAmong` for the queue's retry,
+  `endSubscriptions` for a hard bounce or a complaint, called by `recordSuppression`), `addressBlockedNow` (a block that
+  stands now, as SQL for the Lists screen's counts) and `bulkSentPerPlugin` (the last 24 hours' bulk mail, for the cap).
 - `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0010 point 31.6). Erasing
   someone who unsubscribed or complained keeps an HMAC-SHA256 of the normalised address in `email_objections`, nothing else.
   The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in
   `provider_settings` (row `email-objections`), which `rotate-secrets` seals again with the providers' secrets: the hashes
   survive a rotation. `sendBulkEmail`, the queue's retry and the import check it; a confirmed new sign-up lifts it.
-- `server/lists.ts`: the Lists screen's reads (`listBulkLists`, `listBulkSubscribers`; `private.read`), on the Email
-  screen's Lists tab (`admin/pages/email/lists`), decision 0010 point 31.8.
-- Tables `email_bulk_subscriptions` and `email_objections` (`email.sql.ts`); personal data `email-bulk` (which reports a
-  kept objection, without its hash, as kept), retention `email-bulk-pending` (30 days).
-- The SDK exports the five functions and the types, experimental; the fixture `newsletter-probe`
-  (`shade/test/testing/fixtures/plugins/newsletter-probe`) is the first user.
-- Tests: `shade/test/features/email/server/bulk.test.ts` (the rules), `objections.test.ts` (erasure, import, rotation),
-  `lists.test.ts` (the screen's reads), `newsletter-probe.test.ts` (the fixture's whole flow) and the e2e spec
-  `e2e/tests/email-lists.spec.ts`.
+- Table `email_objections` (`email.sql.ts`); the lists' personal data source reports a kept objection, without its hash.
+- Tests: `shade/test/features/email/server/objections.test.ts` (erasure, import, rotation); the lists' own tests are in
+  `shade/test/business/mailing-lists`.
 
 ## Plugins' editable emails and address watchers (decision 0010 point 32; experimental)
 

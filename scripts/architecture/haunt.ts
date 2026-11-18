@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { check, type Baseline } from './check.ts'
-import { partOf as corePartOf, readGraph } from './graph.ts'
+import { PART_FOLDERS, partOf as corePartOf, readGraph } from './graph.ts'
 import { LAYERS, PARTS, type Layer } from './map.ts'
 
 /*
@@ -36,7 +36,10 @@ export default function architecture({ root }: { root: string, files: string[] }
   for (const rule of ['layer', 'door'] as const) {
     for (const key of findings[rule]) breaks.set(key, [...breaks.get(key) ?? [], rule])
   }
-  const folderOf = (part: string) => existsSync(join(core, 'features', part)) ? `shade/features/${part}` : `shade/${part}`
+  const folderOf = (part: string) => {
+    const folder = PART_FOLDERS.find(folder => existsSync(join(core, folder, part)))
+    return folder ? `shade/${folder}/${part}` : `shade/${part}`
+  }
 
   return {
     // Top to bottom, as Haunt draws them: map.ts lists the kernel first.

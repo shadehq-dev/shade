@@ -85,6 +85,13 @@
       "when": 1794964264102,
       "tag": "0011_email_objections",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794969295777,
+      "tag": "0012_mailing_lists",
+      "breakpoints": true
     }
   ]
 }
