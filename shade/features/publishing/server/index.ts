@@ -6,3 +6,5 @@ import './rebuild-events.ts'
 export { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type PublishedAddress, type PublishedLanguages } from '../../paths/server/index.ts'
 export { readPluginModel } from './public.ts'
 export { registerPendingAiChanges } from './reviews.ts'
+// The one build-hook path (decision 0017): a plugin's call of its build hook is kept in the same log as a frontend's.
+export { deliverBuildHook, pluginOwner, type BuildHookBurst, type BuildHookResult } from './build-hooks.ts'

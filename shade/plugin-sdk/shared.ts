@@ -16,6 +16,8 @@ export { ImageValue, RichTextValue } from '../fields/index.ts'
 // The content API's own shapes (decision 0013; a site's pages, header and footer are the website plugin's, typed in
 // `@shadestack/render` and the plugin), and preview links: a plugin that keeps a website adds to the site data.
 export { PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../features/publishing/shared/index.ts'
+// A build hook's calls, from core's one delivery log of build hooks (decision 0017; experimental).
+export { BuildHookDelivery, BuildHookStatus, BuildReportStatus, ReportBuildHookInput } from '../features/publishing/shared/index.ts'
 export { PreviewLink, PreviewTokenPayload } from '../features/preview/shared/index.ts'
 export { settingsIn, type SiteSettings } from '../features/settings/shared/settings.ts'
 export type { DataSourceInfo } from '../features/data/shared/sources.ts'

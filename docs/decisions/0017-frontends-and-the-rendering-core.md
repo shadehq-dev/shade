@@ -51,9 +51,16 @@ can stay hidden until the cached copy expires. What exists:
   `REBUILD_MAX_WAIT_MS`), then calls
   every other frontend's build hook (`frontends.ts`, `rebuildFrontends`) and each plugin's rebuild target. A burst
   carries text reasons only, not paths.
-- **Build reports.** The website plugin keeps a row per build hook call; the site runner reports back (`build.report`,
-  `reportBuild` in `plugins/website/server/builds.ts`). Another builder does not, and the admin shows "Sent to the
-  builder". Other frontends have no report, only `last_rebuild_*` from the hook call.
+- **One build-hook path.** Every call of a build hook, a frontend's or a plugin's (the website plugin's site), is a
+  row in one delivery log, `build_hook_deliveries` (`shade/features/publishing/server/build-hooks.ts`, batch ES5), on
+  the kernel's delivery state machine (`settleDelivery`, `sweepDeliveries`): `pending`, then `sent` or `failed`, a call
+  cut off by a restart swept to `failed` after a minute, purged after its retention period (each owner's newest
+  kept). A plugin calls its build hook with `callBuildHook` (through `pluginFetch`) and reads its own calls with
+  `listBuildHooks`.
+- **Build reports.** A builder reports back (`build.report`): the site runner through the website plugin
+  (`reportBuild`, on `reportBuildHooks`), a frontend's builder at `POST /api/frontends/:id/builds/report`; the outcome
+  goes on the calls made before the build started. Another builder does not, and the admin shows "Sent to the
+  builder". A frontend's last rebuild is its newest finished call in the log.
 - **Paths.** `publicAddresses` (`shade/features/paths/server/addresses.ts`) knows each entry's own addresses, and
   `followPublicPaths` (`moves.ts`) the moves. It does not know which other pages show an entry (loops, navigation,
   the footer, data sources).
@@ -160,7 +167,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      under `/api/v1/content/…` (the website plugin's read models). Components are data, so renderers need no code per
      component;
    - **more than one frontend:** admins add frontends in the settings (table `frontends`), each a name, an origin and
-     optionally a build hook (`buildHookUrl`; its last call is `last_rebuild_*`). The user API's routes (forms, page
+     optionally a build hook (`buildHookUrl`; each call is kept in the build hooks' log). The user API's routes (forms, page
      views, accounts) accept every listed origin (CORS); publishing asks for a rebuild (`createRebuildTrigger`), which
      calls each frontend's build hook. Preview and the editor stay with the site that answers the Preview address (the
      website plugin's, [0013](0013-website-editing-is-an-official-plugin.md)).
@@ -180,8 +187,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      with a redirect to https://api.vercel.com. Update the build hook address to the new one."), with the scheme and
      host of its `Location` only, never its path or query, which often hold a secret token (a relative one resolved
      against the hook's own address; none, or one that can't be read, says only "a redirect").
-     `buildHookRedirectMessage` (`build-hooks.ts`, in the SDK's server entry too) writes it for the frontends' build
-     hooks and the website plugin's; the frontend's last build, the website plugin's builds and the error log keep it
+     `buildHookRedirectMessage` (`build-hooks.ts`) writes it for the frontends' build hooks and, through
+     `callBuildHook`, the website plugin's; the build hooks' log and the error log keep it
      (the rebuild trigger puts every failed build hook and failed rebuild target there), and the admin shows it in
      Dutch through `serverMessage`.
 5. **One place for the site's address: the Site URL setting** (old 0049, as amended by old 0059: the setting stays in
@@ -492,7 +499,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
         hook: purged **after its builder reports the build `succeeded`**, as SHADE's own site is, so every frontend
         stays in line. Core's frontends get the report the website plugin's site has: the builder calls a report route
         for its frontend with a build token (`build.report`, the action build tokens already hold), and the admin shows
-        the build's outcome beside `last_rebuild_*`. A builder that does not report gets no purge, and the settings say
+        the build's outcome beside its last rebuild. A builder that does not report gets no purge, and the settings say
         so.
       - **The API's public role** (plugin public routes with `cache`): purged by tag when the burst fires.
     - 11.3. **Everything for a site, a tag for the API.** A site target purges everything on its host: a change shows
@@ -558,7 +565,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
       - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server
         entry; it needs `build.report`) after a `succeeded` report. Core's frontends report at
         `POST /api/frontends/:id/builds/report` with a build token (`reportFrontendBuild`, 30 a minute per token), kept
-        as `last_build_*` beside `last_rebuild_*`.
+        as `last_build_*` and on its calls in the build hooks' log.
       - **The tag header**: SHADE sets both `Cache-Tag` and `Surrogate-Key` to `shade-routes` on every cacheable plugin
         answer, so each CDN reads its own and no request needs the targets' drivers.
       - **Merging and the limit**: what waits is kept on the target (`pending`: everything, tags, URLs; past 2,000 URLs
@@ -768,3 +775,6 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   sealed islands for Astro on a static host, rendered on the instance (Dimitri), the forwarding moved to
   `@shadestack/client/forward`, `staticHost: 'cloudflare-pages'` renamed `'cloudflare'` (Workers with static assets;
   no `_worker.js` or `_routes.json` in the build).
+- 18 November 2026: one build-hook path for the frontends and the website plugin, with one delivery log on the kernel's
+  delivery state machine and its sweep; `last_rebuild_*` and the website plugin's `website_builds` go, and
+  `buildHookRedirectMessage` leaves the SDK (batch ES5).

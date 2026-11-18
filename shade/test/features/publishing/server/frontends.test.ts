@@ -64,7 +64,7 @@ describe('frontends', () => {
   it('refuses a change from a form loaded before someone else changed the frontend; a rebuild meanwhile is no change (the concurrency pass)', async () => {
     const app = await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org' })
     // A rebuild writes how it went on the frontend: that is not a change to what the form edits.
-    await test.db.update(tables.frontends).set({ lastRebuildAt: new Date(), lastRebuildOk: true })
+    await test.db.insert(tables.buildHookDeliveries).values({ frontendId: app.id, status: 'sent', reasons: ['Published a page'], finishedAt: new Date() })
     const renamed = await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', baseUpdatedAt: app.updatedAt })
     // The second admin's form, loaded before, still has the old name: its build hook save would put it back.
     await expect(updateFrontend(as('admin'), app.id, { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/hook', baseUpdatedAt: app.updatedAt }))
@@ -159,7 +159,7 @@ describe('frontends', () => {
   it('throws when the frontends can’t be read, never taking a database failure for “no frontends” (mess review 4d)', async () => {
     const gone = await createTestDatabase()
     await gone.drop()
-    await expect(rebuildFrontends(gone.db)).rejects.toThrow()
+    await expect(rebuildFrontends(gone.db, { reasons: ['Published a page'], requestedById: null })).rejects.toThrow()
   })
 
   it('puts a database failure of the frontends in onError, and still runs the plugins’ rebuild targets', async () => {
@@ -183,6 +183,8 @@ describe('frontends', () => {
 
   it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/app' })
+    // The editor who asked first: the build hooks' log keeps who, so it is a team member.
+    await test.db.insert(tables.teamMembers).values({ id: '11111111-1111-4111-8111-111111111111', email: 'anna@example.org', name: 'Anna', role: 'editor' }).onConflictDoNothing()
     const called: string[] = []
     const send = async (url: URL) => {
       called.push(url.href)
@@ -209,6 +211,7 @@ describe('frontends', () => {
       expect(called).toEqual(['https://deploy.example.test/app', 'site-builder'])
       expect(heard).toEqual([{ plugin: 'site-builder', burst: { reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' } }])
       expect(errors).toMatchObject([{ message: 'The site runner is down' }])
+      expect(await test.db.select().from(tables.buildHookDeliveries)).toMatchObject([{ status: 'sent', reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' }])
     } finally {
       clearRebuildTargets()
       setPluginSwitch([], [])

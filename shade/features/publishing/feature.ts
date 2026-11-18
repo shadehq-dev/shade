@@ -1,6 +1,6 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['audit', 'consent', 'entries', 'errors', 'events', 'fields', 'media', 'paths', 'preview', 'providers', 'queue', 'settings', 'team', 'webhooks'],
-  tables: ['frontends', 'previewShares', 'purgeTargets', 'releaseItems', 'releases', 'reviewRequests', 'scheduledPublications']
+  needs: ['audit', 'consent', 'entries', 'errors', 'events', 'fields', 'media', 'paths', 'preview', 'providers', 'queue', 'retention', 'settings', 'team', 'webhooks'],
+  tables: ['buildHookDeliveries', 'frontends', 'previewShares', 'purgeTargets', 'releaseItems', 'releases', 'reviewRequests', 'scheduledPublications']
 })

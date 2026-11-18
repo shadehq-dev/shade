@@ -141,6 +141,7 @@
       "previews": "Voorbeelden op {path}"
     },
     "errors": {
+      "buildHookNeedsPlugin": "De build hook van een plugin wordt aangeroepen met de context die SHADE de plugin gaf",
       "alreadyInRelease": "Staat al in de release \"{release}\"",
       "frontendListed": "Deze frontend staat er al",
       "frontendNotFound": "Frontend niet gevonden",

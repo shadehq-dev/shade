@@ -10,6 +10,8 @@
     "kinds": {
       "emailLog": "Email log",
       "mailingListsPending": "Mailing list sign-ups not confirmed",
+      "buildHookDeliveries": "Build hook log",
+      "buildHookDeliveriesHelp": "Each call of a build hook (your site's and other frontends') and what its builder reported. Each site's newest call is always kept.",
       "webhookDeliveries": "Webhook delivery log",
       "webhookDeliveriesHelp": "What each event sent to a webhook address carried, and how it went.",
       "notifications": "Notifications sent",

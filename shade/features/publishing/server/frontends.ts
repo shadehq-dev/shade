@@ -12,7 +12,9 @@ import { isMaskedWebhook, maskWebhook } from '../../../kernel/webhook-addresses.
 import { recordAudit } from '../../audit/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { buildHookRedirectMessage } from '../shared/build-hooks.ts'
+import { deliverBuildHook, lastFrontendDeliveries, settleBuildReport, type BuildHookBurst } from './build-hooks.ts'
 import { buildHookProblem, FrontendInput, UpdateFrontendInput, type Frontend } from '../shared/frontends.ts'
+import type { BuildHookDelivery } from '../shared/build-hooks.ts'
 import { ReportFrontendBuildInput } from '../shared/purge-targets.ts'
 import './purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
@@ -24,7 +26,7 @@ import { frontends as frontendsTable } from './frontends.sql.ts'
 
 type Row = typeof frontendsTable.$inferSelect
 
-function frontendOf(row: Row): Frontend {
+function frontendOf(row: Row, lastRebuild: BuildHookDelivery | undefined): Frontend {
   return {
     id: row.id,
     name: row.name,
@@ -33,17 +35,24 @@ function frontendOf(row: Row): Frontend {
     buildHookUrl: maskWebhook(row.buildHookUrl),
     buildHookProblem: row.buildHookUrl ? buildHookProblem(row.buildHookUrl) : null,
     previewPath: row.previewPath,
-    lastRebuild: row.lastRebuildAt ? { at: row.lastRebuildAt.toISOString(), ok: row.lastRebuildOk ?? false, error: row.lastRebuildError } : null,
+    // The newest finished call of its build hook, from the build hooks' one delivery log.
+    lastRebuild: lastRebuild ? { at: lastRebuild.finishedAt ?? lastRebuild.createdAt, ok: lastRebuild.status === 'sent', error: lastRebuild.error } : null,
     lastBuild: row.lastBuildAt ? { at: row.lastBuildAt.toISOString(), ok: row.lastBuildOk ?? false, error: row.lastBuildError } : null,
     updatedAt: row.updatedAt.toISOString(),
     createdAt: row.createdAt.toISOString()
   }
 }
 
+/** The frontends as the admin shows them, each with its last rebuild. */
+async function frontendsOf(db: DbOrTx, rows: Row[]): Promise<Frontend[]> {
+  const last = await lastFrontendDeliveries(db, rows.map(row => row.id))
+  return rows.map(row => frontendOf(row, last.get(row.id)))
+}
+
 /** Every frontend. Permission `settings.read`. */
 export async function listFrontends(ctx: ServiceContext): Promise<Frontend[]> {
   assertCan(ctx.actor, 'settings.read')
-  return (await ctx.db.select().from(frontendsTable).orderBy(asc(frontendsTable.name))).map(frontendOf)
+  return frontendsOf(ctx.db, await ctx.db.select().from(frontendsTable).orderBy(asc(frontendsTable.name)))
 }
 
 /** The frontends' origins, for the user API's CORS. No permission check: never sent out. */
@@ -69,7 +78,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
   })
   // Every container reads the frontends' origins again (CORS on the user API's routes; decision 0003 point 3).
   announce(ctx, 'site', 'frontends')
-  return frontendOf(row)
+  return (await frontendsOf(ctx.db, [row]))[0]!
 }
 
 /**
@@ -102,7 +111,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
     return updated!
   })
   announce(ctx, 'site', 'frontends')
-  return frontendOf(row)
+  return (await frontendsOf(ctx.db, [row]))[0]!
 }
 
 /** Removes a frontend. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */
@@ -133,26 +142,29 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
     const [updated] = key ? await tx.update(frontendsTable).set({ lastBuildAt: new Date(), lastBuildOk: ok, lastBuildError: buildError }).where(eq(frontendsTable.id, key)).returning() : []
     if (!updated) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
     await recordAudit(tx, ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
+    // The calls of its build hook made until now get the outcome too, in the build hooks' log.
+    await settleBuildReport(tx, { frontendId: updated.id }, { ok, error: buildError })
     if (ok) await emitEvent(inTx, 'publishing.build.succeeded', { type: 'frontend', id: updated.id }, {})
     return updated
   })
-  return frontendOf(row)
+  return (await frontendsOf(ctx.db, [row]))[0]!
 }
 
 /**
  * Calls every frontend's build hook (POST, 10 seconds each, `postWebhook`: https and public addresses only, the rule
  * the input schema saves by; the connection pinned to the checked address; a redirect is never followed and says where
- * it points) and keeps the outcome on the frontend. Called by the rebuild trigger with each rebuild. A build hook that
- * fails is an outcome, never thrown: `onFailure` hears it (the rebuild trigger puts it in the error log). A database
- * that can't be read or written is thrown (after every hook was called), so it is never taken for "no frontends".
+ * it points), each call kept in the build hooks' one delivery log (`deliverBuildHook`), its newest the frontend's last
+ * rebuild. Called by the rebuild trigger with each rebuild's `burst`. A build hook that fails is an outcome, never
+ * thrown: `onFailure` hears it (the rebuild trigger puts it in the error log). A database that can't be read or
+ * written is thrown (after every hook was called), so it is never taken for "no frontends".
  * `network`: stand-ins for the network (tests).
  */
-export async function rebuildFrontends(db: DbOrTx, network: OutboundSeams = {}, onFailure?: (name: string, error: string) => Promise<void>): Promise<void> {
+export async function rebuildFrontends(db: DbOrTx, burst: BuildHookBurst, network: OutboundSeams = {}, onFailure?: (name: string, error: string) => Promise<void>): Promise<void> {
   const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl))
   const outcomes = await Promise.allSettled(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
-    const { ok, error } = await postWebhook(row.buildHookUrl!, { ...network, owner: 'publishing', redirectMessage: buildHookRedirectMessage })
-    await db.update(frontendsTable).set({ lastRebuildAt: new Date(), lastRebuildOk: ok, lastRebuildError: error }).where(eq(frontendsTable.id, row.id))
+    const { ok, error } = await deliverBuildHook(db, { frontendId: row.id }, burst,
+      () => postWebhook(row.buildHookUrl!, { ...network, owner: 'publishing', redirectMessage: buildHookRedirectMessage }))
     if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed')
   }))
   const failed = outcomes.find(outcome => outcome.status === 'rejected')

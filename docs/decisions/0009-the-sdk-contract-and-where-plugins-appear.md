@@ -137,7 +137,11 @@ where plugins add modules.
    point 9.6, batch C3): `notifyChoices`, `chooseNotifyChannels` and the type `NotifyChannelChoice`, until a second,
    different plugin offers people a choice of channels (the appointments plugin's reminders are the first). So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail` and `importBulkSubscribers` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput`, `SendBulkEmailResult`, `ImportBulkSubscribersInput` and `ImportBulkSubscribersResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). So are editable emails for plugins ([0010](0010-services-shade-gives-plugins.md) point 32, batch C8): the manifest part `emailTemplates` and the export `composePluginEmail` with the type `PluginEmailTemplate`, until a second, different plugin uses them (commerce and appointments are the first two). So is the spam check for public routes (batch C7):
    `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`, until a second, different plugin uses it (appointments'
-   bookings are the first; core's forms use it from the kernel and become the second when they leave core, E3). So are two keys inside
+   bookings are the first; core's forms use it from the kernel and become the second when they leave core, E3). So is the one
+   build-hook path ([0017](0017-frontends-and-the-rendering-core.md), batch ES5): `callBuildHook`, `listBuildHooks` and
+   `reportBuildHooks` with `BuildHookDelivery`, `BuildHookStatus`, `BuildReportStatus`, `ReportBuildHookInput`,
+   `BuildHookBurst` and `BuildHookResult`, until a second, different plugin keeps a site's builds (the website plugin is
+   the first; core's frontends use it from inside). So are two keys inside
    the manifest part `users` ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, batch C12): `profile` (commerce
    is the first user) and a role's `default` (appointments is the first), each until a second, different plugin uses
    it; the notice names whole parts only, so it says nothing for them, and the changelog lists them. So is each admin pattern among the admin host components (point 16), until a second screen uses it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
@@ -592,3 +596,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   shop's orders screen is their first user (point 16; plan admin-patterns, AP2).
 - 18 November 2026: `importBulkSubscribers` and its types join the experimental bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31.7; point 6).
 - 18 November 2026: principles review (Dimitri): point 6: "experimental" covers the SDK's shape only; stored data follows the release rules, and a second user is a different plugin, not a fixture.
+- 18 November 2026: the one build-hook path's exports are experimental until a second plugin keeps a site's builds
+  (point 6; batch ES5).
