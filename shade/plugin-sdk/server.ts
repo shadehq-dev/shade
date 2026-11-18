@@ -213,6 +213,13 @@ export { nextNumber, type NextNumberOptions, type TakenNumber } from '../busines
 // Locations (decision 0055 point 7.3), experimental until a second, different plugin uses them: the business's main
 // location, its own address (the seller on an invoice).
 export { mainLocation } from '../business/locations/server/index.ts'
+// The country of an IP address (decision 0055 point 7.3), experimental until a second, different plugin uses it: looked up
+// on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
+export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
+// Tax (decision 0055 point 7.6), experimental until a second, different plugin uses it: the business's VAT rates in force,
+// a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
+// (the manifest part `taxSales`).
+export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '../business/tax/server/index.ts'
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin

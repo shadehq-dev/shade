@@ -284,8 +284,8 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
-  'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings',
-  'untrusted', 'upgrade', 'webhook'
+  'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax',
+  'untrusted', 'upgrade', 'vat', 'webhook'
 ])
 
 /** Core's own table names (`registerCoreTables`, from `exports/plugins.ts`): a plugin's tables never reach into them. */

@@ -6,5 +6,11 @@ This product is based on SHADE (https://shadehq.dev).
 The admin started from the Nuxt UI dashboard template, under the MIT License: see
 apps/admin/LICENSE.
 
+Country lookup: IP to Country Lite by DB-IP (https://db-ip.com), licensed under the
+Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). shade/business/locations/server/ip-countries.data.ts
+is made from it by `pnpm data:countries`, repacked: neighbouring ranges of one country merged,
+IPv6 ranges kept by their first 64 bits, gaps marked unknown.
+
 Brand assets in apps/admin/public/brand/, and the favicons beside it, are not covered by the
 Apache License. See TRADEMARKS.md.

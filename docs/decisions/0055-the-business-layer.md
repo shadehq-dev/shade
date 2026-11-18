@@ -45,7 +45,7 @@ wrong breaks a law, money or capacity.
       mail lists of 0010 point 31 are keyed to contacts when it moves, not later: they are a business part of their
       own, the mailing lists (point 7.12), since email (foundation) may not use contacts.
    2. **Money** (built, C9; moved from the kernel in EB1): the money amount type, with a browser-safe shared export for
-      frontends and admin code. Its VAT helpers go to tax (point 7.6).
+      frontends and admin code. Its VAT helpers went to tax (point 7.6) in EB4.
    3. **Locations** (built in EB2): a place of the business with its address; countries with their EU membership; address formats
       and postcode checks per country. First users: the invoice's seller, appointments per location, rentals, the
       website's structured data.
@@ -58,7 +58,7 @@ wrong breaks a law, money or capacity.
       waitlist is a feature of holds: ordered claims and offers that expire. A plugin names its resources; holds keep
       no resource catalogue. First users: commerce's stock reservations (replacing its own) and appointments' slots
       (replacing calendar bookings), then events, rentals and restaurants.
-   6. **Tax (VAT)**: categories and rates for the 27 EU countries (moved out of commerce, K3), reverse charge for EU
+   6. **Tax (VAT)** (built in EB4): categories and rates for the 27 EU countries (moved out of commerce, K3), reverse charge for EU
       businesses, exports at 0%, and the One-Stop-Shop split per country as a report for the business's return. A VIES
       check of a VAT number is optional and declared: off by default, since SHADE calls no outside service unless
       the business chooses it (0018 point 3), and when VIES does not answer the format check decides and the order
@@ -126,7 +126,7 @@ wrong breaks a law, money or capacity.
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
-| A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | To be built |
+| A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | `shade/test/business/tax/server/tax.test.ts` |
 | A business part grows product rules | Point 3, checked in each batch's review | Review |
 
 ## Revisit when

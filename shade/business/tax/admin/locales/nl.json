@@ -1,0 +1,56 @@
+{
+  "tax": {
+    "title": "Btw-tarieven",
+    "rates": {
+      "title": "Tarieven",
+      "intro": "De tarieven die je bedrijf per EU-land rekent: het standaardtarief en het belangrijkste verlaagde tarief (wat je verkoopt heeft een btw-categorie). De standaardwaarden zijn van {date}; je boekhouder controleert de tarieven, en je stelt een eigen tarief in als een land er een wijzigt. Een tarief vanaf een datum gaat in om 00:00 die dag ({timeZone}). Wat al verkocht is, houdt de tarieven waarmee het is gerekend. Buiten de EU is een verkoop een export tegen 0%.",
+      "country": "Land",
+      "kinds": {
+        "standard": "Standaard",
+        "reduced": "Verlaagd"
+      },
+      "change": "{kind} tarief van {country}",
+      "defaultIs": "Standaard {rate}",
+      "pending": "{rate} vanaf {date}",
+      "formHelp": "De standaardwaarde is {rate}.",
+      "rate": "Tarief (%)",
+      "rateHelp": "0 tot 30, hooguit één decimaal (25,5).",
+      "when": "Gaat in",
+      "now": "Nu",
+      "later": "Vanaf een datum",
+      "from": "Begindatum",
+      "fromHelp": "Vanaf 00:00 die dag ({timeZone}). Per land en soort kan één tarief wachten; een nieuw vervangt het.",
+      "save": "Opslaan",
+      "reset": "Terug naar de standaardwaarde ({rate})",
+      "removePending": "Wachtend tarief verwijderen",
+      "saved": "Btw-tarief opgeslagen",
+      "resetDone": "Terug naar het standaardtarief",
+      "pendingRemoved": "Wachtend tarief verwijderd",
+      "failed": "Het btw-tarief is niet opgeslagen"
+    },
+    "vies": {
+      "title": "Btw-nummers",
+      "label": "Btw-nummers controleren in VIES",
+      "help": "Als een bedrijf in een ander EU-land zonder btw bestelt, wordt het btw-nummer gecontroleerd in VIES, het register van de Europese Commissie. Daarbij gaat het nummer naar de Europese Commissie. Uit: alleen de vorm van het nummer wordt gecontroleerd. Als VIES niet antwoordt, beslist de vorm en staat dat bij de bestelling.",
+      "on": "Btw-nummers worden gecontroleerd in VIES",
+      "off": "Btw-nummers worden niet meer gecontroleerd in VIES",
+      "failed": "De VIES-controle is niet omgezet"
+    },
+    "oss": {
+      "title": "One-Stop-Shop",
+      "intro": "De btw die tegen tarieven van andere EU-landen is gerekend aan consumenten daar, per land en tarief, voor je One-Stop-Shop-aangifte. Verkopen en terugbetalingen tellen in het kwartaal van hun factuur. SHADE doet geen aangifte: geef dit aan je boekhouder.",
+      "quarter": "Kwartaal",
+      "download": "Downloaden (CSV)",
+      "empty": "In dit kwartaal is niets tegen de btw van een ander EU-land gerekend.",
+      "country": "Land",
+      "rate": "Tarief",
+      "taxable": "Belastbaar bedrag",
+      "vat": "Btw"
+    },
+    "errors": {
+      "oneDecimal": "Hooguit één decimaal",
+      "nothingToChange": "Er is niets te wijzigen",
+      "startAfterToday": "Begin na vandaag; een tarief vanaf vandaag stel je in zonder datum"
+    }
+  }
+}

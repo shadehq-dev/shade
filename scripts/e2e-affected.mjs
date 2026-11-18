@@ -79,6 +79,8 @@ export const FEATURE_SPECS = {
   // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
   // tokens and the programs' tokens.
   'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs'],
+  // Tax (decision 0055 point 7.6): the VAT rates screen.
+  'tax': ['vat-rates'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
   'webhooks': ['webhooks']
@@ -93,7 +95,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
-  'programs': ['programs'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
+  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 
 /**

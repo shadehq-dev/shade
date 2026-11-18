@@ -11,8 +11,7 @@ EB1). Browser-safe: the server, the admin, plugins and frontends use the same co
 - `shared/money.ts`: `Money` (`{ amount, currency }`, whole minor units, ISO 4217), `money`, `isMoney`, the arithmetic
   (`addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`, `multiplyMoney`, `compareMoney`, `isZeroMoney`,
   `scaleMoney`, `allocateMoney`, `divideRounded`), `formatMoney` and `parseMoney`, with half-up or half-even rounding.
-  The VAT helpers (`rateTenths`, `vatInGross`, `netOfGross`, `vatOnNet`) are here until tax (decision 0055 point 7.6,
-  batch EB4) takes them.
+  The VAT helpers (`rateTenths`, `vatInGross`, `netOfGross`, `vatOnNet`) are tax's (`business/tax`, batch EB4).
 - `shared/index.ts`: the front door, also the package export `@shadestack/core/money` for browser code.
 - The plugin SDK re-exports it from `@shadestack/plugin-sdk/shared` (experimental); the money field
   (`shade/fields/money/shared.ts`) formats with it.

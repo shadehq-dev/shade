@@ -26,7 +26,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 export const PLUGIN_BREAKER_KEYS = 50
 
 /** The core features that call out through a breaker (point 3); a plugin's calls are `plugin:<name>`. */
-export const CORE_BREAKER_OWNERS = ['payments', 'email', 'media', 'backups', 'webhooks', 'publishing', 'errors'] as const
+export const CORE_BREAKER_OWNERS = ['payments', 'email', 'media', 'backups', 'webhooks', 'publishing', 'errors', 'tax'] as const
 
 /*
  * The metrics (point 12, decision 0019 point 11.4), per container: the owner from the code only (core's features and the
