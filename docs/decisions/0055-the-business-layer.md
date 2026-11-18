@@ -75,7 +75,7 @@ wrong breaks a law, money or capacity.
       same data through the user API. First users: appointments' confirm, cancel and reschedule links, then event
       tickets' QR codes, discount codes (commerce-next SH1), organisation invites (0054 point 4) and newsletter double
       opt-in.
-   9. **Fiscal records**: an issued document (its number from point 7.7, an immutable file, its legal retention:
+   9. **Fiscal records** (built in EB5): an issued document (its number from point 7.7, an immutable file, its legal retention:
       seven years in the Netherlands). A fiscal record is kept by law: an erasure counts it as kept until its end
       date, and core's privacy owns that rule (0018 point 3). First users: commerce's invoices and credit invoices,
       then memberships and donations.
@@ -124,7 +124,7 @@ wrong breaks a law, money or capacity.
 | Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
 | A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
-| An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
+| An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | `shade/test/business/fiscal-records/server/fiscal-records.test.ts` |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
 | A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | `shade/test/business/tax/server/tax.test.ts` |
 | A business part grows product rules | Point 3, checked in each batch's review | Review |

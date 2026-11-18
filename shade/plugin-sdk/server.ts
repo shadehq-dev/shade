@@ -8,7 +8,7 @@ import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { assignUserRoleAs } from '../features/users/server/roles.ts'
-import { contacts, media, teamMembers, users } from '../exports/tables.ts'
+import { contacts, fiscalRecords, media, teamMembers, users } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
@@ -220,6 +220,15 @@ export { countryOfIp, ipCountriesMonth } from '../business/locations/server/inde
 // a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
 // (the manifest part `taxSales`).
 export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '../business/tax/server/index.ts'
+// Fiscal records (decision 0055 point 7.9), experimental until a second, different plugin uses them: a document the law
+// keeps, issued in the change's transaction with the next number of the plugin's series, never changed, kept until its
+// end date.
+export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../business/fiscal-records/server/index.ts'
+/**
+ * A column referring to a fiscal record the plugin issued. Nullable: once the record's end date has passed, retention
+ * deletes it and the column becomes null (the document is no longer kept). Experimental.
+ */
+export const fiscalRecordReference = (name: string) => uuid(name).references(() => fiscalRecords.id, { onDelete: 'set null' })
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin

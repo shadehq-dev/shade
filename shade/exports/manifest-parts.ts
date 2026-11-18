@@ -58,3 +58,5 @@ import '../features/users/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'
 // The One-Stop-Shop report's sources (decision 0055 point 7.6).
 import '../business/tax/server/manifest.ts'
+// Fiscal records' privacy and retention (decision 0055 point 7.9).
+import '../business/fiscal-records/server/fiscal-records.ts'
