@@ -104,6 +104,9 @@
         "receives": "Receives",
         "connect": "Connect {name}",
         "disconnect": "Disconnect {name}"
+      },
+      "listDetail": {
+        "close": "Close"
       }
     }
   },

@@ -63,42 +63,6 @@
       "times": "één keer | {count} keer",
       "emailed": "Gemaild",
       "notEmailed": "Niet gemaild",
-      "rules": {
-        "failed-sign-ins": "Veel mislukte aanmeldingen",
-        "rate-limited": "Herhaaldelijk geweigerd wegens te veel verzoeken",
-        "new-token": "Een nieuw API-token",
-        "plugins": "Een plugin geïnstalleerd, goedgekeurd, ingetrokken of gestopt",
-        "admins": "Een nieuwe beheerder of een rolwijziging",
-        "user-roles": "Een gebruiker kreeg een rol die rollen geeft",
-        "permission-refusals": "Veel geweigerde acties door één account",
-        "plugin-refusals": "Veel geweigerde acties door één plugin",
-        "new-error": "Een nieuwe fout",
-        "plugin-health": "Een plugin vraagt aandacht",
-        "feature-health": "Een onderdeel vraagt aandacht",
-        "programs": "Een programma goedgekeurd of ingetrokken",
-        "backups": "Er worden geen back-ups gemaakt",
-        "email-suppressed": "E-mail naar een eigen adres is geblokkeerd",
-        "limits": "Een gebruikslimiet is bijna of helemaal bereikt",
-        "outside-service": "Een externe dienst blijft falen"
-      },
-      "help": {
-        "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
-        "rate-limited": "Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.",
-        "new-token": "Iemand heeft een API-token gemaakt.",
-        "plugins": "Een plugin is geïnstalleerd, of een niet-vertrouwde plugin is gestopt omdat hij over zijn limieten ging.",
-        "admins": "Iemand is (weer) beheerder gemaakt, iemands rol is gewijzigd, of een eigen rol is gemaakt of gewijzigd.",
-        "user-roles": "Een gebruiker kreeg een gebruikersrol waarvan de leden zelf rollen mogen geven (zoals een manager), van een beheerder of van een andere gebruiker.",
-        "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
-        "plugin-refusals": "Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.",
-        "new-error": "Een fout die nog niet in de log stond.",
-        "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins.",
-        "feature-health": "Een optioneel onderdeel is gepauzeerd na herhaalde fouten (het achtergrondwerk stopte en de adressen antwoorden \"probeer het later opnieuw\"), of een onderdeel dat SHADE nodig heeft faalt al 10 minuten. Hervat een gepauzeerd onderdeel onder Instellingen, Onderdelen.",
-        "programs": "Een programma is goedgekeurd, waarmee het een eigen token krijgt, of ingetrokken.",
-        "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte.",
-        "email-suppressed": "Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren.",
-        "limits": "Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, gebruikers, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.",
-        "outside-service": "SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Plugins."
-      },
       "settings": {
         "title": "Beveiligingsmeldingen",
         "description": "Welke regels een melding maken, getoond onder Fouten en gemaild naar elke actieve beheerder, hooguit één keer per regel per uur. Een regel uitzetten wordt ook naar elke actieve beheerder gemaild.",
@@ -109,7 +73,8 @@
     },
     "errors": {
       "notFound": "Fout niet gevonden",
-      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet"
+      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet",
+      "noSuchRule": "Deze meldingsregel bestaat niet"
     },
     "deliveries": {
       "title": "Mislukte bezorgingen",

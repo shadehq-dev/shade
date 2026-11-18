@@ -48,6 +48,25 @@ describe('the island route (decision 0017)', () => {
     expect((await answerServerIsland(new Request(url, { method: 'POST' }), options)).headers.get('allow')).toBe('GET')
   })
 
+  it('answers the site\'s own origin at another address of the same site with CORS and credentials, and no other (plan FK1)', async () => {
+    const [token] = deferredIslands((await sealed()).nodes)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } })))
+    const ask = (site: string, origin: string) => new Request(`https://islands.api.example.com/shade-island?island=${token}`, { headers: { 'sec-fetch-site': site, origin, 'cookie': 'shade_user.session_token=s' } })
+    const route = serverIslandRoute(DEFERRED_ENV, { siteOrigin: 'https://www.example.com' })
+    const answered = await route(ask('same-site', 'https://www.example.com'))
+    expect(answered.status).toBe(200)
+    expect(await answered.text()).toBe('<p>Welcome back, Sam</p>')
+    expect([answered.headers.get('access-control-allow-origin'), answered.headers.get('access-control-allow-credentials'), answered.headers.get('vary'), answered.headers.get('cache-control')])
+      .toEqual(['https://www.example.com', 'true', 'origin', 'private, no-store'])
+    for (const [site, origin] of [['same-site', 'https://shop.example.com'], ['cross-site', 'https://www.example.com'], ['same-site', 'null']]) {
+      const response = await route(ask(site, origin))
+      expect(response.status, `${site} ${origin}`).toBe(403)
+      expect(response.headers.get('access-control-allow-origin')).toBeNull()
+    }
+    // Without siteOrigin, same-site stays refused.
+    expect((await serverIslandRoute(DEFERRED_ENV)(ask('same-site', 'https://www.example.com'))).status).toBe(403)
+  })
+
   it('answers 500 with nothing of why when the site isn\'t set up, and says why in its log', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const [token] = deferredIslands((await sealed()).nodes)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
-import { loadConfig, userUrlWarning } from '../../src/config.ts'
+import { loadConfig, readConfig, userUrlWarning } from '../../src/config.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 // postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
@@ -17,6 +17,22 @@ describe('api app', () => {
     expect(userUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
     const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org' }
     expect(loadConfig({ ...base, SHADE_USER_URL: 'https://example.org/' }).userUrl).toBe('https://example.org')
+  })
+
+  it('sets the user cookie for a parent domain only when SHADE_USER_COOKIE_DOMAIN says so, and only one the user address is under', () => {
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org', SHADE_USER_URL: 'https://api.example.org' }
+    expect(readConfig(base)).toMatchObject({ config: { userCookieDomain: undefined } })
+    expect(readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: ' Example.org ' })).toMatchObject({ config: { userCookieDomain: 'example.org' } })
+    expect(readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: 'api.example.org' })).toMatchObject({ config: { userCookieDomain: 'api.example.org' } })
+    for (const [domain, why] of [['example.com', /must be the user address's domain or a parent of it \(api\.example\.org/], ['ample.org', /parent of it/], ['https://example.org', /domain name/], ['example.org:443', /domain name/], ['org', /domain name/]] as const) {
+      const read = readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: domain })
+      expect('problems' in read ? read.problems : [], domain).toEqual([expect.stringMatching(why)])
+    }
+    // A cookie domain says the site is on a static host, its islands rendered under the user address: no warning,
+    // unless the domain takes in the site, whose host would then get the cookie.
+    expect(userUrlWarning('https://api.example.org', 'https://www.example.org', 'api.example.org')).toBeNull()
+    expect(userUrlWarning('https://api.example.org', 'https://www.example.org', 'example.org')).toBe('User accounts: the sign-in cookie is set for example.org (SHADE_USER_COOKIE_DOMAIN), which the site (www.example.org) is part of: whatever serves the site gets every signed-in visitor\'s cookie. Set it to api.example.org\'s own domain instead.')
+    expect(userUrlWarning('https://api.example.org', 'https://www.example.org')).toMatch(/not the site/)
   })
 
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {

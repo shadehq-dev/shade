@@ -55,7 +55,7 @@ export async function start(runtime: Runtime): Promise<void> {
   log.info('following changes from other containers')
   await runtime.follow()
   if (config.servePublic) {
-    const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin())
+    const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin(), config.userCookieDomain)
     if (warning) log.warn(warning)
   }
 }

@@ -6,6 +6,28 @@ Consolidates what SHADE is for and the words used for it: old records 0043 (poin
 old 0070 (the market), old 0024 and old 0074 (the name and the wording rule), and the platform plan's proposal on how
 SHADE describes itself.
 
+## Start here
+The records describe SHADE as it is and as it is going. Read these first:
+- [0001](0001-what-shade-is.md): what SHADE is, who it is for, the words used for it, and the principles in one list
+  (point 11).
+- [0002](0002-an-instance-anywhere-docker-runs.md): an instance, its container roles, and how it is updated.
+- [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md): what goes in Postgres and what in Redis.
+- [0004](0004-the-code-and-the-api.md): how the code is laid out, and the API.
+- [0007](0007-trusted-and-untrusted-plugins.md): how plugins arrive and how far they are trusted.
+- [0049](0049-what-belongs-in-core.md): what belongs in core; new core work follows its batches.
+
+Some points describe direction that is not built yet. They say so plainly with "(to be built)" or "(when a client
+asks)", in the decision and in the threat model; the index's "Not built yet" lists them, and its table gives every
+record's status in one line ([index](index.md)).
+
+The words the records use were settled with Dimitri on 21 October 2026: the team and users, trusted and untrusted
+plugins, capabilities, manifest parts, schedules, processes, the content API, rebuilds and builds, the kernel and its
+layers. The glossary lists each with its Dutch admin word and what it replaces (shade-docs
+`content/1.start/3.glossary.md`). The naming pull requests renamed the code to match
+([0004](0004-the-code-and-the-api.md) point 18 lists the earlier names; until 0.1.0 none is kept because it is stored,
+[0002](0002-an-instance-anywhere-docker-runs.md) point 6). The records' file names keep the words they were written
+with.
+
 ## Context
 SHADE started as a website editor, under another name, and was renamed SHADE in October 2026 (old 0024). The full name
 is Self-Hosted Adaptive Data Engine.
@@ -190,3 +212,4 @@ This record has no checks of its own. The rules that keep it true are in other r
 - 15 November 2026: side containers dropped (point 3): a plugin that needs a container names the client service it
   requires ([0049](0049-what-belongs-in-core.md) point 9.4).
 - 18 November 2026: principles review (Dimitri): point 10 added (no outside service needed; every outside call the business's choice), replacing "no outside services" in point 7; point 11 lists the principles; point 7 adds the fiscal records and reconnecting outside accounts; point 8 says one instance is one business and tenancy is never in scope, and the multi-tenant line leaves Revisit when.
+- 18 November 2026: the index's "Start here" moved here (F5b); the index is a table now.

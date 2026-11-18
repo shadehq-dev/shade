@@ -55,3 +55,55 @@ export interface BarChartItem {
   value: number
   more?: Record<string, number>
 }
+
+/**
+ * The tone of a state (`StatusBadge`, a `Timeline` entry): the theme's `success`, `warning`, `error` and `info`, or
+ * `neutral` for a state that is neither good nor bad (expired, cancelled).
+ */
+export type StatusTone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+
+/** The tone of `status` in a screen's map of its states; a state the map doesn't name is `neutral`. */
+export function toneOf(status: string, tones: Partial<Record<string, StatusTone>>): StatusTone {
+  return tones[status] ?? 'neutral'
+}
+
+/**
+ * A row of a `KeyValue` list: its `label` and `value` (`mono` for codes, ids and numbers to copy). A row whose `value`
+ * is null, undefined or empty is left out, unless the list has a slot named by its `key` that draws the value.
+ */
+export interface KeyValueItem {
+  key: string
+  label: string
+  value?: string | number | null
+  mono?: boolean
+}
+
+/**
+ * An entry of a `Timeline`: what happened (`title`), when (`at`, an ISO time; none when it wasn't recorded), by whom
+ * or what (`by`), a `detail` line and a `tone` for its dot.
+ */
+export interface TimelineItem {
+  key: string
+  title: string
+  at?: string | null
+  by?: string
+  detail?: string
+  tone?: StatusTone
+}
+
+/** The rows of a `KeyValue` list that have something to show: a value, or a slot of their own. */
+export function shownRows(items: KeyValueItem[], slotted: (key: string) => boolean): KeyValueItem[] {
+  return items.filter(item => slotted(item.key) || (item.value !== null && item.value !== undefined && item.value !== ''))
+}
+
+/**
+ * A tone's dot: filled in the theme's colour, or outlined on the page's background for `neutral`, so it shows on both
+ * light and dark (and covers a `Timeline`'s line).
+ */
+export const TONE_DOT: Record<StatusTone, string> = {
+  success: 'border-success bg-success',
+  warning: 'border-warning bg-warning',
+  error: 'border-error bg-error',
+  info: 'border-info bg-info',
+  neutral: 'border-(--ui-text-dimmed) bg-default'
+}

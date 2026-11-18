@@ -104,6 +104,9 @@
         "receives": "Ontvangt",
         "connect": "{name} verbinden",
         "disconnect": "{name} loskoppelen"
+      },
+      "listDetail": {
+        "close": "Sluiten"
       }
     }
   },

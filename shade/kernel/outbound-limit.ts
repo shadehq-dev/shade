@@ -5,7 +5,7 @@ import { hostOf, OUTBOUND_LIMIT_DEFAULT, OutboundFailure } from './outbound-erro
 import type { Counters } from './ports.ts'
 
 /*
- * The outbound rate limit (decision 0008 point 3.5; beside the breaker, decision 0019 point 13): every call a plugin, trusted or
+ * The outbound rate limit (decision 0008 point 3; beside the breaker, decision 0019 point 13): every call a plugin, trusted or
  * untrusted, makes out through `guardedFetch` counts against a limit per plugin and per destination host, so one plugin
  * cannot flood a host or use SHADE to attack a third party, and a loop in a plugin cannot spend the instance's name.
  *

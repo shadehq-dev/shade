@@ -4,7 +4,10 @@
  * elements, with SHADE's widgets' script and the rendering core's stylesheet. Server islands of a page resolved with
  * `serverIslands: 'defer'` (a static page) render per request (`server:defer`, which needs a server adapter), from
  * the payloads this result holds (pass the result itself, not a copy); pass `userApi` (the site's `SHADE_API_URL`
- * and `SHADE_USER_URL`) so they know who the visitor is.
+ * and `SHADE_USER_URL`) so they know who the visitor is. A result whose islands were sealed instead
+ * (`deferServerIslands` of `@shadestack/client/islands`, for a static host) renders their placeholders, which the
+ * browser fills from the island route: at `<meta name="shade-island-url">`'s address when the page's head has one
+ * (the site's Node server on the instance, plan FK1), else on the page's own origin.
  *
  * A page rendered for a user (`personal`) must be sent with `Cache-Control: private, no-store`: call
  * `applyCacheHeaders(Astro, result)` in the page's frontmatter, where `resolvePage` runs. This component sets the
@@ -51,4 +54,10 @@ const payloadOf = (key: string) => serverIslandPayload(result as RenderResult, k
   import { defineWidgets } from '@shadestack/render/dom'
 
   defineWidgets()
+  // Sealed server islands: their loader, in its own chunk, only on a page that has some. Filled from the island route's
+  // own address when the head names one (the instance), else from the site's own origin.
+  if (document.querySelector('shade-island[data-shade-defer]')) {
+    const origin = document.head.querySelector<HTMLMetaElement>('meta[name="shade-island-url"]')?.content
+    void import('@shadestack/render/server-islands').then(loader => loader.loadServerIslands(origin ? { origin } : { base: import.meta.env.BASE_URL }))
+  }
 </script>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadServerIslands, serverIslandAddress } from '../../src/dom/server-islands.ts'
+import { loadServerIslands, serverIslandAddress, serverIslandOrigin } from '../../src/dom/server-islands.ts'
 
 /** A placeholder as the loader sees it: its attribute, whether it is on the page, what it was filled with. */
 function wrapper(token: string) {
@@ -84,6 +84,20 @@ describe('loadServerIslands (decision 0017)', () => {
       const fetcher = answer('<p>Hi</p>')
       await loadServerIslands({ base, root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
       expect(fetcher).toHaveBeenCalledWith(`${asked}?island=${encodeURIComponent(`tok-${base}`)}`, expect.anything())
+    }
+  })
+
+  it('asks a route at another address of the site with the visitor\'s cookies for it, and refuses anything but an http(s) origin (plan FK1)', async () => {
+    const one = wrapper('tok-o')
+    const fetcher = answer('<p>Hi</p>')
+    await loadServerIslands({ origin: 'https://islands.api.example.com', base: '/ignored', root: root(one.element), fetcher: fetcher as unknown as typeof fetch })
+    expect(fetcher).toHaveBeenCalledWith('https://islands.api.example.com/shade-island?island=tok-o', { credentials: 'include', headers: { accept: 'text/html' } })
+    expect(serverIslandOrigin('http://localhost:4323/')).toBe('http://localhost:4323/shade-island')
+    for (const origin of ['https://islands.example.com/x', 'javascript:alert(1)', '//islands.example.com', 'islands.example.com', 'https://islands.example.com?x', 'ftp://islands.example.com', '']) {
+      expect(() => serverIslandOrigin(origin), origin).toThrow(/origin must be an http\(s\) address/)
+      const refused = answer('<p>Hi</p>')
+      await expect(loadServerIslands({ origin, root: root(wrapper('tok').element), fetcher: refused as unknown as typeof fetch })).rejects.toThrow(/origin/)
+      expect(refused).not.toHaveBeenCalled()
     }
   })
 

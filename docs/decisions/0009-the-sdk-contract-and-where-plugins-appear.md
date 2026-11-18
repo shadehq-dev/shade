@@ -296,7 +296,10 @@ where plugins add modules.
     `SectionLabel` (the mono, uppercase label). AP3 adds `SettingRow` (a switch with its label and one line of help;
     `FieldRenderer` draws every toggle field as one, so a plugin's settings form has it without code) and
     `ConnectionCard` (an outside service: connected or not in words, its account, the data it receives, connect and
-    disconnect; the newsletter's Brevo is its first user). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
+    disconnect; the newsletter's Brevo is its first user). AP2, with the shop's orders, adds `StatusBadge` (a state in a
+    dot and a word, from the screen's one map of its states to tones), `ListDetail` (a list with the selected item
+    beside it on a wide screen and as a sheet below that), `Timeline` (what happened, when, by whom or what) and
+    `KeyValue` (label and value rows, a row without a value left out). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
     in step with every Nuxt UI release, for no gain the theme doesn't already give), and a separate
     `@shadestack/plugin-sdk/admin` package (a plugin's pages take the admin's components from the host at runtime,
     decision [0007](0007-trusted-and-untrusted-plugins.md), so a package would ship a second copy).
@@ -585,5 +588,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
   admin-patterns, AP1).
 - 18 November 2026: `SettingRow` and `ConnectionCard` join the admin patterns, experimental; every toggle field is
   drawn as a `SettingRow` (point 16; plan admin-patterns, AP3).
+- 18 November 2026: `StatusBadge`, `ListDetail`, `Timeline` and `KeyValue` join the admin patterns, experimental; the
+  shop's orders screen is their first user (point 16; plan admin-patterns, AP2).
 - 18 November 2026: `importBulkSubscribers` and its types join the experimental bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31.7; point 6).
 - 18 November 2026: principles review (Dimitri): point 6: "experimental" covers the SDK's shape only; stored data follows the release rules, and a second user is a different plugin, not a fixture.

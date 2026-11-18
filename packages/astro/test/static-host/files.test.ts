@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { pathToFileURL } from 'node:url'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { shade } from '../../src/integration.ts'
-import { headersFile, redirectsFile, routesFile } from '../../src/static-host/files.ts'
+import { edgeFunctionFile, forwardSource, headersFile, redirectsFile } from '../../src/static-host/files.ts'
 import { staticHostOptions, writeStaticHostFiles } from '../../src/static-host/index.ts'
 
 const targets = { userApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
@@ -33,9 +34,9 @@ describe('_headers', () => {
   })
 })
 
-describe('_redirects and _routes.json', () => {
-  it('Cloudflare Pages: the redirects only', () => {
-    const { text } = redirectsFile({ host: 'cloudflare-pages', redirects, pagePaths: new Set(), notFoundLanguages: ['en'] })
+describe('_redirects', () => {
+  it('Cloudflare: the redirects only', () => {
+    const { text } = redirectsFile({ host: 'cloudflare', redirects, pagePaths: new Set(), notFoundLanguages: ['en'] })
     expect(text.split('\n').slice(1)).toEqual(['/team /over-ons 301', '/team/ /over-ons 301', ''])
   })
 
@@ -50,12 +51,6 @@ describe('_redirects and _routes.json', () => {
     const { text: alone } = redirectsFile({ host: 'netlify', redirects: [], pagePaths: new Set(), notFoundLanguages: [] })
     expect(alone.split('\n').slice(1)).toEqual([''])
   })
-
-  it('_routes.json runs the worker only for forwarded paths with a target', () => {
-    expect(JSON.parse(routesFile(targets)!)).toEqual({ version: 1, include: ['/api/v1/user/*', '/_server-islands/*'], exclude: [] })
-    expect(JSON.parse(routesFile({ userApiUrl: targets.userApiUrl })!).include).toEqual(['/api/v1/user/*'])
-    expect(routesFile({})).toBeNull()
-  })
 })
 
 describe('the staticHost option', () => {
@@ -63,8 +58,9 @@ describe('the staticHost option', () => {
     expect(staticHostOptions(undefined, {})).toBeNull()
     expect(staticHostOptions(false, { SHADE_STATIC_HOST: 'netlify' })).toBeNull()
     expect(staticHostOptions(undefined, { SHADE_STATIC_HOST: 'netlify', USER_API_URL: 'https://api.example.com' })).toEqual({ host: 'netlify', userApiUrl: 'https://api.example.com' })
-    expect(staticHostOptions({ host: 'cloudflare-pages', siteServerUrl: 'https://n.example' }, { SITE_SERVER_URL: 'https://other.example' })).toEqual({ host: 'cloudflare-pages', siteServerUrl: 'https://n.example' })
-    expect(() => staticHostOptions(undefined, { SHADE_STATIC_HOST: 'vercel' })).toThrow(/cloudflare-pages, netlify/)
+    expect(staticHostOptions({ host: 'netlify', siteServerUrl: 'https://n.example' }, { SITE_SERVER_URL: 'https://other.example' })).toEqual({ host: 'netlify', siteServerUrl: 'https://n.example' })
+    expect(staticHostOptions(undefined, { SHADE_STATIC_HOST: 'cloudflare' })).toEqual({ host: 'cloudflare' })
+    expect(() => staticHostOptions(undefined, { SHADE_STATIC_HOST: 'cloudflare-pages' })).toThrow(/cloudflare, netlify/)
   })
 
   it('adds the static host\'s step last', () => {
@@ -99,14 +95,18 @@ describe('writeStaticHostFiles', () => {
   }) as typeof fetch
   const log = { info: () => {}, warn: () => {} }
 
-  it('Cloudflare Pages: headers, redirects, the worker and its routes, the language\'s 404.html; no Caddy rules', async () => {
+  it('Cloudflare: headers, redirects, the language\'s 404.html; no worker in the build (it is @shadestack/cloudflare\'s); no Caddy rules', async () => {
     const out = await build()
-    await writeStaticHostFiles(out, { host: 'cloudflare-pages', apiUrl: 'https://admin.example', token: 't', ...targets, fetch: api }, log)
-    expect((await readdir(out)).sort()).toEqual(['404.html', '_headers', '_redirects', '_routes.json', '_worker.js', 'en', 'nieuws'])
+    const warnings: string[] = []
+    await writeStaticHostFiles(out, { host: 'cloudflare', apiUrl: 'https://admin.example', token: 't', ...targets, fetch: api }, { info: () => {}, warn: message => warnings.push(message) })
+    expect((await readdir(out)).sort()).toEqual(['404.html', '_headers', '_redirects', 'en', 'nieuws'])
+    expect(warnings).toEqual([expect.stringMatching(/SHADE_ISLAND_SECRET or SHADE_ISLAND_URL is not set/)])
+    warnings.length = 0
+    await writeStaticHostFiles(out, { host: 'cloudflare', apiUrl: 'https://admin.example', sealedIslands: true, fetch: api }, { info: () => {}, warn: message => warnings.push(message) })
+    expect(warnings).toEqual([])
     expect(reads).toContain('https://admin.example/api/v1/content/website/redirects')
     expect(await readFile(join(out, 'en', '404.html'), 'utf8')).toBe('<p>Not found</p>')
     expect((await readFile(join(out, '_redirects'), 'utf8')).split('\n').slice(1)).toEqual(['/team /over-ons 301', '/team/ /over-ons 301', ''])
-    expect(await readFile(join(out, '_worker.js'), 'utf8')).toContain('const TARGETS = {"userApiUrl":"https://api.example.com","siteServerUrl":"https://node.example.com"}')
   })
 
   it('Netlify: the Edge Function in the site\'s root, outside the build; a path in a target is dropped, as Caddy\'s upstream', async () => {
@@ -129,5 +129,77 @@ describe('writeStaticHostFiles', () => {
     await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', root, fetch: api }, log)
     expect(await readdir(join(root, '.netlify', 'v1', 'edge-functions'))).toEqual([])
     await expect(writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', siteServerUrl: 'ftp://x', fetch: api }, log)).rejects.toThrow(/SITE_SERVER_URL must be an http/)
+  })
+})
+
+describe('the generated Netlify Edge Function', () => {
+  const dir = mkdtemp(join(tmpdir(), 'shade-edge-'))
+  afterAll(async () => rm(await dir, { recursive: true, force: true }))
+  type EdgeModule = { default: (request: Request, context: { ip?: string }) => Promise<Response | undefined>, config: { path: string[], name: string } }
+
+  async function load(name: string, forTargets: typeof targets | { userApiUrl: string }) {
+    const source = await forwardSource()
+    const text = edgeFunctionFile(source, forTargets)
+    const file = join(await dir, `${name}.js`)
+    await writeFile(file, text)
+    return { text, module: (await import(pathToFileURL(file).href)) as EdgeModule }
+  }
+
+  /** Netlify's runtime global and the outgoing fetch, for one call. */
+  async function run<T>(environment: Record<string, string>, body: (seen: Headers[]) => Promise<T>): Promise<{ result: T, seen: Headers[] }> {
+    const seen: Headers[] = []
+    const original = globalThis.fetch
+    const global = globalThis as { Netlify?: unknown }
+    global.Netlify = { env: { get: (name: string) => environment[name] } }
+    globalThis.fetch = (async (_input: URL | RequestInfo, init: RequestInit = {}) => {
+      seen.push(new Headers(init.headers))
+      return new Response('ok')
+    }) as typeof fetch
+    try {
+      return { result: await body(seen), seen }
+    } finally {
+      globalThis.fetch = original
+      delete global.Netlify
+    }
+  }
+
+  it('has no imports, and is declared inline for the forwarded paths with a target only', async () => {
+    const { text, module } = await load('both', targets)
+    expect(text).not.toMatch(/^\s*import /m)
+    expect(text.match(/^export .*/gm)).toEqual(['export default async (request, context) => {', expect.stringMatching(/^export const config = \{ path: \[/)])
+    expect(module.config).toEqual({ path: ['/api/v1/user/*', '/_server-islands/*'], name: 'SHADE forwarding', generator: '@shadestack/astro' })
+    expect((await load('api', { userApiUrl: targets.userApiUrl })).module.config.path).toEqual(['/api/v1/user/*'])
+  })
+
+  it('reads SHADE_PROXY_SECRET from Netlify.env and the visitor\'s address from context.ip, never from the file or a header', async () => {
+    const secret = 'test-proxy-secret-0123456789abcdef'
+    const { text, module } = await load('secret', targets)
+    expect(text).not.toContain(secret)
+    expect(text).toContain('Netlify.env.get(\'SHADE_PROXY_SECRET\')')
+    const request = () => new Request('https://site.example/api/v1/user/account', {
+      headers: { 'x-nf-client-connection-ip': '198.51.100.2', 'x-forwarded-for': '198.51.100.3', 'x-shade-client-ip': '198.51.100.4' }
+    })
+    const { seen } = await run({ SHADE_PROXY_SECRET: secret }, async () => {
+      await module.default(request(), { ip: '203.0.113.7' })
+      await module.default(new Request('https://site.example/_server-islands/Account'), { ip: '203.0.113.7' })
+    })
+    expect([seen[0]!.get('x-shade-proxy-secret'), seen[0]!.get('x-shade-client-ip'), seen[0]!.get('x-forwarded-for'), seen[0]!.get('x-nf-client-connection-ip')]).toEqual([secret, '203.0.113.7', '203.0.113.7', null])
+    expect([seen[1]!.get('x-shade-proxy-secret'), seen[1]!.get('x-shade-client-ip')]).toEqual([null, null])
+
+    const { seen: without } = await run({}, async () => module.default(request(), { ip: '203.0.113.7' }))
+    expect([without[0]!.get('x-shade-proxy-secret'), without[0]!.get('x-shade-client-ip'), without[0]!.get('x-forwarded-for')]).toEqual([null, null, '203.0.113.7'])
+  })
+
+  it('answers with the handler\'s rules, and leaves any other path to the static files', async () => {
+    const { module } = await load('rules', targets)
+    const { result } = await run({}, async () => ({
+      other: await module.default(new Request('https://site.example/over-ons/'), { ip: '203.0.113.7' }),
+      put: await module.default(new Request('https://site.example/_server-islands/Account', { method: 'PUT', body: 'x' }), { ip: '203.0.113.7' }),
+      island: await module.default(new Request('https://site.example/_server-islands/Account'), {})
+    }))
+    expect(result.other).toBeUndefined()
+    expect(result.put!.status).toBe(405)
+    expect(result.island!.headers.get('cache-control')).toBe('private, no-store')
+    expect(result.island!.headers.get('x-frame-options')).toBe('SAMEORIGIN')
   })
 })

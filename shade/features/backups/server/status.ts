@@ -3,6 +3,8 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { raiseAlert } from '../../errors/server/index.ts'
+// The backups rule it raises, registered wherever it can be raised.
+import './alerts.ts'
 import { BACKUP_STALE_HOURS, type BackupRunView, type BackupStatus } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 
