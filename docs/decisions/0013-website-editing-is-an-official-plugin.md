@@ -49,8 +49,8 @@ What changed from the old records:
   webhook, was the deploy webhook), and "deploy" only for shipping a new SHADE image; `rebuild.request` (was
   `deploy.request`); the scheduled-publish schedule (was the schedules job); team members (was editors, except the
   `editor` role and the visual editor); user accounts (was visitor accounts); the plugin's builds (were its deploys).
-- **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; a forms plugin owns the form builder; this
-  plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
+- **Forms** (Dimitri, 21 October 2026): the forms plugin owns the form builder and the intake (since 18 November 2026,
+  batch E3a; first only the builder); this plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
 - The editor's own decisions (C1, C5, C6) were reserved as old 0066 to old 0068. C1 is
   [0021](0021-editing-over-the-real-frontend.md), C6 is [0022](0022-what-each-editor-role-may-change.md); C5 was
   recorded in the records it changed.
@@ -226,13 +226,14 @@ What changed from the old records:
     - **Starter components**, which an admin adds to the library from the Components screen when they choose; once
       added each is an ordinary component, and a name the library already has is left alone. The plugin's own: Section,
       Spacer, Columns, Grid, Text, Hero, Call to action, Features with Feature, FAQ with Question, Download, List,
-      Cards, Account, Search, Form and the language switcher, and four account starters (Sign in, Create account, New
+      Cards, Account, Search and the language switcher, and four account starters (Sign in, Create account, New
       password, My account), each an interactive part using the account action, linking to the others' pages through
       link properties (`/account`, `/sign-up`, `/reset-password` by default). List and Cards loop over one data source,
       chosen when added, and are added once per source (`list-website-posts`). Search is a client island that searches
-      the site's index and repeats over its results. Form is built from a published form of the form builder, chosen
-      when added, its fields as elements with their texts in the site's languages, and sends to that form (added once
-      per form, `form-contact`). The language switcher repeats over `page.languages`, the page's own language as text
+      the site's index and repeats over its results. Form is the forms plugin's starter, not this plugin's (built 18 November 2026, batch E3a): it is built from a
+      published form, chosen when added with the starter's `pick` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+      point 21), its fields as elements with their texts in the site's languages, and sends to that form with
+      `callRoute` (added once per form, `form-contact`; this plugin's own Form starter and `form: true` are gone). The language switcher repeats over `page.languages`, the page's own language as text
       and the others as links named in their own language.
     - **Starters from other plugins** (`accepts: { starters }`, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)
       point 21): the Components screen lists them beside its own with the plugin they come from, while both plugins are
@@ -249,9 +250,7 @@ What changed from the old records:
       content check); anyone else saves a page or component with its embeds unchanged.
 14. **What core keeps**, for any collection and any plugin:
     - the json field, whose check the plugin keeping the site brings ([0014](0014-pages-are-a-typed-node-tree.md)
-      point 8); the forms intake
-      ([0010](0010-services-shade-gives-plugins.md): the form builder goes to a forms plugin, and this plugin only
-      places a form on a page); data sources ([0005](0005-collections-fields-languages-and-media.md));
+      point 8); data sources ([0005](0005-collections-fields-languages-and-media.md));
     - the paths registry: where entries with an address live, for any collection, and where each was last public
       (`public_paths`, per language);
     - preview tokens and preview links (the canvas protocol is the editor's, `@shadestack/tree/canvas`,
@@ -386,8 +385,8 @@ What changed from the old records:
 - **Unprefixed read models** (old 0059 point 2 before its "since then" note): read routes and site keys first come,
   first served, so a second plugin keeping a website (a shop's own pages) could clash. A prefix per plugin settles it
   for routes.
-- **Core's own analytics, forms or the Astro site in this plugin** (old 0043 point 3's list): the forms intake stays in
-  core because systems collect submissions too, and the form builder is a forms plugin of its own, so a site without
+- **Core's own analytics, forms or the Astro site in this plugin** (old 0043 point 3's list): the forms plugin has the intake
+  and the builder, because systems collect submissions too, so a site without
   this plugin can still show forms ([0010](0010-services-shade-gives-plugins.md)); analytics is its own plugin
   ([0018](0018-privacy-and-the-european-market.md)); SHADE's site is a frontend in its own repository
   ([0017](0017-frontends-and-the-rendering-core.md)).
@@ -513,3 +512,4 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
   rank 2).
 - 17 November 2026: after a publish core follows only the addresses it may have moved (`AddressSource.moved`; point 15;
   read and publish speed RP3).
+- 18 November 2026: the Form starter is the forms plugin's, with a pick of the form; this plugin's own Form starter and `form: true` are gone, and core keeps no forms intake (points 8 and 14; batch E3a).

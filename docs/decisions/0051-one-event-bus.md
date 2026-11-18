@@ -5,7 +5,7 @@ in four parts, all built on 16 November 2026: the event, the catalog, `emitEvent
 events (part 1); durable and immediate delivery, core's listeners on the bus, waiting while a plugin is off, the emit
 caps (part 2); plugins' `on` and the hooks as subscriptions (part 3); the adapters, and untrusted plugins' `on` list
 (part 4); the hook runner removed right after (`ctx.hooks`, `HookRunner`, `noopHooks`, `test.hooks`). Left: the
-forms and payments adapters of point 6 come with their plugins (E3, E2). Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+forms adapter of point 6 is built (batch E3a, 18 November 2026), and the payments one with E2 (18 November 2026). Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -30,7 +30,7 @@ is how 0049's extension point D5 (events for a finished build and a deleted medi
 - **Media files deleted** (`onMediaFilesDeleted`) and **maintenance changes** (`onMaintenanceChange`): in-process
   listener sets of their own.
 
-Single-purpose deliveries ride beside them: form deliveries, payments' `onStatus` (retried by the provider), the
+Single-purpose deliveries ride beside them: form deliveries (gone with core's forms), payments' `onStatus` (retried by the provider; gone with E2), the
 rebuild trigger's in-memory debounce, purges, cache tag clearing, `onEnable`/`onDisable`, the error forwarder.
 
 Gaps that follow from this: core events and hooks are lost on a crash; the search index job is queued after the commit,
@@ -61,7 +61,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 4. **Two kinds of delivery, chosen per subscription:**
    - **durable**: from the outbox, on the queue, at least once, retried with backoff, recorded per subscriber (outcome,
      tries, last error; resend for admins), each subscriber idempotent on `id`. For whatever must not be lost: the
-     search index, path moves, review withdrawal, plugin hooks, plugin events, webhooks, form deliveries, purges.
+     search index, path moves, review withdrawal, plugin hooks, plugin events, webhooks, purges.
    - **immediate**: in the emitting process right after commit, at most once, for cheap effects whose loss a
      reconcile repairs and that must happen before the answer: cache tag clearing (its owed epoch already repairs it),
      team presence, realtime "ask again". An immediate subscription names its repair, or it is refused.
@@ -95,9 +95,13 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
      after publishing still rebuilds.
    - **0049's extension point D5**: `publishing.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
      them, and plugins can too. `onMediaFilesDeleted` goes.
-   - **Form deliveries** (after E3) and **payments' status** (after E2): the forms plugin's per-form delivery is a
-     subscription with a filter on the form; the payments plugin emits `payments.payment.<status>` and commerce
-     subscribes, the provider's retries feeding one emit per status.
+   - **Form submissions** (built 18 November 2026, batch E3a; decided with Dimitri) and **payments' status** (built with E2, 18 November 2026):
+     the forms plugin emits one event, `forms.submission.received`, and a subscriber filters on `form.key` itself; an
+     admin's per-form connection, resend and per-form webhook consent are not rebuilt and wait until after 0.1.0, and
+     core has no form deliveries. The payments plugin emits `payments.payment.<status>` and `payments.payment.refunded` in the webhook's
+     transaction, and commerce subscribes durably in `on`, keeping to its own payments by the event's `source` and
+     reading the payment again. Mollie's retries feed one emit per change; `onStatus`, `handled_status` and the
+     missed-status delivery on switch-on are gone.
    - **Errors**: `errors.error.reported` is an immediate event, never durable, so a failing subscriber cannot feed
      itself; the error forwarder is its one plugin subscriber.
 7. **What stays outside the bus.** announce/follow is infrastructure between containers ("re-read Postgres"), not a
@@ -108,7 +112,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
    limit of 0002 point 17. No ordering is promised; `at` and the subject's version let a subscriber drop stale events.
 9. **What new plugins build on.** A plugin declares its events with schema and views in `emits`, emits with `emit(ctx,
    …)` inside its own transactions, and hears core's and other plugins' events in `on`, choosing `durable`
-   (default) or `immediate`. Payments emits status events; forms emits submissions and subscribes per form; editorial
+   (default) or `immediate`. Payments emits status events; forms emits submissions (each subscriber filters on the form's key); editorial
    subscribes to entry events (translation state, review withdrawal) and emits its own; import emits one event per
    finished import.
 
@@ -138,7 +142,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 
 ## Consequences
 - Core events and hooks survive a crash; the search index job and path moves no longer depend on the request finishing.
-- One delivery record and resend for every durable subscriber, not only webhooks and forms.
+- One delivery record and resend for every durable subscriber, not only webhooks.
 - Plugins declare events once for other plugins, the sandbox and webhooks; core can offer its own events to webhooks.
 - Hooks become durable and run as the plugin: the website plugin's two hook handlers (`onAddressesMoved`,
   `onPluginSwitch`) and appointments' (`onPluginSettings`) declare the grants they use.
@@ -198,3 +202,5 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - 17 November 2026: `emitEvents` writes the events of one change together; the paths follow, a plugin switch and the
   deleted media files use it (point 3; read and publish speed RP4). Core's own: plugins still emit one at a time.
 - 17 November 2026: a new catalog event, `team.member.email-changed` (`{ from, to }`), is how a plugin's records follow a person's address (batch C8, [0010](0010-services-shade-gives-plugins.md) point 32); no external view, as it holds personal data.
+- 18 November 2026: batch E3a built the forms adapter of point 6 differently from its first wording: the forms plugin emits `forms.submission.received` and subscribers filter on `form.key` themselves; the per-form delivery, connect and resend are not rebuilt (Dimitri).
+- 18 November 2026: point 6's payments adapter built with batch E2: the payments plugin emits `payments.payment.<status>`, commerce hears it in `on`.

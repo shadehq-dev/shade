@@ -39,18 +39,18 @@ describe('outside services (decision 0019 point 13)', () => {
   })
 
   it('lets an admin try one now: the next call is its probe, and it is audited', async () => {
-    for (let i = 0; i < 5; i++) await throughBreaker('payments', 'https://api.mollie.com/v2', failing, { timeoutMs: 10_000 })
-    await expect(retryOutsideService(ctx(editor), { key: 'payments:api.mollie.com' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    for (let i = 0; i < 5; i++) await throughBreaker('email', 'https://smtp.example.org', failing, { timeoutMs: 10_000 })
+    await expect(retryOutsideService(ctx(editor), { key: 'email:smtp.example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Announced, so every container forgets the breaker it saw open and asks again (decision 0019 point 13.10).
     const published: unknown[] = []
     const announcing = { ...ctx(), messages: { publish: async (channel: string, message: unknown) => void published.push([channel, message]) } } as unknown as ServiceContext
-    const after = await retryOutsideService(announcing, { key: 'payments:api.mollie.com' })
-    expect(after).toMatchObject([{ key: 'payments:api.mollie.com', state: 'half-open' }])
+    const after = await retryOutsideService(announcing, { key: 'email:smtp.example.org' })
+    expect(after).toMatchObject([{ key: 'email:smtp.example.org', state: 'half-open' }])
     expect(published).toEqual([['breakers', { kind: 'reset' }]])
-    expect(await test.db.select().from(tables.auditLog)).toMatchObject([{ action: 'breakers.reset', targetType: 'breaker', targetId: 'payments:api.mollie.com', summary: 'Tried api.mollie.com again for payments', actorName: 'Ann' }])
+    expect(await test.db.select().from(tables.auditLog)).toMatchObject([{ action: 'breakers.reset', targetType: 'breaker', targetId: 'email:smtp.example.org', summary: 'Tried smtp.example.org again for email', actorName: 'Ann' }])
     // The probe answers: closed, and nothing left to try.
-    await throughBreaker('payments', 'https://api.mollie.com/v2', () => Promise.resolve(new Response('{}')), { timeoutMs: 10_000 })
+    await throughBreaker('email', 'https://smtp.example.org', () => Promise.resolve(new Response('{}')), { timeoutMs: 10_000 })
     expect(await listOutsideServices(ctx())).toEqual([])
-    await expect(retryOutsideService(ctx(), { key: 'payments:api.mollie.com' })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'health.outsideServices.errors.notOpen' })
+    await expect(retryOutsideService(ctx(), { key: 'email:smtp.example.org' })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'health.outsideServices.errors.notOpen' })
   })
 })

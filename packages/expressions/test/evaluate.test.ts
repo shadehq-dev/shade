@@ -12,7 +12,7 @@ const values: ScopeValues = {
     title: 'Hello world',
     subtitle: null,
     count: 7,
-    price: { amountCents: 123456, currency: 'EUR' },
+    price: { amount: 123456, currency: 'EUR' },
     published: '2026-10-18',
     starts: '2026-10-18T14:30:00Z',
     featured: true,
@@ -254,9 +254,9 @@ describe('evaluate: every function', () => {
     expect(String(run('formatMoney(entry.price)')).replace(/\s/g, ' ')).toBe('€ 1.234,56')
     expect(run('formatMoney(entry.price)', en)).toBe('€1,234.56')
     expect(fails('formatMoney(entry.count)')).toMatch(/^type@: formatMoney needs an amount of money/)
-    expect(fails('formatMoney(x)', nl, { x: { amountCents: 1.5, currency: 'EUR' } })).toMatch(/^range@/)
-    expect(fails('formatMoney(x)', nl, { x: { amountCents: 1, currency: 'euro' } })).toMatch(/^type@: formatMoney needs a currency code/)
-    expect(fails('formatMoney(x)', nl, { x: { amountCents: 1, currency: 'ZZZ' } })).toEqual({ value: expect.any(String) })
+    expect(fails('formatMoney(x)', nl, { x: { amount: 1.5, currency: 'EUR' } })).toMatch(/^range@/)
+    expect(fails('formatMoney(x)', nl, { x: { amount: 1, currency: 'euro' } })).toMatch(/^type@: formatMoney needs a currency code/)
+    expect(fails('formatMoney(x)', nl, { x: { amount: 1, currency: 'ZZZ' } })).toEqual({ value: expect.any(String) })
   })
 
   it('translates by key, and refuses a key the site doesn\'t have', () => {

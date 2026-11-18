@@ -9,7 +9,7 @@ export const emailLog = pgTable('email_log', {
   id: id(),
   to: jsonb('to').$type<string[]>().notNull(),
   subject: text('subject').notNull(),
-  /** What sent it: `forms`, `test`. */
+  /** What sent it: `test`. */
   source: text('source').notNull(),
   /**
    * `sent`, `failed` (given up), `retrying` (on the queue, known issue 3.8), `suppressed` (not sent: every address was

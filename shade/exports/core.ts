@@ -216,7 +216,6 @@ export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../featu
 export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../features/email/server/templates.ts'
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
-export * from '../features/payments/server/payments.ts'
 export * from '../business/time-rules/server/time-rules.ts'
 export * from '../features/users/server/users.ts'
 export * from '../features/users/server/auth-loader.ts'
@@ -229,8 +228,6 @@ export { createLocation, deleteLocation, listLocations, mainLocation, updateLoca
 export { listVatRates, setVatRate, vatRatesAt } from '../business/tax/server/rates.ts'
 export { checkVatNumber, setTaxSeams, setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
-export * from '../features/forms/server/forms.ts'
-export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).
 export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
@@ -258,7 +255,5 @@ export * from '../features/privacy/server/privacy.ts'
 export * from '../features/errors/server/errors.ts'
 export * from '../features/errors/server/alerts.ts'
 export * from '../features/errors/server/background.ts'
-export type { PaymentProvider } from '../features/payments/server/providers/types.ts'
-export { createMollieProvider } from '../features/payments/server/providers/mollie.ts'
 // Core's own schedules, registered by each feature (review kernel 3), for the worker.
 export { coreSchedules, registerCoreSchedule, type CoreScheduleEnvironment } from '../kernel/schedules/registry.ts'

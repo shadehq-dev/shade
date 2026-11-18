@@ -43,7 +43,7 @@ import { trace } from '../../../../../kernel/trace.ts'
  * - pages: ai read + write, the ai role reads, creates and updates;
  * - menu: ai read only, although the ai role may update;
  * - posts: ai read + write;
- * - forms (built in): ai off, and the ai role has nothing on it.
+ * - entry-probe cards: ai off, and the ai role has nothing on it.
  */
 
 /** A section of a page's tree: its heading and, with `image`, a picture. */
@@ -92,7 +92,7 @@ describe('MCP tool surface (static)', () => {
   })
 
   it('never lets MCP publish or delete entries of any collection, a plugin\'s too', () => {
-    expect(isMcpForbidden('collections.forms.publish')).toBe(true)
+    expect(isMcpForbidden('collections.posts.publish')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.publish')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.delete')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.update')).toBe(false)
@@ -129,7 +129,7 @@ describe('MCP server (creation)', () => {
   }
 
   it('refuses a tool with a forbidden action', () => {
-    expect(() => createMcpServer(unused, { tools: [tool('publish_form', 'collections.forms.publish' as never)] })).toThrow(/never allowed over MCP/)
+    expect(() => createMcpServer(unused, { tools: [tool('publish_post', 'collections.posts.publish' as never)] })).toThrow(/never allowed over MCP/)
   })
 
   it('refuses duplicate tool names', () => {
@@ -272,8 +272,8 @@ describe('MCP tools (runtime)', () => {
     it('refuses writes without ai.write and every tool without ai, even when the permission exists', async () => {
       const menu = await call(getEntryTool, { collection: MENU, id: '1' }) as { meta: { latestVersionId: string | null } }
       await expectError(call(updateDraftEntryTool, { collection: MENU, id: '1', data: {}, baseVersionId: menu.meta.latestVersionId }), 'FORBIDDEN', /not available to AI/)
-      await expectError(call(getEntryTool, { collection: 'forms', id: '00000000-0000-4000-8000-000000000000' }), 'FORBIDDEN', /not available to AI/)
-      await expectError(call(listEntriesTool, { collection: 'forms' }), 'FORBIDDEN', /not available to AI/)
+      await expectError(call(getEntryTool, { collection: 'entry-probe-cards', id: '00000000-0000-4000-8000-000000000000' }), 'FORBIDDEN', /not available to AI/)
+      await expectError(call(listEntriesTool, { collection: 'entry-probe-cards' }), 'FORBIDDEN', /not available to AI/)
       await expectError(call(getEntryTool, { collection: 'unknown', id: '1' }), 'NOT_FOUND')
     })
 
@@ -345,7 +345,7 @@ describe('MCP tools (runtime)', () => {
     })
 
     it('marks a tool destructive when its spec says so, and only then', async () => {
-      const remove = defineTool({ name: 'remove_thing', description: 'test', action: 'collections.forms.update', readOnly: false, destructive: true, input: z.object({}), handler: async () => null })
+      const remove = defineTool({ name: 'remove_thing', description: 'test', action: 'media.update', readOnly: false, destructive: true, input: z.object({}), handler: async () => null })
       options = { tools: [...MCP_TOOLS, remove as McpToolSpec] }
       const tools = (await rpc('tools/list')).result!.tools as { name: string, annotations: Record<string, boolean> }[]
       expect(tools.find(tool => tool.name === 'remove_thing')!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
@@ -383,12 +383,12 @@ describe('MCP tools (runtime)', () => {
     })
 
     it('returns FORBIDDEN when the ai role lacks the action, and validation issues as text', async () => {
-      // forms: the ai role has nothing on it.
-      const denied = await callTool('update_draft_entry', { collection: 'forms', id: '00000000-0000-4000-8000-000000000000', data: {}, baseVersionId: null })
+      // cards: the ai role has nothing on it.
+      const denied = await callTool('update_draft_entry', { collection: 'entry-probe-cards', id: '00000000-0000-4000-8000-000000000000', data: {}, baseVersionId: null })
       expect(denied.isError).toBe(true)
-      expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.forms\.update/)
+      expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.entry-probe-cards\.update/)
       // Counted for the ai user, like a refusal over the API (decision 0019), and not an error for the log.
-      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.forms.update' }]))
+      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.entry-probe-cards.update' }]))
 
       const page = await pageWithSections()
       const invalid = await callTool('update_draft_entry', { collection: PAGES, id: page.id, data: { title: 42 }, baseVersionId: page.meta.latestVersionId })

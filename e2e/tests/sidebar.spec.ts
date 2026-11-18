@@ -6,8 +6,7 @@ test('the sidebar holds daily work, and the settings area its own menu', async (
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  // Work: the inbox, the content, the plugins' pages; no admin screens, no "Extensions", no AI changes of its own.
-  await expect(sidebar.getByRole('link', { name: 'Form submissions' })).toBeVisible()
+  // Work: the content, the reviews, the plugins' pages; no admin screens, no "Extensions", no AI changes of its own.
   await expect(sidebar.getByRole('link', { name: 'Reviews' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'AI changes' })).toHaveCount(0)
   await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
@@ -59,7 +58,7 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await page.goto('/')
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
   const menu = page.getByRole('dialog')
-  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'Form submissions' })).toBeVisible()
+  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'Reviews' })).toBeVisible()
   const box = (await menu.boundingBox())!
   expect(box.x).toBeLessThanOrEqual(1)
   expect(box.height).toBeGreaterThan(700)

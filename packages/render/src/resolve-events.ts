@@ -27,7 +27,7 @@ export function resolveEvents(r: Resolver, node: ElementNode, ctx: Ctx): Templat
 
 /** An event's actions, or null when one can't run (then none of them do). */
 function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx: Ctx, island: IslandContext): TemplateAction[] | null {
-  const { input, runtime, attributeContext, report, templateValue } = r
+  const { runtime, attributeContext, report, templateValue } = r
   const out: TemplateAction[] = []
   const refuse = (reason: string) => {
     report(ctx, nodeId, { code: 'event', place: `events.${handler.on}`, reason })
@@ -81,11 +81,6 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
       case 'submitForm':
         out.push(action)
         break
-      case 'sendForm': {
-        if (!Object.hasOwn(island.states, action.status) || island.states[action.status]!.type !== 'text') return refuse(`There is no text state ${action.status}`)
-        out.push({ action: 'sendForm', ...(action.form !== undefined ? { form: action.form } : {}), to: action.to, status: action.status, ...(input.pageId ? { page: input.pageId } : {}) })
-        break
-      }
       case 'copyText': {
         if (action.status !== undefined && (!Object.hasOwn(island.states, action.status) || island.states[action.status]!.type !== 'text')) return refuse(`There is no text state ${action.status}`)
         const text = templateValue(action.text, ctx, nodeId, `events.${handler.on}`)

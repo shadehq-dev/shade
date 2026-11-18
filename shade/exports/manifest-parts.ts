@@ -20,7 +20,6 @@ import '../features/events/server/manifest.ts'
 import '../features/errors/server/manifest.ts'
 // The capabilities of files, realtime updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
 import '../features/files/server/manifest.ts'
-import '../features/forms/server/manifest.ts'
 // A plugin's own shape in an instance's export (decision 0003 point 11.4).
 import '../features/instance-export/server/manifest.ts'
 // The kv capability and its privacy entry (decisions 0010, 0018): kv registers the capability it gives.
@@ -31,7 +30,6 @@ import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0005 point 12).
 import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
-import '../features/payments/server/manifest.ts'
 import '../features/plugin-manager/server/manifest.ts'
 import '../features/publishing/server/manifest.ts'
 // Plugins' jobs and the queue capability (decision 0003 point 8).

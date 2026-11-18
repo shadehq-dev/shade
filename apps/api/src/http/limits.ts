@@ -39,8 +39,6 @@ export const LIMITS = {
   userData: { limit: 10, windowMs: HOUR, key: 'ip', name: 'user.data' },
 
   // ── Visitors and providers (routes/user.ts) ──
-  /** Sending a form, per visitor: the spam check's limit that plugins' public forms declare too (`SPAM_CHECK_RATE_LIMIT`, `kernel/spam.ts`). */
-  formSubmit: { limit: 5, windowMs: 10 * MINUTE, key: 'ip', name: 'forms.submit' },
   /** Browser errors from the site's own pages, per IP. */
   siteErrors: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'errors.report' },
   /** Consent receipts from the site's banner (decision 0018 point 6), per IP: 20 choices in ten minutes. */
@@ -49,8 +47,6 @@ export const LIMITS = {
   linkView: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'links.view' },
   /** Using a signed link, per IP. */
   linkUse: { limit: 10, windowMs: 10 * MINUTE, key: 'ip', name: 'links.use' },
-  /** The payment provider's webhook, per IP. */
-  paymentsWebhook: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'payments.webhook' },
   // Brevo's bounce webhook (decision 0010 point 29): far above what bounces need, so a flood never reaches Brevo's API.
   emailEvents: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'email.events' },
 

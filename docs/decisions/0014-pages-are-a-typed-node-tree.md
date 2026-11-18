@@ -109,7 +109,10 @@ What changed from the old records:
      ([0005](0005-collections-fields-languages-and-media.md) point 6). The URL rules live in `@shadestack/expressions`
      (`urls.ts`); the tree re-exports them;
    - ids and form names that would clobber the DOM: none may be the name of a property of Document, HTMLFormElement or
-     Window (`submit`, `action`, `cookie`, `location`, `elements`, `length`, `name`…), and names are literal only;
+     Window (`submit`, `action`, `cookie`, `location`, `elements`, `length`, `name`…), and names are literal only,
+     except an `input`'s, `select`'s or `textarea`'s, which may be bound so a form's controls come from data (Dimitri,
+     18 November 2026): the renderer writes a bound name only when it is key-shaped (lowercase letters, digits and
+     dashes) and none of those properties, else it leaves the name out and reports it (`isBoundNameAllowed`);
    - names never one of `Object.prototype`'s members (`constructor`, `toString`, `__proto__`, also `prototype`), and
      every lookup by a name from the tree reads own keys only;
    - the HTML content rules, so a browser builds exactly the tree it is given: no interactive element inside another (no
@@ -130,7 +133,7 @@ What changed from the old records:
    - events and actions in client islands (point 15), and what one `load` plays (at most five seconds in all,
      `MAX_LOAD_INTERACTION_MS`, [0015](0015-styles-and-interactions.md));
    - password fields only in a form of a client island, with no events of their own; a form holding one goes only to
-     the account action (point 15), never to `sendForm` or a route call.
+     the account action (point 15), never to a route call.
 
    The tree operations use the same nesting rules (`nesting.ts`), so what the editor offers and what the API accepts
    can't drift apart.
@@ -191,8 +194,6 @@ What changed from the old records:
       `dataSourceParameterIssues`): the source exists and takes those settings;
     - route calls against the routes of plugins that are on (`visitorRoutes`, from `findVisitorRoute`: a `user` or
       `public` route, with the type of what it answers, point 12);
-    - `sendForm` against what each published form of the form builder takes (`forms`, from `findPublishedForms`,
-      [0010](0010-services-shade-gives-plugins.md));
     - media of the type each place takes (`findMediaTypes`).
 
     The editor's `fx` bar and data picker check with the same types (the website plugin's `/data`).
@@ -221,8 +222,8 @@ What changed from the old records:
       refuses every name that would reach a prototype (`__proto__`, `constructor`, `prototype` and `Object.prototype`'s
       other members), and enforces limits: 256 parts, 32 levels, 1,000 characters per text, 8 fields per path, 8
       arguments per call. It is iterative. Everything that reads an expression runs it first.
-    - **Types and a checker.** Values are text, number, on/off, date (ISO 8601), money (`{ amountCents, currency }`, the
-      payments' shape), URL, rich text, link, image, nothing, a value that may be nothing, a list, a record and a data
+    - **Types and a checker.** Values are text, number, on/off, date (ISO 8601), money (`{ amount, currency }`, SHADE's
+      money type), URL, rich text, link, image, nothing, a value that may be nothing, a list, a record and a data
       source. `checkExpression(expression, scope, expected)` checks it fits its place: a text can't stand where a toggle
       is expected, `+` never joins a text and a number, `&&` takes on/off values only (no truthiness), a value that may
       be nothing needs `??` where something must be decided. Every issue points at the part it concerns (`args.0.left`),
@@ -278,10 +279,9 @@ What changed from the old records:
     - `navigate` (a URL through the link scheme allow-list: a literal when saved, or a binding that is never nothing,
       its known texts checked when saved and what it gives checked with `url` before going);
     - `submitForm` (a form of the island, by its id);
-    - `sendForm`: sends the form it stands on or in (or one it names) to a published form of the form builder: its
-      controls' names must be that form's fields (`f0`, `f1`…, besides the honeypot `website` and the `consent` box),
-      with every required one and the consent box when the form asks. Its outcome (`sending`, then `sent`, `invalid`,
-      `busy` or `failed`) goes in a text state;
+    - (`sendForm`, which sent a form to a published form of the form builder, is gone with core's forms: built out
+      18 November 2026, batch E3a; a form is sent with `callRoute` and its `form` option, below, to the forms plugin's route
+      ([0010](0010-services-shade-gives-plugins.md)), and `validateTree` has no `forms` option or `findPublishedForms`.)
     - `searchSite`: searches the site's index for what an expression gives and puts the results (title, address,
       excerpt) in a list state of `searchResult` items, which starts empty;
     - `callRoute`: a plugin's user or public route through `callUserRoute` ([0011](0011-visitors-routes-and-groups.md)),
@@ -315,7 +315,7 @@ What changed from the old records:
 
     An action that fails stops the rest and is reported. Events are refused outside client islands and on elements that
     don't answer them (only buttons, links, summaries and form controls take clicks and keys), in `validateTree` and the
-    operations alike; `validateTree` refuses actions naming state, forms, routes (`visitorRoutes`) or interactions
+    operations alike; `validateTree` refuses actions naming state, routes (`visitorRoutes`) or interactions
     (`interactions`) that aren't there, and without those lookups refuses every route call and interaction. `load` runs
     without the visitor doing anything, so it takes only `LOAD_ACTIONS`: `setState`, `toggleState`, `playInteraction`,
     a `GET` route call, `searchSite` and the account's `session`. A redirect, a form sent or a `POST`, `PUT`, `PATCH`
@@ -350,7 +350,7 @@ with a crafted tree, and data (an entry, a plugin's answer, a user's projection)
 | --- | --- | --- |
 | Script injection into the page (stored XSS) through tags and attributes | No `script`, `style`, `iframe`, `svg` or `object`; no `on*`, `style`, `srcdoc`, `formaction`; URLs through scheme allow-lists, whitespace and backslashes refused | `packages/tree/test/validate.test.ts`: "refuses tags that are not on the allow-list", "refuses every on* attribute, in any case, on any tag", "refuses attributes a tag does not take, style and srcdoc included", "refuses URL attributes with a refused scheme, on every URL attribute"; `packages/tree/test/urls.test.ts`: "refuses script and data schemes, whatever their case", "refuses the tricks browsers undo: whitespace and control characters inside, backslashes, protocol-relative" |
 | Script through the raw HTML embed | A separate permission; a first check on the stored string (`<script`, `on…=`, script URLs also with a tab, newline or character references, `srcdoc`); the renderers' sanitiser ([0017](0017-frontends-and-the-rendering-core.md)) | `packages/tree/test/validate.rules.test.ts`: "are refused without the permission to embed, and accepted with it", "refuse scripts in the stored HTML, with the permission too", "refuse script URLs with a tab, LF or CR in the scheme, or written with character references", "stand only where flow content may, outside links, buttons and forms"; `packages/tree/test/nodes.test.ts`: "refuse scripts, event handler attributes, script URLs and srcdoc in the stored HTML, whatever their case" |
-| DOM clobbering | Ids and names can't be a property of the document, a form or the window; names literal only | `packages/tree/test/validate.rules.test.ts`: "refuses ids that are properties of the document, a form or the window", "refuses form and control names that are such properties, and only takes names as literals" |
+| DOM clobbering | Ids and names can't be a property of the document, a form or the window; names literal only, but a control's bound name checked when rendered | `packages/tree/test/validate.rules.test.ts`: "refuses ids that are properties of the document, a form or the window", "refuses form and control names that are such properties, and takes a bound name only on a control", "renders a bound control name only when it is key-shaped and none of the page's or form's own (no clobbering)"; `packages/render/test/resolve.test.ts`: "names a control from a binding only when the name is key-shaped and none of the form's own, and leaves any other out" |
 | Prototype pollution and lookups that find the prototype, in trees | No `__proto__` key anywhere in the input; no name may be an `Object.prototype` member; records read by own key | `packages/tree/test/validate.test.ts`: "refuses __proto__ and constructor keys in attributes, props and texts"; `packages/tree/test/nodes.test.ts`: "refuse the names every object already has: …"; `packages/tree/test/validate.rules.test.ts`: "refuses constructor as a tag, …", "reads a component's slots by own key only"; `packages/tree/test/operations.test.ts`: "refuses a node with a __proto__ key before its schema reads it" |
 | Denial of service through tree size or depth | Size and depth checked iteratively on the raw input before any schema reads it, in `validateTree`, `migrateTree` and every operation; operations refuse trees past their limits; every walk is iterative | `packages/tree/test/validate.test.ts`: "refuses a deeply nested input before parsing it, without overflowing the stack", "refuses more nodes or more depth than allowed", "refuses a huge flat input cheaply"; `packages/tree/test/operations.test.ts`: "refuses a node nested 20,000 levels deep without overflowing the stack", "refuses an insert, a move or a duplicate past maxNodes or maxDepth", "walks, finds, changes and compares a tree deeper than the call stack"; `packages/tree/test/migrations.test.ts`: "refuses an oversized or __proto__-holding input before migrating it" |
 | Content that breaks the page structure (the browser reparenting nodes and moving the editor's markers), also through components | HTML content rules; no link in a link, no island in an island, seen through components both ways; the operations and `validateTree` share the rules | `packages/tree/test/validate.test.ts`: "refuses a link inside a link, also through other elements, conditions and loops", "refuses an interactive element inside another", "keeps lists, tables and selects to their own children"; `packages/tree/test/components.test.ts`: "refuses a component that holds a link inside a link, though its root is not one", "refuses a component holding an island inside an island, also through a component it uses"; `packages/tree/test/validate.rules.test.ts`: "refuses an island in a list, a table, a row, a select, an option or a textarea"; `packages/tree/test/operations.test.ts`: "accept and refuse the same placements, over many random insertions" |
@@ -429,7 +429,7 @@ Not covered here: who may lift a lock ([0022](0022-what-each-editor-role-may-cha
 - 28 October 2026: pages are built from HTML elements (editor plan C3: the field kind `tree`); bindings, If / Else and
   Each checked against the entry, the site and the data sources (C4a); islands, the visitor in server islands and
   client island actions (C4b); component instances from the owner's library (C5a); embeds behind the owner's action and
-  a component's `source` property (C5b); `sendForm`, `searchSite` and `page` (C5c).
+  a component's `source` property (C5b); `sendForm` (removed in batch E3a), `searchSite` and `page` (C5c).
 - 29 October 2026: locks and roles enforced on save (C6); `playInteraction` through the owner's interactions (C7);
   blocks removed (C9): the blocks field, the block registry, the block view and the block operations; typed route
   answers, answer state and kept state.
@@ -447,3 +447,5 @@ Not covered here: who may lift a lock ([0022](0022-what-each-editor-role-may-cha
   binding types and the builders are the website plugin's SDK, which plugins giving starters take as an optional peer;
   the canvas protocol is `@shadestack/tree/canvas`.
 - 13 November 2026: statuses and paths checked against the code.
+- 18 November 2026: `sendForm` and the `forms` option of `validateTree` are removed with core's forms; a form is sent with `callRoute` and a `form`, to the forms plugin's route (points 5, 12 and 13; batch E3a).
+- 18 November 2026: a form control's `name` may be bound (Dimitri, batch E3a): key-shaped and never a property of the page or a form when rendered, else left out; the forms plugin's Form starter names its controls by field key, and its save check refuses the same names (point 5's clobbering rule and its threat row).

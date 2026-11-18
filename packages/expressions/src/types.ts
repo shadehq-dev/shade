@@ -4,7 +4,7 @@
  * items) closely enough that a text can't stand where a toggle is expected, and loose enough to stay JSON:
  *
  * - `text`, `number`, `boolean`; `date` (an ISO 8601 string: `2026-10-18` or `2026-10-18T09:30:00Z`);
- * - `money` (`{ amountCents, currency }`, SHADE's payments' shape); `url` (a string, counted as text);
+ * - `money` (`{ amount, currency }`, SHADE's money type: minor units and an ISO 4217 code); `url` (a string, counted as text);
  * - `richtext`, `link`, `image`: values the renderer shows as they are (a rich text document, a link field's value, a
  *   media library image); their insides are not read by expressions;
  * - `null`: nothing; `optional`: a value that may be nothing (`visitor.phone`, `first(list)`);

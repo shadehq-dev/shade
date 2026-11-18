@@ -17,6 +17,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./html": "./src/html.ts",
+    "./dom-names": "./src/dom-names.ts",
     "./build": "./src/build.ts",
     "./canvas": "./src/canvas.ts",
     "./jitless": "./src/jitless.ts"

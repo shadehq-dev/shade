@@ -24,7 +24,7 @@ let manifests = new Map<string, FeatureManifest>()
 let off = new Set<string>()
 let paused = new Set<string>()
 
-/** Makes the features known by name (the folder's, `forms`), from their `feature.ts` files (`shade/exports/features.ts`). */
+/** Makes the features known by name (the folder's, `webhooks`), from their `feature.ts` files (`shade/exports/features.ts`). */
 export function registerFeatures(features: Readonly<Record<string, FeatureManifest>>): void {
   manifests = new Map(Object.entries(features))
 }

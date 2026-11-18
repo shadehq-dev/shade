@@ -49,7 +49,6 @@ export const FEATURE_SPECS = {
   'files': ['plugins-processes'],
   // Fiscal records (decision 0055 point 7.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
-  'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
   // Holds (decision 0055 point 7.5): no screen; commerce's checkout uses them.
   'holds': [],
@@ -70,14 +69,13 @@ export const FEATURE_SPECS = {
   // Numbering (decision 0055 point 7.7): no screen; commerce's checkout and invoices use it.
   'numbering': [],
   'paths': ['entries', 'frontends'],
-  'payments': ['payments'],
   'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
   'presence': ['presence'],
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
-  'providers': ['email', 'payments', 'settings'],
+  'providers': ['email', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
-  'queue': ['webhooks', 'forms'],
+  'queue': ['webhooks'],
   'realtime': ['user-routes', 'presence'],
   'references': ['media'],
   'retention': ['retention', 'trash'],
@@ -99,8 +97,8 @@ export const FEATURE_SPECS = {
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
-  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
-  'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
+  'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
+  'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
@@ -120,7 +118,7 @@ export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets',
  */
 export const FIXTURE_SPECS = {
   'backfill-probe': ['data-migrations'],
-  'lead-probe': ['forms', 'outside-services', 'plugins', 'webhooks'],
+  'event-probe': ['plugins', 'webhooks'],
   'newsletter-probe': ['email-lists'],
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
@@ -247,6 +245,12 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
     }
     if (/^packages\//.test(file)) {
       RENDER_SPECS.forEach(name => picked.add(name))
+      continue
+    }
+    // Core's texts for visitors (decision 0018; ES2): the renderers, the consent banner and the site show them.
+    if (/^shade\/locales\/[^/]+\.json$/.test(file)) {
+      [...RENDER_SPECS, 'privacy'].forEach(name => picked.add(name))
+      site = true
       continue
     }
     reasons.add(`${file}: no rule places it`)

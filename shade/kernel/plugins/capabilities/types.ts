@@ -111,14 +111,11 @@ export interface PluginCapabilities {
   notify?: CapabilityEntry & { channels: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
-  payments?: CapabilityEntry
   /** Lines from the `users` part and user routes: roles, scopes, can, users.roles.give, default, profile, tables, shared roles. */
   users?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry
   rebuild?: CapabilityEntry
-  /** Lines from `forms.onSubmission`. */
-  forms?: CapabilityEntry
   // Entries whose names are settled when built (decision 0008 point 1, second table).
   personalData?: CapabilityEntry
   /** The manifest part `allowedSources`. */
@@ -141,8 +138,8 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email', 'payments',
-  'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email',
+  'users', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
@@ -190,7 +187,7 @@ export interface CapabilityDefinition<P = unknown> {
   data?: (params: P) => CapabilityData | undefined
   /**
    * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
-   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `payments`, `user-accounts`.
+   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `user-accounts`.
    */
   settings?: string
   /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */

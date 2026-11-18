@@ -164,7 +164,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(0)
     await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(), outcome: 'gave-up', attempts: 3 }).where(eq(tables.queueOutbox.queue, 'test.of-forms'))
     expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(1)
-    expect(await failedJobsOfFeature(test.db, 'payments', since)).toBe(0)
+    expect(await failedJobsOfFeature(test.db, 'realtime', since)).toBe(0)
     expect(featureOfQueue('test.of-forms')).toBe('forms')
     expect(featureOfQueue('test.probe')).toBeNull()
   })

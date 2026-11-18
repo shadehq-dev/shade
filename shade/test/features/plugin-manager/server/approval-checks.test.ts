@@ -43,7 +43,7 @@ const pkg = (changes: Record<string, unknown> = {}) => ({
     network: { need: 'required', params: { hosts: ['api.weather.example'] }, lines: ['api.weather.example'] },
     http: { need: 'optional', params: {}, lines: ['GET /now (public)'] }
   },
-  uses: ['collections.forms.read'],
+  uses: ['collections.posts.read'],
   adminPlaces: { widgets: ['now'] },
   bundled: ['lodash@4.17.20', '@scope/left-pad@1.1.0', '@scope/left-pad@1.2.0', 'zod-extra@1.0.0'],
   files: {
@@ -72,7 +72,7 @@ describe('approvalChecks', () => {
         { name: 'network', need: 'required', lines: ['api.weather.example'] },
         { name: 'http', need: 'optional', lines: ['GET /now (public)'] }
       ],
-      uses: ['collections.forms.read'],
+      uses: ['collections.posts.read'],
       adminPlaces: ['widgets: now']
     })
     // Bundled packages on the advisory list, scoped names and ranges included; versions outside the range aren't.

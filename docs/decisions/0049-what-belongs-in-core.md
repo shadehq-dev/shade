@@ -69,7 +69,11 @@ part and hook by the web need it serves, the safety core adds and its planned us
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
    events for a finished build and a deleted media file), each built as a general extension point in its own change.
    The events are built ([0051](0051-one-event-bus.md), 16 November 2026): `publishing.build.succeeded` and
-   `media.file.deleted`, which the purge hears and plugins may too.
+   `media.file.deleted`, which the purge hears and plugins may too. For the forms plugin (E3a, 18 November 2026) a
+   plugin route may declare `personal: true` (session routes only: a signed-in team member's session, never an
+   automation token, as core's `personal` routes, [0006](0006-accounts-roles-and-permissions.md) point 12), built; the
+   forms plugin's CSV export is its first user. File uploads on plugin public routes are not built: they wait for the
+   plugin that first needs them, after 0.1.0 (Dimitri).
 9. **The primitives, decided (Dimitri, 15 November 2026).**
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names moved with it (the feature switch row); signed
@@ -106,18 +110,22 @@ part and hook by the web need it serves, the safety core adds and its planned us
       changes their own choice, among the channels that plugin declares (`notifyChoices`, `chooseNotifyChannels`,
       experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6). The appointments plugin's
       reminders are the first user; WhatsApp and SMS providers come with their first plugin.
-   7. (to be built) **Payments.** The provider logic (Mollie, later Stripe) becomes an official payments plugin, which commerce and
-      appointments' deposits call. Core keeps the safety parts every integration and money-touching plugin needs:
-      idempotency, incoming webhook verification and a money amount type.
-   8. (to be built) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox, tables, the built-in
+   7. **Payments.** The provider logic (Mollie, later Stripe) is the official payments plugin (built in batch E2, 18
+      November 2026: `shadehq-dev/shade-plugin-payments`), which commerce calls ([0053](0053-plugins-stay-apart-and-connect.md)
+      point 3) and appointments' deposits will. Core keeps the safety parts every integration and money-touching plugin
+      needs: idempotency, incoming webhook verification and a money amount type ([0055](0055-the-business-layer.md)
+      point 7.2).
+   8. (built 18 November 2026, batch E3a) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox, tables, the built-in
       `forms` collection, the capability and part. Sites post through plugin routes (`callRoute`); `sendForm` goes.
-      Delivery to other plugins stays per form (an admin connects a form to a plugin and can send again), rebuilt on
-      events. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
+      Delivery to other plugins is not per form any more (Dimitri, 18 November 2026, a change of this point's first
+      wording): the plugin emits the event `forms.submission.received` and a subscriber hears it in its manifest's `on`
+      and filters on `form.key` itself; an admin's per-form connect, resend and per-form webhook consent wait until
+      after 0.1.0. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
       with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,
-      untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`), and editable email templates and address watchers for plugins.
+      untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`; stable since the forms plugin, a second user, batch E3a), and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
         secret, previousSecret? }` (`PluginRouteWebhook`), the scheme `hmac` (a header, maybe a delivery id header),
@@ -129,10 +137,10 @@ part and hook by the web need it serves, the safety core adds and its planned us
         kept a day, so a delivery runs once and its retries get the first answer. Every refusal is 401 "Invalid
         signature", never saying why; why is audited (`protection.webhook-refused`) once per route a minute. A
         provider that signs nothing (Mollie) is verified by fetching back (`verifyByFetchingBack`): the body is
-        trusted for an id of the provider's shape, whole, and nothing else; the state is what its API answers. Core's
-        Mollie webhook is its first user, through the payment provider port's `webhookId`; core's fixture
-        `webhook-probe` (public SDK only) receives Stripe and Standard Webhooks end to end. Experimental (decision
-        [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6) until a second, different plugin uses it.
+        trusted for an id of the provider's shape, whole, and nothing else; the state is what its API answers. Its users:
+        core's fixture `webhook-probe` (public SDK only) receives Stripe and Standard Webhooks end to end, and the
+        payments plugin verifies Mollie's webhook by fetching back (batch E2), which made it stable (decision
+        [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
         Webhook routes are trusted plugins' only; a sandbox package's routes cannot declare one yet.
       - (built 17 November 2026, batch C2) **The OAuth2 client** is the plugin manager's
         (`features/plugin-manager/server/oauth.ts`; the protocol parts in `kernel/protection/oauth.ts`). A trusted
@@ -171,7 +179,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - **Removing the sandbox and approvals.** About 6k lines no official plugin uses, but safe third-party plugins are part
   of what SHADE offers against WordPress (Dimitri, 15 November 2026). Refactored instead (point 7).
 - **Keeping forms' intake in core** ([0010](0010-services-shade-gives-plugins.md) point 9): not every site wants forms,
-  and the form builder is the plugin that should own them.
+  and the form builder is the plugin that should own them (done 18 November 2026, batch E3a).
 - **A side container per plugin** beside services: two ways to run the same thing (point 9.4).
 - **No consent proof on the server** ([0018](0018-privacy-and-the-european-market.md) point 6): the controller must be
   able to demonstrate consent; banner versions alone are enough for most sites, receipts for marketing categories.
@@ -191,7 +199,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 | A delivery replayed inside the window, or a provider's retry handled twice (point 9.9) | The delivery id is an idempotency key of the route, kept a day: the first answer again, the handler not run; a failed delivery frees its id. Standard Webhooks signs the id, so another one cannot be put on a captured request | `protection.test.ts`: "runs a delivery once: its retry gets the first answer, a failed one runs again (decision 0049 point 9.9)"; `plugins.webhooks.test.ts`: "takes a Stripe event signed with the secret, once, however often Stripe delivers it", "takes Standard Webhooks deliveries once each, and refuses one replayed after the window"; e2e `incoming-webhooks.spec.ts` |
 | An old signing secret accepted for ever after a rotation (point 9.9) | At most two secrets, the previous only while its setting is set | `webhooks.test.ts`: "accepts the previous secret while rotating, and never a third"; `plugins.webhooks.test.ts`: "takes the previous secret while the provider rotates, and only while it is set" |
 | A signing secret read from the database (point 9.9) | Secret settings, sealed in the vault and sealed again by `rotate-secrets`; never shown again in the admin | `plugins.webhooks.test.ts`: "keeps the signing secrets sealed in the vault, never as they were typed"; e2e `incoming-webhooks.spec.ts` |
-| A forged status for an unsigned provider (Mollie), or its API made to fetch something else (points 9.7, 9.9) | Verified by fetching back: only an id of the provider's shape, whole, is asked about, and the state is what its API answers | `webhooks.test.ts`: "trusts the body for an id of the provider's shape only, and the state the provider answers", "never asks the provider about an id of another shape, even one the pattern would find inside it"; `shade/test/features/payments/server/providers/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)" |
+| A forged status for an unsigned provider (Mollie), or its API made to fetch something else (points 9.7, 9.9) | Verified by fetching back: only an id of the provider's shape, whole, is asked about, and the state is what its API answers | `webhooks.test.ts`: "trusts the body for an id of the provider's shape only, and the state the provider answers", "never asks the provider about an id of another shape, even one the pattern would find inside it"; shade-plugin-payments `test/server/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)" |
 | Forged webhooks unseen, or flooding the audit log (point 9.9) | Each refusal's reason audited as `protection.webhook-refused`, once per route a minute; the answer stays 401 when the audit fails | `protection.test.ts`: "audits refused webhook calls once a minute per route, with why, and still refuses when it cannot audit"; e2e `incoming-webhooks.spec.ts` |
 | An authorization code stolen on its way back (point 9.9) | PKCE `S256`: the code is exchanged only with the verifier, sealed on the server and never sent to the browser; the callback takes a `state` only once and only in the session that started it, so a code brought with another state or replayed finishes nothing | `apps/api/test/http/controllers/plugin-oauth.test.ts`: "makes a stolen or replayed code worthless: it needs the session's state and the verifier, once"; `shade/test/kernel/protection/oauth.test.ts`: "makes a fresh 43-character verifier with its S256 challenge, and fresh states" |
 | CSRF on the callback: an admin sent to a callback another browser started, connecting the attacker's account (point 9.9) | The `state`, kept as a keyed hash, is bound to the session and team member that started it and taken once, ten minutes at most; any refusal 403 without saying why, audited once per plugin a minute | `plugin-oauth.test.ts`: "finishes a connection only in the session that started it (CSRF on the callback), audited once a minute" |
@@ -271,3 +279,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 18 November 2026: principles review (Dimitri): point 2 takes in the batch plan's "built with a user" (each primitive ships with its first user, on the public SDK only; no speculative product features); point 5 exempts the guarantees and the business layer.
 - 18 November 2026: point 6's short records begun (F5a and F5b): 0019 brought to the short shape with its history in an appendix, a check that every cited point is still in its record, the index made a table, and the shape written into the index's "How records change".
 - 18 November 2026: entry import and export left core for the official `import` plugin (batch E5; [0005](0005-collections-fields-languages-and-media.md) point 15), which saves as the member who started it through [0050](0050-one-permission-model.md) point 11. The instance's export and import stay in core.
+- 18 November 2026: batch E3a built point 8's forms (9.8) and left core: the intake, inbox, tables, built-in collection, capability and `sendForm` are gone; delivery to other plugins became the event `forms.submission.received` with subscribers filtering on `form.key`, and the admin's per-form connect, resend and webhook consent wait until after 0.1.0 (Dimitri). Point 8 gains session-only plugin routes (`personal: true`, built; uploads on public routes wait). The spam check (C7) and the email templates (C8) are stable: the forms plugin is their second user.
+- 18 November 2026: point 9.7 built with batch E2: the payments plugin, called by commerce through `requires` (0053 point 3, D8, built with it); point 9.9's incoming webhook verification stable, the payments plugin its second user.

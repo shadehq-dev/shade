@@ -36,7 +36,7 @@ export interface ManifestPart {
   finish?: (plugins: readonly ShadePlugin[]) => void
   /**
    * The lines its part needs of each capability (decision 0008), which the install consent lists: personal data, user
-   * roles and tables referring to users, read models, rebuilds, form submissions, payments, admin places. Read when a
+   * roles and tables referring to users, read models, rebuilds, payments, admin places. Read when a
    * package is built and again when it is loaded (`derivedCapabilities`), so the declaration grows with the feature
    * parts. A capability named with no lines is needed all the same. The definitions of the capabilities a feature gives
    * are registered from the same `manifest.ts` (`registerCapability`).

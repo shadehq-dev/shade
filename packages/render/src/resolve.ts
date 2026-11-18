@@ -88,8 +88,6 @@ export interface RenderInput {
    * `page.language` is always `locale`.
    */
   page?: Record<string, PlainValue>
-  /** The page's id: what a form sent from it (`sendForm`) is kept with. */
-  pageId?: string
   /**
    * The user's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
    * default) for nobody. Read only inside server islands, with `signedIn` added (`visitorValue`: true for a

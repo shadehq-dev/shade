@@ -8,6 +8,7 @@ import type { PluginProcess } from '../processes/supervisor.ts'
 import type { WebhookScheme } from '../protection/webhooks.ts'
 import type { PluginCapabilities } from './capabilities/index.ts'
 import type { PluginTeamRole } from './team-roles.ts'
+import type { PluginProvides } from './calls.ts'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
@@ -166,7 +167,7 @@ export interface PluginRoute {
    * A larger body is refused (413) before the handler runs.
    */
   bodyLimit?: number
-  /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
+  /** Require an `Idempotency-Key` header and replay stored responses for retries (a checkout). */
   idempotent?: boolean
   /**
    * An incoming webhook (experimental, decision 0049 point 9.9): checked before the handler runs, over the raw body
@@ -175,6 +176,12 @@ export interface PluginRoute {
   webhook?: PluginRouteWebhook
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, verifying by fetching back). */
   rawBody?: boolean
+  /**
+   * Session routes only (experimental, decision 0049 point 8, D7): a signed-in team member's session, never an
+   * automation token, as core's own `personal` routes (decision 0006 point 12): a bulk export of personal data, such
+   * as a form's submissions as CSV. A request with an `Authorization` header gets 401.
+   */
+  personal?: true
   /**
    * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
    * script they include (decision 0010). Otherwise the API's answers are same-origin.
@@ -224,7 +231,7 @@ export interface PluginRoute {
 
 /**
  * Manifest of an extension plugin. The core parts are declared here; the parts a feature owns (settings,
- * collections, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
+ * collections, data sources, publish checks, MCP tools, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
  * added by that feature's `manifest.ts` (module augmentation, decision 0004), which also checks and registers
  * them. See shade-docs: content/4.developers/3.plugins/2.manifest.md.
@@ -260,6 +267,12 @@ export interface ShadePlugin<N extends string = string> {
    * screen; an update that shares more asks again. Any other key is refused.
    */
   shares?: { collections?: readonly string[], userRoles?: readonly string[] }
+  /**
+   * Calls it offers the plugins that require it (decision 0053 point 3, D8; experimental): typed functions by name,
+   * each with a Zod input and answer (`definePluginCalls`). A caller reaches them with `callPlugin`; trusted plugins
+   * only. Its contract (the schemas) is published from a browser-safe entry of its package, for the callers.
+   */
+  provides?: PluginProvides
   /**
    * What it hands other plugins, by their name and the key they accept (decision 0009, `contributions.ts`): plain JSON,
    * such as `{ website: { starters: [...] } }`, the components it gives the website editor. Counted only while the
@@ -341,11 +354,11 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its schedules, its public and user routes, its payment handlers and the
+   * never another plugin's) and its own actions its schedules, its public and user routes and the
    * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
    * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
    * rights; these never add to them. Admins' actions (users, tokens, roles,
-   * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
+   * settings, theme, plugins, the audit and error logs) and everything
    * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, rebuilds) can never be
    * listed. Not for untrusted plugins.
    */
@@ -382,8 +395,8 @@ export interface ShadePlugin<N extends string = string> {
    * the loader refuses a required one the plugin's trust doesn't allow. `shade-plugin build` refuses a manifest whose
    * parts need a capability it doesn't declare (its routes `http`, its schedules `schedule`, its user roles `users`…) and
    * writes the declaration into the package, where the signature covers it; the install consent and the Plugins page
-   * are generated from it, and an update that asks for more asks again. Needing email, payments or user accounts is a
-   * capability too (`email`, `payments`, `users`; the manifest's `services` key is gone).
+   * are generated from it, and an update that asks for more asks again. Needing email or user accounts is a
+   * capability too (`email`, `users`; the manifest's `services` key is gone).
    */
   capabilities?: PluginCapabilities
   /**
@@ -490,7 +503,7 @@ export function routeRealtimeProblems(route: { method: string, auth?: unknown, a
 
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'provides', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
   'db', 'server', 'permissions', 'uses', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
 ]
 

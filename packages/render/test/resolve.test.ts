@@ -57,6 +57,17 @@ describe('the page as data (editor plan C5c)', () => {
     expect(html([el('o', 'p', { role: 'status' }, [text('s', 'Sent')])])).toBe('<p role="status">Sent</p>')
   })
 
+  it('names a control from a binding only when the name is key-shaped and none of the form\'s own, and leaves any other out', () => {
+    const control = (name: string) => render([el('f', 'form', {}, [el('i', 'input', { name: bound('entry.key') })])], { entry: { key: name } })
+    expect(pageHtml(control('e-mail'))).toBe('<form><input name="e-mail"></form>')
+    // DOM clobbering: a control named action or submit would shadow the form's own; left out, so it sends nothing.
+    for (const name of ['action', 'submit', 'Has Space']) {
+      const shown = control(name)
+      expect(pageHtml(shown)).toBe('<form><input></form>')
+      expect(shown.issues.map(issue => issue.place)).toEqual(['attributes.name'])
+    }
+  })
+
   it('gives page.language, the locale the page is rendered in, whatever the frontend passes', () => {
     expect(html([text('t', bound('page.language'))], { locale: 'nl' })).toBe('nl')
     expect(html([text('t', bound('page.language'))], { locale: 'en', page: { language: 'de', languages: [] } })).toBe('en')

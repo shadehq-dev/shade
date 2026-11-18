@@ -108,22 +108,16 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       send: (api, ip) => api.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
-      name: 'forms.submit',
-      limit: 5,
+      name: 'links.view',
+      limit: 30,
       windowMs: 10 * 60_000,
-      send: (api, ip) => api.request('/api/v1/user/forms/nothing/submit', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/user/links/peek', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
       name: 'errors.report',
       limit: 30,
       windowMs: 10 * 60_000,
       send: (api, ip, i) => api.request('/api/v1/user/errors', { method: 'POST', body: JSON.stringify({ id: `e${i}`, name: 'Error', message: 'Broken', path: '/' }), headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
-    },
-    {
-      name: 'payments.webhook',
-      limit: 300,
-      windowMs: 60_000,
-      send: (api, ip) => api.request('/api/v1/user/payments/webhook', { method: 'POST', body: 'id=tr_none', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip } })
     }
   ]
 

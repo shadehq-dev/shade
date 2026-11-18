@@ -34,10 +34,10 @@ const documentOf = (paths: Record<string, Record<string, Json>>): Json => ({
 })
 const base = () => documentOf({
   '/api/v1/content/collections/{slug}': { get: operation() },
-  '/api/v1/user/forms/{id}/submit': { post: { ...operation({ security: [], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] }), ...body(submitBody) } }
+  '/api/v1/user/links/{id}/peek': { post: { ...operation({ security: [], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] }), ...body(submitBody) } }
 })
 const LIST = '/api/v1/content/collections/{slug}'
-const SUBMIT = '/api/v1/user/forms/{id}/submit'
+const SUBMIT = '/api/v1/user/links/{id}/peek'
 
 /** The base document with one change made to a copy. */
 function changed(change: (document: { paths: Record<string, Record<string, Json>>, components: { securitySchemes: Record<string, Json> } }) => void): ApiContract {

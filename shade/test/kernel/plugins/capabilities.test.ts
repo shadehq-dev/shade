@@ -47,12 +47,12 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 
   describe('the matrix of need, trust and allowed for', () => {
-    // A definition of each kind that may be optional: email (both), payments (trusted), and adminPages made optional for the
+    // A definition of each kind that may be optional: email (both), webhooks (trusted), and adminPages made optional for the
     // test (untrusted only; its own definition may not be optional).
     const adminPages = capabilityDefinition('adminPages')!
     registerCapability({ ...adminPages, canBeOptional: true } as CapabilityDefinition)
     afterAll(() => registerCapability(adminPages))
-    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'payments', untrusted: 'adminPages' }
+    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'webhooks', untrusted: 'adminPages' }
     const cases = (['required', 'optional'] as const).flatMap(need => (['untrusted', 'trusted'] as const).flatMap(trust => (['untrusted', 'trusted', 'both'] as const).map((allowed) => {
       const fits = allowed === 'both' || allowed === trust
       return { need, trust, capability: byAllowed[allowed]!, expected: fits ? 'active' : need === 'required' ? 'refused' : 'skipped (trust)' }
@@ -94,7 +94,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ telepathy: {} })).toEqual(['capabilities.telepathy is not a capability this SHADE knows'])
     expect(capabilityDeclarationProblems({ network: { hosts: ['api.example.com'], port: 443 } })[0]).toMatch(/^capabilities\.network: Unrecognized key/)
     expect(capabilityDeclarationProblems({ http: { need: 'sometimes' } })).toEqual(['capabilities.http.need must be required or optional'])
-    expect(capabilityDeclarationProblems({ forms: { need: 'optional' } })).toEqual(['capabilities.forms cannot be optional: what needs it always runs'])
+    expect(capabilityDeclarationProblems({ rebuild: { need: 'optional' } })).toEqual(['capabilities.rebuild cannot be optional: what needs it always runs'])
     expect(capabilityDeclarationProblems(['http'])).toEqual(['capabilities must be { <capability>: { need, …parameters } }'])
     // Signed into a package, a capability or parameter it does not know is refused as well, never ignored.
     expect(validateCapabilities({ telepathy: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "telepathy", a capability this SHADE does not know'])
@@ -112,7 +112,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
+  it('refuses process, queue, files, webhooks, users and rebuild in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -120,7 +120,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       files: { maxBytes: 1024, data },
       notify: { channels: ['email'] }
     }
-    for (const name of ['process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
+    for (const name of ['process', 'queue', 'files', 'webhooks', 'users', 'rebuild'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', {}, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
     }
     for (const name of ['schedule', 'realtime', 'notify'] as const) {
@@ -324,11 +324,11 @@ describe('data declarations (decision 0018)', () => {
 })
 
 describe('old manifests', () => {
-  it('refuses a manifest with services, naming the email, payments or users capability instead', () => {
-    for (const services of [['email'], ['payments'], ['user-accounts']]) {
-      expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email, payments or users capability instead/)
+  it('refuses a manifest with services, naming the email or users capability instead', () => {
+    for (const services of [['email'], ['user-accounts']]) {
+      expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email or users capability instead/)
     }
     // Declared as capabilities, they load.
-    expect(() => validatePlugin(plugin({ capabilities: { email: {}, payments: {} } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ capabilities: { email: {}, webhooks: {} } }))).not.toThrow()
   })
 })

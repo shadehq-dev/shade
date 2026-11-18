@@ -1,5 +1,5 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
-import type { AccountStep, CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
+import type { AccountStep, CallRouteStatus, EventName, RouteMethod } from '@shadestack/tree'
 import type { AccountAnswer } from './account.ts'
 import type { Listening, SocketEvents, SocketLink } from './socket.ts'
 import { addressOf } from './attributes.ts'
@@ -16,7 +16,6 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `setState` and `toggleState` change the island's own declared state, with values of exactly its type;
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
- * - `sendForm` sends a form to SHADE's form builder (`sendForm`, by default `sendToShade`), its outcome in state;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
@@ -56,8 +55,6 @@ export interface IslandOptions {
   socket?: (address: string, events: SocketEvents) => SocketLink
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
-  /** Sends a form to a form of the form builder, and says how it went. Default: `sendToShade`. */
-  sendForm?: (form: string, body: FormSubmission) => Promise<Exclude<SendFormStatus, 'sending'>>
   /** Searches the site's index. Default: `searchPagefind`. */
   search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
@@ -106,15 +103,6 @@ export function reportIslandError(error: IslandError): void {
  */
 export function userApiBase(): string {
   return (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? '').replace(/\/+$/, '')
-}
-
-/** What `sendForm` sends: what core's `/api/v1/user/forms/:id/submit` takes (`FormSubmitInput`). */
-export interface FormSubmission {
-  values: Record<string, string | boolean>
-  website: string
-  elapsedMs: number
-  consent?: string
-  pageId?: string
 }
 
 /** The form an action sends: the one its element stands on or in, or the island's form with the id `id`. */
@@ -218,32 +206,6 @@ export type SearchResult = Record<typeof SEARCH_RESULT_FIELDS[number], string>
 
 /** The most results `searchSite` keeps. */
 export const SEARCH_RESULTS = 20
-
-/**
- * The default `sendForm`: posts to SHADE's user API, at the address the page names in its `shade-user-api` meta tag
- * (as forms do), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
- * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, SHADE in
- * maintenance mode `closed` (decision 0002 point 16), anything else `failed`.
- */
-export async function sendToShade(form: string, body: FormSubmission): Promise<Exclude<SendFormStatus, 'sending'>> {
-  const base = userApiBase()
-  try {
-    const response = await fetch(`${base}/api/v1/user/forms/${encodeURIComponent(form)}/submit`, {
-      method: 'POST',
-      headers: { 'accept': 'application/json', 'content-type': 'application/json' },
-      credentials: 'omit',
-      body: JSON.stringify(body)
-    })
-    if (response.ok) return 'sent'
-    if (response.status === 503) {
-      const answer = await response.json().catch(() => null) as { error?: { key?: unknown } } | null
-      if (answer?.error?.key === MAINTENANCE_KEY) return 'closed'
-    }
-    return response.status === 429 ? 'busy' : response.status === 400 || response.status === 422 ? 'invalid' : 'failed'
-  } catch {
-    return 'failed'
-  }
-}
 
 /** Text without markup: an excerpt's `<mark>`s and entities, read by the browser's parser (which runs nothing). */
 const plainText = (html: string): string =>
@@ -473,36 +435,6 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             form.requestSubmit()
             break
           }
-          case 'sendForm': {
-            const form = formOf(element, action.form)
-            // Sent once at a time: a second send while the first is on its way does nothing.
-            if (sending.has(form)) return
-            if (!form.reportValidity()) {
-              setState(action.status, 'invalid')
-              return
-            }
-            const { values, website, consent } = readForm(form)
-            setState(action.status, 'sending')
-            sending.add(form)
-            let outcome: Exclude<SendFormStatus, 'sending'>
-            try {
-              outcome = await (options.sendForm ?? sendToShade)(action.to, {
-                values,
-                website,
-                elapsedMs: Date.now() - openedAt,
-                ...(consent ? { consent } : {}),
-                ...(action.page ? { pageId: action.page } : {})
-              })
-            } finally {
-              sending.delete(form)
-            }
-            if (gone()) return
-            setState(action.status, outcome)
-            // A form not sent stops the actions after it; its status says why.
-            if (outcome !== 'sent') return
-            form.reset()
-            break
-          }
           case 'searchSite': {
             const query = value(action.query, { ...scope, state })
             const text = typeof query === 'string' ? query.trim() : ''
@@ -522,9 +454,9 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             const body: Record<string, PlainValue> = {}
             let sentForm: HTMLFormElement | undefined
             if (action.form !== undefined) {
-              // A form goes as `sendForm` sends one: its controls, the honeypot, how long it was open, the consent text.
+              // A form goes with its controls, the honeypot, how long it was open, the consent text.
               const form = formOf(element, action.form === true ? undefined : action.form)
-              // Sent once at a time, as `sendForm`.
+              // Sent once at a time.
               if (sending.has(form)) return
               if (!form.reportValidity()) {
                 if (action.status === undefined) throw new ExpressionError('empty', 'The form is not filled in')
@@ -609,7 +541,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             let form: HTMLFormElement | null = null
             if (names) {
               form = formOf(element, action.form)
-              // Sent once at a time, as `sendForm`.
+              // Sent once at a time.
               if (sending.has(form)) return
               if (!form.reportValidity()) return
               const { values } = readForm(form)

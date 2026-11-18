@@ -91,8 +91,6 @@ export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
-// What a plugin's `forms.onSubmission` receives (decision 0010).
-export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
@@ -152,6 +150,9 @@ export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0004 point 19): `{ key, params }`, the key under `<plugin>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+// A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
+export { recordPluginRefusal, type PluginRefusal } from '../features/audit/server/refusals.ts'
+export type { PluginAlertRule } from '../features/errors/server/manifest.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
 export { teamMemberIdOf }
 
@@ -355,6 +356,8 @@ export type { PublishCheck, PublishPrecheck } from '../features/entries/server/p
 export type { DataSource } from '../features/data/server/sources.ts'
 export { itemPathsOf } from '../features/paths/server/index.ts'
 export { isSitePath } from '../features/paths/server/index.ts'
+// Whether a page id has an address on the site (experimental; the forms plugin keeps a submission's page only then).
+export { hasPublicAddress } from '../features/paths/server/index.ts'
 export { readSiteSettings } from '../features/settings/server/settings.ts'
 /**
  * The plugin's texts for visitors in a page's language (batch ES2; experimental until a second, different plugin uses
@@ -384,12 +387,14 @@ export async function textsIn(ctx: ServiceContext, key: string, options: { langu
 export type { Messages } from '../kernel/messages.ts'
 // The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
 export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources.ts'
-// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.
-export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server/index.ts'
 export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader.ts'
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
 export { contributionIssues, pluginContributions } from '../kernel/plugins/loader.ts'
 export type { ContributionIssue, PluginContribution } from '../kernel/plugins/contributions.ts'
+// Calls between plugins (decision 0053 point 3, D8; experimental): `provides: definePluginCalls(contract, handlers)` offers
+// them, `callPlugin(ctx, plugin, contract, name, input)` calls one of a plugin it requires.
+export { callPlugin } from '../kernel/plugins/loader.ts'
+export { definePluginCalls, type PluginCall, type PluginCallHandler, type PluginCaller, type PluginProvides } from '../kernel/plugins/calls.ts'
 export type { AnswerType } from '../kernel/plugins/answers.ts'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
@@ -432,7 +437,7 @@ export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 export { findVisitorSocket, sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
-export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
+export { pluginFetch, providerUrl, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
 // The OAuth2 client (decision 0049 point 9.9, batch C2; experimental): the manifest part `oauth` names the providers,
 // an admin connects accounts, and the plugin calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
@@ -513,7 +518,6 @@ export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription
 export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
-export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'
 // Time rules (decision 0055 point 7.4), experimental until a second, different plugin uses them: the plugin's named
 // rules for when something is open, in the site's time zone.
 export { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules, SaveTimeRulesInput, type TimeRulesRecord } from '../business/time-rules/server/index.ts'

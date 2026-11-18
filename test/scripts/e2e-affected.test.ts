@@ -23,6 +23,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
       .toEqual(['frontends', 'history', 'media', 'previews', 'purge-targets', 'releases', 'reviews', 'scheduled-publishing', 'search', 'webhooks'])
     expect(e2eScope(['shade/fields/money/shared.ts'], SPECS).specs).toEqual(['entries', 'lists'])
     expect(e2eScope(['packages/render/src/island.ts'], SPECS)).toMatchObject({ full: false, site: true, specs: expect.arrayContaining(['render-dom', 'interactions']) })
+    expect(e2eScope(['shade/locales/nl.json'], SPECS)).toMatchObject({ full: false, site: true, specs: expect.arrayContaining(['privacy', 'render-dom', 'interactions']) })
   })
 
   it('runs the full suite for what every spec stands on, and says why', () => {

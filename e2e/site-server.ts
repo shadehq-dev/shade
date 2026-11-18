@@ -1,7 +1,7 @@
 /**
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` (a copy of the slot's migrated template, kernel/db/testing.ts) with an admin, a read
- *    token, the site's settings in Dutch and English, an image, a price list, two forms, a server package, and a
+ *    token, the site's settings in Dutch and English, an image, a price list, a server package, and a
  *    visitor. The pages, their
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
@@ -56,6 +56,17 @@ const sitePort = process.env.SITE_PORT ?? String(4322 + portOffset())
 const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? 4343 + portOffset())
 const islandPort = process.env.SITE_ISLAND_PORT ?? String(4344 + portOffset())
 const apiUrl = `http://localhost:${apiPort}`
+
+/**
+ * SHADE_PROVIDER_URLS for the stand-ins a plugin's site tests asked for (`E2E_STAND_INS`, `{ "<plugin>.<provider>":
+ * "<stand-in>" }`): each key pointed at the stand-in's address here. A stand-in this harness has not is refused.
+ */
+function standInUrls(asked: string, standIns: Readonly<Record<string, string>>): string {
+  return Object.entries(JSON.parse(asked) as Record<string, string>).map(([key, name]) => {
+    if (!Object.hasOwn(standIns, name)) throw new Error(`E2E_STAND_INS names "${name}", which the site tests do not run (${Object.keys(standIns).join(', ')})`)
+    return `${key}=${standIns[name]}`
+  }).join(',')
+}
 const siteUrl = `http://localhost:${sitePort}`
 const appSecret = randomBytes(48).toString('base64')
 
@@ -123,7 +134,8 @@ async function main(): Promise<void> {
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
-    MOLLIE_API_URL: `http://localhost:${molliePort}/v2`
+    // The plugins' providers the stand-ins answer (`standIns` of plugin-config.ts; operator-only, decision 0010 point 6).
+    SHADE_PROVIDER_URLS: standInUrls(process.env.E2E_STAND_INS ?? '{}', { mollie: `http://localhost:${molliePort}/v2` })
   }
   startApi()
   await waitFor(`${apiUrl}/health`)

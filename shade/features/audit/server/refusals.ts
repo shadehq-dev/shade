@@ -1,4 +1,5 @@
 import type { Actor, Via } from '../../../kernel/actor.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { log } from '../../../kernel/log.ts'
 import type { Counters } from '../../../kernel/ports.ts'
@@ -62,4 +63,41 @@ export async function recordRefusal(on: RefusalRecorder, refusal: RefusalRecord,
     else log.error(`could not record a ${kind} refusal`, { error })
     return false
   }
+}
+
+/** A plugin's refusal (`recordPluginRefusal`): its own audit action and what the window counts. */
+export interface PluginRefusal {
+  /** The plugin's own audit action: `<plugin>.<what>` (`payments.webhook-refused`). */
+  action: string
+  /** Whose refusals within a window make one entry: a route, a provider (never an address or a secret). */
+  subject: string
+  /** One line for the audit log, without personal data. */
+  summary: string
+  /** Why, when known: kept in the entry's `meta` as `reason`. */
+  reason?: string
+  /** One entry per subject in this window, at least a minute. */
+  windowMs: number
+}
+
+/**
+ * A trusted plugin's refusal recorded like core's (plan F2; experimental): one audit entry for the first refusal of
+ * its subject in the window, never thrown, never changing the answer. The entry is the plugin's: its own action, its
+ * name as the target. Its alert rule (the manifest part `alerts`) counts these entries.
+ */
+export async function recordPluginRefusal(ctx: ServiceContext, refusal: PluginRefusal, now = Date.now()): Promise<boolean> {
+  const plugin = ctx.plugin
+  if (!plugin) throw new Error('recordPluginRefusal records a plugin\'s refusal: call it with the context SHADE gave the plugin\'s code')
+  if (!refusal.action.startsWith(`${plugin}.`)) throw new Error(`A plugin's refusal is its own audit action: "${refusal.action}" does not start with "${plugin}."`)
+  if (!Number.isSafeInteger(refusal.windowMs) || refusal.windowMs < 60_000) throw new Error('A plugin\'s refusal window is a whole number of milliseconds, at least a minute')
+  return recordRefusal({ db: ctx.db, ...(ctx.counters ? { counters: ctx.counters } : {}) }, {
+    kind: `plugin-${plugin}`,
+    subject: `${refusal.action}:${refusal.subject}`,
+    action: refusal.action,
+    targetType: 'plugin',
+    targetId: plugin,
+    summary: refusal.summary,
+    ...(refusal.reason ? { reason: refusal.reason } : {}),
+    via: ctx.via,
+    windowMs: refusal.windowMs
+  }, now)
 }

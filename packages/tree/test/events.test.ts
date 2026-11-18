@@ -31,9 +31,6 @@ const STATE: Record<string, StateDeclaration> = {
   results: { type: 'list', items: 'searchResult', initial: lit([]) }
 }
 
-const CONTACT = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
-const forms: ValidateTreeOptions['forms'] = id => id === CONTACT ? { fields: [{ name: 'f0', required: true }, { name: 'f1', required: false }], consent: true } : undefined
-
 const client = (children: TreeNode[], state = STATE): IslandNode => ({ id: 'island', type: 'island', render: 'client', state, children })
 const on = (event: EventHandler['on'], ...actions: Action[]): EventHandler => ({ on: event, actions })
 const button = (...events: EventHandler[]): ElementNode => ({ ...el('button', { type: 'button' }, [text('Go')]), events })
@@ -181,37 +178,6 @@ describe('actions', () => {
     expect(codes([el('form', { id: 'outside' }), client([button(on('click', { action: 'submitForm', form: 'outside' }))])])).toEqual(['action'])
   })
 
-  it('sendForm sends the form it stands on or names to a published form, its controls named for that form\'s fields', () => {
-    const send = (extra: Partial<Extract<Action, { action: 'sendForm' }>> = {}): Action => ({ action: 'sendForm', to: CONTACT, status: 'query', ...extra })
-    const controls = () => [
-      el('input', { name: 'f0', required: true }),
-      el('textarea', { name: 'f1' }),
-      el('input', { name: 'website', type: 'text' }),
-      el('label', {}, [el('input', { type: 'checkbox', name: 'consent' }), text('Yes')]),
-      el('button', { type: 'submit' }, [text('Send')])
-    ]
-    const form = (children = controls(), events?: EventHandler[], attributes = {}): ElementNode => ({ ...el('form', attributes, children), ...(events ? { events } : {}) })
-    expect(codes([client([form(controls(), [on('submit', send())])])], { forms })).toEqual([])
-    // On a button inside the form, or naming the form by its id from elsewhere in the island.
-    expect(codes([client([form([...controls(), button(on('click', send()))])])], { forms })).toEqual([])
-    expect(codes([client([form(controls(), undefined, { id: 'contact' }), button(on('click', send({ form: 'contact' })))])], { forms })).toEqual([])
-    // No form to send: a button outside one, or a form id the island hasn't.
-    expect(issues([client([form(), button(on('click', send()))])], { forms })[0]?.message).toMatch(/needs the form/)
-    expect(codes([client([form(), button(on('click', send({ form: 'other' })))])], { forms })).toEqual(['action'])
-    // The form's fields: none it hasn't, every required one, and its consent box.
-    expect(issues([client([form([...controls(), el('input', { name: 'f9' })], [on('submit', send())])])], { forms })[0]?.message).toBe('The form has no field f9')
-    expect(issues([client([form(controls().slice(1), [on('submit', send())])])], { forms })[0]?.message).toBe('The form needs its field f0')
-    expect(issues([client([form(controls().filter((_, at) => at !== 3), [on('submit', send())])])], { forms })[0]?.message).toMatch(/needs a consent checkbox/)
-    // A published form that exists, an outcome in text state; deny by default without the forms.
-    expect(issues([client([form(controls(), [on('submit', send({ to: '11111111-2222-4333-8444-555555555555' }))])])], { forms })[0]?.message).toBe('There is no published form with this id')
-    expect(codes([client([form(controls(), [on('submit', send({ status: 'open' }))])])], { forms })).toEqual(['action'])
-    expect(codes([client([form(controls(), [on('submit', send({ status: 'missing' }))])])], { forms })).toEqual(['action'])
-    expect(codes([client([form(controls(), [on('submit', send())])])])).toEqual(['action'])
-    expect(codes([client([form(controls(), [on('submit', send({ to: 'contact' }))])])], { forms })).toEqual(['structure'])
-    // Never on load: no visitor sent it.
-    expect(codes([client([form([...controls(), button(on('load', send()))])])], { forms })).toEqual(['action'])
-  })
-
   it('account reads who is signed in on load, and changes the account only from a form a visitor sends with its fields', () => {
     const state: Record<string, StateDeclaration> = { ...STATE, user: { type: 'account', initial: lit(null) } }
     const account = (step: Extract<Action, { action: 'account' }>['step'], extra: Partial<Extract<Action, { action: 'account' }>> = {}): Action => ({ action: 'account', step, status: 'query', ...extra })
@@ -244,7 +210,6 @@ describe('actions', () => {
     expect(codes([client([el('form', {}, [password([on('input', { action: 'setState', state: 'query', value: ex('event.value') })])])])])).toEqual(['password'])
     // Sending its form anywhere else: refused.
     const sendTo = (action: Action): ElementNode => ({ ...el('form', {}, [password(), el('input', { name: 'f0' })]), events: [on('submit', action)] })
-    expect(codes([client([sendTo({ action: 'sendForm', to: CONTACT, status: 'query' })])], { forms: id => id === CONTACT ? { fields: [{ name: 'f0', required: false }, { name: 'password', required: false }], consent: false } : undefined })).toEqual(['password'])
     expect(codes([client([sendTo({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'POST', form: true })])])).toEqual(['password'])
   })
 
@@ -302,7 +267,7 @@ describe('actions', () => {
     expect(codes([client([loading({ action: 'setState', state: 'wishlist', value: ex('null') })], state)])).toEqual(['action'])
   })
 
-  it('callRoute sends a form it stands on, or names, as sendForm does, and never with GET or DELETE', () => {
+  it('callRoute sends a form it stands on, or names, and never with GET or DELETE', () => {
     const post = (extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'POST', form: true, ...extra })
     const form = (children: TreeNode[], attributes = {}, events?: EventHandler[]): ElementNode => ({ ...el('form', attributes, children), ...(events ? { events } : {}) })
     const fields = () => [el('input', { name: 'wish' }), el('button', { type: 'submit' }, [text('Send')])]

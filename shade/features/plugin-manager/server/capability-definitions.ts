@@ -12,7 +12,7 @@ import { MAX_SANDBOX_SCHEDULES } from '../shared/untrusted.ts'
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
- * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
+ * register with the feature that gives them: `users` (users), `personalData` (privacy), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
  * `realtime` (realtime), `notify` (notify) and `queue` (queue).
  */

@@ -17,7 +17,7 @@ export const CORE_ACTIONS = [
   'settings.read',
   'settings.update',
   /**
-   * Read records that hold personal data: users, payments, the email log. Admins only, never part of a custom role
+   * Read records that hold personal data: users, the email log. Admins only, never part of a custom role
    * (`settings.read` is, for the settings screens).
    */
   'private.read',
@@ -75,7 +75,7 @@ export const CORE_ACTIONS = [
   /** Switch plugins on and off, change their settings (decision 0007). */
   'plugins.manage',
   /**
-   * Switch the optional core features (payments, data sources, forms, webhooks, realtime updates, notify, files) on
+   * Switch the optional core features (data sources, webhooks, realtime updates, notify, files) on
    * and off (decision 0004 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
    */
   'features.manage',

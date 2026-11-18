@@ -75,17 +75,15 @@ export { folderProblems } from '../exports/plugins.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
 export type { EmailDriver } from '../features/email/server/drivers/types.ts'
-export type { PaymentProvider } from '../features/payments/server/providers/types.ts'
 
 /*
  * Core's services that plugin tests drive, the way an instance would: content, plugins (switch, settings, turning
- * off), payments, privacy, retention, redirects and the audit log. For tests only: less stable than the SDK itself,
+ * off), privacy, retention, redirects and the audit log. For tests only: less stable than the SDK itself,
  * since they follow core's own services.
  */
 export {
   createEntry,
   deletePluginBackup,
-  deliverMissedPaymentStatuses,
   erasePersonalData,
   exportPluginData,
   findPersonalData,
@@ -93,10 +91,8 @@ export {
   getPluginBackup,
   getPluginImpact,
   getRetention,
-  handlePaymentWebhook,
   listAudit,
   listEntries,
-  listPayments,
   listPluginBackups,
   listPlugins,
   listPublicEntries,
@@ -109,7 +105,6 @@ export {
   turnOffPlugin,
   uninstallPlugin,
   updateEmailSettings,
-  updatePaymentSettings,
   updatePluginSettings
 } from '../exports/core.ts'
 
@@ -203,7 +198,7 @@ export interface TestInstanceOptions {
   site?: Record<string, unknown>
   /** Each plugin's stored settings, by name: every plugin given is installed and on. */
   settings?: Readonly<Record<string, Record<string, unknown>>>
-  /** What every context carries besides the harness's (a mail driver, a payment provider, messages). */
+  /** What every context carries besides the harness's (a mail driver, messages). */
   context?: () => Partial<ServiceContext>
 }
 

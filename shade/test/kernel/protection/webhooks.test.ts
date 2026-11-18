@@ -91,7 +91,7 @@ describe('verifyWebhook: Standard Webhooks', () => {
 
   it('accepts what SHADE\'s own outgoing webhooks send, with several signatures in the header', () => {
     const secret = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw'
-    const body = '{"type":"lead-probe.lead.received"}'
+    const body = '{"type":"probe.lead.received"}'
     const headers = webhookHeaders(secret, 'd1', body, NOW)
     expect(verifyWebhook({ scheme: 'standard' }, [secret], { rawBody: body, headers }, NOW)).toEqual({ ok: true, deliveryId: 'd1' })
     const several = { ...headers, 'webhook-signature': `v1a,ignored v1,AAAA ${headers['webhook-signature']}` }

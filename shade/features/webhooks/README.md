@@ -83,8 +83,8 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   never into the server's own network; deliveries that name a person found and erased, and gone with their address.
 - `shade/test/features/plugin-manager/server/health.test.ts`, `shade/test/kernel/plugins/capabilities.test.ts`: the health
   problem and the capability's parameters.
-- `e2e/tests/webhooks.spec.ts`: an address added for `lead-probe.lead.received` (core's fixture plugin sends it for
-  each submission it takes), its secret shown once, axe; a submission's event tried six times at a host that doesn't
+- `e2e/tests/webhooks.spec.ts`: an address added for `event-probe.lead.received` (core's fixture plugin sends it for
+  each lead it takes), its secret shown once, axe; a lead's event tried six times at a host that doesn't
   exist, shown as not delivered with why, sent again; the address removed.
 - The shop's events: `shade-plugin-commerce` `test/server/service.test.ts`, "tells other systems about its orders".
 

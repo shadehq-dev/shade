@@ -13,7 +13,6 @@
       "intro": "When an outside service keeps failing, SHADE stops calling it for a while instead of waiting for it each time: 30 seconds at first, at most 5 minutes. Work for it waits and is not lost, and SHADE tries again by itself.",
       "plugin": "Plugin {name}",
       "owners": {
-        "payments": "Payments",
         "email": "Email",
         "media": "Media storage",
         "backups": "Backups",

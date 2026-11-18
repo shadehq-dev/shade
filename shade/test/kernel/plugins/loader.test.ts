@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase } from '../../../kernel/db/testing.ts'
 import { can, listActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
-import { formsCollection } from '../../../features/entries/shared/builtin/forms.ts'
+import { privateAction, privateCollection } from '../../testing/fixtures/private-collection.ts'
 import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
 import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -62,9 +62,11 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('media'))).toThrow(/reserved/)
     expect(() => validatePlugin(testPlugin('collections'))).toThrow(/reserved/)
     // Core's parts and built-in collections too (architecture review, bug 4); the website's parts are its plugin's.
-    for (const name of ['users', 'consent', 'privacy', 'retention', 'data', 'ai', 'forms', 'queue', 'webhook']) {
+    for (const name of ['users', 'consent', 'privacy', 'retention', 'data', 'ai', 'queue', 'webhook']) {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
+    // The forms plugin may take its own name: core keeps no form builder.
+    expect(() => validatePlugin(testPlugin('forms'))).not.toThrow()
     // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).
     for (const name of ['catalog', 'packages', 'untrusted']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     // The user API's prefix, and the visitor API's before it.
@@ -139,6 +141,17 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/a', handler }, { method: 'GET', path: '/a', handler }] }
     }))).toThrow(/declared twice/)
+  })
+
+  it('takes a route as personal (a session only, never a token) on session routes only (D7)', () => {
+    const handler = async () => null
+    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/export.csv', personal: true, handler }] } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/export.csv', auth: 'token', personal: true, handler }] }
+    }))).toThrow(/only a session route is personal/)
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/export.csv', auth: 'public', personal: true, rateLimit: { limit: 10, windowMs: 60_000, key: 'ip' }, handler }] }
+    }))).toThrow(/only a session route is personal/)
   })
 
   it('allows cross-origin answers on public routes only (decision 0010)', () => {
@@ -337,20 +350,20 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
     const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
     for (const extra of [
       { publishChecks: { posts: check } },
-      { payments: { onStatus: async () => {} } },
+      { provides: {} },
       { retention: [] },
       { personalData: [] },
       { consent: { categories: [] } },
       { allowedSources: {} },
       { guards: async () => [] },
       { onEnable: async () => {} },
-      { services: ['payments' as const] }
+      { services: ['user-accounts' as const] }
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
-    expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { webhooks: {} } })])).toThrow(/requires the webhooks capability, which needs a trusted plugin/)
     // Schedules run in the sandbox (decision 0008 point 11), by interval or by cron, with the capability, at most 5.
     const nightly = (name: string) => ({ name, cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} })
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: [nightly('nightly')] })])).not.toThrow()
@@ -717,7 +730,6 @@ describe('one way to register (cleanup step 6)', () => {
     const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } }
     await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
     expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
-    expect(getCollection('forms')).toBeDefined()
     expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
@@ -759,10 +771,10 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     expect(can(pluginActor('fickle'), 'media.read')).toBe(false)
   })
 
-  it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
+  it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, private collections, the rest of MCP’s forbidden list', () => {
     const named = ['team.manage', 'team.read', 'tokens.manage', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
-    // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
-    const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
+    // A collection of personal data carries the class `never-plugin`.
+    const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
     // site (a website plugin's own changes, decision 0013).
     const mcpForbidden = CORE_ACTIONS.filter(action => isMcpForbidden(action))
@@ -772,10 +784,10 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
       expect(mayHold('plugin', action), action).toBe(false)
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
-    // The forms collection's class (`never-plugin`) is known once it is registered: the load refuses it then
+    // The private collection's class (`never-plugin`) is known once it is registered: the load refuses it then
     // (`setPluginGrants`), and the plugins loaded before come back.
-    registerCollectionActions([formsCollection])
-    for (const action of forms) {
+    registerCollectionActions([privateCollection])
+    for (const action of privateNotes) {
       expect(mayHold('plugin', action), action).toBe(false)
       expect(() => setPluginGrants('greedy', [action]), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
@@ -829,14 +841,6 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
     expect(() => setUntrustedPlugins([sandboxed])).toThrow('an untrusted plugin may not have uses')
-  })
-
-  it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)', () => {
-    const onSubmission = async () => {}
-    const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
-    expect(() => setUntrustedPlugins([boxed])).toThrow('forms needs the forms capability, which needs a trusted plugin')
-    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
-    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
   })
 })
 

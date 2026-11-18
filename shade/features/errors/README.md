@@ -182,7 +182,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   `plugin:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
   callers, a plugin acting as itself, a part nobody has and malformed input refused; the overflow group past the
   hourly limit, counting browser groups only; a report with the same name and message as a plugin's server-side
-  group (`forms.onSubmission`) in a group of its own, the server's sample and resolution untouched; every part in
+  group (`shop.onOrder`) in a group of its own, the server's sample and resolution untouched; every part in
   its own groups.
 - `apps/api/test/http/controllers/errors.plugin-parts.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
   part of an installed plugin; 401, 403, 404 and 422 for the rest; 16 KB; 30 per account in ten minutes, another

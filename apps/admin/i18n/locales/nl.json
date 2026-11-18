@@ -134,11 +134,9 @@
       "plugins": "Plugins",
       "programs": "Programma's",
       "email": "E-mail",
-      "payments": "Betalingen",
       "webhooks": "Webhooks",
       "users": "Gebruikers",
       "contacts": "Mensen",
-      "formSubmissions": "Formulierinzendingen",
       "reviews": "Beoordelen",
       "releases": "Releases",
       "privacy": "Persoonsgegevens",
@@ -170,18 +168,16 @@
       },
       "intro": "Dit is wat er speelt.",
       "actions": {
-        "mediaLibrary": "Mediabibliotheek",
-        "formSubmissions": "Formulierinzendingen"
+        "mediaLibrary": "Mediabibliotheek"
       },
       "modules": {
         "greeting": {
           "label": "Begroeting",
-          "description": "Een begroeting en je snelle acties: de mediabibliotheek, formulierinzendingen."
+          "description": "Een begroeting en je snelle acties: de mediabibliotheek."
         },
         "waiting": {
           "label": "Wacht op jou",
-          "description": "Ongelezen formulierinzendingen en wat op een review wacht, elk als aantal met een link.",
-          "submissions": "Geen ongelezen formulierinzendingen | 1 ongelezen formulierinzending | {count} ongelezen formulierinzendingen",
+          "description": "Wat op een review wacht, als aantal met een link.",
           "reviews": "Niets wacht op een review | 1 item wacht op een review | {count} items wachten op een review"
         },
         "reviews": {
@@ -348,8 +344,6 @@
         "users": "Gebruikers",
         "programs": "Eigen programma's",
         "time-rules": "Openingstijden",
-        "forms": "Formulieren",
-        "payments": "Betalingen",
         "privacy": "Privacy",
         "publishing": "Publiceren",
         "retention": "Bewaartermijnen",
@@ -469,6 +463,7 @@
       "backupKeyUnused": "SHADE_BACKUP_KEY is ingesteld zonder SHADE_BACKUP_URL: stel de bestemming in om back-ups te maken, of laat de sleutel weg",
       "appSecretPrevious": "Elk geheim in APP_SECRET_PREVIOUS moet minstens 32 tekens lang zijn",
       "appSecretPreviousCurrent": "APP_SECRET_PREVIOUS bevat APP_SECRET zelf: noem alleen de geheimen ervoor",
+      "providerUrls": "SHADE_PROVIDER_URLS bestaat uit plugin.provider=adres-paren gescheiden door komma's, elk een http- of https-adres zonder gebruiker of wachtwoord, zoals shop.mollie=http://localhost:4343/v2",
       "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS bestaat uit naam=waarde-paren gescheiden door komma's, zoals authorization=Bearer%20abc",
       "errorReportingDsn": "SHADE_ERROR_REPORTING_DSN is geen Sentry-DSN: het ziet eruit als https://SLEUTEL{'@'}HOST/PROJECT",
       "metricsPort": "SHADE_METRICS_PORT is een poortnummer van 1 tot en met 65535",

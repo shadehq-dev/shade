@@ -1,19 +1,8 @@
-import type { CollectionAction } from '../define.ts'
-import { formsCollection } from './forms.ts'
-
-export { formsCollection }
+import type { CollectionConfig } from '../define.ts'
 
 /**
- * Collections every instance has: the forms of the form builder (decision 0010). Their tables are part of the
- * generated schema like any other. The website's pages, navigation, footer and posts are the website plugin's since
- * decision 0013.
+ * Collections every instance has: none. The forms moved to the forms plugin (decision 0049 point 3), so core
+ * defines no content of its own; plugins bring their collections. The list stays as the one place the content model,
+ * the table generator and the tests read the built-in collections from.
  */
-export const builtinCollections = [formsCollection] as const
-
-// Type-level registration of `collections.<slug>.<verb>` for the built-in collections, so
-// `can(actor, 'collections.forms.publish')` type-checks and typos do not. Plugins register theirs next to their
-// collections. Registered at runtime with `registerCollectionActions`.
-declare module '../../../../kernel/actions' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface ActionRegistry extends Record<CollectionAction<(typeof builtinCollections)[number]['slug']>, true> {}
-}
+export const builtinCollections: readonly CollectionConfig[] = []

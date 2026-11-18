@@ -169,7 +169,7 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
 
 /** What `sendEmail` takes besides the message; `source` is core's own label, never a plugin's. */
 export interface SendEmailOptions {
-  /** Core's label for the Email screen (`forms`, `test`, `alerts`); refused with a plugin's context. */
+  /** Core's label for the Email screen (`test`, `alerts`); refused with a plugin's context. */
   source?: string
   retry?: boolean
   link?: boolean

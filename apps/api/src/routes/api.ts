@@ -7,11 +7,9 @@ import * as collections from '../http/controllers/collections.ts'
 import * as dataMigrations from '../http/controllers/data-migrations.ts'
 import * as email from '../http/controllers/email.ts'
 import * as errors from '../http/controllers/errors.ts'
-import * as forms from '../http/controllers/forms.ts'
 import * as health from '../http/controllers/health.ts'
 import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
-import * as payments from '../http/controllers/payments.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
 import { pluginBodyLimit, pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
@@ -67,9 +65,9 @@ import { routes } from '../http/router.ts'
  * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
  * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's programs,
- * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data, a form's submissions as CSV:
+ * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
- * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
+ * core feature (webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -401,12 +399,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
 
-  // Payments (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
-  api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group
-    .get('/settings', payments.settings)
-    .put('/settings', payments.updateSettings)
-    .get('', payments.index))
-
   personal.group({ prefix: '/users' }, group => group
     .get('/settings', users.settings)
     .put('/settings', users.updateSettings)
@@ -425,23 +417,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.group({ prefix: '/contacts' }, group => group
     .get('', contacts.index)
     .get('/:id', contacts.show))
-
-  // Forms' submissions (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
-  api.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group
-    .get('/submissions/unread-count', forms.unreadCount)
-    .get('/submission-forms', forms.forms)
-    .delete('/:id/submissions', forms.destroyAll)
-    .put('/:id/submissions/:submission/read', forms.mark)
-    .get('/:id/submissions', forms.submissions)
-    .delete('/:id/submissions/:submission', forms.destroy)
-    // The plugins a form's submissions go to (decision 0010).
-    .post('/:id/submissions/:submission/resend', forms.resend)
-    .get('/:id/plugins', forms.plugins)
-    .post('/:id/plugins', forms.connect)
-    .delete('/:id/plugins/:plugin', forms.disconnect))
-  // A form's submissions as CSV: a bulk export, session only (decision 0006 point 12).
-  personal.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group
-    .get('/:id/submissions.csv', forms.exportCsv))
 
   // Outgoing webhooks (decision 0010 point 20): the addresses events go to, and each one's delivery log.
   api.group({ prefix: '/webhooks', middleware: [featureOn('webhooks')] }, group => group

@@ -123,7 +123,7 @@ describe('experimental manifest parts (decision 0009 point 6)', () => {
   }
 
   it('names the experimental parts a plugin sets, and only those it sets and SHADE still has', () => {
-    expect(experimentalPartsOf({ name: 'shop', forms: {}, consent: {}, sandbox: {}, payments: undefined }, contract)).toEqual(['consent', 'forms'])
+    expect(experimentalPartsOf({ name: 'shop', forms: {}, consent: {}, sandbox: {}, alerts: undefined }, contract)).toEqual(['consent', 'forms'])
     expect(experimentalPartsOf({ name: 'shop', forms: undefined }, contract)).toEqual([])
   })
 

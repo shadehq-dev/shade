@@ -48,7 +48,6 @@
       "retrying": "Wordt opnieuw geprobeerd",
       "allStatuses": "Alle statussen",
       "sources": {
-        "forms": "Formulier",
         "test": "Testmail",
         "invitation": "Uitnodiging",
         "password-reset": "Wachtwoordherstel",
@@ -129,7 +128,6 @@
       "groups": {
         "team": "Team",
         "users": "Gebruikers",
-        "forms": "Formulieren",
         "alerts": "Meldingen",
         "plugins": "Plugins"
       },
@@ -164,12 +162,6 @@
           "password-reset": {
             "title": "Nieuw wachtwoord",
             "description": "Een gebruiker vroeg om een nieuw wachtwoord."
-          }
-        },
-        "forms": {
-          "submission": {
-            "title": "Nieuwe formulierinzending",
-            "description": "Naar de adressen die een formulier op de hoogte houdt."
           }
         },
         "alerts": {
@@ -222,7 +214,6 @@
         "size": "De grootte van het bestand",
         "entries": "Het aantal items",
         "media": "Het aantal media",
-        "submissions": "Het aantal formulierinzendingen",
         "teamMembers": "Het aantal teamleden",
         "users": "Het aantal gebruikers",
         "format": "Het formaat van het bestand",

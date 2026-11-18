@@ -35,7 +35,7 @@ export const PARTS: Record<string, Part> = {
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'cache', 'references', 'team'], role: 'site settings and languages' },
-  'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
+  'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, user accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits', 'events'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits', 'events'], role: 'the media library' },
@@ -45,7 +45,7 @@ export const PARTS: Record<string, Part> = {
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
-  // Below content: forms ask consent with their texts, and the public site data carries the categories.
+  // Below content: plugins ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'consent categories, the banner configurations and receipts' },
   // Core needs it itself (decision 0019): the API, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits', 'events'], role: 'the error log and security alerts' },
@@ -69,8 +69,7 @@ export const PARTS: Record<string, Part> = {
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // The plugins' cache in Redis (decision 0003 point 3): cleared by the content events of entries, media and settings.
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
-  // Providers and people (decision 0004 point 5): payments behind its capability, users beside the team.
-  'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },
+  // Providers and people (decision 0004 point 5): users beside the team.
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
 
   // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
@@ -101,7 +100,6 @@ export const PARTS: Record<string, Part> = {
   // Full-text search (decision 0005 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
   'search': { layer: 'content', uses: ['entries', 'fields'], role: 'full-text search: the index of entries, its upkeep and the content API search' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
-  'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
   'preview': { layer: 'content', role: 'preview links and signing and reading preview tokens' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
   // Who else has an entry open (decision 0010 point 24): above entries, which it asks whether the reader may have it open.
@@ -112,9 +110,9 @@ export const PARTS: Record<string, Part> = {
   'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, schedules, reviews, releases' },
 
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
-  // Payments it delivers missed statuses of; the calendars and the user roles' memberships (decision 0011)
+  // The calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'management', uses: ['payments', 'users'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['users'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0009 point 22): each team member's own and the instance default; checks plugin widgets' settings.
   'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
   // The client's programs (decision 0002 point 14): their declarations, an admin's approval and a token each.
