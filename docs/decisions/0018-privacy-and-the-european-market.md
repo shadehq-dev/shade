@@ -123,8 +123,9 @@ What changed against the old records:
    - **Copies an admin makes.** The export here is one person's. Two other files hold personal data: the audit log
      export ([0019](0019-errors-alerts-and-security-testing.md) point 12) and the instance export
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11), which holds the team, the users,
-     form submissions and plugins' data. Both are for admins only, after signing in again, audited and emailed to every
-     admin, and both say plainly that the file holds personal data. Since an erase keeps a person's audit entries, an
+     form submissions and plugins' data. Both leave the instance the one way every copy of its data does
+     ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10): for admins only, after signing in
+     again, audited (`data.taken`) and emailed to every admin, and both say plainly that the file holds personal data. Since an erase keeps a person's audit entries, an
      audit export after an erase holds what the screen shows. Neither retention nor an erase reaches a file once it is
      downloaded: its lifetime is the business's, and the docs page on erasure says so.
    - Plain deletion, no anonymisation: the counts in the audit log show it happened.
@@ -538,3 +539,4 @@ What changed against the old records:
   VIES switch there; the rate check before a release is SHADE's ([0055](0055-the-business-layer.md) point 7.6).
 - 18 November 2026 (EB5): point 3: fiscal records built; an erasure counts them as kept until 1 January of the eighth
   year after their year of issue, and retention deletes them after ([0055](0055-the-business-layer.md) point 7.9).
+- 18 November 2026: the audit log export and the instance export leave the instance the one way every copy of its data does (point 3; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10, F4b and F4c).

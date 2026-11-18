@@ -26,24 +26,25 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
   - `server/search.ts` — what other parts ask the log (decision 0004 point 20.2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
   - `shared/audit.ts` — `AuditEntry`, `AuditQuery` and `AuditAction` (Zod), exported via `@shadestack/core/schema`;
     the export's `AuditExportQuery` (the screen's filters, days required, at most `AUDIT_EXPORT_MAX_DAYS`),
-    `AuditExportFormat`, `ConfirmAuditExportInput`, `AuditExportInput` and `AuditExportFactors`.
-  - Exporting (decision 0019 point 12) is the team's service, since it signs in again and emails the admins, which the audit
-    part may not use: `shade/features/team/server/audit-export.ts` (`auditExportFactors`, `auditExportPasskeyOptions`,
-    `confirmAuditExport`: a five-minute ticket for one session, format and filters; `startAuditExport`: the ticket
-    taken, a lease `audit.export` for one at a time, ten a day, the file read twice in one `repeatable read` snapshot,
-    audited and emailed with its count, size and SHA-256 before the first byte, the body's hash checked at its end).
-    Both refuse with CONFLICT (`audit.export.errors.emailNotSetUp`) until email is set up, so every admin is always told;
-    the factors say `email`.
+    `AuditExportFormat` and `AuditExportOptions` (the format and the query: the options of the kind `audit`).
+  - Exporting (decision 0019 point 12) is the kind `audit` of the one way a copy of the instance's data leaves it (the
+    team's `server/take-data.ts`, which signs the admin in again, gives the ticket, holds the limits, audits `data.taken`
+    and emails every admin, and which the audit part may not use): `shade/features/team/server/audit-export.ts`,
+    `auditDataProducer` (options `{ format, query }`, bound to the ticket; ten a day, `AUDIT_EXPORTS_PER_DAY`; the
+    factors add `earliest`; the file read twice in one `repeatable read` snapshot, its count and SHA-256 in the audit
+    entry, the email (`alerts.audit-exported`) and the copy's result before the first byte, the body's hash checked at
+    its end).
     Action `audit.export`: the admin role only; classes `admin`, `in-person` and `reauth`, so no
     custom role, plugin, token or AI holds it.
-  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which posts a
-    form so the browser saves the file as it streams, then shows its count and SHA-256 from `POST /api/audit/export/result`
-    (`auditExportResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
+  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`: the format, the
+    days and the warning in the team's `TakeDataModal` (kind `audit`, `show-result`), which posts a form so the browser
+    saves the file as it streams, then shows its count and SHA-256 from `POST /api/instance/data/audit/result`
+    (`takeDataResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
     show under the summary, and where it came from is in the details.
 - **API:** `GET /api/audit` and `GET /api/audit/actions` in `apps/api/src/http/controllers/team.ts` (session
-  routes; admin role). Exporting: `GET /api/audit/export/factors`, `POST /api/audit/export/options` (a passkey
-  challenge), `POST /api/audit/export/confirm` and `POST /api/audit/export` (the file, with `content-length`,
-  `x-shade-sha256` and `x-shade-entries`), session only.
+  routes; admin role). Exporting: `/api/instance/data/audit/factors`, `…/options` (a passkey challenge), `…/confirm`,
+  `POST /api/instance/data/audit` (the file, with `content-length`, `x-shade-sha256` and `x-shade-entries`) and
+  `…/result`, session only (`apps/api/src/http/controllers/take-data.ts`).
 - **Writing an entry:** call `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })` inside the
   service's transaction, after the write. Use an action name from `shade/kernel/actions.ts` where one fits, and a
 distinct `<area>.<verb>` for an event that is not a permission (`collections.<slug>.unpublish`, `payments.refund`);
@@ -75,7 +76,7 @@ Postgres integration tests, and one Playwright test:
   days, every entry read once across pages with ties in the same microsecond.
 - `shade/test/features/team/server/audit-export.test.ts` — who may export, signing in again, the ticket, the file and
   its audit entry (count, size, SHA-256, filters, IP only hashed), the export's own entry left out of its file, one at
-  a time, ten a day; `apps/api/test/http/controllers/team.audit-export.test.ts` — the routes and their headers;
+  a time, ten a day; `apps/api/test/http/controllers/take-data.audit.test.ts` — the routes and their headers;
   `e2e/tests/audit-export.spec.ts` — the dialog, the form post and the hash shown.
 - `shade/test/features/team/server/team.test.ts` — sign-in audited once with the user as actor, its IP only hashed;
   sign-out audited once with the user's name; `team.manage` entries never contain the password; editors get FORBIDDEN

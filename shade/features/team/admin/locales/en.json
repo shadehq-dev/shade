@@ -404,7 +404,7 @@
       "deleted": "{name} deleted"
     },
     "takeData": {
-      "seen": "Every copy is in the audit log and emailed to every admin. One runs at a time, and at most five a day.",
+      "seen": "Every copy is in the audit log and emailed to every admin. One runs at a time, and at most {count} a day.",
       "loading": "Loading…",
       "needsSecondFactor": "This needs two-factor or a passkey. Set one up on your account page first.",
       "accountPage": "Account page",
@@ -417,15 +417,17 @@
       "usePasskey": "Use a passkey instead",
       "useCode": "Use a code instead",
       "passkeyFailed": "The passkey did not confirm",
-      "started": "The download has started",
       "errors": {
         "noKind": "There is no copy of the instance's data called {kind}",
         "needsSecondFactor": "Set up two-factor or a passkey on your account page before you take a copy of the instance's data",
         "emailNotSetUp": "Set up email first: every admin is emailed when a copy of the instance's data is taken",
         "confirmationLapsed": "Sign in again: that confirmation was used, has expired, or is for another session or copy",
         "running": "Another copy of this kind is being made. Try again when it is done.",
-        "perDay": "At most {count} copies of this kind can be taken a day. Try again tomorrow."
-      }
+        "perDay": "At most {count} copies of this kind can be taken a day. Try again tomorrow.",
+        "noResult": "No copy was started with that confirmation in this session"
+      },
+      "noResult": "The copy did not start. Try again.",
+      "close": "Close"
     }
   }
 }

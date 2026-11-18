@@ -34,7 +34,6 @@ import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
 import * as takeData from '../http/controllers/take-data.ts'
-import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
@@ -114,12 +113,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The audit log.
   api.get('/audit', team.audit)
     .get('/audit/actions', team.auditActions)
-  // Exporting it (decision 0019 point 12): admins, signed in again; session only, never a token.
-  personal.get('/audit/export/factors', team.auditExportFactorsOf)
-    .post('/audit/export/options', team.auditExportPasskey)
-    .post('/audit/export/confirm', team.confirmExport)
-    .post('/audit/export', team.exportAudit)
-    .post('/audit/export/result', team.exportResult)
 
   // Team groups (decision 0006 point 17), and the groups of an entry: admins only.
   personal.get('/team/groups', groups.index)
@@ -513,17 +506,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/backups/run', backups.run)
   // The backups an admin may download (decision 0003 point 10): admins; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
-  // Taking a copy of the instance's data, of each kind (decision 0003 point 10: a backup): admins, signed in again;
-  // session only, never a token.
+  // Taking a copy of the instance's data, of each kind (decision 0003 point 10: a backup, the instance export of point 11
+  // and the audit log export of decision 0019 point 12): admins, signed in again; session only, never a token.
   personal.get('/instance/data/:kind/factors', takeData.factors)
     .post('/instance/data/:kind/options', takeData.passkeyOptions)
     .post('/instance/data/:kind/confirm', takeData.confirm)
     .post('/instance/data/:kind', takeData.take)
-  // Exporting the instance (decision 0003 point 11): admins, signed in again; session only, never a token.
-  personal.get('/instance/export/factors', instanceExport.factors)
-    .post('/instance/export/options', instanceExport.passkeyOptions)
-    .post('/instance/export/confirm', instanceExport.confirm)
-    .post('/instance/export', instanceExport.download)
+    .post('/instance/data/:kind/result', takeData.result)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

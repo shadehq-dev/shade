@@ -18,7 +18,10 @@ const readablePlaceholder = { ...field, slots: { ...field.slots, placeholder: 't
 const pillSizes = { size: Object.fromEntries(['xs', 'sm', 'md', 'lg', 'xl'].map(size => [size, { base: pill }])) }
 
 export const shadeUi = {
+  // Both are the neutral scale: the actual colours are the --ui-* variables in shade-theme.css, and anything reading
+  // the names (Docus's share images, say) stays monochrome instead of Nuxt UI's green.
   colors: {
+    primary: 'neutral',
     neutral: 'neutral'
   },
   button: { slots: { base: `${pill} ${touch}` }, variants: { square: { true: { base: 'max-md:min-w-11' } } } },

@@ -137,11 +137,13 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
       tools, with the same fields in the same order.
     - 12.4. **CSV cells are made safe**: a cell a spreadsheet could run as a formula starts with `'`. NDJSON is left as
       stored.
-    - 12.5. **Sign in again first**, as for a backup download
-      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10.2): the password and a second factor,
-      then a five-minute ticket for one export with the filters confirmed; tries are limited.
-    - 12.6. **The export is audited and seen**: its entry holds the format, filters, count, size and SHA-256 (the IP
-      only as a keyed hash), and every active admin is emailed. It is refused until email is set up.
+    - 12.5. **Sign in again first**: the export is the kind `audit` of the one way a copy of the instance's data
+      leaves it ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10, routes
+      `/api/instance/data/audit/…`): the password and a second factor, then a five-minute ticket for one export with
+      the format and filters confirmed; tries are limited.
+    - 12.6. **The export is audited and seen**: its entry (`data.taken`, kind `audit`) holds the format, filters,
+      count, size and SHA-256 (the IP only as a keyed hash), and every active admin is emailed. It is refused until
+      email is set up.
     - 12.7. **A hash, not a signature.** The count and the hash are written before the first byte, from the snapshot
       the file then streams from, and shown so the saved file can be compared. A signature made on the same server
       would only say the server made it.
@@ -287,7 +289,7 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
 | A token, a plugin or the MCP exporting (point 12) | Session only and `assertInPerson`; `audit.` forbidden to plugins; `audit.export` in the MCP's forbidden actions | `audit-export.test.ts`; `apps/api/test/sweep/access-table.ts` |
 | An editor or a custom role exporting (point 12) | `audit.export` only on the admin role and not givable to custom roles | `audit-export.test.ts`; `access-table.ts` |
 | An IP address in clear in a file (point 12) | IPs are stored only as keyed hashes; the key stays on the server | `team.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)" |
-| A file changed before it reaches the auditor (point 12) | SHA-256 shown, audited and emailed | `audit-export.test.ts`; `apps/api/test/http/controllers/team.audit-export.test.ts`; `e2e/tests/audit-export.spec.ts` |
+| A file changed before it reaches the auditor (point 12) | SHA-256 shown, audited and emailed | `audit-export.test.ts`; `apps/api/test/http/controllers/take-data.audit.test.ts`; `e2e/tests/audit-export.spec.ts` |
 | Exports used to load the database (point 12) | Keyset pages, 366 days at most, one at a time, ten a day | `audit-export.test.ts`; `export.test.ts` |
 | A cut-off file taken as whole (point 12) | The entry count in the audit entry and the email | `audit-export.test.ts` (the count is the whole file's) |
 | One plugin tripping a shared breaker for others (point 13) | Keys per owner and host: a plugin's failures open only its own key | `shade/test/kernel/breaker.test.ts`; `shade/test/kernel/outbound.test.ts` |

@@ -176,8 +176,8 @@ export * from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
 export * from '../features/team/server/password-links.ts'
 // The one way a copy of the instance's data leaves it (decision 0003 point 10), and its producers (`backupDataProducer`).
-export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../features/team/server/take-data.ts'
-export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
+export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../features/team/server/take-data.ts'
+export { auditDataProducer, AUDIT_EXPORTS_PER_DAY } from '../features/team/server/audit-export.ts'
 export * from '../features/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/plugin-manager/server/outbound-limits.ts'
 export * from '../features/plugin-manager/server/plugins.ts'
@@ -202,7 +202,7 @@ export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, 
 // Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
 export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../features/backups/server/index.ts'
 // Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
-export { confirmInstanceExport, instanceExportFactors, instanceExportPasskeyOptions, importContent, startContentExport, startInstanceExport, INSTANCE_EXPORTS_PER_DAY, INSTANCE_EXPORT_TICKET_TTL_MS, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportIdentity, type InstanceExportParts } from '../features/instance-export/server/index.ts'
+export { importContent, instanceDataProducer, startContentExport, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportParts } from '../features/instance-export/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { pluginFiles } from '../features/files/server/index.ts'
