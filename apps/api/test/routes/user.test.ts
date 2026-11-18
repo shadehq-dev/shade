@@ -55,7 +55,7 @@ describe('visitor routes', () => {
 
   it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
-    const preflight = (origin: string) => app().request('/api/v1/user/forms/x/submit', {
+    const preflight = (origin: string) => app().request('/api/v1/user/links/peek', {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': 'POST', 'x-forwarded-for': '203.0.113.20' }
     })

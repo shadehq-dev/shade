@@ -1,6 +1,6 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), and so are points 2 and 4 for the forms plugin (batch E3a, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
 core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a
@@ -17,8 +17,9 @@ another or each stays in its own plugin, open to connections. A reading of the c
   they hand over (`plugins/commerce/server/starters.ts`, likewise in the others).
 - **Contributions flow one way.** Website editing is the only receiver, of one key: `accepts: { starters }`
   (`plugins/website/plugin.ts`, `plugins/website/shared/starters.ts`). Commerce, appointments and analytics give.
-  A contributed starter is fixed JSON. Website's own Form starter asks for a form when it is added (`form: true`,
-  `AddStarterInput.form`); a contributed one cannot ask for anything.
+  A contributed starter is fixed JSON. Website's own Form starter asked for a form when it was added (`form: true`,
+  `AddStarterInput.form`); a contributed one could not ask for anything (changed by point 4, built 18 November 2026,
+  batch E3a).
 - **The event bus has no official listener.** Commerce emits `order.created`, `order.paid`, `order.cancelled` and
   `order.refunded`; no official plugin has an `on` part ([0051](0051-one-event-bus.md)). The forms and payments
   adapters wait for their plugins (0051 point 6).
@@ -26,7 +27,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
   (D8 is planned with the payments plugin, E2).
 - **Data binding** across plugins is core's data sources: commerce's `productsSource` is the only one.
 - **Every plugin keeps its own copy of a person.** `commerce_orders.email` and `appointments_bookings.email` are plain
-  text; core's form submissions keep answers by position. They meet only in privacy's find and erase by email
+  text; core's form submissions kept answers by position (they are the forms plugin's now, by key). They meet only in privacy's find and erase by email
   (each plugin's `personalData` source). Nothing can say "this person booked, ordered and wrote to us", and the
   profile table of 0011 point 6 covers people who signed in, not the guests who place most orders and bookings.
 - **The admin can't be extended across plugins.** `admin.settings` sections add to a plugin's own page; editor slots
@@ -35,8 +36,9 @@ another or each stays in its own plugin, open to connections. A reading of the c
   forms.
 - **The shared primitives forms and commerce stand on** are part built. Incoming webhook verification (C1) is merged
   (shade#249), and the money type (C9) is being integrated with C2, C5, C6 and C13 as phase C's first wave. Notify
-  channels (C3), a spam helper (C7, the honeypot is written twice today, in core's forms and in appointments),
-  plugins' email templates (C8) and uploads on plugin routes (D7) are still to be built.
+  channels (C3), a spam helper (C7) and plugins' email templates (C8) are built and stable (the forms plugin is their second user, E3a);
+  uploads on plugin routes (D7) are not: only its session-only part is built (`personal: true`), and uploads wait for
+  the first plugin that needs them after 0.1.0.
 
 ## Decision
 1. **Each plugin owns its own data and screens; no plugin owns a part of another.** A plugin connects to others in
@@ -60,8 +62,10 @@ another or each stays in its own plugin, open to connections. A reading of the c
 2. **Events first.** Integration between commerce, appointments and forms goes through events wherever nobody waits
    for an answer. The forms plugin emits `forms.submission.received` (shade-workspace:
    plans/forms-next-2026-11-17.md); the payments plugin emits `payments.payment.<status>`; commerce and appointments
-   hear what they act on. An admin connects a form to a plugin as a subscription with a filter on the form
-   (0051 point 6). (to be built, with E2 and E3)
+   hear what they act on. (Built for forms, 18 November 2026, batch E3a; decided with Dimitri, a change of this point's first wording:) a
+   plugin that wants form submissions hears `forms.submission.received` in its manifest's `on` and filters on `form.key`
+   itself ([0051](0051-one-event-bus.md) point 6); an admin connecting a form to a plugin, a resend and a per-form
+   webhook consent are not rebuilt and wait until after 0.1.0. (Payments: to be built, with E2.)
 3. **Calls between plugins (D8).** A plugin offers functions in a manifest part (`provides`), each with a Zod input
    and answer, the same shape as a route's typed answer. A plugin that `requires` it calls them by name with checked
    input and gets a checked answer. The call runs for whoever caused it (`forPlugin`), and the offering plugin checks
@@ -70,9 +74,12 @@ another or each stays in its own plugin, open to connections. A reading of the c
 4. **Contributed starters may ask for one item.** A contributed starter may declare one pick: an item of one of its
    giver's data sources, chosen when an admin adds it ("which form?", "which product?", "which service?"). The editor
    shows the source's items, fills the chosen id into the starter's defaults and allows the starter once per item, as
-   its own Form starter does today. Website's Form starter becomes this, given by the forms plugin; `form: true` goes.
-   A plugin that offers a pick offers the data source too, so the same items bind in any frontend. (to be built,
-   with E3)
+   its own Form starter did. Website's Form starter became this, given by the forms plugin; `form: true` is gone.
+   A plugin that offers a pick offers the data source too, so the same items bind in any frontend. (Built 18 November
+   2026, batch E3a: the starter declares `pick` as `{ source, parameter, prop, label }`; the editor puts the chosen
+   item as the starter's source property default `{ source, parameters: { [parameter]: id } }` and allows the starter
+   once per item, named `<starter>-<item title slug>`; the forms plugin's Form starter with its data source
+   `forms.forms` is the first user.)
 5. **Panels across plugins are contributions too.** A plugin whose screens others may add to declares what it accepts
    (`accepts: { orderPanels }` on commerce, for example), as the website editor accepts starters; the giver's panel is
    an admin module, shown only while both are on and only to whom the receiver's screen shows. Core's own screens get
@@ -104,8 +111,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
    `contactReference` (on delete restrict, so rows the law keeps keep their contact), `contactEmail` and
    `ownedByContact`, all experimental until a second, different plugin's data refers to contacts. Signing in confirms
    the contact of the address and links it to the account. Commerce's orders and appointments' bookings are its first
-   users (appointments' confirm link confirms the contact); the forms plugin's submissions follow with the forms
-   plugin (E3). Core's confirmation link came with the business layer's codes and signed links (0055 point 7.8, EB3): a
+   users (appointments' confirm link confirms the contact); the forms plugin's submissions are linked to a contact
+   through the field with the purpose `email`, unconfirmed (built 18 November 2026, batch E3a). Core's confirmation link came with the business layer's codes and signed links (0055 point 7.8, EB3): a
    link that names its contact confirms it when used; a plugin that proved the address another way still calls
    `confirmContact`.
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
@@ -148,7 +155,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
 ## Consequences
 - New in core: the `contacts` table and its SDK names (`contactReference`, `findOrAddContact`), privacy by contact,
   the People screen, the `provides` part and the call (D8).
-- New in the website plugin: a starter's pick; its Form starter moves to the forms plugin.
+- New in the website plugin: a starter's pick (built, batch E3a); its Form starter moved to the forms plugin.
 - Commerce, appointments and the forms plugin refer to a contact instead of keeping a bare email; they emit and hear
   events and offer MCP tools; commerce and appointments ship headless helpers.
 - The glossary gets **contact** (NL contact): a person known by an email address, with or without an account.
@@ -171,3 +178,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026: point 1.4 names the business layer's parts ([0055](0055-the-business-layer.md)); catalogue plugins depend on them, not on appointments; contacts are a business part (point 6) and the confirmation link comes with its codes (Dimitri).
 - 18 November 2026: principles review (Dimitri): point 1 says the rule against importing covers server code and tables; plugins connect only through contributions, events, `requires` calls and core's shared parts.
 - 18 November 2026 (EB3): point 6.3's confirmation link built as a signed link that names its contact; using it confirms the contact (Dimitri approved the design).
+- 18 November 2026: batch E3a built points 2 and 4 for the forms plugin: the event `forms.submission.received` with subscribers filtering on `form.key` (the admin's per-form connect, resend and webhook consent wait until after 0.1.0, Dimitri), and a starter's `pick` with the forms plugin's Form starter first; submissions link to an unconfirmed contact (point 6).

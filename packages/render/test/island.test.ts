@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
 import { toHtml } from '../src/html.ts'
-import { createIsland, sendToShade, type IslandError } from '../src/island.ts'
+import { createIsland, type IslandError } from '../src/island.ts'
 import { resolvePage, type LibraryComponent } from '../src/resolve.ts'
 import type { ClientIslandData } from '../src/resolved.ts'
 import { bound, el, ex, lit, text, tree } from '../src/test-helpers.ts'
@@ -314,16 +314,6 @@ describe('client islands (decision 0017)', () => {
     expect(toHtml(createIsland(data).view())).toBe('<button type="button" aria-pressed="true">Business</button>')
   })
 
-  it('carries a form\'s destination, status and page to the browser, and refuses one without text state (C5c)', () => {
-    const to = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
-    const form = (status: string) => [el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status }] }] })]
-    const data = islandOf(form('status'), { status: { type: 'text', initial: lit('') } }, { pageId: 'page-1' })
-    expect(JSON.stringify(data.template)).toContain(JSON.stringify({ action: 'sendForm', to, status: 'status', page: 'page-1' }))
-    expect(createIsland(data).answers(0, 'submit')).toEqual({ prevent: true })
-    const refused = resolvePage({ tree: tree({ id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children: form('open') } as TreeNode), locale: 'en' })
-    expect(refused.issues.map(issue => issue.reason)).toContain('There is no text state open')
-  })
-
   it('asks the page to play an interaction of its own tree, from the element whose action ran (C7)', async () => {
     const data = islandOf([el('b', 'button', { type: 'button' }, [text('t', 'Open')], { events: click([{ action: 'playInteraction', interaction: 'open' }]) })], {}, { treeId: 'page-1' })
     const asked: unknown[] = []
@@ -443,7 +433,7 @@ describe('client islands (decision 0017)', () => {
     expect(toHtml(createIsland(forged, { onError: () => {} }).view())).toBe('<a href="/ok">x</a>')
   })
 
-  it('sends a form once at a time: a second send while the first is on its way does nothing', async () => {
+  it('sends a form with a route call once at a time: a second send while the first is on its way does nothing', async () => {
     class FakeForm {
       elements = { namedItem: () => null, [Symbol.iterator]: function* () {} }
       reportValidity = () => true
@@ -452,25 +442,24 @@ describe('client islands (decision 0017)', () => {
     vi.stubGlobal('HTMLFormElement', FakeForm)
     vi.stubGlobal('HTMLInputElement', FakeForm)
     try {
-      const to = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
-      const data = islandOf([el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status: 'status' }] }] })], { status: { type: 'text', initial: lit('') } })
+      const data = islandOf([el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'callRoute', plugin: 'forms', route: '/send', method: 'POST', form: true, status: 'status' }] }] })], { status: { type: 'text', initial: lit('') } })
       const form = new FakeForm()
       const element = { closest: () => form } as unknown as Element
-      let finish: (outcome: 'sent') => void = () => {}
-      const sendForm = vi.fn(() => new Promise<'sent'>((resolve) => {
+      let finish: (answer: null) => void = () => {}
+      const callRoute = vi.fn(() => new Promise<null>((resolve) => {
         finish = resolve
       }))
-      const island = createIsland(data, { sendForm })
+      const island = createIsland(data, { callRoute })
       const first = island.dispatch(0, 'submit', { value: '', checked: false }, element)
       await island.dispatch(0, 'submit', { value: '', checked: false }, element)
-      expect(sendForm).toHaveBeenCalledTimes(1)
-      finish('sent')
+      expect(callRoute).toHaveBeenCalledTimes(1)
+      finish(null)
       await first
-      expect(island.state().status).toBe('sent')
+      expect(island.state().status).toBe('done')
       // Settled: the form can be sent again.
       const again = island.dispatch(0, 'submit', { value: '', checked: false }, element)
-      expect(sendForm).toHaveBeenCalledTimes(2)
-      finish('sent')
+      expect(callRoute).toHaveBeenCalledTimes(2)
+      finish(null)
       await again
     } finally {
       vi.unstubAllGlobals()
@@ -506,28 +495,6 @@ describe('client islands (decision 0017)', () => {
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
-    }
-  })
-})
-
-describe('sendToShade', () => {
-  it('says closed for SHADE in maintenance mode (decision 0002 point 16), failed for another 503, and the other outcomes as before', async () => {
-    const answers: Response[] = [
-      new Response(null, { status: 200 }),
-      new Response('{}', { status: 422 }),
-      new Response('{}', { status: 429 }),
-      new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'Back at noon', key: 'api.errors.maintenance', params: { message: 'Back at noon' } } }), { status: 503 }),
-      new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'Starting', key: 'api.errors.starting' } }), { status: 503 }),
-      new Response('not json', { status: 503 })
-    ]
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!)
-    try {
-      const body = { values: {}, website: '', elapsedMs: 5000 }
-      const outcomes = []
-      for (let i = 0; i < 6; i++) outcomes.push(await sendToShade('form-1', body))
-      expect(outcomes).toEqual(['sent', 'invalid', 'busy', 'closed', 'failed', 'failed'])
-    } finally {
-      fetch.mockRestore()
     }
   })
 })

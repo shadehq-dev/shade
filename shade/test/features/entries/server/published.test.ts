@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { listPublishedSummaries } from '../../../../features/entries/server/published.ts'
@@ -18,7 +18,9 @@ describe('listPublishedSummaries', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    // Posts keep their summary out of the public API.
+    const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
+    await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
     await test.db.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] }, defaultSeo: { titleTemplate: '%s' } } as never
@@ -81,13 +83,11 @@ describe('listPublishedSummaries', () => {
   })
 
   it('refuses a field the public API hides, an unknown one and one that is not a plain value', async () => {
-    // A form's notify addresses are not public (publicApi.fields).
-    const form = await createEntry(admin(), 'forms', {
-      data: { title: 'Contact', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks', notify: 'owner@example.org' }
-    })
-    await publishEntry(admin(), 'forms', form.id, {})
-    expect((await listPublishedSummaries(admin(), 'forms', { fields: ['submitLabel'] }))[0]).toMatchObject({ id: form.id, title: 'Contact', fields: { submitLabel: 'Send' } })
-    await expect(listPublishedSummaries(admin(), 'forms', { fields: ['notify'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A post's summary is not public (publicApi.fields).
+    const post = await createEntry(admin(), POSTS, { data: { title: 'Contact', slug: 'contact', date: '2026-11-01', excerpt: 'owner@example.org' } })
+    await publishEntry(admin(), POSTS, post.id, {})
+    expect((await listPublishedSummaries(admin(), POSTS, { fields: ['date'] }))[0]).toMatchObject({ id: post.id, title: 'Contact', fields: { date: '2026-11-01' } })
+    await expect(listPublishedSummaries(admin(), POSTS, { fields: ['excerpt'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(listPublishedSummaries(admin(), PAGES, { fields: ['seo.nothing'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(listPublishedSummaries(admin(), PAGES, { fields: ['seo'] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })

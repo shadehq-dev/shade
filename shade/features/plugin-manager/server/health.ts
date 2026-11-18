@@ -12,7 +12,6 @@ import type { Cache } from '../../../kernel/ports.ts'
 import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server/index.ts'
 // The plugin-health rule it raises, registered wherever it can be raised.
 import './alerts.ts'
-import { failedDeliveriesOf } from '../../forms/server/index.ts'
 import { failedJobsOf } from '../../queue/server/index.ts'
 import { failedWebhooksOf } from '../../webhooks/server/index.ts'
 import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, scheduleRunKey } from '../../health/server/index.ts'
@@ -28,10 +27,8 @@ import { processHealthOf } from './process-status.ts'
  * - Measured: its processes on the current workers (failed or in backoff is unhealthy), how its schedules' last runs
  *   ended (a failed last run is unhealthy; kept in Redis by the worker's scheduler, `recordScheduleRun`), and the
  *   errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy; its warnings are counted
- *   apart and never make it unhealthy, decision 0019 point 2), and the form submissions it
- *   was not given after all their tries (any is unhealthy until an admin sends them again: a job that gave up shows
- *   where it belongs, and counts here; decision 0010 point 19), and likewise its webhook events that did not get
- *   through (point 20).
+ *   apart and never make it unhealthy, decision 0019 point 2), and its webhook
+ *   events that did not get through (decision 0010 point 20).
  * - Its own check: called every 5 minutes on the worker as the plugin's own actor, with a 10-second limit; no answer in
  *   time counts as unhealthy, as does one that throws. The last answer is kept in `plugin_health_checks`. An untrusted
  *   plugin's goes through the sandbox (`untrustedPluginOf` gives it one when its package says `health: true`).
@@ -55,7 +52,6 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
   const errors = await pluginErrorCount(db, plugin.name, now)
   // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0019 point 2).
   const warnings = await pluginErrorCount(db, plugin.name, now, 'warning')
-  const failedDeliveries = await failedDeliveriesOf(db, plugin.name)
   const failedWebhooks = await failedWebhooksOf(db, plugin.name)
   const failedJobs = await failedJobsOf(db, plugin.name, new Date(now.getTime() - FAILED_JOBS_WINDOW_MS))
   const [check] = await db.select().from(pluginHealthChecks).where(eq(pluginHealthChecks.plugin, plugin.name))
@@ -65,7 +61,6 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     ...processes.flatMap(row => (row.status === 'failed' || row.status === 'backoff' ? [{ kind: 'process' as const, process: row.process, status: row.status }] : [])),
     ...schedules.flatMap(row => (row.lastRun && !row.lastRun.ok ? [{ kind: 'schedule' as const, schedule: row.schedule }] : [])),
     ...(errors >= PLUGIN_ERRORS_UNHEALTHY ? [{ kind: 'errors' as const, count: errors }] : []),
-    ...(failedDeliveries ? [{ kind: 'deliveries' as const, count: failedDeliveries }] : []),
     ...(failedWebhooks ? [{ kind: 'webhooks' as const, count: failedWebhooks }] : []),
     ...(failedJobs ? [{ kind: 'jobs' as const, count: failedJobs }] : []),
     ...(own && !own.ok ? [{ kind: 'own-check' as const, outcome: own.outcome }] : [])
@@ -74,7 +69,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     plugin: plugin.name,
     healthy: !problems.length,
     problems,
-    measured: { processes, schedules, errors, warnings, failedDeliveries, failedWebhooks, failedJobs },
+    measured: { processes, schedules, errors, warnings, failedWebhooks, failedJobs },
     own,
     hasCheck: typeof plugin.health === 'function'
   }
@@ -146,7 +141,6 @@ function problemLine(problem: HealthProblem): string {
     case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
     case 'webhooks': return `${problem.count} webhook event${problem.count === 1 ? '' : 's'} that did not get through after six tries (send ${problem.count === 1 ? 'it' : 'them'} again under Webhooks)`
     case 'jobs': return `${problem.count} job${problem.count === 1 ? '' : 's'} that gave up after all ${problem.count === 1 ? 'its' : 'their'} tries this week (see Errors)`
-    case 'deliveries': return `${problem.count} form submission${problem.count === 1 ? '' : 's'} it did not receive after five tries (send ${problem.count === 1 ? 'it' : 'them'} again under Form submissions)`
     case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Plugins page)'
   }
 }

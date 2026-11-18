@@ -284,9 +284,9 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
   // connections (decision 0049 point 9.9).
   'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
-  'backup', 'payments', 'email', 'forms', 'team', 'users', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'backup', 'payments', 'email', 'team', 'users', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
-  'audit', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'form', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
+  'audit', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
   'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax', 'terms', 'time',
   'untrusted', 'upgrade', 'vat', 'webhook'
 ])
@@ -410,6 +410,8 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     routeKeys.add(key)
     const auth = routeAuthKind(route)
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
+    // Only a team member's session can be refused a token (decision 0006 point 12).
+    if (route.personal !== undefined && (route.personal !== true || auth !== 'session')) problems.push(`route ${key}: only a session route is personal (personal: true)`)
     // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
     for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
     for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)

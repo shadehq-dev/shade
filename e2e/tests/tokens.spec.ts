@@ -84,7 +84,7 @@ test('creates a data token for the posts that another system can write with (the
   const headers = { authorization: `Bearer ${value}` }
   const created = await page.request.post('/api/v1/data/collections/entry-probe-posts', { headers, data: { data: { title: `Uit de CRM ${Date.now()}`, slug: `crm-${Date.now()}`, date: '2026-12-01' } } })
   expect(created.status()).toBe(201)
-  expect((await page.request.get('/api/v1/data/collections/forms', { headers })).status()).toBe(403)
+  expect((await page.request.get('/api/v1/data/collections/entry-probe-pages', { headers })).status()).toBe(403)
   await modal.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Posts: Read and write')
 })

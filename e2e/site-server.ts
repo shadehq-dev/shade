@@ -1,7 +1,7 @@
 /**
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` (a copy of the slot's migrated template, kernel/db/testing.ts) with an admin, a read
- *    token, the site's settings in Dutch and English, an image, a price list, two forms, a server package, and a
+ *    token, the site's settings in Dutch and English, an image, a price list, a server package, and a
  *    visitor. The pages, their
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).

@@ -38,7 +38,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0005 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
-- **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table); `recentEntries(ctx, limit)` (`server/recent.ts`: the entries changed last across the collections the actor may read, never one in the trash, their title only; the dashboard's "Edited lately").
+- **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so other parts read entries without the table); `recentEntries(ctx, limit)` (`server/recent.ts`: the entries changed last across the collections the actor may read, never one in the trash, their title only; the dashboard's "Edited lately").
   `writtenByAi(collection, versionId)` (`server/ai-versions.ts`): the condition "an AI account wrote this version", from
   `entry_ai_versions` (`ai-versions.sql.ts`), which `writeEntry` fills when the author's role is `ai` and the versions
   purge (`kept-data.ts`) empties of versions that are gone; the AI changes list and revert ask it.
@@ -111,7 +111,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     and 896 px of editor (labels give way, the title keeps 160 px) and the status placed from the first render.
   - `languages.spec.ts` translates the footer.
   - `history.spec.ts` compares page and card versions.
-  - `forms.spec.ts` and `commerce's `e2e/commerce.spec.ts`` create entries through the API.
+  - `commerce's `e2e/commerce.spec.ts`` creates entries through the API.
 - Built site: `site/e2e/site.spec.ts`, "gives every post its own page from the template".
 
 **By design**: labels of plugins outside the catalog stay English on a Dutch admin unless the plugin uses
@@ -179,8 +179,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   conflict guard and no snapshot for unchanged saves; drafts kept off the public API until published; restore as a
   new version with a "Restored from" note; what changed between two versions, and from nothing; unpublish
   idempotent with one rebuild.
-- The collection tests run on the `entry-probe` fixture's pages and posts (decision 0013: the built-in collections
-  are forms only).
+- The collection tests run on the `entry-probe` fixture's pages and posts (core has no built-in collection since decision 0049 point 3).
 - `shade/test/features/entries/server/translations.test.ts` (Postgres): snapshots hold every language, and restoring
   brings them all back.
 - `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
@@ -414,7 +413,6 @@ point 14).
   entry without drafts back live; a plugin's trash backed up and forgotten on uninstall.
 - `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash
   (concurrency pass)".
-- `shade/test/features/forms/server/deliveries.test.ts`: a form's plugin connections kept in the trash, gone with it.
 - `apps/api/test/sweep/access-table.ts`: the `/api/trash` routes.
 - `e2e/tests/trash.spec.ts`: Undo after deleting a post and a media item; Restore, Delete forever and Empty trash.
 - The website plugin: `test/server/parts.test.ts`, `components.test.ts`, `items.test.ts` and `styles.test.ts` (a

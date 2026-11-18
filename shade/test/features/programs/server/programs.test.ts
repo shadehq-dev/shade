@@ -6,7 +6,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, roleGrants, mayHold, registerCollectionActions, setCustomRoles } from '../../../../kernel/permissions.ts'
-import { formsCollection } from '../../../../features/entries/shared/builtin/forms.ts'
+import { privateAction, privateCollection } from '../../../testing/fixtures/private-collection.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { checkAlerts, listAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -141,9 +141,9 @@ describe('the client\'s programs (decision 0002 point 14)', () => {
     expect((await problems(declaration({ image: 'ghcr.io/acme/model:latest' }))).map(issue => issue.path)).toEqual(['image'])
     expect((await problems({ ...declaration(), extra: true })).length).toBe(1)
     expect(await problems(declaration({ ports: [8080, 8080] }))).toMatchObject([{ path: 'ports', key: 'programs.errors.portTwice' }])
-    // What stays with admins, and what SHADE doesn't know. The forms collection is never a program's (its class).
-    registerCollectionActions([formsCollection])
-    expect(await problems(declaration({ capabilities: { uses: ['content.read', 'team.manage', 'programs.manage', 'settings.update', 'collections.forms.read', 'nobody.knows'] } }))).toMatchObject([
+    // What stays with admins, and what SHADE doesn't know. A collection of personal data is never a program's (its class).
+    registerCollectionActions([privateCollection])
+    expect(await problems(declaration({ capabilities: { uses: ['content.read', 'team.manage', 'programs.manage', 'settings.update', privateAction('read'), 'nobody.knows'] } }))).toMatchObject([
       { path: 'capabilities.uses.1', key: 'programs.errors.useForbidden' },
       { path: 'capabilities.uses.2', key: 'programs.errors.useForbidden' },
       { path: 'capabilities.uses.3', key: 'programs.errors.useForbidden' },
@@ -212,7 +212,7 @@ describe('the client\'s programs (decision 0002 point 14)', () => {
     expect(can(actor, 'media.update')).toBe(true)
     expect(can(actor, 'media.upload')).toBe(false)
     expect(can(actor, 'programs.read')).toBe(false)
-    expect(can(actor, 'collections.forms.read')).toBe(false)
+    expect(can(actor, privateAction('read'))).toBe(false)
 
     // What it does is audited as the program, with no team member behind it.
     const [image] = await test.db.insert(media).values({ filename: 'a.png', storageKey: 'a.png', mime: 'image/png', size: 1, width: 1, height: 1 }).returning()

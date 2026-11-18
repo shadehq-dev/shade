@@ -5,7 +5,7 @@ import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * Where plugins appear in the admin (decision 0009), with core's slot-probe fixture installed as a package
- * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the forms'
+ * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the notes'
  * editor for admins (core's collection; decision 0013: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
  * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,
  * so no other spec sees it: switched on here, and off again at the end.
@@ -27,7 +27,7 @@ async function signedInPage(browser: Browser, email: string, password: string, a
 }
 
 async function newForm(page: Page, title: string): Promise<string> {
-  const created = await page.request.post('/api/collections/forms', { data: { data: { title } } })
+  const created = await page.request.post('/api/collections/slot-probe-notes', { data: { data: { title } } })
   expect(created.ok()).toBe(true)
   return (await created.json() as { id: string }).id
 }
@@ -105,20 +105,20 @@ test('applies a package’s stylesheet to the plugin’s own markup only, respon
   await expect(page.getByTestId('slot-probe-wide')).toBeHidden()
 })
 
-test('puts its panel beside the form editor: it reads the entry, and changes it only through the API', async ({ page }) => {
+test('puts its panel beside the note editor: it reads the entry, and changes it only through the API', async ({ page }) => {
   const id = await newForm(page, `Voorbeeld ${stamp}`)
-  await page.goto(`/collections/forms/${id}`)
+  await page.goto(`/collections/slot-probe-notes/${id}`)
   const panel = page.getByTestId('panel-slot-probe-facts')
   await expect(panel).toContainText('Probe facts')
   const title = `Voorbeeld ${stamp}`
   await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length} characters.`)
   // The entry it gets is read-only: writing to it changes nothing.
   await panel.getByRole('button', { name: 'Change the title here' }).click()
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(title)
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title)
   await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length} characters.`)
   // Through the API, as the editor: the editor loads the entry again.
   await panel.getByRole('button', { name: 'Rename through the API' }).click()
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(`${title} (renamed)`)
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(`${title} (renamed)`)
   await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This entry's title has ${title.length + 10} characters.`)
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
@@ -128,13 +128,13 @@ test('puts its panel beside the form editor: it reads the entry, and changes it 
   await expect(broken).toContainText('Always broken panel could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/forms/${id}`, reported: 'browser' })]))
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/slot-probe-notes/${id}`, reported: 'browser' })]))
   }).toPass()
-  await expect(page.getByLabel('Name', { exact: true })).toBeEditable()
+  await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
 
   // Other collections' editors have no panel of it.
   await page.goto('/collections/entry-probe-menu/singleton')
-  await expect(page.getByLabel('Name', { exact: true }).or(page.getByRole('button', { name: /Save/ })).first()).toBeVisible()
+  await expect(page.getByLabel('Title', { exact: true }).or(page.getByRole('button', { name: /Save/ })).first()).toBeVisible()
   await expect(page.getByTestId('entry-panels')).toHaveCount(0)
 })
 
@@ -194,8 +194,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await expect(editor.getByTestId('plugin-part-failed-slot-probe-broken')).toBeVisible()
   await expect(editor.getByTestId('widget-slot-probe-admins')).toHaveCount(0)
   // No panel beside the form: it needs the plugin's own action, which editors don't have.
-  await editor.goto(`/collections/forms/${id}`)
-  await expect(editor.getByLabel('Name', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
+  await editor.goto(`/collections/slot-probe-notes/${id}`)
+  await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
   // The API sends editors no settings sections at all.
   const parts = await (await editor.request.get('/api/plugins/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
@@ -205,12 +205,12 @@ test('shows an editor only the parts their role may see, and plugin settings to 
 
   // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
   // page never does (plugin configuration stays with admins, whatever the plugin's actions).
-  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, grants: ['content.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'].map(action => ({ action })) } })
+  const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, grants: ['content.read', 'settings.read', 'collections.slot-probe-notes.read', 'slot-probe.read'].map(action => ({ action })) } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
   await createTeamMember(page.request, { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` })
   const reader = await signedInPage(browser, readerEmail, password, '203.0.113.82')
-  await reader.goto(`/collections/forms/${id}`)
+  await reader.goto(`/collections/slot-probe-notes/${id}`)
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()
   await reader.goto('/settings')
   await expect(reader.locator('input[name="siteName"]')).toBeVisible()

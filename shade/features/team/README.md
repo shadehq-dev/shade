@@ -490,7 +490,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   collection, writing with a read grant, no token and the admin API refused; grants required and checked on
   creation; the routes in the OpenAPI document.
 - `e2e/tests/tokens.spec.ts` (Playwright): a data token for the posts created on the screen writes a post through
-  `/api/v1/data` and is refused for forms. Also: creates a read token on the screen, checks the value is shown once and
+  `/api/v1/data` and is refused for any collection it was not granted. Also: creates a read token on the screen, checks the value is shown once and
   works on `/api/v1/content/site`, that the row does not contain the value, and that after **Revoke** the content API
   answers 401.
 - `e2e/tests/ai-changes.spec.ts` (Playwright): creates an AI user and an `mcp` token through the API and makes an

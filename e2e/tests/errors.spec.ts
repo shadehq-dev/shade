@@ -120,11 +120,9 @@ test('an admin switches alert rules in Settings, and the alerts job lists what i
 
 test('an admin sees a delivery of an event that gave up, and sends it again (decision 0051)', async ({ page }) => {
   // A change of an entry is an event; search hears it durably. Its delivery is made to have given up.
-  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+  const created = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: {
     title: `Delivery ${Date.now()}`,
-    fields: [{ label: 'Naam', type: 'text', required: true }],
-    submitLabel: 'Verstuur',
-    successMessage: 'Dank je!'
+    slug: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   } } })).json() as { id: string }
   await onDatabase(async (sql) => {
     const [event] = await sql<{ id: string }[]>`select id from events where subject_id = ${created.id} and name = 'entries.entry.saved'`

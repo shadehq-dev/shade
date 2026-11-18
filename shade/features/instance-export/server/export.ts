@@ -34,8 +34,6 @@ export interface InstanceExportParts {
   entries: number
   media: number
   missingMedia: number
-  forms: number
-  submissions: number
   teamMembers: number
   users: number
   plugins: string[]
@@ -77,7 +75,6 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
           size: megabytes(bytes),
           entries: String(parts.entries),
           media: String(parts.media),
-          submissions: String(parts.submissions),
           teamMembers: String(parts.teamMembers),
           users: String(parts.users)
         }),
@@ -132,8 +129,6 @@ function partsOf(plan: ExportPlan, plugins: readonly ExportedPlugin[]): Instance
     entries: rowsIn(path => path.startsWith('collections/') && path.endsWith('.ndjson')),
     media: rowsIn(path => path === 'media/media.ndjson'),
     missingMedia: plan.missing.size,
-    forms: plan.files.filter(file => file.path.startsWith('forms/') && file.path.endsWith('.ndjson')).length,
-    submissions: rowsIn(path => path.startsWith('forms/') && path.endsWith('.ndjson')),
     teamMembers: rowsIn(path => path === 'team.ndjson'),
     users: rowsIn(path => path === 'users.ndjson'),
     plugins: plugins.map(({ plugin }) => plugin.name)
@@ -145,8 +140,8 @@ export function exportReadme(address: string | null, siteName: string, createdAt
   return `# An export of a SHADE instance
 
 ${siteName}${address ? ` (${address})` : ''}, exported on ${createdAt} by SHADE ${SHADE_VERSION}.
-This file is not encrypted and holds personal data: names and email addresses of the team and of users, and what
-visitors sent through forms. Keep it as you would keep that data.
+This file is not encrypted and holds personal data: names and email addresses of the team and of users. Keep it as you would keep
+that data.
 
 It is the instance's content in files any program can read, to take it to another system. It is not a backup: an
 instance comes back from its encrypted backup, not from this file.
@@ -161,7 +156,6 @@ instance comes back from its encrypted backup, not from this file.
   and media are ids. Only the current versions, not their history.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
-- \`forms/<form id>.ndjson\` and \`forms/<form id>.csv\`: each form's submissions, as NDJSON and as a spreadsheet.
 - \`team.ndjson\` and \`users.ndjson\`: name, email address, roles, created and last seen.
 - \`settings.json\`: the site's settings and those of email, payments and user accounts, and the wording admins gave
   SHADE's emails (\`emailTemplates\`).

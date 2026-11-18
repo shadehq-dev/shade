@@ -1,4 +1,4 @@
-// Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
+// Collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
@@ -48,7 +48,7 @@ describe('the data API', () => {
   })
 
   it('refuses everything else: other collections, writing with a read grant, no token', async () => {
-    expect((await call('/collections/forms', writer)).status).toBe(403)
+    expect((await call('/collections/entry-probe-pages', writer)).status).toBe(403)
     expect((await call('/collections/entry-probe-posts', reader, { method: 'POST', body: JSON.stringify({ data: { title: 'No', slug: 'no', date: '2026-12-01' } }) })).status).toBe(403)
     expect((await call('/collections/entry-probe-posts', null)).status).toBe(401)
     // The admin API does not take data tokens.

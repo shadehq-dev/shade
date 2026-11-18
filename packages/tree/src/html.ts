@@ -37,9 +37,13 @@ export type ContentModel = 'flow' | 'phrasing' | 'transparent' | 'text' | 'none'
  *   `lang` and `hreflang` from `page.languages` (editor plan C5c);
  * - `id` (one id), `ids` (space-separated ids), `name` (a form control's or form's name), `enum` (one of `values`),
  *   `tokens` (space-separated, each from `values`): literal only, so a binding can never set `target`,
- *   `rel`, `type`, an id or a name. Ids and names are never a DOM property's name (`isDomPropertyName`). An `enum`
- *   marked `bindable` may come from a binding as text, held to its `values` when rendered (`aria-current`, which a
- *   menu sets from its items' `current`).
+ *   `rel`, `type` or an id. Ids and names are never a DOM property's name (`isDomPropertyName`), which would shadow
+ *   the form's or the page's own (DOM clobbering: a control named `action` or `submit`). An `enum` marked `bindable`
+ *   may come from a binding as text, held to its `values` when rendered (`aria-current`, which a menu sets from its
+ *   items' `current`). A `name` marked `bindable` (an `input`'s, `select`'s or `textarea`'s, Dimitri, 18 November
+ *   2026) may come from a binding too, so a form's controls can be drawn from data (the forms plugin's Form starter
+ *   names each by its field's key): when rendered it must be key-shaped (`BOUND_NAME`: lowercase letters, digits and
+ *   dashes) and never a DOM property's name, else the name is left out and the control sends nothing.
  */
 export type AttributeSpec
   = | { kind: 'text' }
@@ -51,18 +55,20 @@ export type AttributeSpec
     | { kind: 'boolean' }
     | { kind: 'id' }
     | { kind: 'ids' }
-    | { kind: 'name' }
+    | { kind: 'name', bindable?: boolean }
     | { kind: 'enum', values: readonly string[], bindable?: boolean }
     | { kind: 'tokens', values: readonly string[] }
     | { kind: 'language' }
 
-/** The attribute kinds a binding may give; an `enum` only when it is marked `bindable` (`isBindable`). */
+/** The attribute kinds a binding may give; an `enum` or a `name` only when it is marked `bindable` (`isBindable`). */
 export const BINDABLE_ATTRIBUTES: ReadonlySet<AttributeSpec['kind']> = new Set(['text', 'string', 'url', 'image', 'media', 'number', 'boolean', 'language'])
 
 /** Whether a binding may give an attribute of this spec. */
-export const isBindable = (spec: AttributeSpec): boolean => BINDABLE_ATTRIBUTES.has(spec.kind) || (spec.kind === 'enum' && spec.bindable === true)
+export const isBindable = (spec: AttributeSpec): boolean => BINDABLE_ATTRIBUTES.has(spec.kind) || ((spec.kind === 'enum' || spec.kind === 'name') && spec.bindable === true)
 
-const BINDING_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', media: 'url', number: 'number', boolean: 'boolean', language: 'text', enum: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
+export { BOUND_NAME, isBoundNameAllowed } from './dom-names.ts'
+
+const BINDING_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', media: 'url', number: 'number', boolean: 'boolean', language: 'text', enum: 'text', name: 'text' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
 
 /** The type a binding of an attribute of this spec must give, or null when it is literal only. */
 export const bindingType = (spec: AttributeSpec): ValueType | null => isBindable(spec) ? BINDING_TYPES[spec.kind as keyof typeof BINDING_TYPES] : null
@@ -142,7 +148,8 @@ const media = {
   preload: oneOf('none', 'metadata', 'auto')
 } as const
 
-const formControl = { name, disabled: bool, required: bool, autocomplete: str } as const
+// A control's name may be bound (checked when rendered, `isBoundNameAllowed`); a form's, a fieldset's and an output's stay literal.
+const formControl = { name: { kind: 'name', bindable: true }, disabled: bool, required: bool, autocomplete: str } as const
 
 /** Every tag an element node may have. */
 export const TAGS: Readonly<Record<string, TagSpec>> = {
@@ -347,52 +354,5 @@ export function attributeSpec(tag: string, name: string): AttributeSpec | undefi
 /** An event handler attribute (`onclick`, `onLoad`): never allowed, whatever the tag. */
 export const isEventAttribute = (name: string): boolean => /^on/i.test(name)
 
-/*
- * DOM clobbering: an element's `id` becomes a property of `window`, and the `name` of a form, an image or an embed of
- * `document`, where it overrides the real one (`<form name="cookie">` makes `document.cookie` the form). A form
- * control's `name` or `id` overrides the form's own properties (`<input name="action">` makes `form.action` the
- * input, `name="submit"` hides `form.submit()`). Scripts on the page (the renderers' islands and form handling, a
- * site's own code) then read an element where they expect a URL, a string or a method. So ids and names may not be
- * the name of a property of Document, HTMLFormElement or Window, or of what they inherit (Node, Element,
- * EventTarget, Object). Named access is case-sensitive, and so is this list.
- */
-const DOM_PROPERTIES = [
-  // Object.prototype
-  'constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf', 'prototype',
-  // EventTarget, Node, Element, HTMLElement
-  'addEventListener', 'removeEventListener', 'dispatchEvent', 'attributes', 'children', 'childNodes', 'childElementCount',
-  'firstChild', 'lastChild', 'firstElementChild', 'lastElementChild', 'nextSibling', 'previousSibling', 'nextElementSibling',
-  'previousElementSibling', 'parentNode', 'parentElement', 'nodeName', 'nodeType', 'nodeValue', 'ownerDocument', 'baseURI',
-  'isConnected', 'textContent', 'innerHTML', 'outerHTML', 'innerText', 'outerText', 'appendChild', 'removeChild', 'insertBefore',
-  'replaceChild', 'cloneNode', 'contains', 'normalize', 'hasChildNodes', 'getRootNode', 'querySelector', 'querySelectorAll',
-  'getAttribute', 'setAttribute', 'removeAttribute', 'hasAttribute', 'toggleAttribute', 'getAttributeNode', 'setAttributeNode',
-  'getElementsByTagName', 'getElementsByClassName', 'insertAdjacentHTML', 'insertAdjacentElement', 'insertAdjacentText',
-  'className', 'classList', 'id', 'tagName', 'localName', 'namespaceURI', 'prefix', 'slot', 'style', 'dataset', 'shadowRoot',
-  'attachShadow', 'append', 'prepend', 'remove', 'before', 'after', 'replaceWith', 'replaceChildren', 'matches', 'closest',
-  'focus', 'blur', 'click', 'hidden', 'title', 'lang', 'dir', 'nonce', 'tabIndex', 'accessKey', 'draggable', 'inert',
-  'contentEditable', 'isContentEditable', 'offsetParent', 'part', 'setHTMLUnsafe', 'getHTML',
-  // HTMLFormElement
-  'acceptCharset', 'action', 'autocomplete', 'elements', 'encoding', 'enctype', 'length', 'method', 'name', 'noValidate',
-  'target', 'rel', 'relList', 'submit', 'requestSubmit', 'reset', 'checkValidity', 'reportValidity',
-  // Document
-  'URL', 'documentURI', 'domain', 'cookie', 'referrer', 'location', 'lastModified', 'readyState', 'body', 'head', 'images',
-  'embeds', 'plugins', 'links', 'forms', 'scripts', 'anchors', 'applets', 'all', 'currentScript', 'defaultView',
-  'documentElement', 'implementation', 'characterSet', 'charset', 'inputEncoding', 'contentType', 'doctype', 'activeElement',
-  'designMode', 'open', 'close', 'write', 'writeln', 'execCommand', 'createElement', 'createElementNS', 'createTextNode',
-  'createEvent', 'createRange', 'createComment', 'createDocumentFragment', 'createAttribute', 'getElementById',
-  'getElementsByName', 'getSelection', 'importNode', 'adoptNode', 'hasFocus', 'fonts', 'styleSheets', 'adoptedStyleSheets',
-  'visibilityState', 'fullscreenElement', 'scrollingElement', 'compatMode', 'evaluate', 'timeline',
-  // Window. Not `top`: it can't be overridden (unforgeable), and `#top` is the usual back-to-top anchor.
-  'window', 'self', 'parent', 'opener', 'frames', 'frameElement', 'document', 'history', 'navigation', 'navigator',
-  'origin', 'status', 'closed', 'localStorage', 'sessionStorage', 'indexedDB', 'crypto', 'performance', 'screen', 'alert',
-  'confirm', 'prompt', 'print', 'stop', 'postMessage', 'fetch', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval',
-  'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'eval', 'globalThis', 'customElements', 'trustedTypes',
-  'isSecureContext', 'crossOriginIsolated', 'caches', 'console', 'external', 'event', 'scheduler', 'cookieStore',
-  'innerWidth', 'innerHeight', 'scrollX', 'scrollY', 'scrollTo', 'scrollBy', 'scroll', 'atob', 'btoa', 'structuredClone',
-  'getComputedStyle', 'matchMedia', 'visualViewport', 'devicePixelRatio', 'speechSynthesis', 'clientInformation'
-]
-
-const DOM_PROPERTY_NAMES: ReadonlySet<string> = new Set(DOM_PROPERTIES)
-
-/** Whether an `id` or `name` would clobber a property of the document, a form or the window (see above). */
-export const isDomPropertyName = (value: string): boolean => DOM_PROPERTY_NAMES.has(value)
+// DOM clobbering: the names an id or a name may never be, in a module of their own for the islands' runtime.
+export { isDomPropertyName } from './dom-names.ts'

@@ -1,6 +1,6 @@
 # 0005 — Collections, field kinds, languages, media, data sources and search
 
-**Status: Accepted** (21 October 2026). Built, except the forms plugin that takes core's `forms` collection (Context),
+**Status: Accepted** (21 October 2026). Built, the forms plugin that took core's `forms` collection included (batch E3a, 18 November 2026), except
 the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search the
 job written in the entry's transaction, a manifest part `search` and the
 website plugin's `searchText` (point 12). Consolidates SHADE's data model: old records 0003 (collections as tables),
@@ -19,9 +19,9 @@ client, so languages were part of the model before launch.
 
 What changed against the old records:
 - Pages, navigation, footer and posts are no longer core's built-in collections: they are the website plugin's
-  ([0013](0013-website-editing-is-an-official-plugin.md)). Core's one built-in collection is `forms`
-  (`shade/features/entries/shared/builtin/forms.ts`) today. (to be built) It moves to the forms plugin, which owns the
-  form builder; core keeps only the forms intake ([0010](0010-services-shade-gives-plugins.md)).
+  ([0013](0013-website-editing-is-an-official-plugin.md)). Core has no built-in collection now: `forms` moved to
+  the official forms plugin as its own collection `forms-forms`, which owns the form builder and the intake too
+  ([0010](0010-services-shade-gives-plugins.md)) (built 18 November 2026, batch E3a).
 - Pages are not lists of blocks: the blocks field, the block registry and data blocks are gone. A page's content is
   a node tree of HTML elements and components ([0014](0014-pages-are-a-typed-node-tree.md)) in a json field the website
   plugin checks (point 6a); this record keeps what the field is.
@@ -32,7 +32,7 @@ What changed against the old records:
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing in this record lives in Redis.
 - **Names** (21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): team members (was editors,
   as people), the content API (was the read API, `/api/v1/content`), `Published*` shapes (was `Public*`), the team part
-  (`features/team`, was the users part), the forms intake (was the form feature).
+  (`features/team`, was the users part), the forms intake (was the form feature; the forms plugin's since 18 November 2026).
 
 Search (point 12) was a filter: a case-insensitive `ILIKE` on the title and the other top-level text fields, in the
 default language only. Fields in groups and repeaters, rich text, json fields and other languages were not searched;
@@ -58,7 +58,7 @@ published test vectors, the same on every S3-compatible service.
      `apps/api/test/console/generate-collections.test.ts`, checks the generated file matches core's built-in
      collections.
    - Core's generated file (`shade/features/entries/server/collections.generated.sql.ts`) holds core's built-in
-     collections only. A plugin's collections are its own: `shade-plugin collections` generates their tables with the
+     collections only, of which there are none since batch E3a. A plugin's collections are its own: `shade-plugin collections` generates their tables with the
      same generator, the plugin declares them (`db.collectionTables`), and its own migrations create them. The loader
      refuses a plugin collection without its generated tables, and a slug without the plugin's prefix.
    - Admin-defined content types (made in the admin) may come later on top, generating the same migrations.
@@ -636,3 +636,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   `published_version_id` a unique one (point 3; read and publish speed RP1).
 - 17 November 2026: the light published read, `listPublishedSummaries`, for lists of addresses (point 3; read and
   publish speed RP2).
+- 18 November 2026: core has no built-in collection: `forms` moved to the forms plugin as `forms-forms` (Context; batch E3a).

@@ -49,7 +49,6 @@ export const FEATURE_SPECS = {
   'files': ['plugins-processes'],
   // Fiscal records (decision 0055 point 7.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
-  'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
   // Holds (decision 0055 point 7.5): no screen; commerce's checkout uses them.
   'holds': [],
@@ -77,7 +76,7 @@ export const FEATURE_SPECS = {
   'privacy': ['privacy'],
   'providers': ['email', 'payments', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
-  'queue': ['webhooks', 'forms'],
+  'queue': ['webhooks'],
   'realtime': ['user-routes', 'presence'],
   'references': ['media'],
   'retention': ['retention', 'trash'],
@@ -99,7 +98,7 @@ export const FEATURE_SPECS = {
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
-  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
+  'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
@@ -120,7 +119,7 @@ export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets',
  */
 export const FIXTURE_SPECS = {
   'backfill-probe': ['data-migrations'],
-  'lead-probe': ['forms', 'outside-services', 'plugins', 'webhooks'],
+  'event-probe': ['plugins', 'webhooks'],
   'newsletter-probe': ['email-lists'],
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],

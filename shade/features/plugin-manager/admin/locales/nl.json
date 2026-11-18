@@ -254,7 +254,6 @@
         "users": "Gebruikers: hij ziet welke gebruiker is ingelogd op zijn routes voor gebruikers, geeft gebruikersrollen en bewaart gegevens die bij gebruikersaccounts horen (verwijderd met het account)",
         "content": "Leest de gepubliceerde inhoud van de site; met adressen erbij voegt hij toe aan wat de site en andere frontends lezen als ze bouwen",
         "rebuild": "Doet mee aan elke nieuwe build van de site en de andere frontends",
-        "forms": "Kan de inzendingen ontvangen van formulieren die je eraan koppelt",
         "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
         "allowedSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
         "consent": "Vraagt de bezoekers van de site om toestemming hiervoor, of zegt waarom de site-onderdelen die niet nodig hebben",
@@ -278,7 +277,6 @@
         "errors": "Deze plugin liep in de afgelopen twee uur tegen {count} fouten aan. Bekijk Fouten voor wat er misging, of neem contact op met de maker van de plugin.",
         "webhooks": "Een webhookgebeurtenis van deze plugin kwam na zes pogingen niet aan. Bekijk waarom en verstuur hem opnieuw onder Webhooks. | {count} webhookgebeurtenissen van deze plugin kwamen na elk zes pogingen niet aan. Bekijk waarom en verstuur ze opnieuw onder Webhooks.",
         "jobs": "Een taak van deze plugin gaf het deze week na al zijn pogingen op. | {count} taken van deze plugin gaven het deze week na al hun pogingen op.",
-        "deliveries": "Deze plugin heeft een formulierinzending na vijf pogingen niet ontvangen. Verstuur hem opnieuw onder Formulierinzendingen. | Deze plugin heeft {count} formulierinzendingen na elk vijf pogingen niet ontvangen. Verstuur ze opnieuw onder Formulierinzendingen.",
         "own": {
           "answered": "De plugin meldt zelf een probleem. Zijn melding staat hieronder.",
           "timeout": "De plugin gaf geen antwoord toen SHADE vroeg of hij werkt. Hij is misschien druk of loopt vast. Blijft dit zo, neem dan contact op met de maker van de plugin.",
@@ -286,7 +284,6 @@
         }
       },
       "seeErrors": "Open Fouten",
-      "seeSubmissions": "Open Formulierinzendingen",
       "seeWebhooks": "Open Webhooks",
       "note": "De plugin meldt: {note}",
       "lastAnswer": "Laatst gecontroleerd op {date}",
@@ -519,7 +516,7 @@
         "title": "Deze plugin wordt vertrouwd",
         "help": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, het team, gebruikers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt."
       },
-      "never": "Hij ziet nooit concepten, het team, gebruikers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
+      "never": "Hij ziet nooit concepten, het team, gebruikers of bestellingen, en kan geen inhoud wijzigen.",
       "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
       "requires": {
         "title": "Bouwt voort op andere plugins",

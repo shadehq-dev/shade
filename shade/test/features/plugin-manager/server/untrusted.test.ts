@@ -584,9 +584,8 @@ describe('uploaded plugins', () => {
       const on = plugin.on!['entries.entry.published'] as (ctx: ServiceContext, event: unknown) => Promise<void>
       await on(as(), { name: 'entries.entry.published', subject: { type: probePosts.slug, id: 'e1' }, data: null })
       await on(as(), { name: 'entries.entry.published', subject: { type: 'not-public', id: 'e2' }, data: null })
-      // Forms are public too (the site shows them); a collection SHADE doesn't know is not.
-      await on(as(), { name: 'entries.entry.published', subject: { type: 'forms', id: 'e3' }, data: null })
-      expect(heard.map(event => (event.payload as { subject: { id: string } }).subject.id)).toEqual(['e1', 'e3'])
+      // A collection SHADE doesn't know is not public.
+      expect(heard.map(event => (event.payload as { subject: { id: string } }).subject.id)).toEqual(['e1'])
     } finally {
       clearCollections()
       registerCollections(before)

@@ -11,7 +11,7 @@ export type FeatureProblem
 
 /** One optional core feature and whether it is on (decision 0004, point 20.5), or paused (point 6). */
 export interface FeatureInfo {
-  /** The feature's folder name: `payments`, `data`, `forms`, `webhooks`, `live`, `notify`, `files`. */
+  /** The feature's folder name: `payments`, `data`, `webhooks`, `live`, `notify`, `files`. */
   name: string
   /** False when an admin switched it off. A paused feature is still enabled. */
   enabled: boolean

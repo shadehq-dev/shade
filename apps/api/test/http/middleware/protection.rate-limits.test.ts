@@ -108,10 +108,10 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       send: (api, ip) => api.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
-      name: 'forms.submit',
-      limit: 5,
+      name: 'links.view',
+      limit: 30,
       windowMs: 10 * 60_000,
-      send: (api, ip) => api.request('/api/v1/user/forms/nothing/submit', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/user/links/peek', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
       name: 'errors.report',

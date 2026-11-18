@@ -25,8 +25,9 @@ export type PluginAuth = PluginRouteAuthKind
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007), and so do those of a plugin
  * whose optional `http` capability an admin left off (decision 0008).
  * Who the handler acts as: on session and token routes the team member or token (their own rights, never more; a
- * session route also takes an automation token, decision 0006 point 12, within its owner's rights and its actions); on
- * public and user routes, which no team member calls, the plugin's own actor, with what its `uses` lists (decision 0008).
+ * session route also takes an automation token, decision 0006 point 12, within its owner's rights and its actions,
+ * unless it is `personal`); on public and user routes, which no team member calls, the plugin's own actor, with what
+ * its `uses` lists (decision 0008).
  * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
@@ -72,7 +73,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     let ctx: ServiceContext
     let user: PluginUser | undefined
     if (auth === 'session') {
-      ctx = await contextFromSession(c, { tokens: true })
+      // A personal route takes the session only, never an automation token (decision 0006 point 12).
+      ctx = await contextFromSession(c, { tokens: !route.personal })
       if (!ctx.actor) throw unauthorized()
     } else if (auth === 'token') {
       ctx = await contextFromToken(c, 'content')

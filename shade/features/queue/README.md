@@ -54,7 +54,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 - The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer. Woken while it
   relays, the relay goes round once more, since the jobs it was woken for may have committed after it read the outbox
   (`apps/api/test/bootstrap/worker.test.ts`).
-- Core's queues: `forms.deliver`, `webhooks.deliver`, `email.send`, `notify.send` and `data-migrations.run` (the batches of
+- Core's queues: `webhooks.deliver`, `email.send`, `notify.send` and `data-migrations.run` (the batches of
   background data migrations, `features/data-migrations`).
 
 ## Tests

@@ -1,5 +1,7 @@
 import { assertCan, assertPluginAdmin, definePlugin, validation } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
+import { collectionTables } from './server/collections.generated.sql.ts'
+import { slotNotes } from './shared/collections.ts'
 
 /**
  * Its permissions: admins have them, editors don't (no grants), so the parts that need `read` show to admins only.
@@ -19,7 +21,7 @@ const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').ma
 /**
  * A fixture of core's tests (decision 0009): a plugin in every place of the admin. Its own sidebar group with its
  * page, whose form is built from the admin host's field components; three dashboard widgets (one for every editor,
- * one for admins only, one that throws while it sets up); a panel beside the forms' editor, for admins only, that
+ * one for admins only, one that throws while it sets up); a panel beside the notes' editor, for admins only, that
  * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
  * admins only, whose check goes through a route only admins may call (`assertPluginAdmin`), and one that throws once
  * mounted. Two team roles on the Roles screen (plugin roles): a lead, who holds `read` always and `write` by default and
@@ -40,6 +42,8 @@ export default definePlugin({
       helper: { label: 'slotProbe.roles.helper' }
     }
   },
+  db: { tables: {}, migrationsFolder: 'migrations', collectionTables },
+  collections: [slotNotes],
   settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting', maxLength: 80 }] },
   server: {
     routes: [
@@ -77,8 +81,8 @@ export default definePlugin({
       { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'content.read', size: 'wide' }
     ],
     panels: [
-      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['forms'], requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['forms'], requires: 'slot-probe.read' }
+      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' },
+      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' }
     ],
     settings: [
       { id: 'general', label: 'slotProbe.settings.title', file: 'admin/SettingsSection.vue' },

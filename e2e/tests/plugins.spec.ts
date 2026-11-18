@@ -52,20 +52,20 @@ test('switches a plugin on and off', async ({ page }) => {
 })
 
 /*
- * A plugin's capabilities on the Plugins page (decision 0008), with core's fixture plugin `lead-probe` (installed as a
+ * A plugin's capabilities on the Plugins page (decision 0008), with core's fixture plugin `event-probe` (installed as a
  * package by server.ts): what it may do, active or skipped with the reason, and a switch for its optional email.
  */
 test('shows a plugin\'s capabilities, and switches an optional one on and off (decision 0008)', async ({ page }) => {
   await page.goto('/plugins')
-  const card = page.getByTestId('plugin-lead-probe')
+  const card = page.getByTestId('plugin-event-probe')
   await card.getByRole('button', { name: 'Capabilities' }).click()
-  const forms = card.getByTestId('plugin-capability-lead-probe-forms')
-  await expect(forms).toContainText('Can receive the submissions of forms you connect to it')
-  await expect(forms).toContainText('Required')
-  await expect(forms).toContainText('Active')
-  await expect(forms).toContainText('onSubmission')
+  const webhooks = card.getByTestId('plugin-capability-event-probe-webhooks')
+  await expect(webhooks).toContainText('Sends these events as signed messages')
+  await expect(webhooks).toContainText('Required')
+  await expect(webhooks).toContainText('Active')
+  await expect(webhooks).toContainText('event lead.received')
   // Optional, and off until an admin switches it on.
-  const email = card.getByTestId('plugin-capability-lead-probe-email')
+  const email = card.getByTestId('plugin-capability-event-probe-email')
   await expect(email).toContainText('Optional')
   await expect(email).toContainText('Skipped')
   await expect(email).toContainText('Switched off by an admin')
@@ -73,12 +73,12 @@ test('shows a plugin\'s capabilities, and switches an optional one on and off (d
   await expect(email).toContainText('Active')
   await expect(toasts(page).getByText('The email capability is on', { exact: true })).toBeVisible()
   // Its state is the instance's: the API says so too, and the audit log has it.
-  const states = await (await page.request.get('/api/plugins/capabilities/lead-probe')).json() as { capabilities: { name: string, state: string }[] }
+  const states = await (await page.request.get('/api/plugins/capabilities/event-probe')).json() as { capabilities: { name: string, state: string }[] }
   expect(states.capabilities.find(capability => capability.name === 'email')?.state).toBe('active')
   await email.getByRole('switch', { name: 'email on' }).click()
   await expect(email).toContainText('Skipped')
   // A required one has no switch.
-  await expect(forms.getByRole('switch')).toHaveCount(0)
+  await expect(webhooks.getByRole('switch')).toHaveCount(0)
 })
 
 /*

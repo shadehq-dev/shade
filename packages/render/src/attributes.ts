@@ -1,5 +1,6 @@
 import { ExpressionError, isRecord, MEDIA_SCHEMES, SITE_ONLY, WEB_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AttributeSpec, ImageLiteral } from '@shadestack/tree'
+import { isBoundNameAllowed } from '@shadestack/tree/dom-names'
 
 /*
  * Attribute values as they are written: every value checked against its attribute's spec (`@shadestack/tree`'s
@@ -8,8 +9,9 @@ import type { AttributeSpec, ImageLiteral } from '@shadestack/tree'
  * makes a URL safe); a link field's value or a media library image where a URL goes is resolved to its address first
  * and checked the same way. Media library images are resolved by the caller and their address checked again.
  *
- * Browser-safe: it imports only the expressions' evaluation entry, never the tree's schemas (the islands' runtime
- * uses it). A literal's shape is checked by the caller first (`attributeProblem`, in resolve.ts).
+ * Browser-safe: it imports only the expressions' evaluation entry and the tree's list of DOM names
+ * (`@shadestack/tree/dom-names`), never the tree's schemas (the islands' runtime uses it). A literal's shape is checked by the caller first
+ * (`attributeProblem`, in resolve.ts).
  */
 
 /** A media library image as the caller resolves it: its address, and what the renderer can write from it. */
@@ -128,12 +130,17 @@ export function attributeValue(spec: AttributeSpec, value: unknown, context: Att
       // The tree's `LanguageCode` (its schemas stay out of the browser).
       if (typeof value !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)) throw new ExpressionError('type', 'The attribute takes a language code')
       return value
+    case 'name':
+      // Literal only, unless the spec is `bindable` (a form control's, decision 0014 as amended by E3a): then a
+      // binding's text must be key-shaped and never a DOM property's name, so it never shadows the form's own.
+      if (typeof value !== 'string' || (!literal && (!spec.bindable || !isBoundNameAllowed(value)))) throw new ExpressionError('type', 'The attribute takes a name: lowercase letters, digits and dashes, not one of the page\'s or form\'s own')
+      return value
     case 'enum':
       // Literal only, unless the spec is `bindable` (`aria-current`): then a binding's text must be one of its values.
       if (typeof value !== 'string' || (!literal && (!spec.bindable || !spec.values.includes(value)))) throw new ExpressionError('type', `The attribute takes one of ${spec.values.join(', ')}`)
       return value
     default:
-      // Ids, names and tokens are literal only (the tree refuses a binding there).
+      // Ids and tokens are literal only (the tree refuses a binding there).
       if (!literal || typeof value !== 'string') throw new ExpressionError('type', 'The attribute takes a literal value only')
       return value
   }

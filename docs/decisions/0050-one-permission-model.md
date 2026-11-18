@@ -74,7 +74,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
    `admin`, an `ai` member `admin` and `never-ai`, a token `in-person` and `reauth` (and its member's row too), a plugin
    and a program `admin`, `never-plugin`, `in-person` and `reauth`, core's own work none. The seven lists become this
    table and the classes on each action: core's in `CORE_ACTION_CLASSES` (`kernel/actions.ts`), a collection's from its
-   verb (publish and delete are `never-ai`) and its definition's `classes` (forms: `never-plugin`), a plugin's in
+   verb (publish and delete are `never-ai`) and its definition's `classes` (the forms collection's `never-plugin` went with core's forms, batch E3a), a plugin's in
    `permissions.actions` (`{ '<action>': [<classes>] }`). The type refuses a core action without classes, the loader a
    plugin's, and a test checks that the classes give exactly what the lists gave.
 5. **Tokens are their member's grants intersected with the token's own.** A token has its own grant set (a list of
@@ -102,12 +102,14 @@ had to pick which lists its actions go on, and the four new official plugins of 
    entry conditions applied by the entry services, so a plugin that saves through the SDK needs nothing more. For its
    own tables, `conditionsOf(ctx, action)` returns the `entries` condition as a filter (own, group, with the member's
    groups) for its queries; both experimental in 0.1. The Roles screen offers the `entries` condition on collections;
-   on a plugin's own actions it comes with the first plugin that filters by it (forms, E3), so an admin never sets a
-   condition no plugin reads. In particular:
+   on a plugin's own actions it comes with the first plugin that filters by it (forms, E3; the forms plugin of E3a does
+   not yet), so an admin never sets a condition no plugin reads. In particular:
    - **payments:** `payments.refund` and `payments.read` with classes; commerce's refund keeps calling it as the
      member who pressed Refund;
-   - **forms:** submissions as the plugin's own table; `forms.submissions.read` can carry the `entries` condition
-     (submissions of forms the member's group owns);
+   - **forms:** submissions as the plugin's own table (built 18 November 2026, batch E3a: the actions
+     `forms.submissions.read` and `forms.submissions.delete`, editors have both, the AI neither); (to be built)
+     `forms.submissions.read` can carry the `entries` condition (submissions of forms the member's group owns), not
+     built in E3a;
    - **editorial:** "submit for review" stays implicit (update without publish); approving is the publish grant with
      its `entries` condition; schedules re-check the scheduling member's grants when they run, as today;
    - **import:** runs as the member who started it, each row through `decide` like a save.
@@ -193,3 +195,4 @@ had to pick which lists its actions go on, and the four new official plugins of 
 - 17 November 2026: a user role's scope may be core's `organisation`, and a plugin's own tables get rows owned by an
   organisation as the user side of the `entries` condition (point 9; [0054](0054-organisations-group-accounts.md), to
   be built).
+- 18 November 2026: batch E3a built the forms plugin's own actions `forms.submissions.read` and `forms.submissions.delete` (editors both, the AI neither); the `entries` condition per group on them is not built yet (point 5).

@@ -78,27 +78,13 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, uses: ['collections.entry-probe-posts.read'] })).toEqual({ capabilities: {}, uses: ['collections.entry-probe-posts.create'] })
   }, 60_000)
 
-  it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0010)', async () => {
-    const dir = fileURLToPath(new URL('../../../testing/fixtures/plugins/lead-probe', import.meta.url))
-    const [dev] = await loadDevPlugins([dir])
-    const pkg = await buildPluginPackage(dir)
-    // `shade-plugin build` writes it into the declaration the signature covers.
-    expect(pkg.capabilities).toEqual({
-      email: { need: 'optional', params: {}, lines: [] },
-      forms: { need: 'required', params: {}, lines: ['onSubmission'] },
-      webhooks: { need: 'required', params: {}, lines: ['event lead.received'] }
-    })
-    expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, pkg))).toBe(false)
-    expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { email: pkg.capabilities!.email! } }).capabilities).toEqual({ forms: { need: 'required', params: {}, lines: ['onSubmission'] }, webhooks: { need: 'required', params: {}, lines: ['event lead.received'] } })
-  }, 60_000)
-
   it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)', async () => {
     const dir = fileURLToPath(new URL('../../../testing/fixtures/plugins/slot-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
-    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['forms'], settings: ['broken', 'general'] })
+    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
     expect(unlistedAdminPlaces(dev!.plugin, pkg)).toEqual({})
-    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['forms'], settings: ['broken', 'general'] })
+    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
     expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: {} })).toEqual(pkg.adminPlaces)
   }, 60_000)
 })
@@ -352,21 +338,6 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect(await inspectPluginPackage(ctx(), declared)).toMatchObject({ asksForMore: false })
     // A list of a kind this SHADE doesn't know could not be shown: refused.
     await expect(inspectPluginPackage(ctx(), signed({ adminPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
-    // Back to the version the next tests expect.
-    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
-  })
-
-  it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0010)', async () => {
-    const leads = signed({ version: '0.0.6', capabilities: { ...pkg.capabilities, forms: { need: 'required', params: {}, lines: ['onSubmission'] } } })
-    const summary = await inspectPluginPackage(ctx(), leads)
-    expect(summary).toMatchObject({
-      capabilities: { http: { lines: ['GET /hello (public)'] }, forms: { lines: ['onSubmission'] } },
-      previousVersion: '0.0.2',
-      asksForMore: true
-    })
-    expect(summary.consent.capabilities.filter(item => item.asksAgain).map(item => item.name)).toEqual(['forms'])
-    await expect(installPluginPackage(ctx(), leads, trusting({ capabilities: { http: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: forms (new)' }] })
-    expect(await installPluginPackage(ctx(), leads, trusting({ capabilities: { http: { on: true }, forms: { on: true } } }))).toMatchObject({ version: '0.0.6' })
     // Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })

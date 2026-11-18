@@ -1,7 +1,7 @@
 # 0017 — Frontends: any framework, one rendering core, and their caches
 
-**Status: Accepted** (21 October 2026). Built, except forms drawn from the forms plugin's definitions (point 9) and,
-in point 11, Caddy's `CDN-Cache-Control`. Consolidates how frontends use SHADE: old records 0004 (static by
+**Status: Accepted** (21 October 2026). Built, except, in point 11, Caddy's `CDN-Cache-Control` (forms drawn from the forms plugin's
+definitions, point 9, are built: batch E3a, 18 November 2026). Consolidates how frontends use SHADE: old records 0004 (static by
 default), 0014 (server islands and on-demand routes), 0032 (any framework over the API), 0041 (sections 1, 3 and 4),
 0042 (section 2: packages per framework), 0047 (points 3 and 4), old 0049 (one place for the site's address), 0063 (the
 rendering core), 0020 (icons and search), 0012 (implementation notes: search), 0017 (the site runner image), and the
@@ -314,10 +314,10 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      need `eval` or `new Function`. `setState` keeps the state's type, `navigate` goes only to an allowed URL (checked
      when it runs), `submitForm` submits a form of the island, `callRoute` goes through `callUserRoute`.
      `playInteraction` dispatches a `shade:interaction` event from the island with its tree id
-     (`packages/render/src/island.ts`). `sendForm` posts a form's named values to the user API
-     (`/api/v1/user/forms/:id/submit`) at the address the page's `shade-user-api` meta tag names, else on the
-     frontend's own origin, without the visitor's cookies; `searchSite` searches the site (point 10); both are options a
-     framework may replace (`IslandOptions.sendForm`, `search`). The account action (`accountStep`, `accountLink`) is
+     (`packages/render/src/island.ts`). `sendForm` is gone (batch E3a): a form is sent by `callRoute` with `form` to a
+     plugin's route (the forms plugin's `POST /api/v1/user/forms/submit`) at the address the page's `shade-user-api`
+     meta tag names, else on the frontend's own origin, without the visitor's cookies; `searchSite` searches the site
+     (point 10); it is an option a framework may replace (`IslandOptions.search`). The account action (`accountStep`, `accountLink`) is
      the same in all four frameworks: SHADE's own account routes on a fixed list with the visitor's cookie, the email
      link's token (`#confirm=`, `#reset=`) read once and taken off the address bar, the visitor's data saved as a file
      in their browser. An action that fails stops the rest and is reported: in a browser `reportIslandError` throws
@@ -461,10 +461,10 @@ deleted image or erased page left on a CDN for as long as it keeps it.
 9. **The packages own, not the editor:** routing (a catch-all route, data fetching, pagination), SEO metadata through
    each framework's head API, images, accessible widgets, escaping and the user's projection, forms, i18n routing, the
    consent gate, cache headers (`cacheHeaders`), the interactions runtime and error reporting (editor plan, "What the
-   web packages own"). (to be built, with the forms plugin, [0005](0005-collections-fields-languages-and-media.md))
-   Forms drawn from the forms plugin's definitions by the shared rendering packages, so every frontend draws a form the
-   same way, with validation on both sides, spam protection and accessible errors; core keeps only the forms intake
-   ([0010](0010-services-shade-gives-plugins.md)). **Routing** is a catch-all route in the frontend's own code, built
+   web packages own"). (Built 18 November 2026, batch E3a; [0010](0010-services-shade-gives-plugins.md).)
+   Forms drawn from the forms plugin's definitions: its Form starter puts a form's fields into the tree as elements,
+   so the shared rendering packages draw a form the same way in every frontend, with validation on both sides, spam
+   protection and accessible errors; core has no forms intake, the plugin owns it. **Routing** is a catch-all route in the frontend's own code, built
    from the packages' helpers: `findPage` gives the published page at the route's segments (each framework package's
    own form of it, on `@shadestack/client/render`), `renderPublishedPage` and `renderInputFor`
    (`packages/client/src/render.ts`) turn it and the data already fetched into `resolvePage`'s input, and the
@@ -778,3 +778,4 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 18 November 2026: one build-hook path for the frontends and the website plugin, with one delivery log on the kernel's
   delivery state machine and its sweep; `last_rebuild_*` and the website plugin's `website_builds` go, and
   `buildHookRedirectMessage` leaves the SDK (batch ES5).
+- 18 November 2026: forms drawn from the forms plugin's definitions are built as the plugin's Form starter; `sendForm` and `IslandOptions.sendForm` are removed from the islands' runtime (a form is sent with `callRoute` and `form`), and core has no forms intake (points 6 and 9; batch E3a).

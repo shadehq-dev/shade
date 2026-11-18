@@ -33,13 +33,16 @@ function withAdmin(admin: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugi
     version: '1.0.0',
     description: 'Test',
     permissions: { actions: { 'slot-test.read': [] } as never },
+    // The collection its panels stand beside: only core's or the plugin's own are allowed.
+    collections: [{ slug: 'slot-test-notes', labels: { singular: 'Note', plural: 'Notes' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }] as never,
+    db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-notes': { main: {} } } } as never,
     admin: admin as PluginAdmin,
     ...extra
   }
 }
 
 const widget = { id: 'counts', label: 'Counts', file: 'admin/Counts.vue', requires: 'slot-test.read' }
-const panel = { id: 'facts', label: 'Facts', file: 'admin/Facts.vue', requires: 'slot-test.read', collections: ['forms'] }
+const panel = { id: 'facts', label: 'Facts', file: 'admin/Facts.vue', requires: 'slot-test.read', collections: ['slot-test-notes'] }
 const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
 
 afterEach(() => resetPermissions())
@@ -48,7 +51,7 @@ describe('the admin slot (decision 0009)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
       widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'wide' }],
-      panels: [panel, { ...panel, id: 'more', requires: 'collections.forms.update', collections: ['forms'] }],
+      panels: [panel, { ...panel, id: 'more', requires: 'collections.slot-test-notes.update', collections: ['slot-test-notes'] }],
       settings: [section],
       sidebar: { group: { label: 'Slot test', icon: 'i-lucide-box' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }] },
       pages: [{ path: '/plugins/slot-test/home', file: 'admin/Home.vue' }]
@@ -63,7 +66,7 @@ describe('the admin slot (decision 0009)', () => {
     expect(adminFilesOf({ contactPanels: [contactPanel] } as PluginAdmin)).toEqual(['admin/ContactOrders.vue'])
     expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, requires: 'other-plugin.read' }] }))).toThrow(/contact panel "orders"/)
     expect(() => validatePlugin(withAdmin({ contactPanels: [contactPanel, contactPanel] }))).toThrow(/contact panel "orders" is declared twice/)
-    expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['forms'] }] }))).toThrow(/Unrecognized key: "collections"/)
+    expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
@@ -99,7 +102,7 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'slot-test.manage' }] }))).toThrow(/widget "counts": "slot-test.manage" is not one of the plugin's own actions/)
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'other-plugin.read' }] }))).toThrow(/widget "counts": "other-plugin.read" is neither/)
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.other-items.read' }] }))).toThrow(/panel "facts": "collections.other-items.read" is neither/)
-    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.forms.approve' }] }))).toThrow(/is neither/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.slot-test-notes.approve' }] }))).toThrow(/is neither/)
     expect(() => validatePlugin(withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'nothing' }] }))).toThrow(/sidebar entry "Home": "nothing" is neither/)
   })
 
@@ -108,7 +111,7 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the plugin's own/)
     // Another plugin's collection (a shop's items) is that plugin's to put panels beside.
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['shop-items'] }] }))).toThrow(/panel "facts": "shop-items" is not one of core's collections or the plugin's own/)
-    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['forms', 'forms'] }] }))).toThrow(/collection of panel "facts" "forms" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-notes', 'slot-test-notes'] }] }))).toThrow(/collection of panel "facts" "slot-test-notes" is declared twice/)
     const own = { collections: [{ slug: 'slot-test-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-items': {} } } }
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
   })
@@ -209,7 +212,7 @@ describe('the admin parts the server knows of', () => {
     const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
     expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'content.read', size: 'medium', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
-    expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['forms'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
+    expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['slot-probe-notes'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
     expect(admin.panels.map(part => part.id)).toEqual(['facts', 'broken'])
     expect(admin.settings.map(part => part.id)).toEqual(['general', 'broken'])
     expect(admin.sidebarGroup).toEqual({ label: 'slotProbe.group', icon: 'i-lucide-flask-round' })

@@ -73,7 +73,6 @@ test('core modules: what waits, and the review queue added from the list (D3)', 
   await page.goto('/')
   // In the built-in layout: the counts, each a link.
   const waiting = page.getByTestId('dashboard-waiting')
-  await expect(waiting.getByRole('link', { name: /form submission/ })).toHaveAttribute('href', '/form-submissions')
   await expect(waiting.getByRole('link', { name: /review/ })).toHaveAttribute('href', '/reviews')
   // Not in the built-in layout, but in the list: the review queue.
   await page.getByTestId('dashboard-customize').click()
@@ -102,29 +101,25 @@ test('core module "Edited lately": in the built-in layout, the entry changed las
   await page.request.delete('/api/dashboard/layout?scope=own')
   await page.request.delete('/api/dashboard/layout?scope=default')
   const stamp = Date.now()
-  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+  const created = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: {
     title: `Lately ${stamp}`,
-    fields: [{ label: 'Naam', type: 'text', required: true }],
-    submitLabel: 'Verstuur',
-    successMessage: 'Dank je!'
+    slug: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   } } })).json() as { id: string }
-  const trashed = await (await page.request.post('/api/collections/forms', { data: { data: {
+  const trashed = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: {
     title: `Trashed ${stamp}`,
-    fields: [{ label: 'Naam', type: 'text', required: true }],
-    submitLabel: 'Verstuur',
-    successMessage: 'Dank je!'
+    slug: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   } } })).json() as { id: string }
-  expect((await page.request.delete(`/api/collections/forms/${trashed.id}`)).ok()).toBe(true)
+  expect((await page.request.delete(`/api/collections/entry-probe-posts/${trashed.id}`)).ok()).toBe(true)
   const me = await (await page.request.get('/api/auth/me')).json() as { name: string }
 
   await page.goto('/')
   const module = page.getByTestId('dashboard-edited-lately')
   await expect(page.getByTestId('module-core-edited-lately')).toContainText('Edited lately')
   const first = module.getByRole('listitem').first()
-  await expect(first.getByRole('link', { name: `Lately ${stamp}` })).toHaveAttribute('href', `/collections/forms/${created.id}`)
+  await expect(first.getByRole('link', { name: `Lately ${stamp}` })).toHaveAttribute('href', `/collections/entry-probe-posts/${created.id}`)
   await expect(first).toContainText(me.name)
   await expect(module).not.toContainText(`Trashed ${stamp}`)
   await expectAccessible(page)
   await first.getByRole('link', { name: `Lately ${stamp}` }).click()
-  await expect(page).toHaveURL(new RegExp(`/collections/forms/${created.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/collections/entry-probe-posts/${created.id}$`))
 })

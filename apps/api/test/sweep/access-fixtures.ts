@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { assertCan, untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { definePlugin } from '@shadestack/core/plugins'
-// The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
+// The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
 import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import type { Actor } from './access-table.ts'
 import { TEST_PASSWORD as PASSWORD } from '../testing/auth.ts'
@@ -143,9 +143,6 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/errors/plugin-parts': { body: { plugin: 'slot-probe', part: 'widget', id: 'sweep', message: 'Swept', path: '/' } },
   'PUT /api/errors/:id/resolved': { body: { resolved: true } },
   'PATCH /api/errors/alert-rules': { body: { rules: {} } },
-  'POST /api/forms/:id/plugins': { body: { plugin: 'no-such-plugin' } },
-  'POST /api/forms/:id/submissions/:submission/resend': { body: { plugin: 'no-such-plugin' } },
-  'PUT /api/forms/:id/submissions/:submission/read': { body: { read: true } },
   'POST /api/frontends': { body: { name: 'Sweep', address: 'https://sweep.example.test' } },
   // Not the POST's frontend: the parts run in any order, so the answer must not depend on whether it exists yet.
   'PUT /api/frontends/:id': { body: { name: 'Sweep edited', address: 'https://sweep-edited.example.test' } },
@@ -229,7 +226,6 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/user/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/user/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/user/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
-  'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
   // Users signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
   // address makes an account no test signs in with; an address per actor keeps the per-account budgets out of the way.
   'POST /api/v1/user/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },

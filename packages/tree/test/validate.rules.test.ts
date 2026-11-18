@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, ComponentLookup } from '../src/components.ts'
 import type { Scope } from '../src/expression.ts'
-import { attributeSpec, isDomPropertyName } from '../src/html.ts'
+import { attributeSpec, isBoundNameAllowed, isDomPropertyName } from '../src/html.ts'
 import { placeInside, TOP } from '../src/nesting.ts'
 import type { TreeNode } from '../src/nodes.ts'
 import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers.ts'
@@ -70,7 +70,7 @@ describe('DOM clobbering', () => {
     expect(codes([el('label', { for: 'cookie' })])).toEqual(['attribute-value'])
   })
 
-  it('refuses form and control names that are such properties, and only takes names as literals', () => {
+  it('refuses form and control names that are such properties, and takes a bound name only on a control', () => {
     for (const name of ['submit', 'action', 'method', 'target', 'elements', 'length', 'reset', 'name', 'cookie', 'location']) {
       expect(codes([el('form', {}, [el('input', { name })])]), `input ${name}`).toEqual(['attribute-value'])
     }
@@ -80,7 +80,18 @@ describe('DOM clobbering', () => {
     expect(codes([el('form', {}, [el('select', { name: 'children' })])])).toEqual(['attribute-value'])
     expect(codes([el('form', {}, [el('input', { name: 'email' }), el('input', { name: 'full-name' })])])).toEqual([])
     expect(codes([el('form', {}, [el('input', { name: 'has space' })])])).toEqual(['attribute-value'])
-    expect(codes([el('form', {}, [el('input', { name: bound('entry.field') })])], { expressions: pathChecker() })).toEqual(['binding-not-allowed'])
+    // A control's name may be bound (a form drawn from data, the forms plugin's Form starter): the renderer checks what
+    // it gives (render's attributes.ts); a form's, a fieldset's or an output's name stays literal.
+    expect(codes([el('form', {}, [el('input', { name: bound('entry.field') }), el('select', { name: bound('entry.field') }), el('textarea', { name: bound('entry.field') })])], { expressions: pathChecker() })).toEqual([])
+    expect(codes([el('form', { name: bound('entry.field') })], { expressions: pathChecker() })).toEqual(['binding-not-allowed'])
+    expect(codes([el('form', {}, [el('fieldset', { name: bound('entry.field') })])], { expressions: pathChecker() })).toEqual(['binding-not-allowed'])
+  })
+
+  it('renders a bound control name only when it is key-shaped and none of the page\'s or form\'s own (no clobbering)', () => {
+    expect(isBoundNameAllowed('e-mail')).toBe(true)
+    expect(isBoundNameAllowed('bike-type-2')).toBe(true)
+    for (const name of ['action', 'submit', 'elements', 'length', 'method', 'children']) expect(isBoundNameAllowed(name)).toBe(false)
+    for (const name of ['Name', 'has space', 'a_b', '', '-x', 'x'.repeat(65)]) expect(isBoundNameAllowed(name)).toBe(false)
   })
 
   it('compares case-sensitively, as named access does', () => {

@@ -60,7 +60,7 @@ What changed against the old records:
   `/api/v1/visitor/*`). "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the
   tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities`
   kinds (`visitorRoutes`…). Also the **kernel** (was `platform/`); **capabilities** (was "services plugins build on");
-  the **forms intake** (was "forms" in core). The naming pull requests that renamed the code are listed in
+  the **forms intake** (was "forms" in core; since 18 November 2026 it is the forms plugin's). The naming pull requests that renamed the code are listed in
   [0004](0004-the-code-and-the-api.md) point 18.
 
 ## Decision
@@ -77,9 +77,9 @@ What changed against the old records:
    - the team and users: the team's sign-in (Better Auth, two-factor, passkeys), roles and custom roles, API tokens, and
      user accounts on the frontends ([0006](0006-accounts-roles-and-permissions.md),
      [0011](0011-visitors-routes-and-groups.md));
-   - content: collections and entries, media, languages, versions, scheduled publish, reviews, releases, and the forms
-     intake ([0005](0005-collections-fields-languages-and-media.md),
-     [0012](0012-drafts-schedules-reviews-and-releases.md), [0010](0010-services-shade-gives-plugins.md));
+   - content: collections and entries, media, languages, versions, scheduled publish, reviews and releases
+     ([0005](0005-collections-fields-languages-and-media.md),
+     [0012](0012-drafts-schedules-reviews-and-releases.md));
    - the audit log, settings, privacy and retention, consent, AI access (MCP);
    - the capabilities plugins build on, with their providers in foundation: email, payments, kv, the queue,
      processes, live updates, notify, private files and outgoing webhooks
@@ -96,7 +96,7 @@ What changed against the old records:
    it, in its own repository (old 0032 point 1, [0017](0017-frontends-and-the-rendering-core.md)). A frontend that
    already has its own UI takes only what it needs, at one of three levels (old 0032):
    - **analytics only**: a script tag with a site key, from the analytics plugin;
-   - **data**: the client reads collections and media, visitors' forms post to the forms intake on the user API, the
+   - **data**: the client reads collections and media, visitors' forms post to the forms plugin's route on the user API, the
      site keeps its own components;
    - **pages**: the site renders SHADE's node trees, with SHADE's renderers for its framework or its own.
 
@@ -213,3 +213,4 @@ This record has no checks of its own. The rules that keep it true are in other r
   requires ([0049](0049-what-belongs-in-core.md) point 9.4).
 - 18 November 2026: principles review (Dimitri): point 10 added (no outside service needed; every outside call the business's choice), replacing "no outside services" in point 7; point 11 lists the principles; point 7 adds the fiscal records and reconnecting outside accounts; point 8 says one instance is one business and tenancy is never in scope, and the multi-tenant line leaves Revisit when.
 - 18 November 2026: the index's "Start here" moved here (F5b); the index is a table now.
+- 18 November 2026: the forms intake left core for the official forms plugin; content in core no longer includes it, and a frontend's forms post to the plugin's route on the user API (batch E3a).
