@@ -11,7 +11,80 @@
     "patterns": {
       "heading": "Patterns",
       "title": "Patterns",
-      "empty": "No patterns yet. Each one is added with a line in gallery/patterns/index.ts."
+      "empty": "No patterns yet. Each one is added with a line in gallery/patterns/index.ts.",
+      "pageHeader": {
+        "title": "Page header",
+        "name": "Your website",
+        "lead": "Page views and visitors, counted by SHADE itself.",
+        "note": "No cookies, no profiles",
+        "period": "Period",
+        "days": "Last {count} days",
+        "export": "Export"
+      },
+      "statCard": {
+        "title": "Stat cards",
+        "views": "Page views",
+        "visitors": "Visitors",
+        "orders": "Orders",
+        "goals": "Goals reached",
+        "revenue": "Revenue",
+        "compared": "the 30 days before",
+        "help": "Paid orders, VAT included."
+      },
+      "rankList": {
+        "title": "Ranked list",
+        "pages": "Most visited pages",
+        "campaigns": "Campaigns",
+        "countries": "Countries",
+        "autumn": "Autumn sale",
+        "launch": "Launch week",
+        "none": "(no campaign)",
+        "empty": "No page views counted yet."
+      },
+      "barChart": {
+        "title": "Bar chart",
+        "caption": "Page views and visitors per day",
+        "day": "Day",
+        "views": "Page views",
+        "visitors": "Visitors"
+      },
+      "copyField": {
+        "title": "Copy field",
+        "script": "Script tag",
+        "key": "API key",
+        "dsn": "Error server address"
+      },
+      "sectionLabel": {
+        "title": "Section label",
+        "work": "Work",
+        "settings": "Settings",
+        "eyebrow": "Connected",
+        "body": "A label above a card's content, a navigation group or a group of settings."
+      },
+      "settingRow": {
+        "title": "Setting rows",
+        "on": "Hide long numbers and ids",
+        "onHelp": "Numbers of six digits or more become [number:9] before an error leaves.",
+        "off": "Send build markers",
+        "offHelp": "Each site build is marked on the error server.",
+        "error": "Ask before booking",
+        "errorText": "Switch on email first.",
+        "readOnly": "Only admins",
+        "readOnlyHelp": "Shown to a team member who may read this setting, not change it.",
+        "locked": "Read only"
+      },
+      "connectionCard": {
+        "title": "Connection cards",
+        "brevo": "Brevo",
+        "brevoDescription": "Sends the newsletter and keeps its subscribers in step.",
+        "sendcloud": "Sendcloud",
+        "sendcloudDescription": "Makes shipping labels for paid orders.",
+        "receives1": "Subscribers' email addresses",
+        "receives2": "Names",
+        "receives3": "Shipping addresses",
+        "receives4": "Order numbers",
+        "lastSync": "Last synchronised 4 minutes ago."
+      }
     },
     "parts": {
       "title": "Nuxt UI parts",

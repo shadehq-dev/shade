@@ -13,7 +13,7 @@ import { definePlugin } from '../../../../kernel/plugins/index.ts'
 import type { Cache } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { clearContentTags, pluginCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
+import { clearContentTags, clearEveryPluginCache, pluginCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
 import { createEntry, deleteEntry, publishEntry, restoreEntryVersion, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
@@ -285,5 +285,25 @@ describe('pluginCache (decision 0003 point 3)', () => {
     down = false
     await settleContentClears(flaky)
     expect(await cache.get('site')).toBeNull()
+  })
+
+  it('clears every plugin\'s values at once after a restore or an import, whatever their tags; later values are kept', async () => {
+    await load(cachePlugin('cache-a'), cachePlugin('cache-b'))
+    await own('cache-a').set('menu', 'old', { tags: ['collection:pages'] })
+    await own('cache-b').set('untagged', 'old')
+    // The restore's console, a process of its own with the same Redis.
+    await clearEveryPluginCache(ports.cache)
+    expect(await own('cache-a').get('menu')).toBeNull()
+    expect(await own('cache-b', ports.cache).get('untagged')).toBeNull()
+    await own('cache-a').set('menu', 'new', { tags: ['collection:pages'] })
+    expect(await own('cache-a').get('menu')).toBe('new')
+    // Redis not answering: it throws, so the command can say the values were not cleared.
+    const down: Cache = {
+      ...ports.cache,
+      set: async () => {
+        throw new Error('Redis down')
+      }
+    }
+    await expect(clearEveryPluginCache(down)).rejects.toThrow('Redis down')
   })
 })

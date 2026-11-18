@@ -55,7 +55,52 @@ test('the gallery\'s overlays open, and the page stays accessible with a modal a
   await expect(dialog).toHaveCount(0)
 })
 
-test('the patterns section says so while no pattern is registered', async ({ page }) => {
+test('the gallery shows every admin pattern, and their controls work by keyboard', async ({ page }) => {
   await page.goto('/gallery')
-  await expect(page.getByTestId('gallery-patterns-empty')).toBeVisible()
+  for (const id of ['page-header', 'stat-card', 'rank-list', 'bar-chart', 'copy-field', 'setting-row', 'connection-card', 'section-label']) {
+    await expect(page.getByTestId(`gallery-pattern-${id}`)).toBeVisible()
+  }
+  await expect(page.getByTestId('gallery-patterns-empty')).toHaveCount(0)
+
+  // A stat's change is said in words, not only by an arrow.
+  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('20% more than the 30 days before')
+  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('The same as the 30 days before')
+  await expect(page.getByTestId('gallery-pattern-stat-card')).toContainText('New: none in the 30 days before')
+
+  // A chart says its figures in a line of text, and in a table on request.
+  const chart = page.getByTestId('gallery-pattern-bar-chart')
+  await expect(chart.getByRole('img', { name: /^Page views and visitors per day\. In all: / }).first()).toBeVisible()
+  await expect(chart).toContainText('Nothing yet: every bar is zero.')
+  await chart.getByText('Show as a table').first().focus()
+  await page.keyboard.press('Enter')
+  const table = chart.getByRole('table', { name: 'Page views and visitors per day' }).first()
+  await expect(table.getByRole('row')).toHaveCount(31)
+  await expect(table.getByRole('columnheader', { name: 'Visitors' })).toBeVisible()
+
+  // A masked value shows on request; Copy copies it either way.
+  const key = page.getByRole('group', { name: 'API key' })
+  await expect(key.locator('code')).not.toContainText('shd_')
+  await key.getByRole('button', { name: 'Show API key' }).press('Enter')
+  await expect(key.locator('code')).toHaveText('shd_example_8c1f0e6b2a9d4c7e')
+  await key.getByRole('button', { name: 'Hide API key' }).click()
+  await expect(key.locator('code')).not.toContainText('shd_')
+
+  // A setting row's switch is named by its label and described by its line of help; read only, it can't be changed.
+  const rows = page.getByTestId('gallery-pattern-setting-row')
+  const send = rows.getByRole('switch', { name: 'Send build markers' })
+  await expect(send).toHaveAccessibleDescription('Each site build is marked on the error server.')
+  await expect(send).not.toBeChecked()
+  await send.press('Space')
+  await expect(send).toBeChecked()
+  await expect(rows.getByRole('switch', { name: 'Ask before booking' })).toHaveAccessibleDescription('Switch on email first.')
+  await expect(rows.getByRole('switch', { name: 'Only admins' })).toBeDisabled()
+
+  // A connection says its state in words, and connects from its button.
+  const sendcloud = page.getByRole('group', { name: 'Sendcloud' })
+  await expect(sendcloud).toContainText('Not connected')
+  await expect(sendcloud).toContainText('Shipping addresses, Order numbers')
+  await sendcloud.getByRole('button', { name: 'Connect Sendcloud' }).click()
+  await expect(sendcloud).toContainText('Connected')
+  await expect(sendcloud).toContainText('shop-42')
+  await expect(sendcloud.getByRole('button', { name: 'Disconnect Sendcloud' })).toBeVisible()
 })

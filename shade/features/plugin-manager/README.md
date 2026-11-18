@@ -196,8 +196,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `app/pages/index.vue`), `PluginPanels` (the entry editor, `features/entries/admin/pages/collections/[slug]/[id].vue`),
   the Settings tabs (`features/settings/admin/pages/settings.vue`, `?tab=<plugin>-<id>`), the plugins' sidebar groups
   (`app/layouts/default.vue`). Development plugins' parts: `modules/shade-plugins.ts` (`pluginParts` in the runtime
-  config, `#build/shade-dev-plugin-parts.mjs`). The host's form components: `ADMIN_HOST_COMPONENTS`
-  (`shared/admin-host.ts`) and `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses).
+  config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
+  (`shared/admin-host.ts`), `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses) and
+  the admin patterns (`apps/admin/app/components/patterns`, experimental, decision 0009 point 16; shown in the
+  gallery, `apps/admin/gallery`). A plugin's settings form draws its toggles as `SettingRow`s (`FieldRenderer`).
   `adminPathProblem` (`shared/admin-parts.ts`) keeps pages, sidebar links and badges free of `.`/`..` segments, `//`,
   backslashes and `%`, and `locales` is a folder inside the plugin's. `pluginHasAdminPart` knows the parts of plugins
   that are on only.

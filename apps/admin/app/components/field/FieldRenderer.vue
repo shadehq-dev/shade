@@ -10,6 +10,8 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
  * not translated yet says so (decision 0005); translated text that is out of date says so, with the default language's
  * new text and Mark as done (decision 0005 point 7.1). `readOnly`: the team member's role may read the field, not change it
  * (decision 0006 point 16): it is shown disabled, with a note screen readers read with the field.
+ * A toggle is drawn as a `SettingRow` (an admin pattern, decision 0009 point 16): its label and one line of help beside
+ * the switch, so every form's on/off settings look the same, a plugin's settings among them.
  */
 const props = defineProps<{
   field: FieldDescriptor
@@ -54,7 +56,25 @@ const help = computed(() => locked.value
 </script>
 
 <template>
+  <fieldset v-if="field.kind === 'toggle'" :disabled="locked || readOnly" class="contents">
+    <SettingRow
+      :name="fieldPath"
+      :label="shown.label"
+      :description="help"
+      :error="issue"
+      :model-value="modelValue === true"
+      @update:model-value="emit('update:modelValue', $event)"
+    >
+      <template v-if="readOnly" #hint>
+        <span class="inline-flex items-center gap-1" data-testid="field-read-only">
+          <UIcon name="i-lucide-lock" class="size-3.5" />
+          {{ t('app.fields.readOnly') }}
+        </span>
+      </template>
+    </SettingRow>
+  </fieldset>
   <UFormField
+    v-else
     :name="fieldPath"
     :label="shown.label"
     :help="help"

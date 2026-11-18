@@ -21,6 +21,9 @@ docs; the decision is 0003 point 3.
   content epoch (`cache:content-epoch`, kept by every value) on before its next cache call and every 5 seconds (a
   follower in `apps/api/src/bootstrap/follow.ts`), so every value misses once Redis answers again. A container that
   stops while it owes one leaves it to the values' expiry.
+- After a restore or a content import (`apps/api/src/console/restore.ts`, `import.ts`), the console clears every plugin's
+  values at once: `clearEveryPluginCache` moves the content epoch on (`apps/api/src/console/caches.ts`), and the command
+  says plainly when Redis could not be reached.
 - Who clears the content tags, after the change committed: entries, as an immediate subscriber of their events
   (`features/entries/server/events.ts`, decision 0051: `collection:<slug>` and `entry:<slug>:<id>` on every entry event:
   saved, published, unpublished, trashed, restored),
