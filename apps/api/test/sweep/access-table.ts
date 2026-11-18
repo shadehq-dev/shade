@@ -102,6 +102,8 @@ GET /api/collections/:slug/singleton#pages                         401       401
 GET /api/consent/configurations                                    401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/contacts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/contacts/:id                                              401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/email/lists                                               401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/email/lists/:plugin/:list                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/email/suppressions                                        401       401  403    403    401  401   401  401       401         401 401       403        200

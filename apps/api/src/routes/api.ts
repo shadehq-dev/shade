@@ -393,6 +393,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/email/suppressions', email.suppressions)
     .post('/email/suppressions', email.block)
     .delete('/email/suppressions/:id', email.unblock)
+    .get('/email/lists', email.lists)
+    .get('/email/lists/:plugin/:list', email.subscribers)
     .post('/email/webhook/renew', email.renewWebhook)
     .get('/email/templates', email.templates)
     .post('/email/templates/:id/test', email.testTemplate)

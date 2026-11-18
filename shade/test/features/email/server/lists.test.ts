@@ -1,0 +1,117 @@
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
+import '../../../../features/plugin-manager/server/capabilities.ts'
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createVault, type Vault } from '../../../../kernel/vault.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { BULK_PER_DAY, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../features/email/server/bulk.ts'
+import { listBulkLists, listBulkSubscribers } from '../../../../features/email/server/lists.ts'
+import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
+import { erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+
+/*
+ * The Lists screen's reads (decision 0010 point 31.8): every plugin's lists with who stands how, the sends of the last
+ * 24 hours against the cap, and one list's subscribers; admins only (`private.read`).
+ */
+
+const URLS = { confirmUrl: 'https://example.org/api/v1/user/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/user/newsletter/unsubscribe' }
+const CONSENT = 'I want the launch announcements. I can unsubscribe at any time.'
+const OLD_SECRET = 'a-test-secret-that-is-long-enough-to-use'
+
+describe('the Lists screen', () => {
+  let test: TestDatabase
+  let sent: { to: string[], text: string }[]
+  let vault: Vault
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    sent = []
+    vault = createVault(OLD_SECRET, 'shade:plugin-settings')
+    await loadPlugins([
+      { name: 'news', version: '1.0.0', description: 'Has a list', capabilities: { email: {} } },
+      { name: 'other', version: '1.0.0', description: 'Has a list too', capabilities: { email: {} } }
+    ], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['news', 'other'], ['news', 'other'])
+    await updateEmailSettings(base(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
+  })
+  afterEach(async () => {
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch([], [])
+    await test.drop()
+  })
+
+  const base = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor,
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} },
+    vault,
+    mail: { send: async (message) => {
+      sent.push(message)
+    } }
+  })
+  const news = () => asPlugin(base(), 'news')
+  const signUp = (address: string, ctx = news()) => requestBulkSubscription(ctx, {
+    list: 'launch', address, consentText: CONSENT, confirmUrl: URLS.confirmUrl, subject: 'Please confirm', text: 'Confirm here: {confirmUrl}\n'
+  })
+  const confirmLast = (ctx = news()) => confirmBulkSubscription(ctx, { token: new URL(/https:\S+/.exec(sent.at(-1)!.text)![0]).searchParams.get('token')! })
+  const bulk = (to: string, ctx = news()) => sendBulkEmail(ctx, { list: 'launch', to, subject: 'Launch day', text: 'We are live.', unsubscribeUrl: URLS.unsubscribeUrl })
+  async function leave(address: string) {
+    await signUp(address)
+    await confirmLast()
+    const [row] = await test.db.select().from(tables.emailBulkSubscriptions).where(eq(tables.emailBulkSubscriptions.address, address))
+    await unsubscribeBulk(news(), { token: row!.unsubscribeToken })
+  }
+
+  it('counts each list\'s subscribers by status, a standing block as suppressed, and each plugin\'s sends against its cap', async () => {
+    for (const address of ['ann@example.org', 'bob@example.org', 'cleo@example.org']) {
+      await signUp(address)
+      await confirmLast()
+    }
+    await leave('dirk@example.org')
+    await signUp('eva@example.org')
+    await recordSuppression(test.db, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
+    await recordSuppression(test.db, { kind: 'hard', address: 'cleo@example.org', source: 'smtp' })
+    await signUp('ann@example.org', asPlugin(base(), 'other'))
+    expect(await bulk('ann@example.org')).toEqual({ sent: true })
+    await erasePersonalData(base(), { email: 'dirk@example.org' })
+    await leave('fien@example.org')
+
+    expect(await listBulkLists(base())).toEqual({
+      lists: [
+        { plugin: 'news', list: 'launch', subscribed: 1, pending: 1, unsubscribed: 1, suppressed: 2 },
+        { plugin: 'other', list: 'launch', subscribed: 0, pending: 1, unsubscribed: 0, suppressed: 0 }
+      ],
+      plugins: [{ plugin: 'news', sent: 1, cap: BULK_PER_DAY }, { plugin: 'other', sent: 0, cap: BULK_PER_DAY }],
+      objections: 1
+    })
+
+    const suppressed = await listBulkSubscribers(base(), 'news', 'launch', { status: 'suppressed' })
+    expect(suppressed.items.map(item => [item.address, item.status, item.endedBy])).toEqual(expect.arrayContaining([['bob@example.org', 'suppressed', null], ['cleo@example.org', 'suppressed', 'bounce']]))
+    expect(suppressed.total).toBe(2)
+    const all = await listBulkSubscribers(base(), 'news', 'launch', {})
+    expect(all.total).toBe(5)
+    expect(all.items.find(item => item.address === 'fien@example.org')).toMatchObject({ status: 'unsubscribed', endedBy: 'link' })
+  })
+
+  it('is for admins only, and answers NOT_FOUND for a list nobody is on', async () => {
+    const editor = base({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })
+    await expect(listBulkLists(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(listBulkSubscribers(editor, 'news', 'launch', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(listBulkSubscribers(base(), 'news', 'launch', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(listBulkSubscribers(base(), 'News!', 'launch', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})

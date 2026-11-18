@@ -29,6 +29,7 @@
       "auditLog": "Audit log: what they did in SHADE",
       "auditLogKept": "The audit log is the record of who changed what; it is kept for its period (see Data retention). Entries of a removed account keep the name, not the account.",
       "errorLog": "Error log",
+      "emailObjectionKept": "Someone who left a mailing list objected to list mail (GDPR Art. 21(3)): that objection is kept as a keyed hash of the address only, so no list mails them again unless they confirm a new sign-up themselves.",
       "errorLogKept": "The error log keeps no personal data: no bodies, headers, cookies, addresses or query strings, and email addresses are taken out of messages.",
       "securityRecords": "Security records: refused actions and alerts",
       "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention).",

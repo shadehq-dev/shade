@@ -40,7 +40,7 @@ export const FEATURE_SPECS = {
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists', 'render-dom'],
   'data-migrations': ['data-migrations'],
-  'email': ['email', 'email-bounces', 'email-messages'],
+  'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'entry-imports', 'translation-state'],
   'errors': ['errors', 'outside-services'],
   // The event bus (decision 0051): entries emit its first events.
@@ -78,7 +78,7 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
-  'consent': ['privacy'], 'contacts': ['privacy'], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'consent': ['privacy'], 'contacts': ['privacy'], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
@@ -101,6 +101,7 @@ export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets',
 export const FIXTURE_SPECS = {
   'backfill-probe': ['data-migrations'],
   'lead-probe': ['forms', 'outside-services', 'plugins', 'webhooks'],
+  'newsletter-probe': ['email-lists'],
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
   'test-consent': ['privacy'],

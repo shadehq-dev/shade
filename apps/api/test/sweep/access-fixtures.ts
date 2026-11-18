@@ -97,7 +97,8 @@ export const PARAMS: Record<string, string> = {
   slug: POSTS,
   idOrSlug: 'no-such-entry',
   collection: 'lucide.json',
-  language: 'en'
+  language: 'en',
+  list: 'no-such-list'
 }
 
 /** One transparent pixel, for the routes that take an uploaded file. */

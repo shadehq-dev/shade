@@ -22,7 +22,7 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
  * go. `secretsRotationStatus` is what the admin shows meanwhile.
  *
  * Core's sealed values: plugins' secret settings (`plugins.secrets`, untrusted plugins' too), providers' secrets
- * (`provider_settings.secrets`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
+ * (`provider_settings.secrets`, with the key of erased people's objections to list mail: email's `objections.ts`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
  * secrets and backup codes (`auth_two_factors`, Better Auth's encryption), and the tokens of trusted plugins' connected
  * OAuth2 accounts (`plugin_oauth_grants`, decision 0049 point 9.9).
  */
