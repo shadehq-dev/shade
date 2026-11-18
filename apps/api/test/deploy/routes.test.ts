@@ -78,6 +78,8 @@ describe('the proxy\'s routes (plan OS1)', () => {
     // Inside the container the ports deploy/server/compose.yml publishes as 80 and 443.
     expect(config).toContain('address: \':8000\'')
     expect(config).toContain('address: \':8443\'')
+    // On both entry points: a header aliasing one Traefik manages is dropped.
+    expect(config.match(/aliasHeadersStrategy: delete/g)).toHaveLength(2)
   })
 
   it.skipIf(!docsCheckout())('is shown in the docs exactly as `shade install` writes it', () => {

@@ -9,7 +9,7 @@
  *
  * Install writes, each readable only by the container that needs it:
  * - `.env`: the server's settings for Docker Compose (the image, the domains, the profile). No secret is in it.
- * - `shade.env`: SHADE's env file (new-env-file.ts), with a new APP_SECRET and the database's and Redis's passwords,
+ * - `shade.env`: SHADE's env file (env-file.ts's `envFileText`), with a new APP_SECRET and the database's and Redis's passwords,
  *   for SHADE's user (uid 1000), mode 600.
  * - `postgres-password`, `shade-db-password` (and `rehearsal-password`): for Postgres's user (uid 70), mode 600.
  * - `redis.conf`: Redis's settings and password, for Valkey's user (uid 999), mode 600.
@@ -30,7 +30,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import type { ServerDomains, ServerProfile } from '../deploy/routes.ts'
 import { LETS_ENCRYPT, LETS_ENCRYPT_STAGING, SHADE_ROUTES_FILE, traefikRoutes, traefikStaticConfig } from '../deploy/traefik.ts'
-import { envFileText } from './new-env-file.ts'
+import { envFileText } from '../env-file.ts'
 
 const USAGE = [
   'usage: install --api-domain <domain> --email <address> --image <ref> [--admin-domain <domain>] [--site-domain <domain>]',
@@ -88,6 +88,7 @@ export function settingsText(settings: ServerSettings): string {
     '# This server\'s settings, written by `shade install`; `shade update` changes SHADE_IMAGE. Docker Compose reads it in',
     '# /etc/shade. No secret is kept here: they are in shade.env and the password files, each readable by its container only.',
     'COMPOSE_PROJECT_NAME=shade',
+    'COMPOSE_PATH_SEPARATOR=:',
     'COMPOSE_FILE=compose.yml:compose.override.yml',
     'COMPOSE_PROFILES=proxy',
     `SHADE_IMAGE=${settings.image}`,

@@ -31,6 +31,12 @@ const HEADER = [
   '# the next update writes it again.'
 ]
 
+/**
+ * A request header whose name aliases one Traefik manages (`X_Forwarded_For`, `X.Forwarded.For`) is dropped, not
+ * passed on beside it: a backend that reads the two as one could be handed a spoofed value (Traefik 3.7 warns without it).
+ */
+const ALIAS_HEADERS = ['      aliasHeadersStrategy: delete']
+
 /** Traefik's static configuration (/etc/shade/traefik.yml). */
 export function traefikStaticConfig({ email, caServer }: TraefikStatic): string {
   return [
@@ -42,6 +48,7 @@ export function traefikStaticConfig({ email, caServer }: TraefikStatic): string 
     '  web:',
     '    address: \':8000\'',
     '    http:',
+    ...ALIAS_HEADERS,
     '      redirections:',
     '        entryPoint:',
     '          to: \':443\'',
@@ -49,6 +56,8 @@ export function traefikStaticConfig({ email, caServer }: TraefikStatic): string 
     '          permanent: true',
     '  websecure:',
     '    address: \':8443\'',
+    '    http:',
+    ...ALIAS_HEADERS,
     // Traefik 3 stops reading a request after 60 seconds: too short for a 200 MB upload to the media library.
     '    transport:',
     '      respondingTimeouts:',
