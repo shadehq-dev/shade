@@ -12,3 +12,13 @@ export const MODE_STORAGE_KEY = 'shade-mode'
  * Content-Security-Policy allows it by its hash; storage that refuses leaves the visitor's setting in charge.
  */
 export const MODE_SCRIPT = `try{var m=localStorage.getItem('${MODE_STORAGE_KEY}');if(m==='light'||m==='dark')document.documentElement.setAttribute('${MODE_ATTRIBUTE}',m)}catch(e){}`
+
+/**
+ * The mode a page starts in, for `<html data-shade-mode>`: the theme's `defaultMode` when the site has dark colours and
+ * it is not `system`; none (the visitor's setting decides) otherwise. MODE_SCRIPT then puts a mode the visitor chose
+ * before in its place, so the switch's choice is remembered over the default. Written into the page by the frontend.
+ */
+export function startingMode(theme: { darkColors?: unknown, defaultMode?: string | undefined } | null | undefined): 'light' | 'dark' | undefined {
+  if (!theme?.darkColors) return undefined
+  return theme.defaultMode === 'light' || theme.defaultMode === 'dark' ? theme.defaultMode : undefined
+}

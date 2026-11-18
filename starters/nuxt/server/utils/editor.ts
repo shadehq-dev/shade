@@ -2,7 +2,7 @@
  * The visual editor's part of the site (pages made in SHADE with the website plugin), on the server only: delete the
  * files the README lists under "Pages made in SHADE" when the site doesn't use it.
  */
-import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, renderPublishedPage, renderPublishedPart, themeToCss, type PageRenderOptions, type PublishedPage } from '@shadestack/client/render'
+import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, renderPublishedPage, startingMode, renderPublishedPart, themeToCss, type PageRenderOptions, type PublishedPage } from '@shadestack/client/render'
 import { shadeFromEnv } from '@shadestack/nuxt'
 
 /** The read client with the website plugin's pages, preview and canvas. */
@@ -28,14 +28,15 @@ async function siteStyles(): Promise<string> {
 }
 
 /**
- * The head of a page made in SHADE: the colour mode script (with dark colours), the site's styles and the theme after
- * them, so a theme saved since the last publish wins. Compiled and checked by SHADE: written as they are.
+ * The head of a page made in SHADE: the mode it starts in (the theme's default), the colour mode script (with dark
+ * colours), the site's styles and the theme after them, so a theme saved since the last publish wins. Compiled and checked by SHADE: written as they are.
  */
 export async function pageHead() {
   const [data, styles] = await Promise.all([site().site(), siteStyles()])
   const theme = data.theme
   return {
     locale: data.locale,
+    mode: startingMode(theme) ?? null,
     modeScript: theme?.darkColors ? MODE_SCRIPT : null,
     styles,
     theme: theme ? fontFacesCss(data.fontFaces ?? []) + themeToCss(theme) : ''

@@ -36,6 +36,11 @@ export interface ThemeInput {
   colors: ThemeColorsInput
   /** The colours in dark mode, if the site has one: then the collection has a `dark` mode. */
   darkColors?: ThemeColorsInput | null | undefined
+  /**
+   * The mode a page starts in before the visitor picks one (`startingMode` in `@shadestack/render`): `system` follows
+   * the visitor's setting; `light` or `dark` starts there whatever it is. Only with dark colours.
+   */
+  defaultMode?: 'system' | 'light' | 'dark' | undefined
   fonts: { heading: string, body: string, mono: string }
   typeScale: { base: number, ratio: number }
   spacingUnit: number

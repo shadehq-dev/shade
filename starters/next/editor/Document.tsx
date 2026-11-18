@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { fontFacesCss, MODE_SCRIPT, themeToCss } from '@shadestack/client/render'
+import { fontFacesCss, MODE_SCRIPT, startingMode, themeToCss } from '@shadestack/client/render'
 import { site, siteStyles } from './shade.ts'
 
 /**
@@ -10,7 +10,7 @@ export async function Document({ children, nonce }: { children: ReactNode, nonce
   const [data, styles] = await Promise.all([site().site(), siteStyles()])
   const theme = data.theme
   return (
-    <html lang={data.locale}>
+    <html lang={data.locale} data-shade-mode={startingMode(theme)}>
       <head>
         {theme?.darkColors && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />}
         {/* Compiled and checked by SHADE: written as they are. */}

@@ -4,7 +4,7 @@
  * interactions. `edit` (the editor's canvas) leaves out the header and footer and keeps the styles in the page.
  */
 import { ShadeTree } from '@shadestack/astro/tree'
-import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, themeToCss, type PublishedPage, type SiteData } from '@shadestack/client/render'
+import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, startingMode, themeToCss, type PublishedPage, type SiteData } from '@shadestack/client/render'
 import type { RenderResult } from '@shadestack/render'
 import { renderLayout, siteStyles } from './shade'
 
@@ -24,7 +24,7 @@ const theme = site.theme
 ---
 
 <!doctype html>
-<html lang={page.locale}>
+<html lang={page.locale} data-shade-mode={startingMode(theme)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

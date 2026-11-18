@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGET_TAGS } from '../../src/resolved.ts'
 import { defineWidgets } from '../../src/dom/widgets.ts'
-import { MODE_SCRIPT, MODE_STORAGE_KEY } from '../../src/mode.ts'
+import { MODE_SCRIPT, MODE_STORAGE_KEY, startingMode } from '../../src/mode.ts'
 
 describe('defineWidgets', () => {
   afterEach(() => {
@@ -39,5 +39,20 @@ describe('MODE_SCRIPT', () => {
     expect(run(null)).toEqual({})
     expect(run('"><script>')).toEqual({})
     expect(run(new Error('storage refused'))).toEqual({})
+  })
+})
+
+describe('startingMode', () => {
+  const dark = { darkColors: {} }
+  it('starts a site with dark colours in its default mode; the visitor\'s setting decides otherwise', () => {
+    expect(startingMode({ ...dark, defaultMode: 'dark' })).toBe('dark')
+    expect(startingMode({ ...dark, defaultMode: 'light' })).toBe('light')
+    expect(startingMode({ ...dark, defaultMode: 'system' })).toBeUndefined()
+    expect(startingMode(dark)).toBeUndefined()
+  })
+
+  it('never starts a site without dark colours in a mode, nor a page without a theme', () => {
+    expect(startingMode({ darkColors: null, defaultMode: 'dark' })).toBeUndefined()
+    expect(startingMode(undefined)).toBeUndefined()
   })
 })
