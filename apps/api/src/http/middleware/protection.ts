@@ -68,8 +68,9 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   if (options.audit) {
     // The refusal stands either way: the answer stays 429, and the error log says why it isn't audited.
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
-    await recordRefusal({ db, counters, actor: null, via: options.audit, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error }) }, {
+    await recordRefusal({ db, counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error }) }, {
       kind: 'rate-limit',
+      via: options.audit,
       subject: `${options.name}:${client}`,
       windowMs: options.windowMs,
       action: 'protection.rate-limited',
@@ -167,8 +168,9 @@ export async function applyWebhook(c: Context<AppEnv>, rawBody: string, name: st
   if (verdict.ok) return verdict.deliveryId
   const { db, redis } = c.var.runtime
   // The refusal stands either way: the answer stays 401, and the error log says why it isn't audited.
-  await recordRefusal({ db, counters: redis.ports.counters, actor: null, via: 'api', report: error => void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error }) }, {
+  await recordRefusal({ db, counters: redis.ports.counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error }) }, {
     kind: 'webhook',
+    via: 'api',
     subject: name,
     windowMs: WEBHOOK_AUDIT_WINDOW_MS,
     reason: verdict.reason,

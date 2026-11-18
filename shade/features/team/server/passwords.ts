@@ -43,8 +43,10 @@ export async function countPasswordCheck(ctx: ServiceContext, memberId: string):
  */
 export async function passwordCheckFailed(ctx: ServiceContext, memberId: string): Promise<void> {
   const [member] = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  await recordRefusal(ctx, {
+  await recordRefusal({ db: ctx.db }, {
     kind: 'sign-in',
+    via: ctx.via,
+    actor: ctx.actor,
     subject: 'password-check',
     windowMs: null,
     action: 'team.login-failed',

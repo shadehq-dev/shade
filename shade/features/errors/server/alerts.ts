@@ -249,7 +249,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
   assertCan(ctx.actor, 'errors.manage')
   const { rules } = parseInput(UpdateAlertRulesInput, input)
   const unknown = Object.keys(rules).filter(rule => !RULES.has(rule))
-  if (unknown.length) throw validation(INVALID_INPUT, 'Invalid input', unknown.map(rule => ({ path: `rules.${rule}`, message: 'No such alert rule' })))
+  if (unknown.length) throw validation(INVALID_INPUT, 'Invalid input', unknown.map(rule => ({ path: `rules.${rule}`, message: 'No such alert rule', key: 'errors.errors.noSuchRule' })))
   const changed = await ctx.db.transaction(async (tx) => {
     // Read under the lock: a switch saved at the same moment is kept (the concurrency pass).
     await advisoryLock(tx, 'alert-rules')

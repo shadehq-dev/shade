@@ -73,7 +73,8 @@
     },
     "errors": {
       "notFound": "Fout niet gevonden",
-      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet"
+      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet",
+      "noSuchRule": "Deze meldingsregel bestaat niet"
     },
     "deliveries": {
       "title": "Mislukte bezorgingen",

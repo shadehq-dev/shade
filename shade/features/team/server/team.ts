@@ -188,8 +188,9 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
  * The refusal stands when it cannot be recorded.
  */
 async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, ip?: string | null }): Promise<void> {
-  await recordRefusal({ db: ctx.db, actor: null, via: 'admin' }, {
+  await recordRefusal({ db: ctx.db }, {
     kind: 'sign-in',
+    via: 'admin',
     subject: attempt.method,
     windowMs: null,
     action: 'team.login-failed',

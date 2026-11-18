@@ -73,7 +73,8 @@
     },
     "errors": {
       "notFound": "Error not found",
-      "noSuchPart": "No such part of an installed plugin"
+      "noSuchPart": "No such part of an installed plugin",
+      "noSuchRule": "No such alert rule"
     },
     "deliveries": {
       "title": "Failed deliveries",
