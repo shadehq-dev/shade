@@ -6,6 +6,7 @@ import { createIsland, reportIslandError } from '../../src/island.ts'
 import { RENDER_LIMITS } from '../../src/limits.ts'
 import { pageHtml } from '../../src/page.ts'
 import { resolvePage, type LibraryComponent, type RenderInput } from '../../src/resolve.ts'
+import { CONFORMANCE_WORDS } from '../../src/conformance/fixtures.ts'
 import { bound, el, ex, lit, text, tree } from '../../src/test-helpers.ts'
 
 /*
@@ -14,7 +15,8 @@ import { bound, el, ex, lit, text, tree } from '../../src/test-helpers.ts'
  * first view failing on the server, rich text, links and images in their places, and an embed where it stands.
  */
 
-const render = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => resolvePage({ tree: tree(...nodes), locale: 'en', ...input })
+// The site data's words (German, as a `de.json` in core gives them): the widgets say only what they are given.
+const render = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => resolvePage({ tree: tree(...nodes), locale: 'en', words: CONFORMANCE_WORDS, ...input })
 const html = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => pageHtml(render(nodes, input))
 const widget = (id: string, component: string, props: Record<string, unknown> = {}, slots: Record<string, TreeNode[]> = {}): TreeNode => ({ id, type: 'component', component, props, slots } as TreeNode)
 
@@ -279,7 +281,10 @@ describe('an embed obeys where it stands', () => {
 
 describe('the skip link', () => {
   it('goes to the main content, hidden until it has focus', () => {
-    expect(html([widget('s', 'shade:skip-link')])).toBe('<a class="shade-skip-link" href="#main">Skip to content</a>')
+    expect(html([widget('s', 'shade:skip-link')])).toBe('<a class="shade-skip-link" href="#main">Zum Inhalt springen</a>')
+    // Its own words need no site data's; without either it is not rendered.
+    expect(html([widget('s', 'shade:skip-link', { label: lit({ en: 'To the content' }) })], { words: undefined })).toBe('<a class="shade-skip-link" href="#main">To the content</a>')
+    expect(render([widget('s', 'shade:skip-link')], { words: undefined }).issues.map(issue => issue.reason)).toEqual(['shade:skip-link needs the site data\'s words'])
     expect(html([widget('s', 'shade:skip-link', { target: lit('content'), label: lit({ nl: 'Direct naar de inhoud' }) })], { locale: 'nl' })).toBe('<a class="shade-skip-link" href="#content">Direct naar de inhoud</a>')
     expect(render([widget('s', 'shade:skip-link', { target: lit('javascript:alert(1)') })]).issues.map(issue => issue.code)).toEqual(['widget'])
   })

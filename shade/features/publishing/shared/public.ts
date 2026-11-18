@@ -19,6 +19,31 @@ export { PublishedMedia }
 
 export { PreviewLink, PreviewTokenPayload, PublishedPageSummary, PublishedSettings }
 
+const word = z.string()
+
+/**
+ * The words a site's frame and SHADE's own parts on it say themselves, in the site data's language (batch ES2b): the
+ * skip link, the default words of SHADE's widgets, the consent banner and an embed's notice. They come from core's
+ * language files (`shade/locales`, key `site.*`), so a language is one more file; the frontend packages show them as
+ * given. `{label}`, `{days}` and `{host}` are filled in by the package that shows them.
+ */
+export const PublishedSiteWords = z.object({
+  skipLink: word,
+  close: word,
+  navigation: word,
+  menu: word,
+  colourMode: word,
+  light: word,
+  dark: word,
+  pauseMotion: word,
+  consent: z.object({
+    title: word, intro: word, necessary: word, save: word, all: word, settings: word, more: word, why: word, hosts: word,
+    cookies: word, session: word, day: word, days: word, firstParty: word, thirdParty: word, privacy: word, receipt: word
+  }),
+  embed: z.object({ notice: word, privacy: word, load: word, always: word })
+})
+export type PublishedSiteWords = z.infer<typeof PublishedSiteWords>
+
 /**
  * Everything the site layout needs, fetched once per build: core's own keys. The keys plugins give (`read.site`: the
  * website plugin's `navigation`, `footer`, `links`, `theme` and `fontFaces`, typed by the plugin and
@@ -31,6 +56,8 @@ export const PublishedSiteData = z.object({
   settings: PublishedSettings,
   /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0009). */
   plugins: z.array(z.string()).default([]),
+  /** The words the frontend packages show (the skip link, widgets, consent banner and embed notice) in `locale`. */
+  words: PublishedSiteWords,
   /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */
   consent: z.array(PublishedConsentCategory).default([]),
   /** The banner configuration those categories make (logged by SHADE, decision 0018 point 6); a receipt names it. */

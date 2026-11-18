@@ -131,5 +131,40 @@
   "testEmail": {
     "subject": "SHADE-testmail",
     "body": "Dit is een testmail van je SHADE-site. E-mail werkt."
+  },
+  "site": {
+    "skipLink": "Naar de inhoud",
+    "close": "Sluiten",
+    "menu": "Menu",
+    "navigation": "Hoofdmenu",
+    "colourMode": "Kleurmodus",
+    "light": "Licht",
+    "dark": "Donker",
+    "pauseMotion": "Animaties pauzeren",
+    "consent": {
+      "title": "Jouw privacy",
+      "intro": "Deze site gebruikt alleen wat nodig is. Voor de onderdelen hieronder vragen we eerst je toestemming; je kunt je keuze altijd aanpassen.",
+      "necessary": "Alleen noodzakelijk",
+      "save": "Keuze opslaan",
+      "all": "Alles toestaan",
+      "settings": "Privacy-instellingen",
+      "more": "Meer over {label}",
+      "why": "Waarom",
+      "hosts": "Laadt van",
+      "cookies": "Cookies",
+      "session": "tot je de browser sluit",
+      "day": "1 dag",
+      "days": "{days} dagen",
+      "firstParty": "van deze site",
+      "thirdParty": "van een andere partij",
+      "privacy": "Privacyverklaring",
+      "receipt": "Kenmerk van je keuze"
+    },
+    "embed": {
+      "notice": "Dit laadt van {host}, pas als je het toestaat.",
+      "privacy": "Privacyverklaring",
+      "load": "Alleen deze laden",
+      "always": "Altijd toestaan: {label}"
+    }
   }
 }

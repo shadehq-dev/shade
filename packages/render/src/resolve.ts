@@ -7,6 +7,7 @@ import { resolveComponent } from './resolve-component.ts'
 import { resolveElement } from './resolve-element.ts'
 import { resolveIsland } from './resolve-island.ts'
 import type { ClientIslandData, ResolvedNode, ServerIslandPayload, TemplateNode } from './resolved.ts'
+import type { RenderWords } from './widgets.ts'
 import { createResolver, EMPTY_SET, readStored, visitorValue, type Ctx, type Resolver } from './resolver.ts'
 import { isRichText, richTextNodes, type RichTextMode } from './richtext.ts'
 import { sanitizeEmbed } from './sanitize.ts'
@@ -115,6 +116,11 @@ export interface RenderInput {
   timeZone?: string
   /** When the render happens, for this year (`shade:year`). Default the moment it runs. */
   now?: Date
+  /**
+   * The words SHADE's widgets say when the editor gave none (a dialog's close button, the skip link, an embed's notice):
+   * the site data's `words`, in this language (batch ES2b). Without them those widgets render nothing, with an issue.
+   */
+  words?: RenderWords
   /** The site's texts in this language, for `translate`. */
   translations?: Readonly<Record<string, string>>
   media?: MediaResolver

@@ -156,7 +156,7 @@ test.describe('SHADE\'s widgets in the browser (decision 0017)', () => {
     await expect(dialog).toBeHidden()
     await expect(opener).toBeFocused()
     await opener.click()
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Schließen' }).click()
     await expect(dialog).toBeHidden()
     await expect(opener).toBeFocused()
   })

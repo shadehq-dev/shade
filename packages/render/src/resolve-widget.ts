@@ -5,7 +5,7 @@ import { iconSvg } from './icons.ts'
 import { resolveProps } from './resolve-component.ts'
 import type { LiveValue, TemplateNode } from './resolved.ts'
 import type { Ctx, Resolver } from './resolver.ts'
-import { codeMarkup, DIALOG_LEVELS, dialogMarkup, disclosureMarkup, EMBED_RATIOS, embedMarkup, embedOrigin, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
+import { codeMarkup, DIALOG_LEVELS, dialogMarkup, disclosureMarkup, EMBED_RATIOS, embedMarkup, embedOrigin, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type RenderWords, type WidgetName, type WidgetPart } from './widgets.ts'
 
 /** A text property as nodes: a widget's label. */
 function labelNodes(r: Resolver, value: unknown, live: LiveValue | undefined): TemplateNode[] {
@@ -42,6 +42,17 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
     report(ctx, node.id, { code: 'widget', reason: `${name}'s properties are fixed when it renders` })
   }
   const label = (prop: string) => labelNodes(r, values[prop], live[prop])
+  /**
+   * The editor's text, else the word the widget says of its own: the site data's (`input.words`, in the page's
+   * language). Null when neither is there: the rendering core chooses no words itself, so the widget is not rendered
+   * (`noWords`, with an issue that says why).
+   */
+  const words = input.words
+  const given = (value: unknown, word: (all: RenderWords) => string): string | null => (typeof value === 'string' && value ? value : words ? word(words) : null)
+  const noWords = (): TemplateNode[] => {
+    report(ctx, node.id, { code: 'widget', reason: `${name} needs the site data's words` })
+    return []
+  }
   switch (name) {
     case 'shade:disclosure':
       if (live.open) report(ctx, node.id, { code: 'widget', place: 'props.open', reason: 'Whether a disclosure starts open is fixed when it renders' })
@@ -49,7 +60,9 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
     case 'shade:accordion':
       return [{ kind: 'element', tag: 'div', attributes: { class: 'shade-accordion', ...nodeMarks }, children: slot('items', values.exclusive === true ? { accordion: nextId() } : {}) }]
     case 'shade:dialog': {
-      const closeLabel = live.closeLabel ? label('closeLabel') : labelNodes(r, values.closeLabel || (input.locale.startsWith('nl') ? 'Sluiten' : 'Close'), undefined)
+      const close = live.closeLabel ? null : given(values.closeLabel, all => all.close)
+      if (!live.closeLabel && close === null) return noWords()
+      const closeLabel = live.closeLabel ? label('closeLabel') : labelNodes(r, close, undefined)
       // The heading's level names a tag: only one of the levels the widget declares, whatever a binding gave.
       const level = typeof values.level === 'string' && DIALOG_LEVELS.includes(values.level) ? values.level : '2'
       return [dialogMarkup(nextId(), nodeMarks, label('label'), label('title'), closeLabel, level, slot('content'))]
@@ -69,9 +82,9 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
     case 'shade:navigation': {
       // Its name and its button's words are fixed when it renders: a landmark's name, read before the page is.
       if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'A navigation\'s properties are fixed when it renders' })
-      const dutch = input.locale.startsWith('nl')
-      const navLabel = typeof values.label === 'string' && values.label ? values.label : (dutch ? 'Hoofdmenu' : 'Main navigation')
-      const toggle = typeof values.toggleLabel === 'string' && values.toggleLabel ? values.toggleLabel : 'Menu'
+      const navLabel = given(values.label, all => all.navigation)
+      const toggle = given(values.toggleLabel, all => all.menu)
+      if (navLabel === null || toggle === null) return noWords()
       spendText(navLabel)
       spendText(toggle)
       return [navigationMarkup(nextId(), nodeMarks, navLabel, [{ kind: 'text', text: toggle }], slot('items'))]
@@ -105,11 +118,10 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
         report(ctx, node.id, { code: 'widget', reason: 'A mode switch can\'t stand in an interactive part' })
         return []
       }
-      const dutch = input.locale.startsWith('nl')
-      const word = (value: unknown, nl: string, en: string) => (typeof value === 'string' && value ? value : dutch ? nl : en)
-      const label = word(values.label, 'Kleurmodus', 'Colour mode')
-      const light = word(values.light, 'Licht', 'Light')
-      const dark = word(values.dark, 'Donker', 'Dark')
+      const label = given(values.label, all => all.colourMode)
+      const light = given(values.light, all => all.light)
+      const dark = given(values.dark, all => all.dark)
+      if (label === null || light === null || dark === null) return noWords()
       // Each mode's icon, the icon set's own SVG, decorative: the word names the mode.
       const icon = (name: string): TemplateNode[] => [{ kind: 'icon', name, svg: iconSvg(name)!, attributes: {} }, { kind: 'text', text: ' ' }]
       for (const text of [label, light, dark]) spendText(text)
@@ -154,8 +166,9 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
       }
       const ratio = typeof values.ratio === 'string' && EMBED_RATIOS.includes(values.ratio) ? values.ratio : '16:9'
       const privacyUrl = category.privacyUrl ?? null
+      if (!words) return noWords()
       for (const value of [url, title, category.label]) spendText(value)
-      return [embedMarkup(nodeMarks, { category: key, url, host: new URL(origin).host, title, ratio, label: category.label, privacyUrl, locale: input.locale })]
+      return [embedMarkup(nodeMarks, { category: key, url, host: new URL(origin).host, title, ratio, label: category.label, privacyUrl }, words.embed)]
     }
     case 'shade:pause-motion': {
       // As the mode switch: its words fixed when it renders, never in a client island.
@@ -163,9 +176,10 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
         report(ctx, node.id, { code: 'widget', reason: 'A pause control can\'t stand in an interactive part' })
         return []
       }
-      const words = typeof values.label === 'string' && values.label ? values.label : (input.locale.startsWith('nl') ? 'Animaties pauzeren' : 'Pause animations')
-      spendText(words)
-      return [pauseMotionMarkup(nodeMarks, [{ kind: 'text', text: words }])]
+      const pause = given(values.label, all => all.pauseMotion)
+      if (pause === null) return noWords()
+      spendText(pause)
+      return [pauseMotionMarkup(nodeMarks, [{ kind: 'text', text: pause }])]
     }
     case 'shade:skip-link': {
       // To the page's main content: an id the editor gave it (`main` by default), never a URL.
@@ -174,7 +188,9 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
         report(ctx, node.id, { code: 'widget', place: 'props.target', reason: 'A skip link goes to an id on the page' })
         return []
       }
-      const text = live.label ? label('label') : labelNodes(r, values.label || (input.locale.startsWith('nl') ? 'Naar de inhoud' : 'Skip to content'), undefined)
+      const skip = live.label ? null : given(values.label, all => all.skipLink)
+      if (!live.label && skip === null) return noWords()
+      const text = live.label ? label('label') : labelNodes(r, skip, undefined)
       return [skipLinkMarkup(nodeMarks, target, text)]
     }
     case 'shade:tab':

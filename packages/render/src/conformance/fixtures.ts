@@ -2,6 +2,7 @@ import type { PlainValue } from '@shadestack/expressions'
 import type { TreeNode } from '@shadestack/tree'
 import { iconSvg } from '../icons.ts'
 import { resolvePage, type LibraryComponent, type RenderInput, type RenderResult } from '../resolve.ts'
+import type { RenderWords } from '../widgets.ts'
 import { bound, el, ex, lit, text, tree } from '../test-helpers.ts'
 import contract from './renderer-contract.json' with { type: 'json' }
 
@@ -88,7 +89,23 @@ const card: LibraryComponent = {
 
 const widget = (id: string, component: string, props: Record<string, unknown> = {}, slots: Record<string, TreeNode[]> = {}): TreeNode => ({ id, type: 'component', component, props, slots } as TreeNode)
 
-const page = (nodes: TreeNode[], input: Partial<RenderInput> = {}): RenderInput => ({ tree: tree(...nodes), locale: 'en', media, ...input })
+/**
+ * The site data's words every fixture renders with: German, as a `de.json` in core gives them (batch ES2b), a language
+ * no renderer knows, so one that chooses its widgets' words itself fails.
+ */
+export const CONFORMANCE_WORDS: RenderWords = {
+  skipLink: 'Zum Inhalt springen',
+  close: 'Schließen',
+  navigation: 'Hauptmenü',
+  menu: 'Menü',
+  colourMode: 'Farbmodus',
+  light: 'Hell',
+  dark: 'Dunkel',
+  pauseMotion: 'Animationen anhalten',
+  embed: { notice: 'Dies lädt von {host}, erst wenn Sie es erlauben.', privacy: 'Datenschutzerklärung', load: 'Nur dieses laden', always: 'Immer erlauben: {label}' }
+}
+
+const page = (nodes: TreeNode[], input: Partial<RenderInput> = {}): RenderInput => ({ tree: tree(...nodes), locale: 'en', media, words: CONFORMANCE_WORDS, ...input })
 
 export const FIXTURES: readonly Fixture[] = [
   {
@@ -248,7 +265,7 @@ export const FIXTURES: readonly Fixture[] = [
         }
       }
     }),
-    html: '<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Terms</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Our terms</h2><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><span data-tone="calm">0</span>'
+    html: '<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Terms</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Our terms</h2><button type="button" class="shade-dialog__close">Schließen</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><span data-tone="calm">0</span>'
   },
   {
     name: 'embed nesting',
@@ -276,13 +293,13 @@ export const FIXTURES: readonly Fixture[] = [
       el('i2', 'img', { src: '/uploads/line.png' }),
       widget('skip', 'shade:skip-link')
     ]),
-    html: '<picture><source type="image/avif" srcset="https://admin.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://admin.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://admin.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/bikes-800.jpg 800w, https://admin.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Skip to content</a>'
+    html: '<picture><source type="image/avif" srcset="https://admin.example/bikes-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw"><source type="image/webp" srcset="https://admin.example/bikes-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw"><img src="https://admin.example/bikes.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://admin.example/bikes-800.jpg 800w, https://admin.example/bikes.jpg 1600w" width="1600" height="900" alt="Bikes" loading="lazy"></picture><img src="/uploads/line.png" alt=""><a class="shade-skip-link" href="#main">Zum Inhalt springen</a>'
   },
   {
     name: 'navigation',
     checks: 'A site\'s navigation: a labelled nav around its content, and a button that opens it on narrow screens, hidden until the script upgrades it.',
     input: page([widget('nav', 'shade:navigation', { label: lit({ en: 'Main' }) }, { items: [el('ul', 'ul', {}, [el('li', 'li', {}, [el('a', 'a', { href: '/about' }, [text('t', 'About')])])])] })]),
-    html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menu</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
+    html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menü</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
   },
   {
     name: 'consent embed',
@@ -292,7 +309,7 @@ export const FIXTURES: readonly Fixture[] = [
       widget('x', 'shade:embed', { category: lit('videos.youtube'), url: lit({ en: 'https://evil.example.org/embed/abc' }), title: lit({ en: 'Elsewhere' }) }),
       widget('y', 'shade:embed', { category: lit('gone.video'), url: lit({ en: 'https://www.youtube-nocookie.com/embed/abc' }), title: lit({ en: 'Gone' }) })
     ], { consent: [{ key: 'videos.youtube', label: 'YouTube & clips', hosts: ['https://www.youtube-nocookie.com'], privacyUrl: 'https://policies.google.com/privacy' }] }),
-    html: '<div class="shade-embed shade-embed--4x3" data-shade-embed="videos.youtube" data-shade-embed-src="https://www.youtube-nocookie.com/embed/abc?start=5&amp;a=&quot;b&quot;" data-shade-embed-title="Our &lt;shop&gt; in 2 minutes"><div class="shade-embed__facade"><p class="shade-embed__title">Our &lt;shop&gt; in 2 minutes</p><p class="shade-embed__notice">This loads from www.youtube-nocookie.com only once you allow it.</p><p class="shade-embed__privacy"><a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">Privacy statement</a></p><div class="shade-embed__actions"><button type="button" class="shade-embed__button" data-shade-embed-load="">Load this one</button><button type="button" class="shade-embed__button" data-shade-embed-always="">Always allow: YouTube &amp; clips</button></div></div></div>'
+    html: '<div class="shade-embed shade-embed--4x3" data-shade-embed="videos.youtube" data-shade-embed-src="https://www.youtube-nocookie.com/embed/abc?start=5&amp;a=&quot;b&quot;" data-shade-embed-title="Our &lt;shop&gt; in 2 minutes"><div class="shade-embed__facade"><p class="shade-embed__title">Our &lt;shop&gt; in 2 minutes</p><p class="shade-embed__notice">Dies lädt von www.youtube-nocookie.com, erst wenn Sie es erlauben.</p><p class="shade-embed__privacy"><a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">Datenschutzerklärung</a></p><div class="shade-embed__actions"><button type="button" class="shade-embed__button" data-shade-embed-load="">Nur dieses laden</button><button type="button" class="shade-embed__button" data-shade-embed-always="">Immer erlauben: YouTube &amp; clips</button></div></div></div>'
   },
   {
     name: 'year',
@@ -334,7 +351,7 @@ export const FIXTURES: readonly Fixture[] = [
         ]
       })
     ]),
-    html: '<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">Opening hours</summary><div class="shade-disclosure__content"><p>9 to 5</p></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">Prices</summary><div class="shade-disclosure__content"><p>Ask us</p></div></details></div><shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Seasons" hidden><button type="button" role="tab" id="shade:page:2-tab-1" class="shade-tabs__tab" aria-controls="shade:page:2-panel-1" aria-selected="true" tabindex="0">Summer</button><button type="button" role="tab" id="shade:page:2-tab-2" class="shade-tabs__tab" aria-controls="shade:page:2-panel-2" aria-selected="false" tabindex="-1">Winter</button></div><div role="tabpanel" id="shade:page:2-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-1" tabindex="0">Sun</div><div role="tabpanel" id="shade:page:2-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-2" tabindex="0">Snow</div></shade-tabs><shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:3">Terms</button><dialog id="shade:page:3" class="shade-dialog__dialog" aria-labelledby="shade:page:3-title"><div class="shade-dialog__header"><h3 id="shade:page:3-title" class="shade-dialog__title">Our terms</h3><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><shade-menu class="shade-menu"><button type="button" id="shade:page:4-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:4-menu" hidden>Account</button><ul id="shade:page:4-menu" class="shade-menu__list" aria-labelledby="shade:page:4-button"><li><a class="shade-menu__item" href="/account/orders">Orders</a></li><li><a class="shade-menu__item" href="https://help.example" target="_blank" rel="noopener noreferrer">Help</a></li></ul></shade-menu>'
+    html: '<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">Opening hours</summary><div class="shade-disclosure__content"><p>9 to 5</p></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">Prices</summary><div class="shade-disclosure__content"><p>Ask us</p></div></details></div><shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Seasons" hidden><button type="button" role="tab" id="shade:page:2-tab-1" class="shade-tabs__tab" aria-controls="shade:page:2-panel-1" aria-selected="true" tabindex="0">Summer</button><button type="button" role="tab" id="shade:page:2-tab-2" class="shade-tabs__tab" aria-controls="shade:page:2-panel-2" aria-selected="false" tabindex="-1">Winter</button></div><div role="tabpanel" id="shade:page:2-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-1" tabindex="0">Sun</div><div role="tabpanel" id="shade:page:2-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-2" tabindex="0">Snow</div></shade-tabs><shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:3">Terms</button><dialog id="shade:page:3" class="shade-dialog__dialog" aria-labelledby="shade:page:3-title"><div class="shade-dialog__header"><h3 id="shade:page:3-title" class="shade-dialog__title">Our terms</h3><button type="button" class="shade-dialog__close">Schließen</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><shade-menu class="shade-menu"><button type="button" id="shade:page:4-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:4-menu" hidden>Account</button><ul id="shade:page:4-menu" class="shade-menu__list" aria-labelledby="shade:page:4-button"><li><a class="shade-menu__item" href="/account/orders">Orders</a></li><li><a class="shade-menu__item" href="https://help.example" target="_blank" rel="noopener noreferrer">Help</a></li></ul></shade-menu>'
   },
   {
     name: 'a result tampered with',

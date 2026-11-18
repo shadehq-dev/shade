@@ -1,0 +1,37 @@
+{
+  "site": {
+    "skipLink": "Zum Inhalt springen",
+    "close": "Schließen",
+    "menu": "Menü",
+    "navigation": "Hauptmenü",
+    "colourMode": "Farbmodus",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "pauseMotion": "Animationen anhalten",
+    "consent": {
+      "title": "Ihre Privatsphäre",
+      "intro": "Diese Website nutzt nur, was sie braucht. Für die Teile unten fragen wir zuerst nach Ihrer Zustimmung; Sie können Ihre Wahl jederzeit ändern.",
+      "necessary": "Nur notwendige",
+      "save": "Auswahl speichern",
+      "all": "Alle erlauben",
+      "settings": "Datenschutzeinstellungen",
+      "more": "Mehr über {label}",
+      "why": "Warum",
+      "hosts": "Lädt von",
+      "cookies": "Cookies",
+      "session": "bis Sie den Browser schließen",
+      "day": "1 Tag",
+      "days": "{days} Tage",
+      "firstParty": "von dieser Website",
+      "thirdParty": "von einem anderen Anbieter",
+      "privacy": "Datenschutzerklärung",
+      "receipt": "Kennung Ihrer Wahl"
+    },
+    "embed": {
+      "notice": "Dies lädt von {host}, erst wenn Sie es erlauben.",
+      "privacy": "Datenschutzerklärung",
+      "load": "Nur dieses laden",
+      "always": "Immer erlauben: {label}"
+    }
+  }
+}

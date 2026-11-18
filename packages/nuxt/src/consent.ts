@@ -1,4 +1,4 @@
-import { consentBannerHtml, consentWords, CONSENT_ROOT_CLASS, startConsent, type PublishedConsentCategory } from '@shadestack/client/consent'
+import { consentBannerHtml, CONSENT_ROOT_CLASS, startConsent, type ConsentWords, type PublishedConsentCategory } from '@shadestack/client/consent'
 import { defineComponent, h, onMounted, type PropType } from 'vue'
 
 /*
@@ -7,12 +7,12 @@ import { defineComponent, h, onMounted, type PropType } from 'vue'
  * registers `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>` and adds the banner's stylesheet.
  */
 
-/** The banner for these categories in the page's language; nothing without categories. */
+/** The banner for these categories in the words given (the site data's `words.consent`); nothing without categories. */
 export const ConsentBanner = defineComponent({
   name: 'ShadeConsentBanner',
   props: {
     categories: { type: Array as PropType<PublishedConsentCategory[]>, required: true },
-    locale: { type: String, required: true },
+    words: { type: Object as PropType<ConsentWords>, required: true },
     /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
     configuration: { type: String as PropType<string | null>, default: null },
     userApiUrl: { type: String, default: undefined }
@@ -20,7 +20,7 @@ export const ConsentBanner = defineComponent({
   setup(props) {
     onMounted(() => startConsent())
     return () => {
-      const html = consentBannerHtml(props.categories, props.locale, { configuration: props.configuration, ...(props.userApiUrl ? { userApiUrl: props.userApiUrl } : {}) })
+      const html = consentBannerHtml(props.categories, props.words, { configuration: props.configuration, ...(props.userApiUrl ? { userApiUrl: props.userApiUrl } : {}) })
       return html ? h('div', { class: CONSENT_ROOT_CLASS, innerHTML: html }) : null
     }
   }
@@ -29,8 +29,8 @@ export const ConsentBanner = defineComponent({
 /** The footer's link that reopens the banner, hidden until the banner's runtime finds a banner on the page. */
 export const ConsentSettingsLink = defineComponent({
   name: 'ShadeConsentSettingsLink',
-  props: { locale: { type: String, required: true } },
+  props: { words: { type: Object as PropType<ConsentWords>, required: true } },
   setup(props) {
-    return () => h('button', { 'type': 'button', 'class': 'shade-consent-settings', 'data-shade-consent-settings': '', 'hidden': true }, consentWords(props.locale).settings)
+    return () => h('button', { 'type': 'button', 'class': 'shade-consent-settings', 'data-shade-consent-settings': '', 'hidden': true }, props.words.settings)
   }
 })

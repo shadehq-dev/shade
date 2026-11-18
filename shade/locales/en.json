@@ -131,5 +131,40 @@
   "testEmail": {
     "subject": "SHADE test email",
     "body": "This is a test email from your SHADE site. Email works."
+  },
+  "site": {
+    "skipLink": "Skip to content",
+    "close": "Close",
+    "menu": "Menu",
+    "navigation": "Main navigation",
+    "colourMode": "Colour mode",
+    "light": "Light",
+    "dark": "Dark",
+    "pauseMotion": "Pause animations",
+    "consent": {
+      "title": "Your privacy",
+      "intro": "This site only uses what it needs. For the parts below we ask your permission first; you can change your choice at any time.",
+      "necessary": "Only necessary",
+      "save": "Save choice",
+      "all": "Allow all",
+      "settings": "Privacy settings",
+      "more": "More about {label}",
+      "why": "Why",
+      "hosts": "Loads from",
+      "cookies": "Cookies",
+      "session": "until you close the browser",
+      "day": "1 day",
+      "days": "{days} days",
+      "firstParty": "set by this site",
+      "thirdParty": "set by another party",
+      "privacy": "Privacy statement",
+      "receipt": "Reference of your choice"
+    },
+    "embed": {
+      "notice": "This loads from {host} only once you allow it.",
+      "privacy": "Privacy statement",
+      "load": "Load this one",
+      "always": "Always allow: {label}"
+    }
   }
 }

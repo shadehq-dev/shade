@@ -4,12 +4,12 @@
    * same in every framework (its conformance fixture holds this to it), with its runtime started once mounted. Nothing
    * renders without categories. Import `@shadestack/client/consent.css` once.
    */
-  import { consentBannerHtml, CONSENT_ROOT_CLASS, startConsent, type PublishedConsentCategory } from '@shadestack/client/consent'
+  import { consentBannerHtml, CONSENT_ROOT_CLASS, startConsent, type ConsentWords, type PublishedConsentCategory } from '@shadestack/client/consent'
   import { onMount } from 'svelte'
 
-  let { categories, locale, configuration = null, userApiUrl = undefined }: { categories: PublishedConsentCategory[], locale: string, configuration?: string | null, userApiUrl?: string | undefined } = $props()
+  let { categories, words, configuration = null, userApiUrl = undefined }: { categories: PublishedConsentCategory[], words: ConsentWords, configuration?: string | null, userApiUrl?: string | undefined } = $props()
 
-  const html = $derived(consentBannerHtml(categories, locale, { configuration, ...(userApiUrl ? { userApiUrl } : {}) }))
+  const html = $derived(consentBannerHtml(categories, words, { configuration, ...(userApiUrl ? { userApiUrl } : {}) }))
 
   onMount(() => startConsent())
 </script>

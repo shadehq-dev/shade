@@ -51,7 +51,8 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 - The banner (not in this folder): `packages/client/src/consent/` (`@shadestack/client/consent`): `banner.ts`
   (`consentBannerHtml`, `consentSettingsLinkHtml`), `runtime.ts` (`startConsent`: the buttons, the stored choice,
   activating `<template data-shade-consent>` head parts, withdrawal), `store.ts`, `cookies.ts`, `consent.css` and
-  `conformance.ts` (the fixture). The wrappers: `packages/astro/src/site/ConsentBanner.astro`, `ConsentSettingsLink.astro`
+  `conformance.ts` (the fixture, in German words: `SITE_WORDS_FIXTURE`). The banner says the words it is given, the
+  site data's `words.consent` (batch ES2b); no package chooses a language. The wrappers: `packages/astro/src/site/ConsentBanner.astro`, `ConsentSettingsLink.astro`
   and `ConsentGate.astro`; `packages/next/src/consent.tsx`; `packages/nuxt/src/consent.ts` (the module registers
   `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>`); `packages/sveltekit/src/ConsentBanner.svelte` and
   `ConsentSettingsLink.svelte`. The site's layout (`site/src/layouts/Base.astro`) gates plugin heads and renders the
