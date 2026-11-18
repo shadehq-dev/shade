@@ -92,10 +92,6 @@ GET /api/collections/:slug/:id/versions/:versionId                 401       401
 GET /api/collections/:slug/:id/versions/:versionId#pages           401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId/changes         401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions/:versionId/changes#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
-GET /api/collections/:slug/imports/:id                             401       401  404    404    401  401   401  401       401         401 401       401        404
-GET /api/collections/:slug/imports/:id#pages                       401       401  404    403    401  401   401  401       401         401 401       401        404
-GET /api/collections/:slug/imports/:id/problems.csv                401       401  404    404    401  401   401  401       401         401 401       401        404
-GET /api/collections/:slug/imports/:id/problems.csv#pages          401       401  404    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422        422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/consent/configurations                                    401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -285,10 +281,6 @@ POST /api/data-migrations/:id/resume                                    401     
 POST /api/data-migrations/:id/retry                                     401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/versions/:versionId/restore        401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/collections/:slug/:id/versions/:versionId/restore#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/collections/:slug/imports                                401       401  422    403    401  401   401  401       401         401 401       401        422
-POST /api/collections/:slug/imports#pages                          401       401  422    403    401  401   401  401       401         401 401       401        422
-POST /api/collections/:slug/imports/check                          401       401  422    403    401  401   401  401       401         401 401       401        422
-POST /api/collections/:slug/imports/check#pages                    401       401  422    403    401  401   401  401       401         401 401       401        422
 POST /api/email/suppressions                                       401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/email/templates/:id/test                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/email/test                                               401       401  403    403    401  401   401  401       401         401 401       403        409

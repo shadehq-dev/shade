@@ -44,6 +44,11 @@ export { forPlugin as pluginContext } from '../kernel/context.ts'
  * `userRouteContext(pluginContext(ctx, 'shop'), request.user)`.
  */
 export { userRouteContext } from '../kernel/context.ts'
+/**
+ * A context for a plugin's session route, as the plugin dispatcher hands it for a team member signed in with the cookie
+ * (decision 0050 point 11): `sessionRouteContext(pluginContext(memberCtx, 'import'))`, so `startMemberRun` can start a run.
+ */
+export { sessionRouteContext } from '../kernel/context.ts'
 export { createVault } from '../kernel/vault.ts'
 /**
  * Reads a plugin's texts for visitors from `dir` (its `locales/<language>.json`) in place of those it loaded with (batch

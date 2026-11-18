@@ -2,6 +2,7 @@
   "$comment": "The plugin SDK's promise to plugin authors (decision 0009; the rules are in contract.ts). A new name gets since: the SHADE version it ships in. A name is removed or renamed only after deprecated: { in, use }, and removed (removed: version) at least one minor version later; from SHADE 1.0 only in a major version. After a change, run pnpm sdk:changelog.",
   "entries": {
     "@shadestack/plugin-sdk/shared": {
+      "isTranslatable": { "since": "0.1.0", "kind": "value" },
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "appliesOn": { "since": "0.1.0", "kind": "value", "experimental": true },
       "BuildHookDelivery": { "since": "0.1.0", "kind": "value", "experimental": true },
@@ -136,6 +137,20 @@
       "withoutPast": { "since": "0.1.0", "kind": "value", "experimental": true }
     },
     "@shadestack/plugin-sdk/server": {
+      "isTranslatable": { "since": "0.1.0", "kind": "value" },
+      "QueueHandBack": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "checkEntryWrite": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "entryTitle": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "fieldFromText": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "fieldToText": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "findEntriesBySlug": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "getEntryText": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "roomForEntries": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "mediaIdsByFilename": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "actAsTeamMember": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "endMemberRun": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "startMemberRun": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "teamMemberNames": { "since": "0.1.0", "kind": "value", "experimental": true },
       "acceptOffer": { "since": "0.1.0", "kind": "value", "experimental": true },
       "AcceptTermsInput": { "since": "0.1.0", "kind": "type", "experimental": true },
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
@@ -376,6 +391,7 @@
       "PluginSchedule": { "since": "0.1.0", "kind": "type" },
       "PluginSettingsProps": { "since": "0.1.0", "kind": "type" },
       "PluginSettingsSection": { "since": "0.1.0", "kind": "type" },
+      "PluginListAction": { "since": "0.1.0", "kind": "type", "experimental": true },
       "PluginSidebarEntry": { "since": "0.1.0", "kind": "type" },
       "PluginSidebarGroup": { "since": "0.1.0", "kind": "type" },
       "PluginSpanAttributes": { "since": "0.1.0", "kind": "type" },
@@ -641,6 +657,7 @@
       "RedeemedCode": { "since": "0.1.0", "kind": "type", "experimental": true }
     },
     "@shadestack/plugin-sdk/site": {
+      "isTranslatable": { "since": "0.1.0", "kind": "value" },
       "ActionRegistry": { "since": "0.1.0", "kind": "type" },
       "appliesOn": { "since": "0.1.0", "kind": "value", "experimental": true },
       "BuildHookDelivery": { "since": "0.1.0", "kind": "value", "experimental": true },
@@ -777,6 +794,7 @@
       "withoutPast": { "since": "0.1.0", "kind": "value", "experimental": true }
     },
     "@shadestack/plugin-sdk/testing": {
+      "sessionRouteContext": { "since": "0.1.0", "kind": "value" },
       "openLink": { "since": "0.1.0", "kind": "value", "experimental": true },
       "followLink": { "since": "0.1.0", "kind": "value", "experimental": true },
       "EmailDriver": { "since": "0.1.0", "kind": "type" },
@@ -1201,7 +1219,8 @@
         "Visitors without knowing who they are (batch ES3, 18 November 2026; experimental until a second, different plugin uses each): `visitorKey(ctx, purpose, ip, { day? })` in the server entry is a keyed key for a visitor's IP address (the vault's HMAC), mixed with its purpose (`shop.unpaid`: lower-case letters, digits, `.`, `-` and `_`) and, when given, a day (`YYYY-MM-DD`), so keys of different purposes or days never match; null without an address or without a vault. Use it instead of `ctx.vault.hash(ip)`. `isBot(userAgent)` says whether a user agent is a crawler, a link preview, a monitor, a headless browser or an HTTP library, or missing. Browser-safe: `primaryLanguage(tag)`, a language tag's or an `Accept-Language` header's primary code (`en-GB` → `en`), `''` when it is not one. The official shop's and bookings' plugins use keys of their own purpose now.",
         "Texts for visitors in any language (batch ES2, 18 November 2026; experimental until a second, different plugin uses them): a plugin keeps what visitors read in `locales/<language>.json` at its root (nested objects of texts, `{name}` placeholders), read when it loads and shipped by `shade-plugin build`; a broken file stops the load. Server entry: `messages(ctx, language, { plugin? })` gives `Messages` (`language`, `t(key, values?)`, `has(key)`), each key from the first of the page's language, its primary code, the site's default and English that has it; `textsIn(ctx, key, { languages?, plugin? })` a key in each of the site's languages. Shared entry: `pickLanguage(wanted, available, fallback?)` (a tag, an `Accept-Language` header or a list), `formattingLocale(language)` (what to give `Intl`: a bare `en` as `en-GB`), `formatDateRange(start, end, language, { timeZone, time? })` and `DateRangeOptions`. Testing: `setPluginLocales(plugin, dir)`. Changed directly, since 0.1.0 is not released: the manifest part `emailTemplates` is `{ placeholders: [{ name, required? }] }` per email, its title, description, subject, body and samples now `emails.<key>.*` in the locale files, in any language; a consent category's `label`, `description` and `purpose` are keys in the locale files; `languageGroups` and `sendEmailInLanguages` group recipients by any language tag. The website plugin's starter texts are keys too (`t(key)` from its SDK).",
         "Holds (decision 0055 point 7.5, batch E1b, 18 November 2026; experimental until a second, different plugin uses them): `hold(ctx, { resource, quantity?, capacity?, during?, bufferMinutes?, expiresAt, holders?, quota?, group? })` holds N of one of the plugin's resources (`HoldInput`), or a time range of it (`TimeRange`), until `expiresAt`, under a lock per holder and per resource: CONFLICT `holds.errors.full` (with `available`) when fewer than `quantity` of `capacity` are free (overlapping holds counted for a range, widened by the buffer), CONFLICT `holds.errors.quota` when a holder already has `quota` running holds of the resource. `confirmHold(ctx, id, { taken? })` confirms a held hold before its expiry (it then counts until released), or with `taken` ends its counting because the plugin took what it held out of its own count; null when it can't. `releaseHold`, `releaseGroup`, `groupHolds` `heldCount(ctx, resource, { during?, bufferMinutes?, at? })` (`CountOptions`) and `heldCounts(ctx, resources, { at? })` for many counts at once; `holdsTopic(resource)` is the realtime topic SHADE tells when a resource's holds change. Expired holds stop counting at their expiry; core's sweep marks them every minute.",
-        "Time rules and waitlists, and the calendars split (decision 0055 points 7.4, 7.5 and 8, batch E1, 18 November 2026; experimental until a second, different plugin uses them): core's calendars are gone (`ensureCalendar`, `updateCalendar`, `availableSlots`, `reserveSlot`, `cancelBooking`, `Calendar`, `CalendarSettings` and `TimeSlot` removed, with the `calendars` capability and its feature switch); slot length, places, buffer, notice and horizon are the booking plugin's own. Browser-safe: `TimeRules` (a week of `OpeningPeriod`s and `TimeException`s that close a day or open it at other times, once or recurring: `RECURRENCES`, `Recurrence`), `closedRules`, `appliesOn`, `periodsOn(rules, date)`, `openIntervals(rules, from, to, timeZone)` (`OpenInterval`, at most `MAX_INTERVAL_DAYS`), `isOpen` and `withoutPast`, all in the site's time zone and right across clock changes. Server: a plugin's named rules, `ensureTimeRules`, `findTimeRules`, `saveTimeRules(ctx, key, input)` (`SaveTimeRulesInput`, with `baseUpdatedAt`; audited) and `deleteTimeRules` (`TimeRulesRecord`); the admin's opening-hours field is `OpeningHoursField`. Waitlists, a feature of holds: `claim(ctx, { resource, quantity?, during?, holder, group? })` (`ClaimInput`, `Claim`, `ClaimStatus`), `offerNext(ctx, resource, { capacity, during?, bufferMinutes?, offerMinutes })` turns the first claims that fit into holds that expire (`OfferOptions`, `Offer`), `acceptOffer`, `withdrawClaim` and `groupClaims`; the event `holds.hold.freed`, heard only by the plugin whose hold it was, says when room came free. `heldRanges(ctx, resource, { during, bufferMinutes?, at? })` gives the held ranges for a page of free times (`HeldRange`)."
+        "Time rules and waitlists, and the calendars split (decision 0055 points 7.4, 7.5 and 8, batch E1, 18 November 2026; experimental until a second, different plugin uses them): core's calendars are gone (`ensureCalendar`, `updateCalendar`, `availableSlots`, `reserveSlot`, `cancelBooking`, `Calendar`, `CalendarSettings` and `TimeSlot` removed, with the `calendars` capability and its feature switch); slot length, places, buffer, notice and horizon are the booking plugin's own. Browser-safe: `TimeRules` (a week of `OpeningPeriod`s and `TimeException`s that close a day or open it at other times, once or recurring: `RECURRENCES`, `Recurrence`), `closedRules`, `appliesOn`, `periodsOn(rules, date)`, `openIntervals(rules, from, to, timeZone)` (`OpenInterval`, at most `MAX_INTERVAL_DAYS`), `isOpen` and `withoutPast`, all in the site's time zone and right across clock changes. Server: a plugin's named rules, `ensureTimeRules`, `findTimeRules`, `saveTimeRules(ctx, key, input)` (`SaveTimeRulesInput`, with `baseUpdatedAt`; audited) and `deleteTimeRules` (`TimeRulesRecord`); the admin's opening-hours field is `OpeningHoursField`. Waitlists, a feature of holds: `claim(ctx, { resource, quantity?, during?, holder, group? })` (`ClaimInput`, `Claim`, `ClaimStatus`), `offerNext(ctx, resource, { capacity, during?, bufferMinutes?, offerMinutes })` turns the first claims that fit into holds that expire (`OfferOptions`, `Offer`), `acceptOffer`, `withdrawClaim` and `groupClaims`; the event `holds.hold.freed`, heard only by the plugin whose hold it was, says when room came free. `heldRanges(ctx, resource, { during, bufferMinutes?, at? })` gives the held ranges for a page of free times (`HeldRange`).",
+        "The entry import moves out of core into the import plugin (batch E5, 18 November 2026; decisions 0005 point 15 and 0050 point 11; experimental until a second plugin uses them): core's `/api/collections/:slug/imports` routes, its `entry_imports` table and its `entries.import` queue are gone. New for a plugin that imports entries: `checkEntryWrite`, `fieldFromText`, `fieldToText`, `findEntriesBySlug`, `getEntryText`, `entryTitle`, `roomForEntries` and `mediaIdsByFilename` in the server entry, `isTranslatable` in every entry, with `QueueHandBack` for a job's try that hands its work back without counting a try. New for work a team member starts and a trusted plugin finishes later as them: `startMemberRun` (in the plugin's session route, for the member signed in there with the cookie), `actAsTeamMember` (the member with their role as it is now; refused once they are no longer active, for an untrusted plugin, or for a run the plugin did not start) and `endMemberRun`, `teamMemberNames` for who started it, with the testing entry's `sessionRouteContext`. A session route may take a larger body than the API's 1 MB (`bodyLimit`, up to 10 MB), and the `admin` part's `listActions` (`{ label, icon, to }`, type `PluginListAction`) put a button on every collection's list that opens one of the plugin's pages with `?collection=<slug>`."
       ]
     }
   }

@@ -34,6 +34,8 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0020_holds` | New type `hold_status`; new table `holds` (`owner`, `resource`, `quantity`, `starts_at` and `ends_at` with `during`, their generated `tstzrange` behind a GiST index, `holders`, `group`, `status`, `expires_at`, `confirmed_at`, `ended_at`) | The business layer's holds (decision 0055 point 7.5, batch E1b, 18 November 2026) |
 | `0021_time_rules_holds_waitlists` | New type `hold_claim_status`; new tables `hold_claims` (`owner`, `resource`, `quantity`, `starts_at`, `ends_at`, `holder`, `group`, `status`, `offer_hold_id` on delete set null, `ended_at`) and `time_rules` (`owner`, `key` unique per owner, `rules`) | The business layer's waitlists and time rules (decision 0055 points 7.5 and 7.4, batch E1, 18 November 2026) |
 | `0022_calendars_go` | Drops `calendar_bookings` and `calendars` | Core's calendars split (decision 0055 point 8, batch E1): a step of its own, so neither step is a rename |
+| `0023_entry_imports_go` | Drops `entry_imports` | Entry import moved into the import plugin (decision 0005 point 15, batch E5, 18 November 2026): a step of its own, so neither step is a rename |
+| `0024_team_member_runs` | New table `team_member_runs` (`plugin`, `member_id` on delete cascade) | Work a member starts in a trusted plugin's session route, finished later as them (decision 0050 point 11, batch E5, 18 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

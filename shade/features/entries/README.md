@@ -420,45 +420,31 @@ point 14).
 - The website plugin: `test/server/parts.test.ts`, `components.test.ts`, `items.test.ts` and `styles.test.ts` (a
   default part, the canvas's host page, a template and local styles while in the trash).
 
-## Importing entries
+## What the import plugin builds on
 
-What [Importing entries](https://docs.shadehq.dev/guide/content/importing-entries) in the docs is made of in the code, and
-its tests (decision 0005 point 15).
+Importing entries into one collection, and the entries CSV, are the official `import` plugin's
+(`shadehq-dev/shade-plugin-import`, decision 0005 point 15; batch E5). What it uses of the entry engine is in the SDK
+(experimental):
 
 ### Code
 
-- **The file:** `server/import-file.ts`: `parseCsv` (SHADE's CSV dialect: BOM, quotes, newlines in cells, CRLF or LF,
-  the formula guard taken off) and `readImportFile` (by extension, `.csv` or `.json`; UTF-8; 5 MB and 5,000 rows,
-  `IMPORT_MAX_BYTES` and `IMPORT_MAX_ROWS` in `shared/import.ts`).
-- **Values:** each field type's `fromText` (`fields/<kind>/server.ts`, `ServerFieldType`): how a CSV cell becomes its
-  value; a type without one takes JSON only. Files by name: media's `mediaIdsByFilename`.
+- **Values:** each field type's `fromText` and `toText` (`fields/<kind>/server.ts`, `ServerFieldType`): how a CSV cell
+  becomes its value and how a value is written in one; a type without them takes JSON only. `fieldFromText` and
+  `fieldToText` in `server/import-support.ts` ask them.
 - **Checks:** `collections.ts`: `checkEntryWrite` (a create or a save checked as `createEntry` and `saveEntry` make it,
   writing nothing, an update within the role's entry limit too, `assertWithinLimit`; they share `createdData`,
   `savedData` and `languageText`; `uniqueIssues` names a value another entry holds, the trash's with
   `entries.errors.uniqueInTrash`).
-- **Service:** `server/import.ts`: `checkEntryImport` (the dry run), `startEntryImport` (checks again, keeps the rows,
-  queues the first batch, audits `collections.<slug>.import`), `runImportBatch` on the queue `entries.import` (100 rows
-  per job, each through `createEntry` or `saveEntry` as the member who started it; a claim, `claimed_at`, rather than a
-  lock), `getEntryImport` and `entryImportProblemsCsv` (the member's own, or an admin's). `resolveReferences` looks up
-  relations by slug and files by name; `matchRows` finds the entry by `id` or slug.
-- **Table:** `server/imports.sql.ts`, `entry_imports`; the retention kind `entry-imports` (30 days
-  after it ended, at least 1) in `server/kept-data.ts`.
-- **Admin API** (`apps/api/src/http/controllers/entry-imports.ts`, under `/api/collections/:slug/imports`, a session
-  only, its own body limit): `POST /check`, `POST` (multipart `file`, `locale`, `skipErrors`), `GET /:id`,
-  `GET /:id/problems.csv`.
-- **Admin screens:** `admin/components/EntryImportModal.vue` (the Import action on `pages/collections/[slug]/index.vue`)
-  and `admin/pages/collections/[slug]/imports/[id].vue` (the result).
+- **Lookups:** `server/import-support.ts`: `findEntriesBySlug` (outside the trash, a language's slugs first),
+  `getEntryText` (one language's stored text, the role's hidden fields left out), `entryTitle` and `roomForEntries`
+  (how many new entries the entries limit leaves room for, and the refusal past it). Files by name: media's
+  `mediaIdsByFilename`.
 
 ### Tests
 
-- `shade/test/features/entries/server/import-file.test.ts`: CSV (BOM, CRLF, quotes, newlines in cells, the formula
-  guard, broken quotes) and JSON, columns, and the size, row, format and encoding limits.
-- `shade/test/features/entries/server/import.test.ts` (Postgres): the dry run per row and ignored columns; drafts
-  created and entries updated by slug and by id as new versions, never published; a language's text; media by file
-  name and relations by slug; actions per row and the member's role when the row runs; entry limits; field rules; the
-  trash's slug clash and a value twice in the file; the entries limit; skipped and failed rows and their CSV; batches; retention.
-- `apps/api/test/sweep/access-table.ts`: the `/api/collections/:slug/imports` routes.
-- `e2e/tests/entry-imports.spec.ts`: upload, dry run, import with errors skipped, the result and its CSV.
+- `shade/test/features/entries/server/import-support.test.ts` (Postgres): a cell's text and back for every field type
+  that takes one; entries by slug, in a language and outside the trash; a language's text; the room left.
+- The plugin's own tests: `test/server/import.test.ts`, `export.test.ts` and `file.test.ts` in shade-plugin-import.
 
 ## Behaviour in detail
 

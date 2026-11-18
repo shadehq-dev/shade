@@ -418,6 +418,10 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
     if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
+    if (route.bodyLimit !== undefined) {
+      if (auth !== 'session') problems.push(`route ${key}: bodyLimit is for session routes only`)
+      if (typeof route.bodyLimit !== 'number' || !Number.isSafeInteger(route.bodyLimit) || route.bodyLimit < 1 || route.bodyLimit > PLUGIN_ROUTE_MAX_BODY) problems.push(`route ${key}: bodyLimit must be a whole number of bytes from 1 to ${PLUGIN_ROUTE_MAX_BODY} (10 MB)`)
+    }
     // A webhook is called by a provider's server, never by a user's browser.
     if (auth === 'user' && route.webhook) problems.push(`route ${key}: a user route cannot be a webhook`)
     if (route.webhook) problems.push(...webhookProblems(key, route.webhook))
@@ -473,6 +477,9 @@ function sharesProblems(plugin: ShadePlugin): string[] {
   }
   return problems
 }
+
+/** The largest request body a plugin's session route may take (`bodyLimit`): 10 MB. */
+export const PLUGIN_ROUTE_MAX_BODY = 10 * 1024 * 1024
 
 /**
  * What a route may count its rate limit by (decision 0011): a public route per IP only, since anyone can send a new

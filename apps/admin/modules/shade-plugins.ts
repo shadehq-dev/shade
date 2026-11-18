@@ -49,6 +49,8 @@ export interface ClientPluginParts {
   panels: { id: string, label: string, requires: string, collections: string[] }[]
   contactPanels: { id: string, label: string, requires: string }[]
   settings: { id: string, label: string }[]
+  /** Buttons on every collection's list, each a link to a page of the plugin (experimental). */
+  listActions: { label: string, icon: string, to: string }[]
 }
 
 /** A development plugin's collections, as plain data. */
@@ -183,14 +185,15 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevPlugins): ClientPluginParts[] {
-  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.settings?.length).map((plugin) => {
+  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length).map((plugin) => {
     const view = adminPartsView(plugin.admin, file => file, true)
     return {
       plugin: plugin.name,
       widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
       panels: view.panels.map(({ module: _module, ...panel }) => panel),
       contactPanels: view.contactPanels.map(({ module: _module, ...panel }) => panel),
-      settings: view.settings.map(({ module: _module, ...section }) => section)
+      settings: view.settings.map(({ module: _module, ...section }) => section),
+      listActions: view.listActions
     }
   })
   addTemplate({
