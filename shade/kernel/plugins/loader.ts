@@ -284,7 +284,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
-  'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax',
+  'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax', 'terms',
   'untrusted', 'upgrade', 'vat', 'webhook'
 ])
 

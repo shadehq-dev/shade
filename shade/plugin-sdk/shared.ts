@@ -54,3 +54,6 @@ export {
   type VatLine, type VatRateTable
 } from '../business/tax/shared/index.ts'
 export { VAT_NUMBER_CHECKS, type VatNumberCheck, type VatNumberCheckedBy } from '../business/tax/shared/settings.ts'
+// Terms acceptance (decision 0055 point 7.11; experimental): the accepted text checked against the offered ones, and the
+// EU's 14-day right of withdrawal with its exceptions.
+export { acceptedText, WITHDRAWAL_KINDS, withdrawalRight, withdrawalUntil, type OfferedTerms, type WithdrawalKind, type WithdrawalRight } from '../business/terms/shared/index.ts'

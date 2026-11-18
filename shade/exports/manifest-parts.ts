@@ -60,3 +60,5 @@ import '../features/webhooks/server/manifest.ts'
 import '../business/tax/server/manifest.ts'
 // Fiscal records' privacy and retention (decision 0055 point 7.9).
 import '../business/fiscal-records/server/fiscal-records.ts'
+// Terms acceptances' privacy and retention (decision 0055 point 7.11).
+import '../business/terms/server/terms.ts'

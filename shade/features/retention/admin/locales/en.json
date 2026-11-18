@@ -51,7 +51,9 @@
       "consentReceiptsHelp": "A visitor’s choice on the consent banner where a category needs proof: the categories and whether each was allowed, no address or browser. Kept 3 years, fixed.",
       "codes": "Codes and signed links that no longer work",
       "fiscalRecords": "Fiscal records (invoices, credit invoices)",
-      "fiscalRecordsHelp": "Kept by law: seven years from the end of the year they were issued, then deleted. The period cannot be changed."
+      "fiscalRecordsHelp": "Kept by law: seven years from the end of the year they were issued, then deleted. The period cannot be changed.",
+      "termsAcceptances": "Accepted terms",
+      "termsAcceptancesHelp": "Proof that someone accepted a shop’s terms or a booking’s consent text: the text, its version and when. Seven years by default, the bookkeeping term; at least two."
     },
     "check": "Check what goes",
     "checkFailed": "Could not check the next clean-up",

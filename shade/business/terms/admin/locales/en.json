@@ -1,0 +1,11 @@
+{
+  "terms": {
+    "errors": {
+      "name": "The terms are named with small letters, digits and hyphens",
+      "text": "The accepted text is 1 to 2000 characters",
+      "contact": "Not a contact",
+      "withdrawal": "Not a kind of sale",
+      "subject": "What the terms were accepted for: a type and an id"
+    }
+  }
+}
