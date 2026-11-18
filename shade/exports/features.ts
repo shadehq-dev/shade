@@ -20,7 +20,6 @@ import errors from '../features/errors/feature.ts'
 import events from '../features/events/feature.ts'
 import files from '../features/files/feature.ts'
 import fiscalRecords from '../business/fiscal-records/feature.ts'
-import forms from '../features/forms/feature.ts'
 import health from '../features/health/feature.ts'
 import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
@@ -73,7 +72,6 @@ registerFeatures({
   events,
   files,
   'fiscal-records': fiscalRecords,
-  forms,
   health,
   'instance-export': instanceExport,
   kv,

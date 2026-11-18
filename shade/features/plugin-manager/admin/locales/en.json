@@ -252,7 +252,6 @@
         "users": "Users: it sees which user is signed in on its routes for users, gives user roles, and keeps data that belongs to user accounts (deleted with the account)",
         "content": "Reads the published content of the site; with addresses listed, adds to what the site and other frontends read when they build",
         "rebuild": "Takes part in every new build of the site and the other frontends",
-        "forms": "Can receive the submissions of forms you connect to it",
         "personalData": "Keeps personal data, which people can ask to see and have erased",
         "allowedSources": "Lets the site or the admin load from these outside addresses",
         "consent": "Asks the site's visitors for consent for these, or says why its site parts need none",
@@ -276,7 +275,6 @@
         "errors": "This plugin ran into {count} errors in the last two hours. See Errors for what went wrong, or contact the plugin's developer.",
         "webhooks": "A webhook event of this plugin did not get through after six tries. See why and send it again under Webhooks. | {count} webhook events of this plugin did not get through after six tries each. See why and send them again under Webhooks.",
         "jobs": "A job of this plugin gave up after all its tries this week. | {count} jobs of this plugin gave up after all their tries this week.",
-        "deliveries": "This plugin did not receive a form submission after five tries. Send it again under Form submissions. | This plugin did not receive {count} form submissions after five tries each. Send them again under Form submissions.",
         "own": {
           "answered": "The plugin itself reports a problem. Its message is below.",
           "timeout": "The plugin did not answer when SHADE asked whether it works. It may be busy or stuck. If this lasts, contact the plugin's developer.",
@@ -284,7 +282,6 @@
         }
       },
       "seeErrors": "Open Errors",
-      "seeSubmissions": "Open Form submissions",
       "seeWebhooks": "Open Webhooks",
       "note": "The plugin says: {note}",
       "lastAnswer": "Last checked {date}",
@@ -517,7 +514,7 @@
         "title": "This plugin will be trusted",
         "help": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust."
       },
-      "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
+      "never": "It can never see drafts, the team, users or orders, and cannot change content.",
       "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
       "requires": {
         "title": "Builds on other plugins",

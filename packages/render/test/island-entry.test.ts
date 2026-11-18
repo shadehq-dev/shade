@@ -84,9 +84,11 @@ const NEVER_IN_THE_BROWSER = [
  * to 216 k for the island's second look at its data when the parser hadn't reached it, and to 217 k with the tabs'
  * and menu's upgrade from their no-script markup (K5; 13 November 2026);
  * to 219.5 k for the islands' socket state and the listenSocket and sendSocket actions, which every framework's entry
- * carries (C13, merged in phase C wave 1, 17 November 2026: Nuxt's 218,427 bytes the largest, about 1 k of room).
+ * carries (C13, merged in phase C wave 1, 17 November 2026: Nuxt's 218,427 bytes the largest, about 1 k of room);
+ * to 223 k for the DOM names a bound control name is checked against (E3a, 18 November 2026: the forms plugin's Form
+ * starter names its controls by field key; `sendForm`'s removal gave some back; Nuxt's 221,759 bytes the largest).
  */
-const BUDGET = 219_500
+const BUDGET = 223_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {

@@ -1,7 +1,7 @@
 # 0010 — Capabilities SHADE gives plugins
 
-**Status: Accepted** (21 October 2026). Built, except the forms plugin that takes the form builder over from core
-(point 9), live updates on team members' screens (point 24) and listeners in untrusted plugins (point 27).
+**Status: Accepted** (21 October 2026). Built, the forms plugin that took the form builder and the intake over from core included (point 9; batch E3a,
+18 November 2026), except live updates on team members' screens (point 24) and listeners in untrusted plugins (point 27).
 Consolidates the old records 0006, old 0012 (its decision, update and the implementation notes of the services that
 stay in core), old 0020 (email), old 0025 (one form feature), the service parts of old 0026, old 0034, old 0047 and old
 0055 (point 7 and payment handlers), and adds the capabilities Dimitri chose on 20 October 2026. On 13 November 2026 it
@@ -20,10 +20,10 @@ them services), and a plugin calls one small interface.
   `services` key is gone; `schedule` and the manifest part `schedules` (was `jobs`; "job" now means only a queued job);
   `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `realtime` (was `live`, before that live updates),
   `notify` (was notifications); **calendars** (was `scheduling`; `TimeSlot` was `Slot`); **user accounts** (was visitor
-  accounts); **forms intake** (core) and the forms plugin (the builder); `SHADE_API_URL` (was `PUBLIC_URL`); team
+  accounts); **forms intake** (was core's; the forms plugin's since 18 November 2026); `SHADE_API_URL` (was `PUBLIC_URL`); team
   members (was editors). The code was renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point
   18).
-- **Forms**: core keeps only the forms intake; the visual form builder moves to a forms plugin (points 9 and 10).
+- **Forms**: the forms plugin owns the visual form builder and the intake; core has no forms feature (points 9 and 10; built 18 November 2026, batch E3a).
 - Some of old 0012's services left core. Redirects belong to the website plugin
   ([0013](0013-website-editing-is-an-official-plugin.md)); analytics is the official plugin `analytics`
   ([0018](0018-privacy-and-the-european-market.md)); site search is Pagefind in a frontend's build
@@ -111,7 +111,7 @@ them services), and a plugin calls one small interface.
    - Trusted plugins only (calls between plugins are, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 20).
 7. **Email** (capability `email`, `features/email`).
    - `sendEmail(ctx, { to, subject, text, replyTo, attachments })`: plain text only. A plugin's email is labelled with
-     the plugin from its context, never a label it names; core's own mail names its label (`{ source: 'forms' }`). It
+     the plugin from its context, never a label it names; core's own mail names its label (`{ source: 'team' }`). It
      throws CONFLICT when email is not set up, and resolves to `{ sent, suppressed }`: an address blocked after a hard
      bounce, a complaint or an admin's block is skipped, unless the mail has a link (point 29).
    - A failed send is a job of the queue (`email.send`, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
@@ -142,64 +142,45 @@ them services), and a plugin calls one small interface.
      booking-rule half of the old editor.
    - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default) still holds for every rule: one
      instance is one business. Times are handled with `Intl` alone, no date library; clock changes are tested.
-9. **Forms: core keeps the intake, a forms plugin the builder** (`features/forms`; the contact form plugin was merged
-   into it, old 0025; Dimitri, 21 October 2026).
-   - **Core keeps only the forms intake**: receiving safely (rate limits, the honeypot, consent), storing submissions
-     with privacy and retention, and delivering them to plugins through the queue (point 10).
-   - (to be built) **A forms plugin** (official) owns the visual form builder: steps, the order and layout of fields,
-     fields side by side. It stores form definitions as data. Forms are rendered from that data by the shared rendering
-     packages ([0017](0017-frontends-and-the-rendering-core.md)), so any frontend (the website plugin, a Next.js site …)
-     draws them the same way. The website plugin only places a form on a page
-     ([0013](0013-website-editing-is-an-official-plugin.md)).
-   - Until then the builder is core's: forms are a built-in collection (`forms`): a name, fields (label, type,
-     required, choices, help), a button, a message after sending, the consent it asks for, and where submissions are
-     emailed (left out of the content API). It moves to the forms plugin; the rules below about receiving, storing and
-     delivering submissions stay core's.
-   - Visitors post to `POST /api/v1/user/forms/:id/submit`, rate-limited per IP. Only published forms and only their
-     fields are accepted, each checked against its type; fields are keyed by position (`f0`, `f1`), because repeater
-     rows get new ids with every version and the site and the service both read the published version. A honeypot and a
-     fill-time check drop bots quietly. Only a keyed hash of the IP is kept.
-   - A contact form is a form with name, email and message fields. On a website page it is the website plugin's Form
-     starter component, built from a published form when it is added and sent with the tree's `submitForm` action
-     ([0014](0014-pages-are-a-typed-node-tree.md)); placing a form on a page is the website plugin's.
-   - Submissions keep labels with values (`form_submissions`), so they read right after a form changes, and the page
-     they came from when it is a published page. They are emailed to the form's addresses in each recipient's language
-     (reply-to: the first email field).
-   - An inbox: new submissions marked and counted in the sidebar, read and unread, reply by email; read per form, CSV
-     export (UTF-8 with BOM, values that would be spreadsheet formulas defused), delete on request. Reading submissions
-     needs `collections.forms.read`, deleting them `collections.forms.delete` (the submissions' actions; they keep these
-     names until the builder moves).
-10. **Form submissions for plugins** (capability `forms`, was `formSubmissions`). A plugin with
-    `forms: { onSubmission(ctx, submission) }` (the forms feature part of the manifest) can receive submissions; the
-    consent words it "Can receive the submissions of forms you connect to it".
-    - An admin connects specific forms to such a plugin on the Form submissions screen (`connectFormPlugin`,
-      `disconnectFormPlugin`, audited as `forms.connect` and `forms.disconnect`; table `form_plugin_connections`). That
-      is the consent per form. It needs `plugins.manage`, not `collections.forms.update`: connecting sends visitors'
-      personal data to a plugin, which is for whoever decides which plugins run. Team members without it see which
-      plugins receive a form, with no controls to change it.
-    - Each connected plugin's delivery is a job of the queue (point 19, `forms.deliver`), written with the submission
-      in its transaction; after the commit and the visitor's answer, the worker runs each plugin's handler as the
-      plugin's own actor, with `PluginFormSubmission` (the form's id and name, each field's id, label and value, the
-      page, the consent and when). A try has 10 seconds (`SUBMISSION_HANDLER_TIMEOUT_MS`); past it, it fails.
-    - Each delivery is a row of `form_submission_deliveries`: `queued` (waiting for its first or next try), `sending`,
-      then `delivered`, or `failed` once its five tries ran out (about 1, 2, 4 and 8 minutes apart); a `sending` row a
-      minute past the timeout was cut off, and the queue gives it again. A failing handler never loses the submission:
-      the last try's error goes to the error log (source `hook`, scope `forms.onSubmission`), the plugin's health card
-      counts it, and an admin can send it again (`resendFormSubmission`, audited as `forms.resend`). Only a failed
-      delivery can be sent again, claimed with a conditional update (`failed` → `sending`), so two resends deliver it
-      once, and a job given twice delivers once. A timed-out handler may still have finished, so a plugin treats a
-      submission it already has (by its id) as done.
-    - A plugin that is off receives nothing (its delivery fails) and can be sent the submission again once it is on.
-      `resendFormSubmission` answers NOT_FOUND for a submission never sent to the plugin (one from before it was
-      connected: connecting is no consent for those) and CONFLICT for one it received or that is being sent. A handler
-      past its time is logged as "The plugin did not answer within 10 seconds".
-    - Uninstalling a plugin forgets its connections and its failed deliveries, in the uninstall's transaction
-      (`forgetFormPlugin`); the uninstall's audit entry counts them (`formConnections`, `failedDeliveries`). Reinstalled
-      and switched on again, the plugin receives nothing until an admin connects it again. What a plugin keeps of a
-      submission is personal data it must register.
-    - The consent words are in English and Dutch, like every capability's.
-    - Plugins never get the submissions' actions, `collections.forms.*` ([0008](0008-one-capabilities-declaration.md)).
-      Untrusted plugins may not receive submissions.
+9. **Forms: the official forms plugin owns the builder and the intake** (the contact form plugin was merged into it,
+   old 0025; Dimitri, 21 October 2026; built 18 November 2026, batch E3a, which took the intake out of core too).
+   - **Core has no forms feature.** The forms plugin (`shade-plugin-forms`, plugin name `forms`) owns the visual form
+     builder, receiving safely, storing submissions and the inbox. Core's `features/forms`, the built-in `forms`
+     collection, `form_submissions` and its delivery tables, `/api/forms/*`, the `forms` manifest part and capability,
+     the `lead-probe` fixture, the dashboard count and `sendForm` in the shared rendering packages are gone.
+   - **The builder** is the plugin's collection `forms-forms`: a name, fields (label, kind, required, choices, help), a
+     button, a message after sending, the consent it asks for and where submissions are emailed (left out of the
+     content API). Every field and choice has a stable `key`, following its label until the form is published and then
+     kept; a field may carry a purpose (`role`, from HTML's autocomplete names); the form has its own `key`. The
+     publish check refuses a published form's key changing and a field's key changing its kind.
+   - **Visitors post** to `POST /api/v1/user/forms/submit` (the plugin's route, the same prefix as before), rate-limited
+     per IP. Only published forms and only their fields are accepted, each checked against its kind; answers are
+     keyed by field key. The shared spam check (honeypot, fill time, rate limit) drops bots quietly. Only a keyed hash
+     of the IP is kept. Each published version has a JSON Schema of its answers (`forms_contracts`).
+   - **A contact form** is a form with name, email and message fields. On a website page it is the forms plugin's Form
+     starter, which the website editor lists with a pick of the form (point 21 of
+     [0009](0009-the-sdk-contract-and-where-plugins-appear.md); [0053](0053-plugins-stay-apart-and-connect.md) point 4)
+     and which sends with the tree's `callRoute` action ([0014](0014-pages-are-a-typed-node-tree.md)); placing it on
+     a page is the website plugin's.
+   - **Submissions** (`forms_submissions`) keep each answer's key, kind, purpose and value, the form's key and version,
+     the language and the consent, and are linked to a contact through the field with the purpose `email`, unconfirmed
+     ([0053](0053-plugins-stay-apart-and-connect.md) point 6). They are emailed to the form's addresses in each
+     recipient's language with the plugin's own email template `forms.submission` (point 32), reply-to the sender.
+   - **The inbox** is the plugin's own screen (`/plugins/forms/submissions`) with a dashboard widget: new submissions
+     counted, read and unread, a CSV export (UTF-8 with BOM, values that would be spreadsheet formulas defused; a
+     session-only route, `personal: true`, experimental), delete on request. Its actions are the plugin's own,
+     `forms.submissions.read` and `forms.submissions.delete`: editors have both, the AI neither ([0050](0050-one-permission-model.md)).
+     Building forms is the collection's own actions.
+10. **Form submissions for plugins are an event** (decided with Dimitri, 18 November 2026; built in batch E3a; it
+    replaced the capability `forms` and `forms: { onSubmission }`). The forms plugin emits one event per submission,
+    `forms.submission.received`, with `{ id, form: { id, key, version }, language, answers: [{ key, kind, role, value }],
+    consent }`. A plugin hears it in its manifest's `on` ([0051](0051-one-event-bus.md) point 6) and filters on
+    `form.key` itself; the delivery, its retries and its health card are the event bus's (point 27). A plugin that is
+    off receives nothing. What a plugin keeps of a submission is personal data it must register. Untrusted plugins may
+    not receive them.
+    - **Not built now:** an admin connecting a form to a plugin, sending a failed delivery again from the inbox, and a
+      webhook's consent per form. They wait until after 0.1.0; there is no `form_plugin_connections`, no
+      `form_submission_deliveries` and no `forms.deliver` queue.
 11. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port)
     ([0005](0005-collections-fields-languages-and-media.md)). Private file storage per plugin (`files`, point 21) does
     not use them: what they hold is served.
@@ -305,7 +286,7 @@ them services), and a plugin calls one small interface.
     the worker container role (point 16), retried with backoff (`backoffMs × 2^(attempt − 1)`), and a job done leaves
     the outbox. A part defines a queue with `defineQueue`.
     - A job past its retries shows where it belongs, not in a dead-letter list of its own (Dimitri, 31 October 2026): a
-      form delivery (point 10) as failed on the Form submissions screen, sent again from there, and counted on its
+      webhook delivery (point 20) as failed on the Webhooks screen, sent again from there, and counted on its
       plugin's health card (point 23); only the last failure goes to the error log.
     - A job may wait in Postgres until a time (`runAt`) and carry a key: one waiting job per key, replaced by the next
       ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). Email's retries and notifications
@@ -617,10 +598,10 @@ them services), and a plugin calls one small interface.
         with a message that says so.
       - A blocked address that someone relies on raises the alert rule `email-suppressed`
         ([0019](0019-errors-alerts-and-security-testing.md) point 7: listed, emailed to the other admins, once an
-        hour). The business must hear that its own inbox is not getting form submissions; the submissions are still
-        on the Forms screen. The team and forms each register an address watcher (`registerAddressWatcher`), which
-        names "the team member Ann" or "the form Contact", never the address; forms are read with the entries' list
-        (working data), all pages.
+        hour). The business must hear that its own inbox is not getting mail. The team registers an address watcher
+        (`registerAddressWatcher`), which names "the team member Ann", never the address. The forms watcher ("the form
+        Contact") left with core's forms in batch E3a and the forms plugin does not register one yet, so a form's
+        notification addresses are not watched; its submissions stay in the plugin's inbox.
     - **29.4 The email log.** A column `provider_message_id`, with an index. The statuses `suppressed` (not sent, with
       which addresses were skipped), `bounced` and `complained` (an entry that was `sent`, moved by a confirmed event);
       the statuses are text, so they needed no column change. The status filter on the Email screen has them.
@@ -649,11 +630,10 @@ them services), and a plugin calls one small interface.
     - **30.1 The emails.** Each has an id, a group and the placeholders it fills, with a default subject and body in English and
       Dutch: the texts core sent before, unchanged (`EMAIL_TEMPLATES`, `shade/features/email/shared/templates.ts`). Team:
       `team.invite`, `team.password-reset`, `team.email-change` (to the new address) and `team.email-change-notice` (to the
-      old one). Users: `users.confirm`, `users.account-exists` and `users.password-reset`. Forms: `forms.submission` (the
-      notification to the form's addresses). Alerts: `alerts.security` (every alert rule; the alert's title and lines stay
+      old one). Users: `users.confirm`, `users.account-exists` and `users.password-reset`. Alerts: `alerts.security` (every alert rule; the alert's title and lines stay
       SHADE's), `alerts.backup-downloaded`, `alerts.instance-exported`, `alerts.audit-exported` and
       `alerts.plugin-switched-off`. The test email is not one: it checks the settings. Core sends no other mail of its own
-      today (two-factor is an authenticator app or a passkey; reviews and forms send no confirmation to a visitor); a plugin's
+      today (two-factor is an authenticator app or a passkey; reviews send no confirmation to a visitor); a plugin's
       mail (`sendEmail`, notify) is the plugin's text.
     - **30.2 Languages.** The two languages core's emails are written in ([0018](0018-privacy-and-the-european-market.md)),
       chosen as before: a team member's admin language, else the site's default (`nl…` is Dutch, anything else English); a
@@ -672,7 +652,7 @@ them services), and a plugin calls one small interface.
       Values are filled in as plain text, once (a value is never read as a placeholder), so a
       link stays a link on its own line; the subject is one line of at most 200 characters (`EmailSubject`); a line holding
       only a placeholder whose value is empty goes (the switched-off notice without redirects).
-    - **30.5 The admin.** Settings › Email › **Messages** (`/email/messages`): the emails grouped Team, Users, Forms and Alerts,
+    - **30.5 The admin.** Settings › Email › **Messages** (`/email/messages`): the emails grouped Team, Users, Alerts and each plugin's own (the forms plugin's `forms.submission` is one, point 32),
       with the languages edited. Editing one: a tab per language, the subject and text, the placeholders to insert at the
       cursor (required ones marked), a preview with sample values, **Save**, **Reset to default** and **Send test to me**: the
       text being edited, filled with the sample values, to the signed-in admin's own address only (as a test email, never to
@@ -763,8 +743,8 @@ them services), and a plugin calls one small interface.
       transaction of the change, by a member's confirmed change of their own address and by an admin's edit. A plugin with the
       `subscribe` capability hears it in `on` (its full view; the addresses are personal data, so there is no external view for
       webhooks) and follows the new address in its own records. Visitors' accounts cannot change their address yet; their event
-      comes with that feature. The blocked-address watchers of point 29 (`registerAddressWatcher`, which name the form or booking
-      address an alert is about) stay core's own until the forms plugin (batch E3) needs them.
+      comes with that feature. The blocked-address watchers of point 29 (`registerAddressWatcher`, which name the team member or booking
+      address an alert is about) stay core's own; the forms plugin (batch E3a) does not use them yet.
     - **32.4 Not covered.** HTML or rich text (plain text only), more languages than English and Dutch, and the plugin's data in a
       mail's attachments (a plugin builds those itself, as appointments' `.ics`).
 
@@ -776,8 +756,8 @@ them services), and a plugin calls one small interface.
   question, "what does this plugin need". Needing email or payments is a capability.
 - **A `source` argument naming the plugin** for payments, calendars and email: the plugin is the one in the context
   SHADE gave its code, so it can't name another.
-- **The form builder in core**: the intake is what every client needs safe; how a form looks and is laid out belongs to
-  a plugin, rendered the same by every frontend from its data.
+- **The form builder in core** (and, since batch E3a, the intake too): how a form looks, is laid out and is received
+  belongs to a plugin, rendered the same by every frontend from its data.
 - **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for one payments integration (the
   payments plugin since 18 November 2026).
 - **A payment SDK**: Mollie over `fetch` is enough and adds no dependency.
@@ -792,12 +772,12 @@ them services), and a plugin calls one small interface.
 - **Health as a capability**: it gives the plugin nothing, so there is nothing to agree to.
 - **A time zone per calendar**: one instance is one business; nothing could set it anyway.
 - **Two form features** (a contact form plugin beside the form builder): they did almost the same thing.
-- **Team members other than admins connecting forms to plugins**: connecting sends personal data, which is an admin's
-  decision; relaxing it later means a new forms action admins can put in a custom role, still outside plugins' grants.
+- **Core connecting forms to plugins** (an admin's per-form connection, resend and delivery log): not rebuilt with the
+  forms plugin; plugins hear the event and filter on the form (point 10; Dimitri, 18 November 2026).
 - **Redis as the store of dead letters or delivery logs**: they must survive and be exported
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
-- **A dead-letter list of its own** for jobs past their retries: a failed job shows where it belongs (a failed form
-  delivery on the Form submissions screen) and on its plugin's health card.
+- **A dead-letter list of its own** for jobs past their retries: a failed job shows where it belongs (a failed webhook
+  delivery on the Webhooks screen) and on its plugin's health card.
 - **Private files on the media drivers**: they serve what they hold, so a private file would be one guessed address
   away from anyone.
 - **Processes for untrusted plugins**: long-running code needs the trust of the process.
@@ -848,7 +828,8 @@ them services), and a plugin calls one small interface.
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `shade/test/features/queue/server/queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/kernel/queue/consumer.test.ts`: "runs each job once, acks it and says it is done" |
-| A plugin given a form submission twice, or a failing one hammered | A delivery is claimed with a conditional update before each try, so a job given twice delivers once; retries wait 1, 2, 4 and 8 minutes, then stop | `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try"; `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
+| A failing job hammered | Retries wait 1, 2, 4 and 8 minutes, then stop | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
+| A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed webhook delivery), before the job leaves the queue | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 | A forged webhook marking an order paid | The webhook only names a payment; the payments plugin fetches it from Mollie | shade-plugin-payments `test/server/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)"; `test/server/service.test.ts`: "follows Mollie on webhooks, and states each change once as an event", "refuses a webhook naming no Mollie payment, ignores one it does not know, and records both once a minute" |
 | A payment of a lower amount counting as paid | A differing amount or currency counts as failed | shade-plugin-payments `service.test.ts`: "counts a payment of the wrong amount as failed" |
@@ -862,14 +843,6 @@ them services), and a plugin calls one small interface.
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
 | The last slot taken twice | A booked time is a hold, counted under a lock per resource (0055 point 7.5) | `shade/test/business/holds/server/holds.test.ts`: "never holds the last place twice when callers race" |
 | A plugin reaching another plugin's opening hours or bookings | Time rules and holds are per plugin, the plugin from its context | `shade/test/business/time-rules/server/time-rules.test.ts`: "keeps each plugin to its own rules, and removes them"; `holds.test.ts`: "keeps each plugin to its own holds" |
-| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `shade/test/features/forms/server/forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
-| A CSV export running formulas in a spreadsheet | Formula-like values defused | `forms.test.ts`: "lists, exports and deletes submissions for editors only" |
-| A plugin reading submissions it was never given | Only connected forms; connecting is an admin's, never a plugin's | `deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |
-| A team member who isn't an admin sending submissions to a plugin | `plugins.manage` for connecting and resending | `deliveries.test.ts`: "leaves connecting, disconnecting and sending again to admins, not to editors who may change forms"; e2e `shade/e2e/tests/forms.spec.ts`: "shows an editor which plugins receive a form, …" |
-| A plugin losing a submission, or receiving one twice | Stored first; a failed delivery resent once, claimed by a conditional update | `deliveries.test.ts`: "keeps the submission when the handler fails, …", "sends again only what failed: …", "delivers once when two people send a failed submission again at the same time", "delivers once when two resends of a failed submission race, …" |
-| A slow plugin holding up the visitor's answer | Delivery in the background, 10 seconds per handler | `deliveries.test.ts`: "answers the visitor before any plugin, and records a handler that never answers as failed after its timeout" |
-| A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin’s connections when it is uninstalled: …" |
-| A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https, never an address inside the server's network | `apps/api/test/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https"; `apps/api/test/sandbox/bridge.test.ts`: "refuses a declared host whose DNS answer points inside, in IPv4 or IPv6, mapped forms included", "follows redirects itself, checking every hop: an internal or undeclared host, or http, is refused" |
 | A trusted plugin's outgoing calls going where it did not declare, or into the server's network | `pluginFetch`: its declared hosts or a setting's origin, https, public addresses only, redirects checked, 10 seconds and 5 MB | `shade/test/features/plugin-manager/server/network.test.ts`: "refuses an undeclared host, http and another port, counted for the plugin", "refuses internal IPv4 and IPv6 addresses, mapped, decimal and octal forms, and a DNS answer pointing inside", "gives up on an answer over 5 MB or after 10 seconds, without counting a refusal" |
 | A plugin of either kind reading or changing another plugin's kv, or a user's keys under another user | Keys by the plugin core made the context for (`pluginOfContext`), never one the plugin names; a user's keys under their account's id, apart from the plugin's own | `shade/test/features/kv/server/kv.test.ts`: "keeps one plugin from another's keys" |
@@ -916,8 +889,10 @@ them services), and a plugin calls one small interface.
 | A plugin learning who bounced (point 29) | Plugins see only their own send result; no events, no list | `shade/test/features/email/server/suppressions.test.ts` (the result); nothing else is exported to plugins |
 | Personal data in the webhook's body or the provider's diagnostic kept (point 29) | Only kind, address and message id read; only a short code kept; the body never stored | `shade/test/features/email/server/events.test.ts`, `suppressions.test.ts` |
 | A blocked address kept forever (point 29) | Retention kind `email-suppressions`; found, exported and erased with the address | `suppressions.test.ts` |
+| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `plugins/forms/test/server/submit.test.ts`: "refuses what the form doesn't take, every field at once, in the page's language", "drops spam quietly and takes only published forms" |
+| A CSV export running formulas in a spreadsheet | Formula-like values defused | `plugins/forms/test/server/inbox.test.ts`: "exports a form's submissions as CSV, by key, a formula defused, and audits it" |
 | A team member locked out by a stale block (point 29) | Link mail always goes and lifts `hard` and `soft`; admins can unblock | `suppressions.test.ts` |
-| The business silently missing form submissions (point 29) | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
+| The business silently missing form submissions (point 29) | Alert `email-suppressed` for team addresses (a form's addresses are not watched since batch E3a) | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
 | A mail server's time-out misread as a hard bounce (point 29) | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |
 | Unsubscribe link forgery: one address unsubscribed by guessing another's link, or one link unsubscribing everything (point 31) | The token is 256 random bits of one subscription, looked up exactly and only within the plugin's own rows; any other token is NOT_FOUND | `shade/test/business/mailing-lists/server/subscriptions.test.ts`: "unsubscribes with one click, only that list and that address, and stops the mail" |
 | A mail-bomb through sign-ups: one inbox filled, or the instance made to send mail at will (point 31) | One confirmation an hour per subscription and 200 an hour per plugin; the visitor is answered the same either way | `bulk.test.ts`: "sends one confirmation an hour per subscription and a few hundred per plugin, so sign-ups cannot fill an inbox" |
@@ -978,7 +953,7 @@ them services), and a plugin calls one small interface.
   another mail API brings its own `parseEvent` and `confirmEvent` (point 29).
 - Background work outgrows one worker container (several worker containers may run,
   [0002](0002-an-instance-anywhere-docker-runs.md)).
-- The forms plugin is built: move the builder and the built-in `forms` collection to it.
+- An admin's per-form connection of forms to plugins, with a resend and a webhook consent, is wanted (after 0.1.0).
 - Team members' screens need live updates (point 24), or an untrusted plugin needs to listen to events (point 27).
 - A client needs a protocol other than WebSocket or an HTTP stream (point 28).
 - An untrusted plugin needs a feed: then a bounded, pull-based form through the sandbox, not `network`'s streams
@@ -1005,7 +980,7 @@ them services), and a plugin calls one small interface.
   point 3).
 - 23 October 2026: health per plugin built (point 23).
 - 24 October 2026: scheduling renamed calendars (point 8).
-- 31 October 2026: the queue built for core's work, form deliveries first, without a dead-letter list (points 10 and
+- 31 October 2026: the queue built for core's work, form deliveries first (gone with core's forms, 18 November 2026), without a dead-letter list (points 10 and
   19).
 - 31 October 2026: outgoing signed webhooks built, the shop's order events first (point 20).
 - 31 October 2026: live updates built for visitors, the shop's order status first (point 24).
@@ -1066,4 +1041,5 @@ them services), and a plugin calls one small interface.
 - 18 November 2026 (batch E1): point 8 built as [0055](0055-the-business-layer.md) point 8 decides: core's calendars, the
   `calendars` capability and its feature switch are gone; time rules and holds in the business layer, the booking
   rules in appointments. The threat rows point at their tests.
+- 18 November 2026: forms left core for the forms plugin: points 9 and 10 rewritten (the plugin owns the builder, the intake and the inbox; submissions reach plugins as the event `forms.submission.received`, the per-form delivery, connection and resend are not rebuilt, Dimitri), core's `forms.submission` email and forms address watcher gone; threat rows now cite the plugin's tests or are dropped with the deliveries (batch E3a).
 - 18 November 2026: point 6, payments, moved into the official payments plugin with batch E2 ([0049](0049-what-belongs-in-core.md) point 9.7): commerce requires it and calls it ([0053](0053-plugins-stay-apart-and-connect.md) point 3), statuses are events (`onStatus`, `handled_status` and the missed-status delivery gone), amounts are `Money`; the `payments` capability, its provider settings and `ServiceContext.payments` are gone.

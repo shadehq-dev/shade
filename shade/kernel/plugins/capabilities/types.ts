@@ -116,8 +116,6 @@ export interface PluginCapabilities {
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry
   rebuild?: CapabilityEntry
-  /** Lines from `forms.onSubmission`. */
-  forms?: CapabilityEntry
   // Entries whose names are settled when built (decision 0008 point 1, second table).
   personalData?: CapabilityEntry
   /** The manifest part `allowedSources`. */
@@ -141,7 +139,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email',
-  'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
+  'users', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 

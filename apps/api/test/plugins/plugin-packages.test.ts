@@ -134,7 +134,7 @@ describe('deprecated names the loaded plugins use (decision 0009)', () => {
 
 describe('experimental manifest parts the loaded plugins use (decision 0009 point 6)', () => {
   it('gives a notice for each plugin that sets any, naming it and them, from SHADE\'s own contract', () => {
-    const shop = { name: 'shop', version: '1.0.0', description: 'Test only', alerts: { rules: [] }, forms: undefined }
+    const shop = { name: 'shop', version: '1.0.0', description: 'Test only', alerts: { rules: [] } }
     const plain = { name: 'plain', version: '1.0.0', description: 'Test only' }
     expect(pluginExperimentalNotices([{ plugin: shop }, { plugin: plain }])).toEqual([
       'The shop plugin uses the experimental manifest part "alerts". It may change in a minor version of SHADE.'

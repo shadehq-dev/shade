@@ -60,7 +60,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - `shade/features/email/server/templates.ts`: `composeEmail(db, id, language, values)` (in the one of the email's
     languages that fits `language` (`fittingLanguage`), else the site's default; the edited version, else the
     default; one that no longer fits its placeholders is passed over and logged), which every core sender calls:
-    `team/server/password-links.ts`, `users/server/users.ts` (`sendUserMail`), `forms/server/forms.ts`,
+    `team/server/password-links.ts`, `users/server/users.ts` (`sendUserMail`),
     `errors/server/alerts.ts`, `backups/server/download.ts`, `instance-export/server/export.ts`,
     `team/server/audit-export.ts` and `plugin-manager/server/turn-off.ts`; `listEmailTemplates`, `updateEmailTemplate`,
     `resetEmailTemplate` (`settings.update`, `assertUnchangedSince`, audit `email.templates.update`, target
@@ -111,7 +111,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - `e2e/tests/email.spec.ts` (Playwright): fills the SMTP settings and saves, the badge turns to **Ready**, the
   password field is empty again; a test to a non-existent server shows the failure toast and a **Failed** row in
   the log.
-- Callers have their own tests (visitors, forms, the plugins).
+- Callers have their own tests (visitors, the plugins).
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
   refused while user accounts need it; a secret that cannot be opened; the test email in Dutch (core's locale files).
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
@@ -123,7 +123,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   site language without a file gets the site default's text and can be edited, with a `de.json` its text and samples;
   an edit that no longer fits passed over.
 - Each sender's own test sends the edited wording in the recipient's language and the default otherwise:
-  `team/server/password-links.test.ts`, `users/server/users.test.ts` ("user emails"), `forms/server/forms.test.ts`,
+  `team/server/password-links.test.ts`, `users/server/users.test.ts` ("user emails"),
   `errors/server/alerts.test.ts`, `backups/server/download.test.ts`, `instance-export/server/export.test.ts`,
   `team/server/audit-export.test.ts`, `plugin-manager/server/turn-off.test.ts`.
 - `shade/test/features/instance-export/server/export.test.ts`: the edited wording in `settings.json`.
@@ -136,7 +136,7 @@ Facts the guide used to give, kept here for developers.
 
 - Email sources (`source`, shown in the log's From column): `test` (Email screen, `sendTestEmail`), `password-reset`
   and `invitation` (`shade/features/team/server/password-links.ts`), `user-accounts` (`sendUserMail` in
-  features/users), `forms` (`submitForm`), `appointments` (appointments plugin), `commerce` (commerce plugin). The
+  features/users), `appointments` (appointments plugin), `commerce` (commerce plugin). The
   source is only a label: no source changes how an email is sent.
 - Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
   admin language from `team.locale` (saved when they switch, or when they first open the admin; `EditorLanguages`,
@@ -183,7 +183,7 @@ Facts the guide used to give, kept here for developers.
   reasons' order: complaint, manual, hard, soft; three soft bounces in seven days block for seven days),
   `liftAfterLinkDelivery`, `markLogEntry`, `listEmailSuppressions`, `blockEmailAddress`, `unblockEmailAddress`
   (`settings.update`, audit `email.suppressions.update` with the entry's id), the address watchers
-  (`registerAddressWatcher`: the team's in `team/server/alerts.ts`, forms' in `forms/server/email-watch.ts`;
+  (`registerAddressWatcher`: the team's in `team/server/alerts.ts`;
   `watchedSuppressionsSince` for the `email-suppressed` alert in `errors/server/alerts.ts`), personal data
   `email-suppressions` and retention `email-suppressions` (365 days, at least 30).
 - `server/events.ts`: `handleEmailWebhook` (the token compared in constant time, NOT_FOUND when wrong), the queue

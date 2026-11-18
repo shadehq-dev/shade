@@ -228,8 +228,6 @@ export { createLocation, deleteLocation, listLocations, mainLocation, updateLoca
 export { listVatRates, setVatRate, vatRatesAt } from '../business/tax/server/rates.ts'
 export { checkVatNumber, setTaxSeams, setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
-export * from '../features/forms/server/forms.ts'
-export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).
 export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 

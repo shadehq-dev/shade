@@ -4,8 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, resetPermissions } from '../../../../plugin-sdk/testing.ts'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { withDb, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -20,8 +19,6 @@ import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import '../../../../features/email/server/email.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
-import { formSubmissions } from '../../../../features/forms/server/forms.sql.ts'
-import { exportFormSubmissions } from '../../../../features/forms/server/forms.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { uploadMedia } from '../../../../features/media/server/media.ts'
 import type { ExportedPlugin } from '../../../../features/plugin-manager/server/export-data.ts'
@@ -36,7 +33,10 @@ import { confirmTakeData, startTakeData, TAKE_DATA_PER_DAY, takeDataFactors } fr
 import { mediaFileName, pluginPathProblem, writeExport } from '../../../../features/instance-export/server/layout.ts'
 import { measure, streamExport } from '../../../../features/instance-export/server/stream.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { insertUsers } from '../../../testing/users.ts'
+
+const COLLECTION_FILES = [...probeCollections].sort((a, b) => a.slug.localeCompare(b.slug)).flatMap(collection => [`collections/${collection.slug}.schema.json`, `collections/${collection.slug}.ndjson`])
 
 /*
  * Exporting an instance (decision 0003 point 11, Part 1): admins only, after signing in again with the password and a second
@@ -114,19 +114,11 @@ describe('exporting an instance (decision 0003 point 11)', () => {
   const ticket = async () => (await confirmTakeData(as(ann), instanceDataProducer, identity(annCookie), { password: PASSWORD, code: code() })).ticket
   const exportWith = async (value: string) => startTakeData(as(ann), instanceDataProducer, identity(annCookie), { ticket: value }, { ip: '203.0.113.7' })
 
-  // The built-in collections only (forms): no plugin is installed.
-  beforeAll(() => {
-    clearCollections()
-    resetPermissions()
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
-  })
-  afterAll(() => {
-    clearCollections()
-    resetPermissions()
-  })
+  afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
+    // The entry-probe fixture's collections hold the content: no other plugin is installed.
+    await loadEntryProbe(test.db)
     root = await mkdtemp(path.join(tmpdir(), 'shade-export-'))
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
@@ -173,14 +165,10 @@ describe('exporting an instance (decision 0003 point 11)', () => {
   })
 
   it('streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte', async () => {
-    // Content: a form, published and changed since; its submissions; a picture; a user; secrets of every kind.
-    const form = await createEntry(as(ann), 'forms', { data: { title: 'Contact', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks' } })
-    const published = await publishEntry(as(ann), 'forms', form.id, {})
-    await saveEntry(as(ann), 'forms', form.id, { data: { title: 'Contact us', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks' }, baseVersionId: published.meta.latestVersionId })
-    await test.db.insert(formSubmissions).values([
-      { formId: form.id, answers: [{ id: 'a', label: 'Name', value: '=Jan' }], ipHash: 'visitor-ip-hash-0044', createdAt: new Date('2026-11-01T10:00:00Z') },
-      { formId: form.id, answers: [{ id: 'a', label: 'Name', value: 'Piet' }, { id: 'b', label: 'Note', value: 'Hallo, "wereld"' }], createdAt: new Date('2026-11-02T10:00:00Z') }
-    ])
+    // Content: a post, published and changed since; a picture; a user; secrets of every kind.
+    const post = await createEntry(as(ann), 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })
+    const published = await publishEntry(as(ann), 'entry-probe-posts', post.id, {})
+    await saveEntry(as(ann), 'entry-probe-posts', post.id, { data: { title: 'Contact us', slug: 'contact', date: '2026-11-01' }, baseVersionId: published.meta.latestVersionId })
     const picture = new Uint8Array(await sharp({ create: { width: 30, height: 20, channels: 3, background: '#3a7' } }).png().toBuffer())
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
     await insertUsers(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
@@ -195,7 +183,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
 
     // Audited and leased before the first byte: a second export waits for this one.
     const [entry] = (await listAudit(as(ann), { action: 'data.taken' })).items
-    expect(entry).toMatchObject({ action: 'data.taken', targetType: 'instance', meta: { kind: 'instance', bytes: started.bytes, parts: { collections: 1, entries: 1, media: 1, missingMedia: 0, forms: 1, submissions: 2, teamMembers: 1, users: 1, plugins: [] } } })
+    expect(entry).toMatchObject({ action: 'data.taken', targetType: 'instance', meta: { kind: 'instance', bytes: started.bytes, parts: { collections: probeCollections.length, entries: 1, media: 1, missingMedia: 0, teamMembers: 1, users: 1, plugins: ['entry-probe'] } } })
     expect((entry!.meta as { ipHash: string }).ipHash).toBe(vault.hash('203.0.113.7'))
     expect(JSON.stringify(entry)).not.toContain('203.0.113.7')
     await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -211,29 +199,24 @@ describe('exporting an instance (decision 0003 point 11)', () => {
       expect(sha256(files.get(file.path)!)).toBe(file.sha256)
     }
     expect(manifest.files.map(file => file.path)).toEqual([
-      'collections/forms.schema.json',
-      'collections/forms.ndjson',
+      ...COLLECTION_FILES,
       'media/media.ndjson',
       `media/files/${media.id}/team photo.png`,
-      `forms/${form.id}.ndjson`,
-      `forms/${form.id}.csv`,
       'team.ndjson',
       'users.ndjson',
-      'settings.json'
+      'settings.json',
+      'plugins/entry-probe/settings.json'
     ])
 
     // The entry: what is published, with the draft beside it.
-    const [exported] = lines(files.get('collections/forms.ndjson'))
-    expect(exported).toMatchObject({ id: form.id, status: 'published', data: { title: 'Contact' }, draft: { data: { title: 'Contact us' } } })
-    expect(manifest.files.find(file => file.path === 'collections/forms.ndjson')!.rows).toBe(1)
+    const [exported] = lines(files.get('collections/entry-probe-posts.ndjson'))
+    expect(exported).toMatchObject({ id: post.id, status: 'published', data: { title: 'Contact' }, draft: { data: { title: 'Contact us' } } })
+    expect(manifest.files.find(file => file.path === 'collections/entry-probe-posts.ndjson')!.rows).toBe(1)
     // The original as stored (the upload took its metadata out), byte for byte, and its details.
     const [row] = await test.db.select().from(tables.media)
     const stored = (await system().files.get(row!.storageKey))!
     expect(sha256(files.get(`media/files/${media.id}/team photo.png`)!)).toBe(sha256(stored))
     expect(lines(files.get('media/media.ndjson'))).toEqual([expect.objectContaining({ id: media.id, filename: 'team photo.png', type: 'image/png', size: stored.length, alt: { nl: '' } })])
-    // The submissions, as NDJSON and as the CSV the form's screen gives.
-    expect(lines(files.get(`forms/${form.id}.ndjson`)).map(row => row.answers)).toEqual([[{ label: 'Name', value: '=Jan' }], [{ label: 'Name', value: 'Piet' }, { label: 'Note', value: 'Hallo, "wereld"' }]])
-    expect(files.get(`forms/${form.id}.csv`)!.toString('utf8')).toBe(await exportFormSubmissions(as(ann), form.id))
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])
     expect(lines(files.get('users.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
     expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({
@@ -242,9 +225,9 @@ describe('exporting an instance (decision 0003 point 11)', () => {
       emailTemplates: [{ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: '2026-11-10T10:00:00.000Z' }]
     })
 
-    // No secret of any kind, nor the visitor's IP hash.
+    // No secret of any kind.
     const all = tar.toString('latin1')
-    for (const secret of [account!.password!, twoFactor!.secret, twoFactor!.backupCodes, token.raw, PROVIDER_SECRET, 'visitor-ip-hash-0044']) expect(all).not.toContain(secret)
+    for (const secret of [account!.password!, twoFactor!.secret, twoFactor!.backupCodes, token.raw, PROVIDER_SECRET]) expect(all).not.toContain(secret)
     for (const name of ['password', 'secret', 'token', 'ipHash', 'storageKey', 'variants']) expect(all).not.toContain(`"${name}"`)
   })
 

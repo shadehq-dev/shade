@@ -13,7 +13,7 @@ import { BaseUpdatedAt, type ValidationIssue } from '../../../kernel/common.ts'
 export const EmailTemplateLanguageTag = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
 
 /** How the Messages list groups the emails. */
-export const EMAIL_TEMPLATE_GROUPS = ['team', 'users', 'forms', 'alerts', 'plugins'] as const
+export const EMAIL_TEMPLATE_GROUPS = ['team', 'users', 'alerts', 'plugins'] as const
 export type EmailTemplateGroup = (typeof EMAIL_TEMPLATE_GROUPS)[number]
 
 /**
@@ -54,12 +54,11 @@ export const EMAIL_TEMPLATES = {
   'users.confirm': { group: 'users', placeholders: [NAME, SITE, LINK] },
   'users.account-exists': { group: 'users', placeholders: [NAME, SITE, LINK] },
   'users.password-reset': { group: 'users', placeholders: [NAME, SITE, LINK] },
-  'forms.submission': { group: 'forms', placeholders: [{ name: 'form' }, SITE, { name: 'answers' }] },
   'alerts.security': { group: 'alerts', placeholders: [SITE, { name: 'title' }, { name: 'items' }] },
   'alerts.backup-downloaded': { group: 'alerts', placeholders: [SITE, WHO, { name: 'backup' }, { name: 'takenAt' }] },
   'alerts.instance-exported': {
     group: 'alerts',
-    placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'submissions' }, { name: 'teamMembers' }, { name: 'users' }]
+    placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'teamMembers' }, { name: 'users' }]
   },
   'alerts.audit-exported': { group: 'alerts', placeholders: [SITE, WHO, { name: 'format' }, { name: 'entries' }, { name: 'from' }, { name: 'to' }, { name: 'sha256' }] },
   'alerts.plugin-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'plugin', required: true }, { name: 'redirects' }] }

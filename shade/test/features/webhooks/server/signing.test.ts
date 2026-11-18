@@ -23,7 +23,7 @@ describe('signing webhooks (Standard Webhooks)', () => {
 
   it('gives each try its id, its own timestamp and the signature of both with the body', () => {
     const secret = generateWebhookSecret()
-    const body = JSON.stringify({ type: 'lead-probe.lead.received', data: { id: 'o1' } })
+    const body = JSON.stringify({ type: 'probe.lead.received', data: { id: 'o1' } })
     const headers = webhookHeaders(secret, 'd1', body, 1_700_000_000_500)
     expect(headers).toEqual({ 'content-type': 'application/json', 'webhook-id': 'd1', 'webhook-timestamp': '1700000000', 'webhook-signature': expect.stringMatching(/^v1,/) })
     const expected = createHmac('sha256', Buffer.from(secret.slice(6), 'base64')).update(`d1.1700000000.${body}`).digest('base64')

@@ -85,7 +85,7 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // Server packages' and development plugins' (usePluginContributions).
 const { sidebar: pluginSidebar } = usePluginContributions()
 const { settings: settingsSections } = usePluginParts()
-/** Counts of new items next to core's entries (the forms inbox, what waits for the reviewer) and the plugins' own. */
+/** Counts of new items next to core's entries (what waits for the reviewer) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
 async function loadBadges() {
   const entries = [...coreNav.value, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))

@@ -8,7 +8,6 @@ export type HealthProblem
   = | { kind: 'process', process: string, status: 'failed' | 'backoff' }
     | { kind: 'schedule', schedule: string }
     | { kind: 'errors', count: number }
-    | { kind: 'deliveries', count: number }
     | { kind: 'webhooks', count: number }
     | { kind: 'jobs', count: number }
     | { kind: 'own-check', outcome: HealthCheckOutcome }
@@ -32,8 +31,6 @@ export interface PluginHealth {
     errors: number
     /** Warnings SHADE recorded for it in the same two hours: shown apart, never a problem (decision 0019 point 2). */
     warnings: number
-    /** Form submissions it was not given after all their tries, waiting for Send again. */
-    failedDeliveries: number
     /** Its webhook events that did not get through after all their tries, waiting for Send again. */
     failedWebhooks: number
     /** Its jobs that gave up after all their tries in the last 7 days (decision 0003 point 8). */

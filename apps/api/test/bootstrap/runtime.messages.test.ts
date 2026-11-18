@@ -198,15 +198,15 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
   it('switches a feature off in another container at once', async () => {
     const { a, b } = instance()
     await b.follow()
-    expect(isFeatureOn('forms')).toBe(true)
+    expect(isFeatureOn('webhooks')).toBe(true)
     const { ctx, held, send } = holdingMessages(adminOn(a))
-    await setFeature(ctx, 'forms', { enabled: false })
+    await setFeature(ctx, 'webhooks', { enabled: false })
     expect(held).toContainEqual(['features', { kind: 'disabled' }])
     // As if B still had the switch from before.
     setFeatureSwitch([])
-    expect(isFeatureOn('forms')).toBe(true)
+    expect(isFeatureOn('webhooks')).toBe(true)
     await send()
-    await eventually(() => expect(isFeatureOn('forms')).toBe(false))
+    await eventually(() => expect(isFeatureOn('webhooks')).toBe(false))
   })
 
   it('restarts another container at once when an admin asks', async () => {

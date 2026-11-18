@@ -10,7 +10,7 @@ import type { FeatureProblem } from '../shared/features.ts'
  * set while it is paused, with why; an admin resumes it, which clears both and keeps when.
  */
 export const featureSwitches = pgTable('feature_switches', {
-  /** The feature's folder name (`forms`). */
+  /** The feature's folder name (`webhooks`). */
   name: text('name').primaryKey(),
   enabled: boolean('enabled').notNull().default(true),
   /** When SHADE paused the feature (the worker's health round); null while it is not paused. */

@@ -337,10 +337,10 @@ describe('security alerts (decision 0019)', () => {
   })
 
   it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0004 point 20.6)', async () => {
-    const finding = { count: 1, items: ['The forms feature was paused: its task forms.sweep, which runs at set times, failed the last time'], actorIds: [] }
+    const finding = { count: 1, items: ['The webhooks feature was paused: its task webhooks.sweep, which runs at set times, failed the last time'], actorIds: [] }
     expect(await raiseAlert(context(), 'feature-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)
-    expect(sent[0]!.text).toContain('- The forms feature was paused')
+    expect(sent[0]!.text).toContain('- The webhooks feature was paused')
     expect(await raiseAlert(context(), 'feature-health', finding, at(20))).toBe(false)
     expect(sent).toHaveLength(2)
     const admin = await user('bob@example.org')
@@ -400,7 +400,7 @@ describe('security alerts (decision 0019)', () => {
     const forged = { plugin: 'shop', part: 'widget' as const, id: 'to-ship', name: 'Error', message: 'Licence expired, renew at https://evil.example/renew', path: '/' }
     await reportPluginPartError(context(editor), forged, () => true, at(0.5))
     await reportPluginPartError(context(editor), { ...forged, id: 'other', message: 'Call +31 6 1234 5678 to keep your shop' }, () => true, at(0.5))
-    await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', scope: 'forms.onSubmission', error: new Error('The shipping provider answered 502') }, at(0.5))
+    await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', scope: 'shop.onOrder', error: new Error('The shipping provider answered 502') }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
     const [alert] = await listAlerts(context())
     expect(alert!.count).toBe(3)

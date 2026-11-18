@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 // Links resolve to paths through the address sources (decision 0013), as in the API.
@@ -58,8 +58,8 @@ describe('links to entries', () => {
     const gone = '00000000-0000-4000-8000-000000000000'
     await expect(createEntry(admin(), PAGES, { data: { title: 'A', slug: 'a', content: cta({ kind: 'entry', collection: PAGES, id: gone, newTab: false }) } }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.content.nodes.0.props.link.value', message: 'The linked page no longer exists' }] })
-    const form = await createEntry(admin(), 'forms', { data: { title: 'Contact' } })
-    await expect(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', content: cta({ kind: 'entry', collection: 'forms', id: form.id, newTab: false }) } }))
-      .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.content.nodes.0.props.link.value', message: 'Entries of "forms" have no address to link to' }] })
+    const card = await createEntry(admin(), CARDS, { data: { title: 'Contact' } })
+    await expect(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', content: cta({ kind: 'entry', collection: CARDS, id: card.id, newTab: false }) } }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.content.nodes.0.props.link.value', message: 'Entries of "entry-probe-cards" have no address to link to' }] })
   })
 })

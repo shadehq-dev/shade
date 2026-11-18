@@ -48,7 +48,7 @@ describe('the versioned API and its OpenAPI document (decision 0004)', () => {
     const entry = doc.paths['/api/v1/content/collections/{slug}/{idOrSlug}']!.get!
     expect(entry.parameters?.filter(parameter => parameter.in === 'path').map(parameter => [parameter.name, parameter.required])).toEqual([['slug', true], ['idOrSlug', true]])
 
-    const submit = doc.paths['/api/v1/user/forms/{id}/submit']!.post!
+    const submit = doc.paths['/api/v1/user/links/peek']!.post!
     expect(submit.tags).toEqual(['User'])
     expect(submit.security).toEqual([])
     expect(submit.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object' })
@@ -62,6 +62,6 @@ describe('the versioned API and its OpenAPI document (decision 0004)', () => {
     const api = app()
     expect((await api.request('/api/v1/content/site')).status).toBe(401)
     // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the user API.
-    for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/forms/x/submit', '/api/v1/visitor/forms/x/submit']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
+    for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/links/peek', '/api/v1/visitor/links/peek']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
   })
 })

@@ -137,7 +137,6 @@
       "webhooks": "Webhooks",
       "users": "Users",
       "contacts": "People",
-      "formSubmissions": "Form submissions",
       "reviews": "Reviews",
       "releases": "Releases",
       "privacy": "Personal data",
@@ -169,18 +168,16 @@
       },
       "intro": "Here is what is going on.",
       "actions": {
-        "mediaLibrary": "Media library",
-        "formSubmissions": "Form submissions"
+        "mediaLibrary": "Media library"
       },
       "modules": {
         "greeting": {
           "label": "Greeting",
-          "description": "A greeting and your quick actions: the media library, form submissions."
+          "description": "A greeting and your quick actions: the media library."
         },
         "waiting": {
           "label": "Waiting for you",
-          "description": "Unread form submissions and what waits for review, each a count with a link.",
-          "submissions": "No unread form submissions | 1 unread form submission | {count} unread form submissions",
+          "description": "What waits for review, as a count with a link.",
           "reviews": "Nothing waits for review | 1 item waits for review | {count} items wait for review"
         },
         "reviews": {
@@ -347,7 +344,6 @@
         "users": "Users",
         "programs": "Client programs",
         "time-rules": "Opening hours",
-        "forms": "Forms",
         "privacy": "Privacy",
         "publishing": "Publishing",
         "retention": "Retention",

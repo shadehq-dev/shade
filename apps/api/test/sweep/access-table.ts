@@ -34,9 +34,6 @@ DELETE /api/collections/:slug/:id/presence                         401       401
 DELETE /api/collections/:slug/:id/presence#pages                   401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/email/suppressions/:id                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/email/templates/:id/:language                          401       401  403    403    401  401   401  401       401         401 401       401        404
-DELETE /api/forms/:id/plugins/:plugin                              401       401  403    403    401  401   401  401       401         401 401       403        404
-DELETE /api/forms/:id/submissions                                  401       401  200    403    401  401   401  401       401         401 401       403        200
-DELETE /api/forms/:id/submissions/:submission                      401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/frontends/:id                                          401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/locations/:id                                          401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/mcp                                                    401       401  401    401    401  401   401  401       401         200 401       401        401
@@ -108,11 +105,6 @@ GET /api/errors/alert-rules                                        401       401
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/deliveries                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/features/health                                           401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/forms/:id/plugins                                         401       401  404    403    401  401   401  401       401         401 401       403        404
-GET /api/forms/:id/submissions                                     401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/forms/:id/submissions.csv                                 401       401  200    403    401  401   401  401       401         401 401       401        200
-GET /api/forms/submission-forms                                    401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/forms/submissions/unread-count                            401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/frontends                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/secrets                                            401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -285,8 +277,6 @@ POST /api/email/test                                               401       401
 POST /api/email/webhook/renew                                      401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/errors/deliveries/:id/resend                             401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/errors/plugin-parts                                      401       401  404    404    401  401   401  401       401         401 401       404        404
-POST /api/forms/:id/plugins                                        401       401  403    403    401  401   401  401       401         401 401       403        404
-POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/frontends                                                401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/frontends/:id/builds/report                              401       401  401    401    403  404   401  401       401         401 401       401        401
 POST /api/instance/data/:kind                                      401       401  403    403    401  401   401  401       401         401 401       401        409
@@ -381,7 +371,6 @@ POST /api/v1/user/content-probe/posts                              200       200
 POST /api/v1/user/content-probe/posts/:id/publish                  403       403  403    403    403  403   403  403       403         403 403       403        403
 POST /api/v1/user/email/events/:token                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/errors                                           204       204  204    204    204  204   204  204       204         204 204       204        204
-POST /api/v1/user/forms/:id/submit                                 404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/links                                            404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/links/peek                                       200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/links/redeem                                     200       200  200    200    200  200   200  200       200         200 200       200        200
@@ -407,7 +396,6 @@ PUT /api/dashboard/layout                                          401       401
 PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 PUT /api/email/templates/:id/:language                             401       401  403    403    401  401   401  401       401         401 401       401        404
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
-PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/locations/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/maintenance                                               401       401  403    403    401  401   401  401       401         401 401       401        200

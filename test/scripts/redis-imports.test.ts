@@ -50,7 +50,7 @@ describe('the Redis client\'s place (decision 0003)', () => {
   })
 
   it('keeps the other folder rules beside it', async () => {
-    expect(await refusals('shade/features/forms/shared/x.ts', 'import { db } from \'../server/forms\'\n\nexport const x = db\n')).toEqual([expect.stringContaining('shared/ is browser-safe')])
+    expect(await refusals('shade/features/search/shared/x.ts', 'import { db } from \'../server/forms\'\n\nexport const x = db\n')).toEqual([expect.stringContaining('shared/ is browser-safe')])
   })
 
   it('lints core also where the repository is the SHADE workspace\'s submodule', async () => {

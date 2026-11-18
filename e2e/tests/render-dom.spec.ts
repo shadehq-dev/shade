@@ -26,6 +26,7 @@ const IMPORTS = {
   '@shadestack/render/island': '/m/packages/render/src/island-entry.ts',
   '@shadestack/render': '/m/packages/render/src/index.ts',
   '@shadestack/tree/html': '/m/packages/tree/src/html.ts',
+  '@shadestack/tree/dom-names': '/m/packages/tree/src/dom-names.ts',
   '@shadestack/tree': '/m/packages/tree/src/index.ts',
   '@shadestack/expressions/evaluation': '/m/packages/expressions/src/evaluation.ts',
   '@shadestack/expressions': '/m/packages/expressions/src/index.ts',

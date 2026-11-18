@@ -109,7 +109,7 @@ redirects checked, 10 seconds, 5 MB).
    - **Queue**: queued jobs in flight, with retries (a Redis stream; point 8). A job is written with its change in
      Postgres (`queue_outbox`) and sent to the stream by the worker's relay once it is due, woken by the `queue` message
      after a commit and otherwise looking every 5 seconds; a job Redis lost is sent again after an hour. A job out of
-     tries is recorded in Postgres where it belongs (a failed form delivery, an email marked failed), never in a list
+     tries is recorded in Postgres where it belongs (a failed webhook delivery, an email marked failed), never in a list
      of its own in Redis.
    - **Messages between containers**: the plugin switch, custom roles, the Site URL and frame origins, the sandbox
      reload, restart requests, optional features ([0004](0004-the-code-and-the-api.md) point 20.5), maintenance mode
@@ -131,7 +131,7 @@ redirects checked, 10 seconds, 5 MB).
        switch never waits a minute.
      - The message says only "re-read"; Postgres stays the truth (the row of a restart request is the request).
    - **Counters**: every rate limit: sign-in and the team's auth steps, the user API's (`user.auth.*`,
-     `user.account.*`, `user.data`), forms, error reports, the payment webhook, MCP, plugins' declared and default route
+     `user.account.*`, `user.data`), error reports, the payment webhook, MCP, plugins' declared and default route
      limits, the approval step's re-authentication, the sandbox bridge's call limit, and the daily limits of backup
      downloads and exports. Per address (IPv4 as is, IPv6 by /64, mapped addresses as IPv4, by `rateLimitSubject`), per
      account, per user and per token; each attempt counted atomically (one Lua script: INCR, then PEXPIRE on the first),
@@ -396,9 +396,8 @@ redirects checked, 10 seconds, 5 MB).
          media as ids. Only current versions, not the history; `createdBy` and `updatedBy` left out;
        - `media/media.ndjson` (id, filename, type, size, `alt` by language code) and `media/files/<id>/<filename>`,
          the originals only, the name made safe and cut to 100 bytes with its extension kept;
-       - `forms/<form id>.ndjson` (`id`, `createdAt`, `answers` with label and value, `pageId`, `consent`, `read`; not
-         the visitor's hashed IP) and the same submissions as `forms/<form id>.csv`, the CSV the form's screen gives
-         (one generator, `formSubmissionsCsv`, for both), for every form with submissions, a deleted one's too;
+       - no `forms/` section: forms left core (batch E3a, 18 November 2026), so a form's submissions are the forms
+         plugin's own table and travel as a plugin's data does; the forms plugin's inbox has its own CSV export;
        - `team.ndjson` (`id`, `name`, `email`, `role`, `customRole`, `active`, `createdAt`, `lastSeenAt`) and
          `users.ndjson` (`id`, `name`, `email`, `emailVerified`, `roles` as `<plugin>:<role>` with scope, `createdAt`,
          `lastSeenAt` from a session still kept, so it can be null);
@@ -437,7 +436,7 @@ redirects checked, 10 seconds, 5 MB).
        (`POST /api/instance/data/instance`), session only. The card is on Settings under Backups. One export at a time
        per instance (a lease) and five a day (a counter), as point 10.6; one that stops part way counts.
     6. **Seen by every admin.** Audited before the first byte (`data.taken`, kind `instance`, target type `instance`:
-       `bytes`, `parts` (counts of files, collections, entries, media, missing media, forms, submissions, team members
+       `bytes`, `parts` (counts of files, collections, entries, media, missing media, team members
        and users, and the plugins' names) and `ipHash`, as point 10.5) and emailed to every admin with the size and the
        counts. The screen and the
        email say plainly that the file is not encrypted and holds personal data. Refused (CONFLICT) until email is set
@@ -490,14 +489,14 @@ redirects checked, 10 seconds, 5 MB).
     12. **The content and settings, from the console, and back.** A developer's machine needs a client's content and
         settings, never its people, and Shade Desk reaches an instance as an operator: through console commands, never a
         route of its own (the management agreement of 14 November 2026). The instance export can't serve it: it needs
-        an admin to sign in again in a browser, and it holds the team, users and form submissions.
+        an admin to sign in again in a browser, and it holds the team and users.
         - `node console/export.mjs --content --out <file>` (or `--out -` for stdout, the log on stderr, as
           `docker exec … > content.tar` needs: the API's `/tmp` is small) writes the same format, `shade-export/1`,
           from the same allow-lists and in one snapshot, with `scope: "content"` in `manifest.json` (the admin's
-          download says `"instance"`). It holds `collections/` (forms' definitions are the `forms` collection), `media/`,
+          download says `"instance"`). It holds `collections/` (forms' definitions are the forms plugin's `forms-forms` collection), `media/`,
           `settings.json` (with the wording admins gave core's emails, [0010](0010-services-shade-gives-plugins.md) point 30) and, of
           each plugin, `plugins/<name>/settings.json` without its secret settings. Never
-          `team.ndjson`, `users.ndjson`, `forms/` (submissions), plugins' tables, kv or private files (they may hold
+          `team.ndjson`, `users.ndjson`, plugins' tables, kv or private files (they may hold
           people: a later manifest part may let a plugin name what holds none), nor any secret the instance export
           leaves out. `writeExport` takes the scope; `startContentExport` is the service.
         - The console only: `startContentExport` refuses any `via` but `cli`, and needs `instance.export`. Whoever runs
@@ -567,7 +566,7 @@ redirects checked, 10 seconds, 5 MB).
          change works for its 10 minutes.
        - **Keyed hashes** (`vault.hash`): the appointments plugin's cancel and confirm links check with `hashMatches`,
          so links in emails already sent keep working while the old key is in `APP_SECRET_PREVIOUS`. Stored IP hashes
-         (sign-ins, form submissions, downloads, exports, orders and bookings) and the analytics plugin's daily visitor
+         (sign-ins, the forms plugin's submissions, downloads, exports, orders and bookings) and the analytics plugin's daily visitor
          hash are one-way and stay as they are: the same address hashes differently before and after, and a returning
          visitor counts twice on the day of the change.
        - **The client key of rate limits** (`shade:client-key`): counters start over once.
@@ -679,7 +678,7 @@ redirects checked, 10 seconds, 5 MB).
 - **The backup as the only way out** (point 11): it needs SHADE and the key to read; a client's next system needs
   neither.
 - **One JSON file per instance, or CSV everywhere** (point 11): one file cannot stream; CSV cannot hold rich text, trees,
-  languages or repeaters. CSV stays where it already is: form submissions.
+  languages or repeaters. CSV stays where it already is: the forms plugin's submissions.
 - **Exporting every table as it is** (point 11): it would carry hashes and secrets, and a new column would leak by
   default.
 - **The audit log and entry history in the export** (point 11): the backup holds them; the export is current content.
@@ -767,7 +766,7 @@ redirects checked, 10 seconds, 5 MB).
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - The retention kind `request-protection` covers idempotency keys only; rate-limit counters expire in Redis at most two
   windows after their first hit.
-- A Redis outage refuses every rate-limited request (sign-in, the user API, forms, plugins' limited routes, the
+- A Redis outage refuses every rate-limited request (sign-in, the user API, plugins' limited routes, the
   sandbox's calls) with 503 until it is back; the content API and other unlimited routes keep answering.
 - One place to watch for work that is late or failing, one backoff, and no pollers beside the queue's own (point 8).
   Email and notify changed their tables without a migration of old rows, no instance being in production.
@@ -850,3 +849,4 @@ redirects checked, 10 seconds, 5 MB).
 - 18 November 2026: the key of erased people's objections to list mail is one of the sealed values `rotate-secrets` seals again (point 12; [0010](0010-services-shade-gives-plugins.md) point 31.6).
 - 18 November 2026: one way a copy of the instance's data leaves it (F4a): signing in again, the ticket (now bound to the kind too), the limits per kind, the audit entry `data.taken` and the email are written once, in the team's `take-data.ts`, and the backup is its first kind; the routes `/api/backups/download/…` and `/api/backups/:id/download…` were replaced by `/api/instance/data/:kind/…`, with no alias (nothing is live before 0.1.0), and the audit action `backups.download` by `data.taken`. The file and the action `backups.download` are unchanged, so `restore --from` reads a download as before (point 10).
 - 18 November 2026: the instance export and the audit log export moved onto the one way out (F4b and F4c): kinds `instance` and `audit`, one dialog for every kind, the routes `/api/instance/export/…` and `/api/audit/export/…` replaced by `/api/instance/data/:kind/…` with no alias, and the audit action `instance.export` by `data.taken` (points 10 and 11.5 to 11.6; [0019](0019-errors-alerts-and-security-testing.md) point 12). The action `instance.export` and the export's format are unchanged.
+- 18 November 2026: the instance export has no `forms/` section: forms left core for the forms plugin, whose submissions travel as a plugin's own data; the rate-limit and export-count lines no longer name forms (batch E3a).

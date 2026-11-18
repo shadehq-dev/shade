@@ -132,7 +132,7 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
 export const FEATURE_LIST = 'exports/features.ts'
 
 /**
- * `exports/features.ts` registers every feature's `feature.ts` with the kernel (`registerFeatures({ forms, … })`), where
+ * `exports/features.ts` registers every feature's `feature.ts` with the kernel (`registerFeatures({ webhooks, … })`), where
  * the switch learns which features exist and which are optional. It must list each part that has a manifest, under its
  * folder name, imported from that part's `feature.ts`, and nothing else. Read with the TypeScript parser, never run.
  */

@@ -45,7 +45,7 @@ export const PARTS: Record<string, Part> = {
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
-  // Below content: forms ask consent with their texts, and the public site data carries the categories.
+  // Below content: plugins ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'consent categories, the banner configurations and receipts' },
   // Core needs it itself (decision 0019): the API, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits', 'events'], role: 'the error log and security alerts' },
@@ -100,7 +100,6 @@ export const PARTS: Record<string, Part> = {
   // Full-text search (decision 0005 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
   'search': { layer: 'content', uses: ['entries', 'fields'], role: 'full-text search: the index of entries, its upkeep and the content API search' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
-  'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
   'preview': { layer: 'content', role: 'preview links and signing and reading preview tokens' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
   // Who else has an entry open (decision 0010 point 24): above entries, which it asks whether the reader may have it open.

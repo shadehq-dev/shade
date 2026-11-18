@@ -20,13 +20,15 @@ const props = withDefaults(defineProps<{
   translating?: ReturnType<typeof useFieldTranslating>['value']
   /** The team member's field rules, by top-level field name: `read` or `hidden`; a field not listed is editable. */
   access?: Readonly<Record<string, 'read' | 'hidden'>>
-}>(), { disabled: false, issues: () => [], issuePrefix: '', translating: null, access: () => ({}) })
+  /** The entry has a published version: a slug with `from` keeps the value it has (see FieldText). */
+  published?: boolean
+}>(), { disabled: false, issues: () => [], issuePrefix: '', translating: null, access: () => ({}), published: false })
 
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, unknown>]
 }>()
 
-provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix, toRef(props, 'translating'))
+provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix, toRef(props, 'translating'), toRef(props, 'published'))
 
 function update(name: string, value: unknown) {
   emit('update:modelValue', { ...props.modelValue, [name]: value })

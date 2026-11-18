@@ -8,7 +8,7 @@ import { builtinCollections, registerCollections } from '@shadestack/core/collec
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import { TEST_DATABASE_URL } from '@shadestack/core/db/testing'
 import { registerCollectionActions } from '@shadestack/core/permissions'
-import { createApiToken, createEntry, createLocalFiles, createTeamMember, createVault, log, openSealed, publishEntry, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createLocalFiles, createTeamMember, createVault, log, openSealed, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appliedMigrations, backupOptionsFor, extractMediaInto, pgDumpArgs, pgEnvironment, pgRestoreArgs, pipeInto, restoreDatabaseInto, streamOf } from '../../src/bootstrap/backups.ts'
@@ -25,7 +25,7 @@ import { fakeTarget, MIGRATIONS_DIR } from '../../../../shade/test/testing/backu
  * owned by a role made as the deployment template makes `shade` (no superuser, no CREATEDB), backed up by `runBackup` with
  * `pg_dump` and the media volume's tar, restored by the restore command with `pg_restore` and `tar -x` into a new, empty
  * database and a new media folder, and the API started on what came back: an admin signs in, the restored instance is
- * closed until they open it, the upload is served, the form's submission, the stored secret and the read token are there.
+ * closed until they open it, the upload is served, the stored secret and the read token are there.
  *
  * `pg_dump` and `pg_restore` are the ones on the path, or else those in the test Postgres container (`docker exec`), the
  * same version as the server. Without either the drill is skipped.
@@ -130,9 +130,6 @@ describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar i
     }
     const anna = await createTeamMember(system, { email: EMAIL, name: 'Anna Admin', role: 'admin', password: TEST_PASSWORD })
     const image = await uploadMedia(system, { filename: 'sky.png', data: new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/sky.png', import.meta.url))) })
-    const form = await createEntry(system, 'forms', { data: { title: 'Contact', fields: [{ label: 'Naam', type: 'text', required: true }], submitLabel: 'Verstuur', successMessage: 'Bedankt.', notify: '' } })
-    await publishEntry(system, 'forms', form.id, {})
-    await source.insert(tables.formSubmissions).values({ formId: form.id, answers: [{ id: 'naam', label: 'Naam', value: 'Piet' }] })
     await source.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
     // A stored secret, sealed with APP_SECRET, and a read token: both must work again with the same APP_SECRET.
     await updateEmailSettings(system, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: 'site' }, smtpPassword: 'smtp-wachtwoord' })
@@ -149,7 +146,7 @@ describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar i
       ...(pg!.local ? {} : { dump: (snapshot: string) => streamOf(...pg!.command('pg_dump', pgDumpArgs(snapshot), pgEnvironment(fromConfig.DATABASE_URL))) })
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'media'])
-    expect(manifest.tables).toMatchObject({ team_members: 1, form_submissions: 1, plugin_files: 1, media: 1 })
+    expect(manifest.tables).toMatchObject({ team_members: 1, plugin_files: 1, media: 1 })
 
     // The restore, as an operator runs the command: into the new, empty database and an empty media folder.
     const toConfig = configFor(to, folders.to)
@@ -191,8 +188,6 @@ describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar i
     // The bytes the instance stored (an upload is stored as processed, not as sent).
     const stored = await readFile(join(folders.from, decodeURIComponent(new URL(image.url).pathname.replace(/^\/uploads\//, ''))))
     expect(Buffer.from(await upload.arrayBuffer()).equals(stored)).toBe(true)
-    const submissions = await (await request(`/api/forms/${form.id}/submissions`, { headers: { cookie } })).json() as { items: { answers: { value: string }[] }[] }
-    expect(submissions.items.map(item => item.answers[0]!.value)).toEqual(['Piet'])
     const site = await request('/api/v1/content/site', { headers: { authorization: `Bearer ${token}` } })
     expect(site.status).toBe(200)
 

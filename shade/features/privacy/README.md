@@ -11,7 +11,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   `findPersonalData`, `exportOwnPersonalData`, `erasePersonalData`. Schemas in `shared/privacy.ts` (`PersonQuery`).
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
   5), so privacy reads no other part's table: email (`email-log`; `email-suppressions` in `suppressions.ts`), errors
-  (`error-log`, `security-records`), forms (`form-submissions`), notify (`notifications`), team (`editor-account`,
+  (`error-log`, `security-records`), notify (`notifications`), team (`editor-account`,
   `audit-log`), users (`user-roles`, `user-account`), the plugin manager (`plugin-backups`), webhooks
   (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
   through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,

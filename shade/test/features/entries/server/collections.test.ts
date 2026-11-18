@@ -6,7 +6,7 @@ import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { CARDS, loadEntryProbe, MENU, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import {
@@ -65,7 +65,9 @@ describe('collection service', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     // Collections with a tree, a slug, a singleton (decision 0013: the built-in collections are forms only).
-    await loadEntryProbe(test.db)
+    // Posts keep their summary out of the public API, for the test of public fields.
+    const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
+    await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
     // These tests are of the lists' own text filter, which a list uses while the search feature is off (the index is tested in search.test.ts).
     setFeatureSwitch(['search'])
     rebuilds = []
@@ -167,18 +169,16 @@ describe('collection service', () => {
   })
 
   it('lets the public API filter, search and sort only on public fields', async () => {
-    // A form's notify addresses are not public (publicApi.fields): they may not be probed one filter at a time.
-    const form = await createEntry(admin(), 'forms', {
-      data: { title: 'Contact', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks', notify: 'owner@example.org' }
-    })
-    await publishEntry(admin(), 'forms', form.id, {})
-    expect((await listPublicEntries(admin(), 'forms', { where: { title: { eq: 'Contact' } } } as never)).items.map(item => item.id)).toEqual([form.id])
-    expect((await listPublicEntries(admin(), 'forms', {})).items[0]!.data.notify).toBeUndefined()
+    // A post's summary is not public (publicApi.fields): it may not be probed one filter at a time.
+    const post = await createEntry(admin(), POSTS, { data: { title: 'Contact', slug: 'contact', excerpt: 'owner@example.org' } })
+    await publishEntry(admin(), POSTS, post.id, {})
+    expect((await listPublicEntries(admin(), POSTS, { where: { title: { eq: 'Contact' } } } as never)).items.map(item => item.id)).toEqual([post.id])
+    expect((await listPublicEntries(admin(), POSTS, {})).items[0]!.data.excerpt).toBeUndefined()
 
-    await expectCode(listPublicEntries(admin(), 'forms', { where: { notify: { contains: 'owner' } } } as never), 'VALIDATION')
-    await expectCode(listPublicEntries(admin(), 'forms', { sort: 'notify' }), 'VALIDATION')
-    expect((await listPublicEntries(admin(), 'forms', { search: 'owner@voorbeeld' })).items).toEqual([])
-    expect((await listPublicEntries(admin(), 'forms', { search: 'Contact' })).items.map(item => item.id)).toEqual([form.id])
+    await expectCode(listPublicEntries(admin(), POSTS, { where: { excerpt: { contains: 'owner' } } } as never), 'VALIDATION')
+    await expectCode(listPublicEntries(admin(), POSTS, { sort: 'excerpt' }), 'VALIDATION')
+    expect((await listPublicEntries(admin(), POSTS, { search: 'owner@voorbeeld' })).items).toEqual([])
+    expect((await listPublicEntries(admin(), POSTS, { search: 'Contact' })).items.map(item => item.id)).toEqual([post.id])
   })
 
   it('keeps drafts off the public API until published, and restores old versions as new ones', async () => {
@@ -378,9 +378,9 @@ describe('collection service', () => {
     const asEditor = context({ id: editor.id, role: 'editor', name: 'Ed' })
     await createEntry(asEditor, POSTS, { data: { title: 'By editor' } })
     await createEntry(asEditor, PAGES, { data: { title: 'By editor', slug: 'by-editor' } })
-    // The ai role reads and drafts pages, but has nothing on forms.
-    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', {}), 'FORBIDDEN')
-    await expectCode(compareEntryVersions(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', '00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'), 'FORBIDDEN')
+    // The ai role reads and drafts pages, but has nothing on cards.
+    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), CARDS, {}), 'FORBIDDEN')
+    await expectCode(compareEntryVersions(context({ id: ai.id, role: 'ai', name: 'Bot' }), CARDS, '00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'), 'FORBIDDEN')
     await expectCode(listEntries(context(null), PAGES, {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')
     await expectCode(getEntry(admin(), PAGES, 'not-a-uuid'), 'NOT_FOUND')

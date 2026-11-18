@@ -151,8 +151,6 @@ export type TemplateAction
     | { action: 'toggleState', state: string }
     | { action: 'navigate', to: TemplateValue }
     | { action: 'submitForm', form: string }
-    /** `page`: the page it is sent from, kept with the submission. */
-    | { action: 'sendForm', form?: string, to: string, status: string, page?: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
     /** `result`: the answer state that keeps what it answered; `status`: the text state that says how it went. */
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue, realtime?: true } }

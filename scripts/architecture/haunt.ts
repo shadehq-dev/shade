@@ -19,7 +19,7 @@ const NOTES: Record<Layer, string> = {
   management: 'plugins, AI, bookings, visitors',
   publishing: 'delivery and rendering',
   business: 'facts several plugins must agree on: contacts, money, time, tax, numbering',
-  content: 'collections, fields, trees, forms, data sources',
+  content: 'collections, fields, trees, data sources',
   foundation: 'audit, settings, team, email, media, privacy',
   kernel: 'database, context, errors, permissions, plugins'
 }

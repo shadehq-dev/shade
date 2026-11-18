@@ -14,7 +14,7 @@ import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools
  * - a plugin's own browser tests: its repository points its Playwright config at this harness
  *   (`pluginE2eConfig`, `pluginSiteE2eConfig` in plugin-config.ts), which sets SHADE_E2E_PLUGINS to its folder;
  * - core's fixture plugins the site tests need (test-consent), and those core's own browser tests install
- *   (user-probe, lead-probe, slot-probe, process-probe, backfill-probe, webhook-probe; e2e/server.ts).
+ *   (user-probe, event-probe, slot-probe, process-probe, backfill-probe, webhook-probe; e2e/server.ts).
  * Each folder is packaged with `shade-plugin build`, signed with a key made for this run (and trusted by it only),
  * and stored as installed before the API starts.
  */
@@ -75,13 +75,19 @@ export async function installE2ePlugins(db: Database, plugins: readonly E2ePlugi
 /**
  * The site tests' content of each plugin: `e2e/site-seed.ts` in its folder, `export async function seedSite(ctx)`.
  * It runs once the API has loaded the plugins, so their tables exist; the plugin is on (its settings may be updated
- * in `tables.plugins`). Everything is seeded before the site is built.
+ * in `tables.plugins`). Everything is seeded before the site is built. Then each one's optional
+ * `seedSiteLast(ctx)`, once every plugin's `seedSite` ran: for what is built from the others' content (the pages of
+ * starters with a pick, which need their items published first, decision 0053 point 4).
  */
 export async function seedE2ePluginSites(ctx: ServiceContext, plugins: readonly E2ePlugin[]): Promise<void> {
+  type Seed = { seedSite?: (ctx: ServiceContext) => Promise<void>, seedSiteLast?: (ctx: ServiceContext) => Promise<void> }
+  const seeds: Seed[] = []
   for (const { dir } of plugins) {
     const file = join(dir, 'e2e', 'site-seed.ts')
     if (!existsSync(file)) continue
-    const { seedSite } = await import(pathToFileURL(file).href) as { seedSite?: (ctx: ServiceContext) => Promise<void> }
-    await seedSite?.(ctx)
+    const seed = await import(pathToFileURL(file).href) as Seed
+    seeds.push(seed)
+    await seed.seedSite?.(ctx)
   }
+  for (const seed of seeds) await seed.seedSiteLast?.(ctx)
 }

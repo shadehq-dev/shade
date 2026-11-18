@@ -137,7 +137,6 @@
       "webhooks": "Webhooks",
       "users": "Gebruikers",
       "contacts": "Mensen",
-      "formSubmissions": "Formulierinzendingen",
       "reviews": "Beoordelen",
       "releases": "Releases",
       "privacy": "Persoonsgegevens",
@@ -169,18 +168,16 @@
       },
       "intro": "Dit is wat er speelt.",
       "actions": {
-        "mediaLibrary": "Mediabibliotheek",
-        "formSubmissions": "Formulierinzendingen"
+        "mediaLibrary": "Mediabibliotheek"
       },
       "modules": {
         "greeting": {
           "label": "Begroeting",
-          "description": "Een begroeting en je snelle acties: de mediabibliotheek, formulierinzendingen."
+          "description": "Een begroeting en je snelle acties: de mediabibliotheek."
         },
         "waiting": {
           "label": "Wacht op jou",
-          "description": "Ongelezen formulierinzendingen en wat op een review wacht, elk als aantal met een link.",
-          "submissions": "Geen ongelezen formulierinzendingen | 1 ongelezen formulierinzending | {count} ongelezen formulierinzendingen",
+          "description": "Wat op een review wacht, als aantal met een link.",
           "reviews": "Niets wacht op een review | 1 item wacht op een review | {count} items wachten op een review"
         },
         "reviews": {
@@ -347,7 +344,6 @@
         "users": "Gebruikers",
         "programs": "Eigen programma's",
         "time-rules": "Openingstijden",
-        "forms": "Formulieren",
         "privacy": "Privacy",
         "publishing": "Publiceren",
         "retention": "Bewaartermijnen",

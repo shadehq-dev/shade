@@ -42,7 +42,7 @@ export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
 /** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
 export interface QueueSettings {
-  /** `<part>.<queue>`, such as `forms.deliver`. */
+  /** `<part>.<queue>`, such as `webhooks.deliver`. */
   name: string
   /** Jobs at once, in this process. */
   concurrency: number

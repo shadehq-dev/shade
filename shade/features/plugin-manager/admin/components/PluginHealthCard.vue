@@ -19,7 +19,6 @@ function problemText(problem: HealthProblem): string {
     case 'process': return t(problem.status === 'failed' ? 'pluginManager.health.problems.processFailed' : 'pluginManager.health.problems.processRestarting', { process: problem.process })
     case 'schedule': return t('pluginManager.health.problems.schedule', { schedule: problem.schedule })
     case 'errors': return t('pluginManager.health.problems.errors', { count: problem.count })
-    case 'deliveries': return t('pluginManager.health.problems.deliveries', problem.count)
     case 'webhooks': return t('pluginManager.health.problems.webhooks', problem.count)
     case 'jobs': return t('pluginManager.health.problems.jobs', problem.count)
     case 'own-check': return t(`pluginManager.health.problems.own.${problem.outcome}`)
@@ -62,9 +61,6 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         {{ problemText(problem) }}
         <ULink v-if="problem.kind === 'errors'" to="/errors" class="underline">
           {{ t('pluginManager.health.seeErrors') }}
-        </ULink>
-        <ULink v-else-if="problem.kind === 'deliveries'" to="/form-submissions" class="underline">
-          {{ t('pluginManager.health.seeSubmissions') }}
         </ULink>
         <ULink v-else-if="problem.kind === 'webhooks'" to="/webhooks" class="underline">
           {{ t('pluginManager.health.seeWebhooks') }}

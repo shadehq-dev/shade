@@ -1,4 +1,4 @@
-import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, LinkInput, RedeemLinkInput, SiteErrorInput, UserNewPasswordInput, UserPasswordInput, UserPasswordResetInput, UserSessionView, UserSignInInput, UserSignUpInput } from '@shadestack/core/schema'
+import { ConfirmUserAddressInput, ConsentReceiptInput, LinkInput, RedeemLinkInput, SiteErrorInput, UserNewPasswordInput, UserPasswordInput, UserPasswordResetInput, UserSessionView, UserSignInInput, UserSignUpInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
 import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
@@ -6,7 +6,6 @@ import { cors } from 'hono/cors'
 import type { Config } from '../config.ts'
 import * as errors from '../http/controllers/errors.ts'
 import * as email from '../http/controllers/email.ts'
-import * as forms from '../http/controllers/forms.ts'
 import * as links from '../http/controllers/links.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as consent from '../http/controllers/consent.ts'
@@ -15,7 +14,6 @@ import { isUpgrade, socketUpgrade } from '../http/controllers/sockets.ts'
 import * as users from '../http/controllers/users.ts'
 import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
-import { featureOn } from '../http/middleware/features.ts'
 import { originGuard, siteRule } from '../http/middleware/origin.ts'
 import { refuseVisitors } from '../http/middleware/maintenance.ts'
 import { countRequests } from '../http/middleware/usage.ts'
@@ -61,7 +59,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
    */
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
-    // Core's own segments (sign-in, account, forms, errors …) are reserved names no plugin can take.
+    // Core's own segments (sign-in, account, errors …) are reserved names no plugin can take.
     if (!name || RESERVED_NAMES.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
@@ -92,8 +90,6 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .post('/password-reset', doc({ summary: 'Sends a link to choose a password; the same answer whether the address has an account or not', body: UserPasswordResetInput }), originGuard(siteRule), users.passwordReset)
     .post('/password-reset/confirm', doc({ summary: 'Chooses a new password with the token from the reset email; confirms the address and ends every session', body: UserNewPasswordInput }), originGuard(siteRule), users.confirmPasswordReset)
     .post('/account/delete', doc({ summary: 'Deletes the signed-in user\'s own account, with the password', body: UserPasswordInput, auth: 'userSession' }), originGuard(siteRule), users.deleteOwn)
-    // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
-    .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), featureOn('forms'), rateLimit(LIMITS.formSubmit), forms.submit)
     // Bounces and complaints from Brevo (decision 0010 point 29): the token in the address, its own limit, only a hint.
     .post('/email/events/:token', doc({ summary: 'Brevo\'s webhook for bounces and complaints; a hint SHADE confirms with Brevo', bodyType: 'application/json' }), rateLimit(LIMITS.emailEvents), email.webhook)
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.

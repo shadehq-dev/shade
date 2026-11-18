@@ -63,8 +63,8 @@ export function normalValue(value: unknown): unknown {
 /**
  * The lines the manifest's own parts need, by capability (decision 0008): its routes (`http`, and `users` for user
  * routes), schedules, allowed sources, shared collections and shared user roles (the core parts), and what each
- * feature part adds (`ManifestPart.capabilityLines`: personal data, user roles and tables, read models, rebuilds, form
- * submissions, payments, admin places). A feature part may name a capability with no lines: it is needed all the same
+ * feature part adds (`ManifestPart.capabilityLines`: personal data, user roles and tables, read models, rebuilds,
+ * payments, admin places). A feature part may name a capability with no lines: it is needed all the same
  * (a payments handler).
  */
 function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, string[]>> {

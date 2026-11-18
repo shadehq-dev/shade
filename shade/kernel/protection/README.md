@@ -31,7 +31,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
-  `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/user.ts` (forms),
+  `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/user.ts` (signed links, errors),
   `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the plugin dispatcher `controllers/plugins.ts`. It counts on
   the runtime's `redis.ports.counters`. The approval step's re-authentication (`plugins.approve:<team member>`, 5 a
   quarter hour) counts on `ctx.counters`; the sandbox bridge's call limit (`sandbox.calls:<plugin>`, 600 a minute,
@@ -65,8 +65,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   seconds goes to the error log.
 - **Payment webhook**: the payments plugin's (`shadehq-dev/shade-plugin-payments`, `server/service.ts`), verified by
   fetching back (`verifyByFetchingBack`) with Mollie's id (`MOLLIE_WEBHOOK_ID` in its `server/mollie.ts`).
-- **Spam checks**: `submitForm` in `shade/features/forms/server/forms.ts`, `submit` in
-  `book` in `plugins/appointments/server/service.ts`.
+- **Spam checks**: `isSpam` (`shade/kernel/spam.ts`), used by the forms plugin's submit and by `book` in
+  `plugins/appointments/server/service.ts`.
 
 ## Tests
 
@@ -99,7 +99,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - `shade/test/kernel/scrub.test.ts` (unit): email addresses with letters beyond ASCII (umlauts, IDNs in Unicode and as
   `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
 - `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
-  (`user.auth.read`, `user.account.confirm`, `user.data`, `forms.submit`, `errors.report`, `payments.webhook`), a
+  (`user.auth.read`, `user.account.confirm`, `user.data`, `links.view`, `errors.report`, `payments.webhook`), a
   token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
   seconds until the aligned window ends, equal to `RateLimit-Reset`); keys under the instance's prefix, hashed, each
   expiring; another prefix has its own budgets; the refusal audited once. With Redis gone (the real driver at an
@@ -142,7 +142,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   without an address (see [Signing in](../../features/team/README.md)).
 - `apps/api/test/flows/user-confirm.test.ts` (Postgres): `POST /api/v1/user/account/confirm` limited to 10 a
   minute per address, the refusal audited.
-- `shade/test/features/forms/server/forms.test.ts`, `shade-plugin-appointments` `test/server/service.test.ts`: a submission
+- The forms plugin's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
@@ -153,7 +153,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
   editor, media, theme, settings, users, tokens, account, plugins, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
-  causes a violation (forms, shop, search, user accounts, preview). No Playwright test
+  causes a violation (shop, search, user accounts, preview). No Playwright test
   covers rate limits or the 429 messages on the site.
 
 ## Behaviour in detail
@@ -165,7 +165,7 @@ Facts the guide used to give, kept here for developers.
 - Full table of rate-limited routes (limit / window / key): `POST /api/auth/login` 10/15 min/IP; `POST
   /api/auth/two-factor` 10/15 min/IP (separate budget from login); `/api/auth/passkey/generate-authenticate-options`
   and `/api/auth/passkey/verify-authentication` 10/15 min/IP, a budget each; `POST/GET /api/mcp` 120/1 min/API token;
-  `POST /api/v1/user/forms/:id/submit` 5/10 min/IP; `POST /api/v1/user/analytics/hit` 120/1 min/IP; `GET
+  `POST /api/v1/user/analytics/hit` 120/1 min/IP; `GET
   /api/v1/user/appointments/slots` 120/10 min/IP; `POST /api/v1/user/appointments/book` 5/10 min/IP; `POST
   /api/v1/user/commerce/cart/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/cart/view` 240/1 min/IP; `POST
   /api/v1/user/commerce/cart/add` 60/1 min/IP; `POST /api/v1/user/commerce/cart/set` 120/1 min/IP; `GET
@@ -177,7 +177,7 @@ Facts the guide used to give, kept here for developers.
   min/IP and on top 10/15 min per confirmation link; `GET /api/v1/user/session` 120/1 min/IP; `GET
   /api/v1/user/account/data` 10/1 h/IP; `POST /api/v1/user/payments/webhook` 300/1 min/IP; plugin user route (`auth:
   'user'`) default 60/1 min per user; every plugin user route before the session is read 300/1 min/IP; `POST
-  /api/v1/user/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `forms.submit` or `commerce:POST
+  /api/v1/user/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `links.view` or `commerce:POST
   /checkout`. A user's sign-in/email request without an email address is refused (422) before Better Auth sees it.
 - The client key is an HMAC (keyed hash) of the IP or token with `APP_SECRET`, cut to 32 characters; the IP or token is
   never stored.
@@ -298,7 +298,7 @@ Facts the guide used to give, kept here for developers.
 - Form spam: the honeypot field is named `website` (labelled "Website", hidden from screen readers, skipped by Tab);
   the site sends `elapsedMs`; minimum fill time `SPAM_MIN_FILL_MS` (3 seconds). One check for every public form,
   `kernel/spam.ts` (batch C7): the fields `SpamCheckFields`, the check `isSpam` and the route limit
-  `SPAM_CHECK_RATE_LIMIT` (5 per IP in 10 minutes), used by the form builder and, through the plugin SDK, by
+  `SPAM_CHECK_RATE_LIMIT` (5 per IP in 10 minutes), used, through the plugin SDK, by the forms plugin and by
   appointments; a request without `elapsedMs` counts as too fast since the site always sends it; the bot
-  answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The form builder stores
+  answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The forms plugin stores
   only a keyed hash of the IP.

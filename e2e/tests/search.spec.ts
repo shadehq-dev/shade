@@ -8,19 +8,17 @@ import { expectAccessible } from '../a11y.ts'
 test('searches a collection\'s list by word and finds a draft, and the site\'s search finds only what is published', async ({ page }) => {
   const stamp = Date.now()
   const word = `fietsenmaker${stamp}`
-  const create = async (title: string) => (await (await page.request.post('/api/collections/forms', { data: { data: {
+  const create = async (title: string) => (await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: {
     title,
-    fields: [{ label: 'Naam', type: 'text', required: true }],
-    submitLabel: 'Verstuur',
-    successMessage: 'Dank je!'
+    slug: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   } } })).json() as { id: string })
   const draft = await create(`Concept ${word}`)
   const live = await create(`Live ${word}`)
-  expect((await page.request.post(`/api/collections/forms/${live.id}/publish`, { data: {} })).ok()).toBe(true)
+  expect((await page.request.post(`/api/collections/entry-probe-posts/${live.id}/publish`, { data: {} })).ok()).toBe(true)
 
   // The list: both, drafts included (the index is filled by a job, so poll).
-  await expect.poll(async () => (await (await page.request.get(`/api/collections/forms?search=${word}`)).json() as { total: number }).total).toBe(2)
-  await page.goto('/collections/forms')
+  await expect.poll(async () => (await (await page.request.get(`/api/collections/entry-probe-posts?search=${word}`)).json() as { total: number }).total).toBe(2)
+  await page.goto('/collections/entry-probe-posts')
   await page.getByPlaceholder('Search…').fill(word)
   await expect(page.getByText(`Concept ${word}`)).toBeVisible()
   await expect(page.getByText(`Live ${word}`)).toBeVisible()
