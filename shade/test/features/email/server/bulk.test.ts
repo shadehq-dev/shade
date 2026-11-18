@@ -293,8 +293,8 @@ describe('bulk mail rules', () => {
     await subscribe('ann@example.org')
     await signUp('bob@example.org')
     const source = personalDataSources().find(entry => entry.key === 'email-bulk')!
-    expect(JSON.stringify(await source.find(base(), 'ann@example.org', []))).toContain(CONSENT)
-    expect(await source.erase!(base(), 'ann@example.org', [])).toBe(1)
+    expect(JSON.stringify(await source.find(base(), 'ann@example.org', [], []))).toContain(CONSENT)
+    expect(await source.erase!(base(), 'ann@example.org', [], [])).toBe(1)
     expect(await test.db.select().from(tables.emailBulkSubscriptions).where(eq(tables.emailBulkSubscriptions.address, 'ann@example.org'))).toEqual([])
     expect(await test.db.select().from(tables.emailBulkSubscriptions)).toHaveLength(1)
   })
