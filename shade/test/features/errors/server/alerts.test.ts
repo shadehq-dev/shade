@@ -1,10 +1,10 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
-// The rules of the team, users and plugins, registered by their parts as the API loads them.
-import '../../../../features/team/server/alerts.ts'
+// The rules of the team, users, plugins, programs and health, registered by their parts as the API loads them (the
+// team's and the plugin manager's through their thresholds, imported below).
 import '../../../../features/users/server/alerts.ts'
-import '../../../../features/plugin-manager/server/alerts.ts'
 import '../../../../features/programs/server/alerts.ts'
+import '../../../../features/health/server/alerts.ts'
 import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
@@ -19,8 +19,9 @@ import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
-import { ALERT_RULES, type AlertRule } from '../../../../features/errors/shared/errors.ts'
-import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
+import { ALERT_THROTTLE_MS, alertRuleNames, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
+import { REFUSAL_SURGE } from '../../../../features/team/server/alerts.ts'
+import { PLUGIN_REFUSAL_SURGE } from '../../../../features/plugin-manager/server/alerts.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -124,21 +125,20 @@ describe('security alerts (decision 0019)', () => {
     expect(await listAlerts(context())).toMatchObject([{ count: 1 }])
   })
 
-  it('raises the rules over audited events: rate limits, tokens, plugins, admins', async () => {
-    for (let i = 0; i < RATE_LIMITED_REPEAT.count; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(0.5))
+  it('raises the rules over audited events: tokens, plugins, admins', async () => {
     await audit('tokens.manage', 'Created read token Site for ed@example.org', at(0.5))
     await audit('tokens.manage', 'Revoked token Old', at(0.5))
     await audit('plugins.limit', 'Stopped the untrusted plugin shop: over its memory cap', at(0.5))
     await audit('team.manage', 'Updated user ed@example.org', at(0.5), { changes: { role: { from: 'editor', to: 'admin' } } })
     await audit('team.manage', 'Updated user ed@example.org', at(0.5), { changes: { name: { from: 'Ed', to: 'Eddie' } } })
     await audit('team.manage', 'Created user new@example.org (admin)', at(0.5), { email: 'new@example.org', role: 'admin' })
-    expect((await checkAlerts(context(), at(1))).sort()).toEqual(['admins', 'new-token', 'plugins', 'rate-limited'])
+    expect((await checkAlerts(context(), at(1))).sort()).toEqual(['admins', 'new-token', 'plugins'])
     const alerts = await listAlerts(context())
     expect(alerts.find(alert => alert.rule === 'new-token')).toMatchObject({ count: 1, items: ['Created read token Site for [email]'] })
     expect(alerts.find(alert => alert.rule === 'admins')).toMatchObject({ count: 2 })
     expect(alerts.find(alert => alert.rule === 'plugins')!.items[0]).toContain('shop')
     // Each new alert is in the audit log.
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'errors.alert')).toHaveLength(4)
+    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'errors.alert')).toHaveLength(3)
   })
 
   it('raises a surge of permission refusals and a new error group', async () => {
@@ -204,6 +204,10 @@ describe('security alerts (decision 0019)', () => {
   it('skips rules an admin switched off, and lists alerts without email when it is not set up', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     expect((await getAlertRules(context(admin))).rules.every(rule => rule.on)).toBe(true)
+    // Each rule brings its title and help in both admin languages (plan F2c).
+    for (const rule of (await getAlertRules(context(admin))).rules) {
+      for (const text of [rule.title.en, rule.title.nl, rule.help.en, rule.help.nl]) expect(text.trim(), rule.rule).not.toBe('')
+    }
     await updateAlertRules(context(admin), { rules: { 'new-error': false } })
     expect((await getAlertRules(context(admin))).rules.find(rule => rule.rule === 'new-error')!.on).toBe(false)
     const [entry] = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'settings.update')
@@ -257,13 +261,11 @@ describe('security alerts (decision 0019)', () => {
    * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
    * `plugin-health`, `feature-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
    * plugin manager and in the backups' tests. `limits` raises once per limit and level a day: tested with the limits.
+   * `rate-limited` is the API's: tested with its protection.
    */
-  const triggers: Record<Exclude<AlertRule, 'plugin-health' | 'feature-health' | 'backups' | 'limits'>, (minute: number) => Promise<unknown>> = {
+  const triggers: Record<string, (minute: number) => Promise<unknown>> = {
     'failed-sign-ins': async (minute) => {
       for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
-    },
-    'rate-limited': async (minute) => {
-      for (let i = 0; i < RATE_LIMITED_REPEAT.count; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(minute))
     },
     'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
@@ -307,15 +309,19 @@ describe('security alerts (decision 0019)', () => {
     expect(await checkAlerts(context(), at(3))).toEqual([])
   })
 
-  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health' && rule !== 'feature-health' && rule !== 'backups' && rule !== 'limits'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
-    await triggers[rule](0.5)
+  it('has a trigger for every checked rule core registers, but limits', () => {
+    expect(alertRuleNames().filter(rule => !['plugin-health', 'feature-health', 'backups', 'limits'].includes(rule)).sort()).toEqual(Object.keys(triggers).sort())
+  })
+
+  it.each(Object.keys(triggers))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
+    await triggers[rule]!(0.5)
     expect(await checkAlerts(context(), at(1))).toEqual([rule])
     expect(sent).toHaveLength(2)
     const first = (await listAlerts(context())).find(alert => alert.rule === rule)!
     expect(first.emailedAt).not.toBeNull()
 
     // Again within the hour: no new alert, no email; the same alert counts it.
-    await triggers[rule](2.5)
+    await triggers[rule]!(2.5)
     expect(await checkAlerts(context(), at(3))).toEqual([])
     expect(sent).toHaveLength(2)
     const same = (await listAlerts(context())).filter(alert => alert.rule === rule)
@@ -324,7 +330,7 @@ describe('security alerts (decision 0019)', () => {
 
     // After the hour, a new alert and a new email.
     const later = ALERT_THROTTLE_MS / MINUTE + 5
-    await triggers[rule](later - 1)
+    await triggers[rule]!(later - 1)
     expect(await checkAlerts(context(), at(later))).toEqual([rule])
     expect(sent).toHaveLength(4)
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
@@ -437,7 +443,7 @@ describe('security alerts (decision 0019)', () => {
     const english = sent.find(message => message.to.includes('bob@example.org'))!
     expect(english.subject).toContain('Security alerts were switched off')
     expect(english.text).toContain('A new error: switched off by Bob')
-    expect(english.text).toContain('A plugin was installed, approved, revoked or stopped: switched off by Bob')
+    expect(english.text).toContain('A plugin installed, approved, revoked or stopped: switched off by Bob')
     expect(sent.find(message => message.to.includes('anna@example.org'))!.text).toContain('Een nieuwe fout: uitgezet door Bob')
 
     await updateAlertRules(context(admin), { rules: { 'new-error': true } })
@@ -451,7 +457,7 @@ describe('security alerts (decision 0019)', () => {
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
     // A query error aborts a Postgres transaction: without a savepoint, every later rule and the mark would fail.
-    const broken = { 'rate-limited': async (db: DbOrTx) => {
+    const broken = { 'user-roles': async (db: DbOrTx) => {
       await db.execute(sql`select * from no_such_table`)
       return null
     } }
@@ -464,7 +470,7 @@ describe('security alerts (decision 0019)', () => {
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
     logged.restore()
-    expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the rate-limited rule failed' }])
+    expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the user-roles rule failed' }])
     expect(seen[0]).toEqual({ alerts: 2, checked: at(1).toISOString() })
     expect(sent).toHaveLength(4)
 

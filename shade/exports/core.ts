@@ -120,6 +120,7 @@ export type { HealthProblem, PluginHealth } from '../features/plugin-manager/sha
 export type { FeatureHealth } from '../features/health/shared/health.ts'
 export * from '../features/ai/server/ai-changes.ts'
 export * from '../features/audit/server/audit.ts'
+export * from '../features/audit/server/refusals.ts'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {

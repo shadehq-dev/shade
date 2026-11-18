@@ -10,6 +10,8 @@ import { pluginKey } from '../../../kernel/plugins/names.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server/index.ts'
+// The plugin-health rule it raises, registered wherever it can be raised.
+import './alerts.ts'
 import { failedDeliveriesOf } from '../../forms/server/index.ts'
 import { failedJobsOf } from '../../queue/server/index.ts'
 import { failedWebhooksOf } from '../../webhooks/server/index.ts'
