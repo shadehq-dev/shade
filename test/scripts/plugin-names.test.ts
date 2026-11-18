@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RuleTester } from 'eslint'
 import { describe, expect, it } from 'vitest'
-import { EVERYDAY_WORDS, files, namedInFiles, pluginNames, pluginNamesPlugin } from '../../scripts/plugin-names.mjs'
+import { EVERYDAY_WORDS, PATH_ONLY_WORDS, files, namedInFiles, pluginNames, pluginNamesPlugin } from '../../scripts/plugin-names.mjs'
 
 /* Core never knows a plugin (decision 0007): the rule itself, and core as it is now. */
 describe('the plugin names rule', () => {
   const name = pluginNames()[0]!
   const word = [...EVERYDAY_WORDS][0]!
+  const keyword = [...PATH_ONLY_WORDS][0]!
 
   // A plugin's name in strings, template strings and names is flagged; in comments it is not.
   RuleTester.describe = describe
@@ -20,7 +21,11 @@ describe('the plugin names rule', () => {
       `/* like ${name} */ export const x = 1`,
       // A name that is an everyday word, as the word (decision 0013).
       `const meta = { property: 'og:type', content: '${word}' }`,
-      `const help = 'The ${word}. Its address.'`
+      `const help = 'The ${word}. Its address.'`,
+      // A name that is a word of the language itself (batch E5): core's own files and actions keep it.
+      `const file = './${keyword}-rows.ts'`,
+      `const action = 'instance.${keyword}'`,
+      `const key = '${keyword}.errors.empty'`
     ],
     invalid: [
       { code: `const source = '${name}'`, errors: [{ messageId: 'named' }] },
@@ -30,7 +35,10 @@ describe('the plugin names rule', () => {
       { code: `const slug = '${word}-pages'`, errors: [{ messageId: 'named' }] },
       { code: `const table = '${word}_redirects'`, errors: [{ messageId: 'named' }] },
       { code: `const action = '${word}.theme.read'`, errors: [{ messageId: 'named' }] },
-      { code: `const dir = '../plugins/${word}'`, errors: [{ messageId: 'named' }] }
+      { code: `const dir = '../plugins/${word}'`, errors: [{ messageId: 'named' }] },
+      // Its paths: its folder, its API and its admin pages.
+      { code: `const dir = '../plugins/${keyword}'`, errors: [{ messageId: 'named' }] },
+      { code: `const url = '/api/plugins/${keyword}/check'`, errors: [{ messageId: 'named' }] }
     ]
   })
 

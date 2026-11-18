@@ -1,8 +1,11 @@
-import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { forPlugin, bindRequestMember, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
-import type { Context } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
+import type { Config } from '../../config.ts'
+import { bodyLimit } from 'hono/body-limit'
+import { defaultBodyLimit } from '../middleware/body-limit.ts'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit, applyWebhook, withDelivery, withIdempotency } from '../middleware/protection.ts'
@@ -12,6 +15,25 @@ import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 
 export type PluginAuth = PluginRouteAuthKind
+
+/**
+ * The body limit of a request to `/api/plugins/<plugin>/*`: the API's default (BODY_LIMIT_BYTES), or the larger one a
+ * session route declares (`bodyLimit`, experimental: the import plugin's file). Before the body is read, so a request
+ * over it is refused (413, as over the default) without reaching the handler.
+ */
+export function pluginBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
+  const fallback = defaultBodyLimit(config)
+  const limits = new Map<number, MiddlewareHandler<AppEnv>>()
+  return async (c, next) => {
+    // The plugin's name from the path itself: this runs before the group's route has matched it.
+    const [, name = '', ...rest] = c.req.path.slice('/api/plugins'.length).split('/')
+    const match = matchPluginRoute((await c.var.runtime.plugins()).routes, c.req.method, name, `/${rest.join('/')}`)
+    const declared = match && routeAuthKind(match.route) === 'session' ? match.route.bodyLimit : undefined
+    if (declared === undefined) return fallback(c, next)
+    if (!limits.has(declared)) limits.set(declared, bodyLimit({ maxSize: declared }))
+    return limits.get(declared)!(c, next)
+  }
+}
 
 /**
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitors' traffic to the
@@ -76,6 +98,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       // A personal route takes the session only, never an automation token (decision 0006 point 12).
       ctx = await contextFromSession(c, { tokens: !route.personal })
       if (!ctx.actor) throw unauthorized()
+      // A member signed in with the cookie (never a token) may start work the plugin finishes later as them (`startMemberRun`, decision 0050 point 11).
+      if (ctx.via === 'admin') bindRequestMember(ctx, ctx.actor.id, match.plugin)
     } else if (auth === 'token') {
       ctx = await contextFromToken(c, 'content')
     } else if (auth === 'user') {

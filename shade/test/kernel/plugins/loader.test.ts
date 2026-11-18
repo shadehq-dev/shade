@@ -204,6 +204,17 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(plugin({ auth: 'public', rateLimit: limit, cache: 60 as never }))).toThrow(/cache must be \{ maxAgeSeconds, staleWhileRevalidateSeconds\? \}/)
   })
 
+  it('takes a body limit of its own on session routes only, a whole number up to 10 MB (batch E5)', () => {
+    const handler = async () => null
+    const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'POST', path: '/files', bodyLimit: 6 * 1024 * 1024, handler })))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'POST', path: '/files', auth: 'token', bodyLimit: 1024, handler }))))
+      .toThrow(/POST \/files: bodyLimit is for session routes only/)
+    for (const bodyLimit of [0, 1.5, 10 * 1024 * 1024 + 1, '1024' as never]) {
+      expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'POST', path: '/files', bodyLimit, handler }))), String(bodyLimit)).toThrow(/bodyLimit must be a whole number of bytes from 1 to/)
+    }
+  })
+
   it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0011)', () => {
     const handler = async () => null
     const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })

@@ -7,5 +7,6 @@ export const toggleServer: ServerFieldType = {
   fromText: () => (text) => {
     const word = text.trim().toLowerCase()
     return ['true', 'yes', 'ja', '1'].includes(word) ? true : ['false', 'no', 'nee', '0'].includes(word) ? false : text
-  }
+  },
+  toText: () => value => (value === true ? 'true' : 'false')
 }

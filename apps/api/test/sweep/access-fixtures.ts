@@ -131,9 +131,6 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/collections/:slug': { body: { data: {} } },
   'PUT /api/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
   'POST /api/collections/:slug/:id/versions/:versionId/restore': { body: { baseVersionId: null } },
-  // A picture, not a .csv or .json file: refused after the permission check (422).
-  'POST /api/collections/:slug/imports': { file: true },
-  'POST /api/collections/:slug/imports/check': { file: true },
   'POST /api/email/test': { body: { to: 'nobody@example.test' } },
   'POST /api/email/suppressions': { body: { address: 'sweep-blocked@example.test' } },
   'POST /api/v1/user/email/events/:token': { body: { event: 'hard_bounce', email: 'nobody@example.test' } },

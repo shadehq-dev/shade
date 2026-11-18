@@ -152,6 +152,13 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   title, button and wording in its props and default slot; `blocked` holds the button while the kind's own fields are
   not ready, `show-result` asks for the result and shows it in the `done` slot, and `factors` hands the kind its details. Tested in
   `shade/test/features/team/server/take-data.test.ts` (two made-up kinds) and per kind beside the kind.
+- **Member runs** (decision 0050 point 11; batch E5): `server/member-runs.ts`, table `team_member_runs`
+  (`server/member-runs.sql.ts`). `startMemberRun` starts one in a trusted plugin's session route for the member the
+  dispatcher recorded there (`bindRequestMember` and `requestMemberOf` in `kernel/context.ts`; a cookie, never a token),
+  `actAsTeamMember` gives a job the member's actor as they are now (refused for another plugin's run, an ended one, a
+  member no longer active, an untrusted plugin), `endMemberRun` ends it; a plugin's runs go with its uninstall
+  (`registerPluginOwnedData`). In the SDK, experimental; the import plugin is the first user. Tested in
+  `shade/test/features/team/server/member-runs.test.ts`.
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests

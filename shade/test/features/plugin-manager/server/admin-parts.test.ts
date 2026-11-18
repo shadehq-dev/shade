@@ -69,6 +69,17 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
+  it('takes buttons on every collection’s list, each a link to one of the plugin’s own pages (batch E5)', () => {
+    const action = { label: 'Import', icon: 'i-lucide-file-up', to: '/plugins/slot-test/import' }
+    expect(() => validatePlugin(withAdmin({ listActions: [action] }))).not.toThrow()
+    expect(adminPartsView({ listActions: [action] } as PluginAdmin, file => file, false).listActions).toEqual([action])
+    // A link elsewhere, or one that runs a component, is refused.
+    expect(() => validatePlugin(withAdmin({ listActions: [{ ...action, to: '/settings' }] }))).toThrow(/list action "Import"/)
+    expect(() => validatePlugin(withAdmin({ listActions: [{ ...action, file: 'admin/Import.vue' }] }))).toThrow(/Unrecognized key: "file"/)
+    // Shown on the list, never a place that runs code there: not in the places the install lists.
+    expect(adminPlacesOf({ listActions: [action] } as PluginAdmin)).toEqual({})
+  })
+
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
     expect(() => validatePlugin(withAdmin({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
@@ -235,7 +246,8 @@ describe('the admin parts the server knows of', () => {
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       contactPanels: [],
-      settings: []
+      settings: [],
+      listActions: []
     })
   })
 })

@@ -342,6 +342,10 @@
       }
     },
     "errors": {
+      "memberRunUntrusted": "Only trusted plugins act for a team member",
+      "memberRunSessionOnly": "Only a team member signed in on this request starts work for later",
+      "memberRunNotFound": "No team member started this work in this plugin",
+      "memberRunInactive": "The team member who started this work is no longer active",
       "roleTaken": "A role \"{key}\" already exists",
       "roleInUse": "Team members still have this role ({count}): give them another role first",
       "programToken": "A program's token is revoked with its program, on the Programs screen",

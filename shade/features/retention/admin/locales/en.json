@@ -31,8 +31,6 @@
       "versionsHelp": "Counted from when the version was saved. The latest and the published version are always kept.",
       "trash": "Trash",
       "trashHelp": "Counted from when an entry or a media item was deleted. Until then it can be restored from the Trash.",
-      "entryImports": "Finished imports of entries",
-      "entryImportsHelp": "Counted from when an import ended: its result and the rows it could not import, with what the file held for them.",
       "pluginBackups": "Backups of uninstalled plugins",
       "pluginBackupsHelp": "Counted from the uninstall. Until then the plugin's data can be restored or downloaded.",
       "payments": "Payments",
