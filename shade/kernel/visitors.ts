@@ -9,7 +9,7 @@ import type { ServiceContext } from './context.ts'
 /** User agents that are not people: crawlers, link previews, monitors, headless browsers and HTTP libraries. */
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
-/** A purpose: lower-case letters, digits, `.`, `-` and `_`, such as `commerce.unpaid` (1 to 64 characters). */
+/** A purpose: lower-case letters, digits, `.`, `-` and `_`, such as `shop.unpaid` (1 to 64 characters). */
 const PURPOSE = /^[a-z0-9][a-z0-9._-]{0,63}$/
 
 /** A day the key is for: `YYYY-MM-DD`. */
