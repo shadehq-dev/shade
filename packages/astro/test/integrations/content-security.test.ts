@@ -118,6 +118,12 @@ describe('content security policy', () => {
     expect(withContentSecurity(out, options)).toBe(out)
   })
 
+  it('lets the pages fetch islands from the island route\'s own address, its origin only (plan FK1)', () => {
+    const html = '<html><head><meta charset="utf-8" /><title>x</title></head></html>'
+    const policy = /content="([^"]+)"/.exec(withContentSecurity(html, { ...options, islandUrl: 'https://islands.api.example/x' }))![1]!
+    expect(policy).toContain('connect-src \'self\' https://admin.example https://islands.api.example;')
+  })
+
   it('gives the preview the same policy as a header, framed only by the admin', () => {
     const policy = previewPolicy(page('<script>bridge()</script>', '<script>injected()</script>'), { ...options, mediaBaseUrl: 'https://admin.example/uploads', adminOrigin: 'https://admin.example/admin' })
     expect(policy).toContain(`script-src 'self' 'wasm-unsafe-eval' ${sha('bridge()')};`)

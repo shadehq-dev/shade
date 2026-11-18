@@ -425,6 +425,12 @@ importers:
         specifier: workspace:*
         version: link:../tree
 
+  packages/cloudflare:
+    dependencies:
+      '@shadestack/client':
+        specifier: workspace:*
+        version: link:../client
+
   packages/expressions: {}
 
   packages/interactions:

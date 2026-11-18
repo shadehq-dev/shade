@@ -22,6 +22,8 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 /** Other plugins a site's tests install first, each its folder (decision 0013: the plugin that keeps the website's pages). */
 export interface SiteE2eOptions {
   plugins?: readonly (URL | string)[]
+  /** `cloudflare`: the site built for Cloudflare and served by its Worker on workerd (`wrangler dev`, plan FK1). */
+  host?: 'cloudflare'
 }
 
 const folderOf = (dir: URL | string) => (typeof dir === 'string' ? dir : fileURLToPath(dir))
@@ -72,7 +74,7 @@ export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {
     outputDir: join(dir, 'e2e', 'test-results'),
     reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: pluginList(options.plugins ?? []) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: pluginList(options.plugins ?? []), ...(options.host ? { SITE_HOST: options.host } : {}) } }
   }
 }
 

@@ -13,8 +13,7 @@
   },
   "include": [
     "src/**/*.ts",
-    "test/**/*.ts",
-    "src/static-host/worker.js"
+    "test/**/*.ts"
   ],
   "exclude": [
     "src/blocks/index.ts",

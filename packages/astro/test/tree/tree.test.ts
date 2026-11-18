@@ -2,7 +2,8 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
 import { INTERACTION_ATTRIBUTE as RUNTIME_ATTRIBUTE } from '@shadestack/interactions/runtime'
 import { headData, INTERACTION_ATTRIBUTE, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
-import { FIXTURES, fixtureResult, normalizeHtml } from '@shadestack/render/conformance'
+import { deferServerIslands } from '@shadestack/client/islands'
+import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import Badge from '../testing/fixtures/Badge.astro'
 import { applyCacheHeaders } from '../../src/tree/cache.ts'
 import PersonalPage from '../testing/fixtures/PersonalPage.astro'
@@ -72,6 +73,17 @@ describe('deferred server islands', () => {
       vi.unstubAllGlobals()
     }
   })
+})
+
+describe('sealed server islands (the island route of a static host, plan FK1)', () => {
+  for (const fixture of DEFERRED_FIXTURES) {
+    it(`${fixture.name}: the placeholders hold their sealed payload, the rest of the page as it is`, async () => {
+      const sealed = await deferServerIslands(resolvePage(fixture.input), { SHADE_ISLAND_SECRET: CONFORMANCE_ISLAND_SECRET })
+      const html = await container.renderToString(ShadeTree, { props: { result: sealed } })
+      expect(normalizeHtml(withoutTokens(html))).toBe(normalizeHtml(fixture.html))
+      expect(html).not.toContain('Welcome back')
+    })
+  }
 })
 
 describe('ShadeTree for Astro: what it is given', () => {
