@@ -37,7 +37,15 @@ const headScripts: Handle = async ({ event, resolve }) => {
 }
 
 /**
- * The editor's pages (README: "Pages made in SHADE"): the preview's headers and policy, and the canvas's; and the
- * head's scripts on every page.
+ * The mode a page made in SHADE starts in (the theme's default, which `(shade)/+layout.server.ts` reads) on `<html>`,
+ * where the colour mode script and the mode switch look for it.
  */
-export const handle = sequence(shadePreviewHandle(env, dev), canvas, headScripts)
+const startingMode: Handle = ({ event, resolve }) => resolve(event, {
+  transformPageChunk: ({ html }) => event.locals.shadeMode ? html.replace('<html lang="en">', `<html lang="en" data-shade-mode="${event.locals.shadeMode}">`) : html
+})
+
+/**
+ * The editor's pages (README: "Pages made in SHADE"): the preview's headers and policy, and the canvas's; the head's
+ * scripts on every page; and the mode a page starts in.
+ */
+export const handle = sequence(shadePreviewHandle(env, dev), canvas, headScripts, startingMode)

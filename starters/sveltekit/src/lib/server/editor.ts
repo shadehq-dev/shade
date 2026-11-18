@@ -3,7 +3,7 @@
  * files the README lists under "Pages made in SHADE" when the site doesn't use it.
  */
 import * as env from '$app/env/private'
-import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, renderPublishedPage, renderPublishedPart, themeToCss, type PageRenderOptions, type PublishedPage } from '@shadestack/client/render'
+import { fontFacesCss, hasMainHeading, mergeInteractions, MODE_SCRIPT, renderPublishedPage, renderPublishedPart, startingMode, themeToCss, type PageRenderOptions, type PublishedPage } from '@shadestack/client/render'
 import { shadeFromEnv } from '@shadestack/sveltekit'
 
 /** The read client with the website plugin's pages, preview and canvas. */
@@ -45,14 +45,16 @@ async function siteStyles(): Promise<string> {
 
 /**
  * The head of a page made in SHADE: the colour mode script (with dark colours), the site's styles and the theme
- * after them, so a theme saved since the last publish wins. Compiled and checked by SHADE: written as they are.
+ * after them, so a theme saved since the last publish wins. Compiled and checked by SHADE: written as they are. With
+ * the mode the page starts in (the theme's default), which `hooks.server.ts` writes on `<html>`.
  */
-export async function headHtml(): Promise<string> {
+export async function pageHead(): Promise<{ html: string, mode: 'light' | 'dark' | undefined }> {
   const [data, styles] = await Promise.all([site().site(), siteStyles()])
   const theme = data.theme
-  return [
+  const html = [
     theme?.darkColors ? `<script>${MODE_SCRIPT}</script>` : '',
     styles ? `<style data-shade-styles>${styles}</style>` : '',
     theme ? `<style>${fontFacesCss(data.fontFaces ?? []) + themeToCss(theme)}</style>` : ''
   ].join('')
+  return { html, mode: startingMode(theme) }
 }

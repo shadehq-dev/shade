@@ -27,7 +27,7 @@ import type { AttributeValues, TemplateNode } from './resolved.ts'
  */
 
 export { DIALOG_LEVELS, EMBED_RATIOS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
-export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode.ts'
+export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY, startingMode } from './mode.ts'
 export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion.ts'
 
 /** What an embed's notice says, in a page's language: Dutch on Dutch pages, English otherwise. */

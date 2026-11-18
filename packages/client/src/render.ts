@@ -11,7 +11,7 @@ export { fontFacesCss, hasMainHeading, themeToCss, type FontFace, type PageMedia
 export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor.ts'
 export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions, type ServerIslandRouteSettings } from './islands.ts'
 /** A site with dark colours (`theme.darkColors`) puts it first in its `<head>`, as an inline script: the visitor's chosen mode before the page draws. */
-export { MODE_SCRIPT } from '@shadestack/render'
+export { MODE_SCRIPT, startingMode } from '@shadestack/render'
 
 /*
  * A published page as `resolvePage` (`@shadestack/render`) takes it (review rendering 1): its components, the items of

@@ -7,7 +7,7 @@ import type { RenderResult } from '@shadestack/nuxt'
 
 const props = defineProps<{
   page: {
-    head: { locale: string, modeScript: string | null, styles: string, theme: string }
+    head: { locale: string, mode: 'light' | 'dark' | null, modeScript: string | null, styles: string, theme: string }
     seo: { title: string, description?: string | null | undefined, noindex?: boolean | undefined }
     hiddenTitle: string | null
     result: RenderResult
