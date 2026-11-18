@@ -6,7 +6,7 @@ from the flake) and [0020](0020-releases-licence-and-names.md) point 1 (a releas
 stays the reference way to run SHADE.
 
 ## Context
-An instance is SHADE's one image, Postgres and Redis, anywhere Docker runs (0002 point 1). NixOS runs that image
+An instance is SHADE's one image, Postgres and Redis (0002 point 1). NixOS runs that image
 today: `deploy/compose.yml` under Docker, or the same three containers declared with `virtualisation.oci-containers`.
 Neither is native: the instance is a black box to the system's configuration, its files live in a Docker volume, and
 an operator who runs everything else from one NixOS configuration has to run SHADE apart.
@@ -31,7 +31,7 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
 
 ## Decision
 1. **A second way to run one SHADE release.** An instance is one SHADE release plus Postgres plus Redis: from the image
-   anywhere Docker runs, or natively on NixOS from the flake. Both run the same code at the same version: the same
+   wherever the image runs, or natively on NixOS from the flake. Both run the same code at the same version: the same
    API bundle, admin files, migrations and console commands, the same container roles (here: systemd services), the
    same environment variables. One instance per client, never a shared database or process, as in 0002 point 1.
 2. **The flake lives in `shade`.** A `flake.nix` at the repository's root, released with every version
@@ -118,3 +118,4 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
 - 15 November 2026: proposed, with Dimitri's answers (in `shade`, experimental in 0.1, the npm `workerd` patched), from a
   reading of the code at workspace `7fa6586`.
 - 15 November 2026: accepted by Dimitri.
+- 18 November 2026: principles review (Dimitri): "anywhere Docker runs" dropped with 0002 point 1's rewording (the image or the flake).

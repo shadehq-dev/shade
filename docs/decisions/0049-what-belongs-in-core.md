@@ -42,7 +42,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
    only kind that goes. Core builds the common web's primitives ahead of their users, so plugin authors find them
    ready (Dimitri, 15 November 2026; reading (b) of shade-workspace: plans/core-structure-review-2026-11-15.md): the
    primitive gaps (point 9.9) are built before the first release. "When a first plugin needs it" holds for product
-   features only, which are plugins anyway (point 3).
+   features only, which are plugins anyway (point 3); no product feature is built on speculation. **Never without a
+   user**: each primitive ships with its first user, written against the public SDK only, never core's internals: an
+   official plugin, or a fixture that follows a planned plugin's real flow.
 3. **Product features are plugins.** Forms, a payment provider's logic, booking rules, editorial workflow (schedules,
    reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
    Calendars are split ([0055](0055-the-business-layer.md) point 8): opening rules and holds are business parts, slot
@@ -54,7 +56,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
 4. **Strict inside, general extension points outside.** Core offers general extension points (collections, json fields with a
    plugin's check, hooks, one event bus, routes, admin and editor slots, data sources) rather than a manifest part per
    need.
-5. **Optional means removable.** What an instance can do without can be switched off without its code running.
+5. **Optional means removable.** What an instance can do without can be switched off without its code running. The
+   guarantees (point 1) and the business layer ([0055](0055-the-business-layer.md) point 5) are not optional: they are always
+   on.
 6. **A complexity budget.** A feature is explained on one page; every table has an owner and a reason; a decision
    record fits a few pages, with its history in an appendix.
 7. (built 16 November 2026: trust, batch B4a; the one install screen, batch B4b) **Third-party plugins stay.** The untrusted sandbox and the approval flow ([0007](0007-trusted-and-untrusted-plugins.md))
@@ -263,3 +267,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: point 9.9's editable emails for plugins and address watchers built with batch C8 ([0010](0010-services-shade-gives-plugins.md) point 32): the manifest part `emailTemplates` with commerce's order confirmation and appointments' booking confirmation as users, and address changes as the event `team.member.email-changed`; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 - 18 November 2026: point 9.9's shared spam helper built with batch C7 (`kernel/spam.ts`: the honeypot `website`, the fill time `elapsedMs` of at least 3 seconds and 5 posts per IP in 10 minutes, as the forms and appointments checked them by hand), exported as `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`; core's forms and appointments' bookings use it, visitors see no change; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 - 18 November 2026: the business layer ([0055](0055-the-business-layer.md)) added to point 1's safe primitives; point 3 splits calendars between business time rules and holds and appointments' booking rules (Dimitri).
+- 18 November 2026: principles review (Dimitri): point 2 takes in the batch plan's "built with a user" (each primitive ships with its first user, on the public SDK only; no speculative product features); point 5 exempts the guarantees and the business layer.

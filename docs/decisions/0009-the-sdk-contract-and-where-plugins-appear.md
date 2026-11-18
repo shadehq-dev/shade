@@ -111,7 +111,9 @@ where plugins add modules.
    **Experimental manifest parts** (15 November 2026, batch Q4 of [0049](0049-what-belongs-in-core.md)). A contract
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
-   major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
+   major (`earliestRemoval(version, true)`). Experimental covers the SDK's shape only: what a plugin stores through an
+   experimental part follows the release rules like any stored data ([0002](0002-an-instance-anywhere-docker-runs.md) point 6), and the
+   second user that makes a name stable is a different plugin, never a fixture. In 0.1 these manifest parts are experimental, because work planned in
    0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms`, `payments` and `oauth`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
@@ -584,3 +586,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: `SettingRow` and `ConnectionCard` join the admin patterns, experimental; every toggle field is
   drawn as a `SettingRow` (point 16; plan admin-patterns, AP3).
 - 18 November 2026: `importBulkSubscribers` and its types join the experimental bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31.7; point 6).
+- 18 November 2026: principles review (Dimitri): point 6: "experimental" covers the SDK's shape only; stored data follows the release rules, and a second user is a different plugin, not a fixture.
