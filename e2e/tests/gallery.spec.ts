@@ -57,7 +57,7 @@ test('the gallery\'s overlays open, and the page stays accessible with a modal a
 
 test('the gallery shows every admin pattern, and their controls work by keyboard', async ({ page }) => {
   await page.goto('/gallery')
-  for (const id of ['page-header', 'stat-card', 'rank-list', 'bar-chart', 'copy-field', 'setting-row', 'connection-card', 'section-label']) {
+  for (const id of ['page-header', 'stat-card', 'rank-list', 'bar-chart', 'copy-field', 'status-badge', 'key-value', 'timeline', 'list-detail', 'setting-row', 'connection-card', 'section-label']) {
     await expect(page.getByTestId(`gallery-pattern-${id}`)).toBeVisible()
   }
   await expect(page.getByTestId('gallery-patterns-empty')).toHaveCount(0)
@@ -103,4 +103,38 @@ test('the gallery shows every admin pattern, and their controls work by keyboard
   await expect(sendcloud).toContainText('Connected')
   await expect(sendcloud).toContainText('shop-42')
   await expect(sendcloud.getByRole('button', { name: 'Disconnect Sendcloud' })).toBeVisible()
+})
+
+test('a list\'s item opens beside it on a wide screen and as a sheet on a phone; states, facts and history are said in words', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/gallery')
+
+  // A state is a word beside its dot; a fact without a value is left out; a history entry carries its time.
+  await expect(page.getByTestId('gallery-pattern-status-badge')).toContainText('Awaiting payment')
+  const facts = page.getByTestId('gallery-pattern-key-value')
+  await expect(facts.locator('dt')).toHaveText(['Status', 'Placed', 'Payment', 'Address'])
+  const history = page.getByTestId('gallery-pattern-timeline')
+  await expect(history.locator('time').first()).toHaveAttribute('datetime', '2026-11-12T13:03:00Z')
+  await expect(history).toContainText('Nothing has happened yet.')
+
+  // Wide: beside the list, focused, and Escape gives the focus back to the row's button.
+  const list = page.getByTestId('gallery-pattern-list-detail')
+  const number = list.getByRole('button', { name: '2026-000042' })
+  await number.click()
+  const detail = list.getByRole('complementary', { name: 'Order 2026-000042' })
+  await expect(detail).toBeFocused()
+  await expect(detail).toContainText('Awaiting payment')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(detail).toHaveCount(0)
+  await expect(number).toBeFocused()
+
+  // A phone: a sheet, closed by its button.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await list.getByRole('button', { name: '2026-000041' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Order 2026-000041' })
+  await expect(sheet).toContainText('Paid')
+  await expectAccessible(page)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
 })
