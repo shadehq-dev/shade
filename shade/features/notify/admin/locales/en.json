@@ -2,8 +2,12 @@
   "notify": {
     "errors": {
       "attachmentsAtOnce": "Attachments go only with a notification sent at once",
+      "noChannel": "No channel can reach this person now: set up email, or the channel they chose",
       "notLater": "Not with a later time",
-      "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code"
+      "notOffered": "Not a channel this plugin offers: {channels}",
+      "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code",
+      "requestUserOnly": "Only the signed-in user of this request chooses their channels",
+      "signedInOnly": "Only a signed-in user chooses their channels"
     }
   }
 }

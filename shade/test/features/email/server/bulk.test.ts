@@ -1,0 +1,301 @@
+// Users tells email which language an editor chose (registered at load, as in the API).
+import '../../../../features/team/server/kept-data.ts'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
+import '../../../../features/plugin-manager/server/capabilities.ts'
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createVault } from '../../../../kernel/vault.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
+import { sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../features/email/server/bulk.ts'
+import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { setLimits } from '../../../../features/limits/server/limits.ts'
+import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
+import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+
+/*
+ * Bulk mail rules (decision 0010 point 31, batch C4): double opt-in with proof, List-Unsubscribe with one click,
+ * suppression per list, and the wall between bulk and transactional mail. The probe plugin's HTTP flow is in
+ * apps/api/test/http/controllers/plugins.newsletter.test.ts.
+ */
+
+const URLS = { confirmUrl: 'https://example.org/api/v1/user/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/user/newsletter/unsubscribe' }
+const CONSENT = 'I want the launch announcements. I can unsubscribe at any time.'
+
+describe('bulk mail rules', () => {
+  let test: TestDatabase
+  let sent: Parameters<EmailDriver['send']>[0][]
+  let failWith: string | null
+  const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    sent = []
+    failWith = null
+    await loadPlugins([
+      { name: 'news', version: '1.0.0', description: 'Has a list', capabilities: { email: {} } },
+      { name: 'other', version: '1.0.0', description: 'Has a list too', capabilities: { email: {} } },
+      { name: 'quiet', version: '1.0.0', description: 'Sends none' }
+    ], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['news', 'other', 'quiet'], ['news', 'other', 'quiet'])
+    await updateEmailSettings(base(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
+  })
+  afterEach(async () => {
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch([], [])
+    setLimits()
+    await test.drop()
+  })
+
+  const base = (): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} },
+    vault,
+    mail: {
+      send: async (message) => {
+        if (failWith) throw new Error(failWith)
+        sent.push(message)
+      }
+    }
+  })
+  const as = (plugin: string) => asPlugin(base(), plugin)
+  const news = () => as('news')
+
+  const signUp = (address: string, list = 'launch', ctx = news(), now = new Date()) => requestBulkSubscription(ctx, {
+    list, address, consentText: CONSENT, source: '/newsletter', confirmUrl: URLS.confirmUrl,
+    subject: 'Please confirm', text: 'Confirm here: {confirmUrl}\n'
+  }, now)
+  const confirmTokenOf = (message: { text: string }) => new URL(/https:\S+/.exec(message.text)![0]).searchParams.get('token')!
+  const rowOf = async (address: string, list = 'launch', plugin = 'news') => (await test.db.select().from(tables.emailBulkSubscriptions)
+    .where(and(eq(tables.emailBulkSubscriptions.plugin, plugin), eq(tables.emailBulkSubscriptions.list, list), eq(tables.emailBulkSubscriptions.address, address))))[0]!
+  const bulk = (to: string, list = 'launch', ctx = news()) => sendBulkEmail(ctx, { list, to, subject: 'Launch day', text: 'We are live.', unsubscribeUrl: URLS.unsubscribeUrl })
+  /** A subscriber who went through the whole double opt-in. */
+  async function subscribe(address: string, list = 'launch', ctx = news()) {
+    await signUp(address, list, ctx)
+    await confirmBulkSubscription(ctx, { token: confirmTokenOf(sent.at(-1)!) })
+    sent = []
+  }
+
+  it('keeps a sign-up pending, with its proof, until the person follows the link in the confirmation mail', async () => {
+    const before = new Date()
+    expect(await signUp('Ann@Example.org')).toEqual({ status: 'sent' })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.to).toEqual(['ann@example.org'])
+    expect(sent[0]!.text).not.toContain('{confirmUrl}')
+    expect(sent[0]!.headers).toBeUndefined()
+    const pending = await rowOf('ann@example.org')
+    expect(pending).toMatchObject({ status: 'pending', consentText: CONSENT, source: '/newsletter', confirmedAt: null })
+    expect(pending.requestedAt.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000)
+    // The token is only in the mail: the database keeps its hash.
+    expect(JSON.stringify(pending)).not.toContain(confirmTokenOf(sent[0]!))
+
+    // Nothing from the list before the confirmation.
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'not-subscribed' })
+    expect(sent).toHaveLength(1)
+
+    expect(await confirmBulkSubscription(news(), { token: confirmTokenOf(sent[0]!) })).toEqual({ list: 'launch', address: 'ann@example.org' })
+    const confirmed = await rowOf('ann@example.org')
+    expect(confirmed).toMatchObject({ status: 'confirmed', consentText: CONSENT })
+    expect(confirmed.confirmedAt).toBeInstanceOf(Date)
+    // Following the link again changes nothing.
+    await confirmBulkSubscription(news(), { token: confirmTokenOf(sent[0]!) })
+    expect((await rowOf('ann@example.org')).confirmedAt).toEqual(confirmed.confirmedAt)
+    expect(await signUp('ann@example.org')).toEqual({ status: 'already' })
+  })
+
+  it('refuses a confirmation that is wrong, expired, from a link of another plugin, or from before the person left', async () => {
+    const start = new Date()
+    await signUp('ann@example.org', 'launch', news(), start)
+    const token = confirmTokenOf(sent[0]!)
+    await expect(confirmBulkSubscription(news(), { token: 'x'.repeat(43) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(confirmBulkSubscription(as('other'), { token })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(confirmBulkSubscription(news(), { token }, new Date(start.getTime() + CONFIRM_TTL_MS + 1000))).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await rowOf('ann@example.org')).status).toBe('pending')
+
+    await confirmBulkSubscription(news(), { token })
+    const { unsubscribeToken } = await rowOf('ann@example.org')
+    await unsubscribeBulk(news(), { token: unsubscribeToken })
+    // The old confirmation link must not join the person again.
+    await expect(confirmBulkSubscription(news(), { token })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await rowOf('ann@example.org')).status).toBe('unsubscribed')
+  })
+
+  it('sends a list\'s mail with the one-click unsubscribe headers (RFC 8058) and a footer, logged as bulk', async () => {
+    await subscribe('ann@example.org')
+    expect(await bulk('Ann@example.org')).toEqual({ sent: true })
+    const { unsubscribeToken } = await rowOf('ann@example.org')
+    const link = `${URLS.unsubscribeUrl}?token=${unsubscribeToken}`
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.to).toEqual(['ann@example.org'])
+    expect(sent[0]!.headers).toEqual({ 'List-Unsubscribe': `<${link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', 'Precedence': 'bulk' })
+    expect(sent[0]!.text).toBe(`We are live.\n\n--\nYou receive this email because you subscribed. Unsubscribe: ${link}`)
+    expect(await test.db.select({ kind: tables.emailLog.kind, source: tables.emailLog.source, status: tables.emailLog.status }).from(tables.emailLog))
+      .toEqual([{ kind: 'transactional', source: 'news', status: 'sent' }, { kind: 'bulk', source: 'news', status: 'sent' }])
+    // Dutch footer on request.
+    await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Lancering', text: 'We zijn live.', language: 'nl', unsubscribeUrl: URLS.unsubscribeUrl })
+    expect(sent.at(-1)!.text).toContain('Afmelden: ')
+  })
+
+  it('unsubscribes with one click, only that list and that address, and stops the mail', async () => {
+    await subscribe('ann@example.org')
+    await subscribe('ann@example.org', 'offers')
+    await subscribe('bob@example.org')
+    const { unsubscribeToken } = await rowOf('ann@example.org')
+    expect(await unsubscribeBulk(news(), { token: unsubscribeToken, via: 'one-click' })).toEqual({ list: 'launch', address: 'ann@example.org' })
+    expect(await rowOf('ann@example.org')).toMatchObject({ status: 'unsubscribed', endedBy: 'one-click' })
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'not-subscribed' })
+    // Leaving twice is fine; other lists and other people stay.
+    await unsubscribeBulk(news(), { token: unsubscribeToken })
+    expect((await rowOf('ann@example.org')).endedBy).toBe('one-click')
+    expect((await rowOf('ann@example.org', 'offers')).status).toBe('confirmed')
+    expect((await rowOf('bob@example.org')).status).toBe('confirmed')
+    expect(await bulk('bob@example.org')).toEqual({ sent: true })
+    // A forged or another plugin's token opens nothing.
+    await expect(unsubscribeBulk(news(), { token: 'y'.repeat(43) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(unsubscribeBulk(as('other'), { token: (await rowOf('bob@example.org')).unsubscribeToken })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await rowOf('bob@example.org')).status).toBe('confirmed')
+  })
+
+  it('keeps lists apart per plugin: the same address on another plugin\'s list is another subscription', async () => {
+    await subscribe('ann@example.org')
+    expect(await bulk('ann@example.org', 'launch', as('other'))).toEqual({ sent: false, reason: 'not-subscribed' })
+  })
+
+  it('never mails a bounced or complaining address again on any list, and refuses its sign-ups', async () => {
+    await subscribe('ann@example.org')
+    await subscribe('ann@example.org', 'offers')
+    await subscribe('bob@example.org')
+    await recordSuppression(test.db, { kind: 'hard', address: 'ann@example.org', source: 'smtp' })
+    await recordSuppression(test.db, { kind: 'complaint', address: 'bob@example.org', source: 'brevo' })
+    expect(await rowOf('ann@example.org')).toMatchObject({ status: 'bounced', endedBy: 'bounce' })
+    expect((await rowOf('ann@example.org', 'offers')).status).toBe('bounced')
+    expect(await rowOf('bob@example.org')).toMatchObject({ status: 'complained', endedBy: 'complaint' })
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'not-subscribed' })
+    expect(await bulk('bob@example.org')).toEqual({ sent: false, reason: 'not-subscribed' })
+    // Signing up again does nothing while the block stands: no mail, no change.
+    expect(await signUp('ann@example.org')).toEqual({ status: 'blocked' })
+    expect(sent).toEqual([])
+    expect((await rowOf('ann@example.org')).status).toBe('bounced')
+  })
+
+  it('does not send to a confirmed address an admin blocked meanwhile', async () => {
+    await subscribe('ann@example.org')
+    await test.db.insert(tables.emailSuppressions).values({ address: 'ann@example.org', reason: 'manual', source: 'admin' })
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
+    expect(sent).toEqual([])
+  })
+
+  it('lets a person who left join again, but only through a new confirmation, and never mails them before it', async () => {
+    await subscribe('ann@example.org')
+    await unsubscribeBulk(news(), { token: (await rowOf('ann@example.org')).unsubscribeToken })
+    const { unsubscribeToken } = await rowOf('ann@example.org')
+    expect(await signUp('ann@example.org', 'launch', news(), new Date(Date.now() + CONFIRM_COOLDOWN_MS + 1000))).toEqual({ status: 'sent' })
+    expect(await rowOf('ann@example.org')).toMatchObject({ status: 'pending', unsubscribeToken, endedBy: null })
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'not-subscribed' })
+    await confirmBulkSubscription(news(), { token: confirmTokenOf(sent.at(-1)!) })
+    expect(await bulk('ann@example.org')).toEqual({ sent: true })
+  })
+
+  it('sends one confirmation an hour per subscription and a few hundred per plugin, so sign-ups cannot fill an inbox', async () => {
+    const start = new Date()
+    expect(await signUp('victim@example.org', 'launch', news(), start)).toEqual({ status: 'sent' })
+    for (let i = 0; i < 20; i++) expect(await signUp('victim@example.org', 'launch', news(), new Date(start.getTime() + i * 1000))).toEqual({ status: 'cooldown' })
+    expect(sent).toHaveLength(1)
+    expect(await signUp('victim@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 1000))).toEqual({ status: 'sent' })
+
+    await test.db.insert(tables.emailBulkSubscriptions).values(Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => ({
+      plugin: 'news', list: 'launch', address: `fill${i}@example.org`, status: 'pending', consentText: CONSENT, unsubscribeToken: `fill-token-${i}`, confirmSentAt: new Date(start.getTime() + CONFIRM_COOLDOWN_MS)
+    })))
+    sent = []
+    expect(await signUp('new@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 2000))).toEqual({ status: 'limited' })
+    expect(sent).toEqual([])
+    // Another plugin has its own allowance.
+    expect(await signUp('new@example.org', 'launch', as('other'), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 2000))).toEqual({ status: 'sent' })
+  })
+
+  it('keeps bulk mail out of the day\'s limit, so a confirmation of an order still goes', async () => {
+    for (let i = 0; i < 5; i++) await subscribe(`reader${i}@example.org`)
+    // The five confirmation mails above count (transactional); five bulk mails more would not.
+    setLimits({ 'emails-per-day': 6 })
+    for (let i = 0; i < 5; i++) expect(await bulk(`reader${i}@example.org`)).toEqual({ sent: true })
+    sent = []
+    const order = await sendEmail(as('other'), { to: ['ann@example.org'], subject: 'Your order', text: 'Thanks' })
+    expect(order).toEqual({ sent: ['ann@example.org'], suppressed: [], limited: false })
+    expect(sent.map(message => message.subject)).toEqual(['Your order'])
+  })
+
+  it('has its own cap per plugin, which another plugin\'s mail and transactional mail never feel', async () => {
+    await subscribe('ann@example.org')
+    await test.db.insert(tables.emailLog).values(Array.from({ length: BULK_PER_DAY }, () => ({ to: ['x@example.org'], subject: 'Old', source: 'news', status: 'sent', kind: 'bulk' })))
+    expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'limited' })
+    expect((await sendEmail(news(), { to: ['ann@example.org'], subject: 'Your order', text: 'Thanks' })).sent).toEqual(['ann@example.org'])
+  })
+
+  it('checks again when a failed bulk mail is tried again: someone who left meanwhile gets nothing', async () => {
+    await subscribe('ann@example.org')
+    failWith = 'Connection refused'
+    expect(await bulk('ann@example.org')).toEqual({ sent: true })
+    expect(await test.db.select({ status: tables.emailLog.status, kind: tables.emailLog.kind }).from(tables.emailLog).where(eq(tables.emailLog.status, 'retrying'))).toEqual([{ status: 'retrying', kind: 'bulk' }])
+    await unsubscribeBulk(news(), { token: (await rowOf('ann@example.org')).unsubscribeToken })
+    failWith = null
+    sent = []
+    await runQueuedJobs(base(), 1)
+    expect(sent).toEqual([])
+    expect(await test.db.select({ status: tables.emailLog.status }).from(tables.emailLog).where(eq(tables.emailLog.kind, 'bulk'))).toEqual([{ status: 'suppressed' }])
+  })
+
+  it('keeps the headers on a retry for someone still subscribed', async () => {
+    await subscribe('ann@example.org')
+    failWith = 'Connection refused'
+    await bulk('ann@example.org')
+    failWith = null
+    sent = []
+    await runQueuedJobs(base(), 1)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
+  })
+
+  it('is for plugins with the email capability only, with https links, and a placeholder in the confirmation text', async () => {
+    await expect(signUp('ann@example.org', 'launch', base())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(signUp('ann@example.org', 'launch', as('quiet'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(bulk('ann@example.org', 'launch', as('quiet'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(requestBulkSubscription(news(), { list: 'launch', address: 'ann@example.org', consentText: CONSENT, confirmUrl: 'http://example.org/c', subject: 'x', text: 'Confirm: {confirmUrl}' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(requestBulkSubscription(news(), { list: 'launch', address: 'ann@example.org', consentText: CONSENT, confirmUrl: URLS.confirmUrl, subject: 'x', text: 'No link here' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(requestBulkSubscription(news(), { list: 'Launch List', address: 'ann@example.org', consentText: CONSENT, confirmUrl: URLS.confirmUrl, subject: 'x', text: '{confirmUrl}' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(requestBulkSubscription(news(), { list: 'launch', address: 'ann@example.org', consentText: '  ', confirmUrl: URLS.confirmUrl, subject: 'x', text: '{confirmUrl}' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'x', text: 'y', unsubscribeUrl: 'http://example.org/u' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A development address is fine over http.
+    await subscribe('ann@example.org')
+    expect(await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'x', text: 'y', unsubscribeUrl: 'http://localhost:4000/u' })).toEqual({ sent: true })
+  })
+
+  it('cannot be reached through sendEmail: a plugin cannot add headers or call a mail bulk itself', async () => {
+    await sendEmail(news(), { to: ['ann@example.org'], subject: 'Hi', text: 'x', headers: { 'List-Unsubscribe': '<https://evil.example>' } } as never).catch(() => null)
+    expect(sent.every(message => message.headers === undefined)).toBe(true)
+  })
+
+  it('finds and erases a person\'s subscriptions with the person,', async () => {
+    await subscribe('ann@example.org')
+    await signUp('bob@example.org')
+    const source = personalDataSources().find(entry => entry.key === 'email-bulk')!
+    expect(JSON.stringify(await source.find(base(), 'ann@example.org', []))).toContain(CONSENT)
+    expect(await source.erase!(base(), 'ann@example.org', [])).toBe(1)
+    expect(await test.db.select().from(tables.emailBulkSubscriptions).where(eq(tables.emailBulkSubscriptions.address, 'ann@example.org'))).toEqual([])
+    expect(await test.db.select().from(tables.emailBulkSubscriptions)).toHaveLength(1)
+  })
+})

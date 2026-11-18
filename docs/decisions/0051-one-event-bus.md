@@ -197,3 +197,4 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   batch K2 (mess review rank 2).
 - 17 November 2026: `emitEvents` writes the events of one change together; the paths follow, a plugin switch and the
   deleted media files use it (point 3; read and publish speed RP4). Core's own: plugins still emit one at a time.
+- 17 November 2026: a new catalog event, `team.member.email-changed` (`{ from, to }`), is how a plugin's records follow a person's address (batch C8, [0010](0010-services-shade-gives-plugins.md) point 32); no external view, as it holds personal data.

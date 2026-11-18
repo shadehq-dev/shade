@@ -72,6 +72,8 @@
       "neededByAccountsAndPlugin": "Email is still needed by user accounts and a plugin that sends email: switch them off first",
       "neededByAccounts": "Email is still needed by user accounts: switch them off first",
       "noSuppression": "That address is not blocked",
+      "noSubscription": "That link is not valid",
+      "bulkPluginsOnly": "Mailing lists belong to a plugin",
       "webhookBrevoOnly": "Only Brevo reports bounces to a webhook",
       "testBlocked": "That address is blocked: unblock it under Blocked addresses to send to it",
       "placeholderMissing": "Keep the placeholder {placeholder} in the body: the email does not work without it.",
@@ -128,7 +130,8 @@
         "team": "Team",
         "users": "Users",
         "forms": "Forms",
-        "alerts": "Alerts"
+        "alerts": "Alerts",
+        "plugins": "Plugins"
       },
       "templates": {
         "team": {

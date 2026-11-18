@@ -1,0 +1,104 @@
+// What the team's own settings need, and the capability check the API runs, as the API registers them.
+import '../../../../features/team/server/kept-data.ts'
+import '../../../../features/plugin-manager/server/capabilities.ts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as tables from '../../../../exports/tables.ts'
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import type { Actor } from '../../../../kernel/actor.ts'
+import { asPlugin, userRouteContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { definePlugin } from '../../../../kernel/plugins/define.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { eraseAccountData, erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { registerProviderSetup } from '../../../../features/providers/server/index.ts'
+import { registerNotifyChannel, unregisterNotifyChannel } from '../../../../features/notify/server/channels.ts'
+import { chooseNotifyChannels, notifyChoices } from '../../../../features/notify/server/preferences.ts'
+import '../../../../features/notify/server/notify.ts'
+
+/*
+ * A person's own choice of notify channels (decision 0049 point 9.6): only the signed-in user of a plugin's user route
+ * reads or changes their own, among the channels that plugin offers; kept with the account, found, downloaded and
+ * erased with them (decision 0018 point 3).
+ */
+
+const clinic = definePlugin({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['email', 'text'] } } })
+const salon = definePlugin({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['email'] } } })
+const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+
+describe('notify channel choices (decision 0049 point 9.6)', () => {
+  let test: TestDatabase
+  let ann = ''
+  let bob = ''
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    registerProviderSetup({ name: 'text-test', configured: async () => true })
+    registerNotifyChannel({ name: 'text', provider: 'text-test', needsOptIn: true, addressOf: person => person.email, send: async () => 'sent' })
+    await loadPlugins([clinic, salon, quiet], { db: test.db, migrate: false })
+    setPluginSwitch(['clinic', 'salon', 'quiet'], ['clinic', 'salon', 'quiet'])
+  })
+  afterAll(async () => {
+    unregisterNotifyChannel('text')
+    await loadPlugins([], { db: undefined as never, migrate: false })
+    setPluginSwitch([], [])
+    resetPermissions()
+    await test.drop()
+  })
+  beforeEach(async () => {
+    for (const table of [tables.notifyChannelChoices, tables.users]) await test.db.delete(table)
+    ann = (await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning({ id: tables.users.id }))[0]!.id
+    bob = (await test.db.insert(tables.users).values({ email: 'bob@example.org', name: 'Bob', emailVerified: true }).returning({ id: tables.users.id }))[0]!.id
+  })
+
+  const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
+  const ctx = (actor: Actor | null = null) => ({ db: test.db, actor, via: actor ? 'admin' : 'api' }) as ServiceContext
+  /** The plugin's user route, for the signed-in `user`. */
+  const routeOf = (plugin: string, user: string) => userRouteContext(asPlugin(ctx(), plugin), { id: user })
+  const choices = async () => (await test.db.select().from(tables.notifyChannelChoices)).map(row => [row.userId, row.channel]).sort()
+
+  it('offers the plugin\'s channels, email chosen while the person chose nothing, and keeps their own choice', async () => {
+    expect(await notifyChoices(routeOf('clinic', ann), { id: ann })).toEqual([
+      { name: 'email', chosen: true, ready: false },
+      { name: 'text', chosen: false, ready: true }
+    ])
+    expect(await chooseNotifyChannels(routeOf('clinic', ann), { id: ann }, ['text'])).toEqual([
+      { name: 'email', chosen: false, ready: false },
+      { name: 'text', chosen: true, ready: true }
+    ])
+    // Another plugin's choice touches only the channels it offers: her text stays.
+    await chooseNotifyChannels(routeOf('salon', ann), { id: ann }, ['email'])
+    expect(await choices()).toEqual([[ann, 'email'], [ann, 'text']].sort())
+    await chooseNotifyChannels(routeOf('salon', ann), { id: ann }, [])
+    expect(await choices()).toEqual([[ann, 'text']])
+  })
+
+  it('refuses anyone but the signed-in user of the request, a channel the plugin does not offer, and a plugin without notify (threat: spoofed choices)', async () => {
+    // Another user's id, taken from a body: refused, nothing written.
+    await expect(chooseNotifyChannels(routeOf('clinic', ann), { id: bob }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(notifyChoices(routeOf('clinic', ann), { id: bob })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // No request user: a schedule, a public route, a plugin's own actor.
+    await expect(chooseNotifyChannels(asPlugin(ctx(), 'clinic'), { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(chooseNotifyChannels(routeOf('clinic', ann), null, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Another plugin's user route context stands for that plugin only.
+    await expect(chooseNotifyChannels(Object.create(routeOf('salon', ann), { plugin: { value: 'clinic' } }) as ServiceContext, { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // The salon does not offer text; nobody offers whatsapp; quiet has no notify; core's own context is no plugin.
+    await expect(chooseNotifyChannels(routeOf('salon', ann), { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(chooseNotifyChannels(routeOf('clinic', ann), { id: ann }, ['whatsapp'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(chooseNotifyChannels(routeOf('quiet', ann), { id: ann }, ['email'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(chooseNotifyChannels(ctx(system), { id: ann }, ['email'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(chooseNotifyChannels(routeOf('clinic', ann), { id: ann }, ['NOT A NAME'])).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await choices()).toEqual([])
+  })
+
+  it('is found, downloaded and erased with the person, and deleted with their account (decision 0018 point 3)', async () => {
+    await chooseNotifyChannels(routeOf('clinic', ann), { id: ann }, ['text'])
+    await chooseNotifyChannels(routeOf('clinic', bob), { id: bob }, ['text', 'email'])
+    const found = JSON.stringify(await findPersonalData(ctx(system), { email: 'ann@example.org' }))
+    expect(found).toContain('notify-channels')
+    expect(found).toContain('"channel":"text"')
+    await erasePersonalData(ctx(system), { email: 'ann@example.org' })
+    expect(await choices()).toEqual([[bob, 'email'], [bob, 'text']].sort())
+    await eraseAccountData(test.db, [bob])
+    expect(await choices()).toEqual([])
+  })
+})

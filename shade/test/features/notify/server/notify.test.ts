@@ -20,6 +20,8 @@ import { recordSuppression } from '../../../../features/email/server/suppression
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from '../../../../features/notify/server/notify.ts'
+import { registerNotifyChannel, unregisterNotifyChannel, type ChannelDelivery } from '../../../../features/notify/server/channels.ts'
+import { registerProviderSetup } from '../../../../features/providers/server/index.ts'
 
 /*
  * Notify (decision 0010 point 25): a plugin tells a person something now or at a set time,
@@ -28,19 +30,28 @@ import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduled
 
 const salon = definePlugin({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['email'] } } })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+// Declares a second channel, `text`, which tests give a provider of their own (decision 0049 point 9.6).
+const clinic = definePlugin({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['email', 'text'] } } })
+// Declares only `text`: nothing to fall back to.
+const pager = definePlugin({ name: 'pager', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['text'] } } })
 
 const hour = 60 * 60_000
 
 describe('notifications of plugins (decision 0010 point 25)', () => {
   let test: TestDatabase
   const sent: OutgoingEmail[] = []
+  const texts: ChannelDelivery[] = []
+  let textReady = true
   const vault = createVault('notify-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([salon, quiet], { db: test.db, migrate: false })
+    registerProviderSetup({ name: 'text-test', configured: async () => textReady })
+    registerNotifyChannel({ name: 'text', provider: 'text-test', needsOptIn: true, addressOf: person => `text:${person.email}`, send: async (_ctx, delivery) => (texts.push(delivery), 'sent') })
+    await loadPlugins([salon, quiet, clinic, pager], { db: test.db, migrate: false })
     await updateEmailSettings(ctx(system), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
   })
   afterAll(async () => {
+    unregisterNotifyChannel('text')
     await loadPlugins([], { db: undefined as never, migrate: false })
     setPluginSwitch([], [])
     resetPermissions()
@@ -48,8 +59,10 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
   })
   beforeEach(async () => {
     sent.length = 0
-    setPluginSwitch(['salon', 'quiet'], ['salon', 'quiet'])
-    for (const table of [tables.notifications, tables.emailLog, tables.queueOutbox]) await test.db.delete(table)
+    texts.length = 0
+    textReady = true
+    setPluginSwitch(['salon', 'quiet', 'clinic', 'pager'], ['salon', 'quiet', 'clinic', 'pager'])
+    for (const table of [tables.notifications, tables.emailLog, tables.queueOutbox, tables.notifyChannelChoices, tables.users]) await test.db.delete(table)
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
@@ -188,6 +201,78 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     expect(sent[0]!.subject).toMatch(/^Je afspraak morgen x+$/)
     expect(sent[0]!.subject).toHaveLength(200)
     await expect(cancelNotification(asPlugin(ctx(), 'quiet'), 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  describe('channels (decision 0049 point 9.6)', () => {
+    const clinicCtx = () => asPlugin(ctx(), 'clinic')
+    const status = async (key: string) => (await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, key)))[0]
+    /** Ann's account, with the channels she chose (her opt-in), as `chooseNotifyChannels` keeps them. */
+    async function annChose(...channels: string[]): Promise<void> {
+      const [user] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).onConflictDoUpdate({ target: tables.users.email, set: { name: 'Ann' } }).returning({ id: tables.users.id })
+      await test.db.delete(tables.notifyChannelChoices)
+      for (const [index, channel] of channels.entries()) await test.db.insert(tables.notifyChannelChoices).values({ userId: user!.id, channel, chosenAt: new Date(Date.now() + index) })
+    }
+
+    it('never takes a channel the person did not opt into, though the plugin declares it and it is ready (threat: a channel without opt-in)', async () => {
+      await notify(clinicCtx(), reminder())
+      await annChose()
+      await notify(clinicCtx(), reminder())
+      // Someone else's choice is not hers.
+      const [bob] = await test.db.insert(tables.users).values({ email: 'bob@example.org', name: 'Bob', emailVerified: true }).returning({ id: tables.users.id })
+      await test.db.insert(tables.notifyChannelChoices).values({ userId: bob!.id, channel: 'text' })
+      await notify(clinicCtx(), reminder())
+      expect(texts).toEqual([])
+      expect(sent.map(message => message.to)).toEqual([['ann@example.org'], ['ann@example.org'], ['ann@example.org']])
+    })
+
+    it('goes through the channels the person chose, decided when it goes, and only those the plugin declares', async () => {
+      const at = new Date(Date.now() + hour)
+      await notify(clinicCtx(), reminder(), { key: 'reminder:t1', at })
+      await notify(salonCtx(), reminder(), { key: 'reminder:t2', at })
+      // She chose text after it was planned: it goes by text. The salon declares only email: email, as the fallback.
+      await annChose('text')
+      expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 2, skipped: 0, failed: 0 })
+      expect(texts).toMatchObject([{ plugin: 'clinic', to: 'text:ann@example.org', subject: 'Je afspraak morgen', text: 'Tot morgen om 10:00.' }])
+      expect(sent.map(message => message.to)).toEqual([['ann@example.org']])
+      expect(await status('reminder:t1')).toMatchObject({ status: 'sent', sentVia: ['text'], error: null })
+      expect(await status('reminder:t2')).toMatchObject({ status: 'sent', sentVia: ['email'], error: expect.stringMatching(/Fell back to email/) })
+      // Both chosen: both take it.
+      await annChose('text', 'email')
+      texts.length = 0
+      sent.length = 0
+      await notify(clinicCtx(), reminder())
+      expect([texts.length, sent.length]).toEqual([1, 1])
+      // A file goes by email only, never through a channel that would drop it.
+      texts.length = 0
+      sent.length = 0
+      await annChose('text')
+      await notify(clinicCtx(), { ...reminder(), attachments: [{ filename: 'factuur.pdf', contentType: 'application/pdf', content: 'JVBERi0=' }] })
+      expect([texts.length, sent.length]).toEqual([0, 1])
+    })
+
+    it('falls back to email when a chosen channel is not ready, and fails visibly when nothing can take it', async () => {
+      await annChose('text')
+      textReady = false
+      await notify(clinicCtx(), reminder())
+      expect([texts.length, sent.length]).toEqual([0, 1])
+      const at = new Date(Date.now() + hour)
+      await notify(clinicCtx(), reminder(), { key: 'reminder:u1', at })
+      // Nothing to fall back to: refused at once, failed with the reason when planned, never skipped quietly.
+      await expect(notify(asPlugin(ctx(), 'pager'), reminder())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/No channel/) })
+      await notify(asPlugin(ctx(), 'pager'), reminder(), { key: 'reminder:u2', at })
+      expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 1, skipped: 0, failed: 1 })
+      expect(await status('reminder:u1')).toMatchObject({ status: 'sent', sentVia: ['email'], error: expect.stringMatching(/Fell back to email/) })
+      expect(await status('reminder:u2')).toMatchObject({ status: 'failed', sentVia: [], error: expect.stringMatching(/No channel/) })
+      // Ready again: her choice counts again.
+      textReady = true
+      await notify(clinicCtx(), reminder())
+      expect(texts).toHaveLength(1)
+    })
+
+    it('refuses a channel name that is not one, in the capability', async () => {
+      await expect(loadPlugins([definePlugin({ name: 'odd', version: '1.0.0', description: 'Test only', capabilities: { notify: { channels: ['SMS!'] } } })], { db: test.db, migrate: false })).rejects.toThrow()
+      await loadPlugins([salon, quiet, clinic, pager], { db: test.db, migrate: false })
+    })
   })
 
   it('finds and erases the notifications to a person, planned ones too, and goes with the plugin', async () => {

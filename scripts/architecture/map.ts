@@ -34,7 +34,7 @@ export const PARTS: Record<string, Part> = {
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'cache', 'references', 'team'], role: 'site settings and languages' },
   'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
-  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'the team: team members, roles, tokens, sign-in' },
+  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits', 'events'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits', 'events'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
@@ -61,7 +61,7 @@ export const PARTS: Record<string, Part> = {
   // Realtime (decision 0049 point 9.1): updates (decision 0010 point 24, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0011 point 21).
   'realtime': { layer: 'foundation', uses: ['errors', 'events'], role: 'realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors' },
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
-  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
+  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'providers', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.
   'files': { layer: 'foundation', uses: ['audit', 'retention', 'limits'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },

@@ -51,6 +51,7 @@ export function createSmtpDriver(options: SmtpOptions, seams: Pick<OutboundSeams
             subject: message.subject,
             text: message.text,
             ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+            ...(message.headers ? { headers: message.headers } : {}),
             ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
           })
         }, { timeoutMs: 30_000, judge: judgeSmtp })

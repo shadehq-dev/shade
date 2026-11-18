@@ -9,6 +9,7 @@
     "saveFailed": "Could not save the retention",
     "kinds": {
       "emailLog": "Email log",
+      "emailBulkPending": "Mailing list sign-ups not confirmed",
       "webhookDeliveries": "Webhook delivery log",
       "webhookDeliveriesHelp": "What each event sent to a webhook address carried, and how it went.",
       "notifications": "Notifications sent",
