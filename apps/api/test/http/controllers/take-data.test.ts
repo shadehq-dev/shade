@@ -19,10 +19,10 @@ vi.mock('../../../src/bootstrap/backups.ts', async (importOriginal) => {
 })
 
 /*
- * Downloading a backup through the admin's API (decision 0003 point 10): session only, admins only, signing in again first; the
- * download is a form post answered with the `.tar` as a file to save, its exact size given.
+ * Taking a copy of the instance's data through the admin's API (decision 0003 point 10), with the backup: session only,
+ * admins only, signing in again first; the copy is a form post answered with the file to save, its exact size given.
  */
-describe('the backup download routes', () => {
+describe('the routes that take a copy of the instance data', () => {
   const ADMIN = 'https://admin.example.test'
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
@@ -70,11 +70,11 @@ describe('the backup download routes', () => {
     const [listed] = await list.json() as { id: string, bytes: number }[]
     expect(listed!.id).toBe(backupId)
 
-    const confirm = await request(`/api/backups/${backupId}/download/confirm`, { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ password: PASSWORD, code: code() }) })
+    const confirm = await request('/api/instance/data/backup/confirm', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ password: PASSWORD, code: code(), options: { id: backupId } }) })
     expect(confirm.status).toBe(200)
     const { ticket } = await confirm.json() as { ticket: string }
 
-    const download = await request(`/api/backups/${backupId}/download`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
+    const download = await request('/api/instance/data/backup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(download.status).toBe(200)
     expect(download.headers.get('content-type')).toBe('application/x-tar')
     expect(download.headers.get('content-disposition')).toContain(`filename="${backupId}.tar"`)
@@ -84,22 +84,24 @@ describe('the backup download routes', () => {
     expect(readTarHeader(archive.subarray(0, TAR_BLOCK))).toMatchObject({ name: 'README.md' })
 
     // The ticket is used up.
-    const again = await request(`/api/backups/${backupId}/download`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
+    const again = await request('/api/instance/data/backup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(again.status).toBe(403)
   })
 
-  it('refuses editors, tokens and other sites, and answers 404 where backups are not set up', async () => {
-    for (const path of ['/api/backups/downloads', '/api/backups/download/factors']) {
+  it('refuses editors, tokens and other sites, and answers 404 for another kind and where backups are not set up', async () => {
+    for (const path of ['/api/backups/downloads', '/api/instance/data/backup/factors']) {
       expect((await request(path, { headers: { cookie: cookies.editor! } })).status, path).toBe(403)
       expect((await request(path, { headers: { authorization: 'Bearer shade_nothing' } })).status, path).toBe(401)
     }
-    const elsewhere = await request(`/api/backups/${backupId}/download`, { method: 'POST', headers: { 'origin': 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: 'ticket=x' })
+    expect((await request('/api/instance/data/nothing/factors', { headers: { cookie: cookies.admin! } })).status).toBe(404)
+    const elsewhere = await request('/api/instance/data/backup', { method: 'POST', headers: { 'origin': 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: 'ticket=x' })
     expect(elsewhere.status).toBe(403)
     const saved = bucket.source
     bucket.source = null
     try {
       expect((await request('/api/backups/downloads', { headers: { cookie: cookies.editor! } })).status).toBe(403)
       expect((await request('/api/backups/downloads', { headers: { cookie: cookies.admin! } })).status).toBe(404)
+      expect((await request('/api/instance/data/backup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: 'ticket=x' })).status).toBe(404)
     } finally {
       bucket.source = saved
     }

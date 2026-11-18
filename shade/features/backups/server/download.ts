@@ -1,55 +1,22 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { systemContext } from '../../../kernel/context.ts'
-import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
-import { log } from '../../../kernel/log.ts'
-import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
-import { hitRateLimit } from '../../../kernel/protection/protection.ts'
+import { notFound } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
-import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
-import { recordAudit } from '../../audit/server/index.ts'
-import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
-import { activeAdmins, confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type TeamAuth } from '../../team/server/index.ts'
-import { BackupDownloadInput, ConfirmBackupDownloadInput, type BackupDownloadFactors, type BackupManifest, type DownloadableBackup } from '../shared/backups.ts'
+import { composeEmail } from '../../email/server/index.ts'
+import type { DataProducer } from '../../team/server/index.ts'
+import type { BackupManifest, DownloadableBackup } from '../shared/backups.ts'
 import { listBackups, readManifest, type RestoreSource } from './restore.ts'
 
 /*
- * Downloading a backup from the admin (decision 0003 point 10). An admin (`backups.download`, the admin role only) signs in again
- * with the password and a second factor, which gives a ticket for five minutes, for that one backup and that session,
- * used once. The download is one `.tar` streamed from the bucket: a README on restoring it, the manifest and every part
+ * Downloading a backup from the admin (decision 0003 point 10): the producer `backup` of the one way a copy of the
+ * instance's data leaves it (the team's `take-data.ts`: signing in again, the ticket, the limits, the audit entry and the
+ * email). The download is one `.tar` streamed from the bucket: a README on restoring it, the manifest and every part
  * exactly as stored (still encrypted), each part's size and hash checked against the manifest on the way; a part that
  * does not match ends the stream with an error, so nothing incomplete looks finished. The key is never in it, nor in any
- * answer. Every download is audited (with the IP as a keyed hash) and emailed to every admin. One at a time per
- * instance (a lease), five a day (a counter); one that stops part way counts.
+ * answer.
  */
-
-/** How long a confirmation stays good. */
-export const BACKUP_DOWNLOAD_TICKET_TTL_MS = 5 * 60_000
-/** Downloads per instance in 24 hours. */
-export const BACKUP_DOWNLOADS_PER_DAY = 5
-/** Tries at signing in again, per admin in 15 minutes. */
-export const BACKUP_DOWNLOAD_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as const
-/** The lease one download holds while it streams; renewed while it goes on, so a broken stream frees it within this. */
-const DOWNLOAD_LEASE = 'backups.download'
-const DOWNLOAD_LEASE_TTL_MS = 60_000
-
-export const NEEDS_SECOND_FACTOR_FOR_DOWNLOAD = { key: 'backups.errors.needsSecondFactor' }
-
-/** Who asks, as the team's Better Auth knows the request. */
-export interface DownloadIdentity {
-  auth: TeamAuth
-  headers: Headers
-}
-
-/** What a ticket is bound to. */
-interface Ticket {
-  memberId: string
-  sessionId: string
-  backupId: string
-}
-
-const tickets = oneTimeTickets<Ticket>('backups:download-ticket', BACKUP_DOWNLOAD_TICKET_TTL_MS)
 
 /** The `.tar`'s README: what it is and how to restore it, with no secret in it. */
 export function downloadReadme(manifest: BackupManifest, file = `${manifest.id}.tar`): string {
@@ -93,50 +60,8 @@ function downloadSize(manifest: BackupManifest, manifestBytes: number): number {
   return tarSize([new TextEncoder().encode(downloadReadme(manifest)).length, manifestBytes, ...manifest.parts.map(part => part.bytes)])
 }
 
-/** The admin's own second factors and whether email is set up, for the dialog. Permission: `backups.download`. */
-export async function backupDownloadFactors(ctx: ServiceContext): Promise<BackupDownloadFactors> {
-  assertCan(ctx.actor, 'backups.download')
-  assertInPerson(ctx.actor)
-  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
-}
-
-/** A download is refused until email is set up, so every admin is always told (decision 0003 point 10.5). */
-async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
-  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'backups.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a backup is downloaded')
-}
-
-/** A passkey challenge for signing in again, with its cookie. Permission: `backups.download`. */
-export async function backupDownloadPasskeyOptions(ctx: ServiceContext, identity: DownloadIdentity): Promise<{ value: unknown, headers: Headers }> {
-  assertCan(ctx.actor, 'backups.download')
-  assertInPerson(ctx.actor)
-  return passkeyConfirmationOptions(ctx, identity.auth, identity.headers)
-}
-
-/**
- * Signing in again before a download: the password and a two-factor code or a passkey (decision 0003 point 10.2).
- * - Permission: `backups.download`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; NOT_FOUND for a backup that is not a
- *   good one in the bucket; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
- * - Returns a ticket for five minutes, bound to this admin, this session and this backup, used once.
- */
-export async function confirmBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: ConfirmBackupDownloadInput): Promise<{ ticket: string, expiresAt: string }> {
-  assertCan(ctx.actor, 'backups.download')
-  assertInPerson(ctx.actor)
-  await assertEmailSetUp(ctx)
-  const source = bucket(maybe)
-  const { password, code, passkey } = parseInput(ConfirmBackupDownloadInput, input)
-  if (!ctx.cache) throw new Error('confirmBackupDownload needs the cache port on the context')
-  const memberId = ctx.actor.id
-  const factors = await secondFactorsOf(ctx.db, memberId)
-  if (!factors.twoFactor && !factors.passkey) throw forbidden(NEEDS_SECOND_FACTOR_FOR_DOWNLOAD, 'Set up two-factor or a passkey on your account page before you download a backup')
-  await manifestOf(source, id)
-  const attempt = await hitRateLimit(ctx.counters, `backups.download-confirm:${memberId}`, BACKUP_DOWNLOAD_ATTEMPTS.limit, BACKUP_DOWNLOAD_ATTEMPTS.windowMs)
-  if (!attempt.allowed) throw new ShadeError('RATE_LIMITED', 'Too many attempts to sign in again. Try again in a quarter of an hour.')
-  const confirmed = await confirmIdentity(ctx, identity.auth, identity.headers, { password, ...(code !== undefined ? { code } : {}), ...(passkey !== undefined ? { passkey } : {}) })
-  if (!confirmed) {
-    throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
-  }
-  return tickets.issue(ctx.cache, { memberId, sessionId: confirmed.sessionId, backupId: id })
-}
+/** What to take: one backup, by its id. */
+const BackupOptions = z.strictObject({ id: z.string().min(1).max(200) })
 
 /** The bucket, after the permission check: NOT_FOUND where built-in backups are not set up. */
 function bucket(source: RestoreSource | null): RestoreSource {
@@ -153,60 +78,37 @@ async function manifestOf(source: RestoreSource, id: string): Promise<BackupMani
   }
 }
 
-/** What the API streams to the browser. */
-export interface BackupDownload {
-  filename: string
-  /** The exact size of the `.tar`. */
-  bytes: number
-  body: AsyncIterable<Uint8Array>
-}
-
 /**
- * Starts a download (decision 0003 points 10.3 to 10.6).
- * - Permission: `backups.download`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, for this
- *   backup, less than five minutes ago (it is used up either way); CONFLICT while another download runs; RATE_LIMITED
- *   past five in 24 hours.
- * - Audited (`backups.download`: the backup, its size and the IP as a keyed hash) and emailed to every admin before
- *   the first byte.
- * - The body streams the README, the manifest and every part from the bucket, each part's size and hash checked; a
- *   mismatch ends it with an error. The lease is given back when the body ends, fails or is dropped.
+ * The backup as a copy an admin takes (decision 0003 point 10; the way out is the team's `take-data.ts`): action
+ * `backups.download`, options `{ id }`. NOT_FOUND where backups are not set up, or for a backup that is not a good one
+ * in the bucket. The file is the `.tar`, streamed from the bucket, its size known from the manifest before the first byte.
  */
-export async function startBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: BackupDownloadInput, request: { ip: string | null }): Promise<BackupDownload> {
-  assertCan(ctx.actor, 'backups.download')
-  assertInPerson(ctx.actor)
-  await assertEmailSetUp(ctx)
-  const source = bucket(maybe)
-  const { ticket } = parseInput(BackupDownloadInput, input)
-  if (!ctx.cache || !ctx.leases) throw new Error('startBackupDownload needs the cache and leases ports on the context')
-  const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const bound = await tickets.take(ctx.cache, ticket)
-  if (!bound || bound.memberId !== ctx.actor.id || bound.sessionId !== sessionId || bound.backupId !== id) {
-    throw forbidden({ key: 'backups.errors.confirmationLapsed' }, 'Sign in again to download: that confirmation was used, has expired, or is for another session or backup')
-  }
-  const manifest = await manifestOf(source, id)
-  const stored = await source.target.get(`${id}/manifest.json.enc`)
-  if (!stored) throw notFound({ key: 'backups.errors.noBackup', params: { id } }, `There is no backup ${id} in the bucket that opens`)
-
-  const stop = new AbortController()
-  const lease = await ctx.leases.hold(DOWNLOAD_LEASE, DOWNLOAD_LEASE_TTL_MS, `download-${randomBytes(6).toString('hex')}`, stop.signal)
-  if (!lease) throw conflict({ key: 'backups.errors.downloadRunning' }, 'Another backup is being downloaded. Try again when it is done.')
-  try {
-    const day = await hitRateLimit(ctx.counters, 'backups.download', BACKUP_DOWNLOADS_PER_DAY, 24 * 60 * 60_000)
-    if (!day.allowed) throw new ShadeError('RATE_LIMITED', `At most ${BACKUP_DOWNLOADS_PER_DAY} backups can be downloaded a day. Try again tomorrow.`, undefined, { key: 'backups.errors.downloadsPerDay', params: { count: BACKUP_DOWNLOADS_PER_DAY } })
-    const bytes = downloadSize(manifest, stored.length)
-    const ipHash = request.ip && ctx.vault ? ctx.vault.hash(request.ip) : null
-    await recordAudit(ctx.db, ctx, {
-      action: 'backups.download',
-      targetType: 'backup',
-      targetId: id,
-      summary: `Downloaded backup ${id}`,
-      meta: { bytes, ipHash }
-    })
-    await emailAdmins(ctx, manifest)
-    return { filename: `${id}.tar`, bytes, body: whenStreamEnds(streamBackup(source, manifest, stored), () => stop.abort()) }
-  } catch (error) {
-    stop.abort()
-    throw error
+export function backupDataProducer(maybe: RestoreSource | null): DataProducer<z.infer<typeof BackupOptions>> {
+  return {
+    kind: 'backup',
+    action: 'backups.download',
+    source: 'backups',
+    options: BackupOptions,
+    assertAvailable: () => {
+      bucket(maybe)
+    },
+    check: async (_ctx, { id }) => {
+      await manifestOf(bucket(maybe), id)
+    },
+    prepare: async (_ctx, { id }) => {
+      const source = bucket(maybe)
+      const manifest = await manifestOf(source, id)
+      const stored = await source.target.get(`${id}/manifest.json.enc`)
+      if (!stored) throw notFound({ key: 'backups.errors.noBackup', params: { id } }, `There is no backup ${id} in the bucket that opens`)
+      return {
+        filename: `${id}.tar`,
+        contentType: 'application/x-tar',
+        bytes: downloadSize(manifest, stored.length),
+        body: streamBackup(source, manifest, stored),
+        audit: { targetType: 'backup', targetId: id, summary: `Downloaded backup ${id}` },
+        email: (db, language, about) => composeEmail(db, 'alerts.backup-downloaded', language, { ...about, backup: manifest.id, takenAt: manifest.createdAt })
+      }
+    }
   }
 }
 
@@ -236,19 +138,4 @@ async function* checked(stream: AsyncIterable<Uint8Array>, part: BackupManifest[
     yield chunk
   }
   if (bytes !== part.bytes || hash.digest('hex') !== part.sha256) throw new Error(`${part.object} does not match its manifest: it was changed or damaged in the bucket`)
-}
-
-/** Tells every active admin, in their own admin language, in the wording an admin may edit (decision 0010 point 30; 0003 point 10.5). Never throws. */
-async function emailAdmins(ctx: ServiceContext, manifest: BackupManifest): Promise<void> {
-  try {
-    if (!await isEmailConfigured(ctx.db)) return
-    const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
-    const { siteName } = await readSiteSettings(ctx.db)
-    for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const mail = await composeEmail(ctx.db, 'alerts.backup-downloaded', language, { siteName: siteName || 'SHADE', who: ctx.actor?.name ?? 'An admin', backup: manifest.id, takenAt: manifest.createdAt })
-      await sendEmail(systemContext(ctx, 'backups', ctx.via), { to, ...mail }, { source: 'backups' })
-    }
-  } catch (error) {
-    log.error('could not tell the admins about a backup download', { error })
-  }
 }

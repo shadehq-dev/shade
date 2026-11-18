@@ -3,7 +3,7 @@ import type { DownloadableBackup } from '../../shared/backups'
 
 /**
  * On the Backups card, for admins (`backups.download`, decision 0003 point 10): the good backups still in the bucket, each with
- * a Download button that asks to sign in again first (`BackupDownloadModal`). The key is never here: the card says who
+ * a Download button that asks to sign in again first (the team's `TakeDataModal`, kind `backup`). The key is never here: the card says who
  * has it.
  */
 const { t } = useI18n()
@@ -51,6 +51,26 @@ const sizeOf = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
         />
       </li>
     </ul>
-    <BackupDownloadModal v-if="chosen" :backup="chosen" @close="chosen = null" />
+    <TakeDataModal
+      v-if="chosen"
+      kind="backup"
+      :options="{ id: chosen.id }"
+      :title="t('backups.download.modalTitle')"
+      :confirm-label="t('backups.download.confirm')"
+      :started-help="t('backups.download.startedHelp')"
+      :failed="t('backups.download.failed')"
+      @close="chosen = null"
+    >
+      <p>
+        {{ t('backups.download.what', { id: chosen.id, date: formatDate(chosen.createdAt), size: sizeOf(chosen.bytes) }) }}
+      </p>
+      <UAlert
+        color="info"
+        variant="subtle"
+        icon="i-lucide-key-round"
+        :description="t('backups.download.keyNote')"
+        data-testid="backup-download-key-note"
+      />
+    </TakeDataModal>
   </section>
 </template>

@@ -332,32 +332,40 @@ redirects checked, 10 seconds, 5 MB).
    `postgres` is used only for that script. The owner may create `unaccent` (a trusted extension) and run `pg_dump`,
    `pg_restore` and `drop schema public cascade`. An existing volume keeps the user it was made with; the docs give the
    commands to move one.
-10. **Downloading a backup from the admin.** The `SHADE_BACKUP_KEY` stays out of the admin, always, so a stolen admin
-    session cannot open a backup. The `.tar` is written by SHADE's own writer, `shade/kernel/tar.ts` (ustar, with GNU's
-    base-256 size for a part of 8 GiB or more, streamed, no dependency), which point 11 reuses.
+10. **Downloading a backup from the admin, on the one way a copy of the instance's data leaves it.** The
+    `SHADE_BACKUP_KEY` stays out of the admin, always, so a stolen admin session cannot open a backup. The `.tar` is
+    written by SHADE's own writer, `shade/kernel/tar.ts` (ustar, with GNU's base-256 size for a part of 8 GiB or more,
+    streamed, no dependency), which point 11 reuses. Every copy an admin takes of the instance's data goes one way,
+    written once (`features/team/server/take-data.ts`): a kind registers a producer (its kind, its admin-only action,
+    what to take, and how its file is read, measured and checked), and the way out does items 2, 5 and 6 below for
+    every kind, through one route set and one dialog. The backup is the kind `backup`; the instance export (point 11)
+    and the audit log export ([0019](0019-errors-alerts-and-security-testing.md) point 12) move onto it next (to be
+    built). The producers keep their own files and actions.
     1. **A Download action per backup** on the Backups card, beside each good backup still in the bucket
        (`GET /api/backups/downloads`, which reads every manifest), for the action `backups.download`: the admin role
        only, never a custom role's, a plugin's, an automation token's or MCP's. The routes take a session only. While
        backups are not set up there is nothing to download and no action.
-    2. **Sign in again first** with the password and the second factor (`confirmBackupDownload`, with
-       `confirmIdentity`, [0006](0006-accounts-roles-and-permissions.md)): a ticket in the cache for five minutes,
-       bound to the admin, the session and the backup, used up by the download. Tries are limited as approvals' are: 5
-       in 15 minutes per admin.
+    2. **Sign in again first** with the password and the second factor (`confirmTakeData`, with `confirmIdentity`,
+       [0006](0006-accounts-roles-and-permissions.md)): the kind's action is checked, then a ticket in the cache for
+       five minutes, bound to the admin, the session, the kind and what to take (the backup), used up by the copy.
+       Tries are limited as approvals' are: 5 in 15 minutes per admin. The routes are
+       `/api/instance/data/:kind/factors`, `…/options` (a passkey challenge) and `…/confirm`.
     3. **The backup as it is, still encrypted**: one uncompressed `.tar` (the parts are encrypted, so compressing does
        nothing) with `README.md`, `<backup>/manifest.json.enc` and every part as stored, the layout of the console's
-       handover. The download is a form post (`POST /api/backups/:id/download` with the ticket), so the browser saves
+       handover. The download is a form post (`POST /api/instance/data/backup` with the ticket), so the browser saves
        the file as it streams; the answer has the exact `content-length`. The API streams it from the bucket, checking
        each part's size and hash on the way; a mismatch ends the stream with an error (and an error log entry), so
        nothing incomplete looks finished. The bucket's keys never leave the server.
     4. **The key is not in the admin.** It is in no answer and on no screen; the card, the dialog and the README say
        that opening it needs the backup key from whoever runs the server, who hands it over separately (point 9.9).
-    5. **Seen by every admin.** Audited before the first byte (`backups.download`: who, which backup, its size, and the
-       IP address as a keyed hash, `ipHash`, never in clear; [0019](0019-errors-alerts-and-security-testing.md) point 12), and emailed to
-       every active admin in their own language with the site's name, so a download nobody expected is noticed the
-       same day. The download is refused (CONFLICT) until email is set up, and the dialog says so.
-    6. **Limits.** One download at a time per instance (a lease, renewed while it streams, given back when the stream
-       ends, fails or the browser stops reading) and at most five a day (a counter, counted at the start). A download
-       that stops part way counts.
+    5. **Seen by every admin.** Audited before the first byte (`data.taken`: who, the `kind`, its size, the IP address
+       as a keyed hash, `ipHash`, never in clear ([0019](0019-errors-alerts-and-security-testing.md) point 12), and
+       what the kind adds; for a backup, which one), and emailed to every active admin in their own language with the
+       site's name, in the kind's own email template (a backup's: `alerts.backup-downloaded`), so a copy nobody
+       expected is noticed the same day. Every copy is refused (CONFLICT) until email is set up, and the dialog says so.
+    6. **Limits.** One copy of each kind at a time per instance (a lease, renewed while it streams, given back when
+       the stream ends, fails or the browser stops reading) and at most five of each kind a day (a counter, counted at
+       the start). A copy that stops part way counts.
     7. **Restoring a download happens on the server**, with the restore command (point 9.6), never in the admin:
        `restore --from <file>` and `check --from <file>` read the `.tar` as a read-only backup target
        (`apps/api/src/console/tar-source.ts`), so every check is the bucket's. They need `SHADE_BACKUP_KEY` and none of
@@ -837,3 +845,4 @@ redirects checked, 10 seconds, 5 MB).
 - 16 November 2026: core clears an entry's cache tags as an immediate subscriber of its events (point 3; [0051](0051-one-event-bus.md), P2b part 2).
 - 17 November 2026: plugins' OAuth2 tokens are a store of core's that `rotate-secrets` seals again (point 12.2; [0049](0049-what-belongs-in-core.md) point 9.9, batch C2).
 - 18 November 2026: the key of erased people's objections to list mail is one of the sealed values `rotate-secrets` seals again (point 12; [0010](0010-services-shade-gives-plugins.md) point 31.6).
+- 18 November 2026: one way a copy of the instance's data leaves it (F4a): signing in again, the ticket (now bound to the kind too), the limits per kind, the audit entry `data.taken` and the email are written once, in the team's `take-data.ts`, and the backup is its first kind; the routes `/api/backups/download/…` and `/api/backups/:id/download…` were replaced by `/api/instance/data/:kind/…`, with no alias (nothing is live before 0.1.0), and the audit action `backups.download` by `data.taken`. The file and the action `backups.download` are unchanged, so `restore --from` reads a download as before (point 10).

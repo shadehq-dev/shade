@@ -33,6 +33,7 @@ import * as featureHealth from '../http/controllers/feature-health.ts'
 import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
+import * as takeData from '../http/controllers/take-data.ts'
 import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
@@ -510,12 +511,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)
     .post('/backups/run', backups.run)
-  // Downloading a backup (decision 0003 point 10): admins, signed in again; session only, never a token.
+  // The backups an admin may download (decision 0003 point 10): admins; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
-    .get('/backups/download/factors', backups.downloadFactors)
-    .post('/backups/download/options', backups.downloadPasskeyOptions)
-    .post('/backups/:id/download/confirm', backups.confirmDownload)
-    .post('/backups/:id/download', backups.download)
+  // Taking a copy of the instance's data, of each kind (decision 0003 point 10: a backup): admins, signed in again;
+  // session only, never a token.
+  personal.get('/instance/data/:kind/factors', takeData.factors)
+    .post('/instance/data/:kind/options', takeData.passkeyOptions)
+    .post('/instance/data/:kind/confirm', takeData.confirm)
+    .post('/instance/data/:kind', takeData.take)
   // Exporting the instance (decision 0003 point 11): admins, signed in again; session only, never a token.
   personal.get('/instance/export/factors', instanceExport.factors)
     .post('/instance/export/options', instanceExport.passkeyOptions)

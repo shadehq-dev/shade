@@ -76,7 +76,6 @@ GET /api/audit/export/factors                                      401       401
 GET /api/auth/*                                                    404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/backups/download/factors                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/backups/downloads                                         401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug                                         401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       403        200
@@ -123,6 +122,7 @@ GET /api/frontends                                                 401       401
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/secrets                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
+GET /api/instance/data/:kind/factors                               401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/instance/export/factors                                   401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/locations                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
@@ -271,9 +271,6 @@ POST /api/auth/login                                               200       200
 POST /api/auth/logout                                              200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
-POST /api/backups/:id/download                                     401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/backups/:id/download/confirm                             401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/backups/download/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201
@@ -308,6 +305,9 @@ POST /api/forms/:id/plugins                                        401       401
 POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/frontends                                                401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/frontends/:id/builds/report                              401       401  401    401    403  404   401  401       401         401 401       401        401
+POST /api/instance/data/:kind                                      401       401  403    403    401  401   401  401       401         401 401       401        409
+POST /api/instance/data/:kind/confirm                              401       401  403    403    401  401   401  401       401         401 401       401        409
+POST /api/instance/data/:kind/options                              401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/export/options                                  401       401  403    403    401  401   401  401       401         401 401       401        200
