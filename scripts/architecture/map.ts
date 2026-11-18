@@ -5,6 +5,8 @@
  * listed, decision 0004 point 20).
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
+ * - The business layer (decision 0055) sits between foundation and content: it uses foundation and the kernel, never content;
+ *   content, publishing, management and entry may use it. It has no parts yet.
  * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
@@ -17,7 +19,7 @@
  * named as their folders are today. Change it in a pull request like any other rule.
  */
 
-export const LAYERS = ['kernel', 'foundation', 'content', 'publishing', 'management', 'entry'] as const
+export const LAYERS = ['kernel', 'foundation', 'business', 'content', 'publishing', 'management', 'entry'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export interface Part {
