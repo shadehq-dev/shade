@@ -94,7 +94,9 @@ What changed against the old records:
    `scripts/plugin-names.mjs` keeps it true: an ESLint rule for code and a check of every other file, with the official
    plugins' names and those in the workspace's `plugins/` folder; `website`, an everyday word, is flagged only as the
    plugin names itself (`website-…`, `website_…`, `website.…`, `plugins/website`). Outside a plugin's own folder, a
-   plugin's name may only appear in comments.
+   plugin's name may only appear in comments. Providers follow the same rule: a provider (a payment provider, an email
+   host, a storage service) is named only in its driver and its settings, never in the code that uses the port, so
+   another driver replaces it without touching its callers.
    - A plugin's browser tests run on the test instance with the plugin installed: `SHADE_E2E_PLUGINS` names the plugins,
      and `@shadestack/e2e/plugin-config` gives a plugin's Playwright config. `checkPluginTexts` (the SDK's testing
      entry) checks a plugin's texts the way core checks its own.
@@ -440,3 +442,4 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   (mess review rank 2).
 - 17 November 2026: schedules for untrusted plugins built ([0008](0008-one-capabilities-declaration.md) point 11, batch
   C6): the Status says built, and point 7's list no longer names them as to be built.
+- 18 November 2026: principles review (Dimitri): point 3 adds that a provider is named only in its driver.

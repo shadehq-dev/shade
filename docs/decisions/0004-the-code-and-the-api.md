@@ -102,7 +102,7 @@ What changed against the old records:
    - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
      media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, realtime,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
-   - **business** (to be built, [0055](0055-the-business-layer.md)): facts several product plugins must agree on:
+   - **business** (the layer is in the map, with no parts yet; [0055](0055-the-business-layer.md)): facts several product plugins must agree on:
      contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
      acceptance; above foundation and below content;
    - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;

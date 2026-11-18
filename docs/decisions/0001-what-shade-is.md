@@ -88,15 +88,20 @@ What changed against the old records:
    - the image version they run, and the plugin packages they have installed, with the source of the plugins made for
      them (old 0043 point 6);
    - the docs: an export of the docs site, or access to `shade-docs` (old 0045,
-     [0020](0020-releases-licence-and-names.md) point 2).
+     [0020](0020-releases-licence-and-names.md) point 2);
+   - the fiscal records the law keeps ([0055](0055-the-business-layer.md) point 7.9), in the dump and the export, so the client
+     can keep them for as long as the law asks after the contract ends;
+   - which outside accounts the instance is connected to, and how to connect each again. OAuth grants and their tokens
+     are never exported: whoever runs the instance next authorises again ([0049](0049-what-belongs-in-core.md) point 9.9).
 
    With the licence ([0020](0020-releases-licence-and-names.md) point 3) that is enough for another developer to run
    and change the instance without RG Digital. This is written in the client contract. Any competent developer must be
-   able to take an instance over: plain TypeScript, a familiar layout, no licence keys and no outside services that
-   SHADE needs to run.
-8. **Who it is for:** internal tools and client systems of small and medium companies. It is not built for multi-tenant
-   software sold to many organisations (old 0070 context). One instance serves one client
-   ([0002](0002-an-instance-anywhere-docker-runs.md)).
+   able to take an instance over: plain TypeScript, a familiar layout, no licence keys and no outside service that
+   SHADE needs to run (point 10).
+8. **Who it is for:** internal tools and client systems of small and medium companies. One instance is one business
+   ([0002](0002-an-instance-anywhere-docker-runs.md) point 1). Tenancy is never in scope: organisations group a business's customers inside
+   its instance ([0054](0054-organisations-group-accounts.md) point 2), and a product that serves several businesses runs an instance
+   for each.
 9. **The wording rule** (old 0074, Dimitri), for the admin, emails, the docs, the README, `AGENTS.md`, code comments and
    these records:
    - SHADE gets no category word. Never "CMS", "platform", "engine" or "headless platform" for SHADE itself. Say what it
@@ -110,6 +115,35 @@ What changed against the old records:
      `shade-workspace`), are not rewritten.
    - The words for SHADE's own parts are the glossary's (shade-docs `content/1.start/3.glossary.md`): one word per
      concept, the same in the records, the docs, the admin and the code.
+10. **SHADE needs no outside service to run.** Every outside call is the business's choice: declared, off by default,
+    made through the kernel's outbound path (`kernel/outbound.ts`) with a circuit breaker
+    ([0008](0008-one-capabilities-declaration.md) point 3, [0019](0019-errors-alerts-and-security-testing.md) point 13), and sent to the EU or the
+    client's own servers unless the docs name the transfer ([0018](0018-privacy-and-the-european-market.md) point 3). A host outside the EU
+    is the business's named choice, never a default.
+11. **The principles, in one list.** Each is decided in the record named; this list is the way in.
+    1. SHADE needs no outside service to run; every outside call is the business's choice (point 10).
+    2. One instance is one business; no instance shares a Postgres or Redis server with another ([0002](0002-an-instance-anywhere-docker-runs.md)
+       point 1).
+    3. The instance runs from the image or the flake, frontends anywhere, the instance never on a third-party edge
+       ([0002](0002-an-instance-anywhere-docker-runs.md) point 1).
+    4. One mechanism per concern: one permission model, one event bus, one capabilities declaration, one outbound path
+       ([0050](0050-one-permission-model.md), [0051](0051-one-event-bus.md), [0008](0008-one-capabilities-declaration.md)).
+    5. Refusals tell the caller nothing and record why: the caller gets a plain refusal, the reason goes to the audit or
+       error log ([0019](0019-errors-alerts-and-security-testing.md)).
+    6. Personal data by construction: whatever keeps it registers it, with a retention period, so it can be found,
+       exported and erased ([0018](0018-privacy-and-the-european-market.md) point 3).
+    7. Data the law keeps beats erasure; nothing else does ([0018](0018-privacy-and-the-european-market.md) point 3).
+    8. The AI writes drafts; a person publishes ([0049](0049-what-belongs-in-core.md) point 3).
+    9. Users and the team never cross: abilities are users', actions the team's ([0006](0006-accounts-roles-and-permissions.md), [0011](0011-visitors-routes-and-groups.md)).
+    10. Core primitives may be built ahead of plugins, never without a user; no speculative product features
+        ([0049](0049-what-belongs-in-core.md) point 2).
+    11. First users use the public SDK only ([0049](0049-what-belongs-in-core.md) point 2).
+    12. Optional means removable, except the guarantees and the business layer ([0049](0049-what-belongs-in-core.md) point 5).
+    13. Plugins stay apart: no plugin imports another's server code or tables; they connect through contributions,
+        events, `requires` calls and core's shared parts ([0053](0053-plugins-stay-apart-and-connect.md) point 1).
+    14. Core never knows a plugin, and a provider is named only in its driver ([0007](0007-trusted-and-untrusted-plugins.md) point 3).
+    15. Releases only add, from 0.1.0; before it nothing is live ([0002](0002-an-instance-anywhere-docker-runs.md) point 6).
+    16. Experimental covers the SDK's shape, never stored data ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 
 ## Rejected alternatives
 - **SHADE as a website CMS first.** It was the origin (old 0043 context) and old 0047's first answer, which kept
@@ -143,7 +177,6 @@ This record has no checks of its own. The rules that keep it true are in other r
 ## Revisit when
 - Hosting by RG Digital stops being the main way SHADE is used (then the client contract and the leaving rule need a
   second look).
-- A client needs software that is really multi-tenant.
 
 ## History
 - 21 October 2026: paths and names follow naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point
@@ -156,3 +189,4 @@ This record has no checks of its own. The rules that keep it true are in other r
   files and webhooks are built (point 3); the glossary and the plans moved.
 - 15 November 2026: side containers dropped (point 3): a plugin that needs a container names the client service it
   requires ([0049](0049-what-belongs-in-core.md) point 9.4).
+- 18 November 2026: principles review (Dimitri): point 10 added (no outside service needed; every outside call the business's choice), replacing "no outside services" in point 7; point 11 lists the principles; point 7 adds the fiscal records and reconnecting outside accounts; point 8 says one instance is one business and tenancy is never in scope, and the multi-tenant line leaves Revisit when.

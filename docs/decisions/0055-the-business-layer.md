@@ -37,7 +37,9 @@ wrong breaks a law, money or capacity.
 5. **Always on.** Business parts have no feature switch: plugins depend on them and their data is often kept by law.
    Fiscal records follow the `files` switch, since their documents live there.
 6. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0009
-   point 6), and built with its first user (the batch plan's "built with a user" rule).
+   point 6), and built with its first user ([0049](0049-what-belongs-in-core.md) point 2). Experimental covers the
+   SDK's shape only: what a business part stores follows the release rules, and the second user is a different plugin,
+   not a fixture.
 7. **The parts.**
    1. **Contacts** (built, C12b; moves from foundation): one contact per person, as 0053 point 6 decides. The bulk
       mail lists of 0010 point 31 are keyed to contacts when it moves, not later.
@@ -126,3 +128,4 @@ wrong breaks a law, money or capacity.
 - 18 November 2026: accepted by Dimitri after the calendars evaluation and the sweep of primitives; terms acceptance
   placed in `business` with its proof in consent's receipt store. 0004, 0049, 0053, 0010 and 0018 amended. (History moves
   to the appendix of F5 with the rest.)
+- 18 November 2026: principles review (Dimitri): point 6: experimental covers the SDK's shape only (0009 point 6); "built with a user" is 0049 point 2's now.
