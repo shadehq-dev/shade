@@ -54,12 +54,15 @@ export const ADMIN_HOST_IMPORTS = [
  *   page's title, lead, actions and note), `StatCard` in a `StatRow` (a figure with its change on the period before),
  *   `RankList` (ranked values with a bar behind each), `BarChart` (bars with a text summary and a table), `CopyField`
  *   (a value to copy, optionally masked), `SectionLabel` (the mono, uppercase label), `SettingRow` (a switch with its
- *   label and one line of help; every toggle field is drawn as one) and `ConnectionCard` (an outside service: connected
- *   or not, its account, the data it receives, connect and disconnect).
+ *   label and one line of help; every toggle field is drawn as one), `ConnectionCard` (an outside service: connected
+ *   or not, its account, the data it receives, connect and disconnect), `StatusBadge` (a state in a dot and a word),
+ *   `ListDetail` (a list with its selected item beside it, or as a sheet), `Timeline` (what happened, when, by whom)
+ *   and `KeyValue` (label and value rows).
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer', 'RelativeTime',
-  'BarChart', 'ConnectionCard', 'CopyField', 'PageHeader', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
+  'BarChart', 'ConnectionCard', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
+  'StatusBadge', 'Timeline',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
 ] as const
