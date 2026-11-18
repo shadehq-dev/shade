@@ -107,7 +107,9 @@ had to pick which lists its actions go on, and the four new official plugins of 
    - **payments:** `payments.refund` and `payments.read` with classes; commerce's refund keeps calling it as the
      member who pressed Refund;
    - **forms:** submissions as the plugin's own table (built 18 November 2026, batch E3a: the actions
-     `forms.submissions.read` and `forms.submissions.delete`, editors have both, the AI neither); (to be built)
+     `forms.submissions.read` and `forms.submissions.delete`, editors have both, the AI neither). The AI's tools have
+     actions of their own (batch E3b, Dimitri): `forms.ai.read` and `forms.ai.triage`, granted to `ai`, which show no
+     answer unless an admin switches on the plugin's setting `aiAnswers`; each read with answers is audited; (to be built)
      `forms.submissions.read` can carry the `entries` condition (submissions of forms the member's group owns), not
      built in E3a;
    - **editorial:** "submit for review" stays implicit (update without publish); approving is the publish grant with
@@ -213,3 +215,4 @@ had to pick which lists its actions go on, and the four new official plugins of 
   session route as that member, with their role as it is at each step (`startMemberRun`, `actAsTeamMember`,
   `endMemberRun`, table `team_member_runs`); the import plugin is its first user.
 - 18 November 2026: batch E3a built the forms plugin's own actions `forms.submissions.read` and `forms.submissions.delete` (editors both, the AI neither); the `entries` condition per group on them is not built yet (point 5).
+- 19 November 2026: batch E3b gave the forms plugin's AI tools their own actions, `forms.ai.read` and `forms.ai.triage`, granted to `ai` (Dimitri): they show which form, when, read or not and which fields were filled in, the answers only while an admin has switched on the setting `aiAnswers`, each such read audited as `forms.ai.answers`.

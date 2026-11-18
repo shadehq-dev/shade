@@ -1,0 +1,147 @@
+---
+/**
+ * The landing page: what the business offers (written here, replace it with the client's own words), and the form it
+ * asks leads to fill in. The form is read on the server from the forms plugin, as it is published in the page's
+ * language: its fields by key, with each field's purpose as `autocomplete` (WCAG 1.3.5), its consent box and its button.
+ * The browser sends it straight to SHADE, so SHADE's spam check and rate limit see the visitor, and the submission lands
+ * in the forms inbox in the admin, which emails the form's addresses.
+ */
+import { callUserRoute } from '@shadestack/client/user'
+import { LEAD_FORM_KEY, SHADE_API_URL, SITE_LANGUAGE } from 'astro:env/server'
+import { INPUT_TYPES, type LeadForm } from '../lib/lead'
+import { wordsIn } from '../lib/words'
+
+const words = wordsIn(SITE_LANGUAGE)
+// The forms plugin's public route; nothing to show when it is off or the form isn't published.
+const form = await callUserRoute<LeadForm>('forms', `/published/${encodeURIComponent(LEAD_FORM_KEY)}`, { baseUrl: SHADE_API_URL, query: { language: SITE_LANGUAGE } }).catch(() => null)
+---
+
+<!doctype html>
+<html lang={SITE_LANGUAGE}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voorbeeld: repairs that last</title>
+    <meta name="description" content="Bikes repaired within a week, collected and brought back. Ask us anything." />
+  </head>
+  <body>
+    <main>
+      <section class="intro">
+        <h1>Repairs that last</h1>
+        <p>Bikes repaired within a week, collected from your door and brought back.</p>
+        <ul>
+          <li>A price before we start</li>
+          <li>Six months' guarantee on every repair</li>
+          <li>A loan bike while you wait</li>
+        </ul>
+        <a href="#lead" class="button">Ask us</a>
+      </section>
+
+      <section id="lead" aria-labelledby="lead-title">
+        <h2 id="lead-title">{form?.title ?? 'Contact'}</h2>
+        {form ? (
+          <form data-lead={JSON.stringify(form)} data-language={SITE_LANGUAGE} data-words={JSON.stringify(words)}>
+            {form.fields.map(field => {
+              const help = field.help ? `${field.key}-help` : undefined
+              const own = { 'name': field.key, 'required': field.required, 'aria-describedby': help, 'autocomplete': field.role ?? 'off' }
+              if (field.kind === 'radio') {
+                return (
+                  <fieldset>
+                    <legend>{field.label}</legend>
+                    {field.choices.map((choice, index) => (
+                      <label><input type="radio" name={field.key} value={choice.key} required={field.required && index === 0} /> {choice.label}</label>
+                    ))}
+                    {help && <small id={help}>{field.help}</small>}
+                  </fieldset>
+                )
+              }
+              if (field.kind === 'checkbox') {
+                return <label><input type="checkbox" {...own} /> {field.label}{help && <small id={help}>{field.help}</small>}</label>
+              }
+              return (
+                <label>
+                  <span>{field.label}</span>
+                  {field.kind === 'textarea' ? <textarea rows="5" maxlength="10000" {...own}></textarea>
+                    : field.kind === 'select' ? (
+                      <select {...own}>
+                        <option value="">{words.choose}</option>
+                        {field.choices.map(choice => <option value={choice.key}>{choice.label}</option>)}
+                      </select>
+                    ) : <input type={INPUT_TYPES[field.kind] ?? 'text'} maxlength={field.kind === 'date' ? undefined : 500} {...own} />}
+                  {help && <small id={help}>{field.help}</small>}
+                </label>
+              )
+            })}
+            <!-- People leave it empty; what a bot fills in is dropped quietly by SHADE's spam check. -->
+            <div class="honeypot" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+            {form.consent && <label><input type="checkbox" name="consent" required /> {form.consent}</label>}
+            <button type="submit">{form.submitLabel}</button>
+            <output role="status" aria-live="polite"></output>
+          </form>
+          <noscript><p>{words.noScript}</p></noscript>
+        ) : (
+          <p>{words.unavailable}</p>
+        )}
+      </section>
+    </main>
+
+    <script>
+      import { callUserRoute } from '@shadestack/client/user'
+      import { ShadeApiError } from '@shadestack/client'
+      import { SHADE_USER_URL } from 'astro:env/client'
+      import { outcomeOf, submission, type FormValues, type LeadForm } from '../lib/lead'
+      import type { Words } from '../lib/words'
+
+      // The time the page opened, for SHADE's spam check: a form sent within seconds is a bot's.
+      const openedAt = Date.now()
+      const element = document.querySelector<HTMLFormElement>('form[data-lead]')
+      if (element) {
+        const form = JSON.parse(element.dataset.lead!) as LeadForm
+        const words = JSON.parse(element.dataset.words!) as Words
+        const status = element.querySelector('output')!
+        let sending = false
+        element.addEventListener('submit', async (event) => {
+          event.preventDefault()
+          // One at a time; the browser's own checks (required, email) first.
+          if (sending || !element.reportValidity()) return
+          const values: FormValues = {}
+          for (const control of Array.from(element.elements)) {
+            if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) || !control.name) continue
+            if (control instanceof HTMLInputElement && control.type === 'checkbox') values[control.name] = control.checked
+            else if (control instanceof HTMLInputElement && control.type === 'radio') {
+              if (control.checked) values[control.name] = control.value
+            } else values[control.name] = control.value
+          }
+          sending = true
+          status.textContent = words.sending
+          let outcome
+          try {
+            await callUserRoute('forms', '/submit', { method: 'POST', baseUrl: SHADE_USER_URL, body: submission(form, values, { openedAt, now: Date.now(), language: element.dataset.language ?? 'en' }) })
+            outcome = 'sent' as const
+          } catch (error) {
+            outcome = outcomeOf(error instanceof ShadeApiError ? error.status : 0)
+          } finally {
+            sending = false
+          }
+          status.textContent = outcome === 'sent' ? form.successMessage : words[outcome]
+          if (outcome === 'sent') element.reset()
+        })
+      }
+    </script>
+
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #1a1a1a; background: #fff; }
+      main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; display: grid; gap: 3rem; }
+      .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 999px; background: #1a1a1a; color: #fff; text-decoration: none; }
+      form { display: grid; gap: 1rem; }
+      label { display: grid; gap: 0.25rem; }
+      label:has(> input[type='checkbox']), fieldset label { display: flex; gap: 0.5rem; align-items: start; }
+      input, select, textarea { font: inherit; padding: 0.5rem 0.75rem; border: 1px solid #767676; border-radius: 0.5rem; }
+      fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+      small { color: #555; }
+      button { justify-self: start; font: inherit; font-weight: 600; padding: 0.75rem 1.5rem; border: 0; border-radius: 999px; background: #1a1a1a; color: #fff; cursor: pointer; }
+      .honeypot { display: none; }
+      output { font-weight: 600; }
+    </style>
+  </body>
+</html>
