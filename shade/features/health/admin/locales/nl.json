@@ -13,7 +13,6 @@
       "intro": "Als een externe dienst blijft falen, belt SHADE die even niet, in plaats van er elke keer op te wachten: eerst 30 seconden, hoogstens 5 minuten. Werk ervoor wacht en gaat niet verloren, en SHADE probeert het zelf opnieuw.",
       "plugin": "Plugin {name}",
       "owners": {
-        "payments": "Betalingen",
         "email": "E-mail",
         "media": "Mediaopslag",
         "backups": "Back-ups",

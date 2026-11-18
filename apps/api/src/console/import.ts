@@ -8,10 +8,10 @@
  * Nothing is written until the whole file was checked: every file's size and SHA-256 against its manifest, the export's
  * plugins installed here, each collection's fields as the export declares them, and no media without their original.
  * The instance must be empty: no entries in any collection and no media (a new instance, or one emptied first). Then, in
- * one transaction: the media (checked, stripped and resized again as an upload is), the site's settings, the email,
- * payments and user accounts settings, the entries with their ids, drafts and published versions, and the plugins'
+ * one transaction: the media (checked, stripped and resized again as an upload is), the site's settings, the email
+ * and user accounts settings, the entries with their ids, drafts and published versions, and the plugins'
  * settings. A setting its own service refuses is left as it is and named. Secrets are never in an export: set the SMTP
- * password, payment keys and plugins' secret settings again. Plugins are not switched on: the command names those that
+ * password and plugins' secret settings (a payment key among them) again. Plugins are not switched on: the command names those that
  * were on. Afterwards, build the site.
  *
  * It reads the same settings as the API (DATABASE_URL, the storage settings, the plugin packages' folder), so run it
@@ -71,7 +71,7 @@ export async function runImport(argv: string[], deps: ImportDeps): Promise<numbe
     deps.out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('import'))
     for (const left of loaded.settingsLeft) deps.out(`Left as it was: ${left}`)
     if (loaded.pluginsOn.length) deps.out(`On in the export, off here until you switch them on: ${loaded.pluginsOn.join(', ')}.`)
-    deps.out('Secrets are not in an export: set the SMTP password, payment keys and plugins\' secret settings again. Then build the site.')
+    deps.out('Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.')
     return 0
   } catch (error) {
     if (!isShadeError(error)) throw error

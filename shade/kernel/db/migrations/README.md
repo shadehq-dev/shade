@@ -37,6 +37,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0023_entry_imports_go` | Drops `entry_imports` | Entry import moved into the import plugin (decision 0005 point 15, batch E5, 18 November 2026): a step of its own, so neither step is a rename |
 | `0024_team_member_runs` | New table `team_member_runs` (`plugin`, `member_id` on delete cascade) | Work a member starts in a trusted plugin's session route, finished later as them (decision 0050 point 11, batch E5, 18 November 2026) |
 | `0025_forms_out` | Drops the built-in `forms` collection's tables, `form_submissions`, `form_plugin_connections` and `form_submission_deliveries` | Forms leave core for the forms plugin (decision 0049 point 3, batch E3a, 18 November 2026) |
+| `0026_payments_to_plugin` | Table `payments` dropped | Payments leave core for the official payments plugin, which keeps its own table (batch E2, 18 November 2026; decision 0049 point 9.7) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

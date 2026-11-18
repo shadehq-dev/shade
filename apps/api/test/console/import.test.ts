@@ -36,7 +36,7 @@ describe('the import command', () => {
       CACHES_CLEARED,
       'Left as it was: user-accounts: Set up email first',
       'On in the export, off here until you switch them on: website.',
-      'Secrets are not in an export: set the SMTP password, payment keys and plugins\' secret settings again. Then build the site.'
+      'Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.'
     ])
   })
 

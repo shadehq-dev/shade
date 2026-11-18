@@ -157,9 +157,8 @@ export function renderInputFor(page: PublishedPage, data: { site: PublishedSiteD
     consent: data.site.consent,
     // The words SHADE's widgets say of their own, in the page's language (batch ES2b).
     words: data.site.words,
-    // The page in each language (editor plan C5c), for a language switcher; a form sent from it is kept with its id.
+    // The page in each language (editor plan C5c), for a language switcher.
     page: { languages: pageLanguages(page) },
-    pageId: page.id,
     sources: source => data.sources.get(sourceKey(source))?.map(item => sourceItemValue(item) as PlainValue),
     locale: page.locale,
     defaultLocale: settings.languages.default,

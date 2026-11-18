@@ -167,7 +167,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       apiUrl: config.apiUrl,
       adminUrl: config.adminUrl,
       userUrl: config.userUrl,
-      ...(config.MOLLIE_API_URL ? { providerUrls: { mollie: config.MOLLIE_API_URL } } : {}),
+      providerUrls: config.providerUrls,
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,
       trustedPluginKeys: config.trustedPluginKeys,
       previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),

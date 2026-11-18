@@ -157,7 +157,7 @@ instance comes back from its encrypted backup, not from this file.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
 - \`team.ndjson\` and \`users.ndjson\`: name, email address, roles, created and last seen.
-- \`settings.json\`: the site's settings and those of email, payments and user accounts, and the wording admins gave
+- \`settings.json\`: the site's settings and those of email and user accounts, and the wording admins gave
   SHADE's emails (\`emailTemplates\`).
 - \`plugins/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.
 

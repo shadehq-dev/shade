@@ -59,7 +59,7 @@ export function siteSeedContext(db: Database, instance: SiteInstance): ServiceCo
     rebuild: { request: () => {}, flush: async () => {} },
     log,
     trace,
-    // The API's own vault, so the email and payment settings it reads are the ones sealed here.
+    // The API's own vault, so the email settings and plugins' secret settings it reads are the ones sealed here.
     vault: createVault(instance.appSecret, 'shade:plugin-settings'),
     // And its preview tokens, so a plugin's seed makes preview links the API accepts.
     previews: createPreviewTokens(instance.appSecret)

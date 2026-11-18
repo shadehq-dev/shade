@@ -2,7 +2,6 @@
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/users/server/kept-data.ts'
-import '../../../../features/payments/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import '../../../../features/publishing/server/kept-data.ts'
@@ -239,17 +238,10 @@ describe('retention', () => {
     await expect(purgeExpired(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('cleans up uninstall backups, payments and request protection', async () => {
+  it('cleans up uninstall backups and request protection', async () => {
     await test.db.insert(tables.pluginBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
       { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
-    ])
-    const payment = (reference: string, createdAt: Date, paidAt: Date | null) => ({ source: 'shop', reference, amountCents: 100, description: reference, provider: 'mollie', mode: 'test', idempotencyKey: reference, createdAt, paidAt })
-    await test.db.insert(tables.payments).values([
-      payment('paid-long-ago', daysAgo(2600), daysAgo(2600)),
-      payment('paid-recently', daysAgo(100), daysAgo(100)),
-      payment('never-paid', daysAgo(100), null),
-      payment('still-open', daysAgo(10), null)
     ])
     await test.db.insert(tables.idempotencyKeys).values([
       { key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
@@ -258,11 +250,9 @@ describe('retention', () => {
     ])
 
     // Counted first, nothing deleted.
-    const due = { 'plugin-backups': 1, 'payments': 1, 'unpaid-payments': 1, 'request-protection': 2 }
+    const due = { 'plugin-backups': 1, 'request-protection': 2 }
     expect(await previewPurge(ctx(), NOW)).toEqual(due)
-    expect(await test.db.$count(tables.payments)).toBe(4)
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
-    expect((await test.db.select().from(tables.payments)).map(row => row.reference).sort()).toEqual(['paid-recently', 'still-open'])
     expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
     expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})

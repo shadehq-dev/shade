@@ -34,7 +34,6 @@ import money from '../business/money/feature.ts'
 import notify from '../features/notify/feature.ts'
 import numbering from '../business/numbering/feature.ts'
 import paths from '../features/paths/feature.ts'
-import payments from '../features/payments/feature.ts'
 import pluginManager from '../features/plugin-manager/feature.ts'
 import presence from '../features/presence/feature.ts'
 import preview from '../features/preview/feature.ts'
@@ -87,7 +86,6 @@ registerFeatures({
   notify,
   numbering,
   paths,
-  payments,
   'plugin-manager': pluginManager,
   presence,
   preview,

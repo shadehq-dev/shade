@@ -20,7 +20,6 @@ import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../entries/server/index.ts'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins.ts'
 import type { UntrustedPluginInfo } from '../shared/untrusted.ts'
-import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
 import { defineEvent, emitEvent, emitEvents } from '../../events/server/index.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
@@ -127,7 +126,7 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
 }
 
 // A plugin whose capabilities need settings that are not set up needs setup (provider settings, decision
-// 0008 point 1; the provider registry, `readyProviders`): email, payments, users' accounts for its required capabilities.
+// 0008 point 1; the provider registry, `readyProviders`): email and users' accounts for its required capabilities.
 const missingCapabilities = (plugin: ShadePlugin, ready: ReadonlySet<string>) => settingsOfCapabilities(plugin.capabilities).filter(name => !ready.has(name))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
@@ -271,8 +270,6 @@ export async function switchPlugin(
     } catch (error) {
       log.error(`${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, { error })
     }
-    // Payments that changed while it was off: the provider does not repeat its webhooks.
-    if (enabled) await deliverMissedPaymentStatuses(ctx, name)
     const onSite = !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.rebuild.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }

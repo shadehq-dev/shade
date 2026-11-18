@@ -35,7 +35,7 @@ test('switches webhooks off and on from the Settings screen: the screen goes, /a
     await expect(entry).toBeVisible()
     await page.goto('/settings#features')
     const card = page.getByTestId('feature-switches')
-    await expect(card.getByRole('switch')).toHaveCount(7)
+    await expect(card.getByRole('switch')).toHaveCount(6)
     await expectAccessible(page)
     const webhooks = card.getByRole('switch', { name: 'Webhooks' })
     await expect(webhooks).toBeChecked()
@@ -96,47 +96,47 @@ test('refuses to switch off a feature SHADE needs, and keeps the audit of a swit
  */
 test('shows a paused feature with its reason and Resume on the Settings card, and resuming brings it back', async ({ page }) => {
   await onDatabase(sql => sql.unsafe(
-    `insert into feature_switches (name, enabled, paused_at, paused_reason) values ('payments', true, now(), $1::jsonb)
+    `insert into feature_switches (name, enabled, paused_at, paused_reason) values ('webhooks', true, now(), $1::jsonb)
      on conflict (name) do update set enabled = true, paused_at = now(), paused_reason = $1::jsonb`,
     [JSON.stringify([{ kind: 'errors', count: 12 }])]
   ))
   try {
     const health = await (await page.request.get('/api/features/health')).json() as { feature: string, state: string, healthy: boolean }[]
-    expect(health.find(row => row.feature === 'payments')).toMatchObject({ state: 'paused', healthy: false })
-    expect(health.find(row => row.feature === 'webhooks')).toMatchObject({ state: 'on', healthy: true })
+    expect(health.find(row => row.feature === 'webhooks')).toMatchObject({ state: 'paused', healthy: false })
+    expect(health.find(row => row.feature === 'realtime')).toMatchObject({ state: 'on', healthy: true })
 
     await page.goto('/plugins')
-    await expect(page.getByTestId('feature-health-payments')).toContainText('Payments')
-    await expect(page.getByTestId('feature-health-payments')).toContainText('paused after repeated failures')
+    await expect(page.getByTestId('feature-health-webhooks')).toContainText('Webhooks')
+    await expect(page.getByTestId('feature-health-webhooks')).toContainText('paused after repeated failures')
 
     await page.goto('/settings#features')
-    const alert = page.getByTestId('feature-paused-payments')
-    await expect(alert).toContainText('Payments is paused')
+    const alert = page.getByTestId('feature-paused-webhooks')
+    await expect(alert).toContainText('Webhooks is paused')
     await expect(alert).toContainText('12 errors in its tasks and jobs')
-    await expect(page.getByTestId('feature-paused-webhooks')).toHaveCount(0)
+    await expect(page.getByTestId('feature-paused-realtime')).toHaveCount(0)
     await expectAccessible(page)
 
     // Asked first; cancelling changes nothing.
-    await page.getByTestId('feature-resume-payments').click()
+    await page.getByTestId('feature-resume-webhooks').click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toContainText('Resume Payments?')
+    await expect(dialog).toContainText('Resume Webhooks?')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(alert).toBeVisible()
 
-    await page.getByTestId('feature-resume-payments').click()
+    await page.getByTestId('feature-resume-webhooks').click()
     await page.getByRole('dialog').getByRole('button', { name: 'Resume' }).click()
-    await expect(page.getByText('Payments is resumed').first()).toBeVisible()
+    await expect(page.getByText('Webhooks is resumed').first()).toBeVisible()
     await expect(alert).toHaveCount(0)
-    await expect(page.getByTestId('feature-switches').getByRole('switch', { name: 'Payments' })).toBeChecked()
+    await expect(page.getByTestId('feature-switches').getByRole('switch', { name: 'Webhooks' })).toBeChecked()
 
     const resumed = await (await page.request.get('/api/features/health')).json() as { feature: string, state: string }[]
-    expect(resumed.find(row => row.feature === 'payments')?.state).toBe('on')
+    expect(resumed.find(row => row.feature === 'webhooks')?.state).toBe('on')
     const audit = await (await page.request.get('/api/audit?action=features.resume')).json() as { items: { action: string, targetId: string }[] }
-    expect(audit.items.some(entry => entry.action === 'features.resume' && entry.targetId === 'payments')).toBe(true)
+    expect(audit.items.some(entry => entry.action === 'features.resume' && entry.targetId === 'webhooks')).toBe(true)
     // Resuming what is not paused changes nothing.
-    expect((await page.request.post('/api/settings/features/payments/resume')).ok()).toBe(true)
+    expect((await page.request.post('/api/settings/features/webhooks/resume')).ok()).toBe(true)
     expect((await page.request.post('/api/settings/features/audit/resume')).status()).toBe(422)
   } finally {
-    await onDatabase(sql => sql.unsafe('update feature_switches set paused_at = null, paused_reason = null where name = \'payments\''))
+    await onDatabase(sql => sql.unsafe('update feature_switches set paused_at = null, paused_reason = null where name = \'webhooks\''))
   }
 })

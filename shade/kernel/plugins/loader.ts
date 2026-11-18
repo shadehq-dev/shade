@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName } from 'drizzle-orm'
 import { CORE_ACTIONS } from '../actions.ts'
-import type { ServiceContext } from '../context.ts'
+import { forPlugin, type ServiceContext } from '../context.ts'
+import { forbidden, notFound, serviceUnavailable } from '../errors.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { teamRoleProblems } from './team-roles.ts'
@@ -21,6 +22,7 @@ import { isPlainObject, abilityRef } from './user-roles.ts'
 import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
 import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
+import { providesShapeProblems, type PluginCallContract } from './calls.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
 import type { UpgradeBackup } from '../upgrades/backup.ts'
 import { WEBHOOK_SCHEMES } from '../protection/webhooks.ts'
@@ -166,6 +168,27 @@ export function loadedThreadTask(plugin: string, task: string): PluginThreadTask
 }
 
 /**
+ * Calls `name` of the plugin `plugin` offers (`provides`; decision 0053 point 3, D8; experimental) from the plugin whose
+ * code `ctx` runs: only a plugin that requires it, only while it is on, and both trusted (loaded at start). The input
+ * is checked by the caller's contract and by the offering plugin's own schema, the answer by both again, so neither
+ * side trusts the other's types. The handler runs for whoever caused the call (`forPlugin`), in the caller's
+ * transaction, and is told who called: the offering plugin keeps each caller to its own records.
+ */
+export async function callPlugin<C extends PluginCallContract, K extends keyof C & string>(ctx: ServiceContext, plugin: string, contract: C, name: K, input: z.input<C[K]['input']>): Promise<z.output<C[K]['answer']>> {
+  const caller = ctx.plugin
+  const calling = caller ? startPlugins.find(candidate => candidate.name === caller) : undefined
+  if (!caller || !calling) throw forbidden(`Only a trusted plugin's code calls another plugin (${plugin}.${name})`)
+  if (!Object.hasOwn(requiredPlugins(calling), plugin)) throw forbidden(`Plugin "${caller}" calls "${plugin}" without requiring it (requires)`)
+  const offering = startPlugins.find(candidate => candidate.name === plugin)
+  const call = offering?.provides && Object.hasOwn(offering.provides, name) ? offering.provides[name] : undefined
+  if (!offering || !call) throw notFound(`Plugin "${plugin}" offers no call "${name}"`)
+  if (!isPluginOn(plugin)) throw serviceUnavailable(`Plugin "${plugin}" is off`)
+  const parsed = call.input.parse(contract[name]!.input.parse(input))
+  const answer = call.answer.parse(await call.handler(forPlugin(ctx, plugin), parsed, { caller }))
+  return contract[name]!.answer.parse(answer) as z.output<C[K]['answer']>
+}
+
+/**
  * A thread task of a plugin's manifest: one of its `threadTasks`, or `searchText:<field check>`, its `searchText` for a
  * json field (decision 0005 point 12), which takes `{ value, language }`. The worker thread resolves a task the same way.
  */
@@ -284,7 +307,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
   // connections (decision 0049 point 9.9).
   'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
-  'backup', 'payments', 'email', 'team', 'users', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'backup', 'email', 'team', 'users', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
   'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax', 'terms', 'time',
@@ -317,7 +340,7 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
- *   plugins). The manifest's `services` is gone: a plugin declares the email, payments or users capability instead.
+ *   plugins). The manifest's `services` is gone: a plugin declares the email or users capability instead.
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
  * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
@@ -345,7 +368,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).
-    if (key === 'services') problems.push('services is gone: declare the email, payments or users capability instead (capabilities: { email: {} })')
+    if (key === 'services') problems.push('services is gone: declare the email or users capability instead (capabilities: { email: {} })')
     else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
@@ -440,6 +463,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   }
 
   problems.push(...requiresShapeProblems(plugin))
+  problems.push(...providesShapeProblems(plugin))
   problems.push(...contributionShapeProblems(plugin))
   problems.push(...sharesProblems(plugin))
   for (const part of featureParts) part.validate?.(plugin, problems)
@@ -541,7 +565,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
  * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
- * 7. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
+ * 7. Every feature part registers itself (data sources, collection tables, publish checks, MCP tools,
  *    retention, personal data, consent, the events a plugin hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's tables are.
  *

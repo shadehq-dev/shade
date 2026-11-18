@@ -89,7 +89,6 @@ reasons (point 12).
    | `realtime` (was `live`, [0049](0049-what-belongs-in-core.md) point 9.1) | two channels, worded apart on the consent since they are trusted differently: updates to browsers (server-sent events, [0010](0010-services-shade-gives-plugins.md) point 24) and a trusted plugin's two-way connections with visitors (the manifest part `realtime: { sockets }`, [0011](0011-visitors-routes-and-groups.md) point 21) | both (untrusted: updates of its public `GET` routes, no sockets; point 12.1) | the routes with `realtime` (`GET /order-status`), each socket (`socket /rooms/:room (user)`) | — |
    | `notify` | notifications, at once or at a set time ([0010](0010-services-shade-gives-plugins.md) point 25) | both (untrusted: to the instance's admins only; point 12.2) | channels (`email`) | — |
    | `email` | send email through the email provider; addresses that bounced or complained are held back ([0010](0010-services-shade-gives-plugins.md) points 7 and 29) | both (untrusted: to the instance's admins only) | — | `email:send` (untrusted); the manifest's `services: ['email']` |
-   | `payments` | take payments through the hosted checkout; only its own payments are found, cancelled or refunded | trusted | — | the manifest's `services: ['payments']` |
    | `programs` (was `services`) | call the client's programs through the host with `callProgram`, by name ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) | trusted | the names (`{ names: ['price-model'] }`), each a line | — |
    | `users` | user roles and their abilities ([0011](0011-visitors-routes-and-groups.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; `services: ['visitor-accounts']` |
    | `content` | read published content and plugins' read models; for a trusted plugin also serve read models under `/api/v1/content/<plugin>` and keys of the site data | both (untrusted: reading only) | paths, keys | `content:read` (untrusted), `readRoutes` |
@@ -112,8 +111,8 @@ reasons (point 12).
    **Health is not a capability.** SHADE measures every plugin's health from what it observes, and a plugin's own
    `health` check needs no declaration ([0010](0010-services-shade-gives-plugins.md) point 23).
 
-   **The manifest's `services` key goes away.** Needing email, payments or user accounts is a capability (`email`,
-   `payments`, `users`), and capability settings replace the "foundation services": a plugin is switched on only once
+   **The manifest's `services` key goes away.** Needing email or user accounts is a capability (`email`,
+   `users`; payments were one until the payments plugin took them over on 18 November 2026), and capability settings replace the "foundation services": a plugin is switched on only once
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
    provider registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
    [0010](0010-services-shade-gives-plugins.md), client services in [0002](0002-an-instance-anywhere-docker-runs.md)
@@ -232,9 +231,9 @@ reasons (point 12).
      about the system actor widens a plugin.
    - **Its public and user routes**: the dispatcher (`apps/api/src/http/controllers/plugins.ts`) sets the plugin's
      actor. On a user route the user is no actor (`request.user`; [0011](0011-visitors-routes-and-groups.md)).
-   - **Its payment handlers** (`payments.onStatus`) act as the plugin itself (`asPlugin`,
-     `shade/kernel/context.ts`): a provider's webhook, or a status passed on when the plugin is switched on again, is
-     nobody's doing, not the admin's who switched it on.
+   - **Its webhooks** act as the plugin itself (`asPlugin`, `shade/kernel/context.ts`): a provider's webhook (the
+     payments plugin's, whose changes other plugins hear as durable events, also as their own actor) is nobody's doing,
+     not the admin's who switched it on.
    - **Session and token routes, and hooks a team member caused**, act as the team member, token or system that caused
      them, with their own rights. A plugin's grants never add to a team member's.
    - **Another plugin's hook**: when plugin A acts as itself (its schedule writes a post), plugin B's hook for it acts
@@ -395,7 +394,7 @@ reasons (point 12).
 | A plugin's schedule or public route doing more with core's content than agreed | `can` gives a plugin actor exactly its `uses` | `loader.test.ts`: "gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared"; `shade/plugin-sdk/test/server.content.test.ts`: "refuses a plugin’s actor without the grant and allows it with the grant"; `plugins.actor.test.ts`: "lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)" |
 | A schedule keeping an admin's rights | The `Scheduler` replaces the factory's actor | `shade/test/kernel/schedules/scheduler.test.ts`: "hands a plugin's schedule its own actor whatever the context factory gives, and core's schedules the factory's (decision 0008)"; `plugins.actor.test.ts`: "runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list" |
 | A public or user route running as nobody or as an admin | The dispatcher sets the plugin's actor | `plugins.actor.test.ts`: "runs a public route as the plugin’s own actor, not as nobody and not as an admin", "runs a user route as the plugin’s actor too; the user is still no actor" |
-| A payment handler running as nobody, or as the admin who switched the plugin on | `asPlugin` | `shade/test/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
+| A provider's webhook running as nobody, or as the admin who switched the plugin on | `asPlugin` on public routes; durable events as the hearing plugin's own actor | `shade/test/kernel/plugins/calls.test.ts`: "runs a call of a plugin it requires, with checked input and answer, as the offering plugin for whoever caused it"; shade-plugin-payments `test/server/service.test.ts`: "follows Mollie on webhooks, and states each change once as an event" |
 | A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only the recorded plugin's actor | `server.content.test.ts`: "lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more" |
 | A plugin's code naming another plugin in a context of its own making, to use its grants or read its settings | Core records the contexts it makes (`pluginOfContext`) | `server.content.test.ts`: "never lets a plugin’s code pick the plugin actAsPlugin acts as"; `shade/test/features/plugin-manager/server/plugins.test.ts`: "keeps secrets encrypted and never sends them back" (the spread, the missing name and the bare `{ db, vault }`) |
 | Plugin B's hook using plugin A's grants, audited as A | `forPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)"; `server.content.test.ts`: "runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log" |
@@ -421,8 +420,8 @@ reasons (point 12).
   schema, what each capability gives an untrusted plugin, optional capabilities and the generated screens. The abilities list, the
   sandbox's capabilities and the manifest's `services` were migrated into it; a package without a signed declaration is
   refused.
-- The official plugins' schedules, public routes and payment handlers use their own tables, settings and core's
-  capabilities (email, payments, calendars), which check no permission, so most need `uses: []`. Their audit entries say
+- The official plugins' schedules, public routes and event handlers use their own tables, settings and core's
+  capabilities (email), which check no permission, so most need `uses: []`. Their audit entries say
   `plugin:<name>` instead of "System".
 - A plugin may upload media, publish and delete entries, and ask for rebuilds as itself, when its `uses` list them and
   the admin agreed.
@@ -508,3 +507,4 @@ reasons (point 12).
 - 18 November 2026 (batch E1): the `calendars` capability is gone with core's calendars ([0055](0055-the-business-layer.md)
   point 8): time rules and holds are business parts, always on, with no capability.
 - 18 November 2026: the `forms` capability, `onSubmission`, `collections.forms.*` and the per-form connection are gone with core's forms; plugins hear the event `forms.submission.received` instead, and the inbox is the forms plugin's own actions (point 9; batch E3a, Dimitri); the threat rows on connected forms and delivery actors left with them.
+- 18 November 2026: the `payments` capability is gone with batch E2: the payments plugin keeps its own payments, and a plugin that takes money requires it ([0053](0053-plugins-stay-apart-and-connect.md) point 3).

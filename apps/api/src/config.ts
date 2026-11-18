@@ -112,7 +112,7 @@ const Env = z.object({
   PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
 
   /**
-   * Where the API answers (decision 0004 point 12): payment webhooks, the content API, files, `security.txt`. Without
+   * Where the API answers (decision 0004 point 12): providers' webhooks, the content API, files, `security.txt`. Without
    * a path; a trailing slash is ignored.
    */
   SHADE_API_URL: z.url().default('http://localhost:3000'),
@@ -228,8 +228,13 @@ const Env = z.object({
   SHADE_ERROR_REPORTING_SITE: bool.default(false),
   /** The `environment` the reports carry (`production`, `staging`); empty: none. */
   SHADE_ERROR_REPORTING_ENVIRONMENT: z.string().max(64).regex(/^[A-Za-z0-9._-]*$/, 'SHADE_ERROR_REPORTING_ENVIRONMENT is letters, digits, ".", "_" and "-"').default(''),
-  /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
-  MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
+  /**
+   * Where a plugin's outside provider answers instead of its own address (decision 0010 point 6): comma-separated
+   * `<plugin>.<provider>=<url>` pairs, such as `payments.mollie=http://localhost:4343/v2` for a local stand-in in tests
+   * or a proxy. Read only from the environment, so no admin can set it: the plugin's `fetch` may then call that origin,
+   * over http and inside the network too, and only that plugin may (`providerUrl`). Empty by default.
+   */
+  SHADE_PROVIDER_URLS: z.string().default(''),
   /**
    * The first retry's wait of every one of core's queues, instead of each queue's own (a form delivery's is a minute).
    * Only changed for tests, so a delivery runs out of its tries in seconds.
@@ -377,6 +382,9 @@ const Env = z.object({
     // The DSN holds a key: the message never repeats it.
     context.addIssue({ code: 'custom', path: ['SHADE_ERROR_REPORTING_DSN'], message: 'SHADE_ERROR_REPORTING_DSN is not a Sentry DSN: it looks like https://<key>@<host>/<project>', params: { key: 'api.errors.errorReportingDsn' } })
   }
+  if (providerUrls(value.SHADE_PROVIDER_URLS) === null) {
+    context.addIssue({ code: 'custom', path: ['SHADE_PROVIDER_URLS'], message: 'SHADE_PROVIDER_URLS is plugin.provider=address pairs separated by commas, each an http or https address without a user or password, such as shop.mollie=http://localhost:4343/v2', params: { key: 'api.errors.providerUrls' } })
+  }
   if (otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) === null) {
     context.addIssue({ code: 'custom', path: ['OTEL_EXPORTER_OTLP_HEADERS'], message: 'OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc', params: { key: 'api.errors.otlpHeaders' } })
   }
@@ -450,6 +458,8 @@ export interface Config extends Env {
   adminUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0007). */
   trustedPluginKeys: TrustedPluginKey[]
+  /** `SHADE_PROVIDER_URLS`, parsed: a plugin's provider at another address, by `<plugin>.<provider>`. */
+  providerUrls: Record<string, string>
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
   devPlugins: string[]
   /**
@@ -501,6 +511,28 @@ export function parseSentryDsn(text: string): SentryDsn | null {
   if (!project || !/^[0-9]{1,18}$/.test(project)) return null
   const origin = `${url.protocol}//${url.host}${segments.length ? `/${segments.join('/')}` : ''}`
   return { key: url.username, origin, project, envelopeUrl: `${origin}/api/${project}/envelope/` }
+}
+
+/**
+ * `SHADE_PROVIDER_URLS` (`<plugin>.<provider>=<url>,…`) by key, or null when a pair is not that: a plugin's name and a
+ * provider's (lowercase words joined by hyphens) and an http or https address without a user or password.
+ */
+export function providerUrls(text: string): Record<string, string> | null {
+  const urls: Record<string, string> = {}
+  for (const pair of text.split(',').map(item => item.trim()).filter(Boolean)) {
+    const at = pair.indexOf('=')
+    const key = pair.slice(0, at).trim()
+    if (at < 1 || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(key)) return null
+    let url: URL
+    try {
+      url = new URL(pair.slice(at + 1).trim())
+    } catch {
+      return null
+    }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null
+    urls[key] = url.href.replace(/\/+$/, '')
+  }
+  return urls
 }
 
 /** `OTEL_EXPORTER_OTLP_HEADERS` (`a=b,c=d`, values percent-encoded) as headers, or null when a pair is not `name=value`. */
@@ -701,6 +733,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     apiUrl,
     adminUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
+    providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,

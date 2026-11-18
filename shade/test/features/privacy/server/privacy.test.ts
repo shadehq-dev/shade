@@ -2,7 +2,6 @@
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/users/server/kept-data.ts'
-import '../../../../features/payments/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { eq } from 'drizzle-orm'

@@ -101,7 +101,7 @@ an empty instance with \`node console/import.mjs --content <file>\`.
   and media are ids. Only the current versions, not their history.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
-- \`settings.json\`: the site's settings and those of email, payments and user accounts.
+- \`settings.json\`: the site's settings and those of email and user accounts.
 - \`plugins/<plugin>/settings.json\`: each plugin's settings.
 
 NDJSON is JSON with one value a line. Every time is in UTC.

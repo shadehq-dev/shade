@@ -60,7 +60,6 @@
     "missingCapabilities": "Eerst instellen:",
     "capabilitySettings": {
       "email": "E-mail",
-      "payments": "Betalingen",
       "user-accounts": "Gebruikersaccounts"
     },
     "untrusted": {
@@ -250,7 +249,6 @@
         "realtimeSockets": "Houdt tweerichtingsverbindingen met bezoekers (sockets), die berichten sturen en ontvangen zolang een pagina openstaat",
         "notify": "Stuurt meldingen",
         "email": "Mailt via de e-mailprovider van deze site; een niet-vertrouwde plugin alleen de beheerders van deze site",
-        "payments": "Neemt betalingen aan via de betaalpagina van de betaalprovider, en betaalt ze terug",
         "users": "Gebruikers: hij ziet welke gebruiker is ingelogd op zijn routes voor gebruikers, geeft gebruikersrollen en bewaart gegevens die bij gebruikersaccounts horen (verwijderd met het account)",
         "content": "Leest de gepubliceerde inhoud van de site; met adressen erbij voegt hij toe aan wat de site en andere frontends lezen als ze bouwen",
         "rebuild": "Doet mee aan elke nieuwe build van de site en de andere frontends",

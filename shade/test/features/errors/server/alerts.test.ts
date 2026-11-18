@@ -285,7 +285,7 @@ describe('security alerts (decision 0019)', () => {
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
     // A breaker that has been open for ten minutes at that minute (decision 0019 point 13.11).
     'outside-service': async (minute) => {
-      openBreakers.push({ key: `payments:api-${minute}.example.org`, state: 'open', since: at(minute).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(minute + 1).getTime(), lastFailure: '503' })
+      openBreakers.push({ key: `email:api-${minute}.example.org`, state: 'open', since: at(minute).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(minute + 1).getTime(), lastFailure: '503' })
     }
   }
   /** The breakers the `outside-service` rule lists, as a test sets them. */

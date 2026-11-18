@@ -228,14 +228,14 @@ const FUNCTION_LIST: ExpressionFunction[] = [
   simple({
     name: 'formatMoney',
     group: 'format',
-    description: 'An amount of money ({ amountCents, currency }) as the page\'s language writes it: € 12,50.',
+    description: 'An amount of money ({ amount, currency }: minor units and an ISO 4217 code, SHADE\'s money type) as the page\'s language writes it: € 12,50.',
     parameters: [{ name: 'amount', kinds: ['money'] }],
     result: t.text,
     run: ([value], context) => {
-      if (!isRecord(value) || !Object.hasOwn(value, 'amountCents') || !Object.hasOwn(value, 'currency')) {
-        throw new ExpressionError(value === null ? 'empty' : 'type', `formatMoney needs an amount of money ({ amountCents, currency }), not ${kindOf(value)}`)
+      if (!isRecord(value) || !Object.hasOwn(value, 'amount') || !Object.hasOwn(value, 'currency')) {
+        throw new ExpressionError(value === null ? 'empty' : 'type', `formatMoney needs an amount of money ({ amount, currency }), not ${kindOf(value)}`)
       }
-      const cents = integer(value.amountCents, 'formatMoney', 'amountCents', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+      const cents = integer(value.amount, 'formatMoney', 'amount', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
       const currency = value.currency
       if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) throw new ExpressionError('type', 'formatMoney needs a currency code such as EUR')
       const format = context.formatter(`money:${currency}`, () => {

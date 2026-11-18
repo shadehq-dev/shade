@@ -9,10 +9,10 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 
 /*
  * Circuit breakers for outside services (decision 0019 point 13): wrapped around a call out, not its caller, at these points
- * only: `guardedFetch` (plugins' calls, webhooks, build hooks), the payment provider, the email drivers, the S3 client
+ * only: `guardedFetch` (plugins' calls, webhooks, build hooks), the email drivers, the S3 client
  * and the error reporter. Not the OTLP exporters, process connections, Postgres or Redis (point 2).
  *
- * - One breaker per `<owner>:<host>[:port]` (point 3): the owner is the core feature that calls (`payments`, `email`,
+ * - One breaker per `<owner>:<host>[:port]` (point 3): the owner is the core feature that calls (`email`,
  *   `media`, `backups`, `webhooks`, `publishing`, `errors`) or `plugin:<name>`, which keeps at most 50 keys.
  * - Only a timeout, a connection error, a host not found, a 5xx (not 501) and a 429 count as failures (point 4); a 4xx,
  *   a refusal by the rules and a breaker's own refusal never do.
@@ -26,7 +26,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 export const PLUGIN_BREAKER_KEYS = 50
 
 /** The core features that call out through a breaker (point 3); a plugin's calls are `plugin:<name>`. */
-export const CORE_BREAKER_OWNERS = ['payments', 'email', 'media', 'backups', 'webhooks', 'publishing', 'errors', 'tax'] as const
+export const CORE_BREAKER_OWNERS = ['email', 'media', 'backups', 'webhooks', 'publishing', 'errors', 'tax'] as const
 
 /*
  * The metrics (point 12, decision 0019 point 11.4), per container: the owner from the code only (core's features and the
@@ -81,7 +81,7 @@ export function breakerHostOf(target: string | URL): string {
 /** A breaker's key. */
 export const breakerKey = (owner: string, target: string | URL) => `${owner}:${breakerHostOf(target)}`
 
-/** A key's owner and host: `plugin:shop:api.example.com` is the plugin's, `payments:api.mollie.com` core's. */
+/** A key's owner and host: `plugin:shop:api.example.com` is the plugin's, `email:smtp.example.org:587` core's. */
 export function breakerPartsOf(key: string): { owner: string, host: string } {
   const owner = key.startsWith('plugin:') ? key.slice(0, key.indexOf(':', 'plugin:'.length)) : key.slice(0, key.indexOf(':'))
   return { owner, host: key.slice(owner.length + 1) }

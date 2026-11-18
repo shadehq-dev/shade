@@ -25,6 +25,11 @@ import { readPluginSettings } from './plugins.ts'
  * whether the plugin catches it or not. A timeout, an answer over the cap, a host that is not found or a call over the
  * plugin's limit is an `OutboundFailure`, counted nowhere in `plugin_refusals`: nothing was refused by the capability.
  *
+ * The operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`; decision 0010 point 6): the origin the
+ * operator gave one of the plugin's own providers (`<plugin>.<provider>`, a local stand-in for tests or a proxy) may be
+ * called over http and inside the network, at any hop. Only the environment sets it, never an admin, and only the
+ * plugin it names gets it.
+ *
  * One exception, for the site runner (the website plugin's build hook): with `allowInternal: 'rebuild'`, an
  * address from a `fromSettings` setting whose path is exactly `/rebuild` (the site runner, on the instance's own
  * network) may be internal and plain http. Only for the address asked for: a redirect from it is not followed.
@@ -87,8 +92,34 @@ async function settingOrigins(ctx: ServiceContext, plugin: string, names: readon
   return origins
 }
 
+/**
+ * The address the operator gave the calling plugin's provider `name` (`SHADE_PROVIDER_URLS`'s `<plugin>.<provider>`;
+ * decision 0010 point 6), or undefined to use the provider's own: `providerUrl(ctx, 'mollie') ?? MOLLIE_API`. Never
+ * another plugin's.
+ */
+export function providerUrl(ctx: ServiceContext, name: string): string | undefined {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) return undefined
+  const key = `${plugin}.${name}`
+  return ctx.providerUrls && Object.hasOwn(ctx.providerUrls, key) ? ctx.providerUrls[key] : undefined
+}
+
+/** The origins of the operator's addresses for the plugin's own providers (`<plugin>.<provider>`). */
+function providerOrigins(ctx: ServiceContext, plugin: string): string[] {
+  return Object.entries(ctx.providerUrls ?? {}).flatMap(([key, value]) => {
+    if (!key.startsWith(`${plugin}.`)) return []
+    try {
+      return [new URL(value).origin]
+    } catch {
+      return []
+    }
+  })
+}
+
 /** The `network` rules for one hop (exported for tests). */
-export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly string[], origins: readonly string[], allowInternal?: 'rebuild' | undefined }): OutboundVerdict {
+export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly string[], origins: readonly string[], providers?: readonly string[], allowInternal?: 'rebuild' | undefined }): OutboundVerdict {
+  // The operator's address for one of the plugin's own providers: http and internal too (a local stand-in).
+  if (rules.providers?.includes(url.origin)) return { allow: true, internal: true }
   const fromSetting = rules.origins.includes(url.origin)
   if (hop === 0 && rules.allowInternal === 'rebuild' && fromSetting && url.pathname === '/rebuild') return { allow: true, internal: true }
   if (url.protocol !== 'https:') return { allow: false, reason: 'scheme' }
@@ -116,7 +147,7 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
     throw forbidden((error as Error).message)
   }
   const { allowInternal, redirect, ...request } = init
-  const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), allowInternal }
+  const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), providers: providerOrigins(ctx, plugin), allowInternal }
   const callsPerMinute = await outboundLimitOf(ctx.db, plugin)
   try {
     // A span of the plugin's call (decision 0019 point 11.3); the outbound call inside it is a span of its own, host only.

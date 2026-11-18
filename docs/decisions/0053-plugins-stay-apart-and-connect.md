@@ -1,6 +1,6 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), and so are points 2 and 4 for the forms plugin (batch E3a, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), points 2 and 4 for the forms plugin (batch E3a, 18 November 2026), and point 3 with the payments plugin's part of points 2 and 7 (batch E2, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
 core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a
@@ -65,12 +65,18 @@ another or each stays in its own plugin, open to connections. A reading of the c
    hear what they act on. (Built for forms, 18 November 2026, batch E3a; decided with Dimitri, a change of this point's first wording:) a
    plugin that wants form submissions hears `forms.submission.received` in its manifest's `on` and filters on `form.key`
    itself ([0051](0051-one-event-bus.md) point 6); an admin connecting a form to a plugin, a resend and a per-form
-   webhook consent are not rebuilt and wait until after 0.1.0. (Payments: to be built, with E2.)
+   webhook consent are not rebuilt and wait until after 0.1.0. (Payments: built with E2, 18 November 2026: the payments plugin emits `payments.payment.<status>`.)
 3. **Calls between plugins (D8).** A plugin offers functions in a manifest part (`provides`), each with a Zod input
    and answer, the same shape as a route's typed answer. A plugin that `requires` it calls them by name with checked
    input and gets a checked answer. The call runs for whoever caused it (`forPlugin`), and the offering plugin checks
    permissions as in its own routes. Untrusted plugins neither offer nor call (0009 point 20). First users: commerce
-   calls payments to start a payment, appointments for a deposit. (to be built, with E2)
+   calls payments to start a payment, appointments for a deposit. Built with E2 (18 November 2026): the manifest part
+   `provides` (`definePluginCalls(contract, handlers)`) and `callPlugin(ctx, plugin, contract, name, input)`, both
+   sides checking input and answer; the offering plugin publishes its contract (the schemas) from a browser-safe entry
+   of its package (`@shadestack/plugin-payments/shared`), which the caller imports as a peer dependency, never its
+   server code. The handler runs with the caller's context made the offering plugin's (`forPlugin`), in the caller's
+   transaction when it is given one, and is told the caller's name, by which it keeps each caller to its own records.
+   Experimental until a second, different pair uses it.
 4. **Contributed starters may ask for one item.** A contributed starter may declare one pick: an item of one of its
    giver's data sources, chosen when an admin adds it ("which form?", "which product?", "which service?"). The editor
    shows the source's items, fills the chosen id into the starter's defaults and allows the starter once per item, as
@@ -116,7 +122,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
    link that names its contact confirms it when used; a plugin that proved the address another way still calls
    `confirmContact`.
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
-   page can also read and set up what the page shows. (to be built, per plugin)
+   page can also read and set up what the page shows. (built for commerce, SH4, and payments, E2; to be built for the
+   others, per plugin)
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
    and actions as a framework-free client entry of their own package; the website editor's starters use them like any
    other frontend (T2). Website editing is one frontend, not the way in. (to be built, T2)
@@ -149,7 +156,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
 | Someone types another person's address and sees their orders or bookings | Data of a contact shows to a visitor only through a confirmed address or the linked account; an unconfirmed contact links to no account | To be built |
 | A plugin reads what another plugin keeps about a contact | The contact holds no plugin data; each plugin reads only its own tables; the People screen checks each plugin's read action | To be built |
 | Erasure misses a copy | Every `contactReference` column must be in an erasing `personalData` source or the plugin does not load, as for `userReference` (0011 point 5) | To be built |
-| A plugin calls another beyond what its user may do | Calls run for whoever caused them and the offering plugin checks as in its routes; untrusted plugins can't call | To be built |
+| A plugin calls another beyond what its user may do | Calls run for whoever caused them and the offering plugin checks as in its routes; untrusted plugins can't call | `shade/test/kernel/plugins/calls.test.ts`: "runs a call of a plugin it requires, with checked input and answer, as the offering plugin for whoever caused it", "refuses a plugin that does not require the other, code that is no plugin's, an unknown call and an offering plugin that is off", "checks provides on its own: names, schemas and handlers; never in an untrusted plugin"; shade-plugin-payments `test/server/service.test.ts`: "keeps a plugin to its own payments: …" |
 | A contributed panel or starter shows data its viewer may not see | The receiver checks each contribution with its schema and shows panels only where its own screen shows; the giver's module reads through its own routes and actions | To be built |
 
 ## Consequences
@@ -179,3 +186,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026: principles review (Dimitri): point 1 says the rule against importing covers server code and tables; plugins connect only through contributions, events, `requires` calls and core's shared parts.
 - 18 November 2026 (EB3): point 6.3's confirmation link built as a signed link that names its contact; using it confirms the contact (Dimitri approved the design).
 - 18 November 2026: batch E3a built points 2 and 4 for the forms plugin: the event `forms.submission.received` with subscribers filtering on `form.key` (the admin's per-form connect, resend and webhook consent wait until after 0.1.0, Dimitri), and a starter's `pick` with the forms plugin's Form starter first; submissions link to an unconfirmed contact (point 6).
+- 18 November 2026: point 3 (D8) built with batch E2, with commerce calling the payments plugin as its first user (Dimitri chose a contract published from the offering plugin's `/shared` entry, the call in the caller's transaction, and the caller's name given to the handler); point 2's payments events and point 7's payments tools built with it.

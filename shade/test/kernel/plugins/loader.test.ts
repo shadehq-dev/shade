@@ -350,20 +350,20 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
     const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
     for (const extra of [
       { publishChecks: { posts: check } },
-      { payments: { onStatus: async () => {} } },
+      { provides: {} },
       { retention: [] },
       { personalData: [] },
       { consent: { categories: [] } },
       { allowedSources: {} },
       { guards: async () => [] },
       { onEnable: async () => {} },
-      { services: ['payments' as const] }
+      { services: ['user-accounts' as const] }
     ] as Partial<ShadePlugin>[]) {
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
-    expect(() => setUntrustedPlugins([uploaded({ capabilities: { payments: {} } })])).toThrow(/requires the payments capability, which needs a trusted plugin/)
+    expect(() => setUntrustedPlugins([uploaded({ capabilities: { webhooks: {} } })])).toThrow(/requires the webhooks capability, which needs a trusted plugin/)
     // Schedules run in the sandbox (decision 0008 point 11), by interval or by cron, with the capability, at most 5.
     const nightly = (name: string) => ({ name, cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} })
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: [nightly('nightly')] })])).not.toThrow()

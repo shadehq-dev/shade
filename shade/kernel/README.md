@@ -123,5 +123,5 @@ code it describes. The kernel's other parts are described where they are used (t
   `apps/api/test/config.test.ts`; `apps/api/test/error-reporting/sentry.test.ts`.
 - `shade/test/kernel/breaker.test.ts`, `shade/test/kernel/outbound.test.ts`, `shade/test/kernel/coordination/breakers.test.ts`,
   the contract in `shade/kernel/coordination/contract.ts` (memory and Redis), `shade/test/kernel/queue/consumer.test.ts`,
-  `shade/test/features/payments/server/providers/mollie.test.ts`, `shade/test/features/webhooks/server/webhooks.test.ts`,
+  `shade/test/features/webhooks/server/webhooks.test.ts`,
   `e2e/tests/outside-services.spec.ts`.
