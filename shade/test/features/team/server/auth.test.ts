@@ -52,6 +52,8 @@ interface CoreOptions {
   emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
   emailVerification?: { autoSignInAfterVerification?: boolean, beforeEmailVerification?: unknown }
   hooks?: { before?: unknown }
+  /** The visitors' cookie domain (plan FK1): Better Auth's cross-subdomain cookies, only when the operator names one. */
+  advanced?: { crossSubDomainCookies?: { enabled?: boolean, domain?: string } }
 }
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0006). */

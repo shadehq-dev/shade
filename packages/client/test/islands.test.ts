@@ -58,7 +58,7 @@ describe('the island route (decision 0017)', () => {
     expect(await answered.text()).toBe('<p>Welcome back, Sam</p>')
     expect([answered.headers.get('access-control-allow-origin'), answered.headers.get('access-control-allow-credentials'), answered.headers.get('vary'), answered.headers.get('cache-control')])
       .toEqual(['https://www.example.com', 'true', 'origin', 'private, no-store'])
-    for (const [site, origin] of [['same-site', 'https://shop.example.com'], ['cross-site', 'https://www.example.com'], ['same-site', 'null']]) {
+    for (const [site, origin] of [['same-site', 'https://shop.example.com'], ['cross-site', 'https://www.example.com'], ['same-site', 'null']] as const) {
       const response = await route(ask(site, origin))
       expect(response.status, `${site} ${origin}`).toBe(403)
       expect(response.headers.get('access-control-allow-origin')).toBeNull()
