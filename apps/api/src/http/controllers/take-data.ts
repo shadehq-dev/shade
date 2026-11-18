@@ -1,5 +1,5 @@
-import { backupDataProducer, confirmTakeData, dataProducerOf, log, startTakeData, takeDataFactors, takeDataPasskeyOptions, type DataProducer } from '@shadestack/core/services'
-import { ConfirmTakeDataInput } from '@shadestack/core/schema'
+import { auditDataProducer, backupDataProducer, confirmTakeData, dataProducerOf, instanceDataProducer, log, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, type DataProducer } from '@shadestack/core/services'
+import { ConfirmTakeDataInput, TakeDataInput } from '@shadestack/core/schema'
 import { restoreSourceFor } from '../../bootstrap/backups.ts'
 import { attachmentHeaders, streamOf } from '../download.ts'
 import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -9,9 +9,10 @@ import { body, param } from '../input.ts'
 /*
  * The one way a copy of the instance's data leaves it (decision 0003 point 10, routes/api.ts: /api/instance/data/:kind):
  * admins only (each kind's own action), after signing in again; session only. The kinds and what each needs of this
- * container: the backup reads the bucket, where backups are set up.
+ * container: the backup reads the bucket, where backups are set up; the instance export (decision 0003 point 11) and the
+ * audit log export (decision 0019 point 12) need nothing of it.
  */
-const producersOf = (c: Ctx): DataProducer[] => [backupDataProducer(restoreSourceFor(c.var.runtime.config))]
+const producersOf = (c: Ctx): DataProducer[] => [backupDataProducer(restoreSourceFor(c.var.runtime.config)), instanceDataProducer, auditDataProducer]
 
 /** The producer the path names; 404 for any other. */
 const producer = (c: Ctx) => dataProducerOf(producersOf(c), param(c, 'kind'))
@@ -30,6 +31,9 @@ export async function passkeyOptions(c: Ctx) {
 
 /** Signing in again for one copy: a ticket for five minutes. */
 export const confirm = async (c: Ctx) => c.json(await confirmTakeData(c.var.ctx, producer(c), await identity(c), await body(c, ConfirmTakeDataInput)))
+
+/** What the copy started with a ticket holds (its name and size, and the audit export's count and SHA-256), for the dialog while the browser saves it. */
+export const result = async (c: Ctx) => c.json(await takeDataResult(c.var.ctx, producer(c), await identity(c), await body(c, TakeDataInput)))
 
 /**
  * The copy itself: a form post (so the browser saves the file as it comes) with the ticket. Audited and emailed before
@@ -50,7 +54,9 @@ export async function take(c: Ctx) {
       throw error
     }
   }
+  // What the kind adds, as audited (the audit export's `sha256` and `entries`), for a client that reads the headers.
+  const added = Object.fromEntries(Object.entries(started.result).flatMap(([key, value]) => typeof value === 'string' || typeof value === 'number' ? [[`x-shade-${key}`, String(value)]] : []))
   return new Response(streamOf(reported()), {
-    headers: { ...attachmentHeaders(started.filename), 'content-type': started.contentType, 'content-length': String(started.bytes) }
+    headers: { ...attachmentHeaders(started.filename), ...added, 'content-type': started.contentType, 'content-length': String(started.bytes) }
   })
 }

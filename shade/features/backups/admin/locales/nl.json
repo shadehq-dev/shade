@@ -73,6 +73,7 @@
       "what": "Back-up {id}, gemaakt {date}: één .tar-bestand van {size}, met een README over het terugzetten.",
       "keyNote": "Het bestand is versleuteld. Om het te openen heb je de back-upsleutel nodig, die nooit in de admin staat. Vraag die aan wie je server beheert.",
       "confirm": "Downloaden",
+      "started": "De download is begonnen",
       "startedHelp": "Je browser slaat het bestand op. Een grote back-up duurt even.",
       "failed": "Kon de back-up niet downloaden"
     }

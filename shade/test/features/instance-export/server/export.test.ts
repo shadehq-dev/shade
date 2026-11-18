@@ -32,7 +32,8 @@ import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/
 import { confirmTwoFactor, createApiToken, createTeamMember, signIn, startTwoFactor } from '../../../../features/team/server/team.ts'
 import { users } from '../../../../features/users/server/users.sql.ts'
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
-import { confirmInstanceExport, INSTANCE_EXPORTS_PER_DAY, instanceExportFactors, startInstanceExport } from '../../../../features/instance-export/server/export.ts'
+import { instanceDataProducer } from '../../../../features/instance-export/server/export.ts'
+import { confirmTakeData, startTakeData, TAKE_DATA_PER_DAY, takeDataFactors } from '../../../../features/team/server/take-data.ts'
 import { mediaFileName, pluginPathProblem, writeExport } from '../../../../features/instance-export/server/layout.ts'
 import { measure, streamExport } from '../../../../features/instance-export/server/stream.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
@@ -110,8 +111,8 @@ describe('exporting an instance (decision 0003 point 11)', () => {
   const code = () => totp(annApp.totpURI, Date.now() + 30_000 * (step++ % 2))
   const signInAs = async (email: string) => cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
   const identity = (cookie: Headers) => ({ auth, headers: cookie })
-  const ticket = async () => (await confirmInstanceExport(as(ann), identity(annCookie), { password: PASSWORD, code: code() })).ticket
-  const exportWith = async (value: string) => startInstanceExport(as(ann), identity(annCookie), { ticket: value }, { ip: '203.0.113.7' })
+  const ticket = async () => (await confirmTakeData(as(ann), instanceDataProducer, identity(annCookie), { password: PASSWORD, code: code() })).ticket
+  const exportWith = async (value: string) => startTakeData(as(ann), instanceDataProducer, identity(annCookie), { ticket: value }, { ip: '203.0.113.7' })
 
   // The built-in collections only (forms): no plugin is installed.
   beforeAll(() => {
@@ -153,22 +154,22 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     expect(!mayHold('token', 'instance.export')).toBe(true)
     expect(isMcpForbidden('instance.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
-    await expect(instanceExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(instanceExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['media.read'] } }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(takeDataFactors(as(editor), instanceDataProducer)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(takeDataFactors(context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['media.read'] } }), instanceDataProducer)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('asks for a second factor that is set up and the right password, and takes a ticket only once, in its session', async () => {
-    expect(await instanceExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: true })
+    expect(await takeDataFactors(as(ann), instanceDataProducer)).toEqual({ twoFactor: true, passkey: false, email: true, perDay: TAKE_DATA_PER_DAY })
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
-    await expect(confirmInstanceExport(as(bob), identity(bobCookie), { password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'instanceExport.errors.needsSecondFactor' })
-    await expect(confirmInstanceExport(as(ann), identity(annCookie), { password: 'wrong password', code: code() })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirmTakeData(as(bob), instanceDataProducer, identity(bobCookie), { password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.takeData.errors.needsSecondFactor' })
+    await expect(confirmTakeData(as(ann), instanceDataProducer, identity(annCookie), { password: 'wrong password', code: code() })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     const value = await ticket()
     await read((await exportWith(value)).body)
-    await expect(exportWith(value)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'instanceExport.errors.confirmationLapsed' })
+    await expect(exportWith(value)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.takeData.errors.confirmationLapsed' })
     // Another admin cannot use one either.
-    await expect(startInstanceExport(as(bob), identity(bobCookie), { ticket: await ticket() }, { ip: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(startTakeData(as(bob), instanceDataProducer, identity(bobCookie), { ticket: await ticket() }, { ip: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte', async () => {
@@ -193,8 +194,8 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     expect(started.filename).toBe(`admin.example.com-export-${new Date().toISOString().slice(0, 10)}.tar`)
 
     // Audited and leased before the first byte: a second export waits for this one.
-    const [entry] = (await listAudit(as(ann), { action: 'instance.export' })).items
-    expect(entry).toMatchObject({ action: 'instance.export', meta: { bytes: started.bytes, parts: { collections: 1, entries: 1, media: 1, missingMedia: 0, forms: 1, submissions: 2, teamMembers: 1, users: 1, plugins: [] } } })
+    const [entry] = (await listAudit(as(ann), { action: 'data.taken' })).items
+    expect(entry).toMatchObject({ action: 'data.taken', targetType: 'instance', meta: { kind: 'instance', bytes: started.bytes, parts: { collections: 1, entries: 1, media: 1, missingMedia: 0, forms: 1, submissions: 2, teamMembers: 1, users: 1, plugins: [] } } })
     expect((entry!.meta as { ipHash: string }).ipHash).toBe(vault.hash('203.0.113.7'))
     expect(JSON.stringify(entry)).not.toContain('203.0.113.7')
     await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -261,8 +262,8 @@ describe('exporting an instance (decision 0003 point 11)', () => {
   it('refuses until email is set up, so every admin is always told', async () => {
     const value = await ticket()
     await test.db.delete(tables.providerSettings)
-    expect(await instanceExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: false })
-    const refused = { code: 'CONFLICT', key: 'instanceExport.errors.emailNotSetUp' }
+    expect(await takeDataFactors(as(ann), instanceDataProducer)).toEqual({ twoFactor: true, passkey: false, email: false, perDay: TAKE_DATA_PER_DAY })
+    const refused = { code: 'CONFLICT', key: 'team.takeData.errors.emailNotSetUp' }
     await expect(ticket()).rejects.toMatchObject(refused)
     await expect(exportWith(value)).rejects.toMatchObject(refused)
   })
@@ -280,7 +281,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
   })
 
   it('runs five times a day at most; one that stops part way counts and frees the lease', async () => {
-    for (let run = 0; run < INSTANCE_EXPORTS_PER_DAY; run++) {
+    for (let run = 0; run < TAKE_DATA_PER_DAY; run++) {
       // Signing in again is limited too (five tries in a quarter of an hour): one a quarter.
       await clock.advance(16 * 60_000)
       const started = await exportWith(await ticket())
@@ -291,7 +292,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
       }
     }
     await clock.advance(16 * 60_000)
-    await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'RATE_LIMITED', key: 'instanceExport.errors.perDay' })
+    await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'RATE_LIMITED', key: 'team.takeData.errors.perDay' })
   })
 
   describe('plugins (point 4)', () => {

@@ -72,7 +72,6 @@ GET /api/about                                                     401       401
 GET /api/ai-changes                                                401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/audit                                                     401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/audit/actions                                             401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/audit/export/factors                                      401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/auth/*                                                    404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -123,7 +122,6 @@ GET /api/health/backups                                            401       401
 GET /api/health/secrets                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/instance/data/:kind/factors                               401       401  403    403    401  401   401  401       401         401 401       401        200
-GET /api/instance/export/factors                                   401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/locations                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
@@ -260,10 +258,6 @@ POST /api/account/passkeys/allow                                   401       401
 POST /api/account/two-factor/start                                 401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/ai-changes/:versionId/revert                             401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/ai-changes/:versionId/revert#pages                       401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/audit/export                                             401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/audit/export/confirm                                     401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/audit/export/options                                     401       401  403    403    401  401   401  401       401         401 401       401        200
-POST /api/audit/export/result                                      401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/auth/*                                                   404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/confirm-email                                       422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/forgot-password                                     200       200  200    200    401  401   401  401       401         401 401       401        200
@@ -308,9 +302,7 @@ POST /api/frontends/:id/builds/report                              401       401
 POST /api/instance/data/:kind                                      401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/data/:kind/confirm                              401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/data/:kind/options                              401       401  403    403    401  401   401  401       401         401 401       401        200
-POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        409
-POST /api/instance/export/options                                  401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/instance/data/:kind/result                               401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/locations                                                401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/mcp                                                      401       401  401    401    401  401   401  401       401         400 401       401        401
 POST /api/mcp#tools                                                401       401  401    401    401  401   401  401       401         200 401       401        401

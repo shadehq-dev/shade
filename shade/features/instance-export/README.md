@@ -11,12 +11,11 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
 ## Code
 
 - **Code:** `shade/features/instance-export/` (management layer; uses the plugin manager).
-  - `server/export.ts` — the services, as 0003 point 10's download and 0019 point 12's audit export: `instanceExportFactors`,
-    `instanceExportPasskeyOptions`, `confirmInstanceExport` (the password and a second factor: a ticket for five
-    minutes, bound to the admin and the session, used once; five tries in 15 minutes) and `startInstanceExport` (the
-    ticket taken, a lease `instance.export` for one at a time, five a day, the snapshot opened, every file measured,
-    then the audit entry and the email to every admin before the first byte; the body gives the snapshot and the lease
-    back when it ends, fails or is dropped). `exportReadme` is the tar's `README.md`. Both refuse with CONFLICT (`instanceExport.errors.emailNotSetUp`) until email is set up, so every admin is always told; the factors say `email`.
+  - `server/export.ts` — `instanceDataProducer`, the kind `instance` of the one way a copy of the instance's data
+    leaves it (the team's `server/take-data.ts`: signing in again, the ticket, one at a time and five a day, the audit
+    entry `data.taken` and the email to every admin). It takes no options; it opens the snapshot and measures every
+    file, then gives the audit entry its `parts` and the email (`alerts.instance-exported`) its size and counts; the
+    body gives the snapshot back when it ends, fails or is dropped. `exportReadme` is the tar's `README.md`.
   - `server/layout.ts` — `writeExport(ctx, sink, plugins)`: what goes where, in a fixed order, read only through
     `ctx.db`, so a second run writes the same files. `collections/`, `media/`, `forms/`, `team.ndjson`,
     `users.ndjson`, `settings.json`, `plugins/<name>/`. `mediaFileName` (safe, at most 100 bytes) and
@@ -38,7 +37,7 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
     `settingsLeft`. Action `instance.import`; audited as a whole; `followPublicPaths` after.
   - `server/manifest.ts` — the manifest part `export(ctx, write)` (trusted plugins only), `PluginExportWrite` and
     `PluginExportBody` (in the plugin SDK).
-  - `shared/instance-export.ts` — `ConfirmInstanceExportInput`, `InstanceExportInput`, `InstanceExportFactors`, `InstanceExportScope`,
+  - `shared/instance-export.ts` — `InstanceExportScope`,
     `InstanceExportManifest`, `InstanceExportFile` and `INSTANCE_EXPORT_FORMAT` (`shade-export/1`).
   - What each kind holds is an allow-list kept by its owner, behind its front door: `exportEntriesPage` and
     `collectionSchemaOf` (`entries/server/export-rows.ts`), `exportedMedia` (`media/server/export.ts`),
@@ -47,15 +46,16 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
     `pluginSettingsWithoutSecrets`, `pluginTables`, `pluginOwnedRows` (`plugin-manager/server/export-data.ts`).
   - Action `instance.export` (`kernel/actions.ts`): the admin role only; never a custom role's (`team/shared/roles.ts`),
     a plugin's, a token's or MCP's (classes `admin`, `in-person` and `reauth`; `CEILINGS`).
-  - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), and
-    `InstanceExportModal.vue`: the warning, signing in again, then a form post the browser saves as it streams.
+  - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), which opens the team's
+    `TakeDataModal` (kind `instance`) with the warning: signing in again, then a form post the browser saves as it
+    streams.
 - **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`) and `import.ts`
   (`import --content <file>`, read through `tarFileSource` in `tar-source.ts`), with
   `apps/api/src/console/plugins.ts` (`loadConsolePlugins`: the installed plugins without starting them; it names those
   that could not be loaded or are on but not installed, and the command refuses then).
-- **API:** `apps/api/src/http/controllers/instance-export.ts`: `GET /api/instance/export/factors`,
-  `POST /api/instance/export/options` (a passkey challenge), `POST /api/instance/export/confirm` (a ticket) and
-  `POST /api/instance/export` (a form field `ticket`; the `.tar` with its exact `content-length`), session only.
+- **API:** `/api/instance/data/instance/factors`, `…/options` (a passkey challenge), `…/confirm` (a ticket) and
+  `POST /api/instance/data/instance` (a form field `ticket`; the `.tar` with its exact `content-length`), session only
+  (`apps/api/src/http/controllers/take-data.ts`).
 
 ## Tests
 
@@ -77,7 +77,7 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
   outside the console and an editor refused.
 - `apps/api/test/console/export.test.ts` and `import.test.ts` — the commands' arguments, their refusal while a plugin
   is missing, their output.
-- `e2e/tests/instance-export.spec.ts` — the card and the dialog (warning, a wrong code, the form post that saves the
+- `e2e/tests/take-data.spec.ts` (its second part) — the card and the dialog (warning, a wrong code, the form post that saves the
   file); the server refusing an admin without a second factor, a made-up ticket, and an editor.
 - The access sweep (`apps/api/test/sweep/access-table.ts`) — the four routes for every kind of caller.
 

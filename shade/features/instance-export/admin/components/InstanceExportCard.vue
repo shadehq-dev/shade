@@ -2,7 +2,7 @@
 /**
  * On the Settings screen, for admins (`instance.export`, decision 0003 point 11): exporting the whole instance as one readable
  * `.tar`, beside the encrypted backup. What it holds and that it is not a backup, then a button that asks to sign in
- * again first (`InstanceExportModal`).
+ * again first (the team's `TakeDataModal`, kind `instance`).
  */
 const { t } = useI18n()
 const exporting = ref(false)
@@ -32,6 +32,26 @@ const exporting = ref(false)
         @click="exporting = true"
       />
     </div>
-    <InstanceExportModal v-if="exporting" @close="exporting = false" />
+    <TakeDataModal
+      v-if="exporting"
+      kind="instance"
+      :title="t('instanceExport.modalTitle')"
+      :confirm-label="t('instanceExport.confirm')"
+      :started="t('instanceExport.started')"
+      :started-help="t('instanceExport.startedHelp')"
+      :failed="t('instanceExport.failed')"
+      @close="exporting = false"
+    >
+      <p>
+        {{ t('instanceExport.what') }}
+      </p>
+      <UAlert
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-shield-alert"
+        :description="t('instanceExport.personalData')"
+        data-testid="instance-export-personal-data"
+      />
+    </TakeDataModal>
   </UPageCard>
 </template>
