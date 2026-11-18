@@ -1,3 +1,4 @@
+import { CsvSyntaxError, parseCsv as readCsvText } from '../../../kernel/csv.ts'
 import { validation } from '../../../kernel/errors.ts'
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '../shared/import.ts'
 
@@ -20,72 +21,14 @@ export interface ImportFile {
   rows: ImportFileRow[]
 }
 
-/** What SHADE's exports put before a value a spreadsheet would take for a formula (`csvCell`): taken off again. */
-const FORMULA_GUARD = /^'(?=[=+\-@\t\r])/
-
-/** The rows of a CSV text, each with the line it starts on and its cells. VALIDATION for a quote that never closes. */
+/** The rows of a CSV text (the kernel's reader), a malformed one as VALIDATION. */
 export function parseCsv(text: string): { line: number, cells: string[] }[] {
-  const source = text.startsWith('\uFEFF') ? text.slice(1) : text
-  const rows: { line: number, cells: string[] }[] = []
-  let cells: string[] = []
-  let cell = ''
-  let quoted = false
-  let line = 1
-  let start = 1
-  let i = 0
-  const endCell = () => {
-    cells.push(quoted ? cell : cell.replace(FORMULA_GUARD, ''))
-    cell = ''
-    quoted = false
+  try {
+    return readCsvText(text)
+  } catch (error) {
+    if (error instanceof CsvSyntaxError) throw validation({ key: 'entries.import.errors.csvQuote', params: { line: error.line } }, error.message)
+    throw error
   }
-  const endRow = () => {
-    endCell()
-    rows.push({ line: start, cells })
-    cells = []
-  }
-  while (i < source.length) {
-    const char = source[i]!
-    if (char === '"' && cell === '' && !quoted) {
-      // A quoted cell: up to the quote that is not doubled.
-      let j = i + 1
-      for (;;) {
-        if (j >= source.length) throw validation({ key: 'entries.import.errors.csvQuote', params: { line } }, `A quote opened on line ${line} is never closed`)
-        if (source[j] === '"') {
-          if (source[j + 1] === '"') {
-            cell += '"'
-            j += 2
-            continue
-          }
-          break
-        }
-        if (source[j] === '\n') line++
-        cell += source[j]
-        j++
-      }
-      i = j + 1
-      const next = source[i]
-      if (next !== undefined && next !== ',' && next !== '\n' && !(next === '\r' && source[i + 1] === '\n')) {
-        throw validation({ key: 'entries.import.errors.csvQuote', params: { line } }, `Line ${line} has text after a closing quote`)
-      }
-      // Kept as written: a quoted value is what it says, with its guard already undone below.
-      cell = cell.replace(FORMULA_GUARD, '')
-      quoted = true
-      continue
-    }
-    if (char === ',') {
-      endCell()
-    } else if (char === '\n' || (char === '\r' && source[i + 1] === '\n')) {
-      if (char === '\r') i++
-      endRow()
-      line++
-      start = line
-    } else {
-      cell += char
-    }
-    i++
-  }
-  if (cell !== '' || quoted || cells.length) endRow()
-  return rows
 }
 
 /** Whether a CSV row is empty: one empty cell (a blank line). */

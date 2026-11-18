@@ -3,6 +3,7 @@
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
+import { eq } from 'drizzle-orm'
 import { asPlugin, type ServiceContext } from '../kernel/context.ts'
 import type { ShadePlugin } from '../kernel/plugins/define.ts'
 import { notFound } from '../kernel/errors.ts'
@@ -15,7 +16,7 @@ import { registerCollectionActions, resetPermissions } from '../kernel/permissio
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
-import { plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables.ts'
+import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
@@ -275,3 +276,18 @@ export async function fakeProgramHost(db: Database, answers: Readonly<Record<str
 
 // Two writes at once, in a set order: a table lock held in a transaction of the test's own (the plugins' concurrency tests).
 export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'
+
+/**
+ * Sets a plugin's stored settings in a test (the whole object, as the Plugins page would save it): the plugin's row
+ * must be there (`testInstance` or an insert). Writes the table, so no audit entry or settings check: for the tests'
+ * set-up, not for what a settings save does.
+ */
+export async function setPluginSettings(db: Database, plugin: string, settings: Record<string, unknown>): Promise<void> {
+  await db.update(pluginsTable).set({ settings }).where(eq(pluginsTable.name, plugin))
+}
+
+/** Agrees to a capability for a plugin in a test, as an admin does on the consent screen: active, with its parameters. */
+export async function grantCapability(db: Database, plugin: string, capability: string, params: Record<string, unknown> = {}): Promise<void> {
+  await db.insert(pluginCapabilitiesTable).values({ plugin, capability, state: 'active', params })
+    .onConflictDoUpdate({ target: [pluginCapabilitiesTable.plugin, pluginCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
+}
