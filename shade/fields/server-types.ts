@@ -51,7 +51,14 @@ export interface ServerFieldType<F extends FieldDescriptor = FieldDescriptor> {
    * Absent, or null for this field: it takes no CSV cell, only a JSON value (nested fields, lists, rich text, links).
    */
   fromText?: (field: F) => ((text: string) => unknown) | null
+  /**
+   * How a value of this field is written in a CSV cell, the other way of `fromText` (an entries CSV goes back in through
+   * an import): for exactly the fields `fromText` reads. Not asked for no value (null), which is an empty cell.
+   */
+  toText?: (field: F) => ((value: unknown) => string) | null
 }
 
 /** `fromText` of the fields whose value is the text as written. */
 export const textAsWritten = () => (text: string): unknown => text
+/** `toText` of the fields whose value is text, or a number or date written as the API gives it. */
+export const writtenAsText = () => (value: unknown): string => String(value)

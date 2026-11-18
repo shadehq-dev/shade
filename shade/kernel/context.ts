@@ -1,5 +1,5 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, systemActor, type Actor, type Via } from './actor.ts'
+import { pluginActor, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
@@ -296,6 +296,45 @@ export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: s
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw new Error('userRouteContext needs a context made for a plugin: userRouteContext(pluginContext(ctx, name), user)')
   return bindRequestUser(Object.create(ctx) as C, user.id, plugin)
+}
+
+/**
+ * The team member signed in with a session cookie on the request each context was made for, with the plugin whose
+ * session route it is: the plugin dispatcher records both before the handler runs (decision 0050 point 11). What a
+ * trusted plugin starts for that member to finish later on its own jobs (`startMemberRun`) asks `requestMemberOf`, so a
+ * job, a schedule, a token's call or a context a plugin made up never starts one for a member whose id it merely knows.
+ */
+const memberContexts = new WeakMap<object, { member: string, plugin: string }>()
+
+/** Records `memberId` as the team member of the session request `ctx` was made for, on a route of `plugin` (the plugin dispatcher only). */
+export function bindRequestMember<C extends object>(ctx: C, memberId: string, plugin: string): C {
+  memberContexts.set(ctx, { member: memberId, plugin })
+  return ctx
+}
+
+/**
+ * The team member of the session request `ctx` was made for, or null: the nearest recorded context along the
+ * prototypes decides, never a property a plugin can set, and only for the plugin whose route it is.
+ */
+export function requestMemberOf(ctx: object): string | null {
+  for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
+    const bound = memberContexts.get(current)
+    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.member : null
+  }
+  return null
+}
+
+/**
+ * A context derived from `ctx` for a session request of the team member `ctx.actor` is (decision 0050 point 11): what
+ * the plugin dispatcher hands a session route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for
+ * the plugin, acting as that member.
+ */
+export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error('sessionRouteContext needs a context made for a plugin: sessionRouteContext(pluginContext(ctx, name))')
+  const member = teamMemberIdOf(ctx)
+  if (!member) throw new Error('sessionRouteContext needs a context acting as a team member')
+  return bindRequestMember(Object.create(ctx) as C, member, plugin)
 }
 
 /**

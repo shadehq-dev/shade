@@ -4,7 +4,6 @@ import * as about from '../http/controllers/about.ts'
 import * as ai from '../http/controllers/ai.ts'
 import * as auth from '../http/controllers/auth.ts'
 import * as collections from '../http/controllers/collections.ts'
-import * as entryImports from '../http/controllers/entry-imports.ts'
 import * as dataMigrations from '../http/controllers/data-migrations.ts'
 import * as email from '../http/controllers/email.ts'
 import * as errors from '../http/controllers/errors.ts'
@@ -13,7 +12,7 @@ import * as health from '../http/controllers/health.ts'
 import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
-import { pluginDispatcher } from '../http/controllers/plugins.ts'
+import { pluginBodyLimit, pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
@@ -245,14 +244,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   routes(app, { prefix: '/api/media', middleware: [browser, withSession({ tokens: true })] })
     .post('', media.uploadLimit, media.store)
     .post('/:id/replace', media.replaceLimit, media.replace)
-
-  // Importing entries into one collection (decision 0005 point 15): a session only (a bulk change, as the member who
-  // starts it), with the file's own size limit instead of the default one.
-  routes(app, { prefix: '/api/collections/:slug/imports', middleware: [browser, withSession()] })
-    .post('/check', entryImports.fileLimit, entryImports.check)
-    .post('', entryImports.fileLimit, entryImports.start)
-    .get('/:id', limit, entryImports.show)
-    .get('/:id/problems.csv', limit, entryImports.problems)
 
   api.group({ prefix: '/collections/:slug' }, group => group
     .get('', collections.index)
@@ -511,6 +502,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
   // so only the same-origin check runs here.
-  routes(app, { prefix: '/api/plugins', middleware: [limit, browser] })
+  routes(app, { prefix: '/api/plugins', middleware: [pluginBodyLimit(config), browser] })
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
 }

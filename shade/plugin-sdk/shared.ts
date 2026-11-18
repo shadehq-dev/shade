@@ -27,7 +27,7 @@ export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '
 // what a field is (`const SETTINGS_FIELDS = [...] as const satisfies readonly FieldDescriptor[]`), and a json field's typed value
 // (`valueType: jsonValueType<Layout>('Layout', '../shared/layout')`).
 export type { InferSettings } from '../features/entries/shared/infer.ts'
-export { jsonValueType, type FieldDescriptor, type JsonValueType } from '../fields/index.ts'
+export { isTranslatable, jsonValueType, type FieldDescriptor, type JsonValueType } from '../fields/index.ts'
 export { Slug, slugify } from '../kernel/common.ts'
 // Languages for what visitors read (batches ES3 and ES2, experimental): a tag's primary code (`en-GB` → `en`), which
 // available language fits the one asked for, and a time from start to end written in a language.

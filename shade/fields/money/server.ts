@@ -16,5 +16,7 @@ export const moneyServer: ServerFieldType<MoneyField> = {
   fromText: () => (text) => {
     const euros = numberFromText(text)
     return typeof euros === 'number' ? toCents(euros) : euros
-  }
+  },
+  // Cents written as euros with two decimals (`1250` → `12.50`), which `fromText` reads back.
+  toText: () => value => (Number(value) / 100).toFixed(2)
 }

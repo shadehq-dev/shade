@@ -342,6 +342,10 @@
       }
     },
     "errors": {
+      "memberRunUntrusted": "Alleen vertrouwde plugins handelen namens een teamlid",
+      "memberRunSessionOnly": "Alleen een teamlid dat bij dit verzoek is ingelogd, start werk voor later",
+      "memberRunNotFound": "Geen teamlid heeft dit werk in deze plugin gestart",
+      "memberRunInactive": "Het teamlid dat dit werk startte, is niet meer actief",
       "roleTaken": "Er bestaat al een rol \"{key}\"",
       "roleInUse": "Teamleden hebben deze rol nog ({count}): geef ze eerst een andere rol",
       "programToken": "Het token van een programma trek je in met het programma zelf, op het scherm Programma's",

@@ -9,7 +9,8 @@ export const numberServer: ServerFieldType<NumberField> = {
     return value === null || value === undefined ? null : Number(value)
   },
   filter: field => ({ type: 'number', numeric: !!field.decimals, range: { ...columnRange(field.decimals), integer: !field.decimals } }),
-  fromText: () => numberFromText
+  fromText: () => numberFromText,
+  toText: () => value => String(value)
 }
 
 /** A number written with a dot for decimals (`12.5`, `-3`); any other text as it is, for the schema to refuse. */

@@ -110,7 +110,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
      (submissions of forms the member's group owns);
    - **editorial:** "submit for review" stays implicit (update without publish); approving is the publish grant with
      its `entries` condition; schedules re-check the scheduling member's grants when they run, as today;
-   - **import:** runs as the member who started it, each row through `decide` like a save.
+   - **import:** runs as the member who started it, each row through `decide` like a save (point 11).
 9. **What stays apart.**
    - **Users' abilities** keep their own namespace (0011: abilities and actions never cross), but take the same shape:
      a user role is a named set of ability grants with one condition, `scope` (a plugin's table, or core's
@@ -128,6 +128,19 @@ had to pick which lists its actions go on, and the four new official plugins of 
     17 November 2026); an audit entry's meta takes the current words (`gives` for the roles a plugin role gives, was
     `manages`; `givesRoles` on a user role given, was `canGive`; a role's `grants`, with `added` and `removed` on an
     update, was `actions`, `fieldRules` and `entryLimits`).
+11. **Work a member starts and a plugin finishes as them** (Dimitri, 18 November 2026; batch E5). A plugin's job runs
+    as the plugin (point 6), so work a member starts and a job does later, such as an import's rows, would hold the
+    plugin's grants instead of the member's. A trusted plugin may instead finish it as the member, narrowly:
+    - `startMemberRun(ctx)` starts a run only in the plugin's own session route, for the team member signed in there
+      with the cookie: the plugin dispatcher records that member on the request's context, where a plugin can't set
+      it (`requestMemberOf`). A token's call, a job, a schedule, another plugin's request or an id the plugin merely
+      knows starts nothing (FORBIDDEN). The run is a row of `team_member_runs` holding the plugin and the member.
+    - `actAsTeamMember(ctx, runId)` gives the plugin's context the member's actor as the member is at that moment: their
+      role now (a role changed mid-run counts at the next step), through the admin. It refuses a run the plugin did not
+      start or that ended, a member no longer active, and an untrusted plugin. A plugin calls it for each step (each
+      row), so every step is decided as the member's own save would be.
+    - `endMemberRun(ctx, runId)` ends it. A plugin's runs go when it is uninstalled, a member's when they are deleted.
+    - Experimental until a second plugin uses it; trusted plugins only (0007).
 
 ## Rejected alternatives
 - **A policy engine** (OPA, Cedar, Casbin): a dependency and a policy language between a developer and the rules,
@@ -150,6 +163,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
 | `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |
 | AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | `shade/test/kernel/permissions.test.ts`: "refuses to the AI exactly what MCP never reached, with publishing and deleting every collection", "refuses a collection that grants the AI publishing or deleting, or names unknown classes" |
+| A plugin acts as a member who never started its work, or keeps acting after they lost their rights (point 11) | A run starts only on the member's own session request of that plugin, recorded by the dispatcher; each step reads the member as they are now and refuses an inactive one; untrusted plugins never get one | `shade/test/features/team/server/member-runs.test.ts`: "starts nothing for an id not from a session request: a job, a made-up context, another plugin's request", "reads the member's role as it is at each step: a role changed mid-run counts at once", "refuses a member no longer active", "refuses an untrusted plugin, and a context SHADE did not make for a plugin" |
 | The classes widen what a list refused | Each list is checked against the classes it became | `shade/test/kernel/permissions.test.ts`: "refuses to custom roles exactly what stayed with admins", "refuses to plugins and programs exactly what was forbidden to plugins", "refuses to tokens exactly what was forbidden to automation tokens"; the access sweep (`apps/api/test/sweep`) before and after |
 
 ## Consequences
@@ -193,3 +207,6 @@ had to pick which lists its actions go on, and the four new official plugins of 
 - 17 November 2026: a user role's scope may be core's `organisation`, and a plugin's own tables get rows owned by an
   organisation as the user side of the `entries` condition (point 9; [0054](0054-organisations-group-accounts.md), to
   be built).
+- 18 November 2026: point 11 added (batch E5, Dimitri): a trusted plugin finishes work a member started in its
+  session route as that member, with their role as it is at each step (`startMemberRun`, `actAsTeamMember`,
+  `endMemberRun`, table `team_member_runs`); the import plugin is its first user.

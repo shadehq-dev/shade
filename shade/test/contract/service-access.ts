@@ -113,11 +113,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   entrySavedBy: checks(FORMS, ID),
   heartbeatEntry: checks(FORMS, ID),
   leaveEntry: checks(FORMS, ID),
-  // Importing entries (decision 0005 point 15): the collection's read action, then create or update.
-  checkEntryImport: checks(FORMS),
-  entryImportProblemsCsv: checks(FORMS, ID),
-  getEntryImport: checks(FORMS, ID),
-  startEntryImport: checks(FORMS),
+  // What the import plugin needs of the entry engine (decision 0005 point 15): the collection's actions.
+  checkEntryWrite: checks(FORMS, null, { data: {} }),
+  findEntriesBySlug: checks(FORMS, ['a-slug']),
+  getEntryText: checks(FORMS, ID, 'en'),
   deletePluginBackup: checks(),
   deleteRelease: checks(),
   deleteTeamMember: checks(),
@@ -365,6 +364,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Queues purges of the caches in front (decision 0017 point 11): the rebuild trigger's step as the system, and a
   // frontend's after reportFrontendBuild checked `build.report`. Shows nothing, changes only what waits to be purged.
   purgeAfterBurst: open(CORE_WORK),
+  actAsTeamMember: open(`${PLUGIN_CONTEXT}, a trusted one, for a run a member started in its session route; the member's role decides from then on (decision 0050 point 11)`),
   assignUserRole: open(PLUGIN_CONTEXT),
   assignUserRoleAs: open(`${PLUGIN_CONTEXT}, for the user of its request (decision 0011)`),
   callProgram: open('a call of an approved program through the host (decision 0002 point 14), by core or by a plugin whose programs capability names it; the program\'s own token decides what it may do here'),
@@ -403,9 +403,11 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   resendFailedEventDelivery: checks('00000000-0000-4000-8000-000000000001'),
   callPlugin: open(`${PLUGIN_CONTEXT}; FORBIDDEN unless the caller requires the plugin it calls, and the offering plugin checks what is its own (decision 0053 point 3)`),
   emit: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it writes only the plugin's own declared events, in its change's transaction (decision 0051)`),
+  endMemberRun: open(`${PLUGIN_CONTEXT}, a trusted one; it ends only the plugin's own runs (decision 0050 point 11)`),
   enqueueJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and writes only the plugin's own declared jobs (decision 0003 point 8)`),
   cancelPluginJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and reaches only the plugin's own jobs (decision 0003 point 8)`),
   sendDueNotifications: checks(),
+  startMemberRun: open(`${PLUGIN_CONTEXT}, a trusted one, on a session request: it starts a run only for the team member signed in there with the cookie (decision 0050 point 11)`),
   readPreviewToken: open(PLUGIN_CONTEXT),
   recordError: open('the error log\'s capture points (decision 0019): records, never shows'),
   reportError: open(PLUGIN_CONTEXT),
@@ -449,6 +451,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   afterCommit: open('not a service: runs a step of the caller\'s own once its transaction committed; reads nothing'),
   withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
   systemContext: open('not a service: the same context acting as the system (decision 0006 point 14), which holds only SYSTEM_ACTIONS; reads nothing'),
+  sessionRouteContext: open('not a service: binds the team member of a session route to the context, for tests; reads nothing'),
   userRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 
   // A database and no actor: they cannot check one, so every caller has checked before (or is SHADE itself).
@@ -557,6 +560,9 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   readPluginSettings: internal('core\'s own read of a plugin\'s settings (its webhook secret); plugins use getPluginSettings'),
   readSiteSettings: internal(SETTLED),
   retentionDays: internal('the trash\'s period, read by the Trash screen\'s list after its own check, to say when an item goes (decision 0005 point 14); a number of days'),
+  teamMemberNames: internal('team members’ names by id, read by a screen after its own check of what it shows (the import plugin’s result: its own imports, or an admin’s)'),
+  mediaIdsByFilename: internal('the ids of media library files by name, read by the import plugin’s check of a row after it checked the collection’s actions; ids only (decision 0005 point 15)'),
+  roomForEntries: open('the room the entries limit leaves, a count, read by the import plugin’s check of a file after it checked the collection’s actions (decision 0005 point 15)'),
   trashedEntryIds: internal('which of the ids named are entries in the trash, read by a plugin\'s own check of its collection\'s rows inside a service that checked already (decision 0005 point 14); ids only'),
   recordPluginRefusal: open(`${PLUGIN_CONTEXT}; it writes down a refusal the plugin made already, as the plugin's own audit action, once per window (plan F2)`),
   recordAudit: internal('writes the audit entry inside a service that checked already (every service records one)'),
