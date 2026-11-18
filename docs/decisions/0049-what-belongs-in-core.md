@@ -33,6 +33,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
    - **Safe primitives for the common web**: HTTP in and out, caching, key-value storage, queues, schedules,
      background processes, data migrations, realtime, files, email and notifications, events and webhooks, plugin
      dependencies and sharing, consent, and the payment safety parts (point 9.7).
+   The safe primitives include the **business layer** ([0055](0055-the-business-layer.md)): facts two or more product
+   plugins must agree on (a person, place, time, amount, count, number or proof), where a mistake breaks law, money or
+   capacity. It sits between foundation and content and holds no product decisions.
 2. **The primitive test.** A primitive belongs in core when it is a general web or runtime need that core makes safer
    than a plugin would. Whether a plugin uses it today doesn't decide it. Each primitive has a stated purpose, a fixture
    plugin and a test that prove it works, and its intended users written down; one that serves nothing planned is the
@@ -40,8 +43,11 @@ part and hook by the web need it serves, the safety core adds and its planned us
    ready (Dimitri, 15 November 2026; reading (b) of shade-workspace: plans/core-structure-review-2026-11-15.md): the
    primitive gaps (point 9.9) are built before the first release. "When a first plugin needs it" holds for product
    features only, which are plugins anyway (point 3).
-3. **Product features are plugins.** Forms, a payment provider's logic, calendars, editorial workflow (schedules,
+3. **Product features are plugins.** Forms, a payment provider's logic, booking rules, editorial workflow (schedules,
    reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
+   Calendars are split ([0055](0055-the-business-layer.md) point 8): opening rules and holds are business parts, slot
+   length, notice, horizon and slot generation move into appointments. A part several product plugins must agree on
+   passes 0055's test instead of this one.
    Purging the caches in front of the API and frontends stays in core with frontends and rebuilds: it serves every
    frontend, the content API and media, not one plugin (Dimitri, 15 November 2026). Core knows draft and published;
    one guarantee stays core's: what the AI writes is a draft, and a person publishes it.
@@ -192,7 +198,8 @@ part and hook by the web need it serves, the safety core adds and its planned us
 
 ## Consequences
 - Leaves core for official plugins: editorial (schedules, reviews, releases, translation state, comments),
-  import/export, forms, payments (provider logic); calendars move into appointments.
+  import/export, forms, payments (provider logic); calendars are split between the business layer and appointments
+  ([0055](0055-the-business-layer.md)).
 - Stays and is kept working: WebSockets, the plugin cache, data tasks (as data migrations), `requires` and `shares`,
   the consent part, kv, cache, events, process, notify, `onDisable`, `onUninstall`, `onSecretsRotated`, `searchText`,
   `export`.
@@ -255,3 +262,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: point 9.9's bulk mail rules built with batch C4 (double opt-in with proof, one-click `List-Unsubscribe`, suppression per list, bulk apart from transactional mail; [0010](0010-services-shade-gives-plugins.md) point 31), with the `newsletter-probe` fixture as its user; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows are in 0010.
 - 17 November 2026: point 9.9's editable emails for plugins and address watchers built with batch C8 ([0010](0010-services-shade-gives-plugins.md) point 32): the manifest part `emailTemplates` with commerce's order confirmation and appointments' booking confirmation as users, and address changes as the event `team.member.email-changed`; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 - 18 November 2026: point 9.9's shared spam helper built with batch C7 (`kernel/spam.ts`: the honeypot `website`, the fill time `elapsedMs` of at least 3 seconds and 5 posts per IP in 10 minutes, as the forms and appointments checked them by hand), exported as `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`; core's forms and appointments' bookings use it, visitors see no change; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
+- 18 November 2026: the business layer ([0055](0055-the-business-layer.md)) added to point 1's safe primitives; point 3 splits calendars between business time rules and holds and appointments' booking rules (Dimitri).

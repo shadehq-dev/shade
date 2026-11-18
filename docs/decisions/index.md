@@ -55,6 +55,7 @@ with "(to be built)" or "(when a client asks)".
 | --- | --- | --- |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart |
 | [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); not built yet, applied batch by batch |
+| [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); contacts and money built, the rest built in phase E |
 
 ### Content and publishing
 
@@ -118,6 +119,9 @@ Decided, and waiting for what each names:
 - **With phase C and the moves of phase E**: how official plugins connect, and one contact per person
   ([0053](0053-plugins-stay-apart-and-connect.md)).
 - **After phase C, its own batch (M4)**: organisations ([0054](0054-organisations-group-accounts.md)).
+- **In phase E, part by part**: the business layer ([0055](0055-the-business-layer.md)): locations, time rules,
+  holds, tax, numbering, codes and signed links, fiscal records, the lifecycle guard and terms acceptance, and
+  calendars split between it and appointments.
 - **With its first user**: the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to
   11.11), one client on several instances ([0002](0002-an-instance-anywhere-docker-runs.md) point 18), read replicas
@@ -143,7 +147,7 @@ date.
   - **a short *Amended by* or *Replaced by* note** listing which points changed, with links;
   - **a short *Since then* note**, with its date, listing paths, names and routes that moved, without editing the
     body.
-- A new record takes the next free number from 0049; 0023 to 0048 were folded on 13 November 2026 and are not used
+- A new record takes the next free number from 0049 (the next is 0056); 0023 to 0048 were folded on 13 November 2026 and are not used
   again. Each record follows the same shape: the title; the Status line with its date, what of it is built and what it
   consolidates or took in; then *Context*, *Decision* (numbered points; a point folded from another record has its
   points as sub-points, cited as "0003 point 9.4"), *Rejected alternatives*, *Threat model* (each row naming the real

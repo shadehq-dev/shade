@@ -48,8 +48,11 @@ another or each stays in its own plugin, open to connections. A reading of the c
       other. For what happens after: an order paid, a form sent, a booking confirmed.
    3. **Calls**: a typed function one plugin offers and another calls (point 3). Only with `requires`, so only where
       one plugin can't do its job without the other: commerce taking a payment.
-   4. **Core's shared primitives**: what every plugin needs the same way, kept once in core (the contact of point 6,
-      money, notify, spam checks, email templates).
+   4. **Core's shared primitives**: what every plugin needs the same way, kept once in core (notify, spam checks,
+      email templates), and the business layer's facts several product plugins must agree on (the contact of point 6,
+      money, locations, time rules, holds, tax, numbering, codes, fiscal records; [0055](0055-the-business-layer.md)).
+      A plugin that needs opening rules or holds uses those parts, never another product plugin: rentals,
+      restaurants and events do not require appointments.
 
    A giver may use the receiver's SDK to write what it contributes, as an optional peer; it never imports the
    receiver's server code or tables, at build time or at run time.
@@ -73,7 +76,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
    (`accepts: { orderPanels }` on commerce, for example), as the website editor accepts starters; the giver's panel is
    an admin module, shown only while both are on and only to whom the receiver's screen shows. Core's own screens get
    their slots as 0049 point 8 plans (D2, D3). (to be built, each with its first user)
-6. **One contact per person, kept by core.** Core keeps a `contacts` table: one row per email address a plugin met,
+6. **One contact per person, kept by core.** Contacts are a part of the business layer
+   ([0055](0055-the-business-layer.md) point 7.1). Core keeps a `contacts` table: one row per email address a plugin met,
    with or without an account.
    1. A contact holds the address (normalised), when it was confirmed, the language last used and the account it
       belongs to, if any. Nothing else: what a plugin knows about the person stays in the plugin's own tables.
@@ -99,7 +103,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
    the contact of the address and links it to the account. Commerce's orders and appointments' bookings are its first
    users (appointments' confirm link confirms the contact); the forms plugin's submissions follow with the forms
    plugin (E3). A confirmation link core sends for a plugin is not built: a plugin that proved the address itself
-   calls `confirmContact`.
+   calls `confirmContact`; core's confirmation link comes with the business layer's codes and signed links (0055
+   point 7.8).
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
    page can also read and set up what the page shows. (to be built, per plugin)
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
@@ -160,3 +165,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
   notify's channels (point 6.7), and the Context and the order (point 9) say what of phase C is built or in its first
   wave. 0009 point 21, 0011 points 5 and 6 and 0018 point 3 amended; C12b added to the batch plan.
 - 18 November 2026: point 6 built (batch C12b), with commerce's orders and appointments' bookings as its first users.
+- 18 November 2026: point 1.4 names the business layer's parts ([0055](0055-the-business-layer.md)); catalogue plugins depend on them, not on appointments; contacts are a business part (point 6) and the confirmation link comes with its codes (Dimitri).
