@@ -31,3 +31,22 @@ export async function settleDelivery<T extends DeliveryTable>(
     .returning({ status: table.status })
   return settled.length > 0
 }
+
+/**
+ * The sweep of a delivery state machine: every row still in one of `claimed` (a try that was cut off: SHADE stopped
+ * during it, so nothing will ever settle it) and made before `before` gets `set` (its `failed`, saying why). Each row
+ * is written only while it is still in that claim, so a try that finishes meanwhile keeps its outcome. Returns how
+ * many it settled.
+ */
+export async function sweepDeliveries<T extends DeliveryTable>(
+  db: DbOrTx,
+  table: T,
+  stale: SQL,
+  set: Partial<T['$inferInsert']>,
+  claimed: string | readonly string[]
+): Promise<number> {
+  const swept = await db.update(table).set(set)
+    .where(and(stale, Array.isArray(claimed) ? inArray(table.status, claimed) : eq(table.status, claimed as string)))
+    .returning({ status: table.status })
+  return swept.length
+}

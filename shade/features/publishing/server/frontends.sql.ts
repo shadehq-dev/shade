@@ -1,7 +1,10 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 
-/** Frontends besides SHADE's own site (decision 0017): their origin for CORS, their build hook. */
+/**
+ * Frontends besides SHADE's own site (decision 0017): their origin for CORS, their build hook. Each call of the build
+ * hook is kept in the build hooks' one delivery log (`build-hooks.sql.ts`).
+ */
 export const frontends = pgTable('frontends', {
   id: id(),
   name: text('name').notNull(),
@@ -18,9 +21,6 @@ export const frontends = pgTable('frontends', {
    * `/links/redeem`. Null: links land on SHADE's own page.
    */
   linksPath: text('links_path'),
-  lastRebuildAt: timestamp('last_rebuild_at', { withTimezone: true }),
-  lastRebuildOk: boolean('last_rebuild_ok'),
-  lastRebuildError: text('last_rebuild_error'),
   /** The builder's last report (decision 0017 point 11.2: `POST /api/frontends/:id/builds/report` with a build token). */
   lastBuildAt: timestamp('last_build_at', { withTimezone: true }),
   lastBuildOk: boolean('last_build_ok'),

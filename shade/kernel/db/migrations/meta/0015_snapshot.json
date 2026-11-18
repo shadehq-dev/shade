@@ -1,5 +1,5 @@
 {
-  "id": "1e6cc541-d5bd-4dca-b03b-74d2ddf0490d",
+  "id": "938b2e1c-0f70-41ed-abbd-7d09265a5174",
   "prevId": "5371f75c-2a85-4796-a629-eb714ef98631",
   "version": "7",
   "dialect": "postgresql",
@@ -6021,6 +6021,203 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.build_hook_deliveries": {
+      "name": "build_hook_deliveries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "frontend_id": {
+          "name": "frontend_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "plugin": {
+          "name": "plugin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "reasons": {
+          "name": "reasons",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_status": {
+          "name": "response_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by_id": {
+          "name": "requested_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "build_status": {
+          "name": "build_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "build_error": {
+          "name": "build_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "built_at": {
+          "name": "built_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "build_hook_deliveries_frontend_idx": {
+          "name": "build_hook_deliveries_frontend_idx",
+          "columns": [
+            {
+              "expression": "frontend_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "build_hook_deliveries_plugin_idx": {
+          "name": "build_hook_deliveries_plugin_idx",
+          "columns": [
+            {
+              "expression": "plugin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "build_hook_deliveries_status_created_at_idx": {
+          "name": "build_hook_deliveries_status_created_at_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "build_hook_deliveries_frontend_id_frontends_id_fk": {
+          "name": "build_hook_deliveries_frontend_id_frontends_id_fk",
+          "tableFrom": "build_hook_deliveries",
+          "tableTo": "frontends",
+          "columnsFrom": [
+            "frontend_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "build_hook_deliveries_requested_by_id_team_members_id_fk": {
+          "name": "build_hook_deliveries_requested_by_id_team_members_id_fk",
+          "tableFrom": "build_hook_deliveries",
+          "tableTo": "team_members",
+          "columnsFrom": [
+            "requested_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "build_hook_deliveries_one_owner": {
+          "name": "build_hook_deliveries_one_owner",
+          "value": "(\"build_hook_deliveries\".\"frontend_id\" is null) <> (\"build_hook_deliveries\".\"plugin\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.frontends": {
       "name": "frontends",
       "schema": "",
@@ -6058,24 +6255,6 @@
         },
         "links_path": {
           "name": "links_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_rebuild_at": {
-          "name": "last_rebuild_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_rebuild_ok": {
-          "name": "last_rebuild_ok",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_rebuild_error": {
-          "name": "last_rebuild_error",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9882,153 +10061,6 @@
         }
       },
       "isRLSEnabled": false
-    },
-    "public.tax_settings": {
-      "name": "tax_settings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "boolean",
-          "primaryKey": true,
-          "notNull": true,
-          "default": true
-        },
-        "vies": {
-          "name": "vies",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tax_settings_updated_by_team_members_id_fk": {
-          "name": "tax_settings_updated_by_team_members_id_fk",
-          "tableFrom": "tax_settings",
-          "tableTo": "team_members",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tax_settings_one_row": {
-          "name": "tax_settings_one_row",
-          "value": "\"tax_settings\".\"id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.vat_rates": {
-      "name": "vat_rates",
-      "schema": "",
-      "columns": {
-        "country": {
-          "name": "country",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "vat_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rate": {
-          "name": "rate",
-          "type": "numeric(4, 1)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_rate": {
-          "name": "pending_rate",
-          "type": "numeric(4, 1)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_from": {
-          "name": "pending_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "vat_rates_updated_by_team_members_id_fk": {
-          "name": "vat_rates_updated_by_team_members_id_fk",
-          "tableFrom": "vat_rates",
-          "tableTo": "team_members",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "vat_rates_country_kind_pk": {
-          "name": "vat_rates_country_kind_pk",
-          "columns": [
-            "country",
-            "kind"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "vat_rates_range_check": {
-          "name": "vat_rates_range_check",
-          "value": "(\"vat_rates\".\"rate\" is null or \"vat_rates\".\"rate\" between 0 and 30) and (\"vat_rates\".\"pending_rate\" is null or \"vat_rates\".\"pending_rate\" between 0 and 30)"
-        },
-        "vat_rates_pending_check": {
-          "name": "vat_rates_pending_check",
-          "value": "(\"vat_rates\".\"pending_rate\" is null) = (\"vat_rates\".\"pending_from\" is null)"
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -10090,14 +10122,6 @@
         "build",
         "program",
         "automation"
-      ]
-    },
-    "public.vat_kind": {
-      "name": "vat_kind",
-      "schema": "public",
-      "values": [
-        "standard",
-        "reduced"
       ]
     }
   },

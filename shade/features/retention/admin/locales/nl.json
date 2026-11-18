@@ -10,6 +10,8 @@
     "kinds": {
       "emailLog": "E-maillog",
       "mailingListsPending": "Niet bevestigde aanmeldingen voor mailinglijsten",
+      "buildHookDeliveries": "Log van build hooks",
+      "buildHookDeliveriesHelp": "Elke aanroep van een build hook (van je site en andere frontends) en wat de build terugmeldde. De nieuwste aanroep van elke site blijft altijd bewaard.",
       "webhookDeliveries": "Afleverlog van webhooks",
       "webhookDeliveriesHelp": "Wat elke gebeurtenis naar een webhookadres meestuurde, en hoe het ging.",
       "notifications": "Verstuurde meldingen",
