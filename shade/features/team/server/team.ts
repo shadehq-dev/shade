@@ -15,7 +15,7 @@ import { generateToken, hashPassword, hashToken } from './crypto.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, dataTokenActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -183,11 +183,15 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
 }
 
 /**
- * Audits a refused sign-in (decision 0019): the address tried (lowercase) and the IP as a keyed hash, like a successful
- * sign-in's. Kept for the audit log's period; the alert rules count them.
+ * Audits a refused sign-in (decision 0019; `recordRefusal`, every one, which the failed sign-ins' rule counts): the
+ * address tried (lowercase) and the IP as a keyed hash, like a successful sign-in's. Kept for the audit log's period.
+ * The refusal stands when it cannot be recorded.
  */
 async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, ip?: string | null }): Promise<void> {
-  await recordAudit(ctx.db, { actor: null, via: 'admin' }, {
+  await recordRefusal({ db: ctx.db, actor: null, via: 'admin' }, {
+    kind: 'sign-in',
+    subject: attempt.method,
+    windowMs: null,
     action: 'team.login-failed',
     targetType: 'team-member',
     summary: attempt.method === 'password' ? 'Failed sign-in' : 'Failed sign-in code',

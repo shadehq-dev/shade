@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { ShadeError } from '../../../kernel/errors.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordRefusal } from '../../audit/server/index.ts'
 import { hashPassword } from './crypto.ts'
 import { authAccounts, authSessions } from './team.sql.ts'
 
@@ -38,11 +38,15 @@ export async function countPasswordCheck(ctx: ServiceContext, memberId: string):
 
 /**
  * Audits a wrong password at one of those steps as a failed sign-in (`team.login-failed`, method `password-check`), by the
- * member, with their address, so the failed sign-ins' alert rule counts it too.
+ * member, with their address, so the failed sign-ins' alert rule counts it too (`recordRefusal`, every one; the refusal
+ * stands when it cannot be recorded).
  */
 export async function passwordCheckFailed(ctx: ServiceContext, memberId: string): Promise<void> {
   const [member] = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  await recordAudit(ctx.db, ctx, {
+  await recordRefusal(ctx, {
+    kind: 'sign-in',
+    subject: 'password-check',
+    windowMs: null,
     action: 'team.login-failed',
     targetType: 'team-member',
     targetId: memberId,
