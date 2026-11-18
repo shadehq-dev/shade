@@ -27,14 +27,23 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
     every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at
     most; a redirect is a failure, never followed, whose words (`buildHookRedirectMessage`, `shared/build-hooks.ts`,
-    also the website plugin's through the SDK) give only the scheme and host of its `Location`, resolved against the
+    also the website plugin's through `callBuildHook`) give only the scheme and host of its `Location`, resolved against the
     hook's own address, and ask for the address to be updated; without a readable `Location` they say only "a
     redirect". The rebuild trigger puts every failed build hook in the error log (`rebuild: <frontend>`, and a failed
     rebuild target as its plugin's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
     (`apps/admin/app/utils/api-error.ts`). It has no exception for internal addresses: the site
     runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
-  - The site's builds (their log, Rebuild now, the site runner's report with `build.report`) are the website plugin's:
-    `server/builds.ts` and the table `website_builds` (Website plugin).
+  - **One build-hook path** (decision 0017, batch ES5): `server/build-hooks.ts` and `server/build-hooks.sql.ts`
+    (`build_hook_deliveries`, a frontend's or a plugin's per row). Every call of a build hook goes through
+    `deliverBuildHook`: a `pending` row with the burst's reasons and who asked, the call, then `sent` or `failed` written
+    with the kernel's `settleDelivery` only while it is still `pending` (`BUILD_HOOK_TRANSITIONS`). The core schedule
+    `publishing.build-hooks.sweep` fails a call still `pending` a minute later (`sweepBuildHookDeliveries`, on the
+    kernel's `sweepDeliveries`: SHADE stopped during it). A builder's report goes on its owner's calls made before the
+    build started (`settleBuildReport`). The retention kind `build-hook-deliveries` (90 days, at least 7) keeps each
+    owner's newest call. For plugins (SDK, server entry): `callBuildHook` (`shade/features/plugin-manager/server/build-hooks.ts`,
+    through `pluginFetch`, with the site runner's `/rebuild` exception), `listBuildHooks` (the plugin's own calls) and
+    `reportBuildHooks` (`build.report`, audited). The site's builds screen, Rebuild now and the site runner's report
+    route are the website plugin's (`server/builds.ts`).
   - `server/public.ts`: `getPublicSite` and `readPluginModel` (the content API's site and plugins' read models). The
     preview links and the page read models are the website plugin's (`server/preview.ts`, `server/read.ts`).
   - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
@@ -103,7 +112,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     *Publish* is not allowed), `admin/components/ReviewStatus.vue` (Inspector *Page* tab, top of the entry editor).
     Sidebar links and the reviews' count in `admin/nav.ts`.
 - **Other frontends** (decision 0017): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
-  (`frontends`: name, origin, build hook and the last call's outcome), `server/frontends.ts`
+  (`frontends`: name, origin, build hook and the builder's last report; its last rebuild is its newest finished call in
+  the build hooks' log), `server/frontends.ts`
   (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
   `updateFrontend` locks the row and refuses a change over a newer one (`baseUpdatedAt` against `updated_at`,
   which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
@@ -200,6 +210,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `shade/test/features/publishing/server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
   problem and is refused when saved again with the mask; a stored hook that points inside is never called. `e2e/tests/frontends.spec.ts`: the form
   shows the refusal.
+- `shade/test/features/publishing/server/build-hooks.test.ts` (Postgres): the build hooks' one log: a rebuild's
+  frontend calls kept with the burst's reasons, `sent` or `failed`; `pending` during the call and never marked sent
+  once the sweep failed it; the sweep takes only cut-off calls; a builder's report goes once, on its owner's calls from
+  before the build; the log goes with its frontend; retention keeps each owner's newest. `shade/test/kernel/deliveries.test.ts`:
+  `sweepDeliveries` only on rows still in their claim.
 - `shade/test/kernel/post-webhook.test.ts` (unit, on a local https server with a stubbed resolver, as `outbound.test.ts`;
   nothing leaves the machine): status only; a lookup that answers public first and internal second is refused, and a
   rebinding resolver is asked once, the connection going to the address checked; a redirect to an internal address is

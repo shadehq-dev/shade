@@ -393,6 +393,10 @@ export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild.ts'
 // After the site's builder reports a build `succeeded`: the caches in front of the site are purged (decision 0017 point 11.2).
 export { purgeSiteCaches } from '../features/publishing/server/purge-targets.ts'
+// The one build-hook path (decision 0017): a plugin that keeps a site calls its build hook, lists the calls and takes
+// its builder's report through core's delivery log of every build hook.
+export { callBuildHook } from '../features/plugin-manager/server/build-hooks.ts'
+export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/publishing/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
 // A plugin's preview link at a frontend's preview route (C14), experimental until a second plugin uses it.
 export { previewLinkFor } from '../features/publishing/server/previews.ts'
@@ -404,7 +408,6 @@ export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage } from '../features/publishing/shared/index.ts'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
-import { settleDelivery } from '../../kernel/deliveries.ts'
+import { settleDelivery, sweepDeliveries } from '../../kernel/deliveries.ts'
 
 /** A delivery table as webhooks, forms and email keep one: a status and the count of tries. */
 const deliveries = pgTable('test_deliveries', {
@@ -56,5 +56,19 @@ describe('settleDelivery (state machines audit, S2)', () => {
     expect(await row('a')).toMatchObject({ status: 'sending', attempts: 2, error: null })
     expect(await settleDelivery(test.db, deliveries, eq(deliveries.id, 'a'), { status: 'delivered' }, { attempts: 2 })).toBe(true)
     expect(await row('a')).toMatchObject({ status: 'delivered' })
+  })
+
+  it('sweeps the rows still in a claim that went stale, and leaves the others as they are', async () => {
+    await add('cut-off', 'sending', 1)
+    await add('fresh', 'sending', 1)
+    await add('done', 'delivered', 1)
+    const stale = sql`${deliveries.id} in ('cut-off', 'done')`
+    expect(await sweepDeliveries(test.db, deliveries, stale, { status: 'failed', error: 'Interrupted' }, 'sending')).toBe(1)
+    expect(await row('cut-off')).toMatchObject({ status: 'failed', error: 'Interrupted' })
+    expect(await row('fresh')).toMatchObject({ status: 'sending', error: null })
+    expect(await row('done')).toMatchObject({ status: 'delivered', error: null })
+    // Settled once: a second sweep finds nothing, and a late try changes nothing either.
+    expect(await sweepDeliveries(test.db, deliveries, stale, { status: 'failed' }, ['sending', 'retrying'])).toBe(0)
+    expect(await settleDelivery(test.db, deliveries, eq(deliveries.id, 'cut-off'), { status: 'delivered' })).toBe(false)
   })
 })

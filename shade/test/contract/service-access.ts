@@ -314,6 +314,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // A builder's report (decision 0017 point 11.2): `build.report`, which only a build token holds.
   reportFrontendBuild: checks(),
   purgeSiteCaches: checks(),
+  reportBuildHooks: checks(),
   updateMedia: checks(),
   updatePaymentSettings: checks(),
   updatePluginSettings: checks(),
@@ -397,6 +398,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   publicAddresses: open('published addresses only, which the site shows anyway'),
   pluginConnections: open(`${PLUGIN_CONTEXT}; every open checks the streams of the plugin's network capability and every address, and the host's process threads are its only callers (decision 0010 point 28)`),
   withProcessConnections: open(`${PLUGIN_CONTEXT}; sets ctx.connections on a process's own context only, where each open checks the streams of the plugin's network capability (decision 0010 point 28)`),
+  callBuildHook: open(`${PLUGIN_CONTEXT}; refuses any other context, then calls through pluginFetch's checks and keeps the call in that plugin's own build-hook log (decision 0017)`),
+  listBuildHooks: open(`${PLUGIN_CONTEXT}; lists only that plugin's own build-hook calls, after the plugin's own permission check (decision 0017)`),
   pluginFetch: open(`${PLUGIN_CONTEXT}; refuses any other context, then checks the plugin's network capability and every address (decision 0008 point 3)`),
   oauthAccessToken: open(`${PLUGIN_CONTEXT}; reaches only that plugin's own connected accounts (decision 0049 point 9.9)`),
   oauthAccounts: open(`${PLUGIN_CONTEXT}; lists only that plugin's own connected accounts, never their tokens (decision 0049 point 9.9)`),
