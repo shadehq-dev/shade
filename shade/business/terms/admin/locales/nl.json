@@ -1,0 +1,11 @@
+{
+  "terms": {
+    "errors": {
+      "name": "Voorwaarden hebben een naam van kleine letters, cijfers en streepjes",
+      "text": "De geaccepteerde tekst is 1 tot 2000 tekens",
+      "contact": "Geen contact",
+      "withdrawal": "Geen soort verkoop",
+      "subject": "Waarvoor de voorwaarden zijn geaccepteerd: een soort en een id"
+    }
+  }
+}

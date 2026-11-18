@@ -1,0 +1,7 @@
+{
+  "lifecycle": {
+    "errors": {
+      "cannotMove": "Something that is {from} cannot become {to}"
+    }
+  }
+}

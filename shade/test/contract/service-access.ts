@@ -487,6 +487,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   linkTheme: open('the theme a plugin gives SHADE\'s link page: CSS variables, nothing of a person (decision 0055 point 7.8)'),
   mainLocation: internal('the business\'s own address, which a trusted plugin\'s code puts on what it issues (an invoice\'s seller); no permission, as it is the business\'s public address (decision 0055 point 7.3)'),
   nextNumber: open('takes the next number of the calling plugin\'s own series in the transaction it is given; it refuses a context SHADE did not make for a plugin and never reaches another plugin\'s series (decision 0055 point 7.7)'),
+  acceptTerms: open('records that a person accepted one of the calling plugin\'s own texts, in the transaction it is given; it refuses a context SHADE did not make for a plugin (decision 0055 point 7.11)'),
   issueFiscalRecord: open('issues a fiscal record of the calling plugin\'s own in the transaction it is given, numbered from its own series; it refuses a context SHADE did not make for a plugin (decision 0055 point 7.9)'),
   fiscalRecordFile: open('reads a fiscal record the calling plugin issued itself, and no other plugin\'s; it refuses a context SHADE did not make for a plugin (decision 0055 point 7.9)'),
   vatRatesAt: internal('the rates a cart shows are public: a trusted plugin\'s code reads the rates in force to charge them (decision 0055 point 7.6)'),

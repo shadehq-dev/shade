@@ -81,6 +81,10 @@ export const PARTS: Record<string, Part> = {
   'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0055 point 7.2)' },
   // Fiscal records (0055 point 7.9): issued documents the law keeps, numbered by numbering, with their end date.
   'fiscal-records': { layer: 'business', uses: ['contacts', 'numbering'], role: 'fiscal records: documents the law keeps (invoices, credit invoices), numbered, immutable, kept until their end date' },
+  // The lifecycle guard (0055 point 7.10): a transition table, `where status in sources`, audit and event in one transaction.
+  'lifecycle': { layer: 'business', role: 'the lifecycle guard: where a status may go, written only from a source status, with its audit entry and event in the same transaction' },
+  // Terms acceptance (0055 point 7.11): who accepted which version of which terms and when, and the right of withdrawal.
+  'terms': { layer: 'business', uses: ['contacts'], role: 'terms acceptance: which version of which terms a person accepted and when, and the EU\'s 14-day right of withdrawal with its exceptions' },
   // Tax (0055 point 7.6): VAT categories and rates of the EU's 27, the VAT arithmetic, reverse charge and exports.
   'tax': { layer: 'business', uses: ['money', 'locations'], role: 'tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report' },
   // Numbering (0055 point 7.7): gap-free series per plugin per year, in the caller's transaction; the year in the site's time zone.

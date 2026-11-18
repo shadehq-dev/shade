@@ -79,11 +79,11 @@ wrong breaks a law, money or capacity.
       seven years in the Netherlands). A fiscal record is kept by law: an erasure counts it as kept until its end
       date, and core's privacy owns that rule (0018 point 3). First users: commerce's invoices and credit invoices,
       then memberships and donations.
-   10. **Lifecycle guard**: an SDK helper, not a workflow engine. A plugin gives a table of allowed transitions; a
+   10. **Lifecycle guard** (built in EB6): an SDK helper, not a workflow engine. A plugin gives a table of allowed transitions; a
        change updates only where the status is one of the sources, and writes the audit entry and the event in the
        same transaction (the shape the deliveries already use). First users: commerce's orders, then bookings,
        memberships and editorial reviews.
-   11. **Terms acceptance**: which version of which terms a person accepted and when, and the EU's 14-day right of
+   11. **Terms acceptance** (built in EB7): which version of which terms a person accepted and when, and the EU's 14-day right of
        withdrawal with its exceptions (dated leisure services such as events are exempt). It lives in `business` and
        keeps its proof in consent's receipt store (0049 point 9.3): consent is about what a site may load, terms are
        a contract, and the plugins that sell need the second. First users: commerce, then events, rentals,
@@ -125,7 +125,7 @@ wrong breaks a law, money or capacity.
 | A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | `shade/test/business/fiscal-records/server/fiscal-records.test.ts` |
-| A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
+| A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | `shade/test/business/lifecycle/server/lifecycle.test.ts` |
 | A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | `shade/test/business/tax/server/tax.test.ts` |
 | A business part grows product rules | Point 3, checked in each batch's review | Review |
 

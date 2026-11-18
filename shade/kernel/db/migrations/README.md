@@ -29,6 +29,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0015_build_hook_deliveries` | New table `build_hook_deliveries` (`frontend_id` on delete cascade or `plugin`, `status`, `attempts`, `reasons`, the answer, who asked, the builder's report); drops `frontends.last_rebuild_at`, `last_rebuild_ok`, `last_rebuild_error` | One delivery log of every build hook, a frontend's or a plugin's (decision 0017, batch ES5, 18 November 2026) |
 | `0016_tax` | New type `vat_kind`; new tables `vat_rates` (`country`, `kind`, `rate`, `pending_rate`, `pending_from`) and `tax_settings` (one row: `vies`) | The business layer's tax: the business's VAT rates, moved from commerce, and the VIES switch (decision 0055 point 7.6, batch EB4, 18 November 2026) |
 | `0017_fiscal_records` | New table `fiscal_records` (`owner`, `series`, `kind`, `number` unique per owner and series, `issued_at`, `kept_until`, `contact_id` on delete restrict, `content_type`, `size`, `sha256`, `body`) | The business layer's fiscal records (decision 0055 point 7.9, batch EB5, 18 November 2026) |
+| `0018_terms_acceptances` | New table `terms_acceptances` (`owner`, `terms`, `version`, `text`, `contact_id` on delete restrict, `subject_type`, `subject_id`, `withdrawal`, `accepted_at`) | The business layer's terms acceptance (decision 0055 point 7.11, batch EB6+EB7, 18 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.
