@@ -85,10 +85,14 @@ What changed against the old records:
      doesn't load (old 0053 point 2). A plugin may keep one profile table keyed to the account (the `users` part's
      `profile: { table, column }`), erased with the account. Privacy keeps a registry of account tables
      (`registerAccountTable`), so the check names no other part. A user's id kept in a plain column without the foreign
-     key can't be checked: that is the plugin's own fault, and the plugins guide says so. (to be built) The same holds
-     for tables referring to a contact (`contactReference`, [0053](0053-plugins-stay-apart-and-connect.md) point 6),
-     which privacy finds, exports and erases by contact, and to an organisation (`organisationReference`,
-     [0054](0054-organisations-group-accounts.md) point 7), erased when the organisation is deleted.
+     key can't be checked: that is the plugin's own fault, and the plugins guide says so. The same holds for tables
+     referring to a contact (`contactReference`, [0053](0053-plugins-stay-apart-and-connect.md) point 6): every source
+     gets the person's contact ids (the contact of the address and those linked to its accounts), and the contacts
+     are erased after every other source and before the accounts; a contact that rows the law keeps still refer to
+     (on delete restrict) stays, counted as kept. A source may both erase and give a `keepReason`: it deletes what
+     may go and the rest is counted as kept. (to be built) Likewise tables referring to an organisation
+     (`organisationReference`, [0054](0054-organisations-group-accounts.md) point 7), erased when the organisation is
+     deleted.
    - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
      (`GET /api/v1/user/account/data`), and can delete their own account
      ([0011](0011-visitors-routes-and-groups.md)).
@@ -504,3 +508,4 @@ What changed against the old records:
 - 17 November 2026: the shop's amounts are the SDK's money type, rounding half-up, shipping split by allocation (point 9; batch C9).
 - 17 November 2026: tables referring to a contact or an organisation are covered as account tables are (point 3;
   [0053](0053-plugins-stay-apart-and-connect.md) and [0054](0054-organisations-group-accounts.md), to be built).
+- 18 November 2026: privacy finds, exports and erases by contact (point 3; batch C12b); a source may erase part and keep the rest.

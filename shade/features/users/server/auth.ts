@@ -13,6 +13,7 @@ import { userAccounts, users, userSessions, userVerifications } from './users.sq
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
+import { userSignedIn } from './sign-in.ts'
 import { ConfirmUserAddressInput } from '../shared/users.ts'
 import { hasRoom } from '../../limits/server/index.ts'
 // What counts toward the users limit (decision 0002 point 17).
@@ -166,6 +167,16 @@ export function userBetterAuth(options: UserAuthOptions) {
           // A user deleting their own account: in the audit log like an admin's delete (no address: it is gone).
           after: async (user) => {
             await audit(user.id, 'users.delete', 'A user deleted their own account')
+          }
+        }
+      },
+      session: {
+        create: {
+          // Signing in proves the address (decision 0053 point 6.3): contacts confirms its contact and links it to the
+          // account (`onUserSignIn`). Users sign in only with a confirmed address; the check stays, should that change.
+          after: async (session) => {
+            const [user] = await options.db.select({ id: users.id, email: users.email, emailVerified: users.emailVerified }).from(users).where(eq(users.id, session.userId))
+            if (user?.emailVerified) await userSignedIn(options.db, { id: user.id, email: user.email })
           }
         }
       },

@@ -30,8 +30,8 @@ declare module '../../../kernel/plugins/define' {
     }
     /**
      * Where the plugin appears in the admin (decision 0009; `shared/admin-parts.ts`): its pages, sidebar entries (in
-     * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor and sections of
-     * the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
+     * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor, panels on a
+     * contact of the People screen (decision 0053 point 6.5) and sections of the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
      * perform their `requires`, settings sections to admins only; nothing shows while the plugin is off. Not for
      * untrusted plugins, which describe their admin pages with fields instead (decision 0007).
      */
@@ -145,8 +145,13 @@ registerManifestPart({
       }
       problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections))
     }
+    for (const panel of admin.contactPanels ?? []) {
+      const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)
+      if (problem) problems.push(problem)
+    }
     problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
     problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
+    problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
   },
   // Where it shows besides its pages (decision 0009), under the adminPlaces entry: for information only.

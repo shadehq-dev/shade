@@ -533,6 +533,7 @@
         "help": "Ter informatie: deze onderdelen draaien in het beheer met de eigen rechten van de redacteur, net als zijn pagina’s, en komen dus niet bij nieuwe gegevens. Anders dan zijn pagina’s draaien ze zonder dat je ze opent.",
         "widgets": "Kaarten op het dashboard, voor de teamleden die ze mogen zien",
         "panels": "Panelen naast de editor van deze collecties",
+        "contactPanels": "Panelen bij een contact op het scherm Mensen, voor de teamleden die ze mogen zien",
         "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
         "none": "Alleen op zijn eigen pagina’s."
       },

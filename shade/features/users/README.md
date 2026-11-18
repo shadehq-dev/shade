@@ -21,6 +21,9 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     link's own path when its fragment holds `confirm` or `reset`). The
     on/off setting is stored as provider settings under
     `user-accounts` (`shade/features/providers/server/settings.ts`).
+  - `server/sign-in.ts`: `onUserSignIn(listener)`, what other parts do after a user signed in with a confirmed
+    address (Better Auth's `session.create.after` in `server/auth.ts` calls `userSignedIn`): contacts confirms the
+    contact of the address and links it to the account (decision 0053 point 6.3).
   - `server/auth.ts`: `userBetterAuth(options)`, imported on the first (async) `createUserAuth(options)` of
     `server/auth-loader.ts`, which core's barrel exports with `handleUserAuth`, `confirmUserAddress` and
     `resolveUserSession`; the settings and links both read are in `server/auth-common.ts`, so nothing that only

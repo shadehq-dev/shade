@@ -9,6 +9,8 @@
     "download": "Downloaden (JSON)",
     "kinds": {
       "userAccount": "Account op de website",
+      "contacts": "Contact: hun e-mailadres, zoals je plugins het kennen",
+      "contactsKept": "Een contact blijft zolang gegevens die de wet bewaart (zoals bestellingen) ernaar verwijzen.",
       "userRoles": "Rollen op de website (van plugins)",
       "userProfiles": "Wat plugins in het profiel van het account bewaren",
       "pluginKv": "Wat plugins voor hun account bewaren (kv)",

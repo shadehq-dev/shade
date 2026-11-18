@@ -70,6 +70,7 @@ export const PARTS: Record<string, Part> = {
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
   'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },
+  'contacts': { layer: 'foundation', uses: ['privacy', 'users'], role: 'contacts: one per email address a plugin met, with or without an account (decision 0053 point 6)' },
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },

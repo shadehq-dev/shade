@@ -5,7 +5,8 @@ import type { PluginAction } from '../../../kernel/plugins/define.ts'
 
 /*
  * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of
- * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`) and sections of the Settings
+ * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`), panels on a contact of the
+ * People screen (`contactPanels`, decision 0053 point 6.5) and sections of the Settings
  * screen (`settings`). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's feature part
  * (server/manifest.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-plugin build`) and shown only while the plugin is on; widgets and panels only to editors who may perform
@@ -95,6 +96,19 @@ export interface PluginPanel<N extends string = string> {
 }
 
 /**
+ * A panel on a contact of the People screen (decision 0053 point 6.5): what the plugin keeps about that person (their
+ * orders, their bookings). It gets the contact to read (`PluginContactPanelProps`) and reads its own data through the
+ * plugin's own routes, with the team member's rights; shown only to whom may perform `requires`, the plugin's read
+ * action. Experimental.
+ */
+export interface PluginContactPanel<N extends string = string> {
+  id: string
+  label: string
+  file: string
+  requires: PluginAction<N> | Action
+}
+
+/**
  * A section of the Settings screen, as a tab of its own (decision 0009). Plugin configuration: shown to admins only,
  * whatever the plugin's own actions (only admins do anything plugin-related), so it has no `requires`.
  */
@@ -117,6 +131,7 @@ export interface PluginAdmin<N extends string = string> {
   sidebar?: PluginSidebarEntry<N>[] | { group: PluginSidebarGroup, entries: PluginSidebarEntry<N>[] }
   widgets?: PluginWidget<N>[]
   panels?: PluginPanel<N>[]
+  contactPanels?: PluginContactPanel<N>[]
   settings?: PluginSettingsSection[]
 }
 
@@ -125,6 +140,18 @@ export interface PluginPanelProps {
   collection: string
   /** The entry as last loaded or saved (its `id`, `data` and `meta`); read-only. Changes go through the API. */
   entry: { readonly id: string, readonly data: Readonly<Record<string, unknown>>, readonly meta: object }
+}
+
+/** What a contact panel gets: the contact it is shown on, read-only (decision 0053 point 6). */
+export interface PluginContactPanelProps {
+  contact: {
+    readonly id: string
+    readonly email: string
+    /** When the person proved the address; null until then. */
+    readonly confirmedAt: string | null
+    readonly language: string | null
+    readonly accountId: string | null
+  }
 }
 
 /** What a settings section gets: the plugin's name. */
@@ -169,6 +196,7 @@ export const PluginAdminPart = z.strictObject({
     settings: z.array(z.looseObject({ kind: z.string().max(40), name: z.string().max(40) })).max(20).optional()
   })).max(20).optional(),
   panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
+  contactPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional()
 })
 
@@ -204,12 +232,13 @@ export function sidebarGroupOf(admin: PluginAdmin | undefined): { label: string,
   return { label: sidebar.group.label, icon: sidebar.group.icon ?? 'i-lucide-blocks' }
 }
 
-/** Every .vue file the admin loads of a plugin (pages, widgets, panels, settings sections), once each: what is compiled. */
+/** Every .vue file the admin loads of a plugin (pages, widgets, panels, contact panels, settings sections), once each: what is compiled. */
 export function adminFilesOf(admin: PluginAdmin | undefined): string[] {
   return [...new Set([
     ...(admin?.pages ?? []).map(page => page.file),
     ...(admin?.widgets ?? []).map(widget => widget.file),
     ...(admin?.panels ?? []).map(panel => panel.file),
+    ...(admin?.contactPanels ?? []).map(panel => panel.file),
     ...(admin?.settings ?? []).map(section => section.file)
   ])]
 }
@@ -236,6 +265,13 @@ export interface PluginPanelView {
   module: string
 }
 
+export interface PluginContactPanelView {
+  id: string
+  label: string
+  requires: string
+  module: string
+}
+
 export interface PluginSettingsView {
   id: string
   label: string
@@ -247,6 +283,7 @@ export interface PluginAdminPartsView {
   sidebarGroup: { label: string, icon: string } | null
   widgets: PluginWidgetView[]
   panels: PluginPanelView[]
+  contactPanels: PluginContactPanelView[]
   /** Admins only (`plugins.manage`): empty for everyone else. */
   settings: PluginSettingsView[]
 }
@@ -270,6 +307,7 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
       module: moduleOf(widget.file)
     })),
     panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
+    contactPanels: (part?.contactPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : []
   }
 }
@@ -278,7 +316,7 @@ const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
  * Where a package's code shows in the admin besides its own pages (decision 0009): its dashboard widgets (by id), the
- * collections its entry panels sit beside, its settings sections (by id). `shade-plugin build` writes it into the
+ * collections its entry panels sit beside, its panels on the People screen's contacts and its settings sections (by id). `shade-plugin build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the
  * editor's own rights, as the plugin's pages do, so they reach no new data and nothing is asked again when an update
  * adds one. Unlike its pages they run without being opened: a widget whenever an editor who may see it opens the
@@ -288,11 +326,12 @@ const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 export const PluginAdminPlaces = z.strictObject({
   widgets: PlaceNames.optional(),
   panels: PlaceNames.optional(),
+  contactPanels: PlaceNames.optional(),
   settings: PlaceNames.optional()
 })
 export type PluginAdminPlaces = z.infer<typeof PluginAdminPlaces>
 
-export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'settings'] as const
+export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'settings'] as const
 export type AdminPlaceKind = (typeof ADMIN_PLACE_KINDS)[number]
 
 const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>): PluginAdminPlaces => {
@@ -309,6 +348,7 @@ export function adminPlacesOf(admin: PluginAdmin | undefined): PluginAdminPlaces
   return normalPlaces({
     widgets: (admin?.widgets ?? []).map(widget => widget.id),
     panels: (admin?.panels ?? []).flatMap(panel => [...panel.collections]),
+    contactPanels: (admin?.contactPanels ?? []).map(panel => panel.id),
     settings: (admin?.settings ?? []).map(section => section.id)
   })
 }

@@ -1,6 +1,6 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Accepted** (17 November 2026). Nothing of it is built. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
 core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a
@@ -92,8 +92,14 @@ another or each stays in its own plugin, open to connections. A reading of the c
    7. A contact is found by its email address now. It may later carry a confirmed phone number, for notify's
       WhatsApp and SMS channels (C3): a second way to find and confirm the same contact, confirmed the same way, not a
       second kind of contact.
-   (to be built, as batch C12b beside C12; commerce's orders, appointments' bookings and the forms plugin's
-   submissions are its first users)
+   Built as batch C12b (18 November 2026): core's `contacts` part with the People screen (`/people`, permission
+   `private.read`) and the `admin` part's `contactPanels`; the SDK's `findOrAddContact`, `confirmContact`,
+   `contactReference` (on delete restrict, so rows the law keeps keep their contact), `contactEmail` and
+   `ownedByContact`, all experimental until a second, different plugin's data refers to contacts. Signing in confirms
+   the contact of the address and links it to the account. Commerce's orders and appointments' bookings are its first
+   users (appointments' confirm link confirms the contact); the forms plugin's submissions follow with the forms
+   plugin (E3). A confirmation link core sends for a plugin is not built: a plugin that proved the address itself
+   calls `confirmContact`.
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
    page can also read and set up what the page shows. (to be built, per plugin)
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
@@ -153,3 +159,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 17 November 2026: accepted by Dimitri, with two changes: a contact may later carry a confirmed phone number for
   notify's channels (point 6.7), and the Context and the order (point 9) say what of phase C is built or in its first
   wave. 0009 point 21, 0011 points 5 and 6 and 0018 point 3 amended; C12b added to the batch plan.
+- 18 November 2026: point 6 built (batch C12b), with commerce's orders and appointments' bookings as its first users.

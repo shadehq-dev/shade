@@ -1,0 +1,46 @@
+# Contacts and the People screen
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Personal data per person](https://docs.shadehq.dev/guide/users-and-security/privacy) and the plugin SDK's
+[contacts](https://docs.shadehq.dev/developers/plugins/background-and-services) in the docs are made of in the code
+(decision 0053 point 6, batch C12b), and its tests.
+
+## Code
+
+- Table: `server/contacts.sql.ts`, `contacts`: one row per email address a plugin met (normalised, unique),
+  `confirmed_at`, `language` (last used) and `account_id` (the user account, set to null when it goes). Room for a
+  confirmed phone number later (notify's channels, 0053 point 6.7): a second column, not a second kind of contact.
+- Service: `server/contacts.ts`:
+  - `findOrAddContact(ctx, { email, language })`: the contact's id, added when new, the same answer either way; never
+    confirms or links anything (anyone can type an address). The SDK exports it.
+  - `confirmContact(ctx, id)`: a plugin proved the address (appointments' confirm link). The SDK exports it.
+  - `confirmAccountContact(db, account)`: registered with the users part's `onUserSignIn`, so signing in with a
+    confirmed address confirms the contact of that address and links it to the account (0053 point 6.3).
+  - `listContacts` and `getContact` for the People screen: permission `private.read`.
+- Privacy: `server/kept-data.ts` registers the table (`registerContactTable`: a plugin table referring to it must be
+  in an erasing `personalData` source, or the plugin does not load), where a person's contacts are found
+  (`registerContactDirectory`: the contact of the address and those linked to its accounts) and the contacts as the
+  kind `contacts`, erased after every other source and before the accounts; a contact that rows the law keeps still
+  refer to (`contactReference` is on delete restrict) stays, counted as kept.
+- SDK (`shade/plugin-sdk/server.ts`, experimental): `contactReference(name)`, `contactEmail(column)` (the address as
+  an SQL expression), `ownedByContact(column, user)` (a user route's own rows), `findOrAddContact`, `confirmContact`.
+- API: `GET /api/contacts` (`page`, `perPage`, `search`) and `GET /api/contacts/:id`, session only
+  (`apps/api/src/http/controllers/contacts.ts`).
+- Admin: `admin/pages/people/index.vue` (the list, in Settings → People) and `admin/pages/people/[id].vue` (a contact
+  with every plugin's panel: the `admin` part's `contactPanels`, `PluginContactPanelProps`, each shown to who may
+  perform its `requires`).
+
+## Tests
+
+- `shade/test/features/contacts/server/contacts.test.ts` (Postgres): one contact per address, the same id either way;
+  a typed address links no account, a confirmation link confirms without linking, signing in confirms and links; the
+  list and a contact are for admins only; privacy finds and erases by contact, keeping a contact that kept rows refer
+  to; the contacts linked to an account are found by the account's address.
+- `shade/test/features/users/server/users.test.ts`: signing in confirms the contact and links it.
+- `shade/test/kernel/plugins/loader.test.ts`: a table referring to contacts needs an erasing source.
+- `shade/test/features/plugin-manager/server/admin-parts.test.ts`: `contactPanels` are checked and listed as places.
+- The first users' tests: commerce's and appointments' `test/server/service.test.ts` (orders and bookings by contact,
+  the panels' routes, privacy).
+- No browser test of the People screen yet.

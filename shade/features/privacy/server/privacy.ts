@@ -21,12 +21,16 @@ export interface PersonalDataSource {
   /**
    * The person's records, as plain data for the export. `email` is lowercase; `accountIds` are the ids of the user
    * accounts with that address, read before anything is erased (a source that keeps data by account id elsewhere, as
-   * the client's programs do, decision 0002 point 14).
+   * the client's programs do, decision 0002 point 14); `contactIds` the ids of the person's contacts (decision 0053
+   * point 6: the contact of that address and those linked to the accounts), for tables with a `contactReference`.
    */
-  find: (ctx: ServiceContext, email: string, accountIds: readonly string[]) => Promise<unknown[]>
-  /** Deletes the person's records; returns how many. Absent when they must be kept (`keepReason`). */
-  erase?: (ctx: ServiceContext, email: string, accountIds: readonly string[]) => Promise<number>
-  /** Admin translation key: why the records are kept (e.g. bookkeeping law). */
+  find: (ctx: ServiceContext, email: string, accountIds: readonly string[], contactIds: readonly string[]) => Promise<unknown[]>
+  /**
+   * Deletes the person's records; returns how many. Absent when they must all be kept (`keepReason`). With a
+   * `keepReason` too, it deletes what may go, and what `find` still returns afterwards is counted as kept.
+   */
+  erase?: (ctx: ServiceContext, email: string, accountIds: readonly string[], contactIds: readonly string[]) => Promise<number>
+  /** Admin translation key: why the records (with `erase`, the ones it leaves) are kept (e.g. bookkeeping law). */
   keepReason?: string
   /**
    * The records are kept outside SHADE's database (the client's programs, decision 0002 point 14): `erase` is called first,
@@ -41,8 +45,14 @@ export interface PersonalDataSource {
    */
   accounts?: boolean
   /**
+   * The source deletes the contacts themselves (core's contacts, decision 0053 point 6): erased after the other
+   * sources and before the accounts, so the rows that refer to a contact are gone first.
+   */
+  contacts?: boolean
+  /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
-   * (`userReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
+   * (`userReference`, decision 0011) or to a contact (`contactReference`, decision 0053 point 6) must be listed in a
+   * source that erases, or the plugin does not load.
    */
   tables?: readonly PgTable[]
 }
@@ -99,6 +109,40 @@ let accountDirectory: AccountDirectory | null = null
 /** Sets where people's accounts are found (the users part's). */
 export function registerAccountDirectory(directory: AccountDirectory): void {
   accountDirectory = directory
+}
+
+/**
+ * Tables of contacts (decision 0053 point 6), by name, registered by the part that owns them: a plugin table referring
+ * to one holds that person's data, as one referring to an account does.
+ */
+const contactTables = new Set<string>()
+
+/** Adds a table of contacts (the contacts part's `contacts`). */
+export function registerContactTable(table: PgTable): void {
+  contactTables.add(getTableName(table))
+}
+
+/** True for a table of contacts. */
+export function isContactTable(table: PgTable): boolean {
+  return contactTables.has(getTableName(table))
+}
+
+/** Where a person's contacts are found (the contacts part's), so privacy reads no table of its own. */
+export interface ContactDirectory {
+  /** The ids of the contact with this address (lowercase) and of those linked to these accounts. */
+  idsOf: (db: DbOrTx, email: string, accountIds: readonly string[]) => Promise<string[]>
+}
+
+let contactDirectory: ContactDirectory | null = null
+
+/** Sets where contacts are found (the contacts part's). */
+export function registerContactDirectory(directory: ContactDirectory): void {
+  contactDirectory = directory
+}
+
+/** The ids of the person's contacts; none while no part keeps contacts. */
+export async function contactIdsOf(db: DbOrTx, email: string, accountIds: readonly string[]): Promise<string[]> {
+  return contactDirectory ? contactDirectory.idsOf(db, email, accountIds) : []
 }
 
 /** The ids of the accounts with this address; none while no part keeps accounts. */
@@ -185,11 +229,12 @@ async function collect(ctx: ServiceContext, email: string) {
   const kinds = []
   // What is kept by account id first, by the accounts with the address.
   const ids = await accountIdsOf(ctx.db, email)
+  const contactIds = await contactIdsOf(ctx.db, email, ids)
   for (const source of accountSources.values()) {
     kinds.push({ key: source.key, label: source.label, records: ids.length ? await source.find(ctx.db, ids) : [], erasable: true })
   }
   for (const source of personalDataSources()) {
-    const records = await source.find(ctx, email, ids)
+    const records = await source.find(ctx, email, ids, contactIds)
     kinds.push({ key: source.key, label: source.label, records, erasable: !!source.erase, ...(source.keepReason ? { keepReason: source.keepReason } : {}) })
   }
   return kinds
@@ -221,8 +266,9 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
  * 1. the sources kept outside the database (`outsideDatabase`, the client's programs), outside any transaction: one
  *    that fails stops the erase here, with its reason;
  * 2. what is kept by account id, while the accounts with the address can still be found;
- * 3. the other sources, and last the accounts themselves (`accounts`), so plugins' rows that refer to one are erased
- *    by their own source, not taken by the cascade unseen.
+ * 3. the other sources, then the contacts (`contacts`, decision 0053 point 6) and last the accounts themselves
+ *    (`accounts`), so plugins' rows that refer to one are erased by their own source, not taken by the cascade unseen.
+ *    A contact that rows the law keeps still refer to stays, counted as kept.
  * Each kind in the database is erased in its own transaction; what the law makes SHADE keep is counted, not deleted. One
  * audit entry with the counts, without the address; one that fails partway records what went and the source that
  * failed (`failed`), then throws.
@@ -232,6 +278,8 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   const { email } = parseInput(PersonQuery, input)
   const result: ErasedPersonalData = { deleted: {}, kept: {} }
   const ids = await accountIdsOf(ctx.db, email)
+  // Read once, before anything is erased: the contacts go after the rows that refer to them.
+  const contactIds = await contactIdsOf(ctx.db, email, ids)
   let current: string | undefined
   try {
     // What is kept outside the database goes first, outside any transaction: a failure stops the erase before anything
@@ -239,7 +287,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     for (const source of personalDataSources()) {
       if (!source.outsideDatabase || !source.erase) continue
       current = source.key
-      const count = await source.erase(ctx, email, ids)
+      const count = await source.erase(ctx, email, ids, contactIds)
       if (count) result.deleted[source.key] = count
     }
     // What is kept by account id next, while the accounts with the address can still be found.
@@ -249,14 +297,21 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
       if (count) result.deleted[source.key] = count
     }
     const inDatabase = personalDataSources().filter(source => !(source.outsideDatabase && source.erase))
-    for (const source of [...inDatabase.filter(one => !one.accounts), ...inDatabase.filter(one => one.accounts)]) {
+    const order = [
+      ...inDatabase.filter(one => !one.accounts && !one.contacts),
+      ...inDatabase.filter(one => one.contacts && !one.accounts),
+      ...inDatabase.filter(one => one.accounts)
+    ]
+    for (const source of order) {
       current = source.key
       if (source.erase) {
         const erase = source.erase
-        const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids))
+        const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids, contactIds))
         if (count) result.deleted[source.key] = count
-      } else {
-        const kept = (await source.find(ctx, email, ids)).length
+      }
+      // What the law keeps: all of a source without `erase`, what one with both left.
+      if (source.keepReason) {
+        const kept = (await source.find(ctx, email, ids, contactIds)).length
         if (kept) result.kept[source.key] = kept
       }
     }

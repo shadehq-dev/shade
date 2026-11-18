@@ -19,7 +19,7 @@ import { withProcessDefaults } from '../../../kernel/processes/supervisor.ts'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../../features/retention/server/retention.ts'
 import { clearCollections, getCollection } from '../../../features/entries/shared/index.ts'
 import { activeConsentCategories, publicConsentCategories } from '../../../features/consent/server/consent.ts'
-import { userReference } from '../../../plugin-sdk/server.ts'
+import { contactReference, userReference } from '../../../plugin-sdk/server.ts'
 
 const pluginsDir = fileURLToPath(new URL('../../testing/fixtures/plugins', import.meta.url))
 const unusedDb = {} as never
@@ -275,6 +275,17 @@ describe('validatePlugin', () => {
     // A table without a user column needs nothing.
     const items = pgTable('my_shop_items', { id: serial('id').primaryKey() })
     expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { items }, migrationsFolder: 'migrations' } }))).not.toThrow()
+  })
+
+  it('refuses a table referring to contacts unless a personal data source erases it (decision 0053 point 6)', () => {
+    const orders = pgTable('my_shop_orders', { id: serial('id').primaryKey(), contactId: contactReference('contact_id').notNull() })
+    const db = { tables: { orders }, migrationsFolder: 'migrations' }
+    expect(() => validatePlugin(testPlugin('my-shop', { db }))).toThrow(/table "my_shop_orders" refers to contacts/)
+    // A source that keeps everything is not enough; one that erases (and keeps the rest) is.
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ key: 'orders', label: 'x', find: async () => [], keepReason: 'x', tables: [orders] }] })))
+      .toThrow(/refers to contacts/)
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ key: 'orders', label: 'x', find: async () => [], erase: async () => 0, keepReason: 'x', tables: [orders] }] })))
+      .not.toThrow()
   })
 
   it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {

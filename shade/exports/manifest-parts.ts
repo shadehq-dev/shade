@@ -46,6 +46,8 @@ import '../features/retention/server/manifest.ts'
 import '../features/programs/server/manifest.ts'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
 import '../features/users/server/account-table.ts'
+// The contacts a plugin's contact columns refer to, which the personal data feature part checks too (decision 0053).
+import '../features/contacts/server/kept-data.ts'
 // User roles (decision 0011).
 import '../features/users/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'

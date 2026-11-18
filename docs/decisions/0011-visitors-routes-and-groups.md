@@ -71,10 +71,11 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    row. A plugin table with a foreign key to user accounts must be listed in an erasing `personalData` source, or the
    plugin does not load (privacy's `registerAccountTable`). A user's id kept in a plain column, without the foreign
    key, cannot be told apart from any other value: that is the plugin's own fault, and the plugins guide says so.
-   (to be built) A person met before or beside an account is a contact, referred to with `contactReference` and
-   linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6); rows an
-   organisation owns refer to it with `organisationReference`, under the same loader rule
-   ([0054](0054-organisations-group-accounts.md) points 6 and 7).
+   A person met before or beside an account is a contact, referred to with `contactReference` (on delete restrict)
+   and linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6),
+   under the same loader rule (privacy's `registerContactTable`); a user route reads its user's rows of a contact with
+   `ownedByContact`. (to be built) Rows an organisation owns refer to it with `organisationReference`, under the same
+   loader rule ([0054](0054-organisations-group-accounts.md) points 6 and 7).
 6. **A profile table, keyed to the account** (built 18 November 2026, batch C12; commerce's delivery address is its
    first user). `users.profile: { table, column }`: a plugin may keep one table of what it knows about a user (a
    delivery address, a member number), one row per account. The loader (`shade/features/users/server/manifest.ts`)
@@ -468,3 +469,4 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
   commerce's delivery address and appointments' `customer` role as their first users; a default role is held without a
   membership by every confirmed account and has no scope, no giving and is given by no one; the scope name
   `organisation` is kept for core's own scope kind ([0054](0054-organisations-group-accounts.md) point 5).
+- 18 November 2026: the contact is built (point 5; batch C12b): `contactReference`, `ownedByContact` and the loader rule.

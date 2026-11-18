@@ -1,0 +1,26 @@
+{
+  "contacts": {
+    "title": "People",
+    "intro": "Everyone your plugins met by email address, such as customers and people who booked, with or without an account. Open someone to see what each plugin keeps about them.",
+    "search": "Search email…",
+    "empty": "No people yet",
+    "back": "Back to People",
+    "person": "Contact",
+    "confirmed": "Confirmed",
+    "unconfirmed": "Not confirmed",
+    "hasAccount": "Has an account",
+    "noAccount": "No account",
+    "noLanguage": "Not known",
+    "noPanels": "No plugin shows anything here that you may see.",
+    "columns": {
+      "email": "Email",
+      "status": "Address",
+      "language": "Language",
+      "account": "Account",
+      "since": "Since"
+    },
+    "errors": {
+      "notFound": "This contact does not exist."
+    }
+  }
+}

@@ -25,9 +25,15 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
   cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`). The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
 - Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
-  `[{ key, label, find(ctx, email, accountIds), erase?(ctx, email, accountIds) | keepReason }]`. The loader prefixes
-  keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of the
-  accounts with the address, read once before anything is erased (the services' source asks by them).
+  `[{ key, label, tables?, find(ctx, email, accountIds, contactIds), erase?(ctx, email, accountIds, contactIds), keepReason? }]`
+  (erase, keepReason or both: with both, what `find` still returns after the erase is counted as kept). The loader
+  prefixes keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of
+  the accounts with the address, read once before anything is erased (the services' source asks by them);
+  `contactIds` the person's contacts (decision 0053 point 6: the contact of the address and those linked to its
+  accounts, `registerContactDirectory`, the contacts part's), for tables with a `contactReference`. A table referring
+  to accounts or contacts (`registerAccountTable`, `registerContactTable`) must be in the `tables` of a source that
+  erases, or the plugin does not load (`server/manifest.ts`). The contacts are erased after every other source and
+  before the accounts (`contacts: true`; `shade/features/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/user/account/data` for the visitor
   (`apps/api/src/routes/user.ts`, `http/controllers/privacy.ts`), with the button on the account page (`packages/render/src/account.ts`, `downloadData`).
