@@ -11,7 +11,56 @@
     "patterns": {
       "heading": "Patterns",
       "title": "Patterns",
-      "empty": "No patterns yet. Each one is added with a line in gallery/patterns/index.ts."
+      "empty": "No patterns yet. Each one is added with a line in gallery/patterns/index.ts.",
+      "pageHeader": {
+        "title": "Page header",
+        "name": "Your website",
+        "lead": "Page views and visitors, counted by SHADE itself.",
+        "note": "No cookies, no profiles",
+        "period": "Period",
+        "days": "Last {count} days",
+        "export": "Export"
+      },
+      "statCard": {
+        "title": "Stat cards",
+        "views": "Page views",
+        "visitors": "Visitors",
+        "orders": "Orders",
+        "goals": "Goals reached",
+        "revenue": "Revenue",
+        "compared": "the 30 days before",
+        "help": "Paid orders, VAT included."
+      },
+      "rankList": {
+        "title": "Ranked list",
+        "pages": "Most visited pages",
+        "campaigns": "Campaigns",
+        "countries": "Countries",
+        "autumn": "Autumn sale",
+        "launch": "Launch week",
+        "none": "(no campaign)",
+        "empty": "No page views counted yet."
+      },
+      "barChart": {
+        "title": "Bar chart",
+        "caption": "Page views and visitors per day",
+        "day": "Day",
+        "views": "Page views",
+        "visitors": "Visitors"
+      },
+      "copyField": {
+        "title": "Copy field",
+        "script": "Script tag",
+        "key": "API key",
+        "dsn": "Error server address"
+      },
+      "sectionLabel": {
+        "title": "Section label",
+        "work": "Work",
+        "settings": "Settings",
+        "eyebrow": "Connected",
+        "body": "A label above a card's content, a navigation group or a group of settings."
+      }
     },
     "parts": {
       "title": "Nuxt UI parts",
