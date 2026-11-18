@@ -3,6 +3,8 @@ import './manifest-parts.ts'
 // The alert rules of the team and users (review foundation 9): registered with the errors part, from here so their
 // front doors don't import errors (settings leads back to the team).
 import '../features/team/server/alerts.ts'
+// Work a member starts in a trusted plugin (decision 0050 point 11): its uninstall forgets the plugin's runs.
+import '../features/team/server/member-runs.ts'
 import '../features/users/server/alerts.ts'
 import '../features/health/server/alerts.ts'
 
@@ -150,7 +152,6 @@ export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0005 point 15).
-export { checkEntryImport, entryImportProblemsCsv, getEntryImport, startEntryImport, type ImportUpload } from '../features/entries/server/import.ts'
 // Per-field translation state (decision 0005 point 7.1).
 export { markTranslationDone } from '../features/entries/server/translation-state.ts'
 export * from '../features/publishing/server/schedules.ts'

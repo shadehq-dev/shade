@@ -32,5 +32,5 @@ export { entryLastSave } from './last-save.ts'
 export { notInTrash, trashedIds as trashedEntryIds } from './entry-rows.ts'
 // Loading a content export's entries (decision 0003 point 11.12).
 export { importEntryContent, importEntryShell } from './import-rows.ts'
-// Importing entries into one collection (decision 0005 point 15); its queue `entries.import` is defined here.
-export { checkEntryImport, entryImportProblemsCsv, getEntryImport, startEntryImport, type ImportUpload } from './import.ts'
+// What a plugin that imports entries from a file needs beyond saving them (decision 0005 point 15; the import plugin).
+export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from './import-support.ts'

@@ -118,6 +118,18 @@ export interface PluginSettingsSection {
   file: string
 }
 
+/**
+ * A button on every collection's list (experimental; the import plugin's Import and export, batch E5): a link to one of
+ * the plugin's own pages, opened with `?collection=<slug>`. Shown to whoever sees the list (they may read the
+ * collection); the page and its routes check the rest, with the editor's own rights. It runs nothing on the list.
+ */
+export interface PluginListAction {
+  label: string
+  icon: string
+  /** One of the plugin's pages (`/plugins/<name>/…`). */
+  to: string
+}
+
 /** The manifest's `admin` part. */
 export interface PluginAdmin<N extends string = string> {
   /** Admin pages, mounted at `path` (must start with `/plugins/<name>/`). */
@@ -133,6 +145,7 @@ export interface PluginAdmin<N extends string = string> {
   panels?: PluginPanel<N>[]
   contactPanels?: PluginContactPanel<N>[]
   settings?: PluginSettingsSection[]
+  listActions?: PluginListAction[]
 }
 
 /** What a panel gets: the entry it is shown beside, read-only, and its collection. */
@@ -197,7 +210,9 @@ export const PluginAdminPart = z.strictObject({
   })).max(20).optional(),
   panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
   contactPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
-  settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional()
+  settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional(),
+  // Their paths are checked with the plugin's name, as sidebar entries' are.
+  listActions: z.array(z.strictObject({ label: Label, icon: Icon, to: z.string().max(300) })).max(5).optional()
 })
 
 /**
@@ -286,6 +301,8 @@ export interface PluginAdminPartsView {
   contactPanels: PluginContactPanelView[]
   /** Admins only (`plugins.manage`): empty for everyone else. */
   settings: PluginSettingsView[]
+  /** Buttons on every collection's list, each a link to a page of the plugin. */
+  listActions: PluginListAction[]
 }
 
 /**
@@ -308,7 +325,8 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
     })),
     panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
     contactPanels: (part?.contactPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
-    settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : []
+    settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : [],
+    listActions: (part?.listActions ?? []).map(action => ({ label: action.label, icon: action.icon, to: action.to }))
   }
 }
 

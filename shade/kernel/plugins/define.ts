@@ -160,6 +160,12 @@ export interface PluginRoute {
    * loader refuses any other limit.
    */
   rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'user' }
+  /**
+   * Session routes only, experimental (decision 0005 point 15; the import plugin's file): the largest request body in
+   * bytes, a whole number up to `PLUGIN_ROUTE_MAX_BODY` (10 MB), instead of the API's default (`BODY_LIMIT_BYTES`, 1 MB).
+   * A larger body is refused (413) before the handler runs.
+   */
+  bodyLimit?: number
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
   idempotent?: boolean
   /**

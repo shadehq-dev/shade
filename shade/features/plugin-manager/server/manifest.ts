@@ -133,6 +133,10 @@ registerManifestPart({
       const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
       if (problem) problems.push(problem)
     }
+    for (const action of admin.listActions ?? []) {
+      const problem = adminPathProblem(`list action "${action.label}"`, action.to, 'link', name)
+      if (problem) problems.push(problem)
+    }
     for (const widget of admin.widgets ?? []) {
       const problem = requiresProblem(plugin, `widget "${widget.id}"`, widget.requires, collections)
       if (problem) problems.push(problem)

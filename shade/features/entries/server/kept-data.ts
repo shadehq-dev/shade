@@ -3,7 +3,6 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { listCollections } from '../shared/index.ts'
 import { entryAiVersions } from './ai-versions.sql.ts'
-import { entryImports } from './imports.sql.ts'
 import { column, resolveModel } from './model.ts'
 
 /*
@@ -53,15 +52,4 @@ registerRetention({
     }
     return deleted
   }
-})
-
-// Imports of entries (decision 0005 point 15; Dimitri, 14 November 2026): a finished import, with the rows it skipped or
-// could not save (what was in the file) and who started it, goes 30 days after it ended. One still running stays.
-registerRetention({
-  key: 'entry-imports',
-  label: 'retention.kinds.entryImports',
-  help: 'retention.kinds.entryImportsHelp',
-  defaultDays: 30,
-  minDays: 1,
-  purge: async (db, before) => (await db.delete(entryImports).where(lt(entryImports.finishedAt, before)).returning({ id: entryImports.id })).length
 })

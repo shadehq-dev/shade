@@ -13,11 +13,12 @@ import { fieldType, toCents } from '../../../../../../fields'
  * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
  *   counted in one message.
  * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
- * - Import (decision 0005 point 15): a CSV or JSON file checked row by row, then saved as drafts (EntryImportModal).
  * - Each of the site's other languages with out-of-date text in an entry (decision 0005 point 7.1) is a badge in its first
  *   column, opening the entry in that language.
+ * - Plugins' buttons (`admin.listActions`, experimental), such as the import plugin's Import and export: each opens a
+ *   page of its plugin with `?collection=<slug>`.
  */
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const route = useRoute()
 const { bySlug } = useCollections()
 const can = useCan()
@@ -27,6 +28,7 @@ const confirm = useConfirm()
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
+const { listActions } = usePluginParts()
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
 const slug = computed(() => collection.value!.slug)
@@ -60,9 +62,6 @@ const statusLabel = (status: Entry['meta']['status']) => status === 'published' 
 
 const verb = (v: 'create' | 'update' | 'publish' | 'delete') => can(`collections.${slug.value}.${v}` as never)
 const canCreate = computed(() => verb('create'))
-/** Importing (decision 0005 point 15): new drafts need create, updates update; a collection without drafts is never imported into. */
-const canImport = computed(() => drafts.value && (verb('create') || verb('update')))
-const importing = ref(false)
 
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(f => f.kind === 'text')?.name)
 /** The member's field rules (decision 0006 point 16): a hidden field has no column, nor a filter. */
@@ -343,13 +342,14 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         </template>
         <template #right>
           <UButton
-            v-if="canImport"
-            :label="t('entries.import.action')"
-            icon="i-lucide-file-up"
+            v-for="action in listActions"
+            :key="`${action.plugin}:${action.to}`"
+            :label="te(action.label) ? t(action.label) : action.label"
+            :icon="action.icon"
             color="neutral"
             variant="outline"
-            data-testid="entry-import-open"
-            @click="importing = true"
+            :to="{ path: action.to, query: { collection: collection?.slug } }"
+            :data-testid="`list-action-${action.plugin}`"
           />
           <UButton
             v-if="canCreate"
@@ -476,7 +476,6 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         </template>
       </UTable>
       <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
-      <EntryImportModal v-if="importing && collection" :collection="collection" @close="importing = false" />
     </template>
   </UDashboardPanel>
 </template>

@@ -73,5 +73,11 @@ export function usePluginContributions() {
     ])
   ])
 
-  return { packages, sidebar, collections, parts }
+  /** Buttons on every collection's list, each a link to one of its plugin's pages (experimental). */
+  const listActions = computed(() => [
+    ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => (plugin.listActions ?? []).map(action => ({ plugin: plugin.plugin, ...action }))),
+    ...(packages.value ?? []).flatMap(pkg => pkg.listActions.map(action => ({ plugin: pkg.name, ...action })))
+  ])
+
+  return { packages, sidebar, collections, parts, listActions }
 }

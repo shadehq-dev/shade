@@ -9,7 +9,7 @@ import type { Action, AdminPartKind } from '@shadestack/core/schema'
  * Hiding is a convenience: what a part reads or changes goes through the API, with the editor's own rights.
  */
 export function usePluginParts() {
-  const { parts: all } = usePluginContributions()
+  const { parts: all, listActions: allListActions } = usePluginContributions()
   const enabled = useState<string[] | null>(STATE_KEYS.pluginSwitch, () => null)
   const can = useCan()
 
@@ -21,8 +21,11 @@ export function usePluginParts() {
   const panels = shown('panel')
   const contactPanels = shown('contact-panel')
   const settings = shown('settings')
+  /** The buttons on every collection's list (experimental): of plugins that are on; their pages check the rest. */
+  const listActions = computed(() => allListActions.value.filter(action => enabled.value?.includes(action.plugin) ?? false))
   return {
     widgets,
+    listActions,
     settings,
     /** The panels on a contact of the People screen (decision 0053 point 6.5). */
     contactPanels,

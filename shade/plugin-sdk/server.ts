@@ -90,7 +90,7 @@ export type { SpanAttributes as PluginSpanAttributes, TraceFn as PluginTrace } f
 export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
-export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
+export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
 export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms.ts'
 
@@ -336,6 +336,17 @@ export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntr
 // leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`.
 export { notInTrash, trashedEntryIds } from '../features/entries/server/index.ts'
 export type { Entry } from '../features/entries/shared/entries.ts'
+// Importing entries from a file (decision 0005 point 15; the import plugin, batch E5): the dry run's check of one save
+// (`checkEntryWrite`), how a cell's text becomes a field's value, entries found by slug, one language's stored text, an
+// entry's title, the room the entries limit leaves and media by file name. Experimental until a second plugin uses them.
+export { checkEntryWrite } from '../features/entries/server/collections.ts'
+export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../features/entries/server/index.ts'
+export { mediaIdsByFilename } from '../features/media/server/index.ts'
+// Work a team member starts in a trusted plugin's session route and the plugin finishes later on its own jobs as them,
+// with their role as it is at each step (decision 0050 point 11). Experimental until a second plugin uses them.
+export { actAsTeamMember, endMemberRun, startMemberRun } from '../features/team/server/member-runs.ts'
+// The names of team members by id, for a screen that says who started something (the import's result). Experimental.
+export { teamMemberNames } from '../features/team/server/index.ts'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
 export { findMediaTypes } from '../features/media/server/index.ts'
@@ -398,6 +409,8 @@ export { chooseNotifyChannels, notifyChoices, type NotifyChannelChoice } from '.
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
+// Thrown by a job's try to be tried again after `ms` without counting a try (work another try holds). Experimental.
+export { QueueHandBack } from '../kernel/queue/consumer.ts'
 // The plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2), "background tasks" in the admin: the
 // manifest part `dataMigrations`, each a `PluginDataMigration` whose `run(ctx, input)` does one batch
 // (`DataMigrationInput`) and answers where it got (`DataMigrationBatch`).

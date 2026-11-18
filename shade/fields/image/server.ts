@@ -17,7 +17,9 @@ export const mediaServer: ServerFieldType = {
   },
   referrer: (_field, target) => target === MEDIA_TARGET ? { suffix: 'id' } : null,
   // A file's id, or its file name, which the import looks up in the media library.
-  fromText: () => text => ({ mediaId: text.trim() })
+  fromText: () => text => ({ mediaId: text.trim() }),
+  // The file's id.
+  toText: () => value => String((value as { mediaId: string }).mediaId)
 }
 
 export const imageServer = mediaServer
