@@ -26,9 +26,11 @@ import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
 import limits from '../features/limits/feature.ts'
 import mailingLists from '../business/mailing-lists/feature.ts'
+import locations from '../business/locations/feature.ts'
 import media from '../features/media/feature.ts'
 import money from '../business/money/feature.ts'
 import notify from '../features/notify/feature.ts'
+import numbering from '../business/numbering/feature.ts'
 import paths from '../features/paths/feature.ts'
 import payments from '../features/payments/feature.ts'
 import pluginManager from '../features/plugin-manager/feature.ts'
@@ -73,9 +75,11 @@ registerFeatures({
   kv,
   limits,
   'mailing-lists': mailingLists,
+  locations,
   media,
   money,
   notify,
+  numbering,
   paths,
   payments,
   'plugin-manager': pluginManager,

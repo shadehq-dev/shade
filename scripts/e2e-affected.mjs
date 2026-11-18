@@ -53,12 +53,15 @@ export const FEATURE_SPECS = {
   'instance-export': ['instance-export'],
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],
+  'locations': ['locations'],
   'media': ['media', 'trash'],
   // The mailing lists (decision 0055 point 7.1): the Lists screen and the newsletter fixture's flow.
   'mailing-lists': ['email-lists'],
   // Money (decision 0055 point 7.2): its unit tests cover it; the money field shows it in lists.
   'money': ['entries', 'lists'],
   'notify': ['user-routes'],
+  // Numbering (decision 0055 point 7.7): no screen; commerce's checkout and invoices use it.
+  'numbering': [],
   'paths': ['entries', 'frontends'],
   'payments': ['payments'],
   'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
@@ -85,7 +88,7 @@ export const FEATURE_SPECS = {
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
-  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
+  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'locations': ['locations'], 'media': ['media'],
   'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],

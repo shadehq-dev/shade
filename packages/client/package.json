@@ -21,6 +21,8 @@
     "./consent.css": "./src/consent/consent.css",
     "./consent/conformance": "./src/consent/conformance.ts",
     "./content-security": "./src/content-security.ts",
+    "./forward": "./src/forward.js",
+    "./islands": "./src/islands.ts",
     "./preview": "./src/preview.ts",
     "./rebuild": "./src/rebuild.ts",
     "./render": "./src/render.ts",

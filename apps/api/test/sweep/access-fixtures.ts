@@ -150,6 +150,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/frontends/:id/builds/report': { body: { ok: true } },
   // A purge webhook: adding one calls nothing.
   'POST /api/purge-targets': { body: { name: 'Sweep cache', fronts: 'api', driver: 'webhook', url: 'https://purge.example.test/purge' } },
+  'POST /api/locations': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
+  'PUT /api/locations/:id': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
   'POST /api/media': { file: true },
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },

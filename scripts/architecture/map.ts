@@ -79,6 +79,10 @@ export const PARTS: Record<string, Part> = {
   'contacts': { layer: 'business', role: 'contacts: one per email address a plugin met, with or without an account (decisions 0053 point 6, 0055 point 7.1)' },
   'mailing-lists': { layer: 'business', uses: ['contacts'], role: 'mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0010 point 31, 0055 point 7.12)' },
   'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0055 point 7.2)' },
+  // Numbering (0055 point 7.7): gap-free series per plugin per year, in the caller's transaction; the year in the site's time zone.
+  'numbering': { layer: 'business', role: 'numbering: gap-free series per plugin per year, taken in the caller\'s transaction' },
+  // Locations (0055 point 7.3): the business's places and their addresses, countries, postcode checks and address formats.
+  'locations': { layer: 'business', role: 'locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).

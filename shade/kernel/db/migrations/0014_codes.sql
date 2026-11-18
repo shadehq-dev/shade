@@ -15,10 +15,9 @@ CREATE TABLE "codes" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "frontends" ADD COLUMN "links_path" text;--> statement-breakpoint
 ALTER TABLE "codes" ADD CONSTRAINT "codes_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "codes_owner_purpose_hash_idx" ON "codes" USING btree ("owner","purpose","hash");--> statement-breakpoint
 CREATE INDEX "codes_owner_purpose_subject_idx" ON "codes" USING btree ("owner","purpose","subject");--> statement-breakpoint
 CREATE INDEX "codes_expires_at_idx" ON "codes" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "codes_contact_id_idx" ON "codes" USING btree ("contact_id");
---> statement-breakpoint
-ALTER TABLE "frontends" ADD COLUMN "links_path" text;

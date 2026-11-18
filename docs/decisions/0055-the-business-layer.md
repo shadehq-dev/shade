@@ -4,8 +4,8 @@
 plans/core-boundary-batches-2026-11-15.md. Contacts and money are built and move into the layer there. Amends
 [0004](0004-the-code-and-the-api.md) point 5 (the layers), [0049](0049-what-belongs-in-core.md) points 1 and 3, [0053](0053-plugins-stay-apart-and-connect.md) point 1.4,
 [0010](0010-services-shade-gives-plugins.md) point 8 and [0018](0018-privacy-and-the-european-market.md) points 3
-and 9. Written in the shape of the F5 proposal (short points, no file lists); build detail goes to each part's
-README.
+and 9. Written in the short shape (index, "How records change"); build detail goes to each part's README. Changes:
+[history](history/0055.md).
 
 ## Context
 An evaluation of phase E's first move (E1, calendars into appointments) on 18 November 2026 found that the calendars
@@ -46,7 +46,7 @@ wrong breaks a law, money or capacity.
       own, the mailing lists (point 7.12), since email (foundation) may not use contacts.
    2. **Money** (built, C9; moved from the kernel in EB1): the money amount type, with a browser-safe shared export for
       frontends and admin code. Its VAT helpers go to tax (point 7.6).
-   3. **Locations**: a place of the business with its address; countries with their EU membership; address formats
+   3. **Locations** (built in EB2): a place of the business with its address; countries with their EU membership; address formats
       and postcode checks per country. First users: the invoice's seller, appointments per location, rentals, the
       website's structured data.
    4. **Time rules**: opening rules (weekly periods with no overlap, closed dates, intervals that are open between
@@ -63,7 +63,7 @@ wrong breaks a law, money or capacity.
       check of a VAT number is optional and declared: off by default, since SHADE calls no outside service unless
       the business chooses it (0018 point 3), and when VIES does not answer the format check decides and the order
       says so. First users: commerce, then events, memberships, rentals and quotes. Donations are outside VAT.
-   7. **Numbering**: gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
+   7. **Numbering** (built in EB2): gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
       asks; a Postgres sequence leaves gaps and is not used. First users: commerce's invoices, orders and credit
       invoices (replacing its two tables), then memberships, donations and quotes.
    8. **Codes and signed links** (built, EB3): a code or link bound to one purpose, expiring, kept only as a keyed
@@ -122,8 +122,8 @@ wrong breaks a law, money or capacity.
 | --- | --- | --- |
 | The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock, a range under an exclusion on overlap with its buffer | To be built |
 | Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
-| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | To be built |
-| A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | To be built |
+| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
+| A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
 | A VAT number sent abroad without the business choosing it | VIES is off by default and declared on the consent screen when on | To be built |
@@ -133,16 +133,3 @@ wrong breaks a law, money or capacity.
 - A third plugin needs a fact the parts don't hold, the same way: it is a new part through point 2.
 - A business part is used by one plugin only a year after 0.1.0: it moves into that plugin.
 - A client sells outside the EU or in another currency.
-
-## History
-- 18 November 2026: accepted by Dimitri after the calendars evaluation and the sweep of primitives; terms acceptance
-  placed in `business` with its proof in consent's receipt store. 0004, 0049, 0053, 0010 and 0018 amended. (History moves
-  to the appendix of F5 with the rest.)
-- 18 November 2026: principles review (Dimitri): point 6: experimental covers the SDK's shape only (0009 point 6); "built with a user" is 0049 point 2's now.
-- 18 November 2026 (EB1): contacts and money built in the layer (`shade/business/<part>`); the bulk mail lists keyed to
-  contacts as the mailing lists, a business part of their own (point 7.12; email keeps sending, blocks and objections); money
-  moved here rather than in E2, its VAT helpers left in it for EB4.
-- 18 November 2026 (EB3): codes and signed links built (point 7.8), with a keyed hash rather than a plain one (a short
-  typed code has too little entropy for a plain hash); links served by SHADE from the owner's data, on its page or a
-  frontend's own (Dimitri: the page must be a default a developer can replace); the contact confirmation link is a link
-  that names its contact (0053 point 6.3). Appointments' reschedule link moved here from BK3.

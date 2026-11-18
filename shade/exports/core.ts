@@ -120,6 +120,7 @@ export type { HealthProblem, PluginHealth } from '../features/plugin-manager/sha
 export type { FeatureHealth } from '../features/health/shared/health.ts'
 export * from '../features/ai/server/ai-changes.ts'
 export * from '../features/audit/server/audit.ts'
+export * from '../features/audit/server/refusals.ts'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
@@ -218,6 +219,8 @@ export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'
 export { confirmContact, findOrAddContact, getContact, listContacts } from '../business/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
+// Locations (decision 0055 point 7.3): the Locations screen's services.
+export { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../business/locations/server/locations.ts'
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).

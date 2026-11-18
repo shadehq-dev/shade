@@ -72,6 +72,8 @@ export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
+// Text taken clean of personal and secret data, as the logger and the error log do; `{ strict: true }` also hides IBANs, UUIDs and long numbers (decision 0019 point 11.6).
+export { scrub } from '../kernel/scrub.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
 // Forwarding errors to a server the client chose, before core's own error reporting (decision 0019 point 11.5): the manifest's `errorForwarding`.
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'
@@ -205,6 +207,12 @@ export { confirmContact, findOrAddContact } from '../business/contacts/server/co
 export { issueCode, issueLink, peekCode, redeemCode } from '../business/codes/server/index.ts'
 export type { LinkPurpose, PluginLinks } from '../business/codes/server/index.ts'
 export type { IssueCodeInput, IssueTypedCodeInput, LinkChoice, LinkView, PeekedCode, RedeemCodeInput, RedeemedCode } from '../business/codes/shared/index.ts'
+// Numbering (decision 0055 point 7.7), experimental until a second, different plugin uses it: the next number of one of
+// the plugin's gap-free series per year (`2026-0001`), taken in the caller's transaction.
+export { nextNumber, type NextNumberOptions, type TakenNumber } from '../business/numbering/server/index.ts'
+// Locations (decision 0055 point 7.3), experimental until a second, different plugin uses them: the business's main
+// location, its own address (the seller on an invoice).
+export { mainLocation } from '../business/locations/server/index.ts'
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin

@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { missingPoints, pointsOf } from './decision-points.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 export const DECISIONS = 'docs/decisions'
@@ -72,12 +73,11 @@ export function unknownCitations(file, text, known) {
   return found
 }
 
-/** Every unknown citation in a checkout (its git files: tracked, and new ones not ignored). */
-export function unknownCitationsIn(checkout = root, known = records()) {
+/** A checkout's checked files with their text (its git files: tracked, and new ones not ignored). */
+function* checkedFiles(checkout) {
   const files = execFileSync('git', ['-C', checkout, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' })
     .split('\n').filter(Boolean)
   const inSubmodule = new Set(submodulesOf(checkout))
-  const found = []
   for (const file of files) {
     if (inSubmodule.has(file) || !isChecked(file)) continue
     let text
@@ -86,9 +86,26 @@ export function unknownCitationsIn(checkout = root, known = records()) {
     } catch {
       continue // deleted in the working tree
     }
-    if (text.includes('\u0000')) continue
-    found.push(...unknownCitations(file, text, known))
+    if (!text.includes('\u0000')) yield [file, text]
   }
+}
+
+/** Every unknown citation in a checkout. */
+export function unknownCitationsIn(checkout = root, known = records()) {
+  const found = []
+  for (const [file, text] of checkedFiles(checkout)) found.push(...unknownCitations(file, text, known))
+  return found
+}
+
+/** Each record's points (`decision-points.mjs`): number → labels. */
+export function recordPoints(dir = join(root, DECISIONS)) {
+  return new Map([...records(dir)].map(([number, file]) => [number, pointsOf(readFileSync(join(dir, file), 'utf8'))]))
+}
+
+/** Every point a checkout cites that its record no longer has. */
+export function missingPointsIn(checkout = root, points = recordPoints()) {
+  const found = []
+  for (const [file, text] of checkedFiles(checkout)) found.push(...missingPoints(file, text, points))
   return found
 }
 
@@ -108,9 +125,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     : [folder])
   const problems = [
     ...missingFromIndex().map(file => `${DECISIONS}/${file}: no row in ${DECISIONS}/index.md`),
-    ...checkouts.flatMap(checkout => unknownCitationsIn(checkout).map(entry => `${checkout}: ${entry}`))
+    ...checkouts.flatMap(checkout => unknownCitationsIn(checkout).map(entry => `${checkout}: ${entry}`)),
+    ...checkouts.flatMap(checkout => missingPointsIn(checkout).map(entry => `${checkout}: ${entry}: no such point`))
   ]
   for (const problem of problems) console.error(problem)
   if (problems.length) process.exitCode = 1
-  else console.log('Every decision cited has a record, and every record a row in the index.')
+  else console.log('Every decision cited has a record, every point cited is in its record, and every record a row in the index.')
 }

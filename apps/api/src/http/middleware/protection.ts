@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto'
 import {
   abandonIdempotent,
+  burst,
   clientKey,
   conflict,
   finishIdempotent,
   hitRateLimit,
   INVALID_INPUT,
   rateLimited,
-  recordAudit,
+  recordRefusal,
+  registerAlertRule,
   startIdempotent,
   unauthorized,
   validation,
@@ -41,7 +43,7 @@ export interface RateLimitOptions {
   name: string
   /**
    * Record refusals in the audit log (sign-ins), through this channel: the first refused request of a client per
-   * window adds a `protection.rate-limited` entry, with the client's key (a hash, never the IP).
+   * window adds a `protection.rate-limited` entry, with the client's key (a hash, never the IP) (`recordRefusal`).
    */
   audit?: Via
 }
@@ -64,29 +66,40 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('RateLimit-Reset', String(resetSeconds))
   if (result.allowed) return
   if (options.audit) {
-    // Once per client and window: a fixed window of its own, with no carry-over (the limit's sliding estimate would
-    // count this window's refusals into the next and never audit again while the attack goes on).
+    // The refusal stands either way: the answer stays 429, and the error log says why it isn't audited.
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
-    const window = Math.floor(Date.now() / options.windowMs)
-    try {
-      const marker = await counters.hit(`${options.name}:${client}:audited:${window}`, { limit: 1, windowMs: options.windowMs })
-      if (marker.allowed) {
-        await recordAudit(db, { actor: null, via: options.audit }, {
-          action: 'protection.rate-limited',
-          targetType: 'route',
-          targetId: options.name,
-          summary: `Refused requests to ${options.name}: more than ${options.limit} from one address`,
-          meta: { client, limit: options.limit, windowMs: options.windowMs }
-        })
-      }
-    } catch (error) {
-      // The refusal stands: the answer stays 429, and the error log says why it isn't audited.
-      void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error })
-    }
+    await recordRefusal({ db, counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error }) }, {
+      kind: 'rate-limit',
+      via: options.audit,
+      subject: `${options.name}:${client}`,
+      windowMs: options.windowMs,
+      action: 'protection.rate-limited',
+      targetType: 'route',
+      targetId: options.name,
+      summary: `Refused requests to ${options.name}: more than ${options.limit} from one address`,
+      meta: { client, limit: options.limit, windowMs: options.windowMs }
+    })
   }
   c.header('Retry-After', String(resetSeconds))
   throw rateLimited()
 }
+
+/** Rate-limit refusals (`protection.rate-limited`, once per client and window) that count as repeated. */
+export const RATE_LIMITED_REPEAT = { count: 3, windowMs: 60 * 60_000 }
+
+// The alert rule over the refusals recorded above (decision 0019, plan F2c): registered where they are made.
+registerAlertRule({
+  name: 'rate-limited',
+  mode: 'checked',
+  title: { en: 'Repeated refusals for too many requests', nl: 'Herhaaldelijk geweigerd wegens te veel verzoeken' },
+  help: {
+    en: 'Three or more addresses refused for too many requests within an hour.',
+    nl: 'Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.'
+  },
+  check: burst('protection.rate-limited', RATE_LIMITED_REPEAT,
+    (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
+    'target')
+})
 
 function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
   if (key === 'token') return c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
@@ -154,21 +167,18 @@ export async function applyWebhook(c: Context<AppEnv>, rawBody: string, name: st
   const verdict = verifyWebhook(scheme, secrets, { rawBody, headers: c.req.header() })
   if (verdict.ok) return verdict.deliveryId
   const { db, redis } = c.var.runtime
-  try {
-    const marker = await redis.ports.counters.hit(`${name}:webhook-refused:${Math.floor(Date.now() / WEBHOOK_AUDIT_WINDOW_MS)}`, { limit: 1, windowMs: WEBHOOK_AUDIT_WINDOW_MS })
-    if (marker.allowed) {
-      await recordAudit(db, { actor: null, via: 'api' }, {
-        action: 'protection.webhook-refused',
-        targetType: 'route',
-        targetId: name,
-        summary: `Refused a webhook call to ${name}: ${verdict.reason}`,
-        meta: { reason: verdict.reason }
-      })
-    }
-  } catch (error) {
-    // The refusal stands: the answer stays 401, and the error log says why it isn't audited.
-    void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error })
-  }
+  // The refusal stands either way: the answer stays 401, and the error log says why it isn't audited.
+  await recordRefusal({ db, counters: redis.ports.counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error }) }, {
+    kind: 'webhook',
+    via: 'api',
+    subject: name,
+    windowMs: WEBHOOK_AUDIT_WINDOW_MS,
+    reason: verdict.reason,
+    action: 'protection.webhook-refused',
+    targetType: 'route',
+    targetId: name,
+    summary: `Refused a webhook call to ${name}: ${verdict.reason}`
+  })
   throw unauthorized({ key: 'api.errors.invalidSignature' }, 'Invalid signature')
 }
 
