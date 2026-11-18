@@ -5,7 +5,8 @@ import { addComponentsDir, addImportsDir, addTemplate, addTypeTemplate, defineNu
 import type { NuxtPage } from 'nuxt/schema'
 
 /**
- * Mounts the admin part of every core feature (`shade/features/<name>/admin/`), the way the app's own `app/`
+ * Mounts the admin part of every core feature (`shade/features/<name>/admin/`, and the business layer's
+ * `shade/business/<name>/admin/`, decision 0055), the way the app's own `app/`
  * folder is mounted (decision 0004):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
@@ -18,10 +19,10 @@ import type { NuxtPage } from 'nuxt/schema'
 export default defineNuxtModule({
   meta: { name: 'shade-features' },
   setup(_options, nuxt) {
-    const featuresDir = resolve(nuxt.options.rootDir, '../../shade/features')
-    const adminDirs = readdirSync(featuresDir)
-      .map(name => join(featuresDir, name, 'admin'))
-      .filter(dir => existsSync(dir))
+    const adminDirs = ['features', 'business'].flatMap((folder) => {
+      const partsDir = resolve(nuxt.options.rootDir, '../../shade', folder)
+      return readdirSync(partsDir).map(name => join(partsDir, name, 'admin'))
+    }).filter(dir => existsSync(dir))
     // Field types keep their editor component in fields/<kind>/admin (decision 0004).
     const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/fields')
     const fieldAdminDirs = readdirSync(fieldsDir)

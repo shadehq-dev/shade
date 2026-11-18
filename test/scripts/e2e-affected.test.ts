@@ -5,7 +5,8 @@ import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FIXTU
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
-const FEATURES = readdirSync(fileURLToPath(new URL('../../shade/features', import.meta.url)))
+// Core's parts: the features and the business layer's parts (decision 0055), as `<folder>/<name>`.
+const FEATURES = ['features', 'business'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`))
 const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/controllers', import.meta.url)))
   .filter(name => name.endsWith('.ts')).map(name => name.slice(0, -'.ts'.length))
 
@@ -95,7 +96,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
       for (const name of listed) expect(SPECS, name).toContain(name)
     }
     for (const feature of FEATURES) {
-      const scope = e2eScope([`shade/features/${feature}/server/x.ts`], SPECS)
+      const scope = e2eScope([`shade/${feature}/server/x.ts`], SPECS)
       expect(scope.full ? scope.reasons[0] : 'ok', feature).not.toContain('has no specs listed')
     }
   })
@@ -114,7 +115,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('reaches every spec from what it tests, or lists it among those only the full suite runs', () => {
     const reached = new Set<string>()
     const paths = [
-      ...FEATURES.map(feature => `shade/features/${feature}/server/x.ts`),
+      ...FEATURES.map(feature => `shade/${feature}/server/x.ts`),
       ...CONTROLLERS.map(controller => `apps/api/src/http/controllers/${controller}.ts`),
       'shade/fields/text/shared.ts', 'packages/render/src/x.ts'
     ]

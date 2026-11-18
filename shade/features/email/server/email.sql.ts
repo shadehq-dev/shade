@@ -66,43 +66,6 @@ export const emailTemplates = pgTable('email_templates', {
 }, t => [primaryKey({ columns: [t.template, t.language] })])
 
 /**
- * Who agreed to receive a plugin's list, and the proof (decision 0010 point 31): one row per plugin, list and address
- * (lower case). `pending` until the person follows the link in the confirmation mail (double opt-in), then `confirmed`;
- * `unsubscribed` by the person (one click or a link), `bounced` or `complained` when the address was blocked. Only
- * `confirmed` rows get bulk mail. The proof is what the person was shown (`consentText`) and when they asked and
- * confirmed; no IP address and no user agent.
- */
-export const emailBulkSubscriptions = pgTable('email_bulk_subscriptions', {
-  id: id(),
-  plugin: text('plugin').notNull(),
-  list: text('list').notNull(),
-  address: text('address').notNull(),
-  /** `pending`, `confirmed`, `unsubscribed`, `bounced` or `complained`. */
-  status: text('status').notNull(),
-  /** The consent text as the person saw it when they signed up. */
-  consentText: text('consent_text').notNull(),
-  /** Where they signed up (a form's path), as the plugin names it. */
-  source: text('source'),
-  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
-  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-  /** SHA-256 of the confirmation token; the token itself lives only in the mail. Cleared once used. */
-  confirmTokenHash: text('confirm_token_hash'),
-  confirmExpiresAt: timestamp('confirm_expires_at', { withTimezone: true }),
-  /** When the last confirmation mail went out: one an hour at most per row. */
-  confirmSentAt: timestamp('confirm_sent_at', { withTimezone: true }),
-  /** Random, unguessable, in every mail's unsubscribe link; opens exactly this row. */
-  unsubscribeToken: text('unsubscribe_token').notNull(),
-  unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
-  /** `one-click`, `link`, `bounce` or `complaint`. */
-  endedBy: text('ended_by')
-}, t => [
-  uniqueIndex('email_bulk_subscriptions_list_address_idx').on(t.plugin, t.list, t.address),
-  uniqueIndex('email_bulk_subscriptions_unsubscribe_token_idx').on(t.unsubscribeToken),
-  index('email_bulk_subscriptions_confirm_token_idx').on(t.confirmTokenHash),
-  index('email_bulk_subscriptions_address_idx').on(t.address)
-])
-
-/**
  * An erased person's objection to a plugin's list mail (GDPR Art. 21(3), decision 0010 point 31.6): when someone who
  * had unsubscribed or complained is erased, only a keyed hash of their normalised address stays (HMAC-SHA256, the key
  * sealed in the vault, `objections.ts`), so no list mails them again unless they confirm a new sign-up themselves.

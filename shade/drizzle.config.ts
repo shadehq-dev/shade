@@ -14,7 +14,7 @@ export default defineConfig({
   dialect: 'postgresql',
   // Every feature keeps its tables next to its service, in `*.sql.ts` files.
   // One level under kernel/ only: core's fixture plugins (shade/test/testing/fixtures/plugins) keep tables of their own.
-  schema: ['./kernel/*/*.sql.ts', './features/**/*.sql.ts'],
+  schema: ['./kernel/*/*.sql.ts', './features/**/*.sql.ts', './business/**/*.sql.ts'],
   out: './kernel/db/migrations',
   dbCredentials: { url },
   strict: true,

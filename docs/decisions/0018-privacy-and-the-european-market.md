@@ -369,7 +369,7 @@ What changed against the old records:
      want that for heavy goods leaves the free-shipping amount at 0. Heavy orders are not split into several parcels: a
      shop that needs it sets a high band.
    - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are money amounts (`Money`, made by `money`) from the plugin SDK
-     (`shade/kernel/money.ts`; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
+     (`shade/business/money`, decision 0055 point 7.2; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
      integer of minor units and an ISO 4217 currency, never a float, arithmetic that refuses to mix currencies, and
      exact products (BigInt), so no amount passes through `x * rate / y` as a float. The columns stay integer cents
      (`…Cents`) and the shop works in euro only (`shared/money.ts`). **Rounding is half-up** (half away from zero, so a

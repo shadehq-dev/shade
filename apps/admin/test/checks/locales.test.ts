@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADMIN_LOCALES } from '../../modules/shade-features.ts'
-import { localeDirs, root } from '../testing/locales.ts'
+import { localeDirs, PART_FOLDERS, root } from '../testing/locales.ts'
 
 function keys(value: unknown, prefix = ''): string[] {
   if (typeof value === 'string') return [prefix]
@@ -12,7 +12,7 @@ function keys(value: unknown, prefix = ''): string[] {
 /** Folders whose .vue/.ts files use admin texts: the app, every feature's and field's admin part. */
 function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app'), join(root, 'apps/admin/gallery')]
-  for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin'))
+  for (const folder of PART_FOLDERS) for (const feature of readdirSync(join(root, folder))) dirs.push(join(root, folder, feature, 'admin'))
   for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }

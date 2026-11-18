@@ -16,8 +16,10 @@
     "node_modules",
     ".astro",
     "features/*/admin",
+    "business/*/admin",
     "fields/*/admin",
     "test/features/*/admin",
+    "test/business/*/admin",
     "test/fields/*/admin",
     "test/testing/fixtures/plugins/*/site",
     "plugin-sdk/site.ts"
