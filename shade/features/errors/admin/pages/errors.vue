@@ -13,7 +13,7 @@ definePageMeta({ can: 'errors.read' })
  * the security alerts the rules raised. Admins only (`errors.read`); resolving needs
  * `errors.manage`.
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const can = useCan()
 const toast = useToast()
 useSeoMeta({ title: () => t('errors.title') })
@@ -274,7 +274,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <ul v-else class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="security-alerts">
             <li v-for="alert in alerts" :key="alert.id" class="flex flex-col gap-1 p-3">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-highlighted">{{ t(`errors.alerts.rules.${alert.rule}`) }}</span>
+                <span class="font-medium text-highlighted">{{ locale === 'nl' ? alert.title.nl : alert.title.en }}</span>
                 <span class="text-sm text-muted">{{ t('errors.alerts.times', { count: alert.count }, alert.count) }}</span>
                 <UBadge :color="alert.emailedAt ? 'success' : 'neutral'" variant="subtle" size="sm">
                   {{ alert.emailedAt ? t('errors.alerts.emailed') : t('errors.alerts.notEmailed') }}

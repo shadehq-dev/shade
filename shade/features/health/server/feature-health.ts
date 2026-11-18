@@ -6,6 +6,8 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { featureErrorHours, raiseAlert } from '../../errors/server/index.ts'
+// The feature-health rule it raises, registered wherever it can be raised.
+import './alerts.ts'
 import { failedJobsOfFeature } from '../../queue/server/index.ts'
 import { featureSwitchRows, pauseFeature, type FeatureSwitchRow } from '../../settings/server/index.ts'
 import type { FeatureProblem } from '../../settings/shared/index.ts'

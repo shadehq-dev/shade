@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   abandonIdempotent,
+  burst,
   clientKey,
   conflict,
   finishIdempotent,
@@ -8,6 +9,7 @@ import {
   INVALID_INPUT,
   rateLimited,
   recordRefusal,
+  registerAlertRule,
   startIdempotent,
   unauthorized,
   validation,
@@ -80,6 +82,23 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('Retry-After', String(resetSeconds))
   throw rateLimited()
 }
+
+/** Rate-limit refusals (`protection.rate-limited`, once per client and window) that count as repeated. */
+export const RATE_LIMITED_REPEAT = { count: 3, windowMs: 60 * 60_000 }
+
+// The alert rule over the refusals recorded above (decision 0019, plan F2c): registered where they are made.
+registerAlertRule({
+  name: 'rate-limited',
+  mode: 'checked',
+  title: { en: 'Repeated refusals for too many requests', nl: 'Herhaaldelijk geweigerd wegens te veel verzoeken' },
+  help: {
+    en: 'Three or more addresses refused for too many requests within an hour.',
+    nl: 'Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.'
+  },
+  check: burst('protection.rate-limited', RATE_LIMITED_REPEAT,
+    (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
+    'target')
+})
 
 function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
   if (key === 'token') return c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''

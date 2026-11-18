@@ -12,6 +12,12 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
   - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
     `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
     `toAuditEntry`.
+  - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0019 point 6): a refusal as an audit entry,
+    one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
+    counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason` in `meta`. It never
+    throws: a refusal stands when it cannot be recorded, and `report` (else the log) says why. The API's rate limits
+    (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed sign-ins
+    (`team.login-failed`, every one) record through it.
   - `server/export.ts` — the file of an export (decision 0019 point 12): `writeAuditExport(db, query, format, counted?)` reads by
     keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
     writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
@@ -58,6 +64,9 @@ put
 Postgres integration tests, and one Playwright test:
 
 - `shade/test/features/audit/server/audit.test.ts` — the day filters (UTC, both ends included), the list of recorded actions, a malformed action refused, `audit.read` needed.
+- `shade/test/features/audit/server/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry, the next
+  window and another subject an entry each; every refusal without a window, with its reason; never a throw when it
+  cannot record.
 - the website plugin's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
   target; the publish note.
 - `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
