@@ -349,19 +349,21 @@ What changed against the old records:
      product's category is charged at the delivery country's rates (standard, the main reduced rate, zero); a reduced
      category that differs per country is approximated by the main reduced rate, so a shop checks its goods with its
      bookkeeper. The rates are **defaults with a date** (`EU_VAT_RATES` and `EU_VAT_RATES_AS_OF` in
-     `server/eu-vat.ts`), which a shop may override per country and kind in its *VAT rates* settings (0–30, one
-     decimal), now or from a start date (one pending rate per country and kind, from 00:00 that day in the site's time
+     core's tax part, [0055](0055-the-business-layer.md) point 7.6), which the business may override per country and
+     kind on Settings, *VAT rates* (0–30, one decimal), now or from a start date (one pending rate per country and kind, from 00:00 that day in the site's time
      zone); the cart and checkout charge the rates in force when they compute, the Dutch ones too, and orders keep the
-     rates they were charged. Rates are never fetched: commerce's release step warns when the defaults are older than
-     12 months, and its README has the check against the European Commission's published rates. A consumer pays the same price everywhere; only the VAT
+     rates they were charged. Rates are never fetched: SHADE's `pnpm vat-rates:check` warns before a release when the
+     defaults are older than 12 months, and tax's README has the check against the European Commission's published
+     rates. A consumer pays the same price everywhere; only the VAT
      inside it changes. One gross price is how most Dutch webshops do it, and the cart never surprises anyone.
    - **Reverse charge** (*Sell to businesses*, off by default): "I am ordering for a business", with company name and
      VAT number. A business in another EU country whose number has that country's format pays the price without Dutch
      VAT and no VAT is charged ("VAT reverse-charged (Article 196 VAT Directive)", with company and number); a Dutch
      business pays Dutch VAT; a number that doesn't fit the delivery country is refused at checkout. The number's format
-     is checked. A VIES check is optional and declared (to be built, [0055](0055-the-business-layer.md) point 7.6):
-     off by default, since no outside service is called unless the business chooses it (point 3); when VIES does not
-     answer, the format check decides and the order says so.
+     is checked. A VIES check is optional and declared ([0055](0055-the-business-layer.md) point 7.6): one
+     switch on Settings, *VAT rates*, off by default, since no outside service is called unless the business chooses it
+     (point 3); VIES saying no refuses the number, and when VIES does not answer the format check decides and the
+     order says so.
    - **Shipping by weight**: a weight per variant in grams with packaging (empty weighs nothing; a nullable
      `weight_grams` column on the variant tables); the parcel's weight is the sum of each line's weight × quantity. Up
      to 10 weight bands add a surcharge on top of the country's amount (or the shop's one amount); the heaviest band the
@@ -532,3 +534,5 @@ What changed against the old records:
 - 18 November 2026: an erasure keeps an objection to list mail as a keyed hash of the address only (point 3; [0010](0010-services-shade-gives-plugins.md) point 31.6).
 - 18 November 2026: a fiscal record is kept by law with an end date, a rule of core's privacy (point 3); VAT moves to the business layer's tax part and VIES becomes an optional, declared check (point 9; [0055](0055-the-business-layer.md)) (Dimitri).
 - 18 November 2026: principles review (Dimitri): point 3: SHADE needs no outside service to run; every outside call is declared, off by default, through the outbound path with a breaker, to the EU or the client's own servers unless the docs name the transfer; "European first" became the EU or the client's own servers by default; the Cloudflare forwarder stays, off by default, its transfer named.
+- 18 November 2026 (EB4): point 9: the VAT rates are the business's, on Settings, *VAT rates*, in core's tax part, with the
+  VIES switch there; the rate check before a release is SHADE's ([0055](0055-the-business-layer.md) point 7.6).

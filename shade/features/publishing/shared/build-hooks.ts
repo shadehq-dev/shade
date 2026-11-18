@@ -6,6 +6,8 @@
  * the server's own network is only known when it is called: `postWebhook` refuses every such address.
  */
 
+import * as z from 'zod'
+import { Id, Timestamp } from '../../../kernel/common.ts'
 import { redirectTarget } from '../../../kernel/webhook-addresses.ts'
 
 /**
@@ -33,3 +35,37 @@ export function buildHookRedirectMessage(location: string | null | undefined, ho
     ? `The build hook answered with a redirect to ${target}. Update the build hook address to the new one.`
     : 'The build hook answered with a redirect. Update the build hook address to the new one.'
 }
+
+/** How a call of a build hook went: `pending` while it is under way, then `sent` or `failed`. */
+export const BuildHookStatus = z.enum(['pending', 'sent', 'failed'])
+export type BuildHookStatus = z.infer<typeof BuildHookStatus>
+
+/** A build's outcome, as its builder reports it. */
+export const BuildReportStatus = z.enum(['succeeded', 'failed'])
+export type BuildReportStatus = z.infer<typeof BuildReportStatus>
+
+/** One call of a build hook, from the one delivery log of every build hook, and what its builder reported back. */
+export const BuildHookDelivery = z.object({
+  id: Id,
+  status: BuildHookStatus,
+  /** Reasons of every request gathered into this call. */
+  reasons: z.array(z.string()),
+  responseStatus: z.number().int().nullable(),
+  error: z.string().nullable(),
+  requestedById: Id.nullable(),
+  createdAt: Timestamp,
+  finishedAt: Timestamp.nullable(),
+  /** What the builder reported back after building; null while it has not, or for builders that never report. */
+  buildStatus: BuildReportStatus.nullable(),
+  buildError: z.string().nullable(),
+  builtAt: Timestamp.nullable()
+})
+export type BuildHookDelivery = z.infer<typeof BuildHookDelivery>
+
+/** A builder's report of a build: whether it succeeded, and when it started (calls made before it count). */
+export const ReportBuildHookInput = z.object({
+  ok: z.boolean(),
+  error: z.string().max(2000).optional(),
+  startedAt: Timestamp
+})
+export type ReportBuildHookInput = z.infer<typeof ReportBuildHookInput>

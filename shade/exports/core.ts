@@ -223,6 +223,10 @@ export { confirmContact, findOrAddContact, getContact, listContacts } from '../b
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0055 point 7.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../business/locations/server/locations.ts'
+// Tax (decision 0055 point 7.6): the VAT rates screen's services, the VIES switch and the One-Stop-Shop report.
+export { listVatRates, setVatRate, vatRatesAt } from '../business/tax/server/rates.ts'
+export { checkVatNumber, setTaxSeams, setVatNumberCheck } from '../business/tax/server/vies.ts'
+export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).

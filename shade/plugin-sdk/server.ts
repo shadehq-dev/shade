@@ -213,6 +213,13 @@ export { nextNumber, type NextNumberOptions, type TakenNumber } from '../busines
 // Locations (decision 0055 point 7.3), experimental until a second, different plugin uses them: the business's main
 // location, its own address (the seller on an invoice).
 export { mainLocation } from '../business/locations/server/index.ts'
+// The country of an IP address (decision 0055 point 7.3), experimental until a second, different plugin uses it: looked up
+// on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
+export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
+// Tax (decision 0055 point 7.6), experimental until a second, different plugin uses it: the business's VAT rates in force,
+// a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
+// (the manifest part `taxSales`).
+export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '../business/tax/server/index.ts'
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin
@@ -393,6 +400,10 @@ export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild.ts'
 // After the site's builder reports a build `succeeded`: the caches in front of the site are purged (decision 0017 point 11.2).
 export { purgeSiteCaches } from '../features/publishing/server/purge-targets.ts'
+// The one build-hook path (decision 0017): a plugin that keeps a site calls its build hook, lists the calls and takes
+// its builder's report through core's delivery log of every build hook.
+export { callBuildHook } from '../features/plugin-manager/server/build-hooks.ts'
+export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/publishing/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
 // A plugin's preview link at a frontend's preview route (C14), experimental until a second plugin uses it.
 export { previewLinkFor } from '../features/publishing/server/previews.ts'
@@ -404,7 +415,6 @@ export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage } from '../features/publishing/shared/index.ts'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.

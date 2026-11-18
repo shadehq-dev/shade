@@ -152,6 +152,9 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/frontends/:id/builds/report': { body: { ok: true } },
   // A purge webhook: adding one calls nothing.
   'POST /api/purge-targets': { body: { name: 'Sweep cache', fronts: 'api', driver: 'webhook', url: 'https://purge.example.test/purge' } },
+  'GET /api/tax/oss': { query: { quarter: '2026-Q4' } },
+  'PUT /api/tax/rates': { body: { country: 'DE', kind: 'standard', rate: null } },
+  'PUT /api/tax/vies': { body: { vies: false } },
   'POST /api/locations': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
   'PUT /api/locations/:id': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
   'POST /api/media': { file: true },
