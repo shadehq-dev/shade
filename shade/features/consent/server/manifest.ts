@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { CONTENT_SOURCE_KINDS } from '../../../kernel/content-sources.ts'
+import { pluginCatalogue, readLocales, textsIn } from '../../../kernel/messages.ts'
 import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -17,7 +18,8 @@ declare module '../../../kernel/plugins/define' {
      * What the plugin's site parts need the visitor's consent for (decisions 0018 point 6, 0049 point 9.3): an embedded
      * map, a video, a tracking pixel. Each category says why (`purpose`), which outside hosts it loads from (each one
      * of its site `allowedSources`), which cookies it sets and for how long, where the outside party's privacy statement
-     * is, and whether a choice needs a receipt (`needsProof`). Texts in Dutch and English. While a plugin with
+     * is, and whether a choice needs a receipt (`needsProof`). Its texts (`label`, `description`, `purpose`) are keys
+     * into the plugin's locale files (`locales/<language>.json`), each in `en.json` at least. While a plugin with
      * categories is on, the site shows its consent banner; the plugin's scripts check
      * `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading anything.
      * A plugin whose site parts need no consent (a head part that sets no cookie and sends nothing elsewhere) says
@@ -49,12 +51,26 @@ export function pluginConsentCategories(): ReadonlyMap<string, RegisteredConsent
   return new Map(categories.entries())
 }
 
+/** A category with its texts in every language of its plugin's locale files, by language: what its version hashes. */
+export type ResolvedConsentCategory = Omit<DeclaredConsentCategory, 'label' | 'description' | 'purpose'> & Record<'label' | 'description' | 'purpose', Record<string, string>>
+
 /**
- * A category's version: a hash of everything it declares, in both languages, so the site asks the visitor again
- * whenever any of it changes (decision 0049 point 9.3). Keys are sorted, so the order a manifest writes them in does
- * not count.
+ * A category's texts in every language of `plugin`'s locale files (each as `messagesFrom` finds it there, so a file
+ * without a key gets English's); none for a plugin without files.
  */
-export function consentCategoryVersion(category: DeclaredConsentCategory): string {
+export function resolveConsentTexts(category: DeclaredConsentCategory, plugin: string): ResolvedConsentCategory {
+  const catalogue = pluginCatalogue(plugin)
+  const languages = Object.keys(catalogue)
+  const texts = (key: string) => textsIn(catalogue, key, languages, 'en', plugin)
+  return { ...category, label: texts(category.label), description: texts(category.description), purpose: texts(category.purpose) }
+}
+
+/**
+ * A category's version: a hash of everything it declares, its texts in every language of its plugin's files, so the
+ * site asks the visitor again whenever any of it changes, a new language file too (decision 0049 point 9.3). Keys are
+ * sorted, so the order a manifest or a file writes them in does not count.
+ */
+export function consentCategoryVersion(category: ResolvedConsentCategory): string {
   const canonical = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(canonical)
     if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])]))
@@ -149,6 +165,20 @@ const categories = registerPluginValues<RegisteredConsent>({
       problems.push('its site part has a head part: name the consent category that gates it (consent.head)')
     }
     if (!head && plugin.consent?.head !== undefined) problems.push('consent.head names a category, but its site part has no head part')
+    const declared = parsedCategories(plugin)
+    if (!declared.length) return
+    let english: Readonly<Record<string, string>>
+    try {
+      english = readLocales(join(dir, 'locales')).en ?? {}
+    } catch (error) {
+      problems.push((error as Error).message)
+      return
+    }
+    for (const category of declared) {
+      for (const field of ['label', 'description', 'purpose'] as const) {
+        if (!english[category[field]]?.trim()) problems.push(`consent category "${category.key}": its ${field} "${category[field]}" is not a text in locales/en.json`)
+      }
+    }
   },
   capabilityLines: (plugin) => {
     const lines = consentLines(plugin)

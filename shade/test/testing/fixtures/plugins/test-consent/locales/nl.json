@@ -1,0 +1,9 @@
+{
+  "consent": {
+    "embed": {
+      "label": "Testinsluitingen",
+      "description": "Een ingesloten voorbeeld laden, alleen voor de tests.",
+      "purpose": "Het voorbeeld tonen dat op de pagina staat."
+    }
+  }
+}

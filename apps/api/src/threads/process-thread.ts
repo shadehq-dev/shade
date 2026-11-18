@@ -24,7 +24,7 @@ import { connectWebSocket } from './websocket-client.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
-import { configureLog, log, newRequestId, trace, runWithRequestId } from '@shadestack/core/services'
+import { configureCoreLocales, configureLog, log, newRequestId, trace, runWithRequestId } from '@shadestack/core/services'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
@@ -81,6 +81,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
   const { config } = data
   // This thread's lines are written like the worker's own (decision 0019 point 11.2); a process has a request id of its own (point 1).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
+  configureCoreLocales(config.LOCALES_DIR)
   const requestId = newRequestId()
   // Its own pool (tests give theirs, which they close themselves).
   const db = given.db ?? createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })

@@ -5,7 +5,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
  * editor chose, so emails to the business are written in it. Until users registers, nobody has chosen one.
  */
 
-export type EmailLanguage = 'en' | 'nl'
+/** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0018). */
+export type EmailLanguage = string
 
 export interface EditorLanguages {
   /** The chosen language of each address that belongs to an editor who chose one, by lowercase address. */
@@ -24,3 +25,15 @@ export function setEditorLanguages(registered: EditorLanguages): void {
 }
 
 export const editorLanguages = (): EditorLanguages => editors
+
+/** The language each address that belongs to a contact with one stored was last used in (`nl`, `en-GB`), by lowercase address. */
+export type ContactLanguages = (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
+
+let contacts: ContactLanguages = async () => new Map()
+
+/** Contacts register how a contact's stored language is found (decision 0053 point 6), above email's layer. */
+export function setContactLanguages(registered: ContactLanguages): void {
+  contacts = registered
+}
+
+export const contactLanguages = (): ContactLanguages => contacts

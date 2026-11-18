@@ -6,6 +6,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
+import { visitorKey } from '../../../../kernel/visitors.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
@@ -115,6 +116,8 @@ describe('form builder', () => {
       { id: ids.Dag, label: 'Dag', value: 'Zondag' },
       { id: ids.Akkoord, label: 'Akkoord', value: 'yes' }
     ])
+    // The address as a key for submissions alone (`visitorKey`), never the address.
+    expect(row!.ipHash).toBe(visitorKey({ vault: createVault('a-test-secret-that-is-long-enough-to-use') }, 'forms.submissions', '203.0.113.5'))
     expect(row!.ipHash).not.toContain('203.0.113.5')
     await vi.waitFor(() => expect(sent).toMatchObject([{ to: ['info@voorbeeld.test'], subject: 'Aanmelden via Voorbeeld', replyTo: 'ann@example.org' }]))
   })

@@ -17,9 +17,10 @@ export default definePlugin({
   consent: {
     categories: [{
       key: 'embed',
-      label: { nl: 'Testinsluitingen', en: 'Test embeds' },
-      description: { nl: 'Een ingesloten voorbeeld laden, alleen voor de tests.', en: 'Load an embedded example, for the tests only.' },
-      purpose: { nl: 'Het voorbeeld tonen dat op de pagina staat.', en: 'Show the example placed on the page.' },
+      // Its texts are in locales/<language>.json (batch ES2).
+      label: 'consent.embed.label',
+      description: 'consent.embed.description',
+      purpose: 'consent.embed.purpose',
       hosts: ['https://embed.example.org'],
       cookies: [{ name: 'embed_session', firstParty: false, duration: { days: 30 } }, { name: 'shade_test_embed*', firstParty: true, duration: 'session' }],
       privacyUrl: 'https://embed.example.org/privacy',

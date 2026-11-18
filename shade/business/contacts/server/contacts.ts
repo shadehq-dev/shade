@@ -8,6 +8,7 @@ import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { onUserSignIn } from '../../../features/users/server/index.ts'
+import { setContactLanguages } from '../../../features/email/server/index.ts'
 import type { Contact } from '../shared/contacts.ts'
 import { ContactAddress, ContactListQuery, FindOrAddContactInput } from '../shared/contacts.ts'
 import { contacts } from './contacts.sql.ts'
@@ -22,6 +23,12 @@ import './kept-data.ts'
  */
 
 type ContactRow = typeof contacts.$inferSelect
+
+// What email writes to a contact in: the language they last used (decision 0053 point 6, batch ES2).
+setContactLanguages(async (db, emails) => new Map(emails.length
+  ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
+      .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
+  : []))
 
 const toContact = (row: ContactRow): Contact => ({
   id: row.id,

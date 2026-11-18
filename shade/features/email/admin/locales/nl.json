@@ -195,10 +195,6 @@
           }
         }
       },
-      "languages": {
-        "en": "Engels",
-        "nl": "Nederlands"
-      },
       "language": "Taal",
       "editedIn": "Aangepast: {language}",
       "edited": "Aangepast",

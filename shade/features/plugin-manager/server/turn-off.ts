@@ -6,6 +6,7 @@ import { takeOAuthGrantsForUninstall } from './oauth.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { fittingLanguage } from '../../../kernel/languages.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -152,7 +153,9 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
     const admins = await activeAdmins(ctx.db)
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
-      const redirects = done.redirectItemsTo && done.redirected ? REDIRECTED[language](done.redirected, done.redirectItemsTo) : ''
+      // The line is the admin's text (English and Dutch, decision 0018); the email's language may be any.
+      const redirected = REDIRECTED[fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en']
+      const redirects = done.redirectItemsTo && done.redirected ? redirected(done.redirected, done.redirectItemsTo) : ''
       const mail = await composeEmail(ctx.db, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
       await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, ...mail }, { source: 'plugins' })
     }

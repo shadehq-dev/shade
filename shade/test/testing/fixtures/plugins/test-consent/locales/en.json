@@ -1,0 +1,9 @@
+{
+  "consent": {
+    "embed": {
+      "label": "Test embeds",
+      "description": "Load an embedded example, for the tests only.",
+      "purpose": "Show the example placed on the page."
+    }
+  }
+}

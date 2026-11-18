@@ -1,0 +1,135 @@
+{
+  "emails": {
+    "team.invite": {
+      "subject": "Je bent uitgenodigd voor het beheer van {siteName}",
+      "body": "Beste {name},\n\nJe hebt een account gekregen voor het beheer van {siteName}. Kies een wachtwoord om in te loggen:\n\n{link}\n\nDe link werkt zeven dagen en één keer.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/reset-password?token=voorbeeld"
+      }
+    },
+    "team.password-reset": {
+      "subject": "Nieuw wachtwoord voor het beheer van {siteName}",
+      "body": "Beste {name},\n\nKies een nieuw wachtwoord voor het beheer van {siteName}:\n\n{link}\n\nDe link werkt een uur en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/reset-password?token=voorbeeld"
+      }
+    },
+    "team.email-change": {
+      "subject": "Bevestig je nieuwe e-mailadres voor het beheer van {siteName}",
+      "body": "Beste {name},\n\nBevestig dat je voortaan met dit adres inlogt op het beheer van {siteName}:\n\n{link}\n\nDe link werkt een dag en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/confirm-email?token=voorbeeld"
+      }
+    },
+    "team.email-change-notice": {
+      "subject": "Je e-mailadres voor het beheer van {siteName} wordt gewijzigd",
+      "body": "Beste {name},\n\nEr is gevraagd om je e-mailadres voor het beheer van {siteName} te wijzigen in {newEmail}. Het verandert pas als dat adres het bevestigt.\n\nHeb je dit niet gedaan? Wijzig dan je wachtwoord en laat het een beheerder weten.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "newEmail": "ann@example.org"
+      }
+    },
+    "users.confirm": {
+      "subject": "Bevestig je e-mailadres voor {siteName}",
+      "body": "Beste {name},\n\nBevestig je e-mailadres om je account bij {siteName} te gebruiken. Open de link en vul het wachtwoord in dat je bij het aanmaken koos:\n\n{link}\n\nHeb je geen account aangemaakt? Dan kun je deze e-mail negeren: zonder deze link en het wachtwoord gebruikt niemand een account met jouw adres.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#confirm=voorbeeld"
+      }
+    },
+    "users.account-exists": {
+      "subject": "Je account bij {siteName}",
+      "body": "Beste {name},\n\nIemand, waarschijnlijk jij, wilde een account bij {siteName} maken met dit e-mailadres, maar er is er al een. Kies met deze link een wachtwoord om het te gebruiken:\n\n{link}\n\nDe link werkt een uur. Was jij het niet? Dan kun je deze e-mail negeren.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#reset=voorbeeld"
+      }
+    },
+    "users.password-reset": {
+      "subject": "Nieuw wachtwoord voor {siteName}",
+      "body": "Beste {name},\n\nKies een nieuw wachtwoord voor je account bij {siteName}:\n\n{link}\n\nDe link werkt een uur. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#reset=voorbeeld"
+      }
+    },
+    "forms.submission": {
+      "subject": "{form} via {siteName}",
+      "body": "Een nieuwe inzending van \"{form}\":\n\n{answers}\n\n—\nJe vindt hem ook onder Formulierinzendingen in je SHADE-beheer.",
+      "samples": {
+        "form": "Contact",
+        "siteName": "Voorbeeld",
+        "answers": "Naam:\nAnn de Vries\n\nBericht:\nKunt u mij terugbellen?"
+      }
+    },
+    "alerts.security": {
+      "subject": "{siteName}: {title}",
+      "body": "{title}\n\n{items}\n\nJe krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-beheer; zet ze aan of uit onder Instellingen.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "title": "Een nieuw API-token",
+        "items": "- Created the token \"Build\" (by Ann de Vries)"
+      }
+    },
+    "alerts.backup-downloaded": {
+      "subject": "{siteName}: er is een back-up gedownload",
+      "body": "{who} heeft back-up {backup} (gemaakt {takenAt}) gedownload uit de admin.\n\nHet bestand is versleuteld: het opent alleen met de back-upsleutel, die niet in de admin staat. Verwachtte niemand deze download, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "backup": "2026-11-14T03-00-00",
+        "takenAt": "2026-11-14T03:00:00.000Z"
+      }
+    },
+    "alerts.instance-exported": {
+      "subject": "{siteName}: de omgeving is geëxporteerd",
+      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {submissions} formulierinzendingen, {teamMembers} teamleden en {users} gebruikers.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "size": "12.5 MB",
+        "entries": "120",
+        "media": "40",
+        "submissions": "15",
+        "teamMembers": "3",
+        "users": "8"
+      }
+    },
+    "alerts.audit-exported": {
+      "subject": "{siteName}: de auditlog is geëxporteerd",
+      "body": "{who} heeft de auditlog geëxporteerd uit de admin als {format}: {entries} regels van {from} tot en met {to}.\nDe SHA-256 van het bestand: {sha256}\n\nHet bestand bevat persoonsgegevens: namen en de adressen die bij mislukte aanmeldingen zijn geprobeerd. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "format": "CSV",
+        "entries": "250",
+        "from": "2026-10-01",
+        "to": "2026-10-31",
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      }
+    },
+    "alerts.plugin-switched-off": {
+      "subject": "De plug-in {plugin} is uitgezet",
+      "body": "{who} heeft de plug-in {plugin} uitgezet.\n\n{redirects}\n\nDe gegevens van de plug-in zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Plug-ins in je SHADE-beheer.",
+      "samples": {
+        "who": "Ann de Vries",
+        "plugin": "newsletter",
+        "redirects": "3 itempagina('s) verwijzen door naar /contact."
+      }
+    }
+  },
+  "testEmail": {
+    "subject": "SHADE-testmail",
+    "body": "Dit is een testmail van je SHADE-site. E-mail werkt."
+  }
+}

@@ -154,6 +154,8 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations'),
+  /** Core's texts for visitors, one `<language>.json` per language (batch ES2): the image puts them in /app/locales. */
+  LOCALES_DIR: z.string().default('../../shade/locales'),
   /** Untrusted plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
@@ -677,6 +679,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
+    LOCALES_DIR: resolve(value.LOCALES_DIR),
     PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',
     servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',

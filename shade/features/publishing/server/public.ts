@@ -44,7 +44,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const [visitorAccounts, parts, consent] = await Promise.all([
     providerStatus(ctx.db, 'user-accounts').then(status => status.enabled),
     pluginSiteParts(ctx, code),
-    siteConsent(ctx, code)
+    siteConsent(ctx, code, languages.default)
   ])
   const { defaultSeo: _seo, translations: _translations, ...rest } = settings
   // The shapes SHADE's renderers read are checked (with their defaults); a plugin's other keys pass as it gave them.

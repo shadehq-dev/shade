@@ -14,6 +14,7 @@ import { composeEmail, isEmailConfigured, languageGroups, sendEmail, watchedSupp
 import { limitsToAlert } from '../../limits/server/index.ts'
 import type { LimitName } from '../../limits/shared/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
+import { fittingLanguage } from '../../../kernel/languages.ts'
 import { UpdateAlertRulesInput, type AlertRuleText, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
 import { errorLog, securityAlerts } from './errors.sql.ts'
 import { securityAlertChecks, securityAlertRules } from './alert-settings.sql.ts'
@@ -322,8 +323,9 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const words = WORDS[language]
-      const { title, items } = compose(words, language)
+      // The title and lines are the admin's texts (English and Dutch, decision 0018); the email's language may be any.
+      const admin = fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en'
+      const { title, items } = compose(WORDS[admin], admin)
       // The wording an admin may edit (decision 0010 point 30); the title and the items stay SHADE's.
       const mail = await composeEmail(ctx.db, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
       await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, ...mail }, { source: 'alerts' })

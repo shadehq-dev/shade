@@ -1,0 +1,135 @@
+{
+  "emails": {
+    "team.invite": {
+      "subject": "You are invited to the admin of {siteName}",
+      "body": "Dear {name},\n\nYou have an account for the admin of {siteName}. Choose a password to sign in:\n\n{link}\n\nThe link works once, for seven days.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/reset-password?token=voorbeeld"
+      }
+    },
+    "team.password-reset": {
+      "subject": "A new password for the admin of {siteName}",
+      "body": "Dear {name},\n\nChoose a new password for the admin of {siteName}:\n\n{link}\n\nThe link works once, for an hour. Did not ask for this? Then you can ignore this email; your password stays the same.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/reset-password?token=voorbeeld"
+      }
+    },
+    "team.email-change": {
+      "subject": "Confirm your new email address for the admin of {siteName}",
+      "body": "Dear {name},\n\nConfirm that you sign in to the admin of {siteName} with this address from now on:\n\n{link}\n\nThe link works once, for a day. Did not ask for this? Then you can ignore this email.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://admin.example.org/confirm-email?token=voorbeeld"
+      }
+    },
+    "team.email-change-notice": {
+      "subject": "Your email address for the admin of {siteName} is being changed",
+      "body": "Dear {name},\n\nSomeone asked to change your email address for the admin of {siteName} to {newEmail}. It only changes once that address confirms it.\n\nWas it not you? Then change your password and tell an admin.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "newEmail": "ann@example.org"
+      }
+    },
+    "users.confirm": {
+      "subject": "Confirm your email address for {siteName}",
+      "body": "Dear {name},\n\nConfirm your email address to use your account at {siteName}. Open the link and enter the password you chose when you created it:\n\n{link}\n\nDid not create an account? Then you can ignore this email: without this link and the password, nobody uses an account with your address.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#confirm=voorbeeld"
+      }
+    },
+    "users.account-exists": {
+      "subject": "Your account at {siteName}",
+      "body": "Dear {name},\n\nSomeone, probably you, tried to create an account at {siteName} with this email address, but there is one already. Choose a password with this link to use it:\n\n{link}\n\nThe link works for an hour. Was it not you? Then you can ignore this email.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#reset=voorbeeld"
+      }
+    },
+    "users.password-reset": {
+      "subject": "A new password for {siteName}",
+      "body": "Dear {name},\n\nChoose a new password for your account at {siteName}:\n\n{link}\n\nThe link works for an hour. Did not ask for this? Then you can ignore this email.",
+      "samples": {
+        "name": "Ann de Vries",
+        "siteName": "Voorbeeld",
+        "link": "https://www.example.org/account#reset=voorbeeld"
+      }
+    },
+    "forms.submission": {
+      "subject": "{form} via {siteName}",
+      "body": "A new submission of \"{form}\":\n\n{answers}\n\n—\nIt is also under Form submissions in your SHADE admin.",
+      "samples": {
+        "form": "Contact",
+        "siteName": "Voorbeeld",
+        "answers": "Name:\nAnn de Vries\n\nMessage:\nCould you call me back?"
+      }
+    },
+    "alerts.security": {
+      "subject": "{siteName}: {title}",
+      "body": "{title}\n\n{items}\n\nYou get at most one email per kind of alert per hour. Every alert is listed under Errors in your SHADE admin; switch alerts on or off under Settings.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "title": "A new API token",
+        "items": "- Created the token \"Build\" (by Ann de Vries)"
+      }
+    },
+    "alerts.backup-downloaded": {
+      "subject": "{siteName}: a backup was downloaded",
+      "body": "{who} downloaded backup {backup} (taken {takenAt}) from the admin.\n\nThe file is encrypted: it opens only with the backup key, which is not in the admin. If nobody expected this download, look at the audit log and change that admin's password.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "backup": "2026-11-14T03-00-00",
+        "takenAt": "2026-11-14T03:00:00.000Z"
+      }
+    },
+    "alerts.instance-exported": {
+      "subject": "{siteName}: the instance was exported",
+      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {submissions} form submissions, {teamMembers} team members and {users} users.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "size": "12.5 MB",
+        "entries": "120",
+        "media": "40",
+        "submissions": "15",
+        "teamMembers": "3",
+        "users": "8"
+      }
+    },
+    "alerts.audit-exported": {
+      "subject": "{siteName}: the audit log was exported",
+      "body": "{who} exported the audit log from the admin as {format}: {entries} entries from {from} to {to}.\nThe file's SHA-256: {sha256}\n\nThe file holds personal data: names and the addresses tried at failed sign-ins. If nobody expected this export, look at the audit log and change that admin's password.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "who": "Ann de Vries",
+        "format": "CSV",
+        "entries": "250",
+        "from": "2026-10-01",
+        "to": "2026-10-31",
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      }
+    },
+    "alerts.plugin-switched-off": {
+      "subject": "The {plugin} plugin was switched off",
+      "body": "{who} switched off the {plugin} plugin.\n\n{redirects}\n\nThe plugin's data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.",
+      "samples": {
+        "who": "Ann de Vries",
+        "plugin": "newsletter",
+        "redirects": "3 item page(s) redirect to /contact."
+      }
+    }
+  },
+  "testEmail": {
+    "subject": "SHADE test email",
+    "body": "This is a test email from your SHADE site. Email works."
+  }
+}

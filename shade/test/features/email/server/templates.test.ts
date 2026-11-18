@@ -1,5 +1,9 @@
 // The team tells email each member's own address and language (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
+import { mkdtempSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -11,6 +15,7 @@ import { listEmailLog, updateEmailSettings } from '../../../../features/email/se
 import { composeEmail, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../../../../features/email/server/templates.ts'
 import { EMAIL_TEMPLATES, emailTextIssues, fillEmailText, placeholdersIn } from '../../../../features/email/shared/templates.ts'
 import { log } from '../../../../kernel/log.ts'
+import { configureCoreLocales, coreCatalogue } from '../../../../kernel/messages.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
@@ -18,11 +23,18 @@ import { trace } from '../../../../kernel/trace.ts'
  * default, and a test to the admin's own address.
  */
 
+/** Core's own locale files, in the source tree. */
+const CORE_LOCALES = fileURLToPath(new URL('../../../../locales', import.meta.url))
+
 describe('the catalog', () => {
-  it('declares every placeholder its defaults use, and each default keeps its required ones', () => {
+  it('declares every placeholder its defaults use, each default keeps its required ones, and every placeholder has a sample', () => {
+    const files = coreCatalogue()
+    expect(Object.keys(files).sort()).toEqual(['en', 'nl'])
     for (const [id, definition] of Object.entries(EMAIL_TEMPLATES)) {
-      for (const language of ['en', 'nl'] as const) {
-        expect(emailTextIssues(definition.placeholders, definition.defaults[language]), `${id} (${language})`).toEqual([])
+      for (const [language, texts] of Object.entries(files)) {
+        const text = { subject: texts[`emails.${id}.subject`]!, body: texts[`emails.${id}.body`]! }
+        expect(emailTextIssues(definition.placeholders, text), `${id} (${language})`).toEqual([])
+        for (const placeholder of definition.placeholders) expect(texts[`emails.${id}.samples.${placeholder.name}`], `${id}.${placeholder.name} (${language})`).toBeTypeOf('string')
       }
     }
   })
@@ -92,7 +104,7 @@ describe('email templates', () => {
 
     const view = await updateEmailTemplate(context(), 'team.invite', 'nl', { ...invite, baseUpdatedAt: null })
     expect(view.languages.nl).toMatchObject({ ...invite, edited: true })
-    expect(view.languages.en.edited).toBe(false)
+    expect(view.languages.en!.edited).toBe(false)
     expect(await composeEmail(test.db, 'team.invite', 'nl-BE', values)).toEqual({ subject: 'Welkom bij Voorbeeld', text: 'Hoi Ann,\n\nKlik: https://admin.example.org/reset-password?token=x' })
     // English is still the default.
     expect((await composeEmail(test.db, 'team.invite', 'en', values)).subject).toBe('You are invited to the admin of Voorbeeld')
@@ -118,7 +130,7 @@ describe('email templates', () => {
 
   it('keeps a subject on one line, and sends plain text only', async () => {
     const view = await updateEmailTemplate(context(), 'forms.submission', 'en', { subject: 'New:\r\n{form}\n', body: '<b>{form}</b>\n\n{answers}' })
-    expect(view.languages.en.subject).toBe('New: {form}')
+    expect(view.languages.en!.subject).toBe('New: {form}')
     const filled = await composeEmail(test.db, 'forms.submission', 'en', { form: 'Contact\r\nBcc: x@example.org', siteName: 'Voorbeeld', answers: 'Name:\n<script>Ann</script>' })
     expect(filled).toEqual({ subject: 'New: Contact Bcc: x@example.org', text: '<b>Contact\r\nBcc: x@example.org</b>\n\nName:\n<script>Ann</script>' })
     expect(Object.keys(filled)).toEqual(['subject', 'text'])
@@ -126,12 +138,12 @@ describe('email templates', () => {
 
   it('resets to the default, and saving the default text stores nothing', async () => {
     const edited = await updateEmailTemplate(context(), 'team.invite', 'en', invite)
-    const reset = await resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: edited.languages.en.updatedAt })
-    expect(reset.languages.en).toMatchObject({ edited: false, updatedAt: null, subject: EMAIL_TEMPLATES['team.invite'].defaults.en.subject })
+    const reset = await resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: edited.languages.en!.updatedAt })
+    expect(reset.languages.en).toMatchObject({ edited: false, updatedAt: null, subject: 'You are invited to the admin of {siteName}' })
     expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
 
     await updateEmailTemplate(context(), 'team.invite', 'en', invite)
-    await updateEmailTemplate(context(), 'team.invite', 'en', EMAIL_TEMPLATES['team.invite'].defaults.en)
+    await updateEmailTemplate(context(), 'team.invite', 'en', reset.languages.en!.default)
     expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
 
     const audit = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'email.templates.update')
@@ -154,12 +166,12 @@ describe('email templates', () => {
     // A second form that loaded the default: someone saved meanwhile.
     await expect(updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, subject: 'Other', baseUpdatedAt: null })).rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
     await new Promise(resolve => setTimeout(resolve, 5))
-    const second = await updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, subject: 'Second', baseUpdatedAt: first.languages.en.updatedAt })
-    await expect(updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, baseUpdatedAt: first.languages.en.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
-    await expect(resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: first.languages.en.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
+    const second = await updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, subject: 'Second', baseUpdatedAt: first.languages.en!.updatedAt })
+    await expect(updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, baseUpdatedAt: first.languages.en!.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: first.languages.en!.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
     const [row] = await test.db.select().from(tables.emailTemplates)
     expect(row?.subject).toBe('Second')
-    expect(second.languages.en.updatedAt).not.toBe(first.languages.en.updatedAt)
+    expect(second.languages.en!.updatedAt).not.toBe(first.languages.en!.updatedAt)
   })
 
   it('sends a test of the text being edited, with sample values, to the admin\'s own address only', async () => {
@@ -173,6 +185,52 @@ describe('email templates', () => {
     // An actor without an address of their own (the console, a token's system actor) has nowhere to send it.
     await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, adminId))
     await expect(sendEmailTemplateTest(context(), 'team.invite', { language: 'nl', ...invite })).rejects.toMatchObject({ code: 'CONFLICT', key: 'email.errors.noOwnAddress' })
+  })
+
+  it('keeps an email in the site\'s languages and its files\', the default first, and refuses another', async () => {
+    const [view] = await listEmailTemplates(context())
+    expect(view!.order).toEqual(['nl', 'en'])
+    expect(Object.keys(view!.languages)).toEqual(['nl', 'en'])
+    expect(view!.placeholders[0]).toEqual({ name: 'name', required: false, sample: { nl: 'Ann de Vries', en: 'Ann de Vries' } })
+    await expect(sendEmailTemplateTest(context(), 'team.invite', { language: 'de', ...invite })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(resetEmailTemplate(context(), 'team.invite', 'de', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  describe('a third language (batch ES2)', () => {
+    let dir: string
+    beforeEach(async () => {
+      await test.db.insert(tables.settings).values({
+        id: 1,
+        values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
+      })
+      dir = mkdtempSync(join(tmpdir(), 'shade-locales-'))
+      for (const file of ['en.json', 'nl.json']) copyFileSync(join(CORE_LOCALES, file), join(dir, file))
+    })
+    afterEach(() => {
+      configureCoreLocales(CORE_LOCALES)
+      rmSync(dir, { recursive: true, force: true })
+    })
+    const values = { name: 'Ann', siteName: 'Voorbeeld', link: 'https://admin.example.org/reset-password?token=x' }
+
+    it('sends a site language without a file the site default\'s text, and offers it for editing', async () => {
+      configureCoreLocales(dir)
+      expect((await composeEmail(test.db, 'team.invite', 'de-DE', values)).subject).toBe('Je bent uitgenodigd voor het beheer van Voorbeeld')
+      const view = (await listEmailTemplates(context())).find(item => item.id === 'team.invite')!
+      expect(view.order).toEqual(['nl', 'en', 'de'])
+      expect(view.languages.de).toMatchObject({ edited: false, subject: 'Je bent uitgenodigd voor het beheer van {siteName}' })
+      await updateEmailTemplate(context(), 'team.invite', 'de', { subject: 'Willkommen bei {siteName}', body: 'Hallo {name}: {link}' })
+      expect((await composeEmail(test.db, 'team.invite', 'de', values)).subject).toBe('Willkommen bei Voorbeeld')
+    })
+
+    it('sends a de file\'s text once there is one, and its samples', async () => {
+      writeFileSync(join(dir, 'de.json'), JSON.stringify({ emails: { 'team.invite': { subject: 'Einladung zur Verwaltung von {siteName}', body: 'Hallo {name},\n\n{link}', samples: { name: 'Anna Schmidt' } } } }))
+      configureCoreLocales(dir)
+      expect(await composeEmail(test.db, 'team.invite', 'de-AT', values)).toEqual({ subject: 'Einladung zur Verwaltung von Voorbeeld', text: 'Hallo Ann,\n\nhttps://admin.example.org/reset-password?token=x' })
+      const view = (await listEmailTemplates(context())).find(item => item.id === 'team.invite')!
+      expect(view.placeholders[0]?.sample).toEqual({ nl: 'Ann de Vries', en: 'Ann de Vries', de: 'Anna Schmidt' })
+      // A language neither the site nor a file has gets the site's default.
+      expect((await composeEmail(test.db, 'team.invite', 'fr', values)).subject).toBe('Je bent uitgenodigd voor het beheer van Voorbeeld')
+    })
   })
 
   it('passes over an edit that no longer fits its placeholders for the default', async () => {

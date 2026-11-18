@@ -3,22 +3,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import '../../../../exports/manifest-parts.ts'
-import { consentCategoryVersion, hasSiteHead } from '../../../../features/consent/server/manifest.ts'
+import { consentCategoryVersion, hasSiteHead, resolveConsentTexts } from '../../../../features/consent/server/manifest.ts'
 import { ConsentCategory } from '../../../../features/consent/shared/consent.ts'
 import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { folderProblems, loadPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { activeConsentCategories } from '../../../../features/consent/server/consent.ts'
+import { setPluginMessages } from '../../../../kernel/messages.ts'
 
 /*
  * Consent in the manifest (decisions 0018 point 6, 0049 point 9.3, batch B3a): a plugin with site sources or a site
  * head part declares the categories that cover them, or an exemption with a reason.
  */
 
-const text = { nl: 'Video', en: 'Video' }
-const video = { key: 'video', label: text, description: text, purpose: { nl: 'De video op de pagina afspelen.', en: 'Play the video on the page.' }, hosts: ['https://player.example.org'], cookies: [{ name: 'vid', firstParty: false, duration: { days: 180 } }], privacyUrl: 'https://player.example.org/privacy' }
+const text = 'consent.video.label'
+const video = { key: 'video', label: text, description: 'consent.video.description', purpose: 'consent.video.purpose', hosts: ['https://player.example.org'], cookies: [{ name: 'vid', firstParty: false, duration: { days: 180 } }], privacyUrl: 'https://player.example.org/privacy' }
 const plugin = (changes: Partial<ShadePlugin>): ShadePlugin => ({ name: 'videos', version: '1.0.0', description: 'Videos', ...changes } as ShadePlugin)
 const sources = { site: { frame: ['https://player.example.org'] } }
+/** The plugin's texts as its locale files hold them. */
+const english = { 'consent.video.label': 'Video', 'consent.video.description': 'Videos from the player.', 'consent.video.purpose': 'Play the video on the page.', 'consent.statistics.label': 'Statistics' }
+const dutch = { 'consent.video.label': 'Video', 'consent.video.description': 'Video\'s van de speler.', 'consent.video.purpose': 'De video op de pagina afspelen.' }
 
 describe('consent for site sources (decision 0049 point 9.3)', () => {
   it('takes site sources each loaded by a category, or an exemption', () => {
@@ -43,12 +47,16 @@ describe('consent for site sources (decision 0049 point 9.3)', () => {
 
 describe('consent for a site head part (decision 0049 point 9.3)', () => {
   const dirs: string[] = []
-  const folder = (index: string | null) => {
+  const folder = (index: string | null, locales: Record<string, unknown> | null = { consent: { video: { label: 'Video', description: 'Videos from the player.', purpose: 'Play the video on the page.' } } }) => {
     const dir = mkdtempSync(join(tmpdir(), 'shade-consent-'))
     dirs.push(dir)
     if (index !== null) {
       mkdirSync(join(dir, 'site'))
       writeFileSync(join(dir, 'site', 'index.ts'), index)
+    }
+    if (locales !== null) {
+      mkdirSync(join(dir, 'locales'))
+      writeFileSync(join(dir, 'locales', 'en.json'), JSON.stringify(locales))
     }
     return dir
   }
@@ -73,6 +81,16 @@ describe('consent for a site head part (decision 0049 point 9.3)', () => {
     expect(() => validatePlugin(plugin({ consent: { exempt: { reason: 'Adds a meta tag, nothing else.' }, head: 'video' } }))).toThrow('consent.head names "video"')
   })
 
+  it('asks for each category\'s texts in locales/en.json', () => {
+    const categories = { allowedSources: sources, consent: { categories: [video] } }
+    expect(folderProblems(plugin(categories), folder(null))).toEqual([])
+    expect(folderProblems(plugin(categories), folder(null, { consent: { video: { label: 'Video' } } }))).toEqual([
+      'consent category "video": its description "consent.video.description" is not a text in locales/en.json',
+      'consent category "video": its purpose "consent.video.purpose" is not a text in locales/en.json'
+    ])
+    expect(folderProblems(plugin(categories), folder(null, null))).toHaveLength(3)
+  })
+
   it('refuses a head part without categories or an exemption, as shade-plugin build and the loader ask', () => {
     const dir = folder('export const head = null\n')
     expect(folderProblems(plugin({}), dir)).toEqual(['its site part has a head part: declare consent categories for what it loads, or consent.exempt with the reason it needs no consent'])
@@ -82,7 +100,7 @@ describe('consent for a site head part (decision 0049 point 9.3)', () => {
 })
 
 describe('consent an owner may choose to ask for (decision 0018 point 7, batch B3d)', () => {
-  const statistics = { key: 'statistics', label: text, description: text, purpose: text }
+  const statistics = { key: 'statistics', label: 'consent.statistics.label', description: 'consent.statistics.label', purpose: 'consent.statistics.label' }
   const asking = (askWhen: unknown, more: Record<string, unknown> = {}) => plugin({ consent: { exempt: { reason: 'Counts page views here, no cookies.' }, categories: [statistics], askWhen, ...more } as never })
 
   it('takes an exemption and categories together only with askWhen, a function', () => {
@@ -127,16 +145,33 @@ describe('the consent entry and the version (decision 0049 point 9.3)', () => {
     expect(derivedCapabilities(plugin({})).consent).toBeUndefined()
   })
 
-  it('gives a category a version that changes with anything it declares, in either language, and not with key order', () => {
-    const base = ConsentCategory.parse(video)
-    const version = consentCategoryVersion(base)
+  const versionWith = (declared: unknown, catalogue: Record<string, Record<string, string>>) => {
+    setPluginMessages('videos', catalogue)
+    try {
+      return consentCategoryVersion(resolveConsentTexts(ConsentCategory.parse(declared), 'videos'))
+    } finally {
+      setPluginMessages('videos', {})
+    }
+  }
+
+  it('gives a category a version that changes with anything it declares, and not with key order', () => {
+    const files = { en: english, nl: dutch }
+    const version = versionWith(video, files)
     expect(version).toMatch(/^[0-9a-f]{16}$/)
-    expect(consentCategoryVersion(ConsentCategory.parse(Object.fromEntries(Object.entries(video).reverse())))).toBe(version)
+    expect(versionWith(Object.fromEntries(Object.entries(video).reverse()), { nl: dutch, en: english })).toBe(version)
     for (const changed of [
-      { ...video, purpose: { ...video.purpose, nl: 'Anders.' } },
+      { ...video, purpose: 'consent.video.label' },
       { ...video, cookies: [{ ...video.cookies[0]!, duration: { days: 365 } }] },
       { ...video, needsProof: true },
       { ...video, privacyUrl: 'https://player.example.org/privacy-2' }
-    ]) expect(consentCategoryVersion(ConsentCategory.parse(changed))).not.toBe(version)
+    ]) expect(versionWith(changed, files)).not.toBe(version)
+  })
+
+  it('changes the version when a language file\'s text changes, or a language file is added (batch ES2)', () => {
+    const version = versionWith(video, { en: english, nl: dutch })
+    expect(versionWith(video, { en: english, nl: { ...dutch, 'consent.video.purpose': 'De video afspelen.' } })).not.toBe(version)
+    expect(versionWith(video, { en: english, nl: dutch, de: { 'consent.video.purpose': 'Das Video abspielen.' } })).not.toBe(version)
+    // A text the category does not use changes nothing.
+    expect(versionWith(video, { en: { ...english, 'other.text': 'x' }, nl: dutch })).toBe(version)
   })
 })

@@ -195,10 +195,6 @@
           }
         }
       },
-      "languages": {
-        "en": "English",
-        "nl": "Dutch"
-      },
       "language": "Language",
       "editedIn": "Edited: {language}",
       "edited": "Edited",

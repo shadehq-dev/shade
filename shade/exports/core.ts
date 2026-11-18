@@ -8,6 +8,7 @@ import '../features/health/server/alerts.ts'
 
 export * from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0019 point 11).
+export { configureCoreLocales } from '../kernel/messages.ts'
 export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
 export { Counter, DURATION_BUCKETS, Gauge, Histogram, metrics, MetricsRegistry, type CollectorOptions, type LabelValues, type MetricOptions } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'

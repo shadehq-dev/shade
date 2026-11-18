@@ -23,6 +23,8 @@ import { recordError } from '../features/errors/server/index.ts'
 import type { PublishedMedia } from '../features/media/shared/media.ts'
 import type { PluginUser, PluginUserRole } from '../kernel/plugins/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
+import { messagesFrom, pluginCatalogue, textsIn as catalogueTextsIn, type Messages } from '../kernel/messages.ts'
+import { readSiteSettings } from '../features/settings/server/settings.ts'
 // Every part of the manifest (each feature declares its own part, decision 0004).
 import '../exports/manifest-parts.ts'
 import type { ErrorLevel } from '../features/errors/shared/errors.ts'
@@ -216,6 +218,9 @@ export { mainLocation } from '../business/locations/server/index.ts'
 // The country of an IP address (decision 0055 point 7.3), experimental until a second, different plugin uses it: looked up
 // on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
 export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
+// Visitors without knowing who they are (batch ES3), experimental until a second, different plugin uses them: a keyed
+// key for an IP address mixed with its purpose (and a day, when given), and whether a user agent is a bot.
+export { isBot, visitorKey, type VisitorKeyOptions } from '../kernel/visitors.ts'
 // Tax (decision 0055 point 7.6), experimental until a second, different plugin uses it: the business's VAT rates in force,
 // a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
 // (the manifest part `taxSales`).
@@ -335,6 +340,32 @@ export type { DataSource } from '../features/data/server/sources.ts'
 export { itemPathsOf } from '../features/paths/server/index.ts'
 export { isSitePath } from '../features/paths/server/index.ts'
 export { readSiteSettings } from '../features/settings/server/settings.ts'
+/**
+ * The plugin's texts for visitors in a page's language (batch ES2; experimental until a second, different plugin uses
+ * them): from its `locales/<language>.json` files, read when it loads, each key from the first of the page's language,
+ * its primary code, the site's default language and English that has it; `t(key, values)` fills `{name}` as plain text
+ * and throws for a key no file has. `language` is a page's language or an `Accept-Language` header; without it the
+ * site's default. `plugin` reads another plugin's texts (the website plugin its contributors'); else the calling plugin's,
+ * and it throws outside a plugin's context.
+ */
+export async function messages(ctx: ServiceContext, language: string | null | undefined, options: { plugin?: string } = {}): Promise<Messages> {
+  const owner = options.plugin ?? pluginOfContext(ctx)
+  if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
+  const site = await readSiteSettings(ctx.db)
+  return messagesFrom(pluginCatalogue(owner), language ?? site.languages.default, site.languages.default, owner)
+}
+/**
+ * A key's text in each of the site's languages (or `languages`), each as `messages` finds it: what a text stored per
+ * language starts as, such as a starter's words. Same `plugin` as `messages`.
+ */
+export async function textsIn(ctx: ServiceContext, key: string, options: { languages?: readonly string[], plugin?: string } = {}): Promise<Record<string, string>> {
+  const owner = options.plugin ?? pluginOfContext(ctx)
+  if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
+  const site = await readSiteSettings(ctx.db)
+  const languages = options.languages ?? [site.languages.default, ...site.languages.others.map(other => other.code)]
+  return catalogueTextsIn(pluginCatalogue(owner), key, languages, site.languages.default, owner)
+}
+export type { Messages } from '../kernel/messages.ts'
 // The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
 export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources.ts'
 // Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.

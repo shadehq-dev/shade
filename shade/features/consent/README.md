@@ -8,17 +8,21 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 ## Code
 
 - A plugin declares its categories in the manifest:
-  `consent: { categories: [{ key, label, description, purpose, hosts?, cookies?, privacyUrl?, needsProof? }] }` (texts
-  `{ nl, en }`; `cookies: [{ name, firstParty, duration: 'session' | { days } }]`), or `consent: { exempt: { reason } }`
-  (`shared/consent.ts`: `ConsentCategory`, `ConsentExemption`). The manifest part (`server/manifest.ts`) refuses a
-  category without both languages, a purpose or a lowercase key, a category twice, hosts without a `privacyUrl`, a
-  host its site `allowedSources` do not name, a site source no category loads from (unless exempt), and both
-  categories and an exemption. Its `validateFolder` refuses a site head part (`site/index.ts` exporting `head`,
-  `hasSiteHead`) without categories or an exemption: `folderProblems` in `shade-plugin build` and `loadPlugins`.
+  `consent: { categories: [{ key, label, description, purpose, hosts?, cookies?, privacyUrl?, needsProof? }] }`
+  (`cookies: [{ name, firstParty, duration: 'session' | { days } }]`), or `consent: { exempt: { reason } }`
+  (`shared/consent.ts`: `ConsentCategory`, `ConsentExemption`). `label`, `description` and `purpose` are message keys
+  (`ConsentMessageKey`: 1 to 200 letters, digits, `.`, `-` and `_`) into the plugin's locale files,
+  `locales/<language>.json` (batch ES2): a third language is one more file. The manifest part (`server/manifest.ts`)
+  refuses a category whose texts are not keys, without a purpose or a lowercase key, a category twice, hosts without a
+  `privacyUrl`, a host its site `allowedSources` do not name, a site source no category loads from (unless exempt), and
+  both categories and an exemption. Its `validateFolder` refuses a key missing from `locales/en.json`, and a site head
+  part (`site/index.ts` exporting `head`, `hasSiteHead`) without categories or an exemption: `folderProblems` in
+  `shade-plugin build` and `loadPlugins`.
 - The categories or the exemption are lines of the `consent` capability entry (`capabilityLines`, registered here),
   declared as `capabilities: { consent: {} }`: the install consent, the Plugins page and the approval show them.
-- Each category's version: `consentCategoryVersion`, a SHA-256 of everything it declares (keys sorted), 16 hex digits,
-  given to the site with the category (`PublishedConsentCategory.version`).
+- Each category's version: `consentCategoryVersion`, a SHA-256 of everything it declares with its texts in every
+  language of its plugin's files (`resolveConsentTexts`; keys sorted), 16 hex digits, given to the site with the
+  category (`PublishedConsentCategory.version`): a changed or new language file asks visitors again.
 - Its site script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for `shade:consent` on
   `document` (`event.detail.granted`) before loading anything.
 - `consent.head: '<key>'`: the category that gates the plugin's site head part, required when it has categories and a
@@ -26,13 +30,15 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 - `consent.askWhen(ctx)` (decision 0018 point 7, batch B3d): beside an exemption, the categories an owner may choose
   to ask for; `askWhen` answers, as the plugin, whether they apply now (refused without both an exemption and
   categories, and both without it). The entry's lines show both.
-- Core: `shade/features/consent/` with `shared/consent.ts` (schemas, `siteText`; its front door is `shared/index.ts`),
+- Core: `shade/features/consent/` with `shared/consent.ts` (schemas; its front door is `shared/index.ts`),
   `server/consent.ts` (`activeConsentCategories(ctx)`: the categories of plugins that are on, a plugin with `askWhen`
-  only while it asks or when asking fails; `publicConsentCategories(categories, locale)`; `siteConsent(ctx, locale)`,
-  used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
+  only while it asks or when asking fails; `publicConsentCategories(categories, locale, siteDefault)`: each text from
+  its plugin's file for the page's language, its primary code, the site's default language or English
+  (`messagesFrom`); `siteConsent(ctx, locale)`, which reads the site's default language through the settings' front
+  door, used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
 - Proof (decision 0018 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
  . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
-  version) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
+  version; each category with its texts in every language) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
   receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
   `POST /api/v1/user/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
   `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
@@ -60,18 +66,20 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 
 ## Tests
 
-- `shade/test/features/consent/shared/consent.test.ts`: Dutch texts on Dutch pages (any region or case), English on
-  every other; a category needs a lowercase key and both languages; a form's consent text is trimmed and at most 300
-  characters.
+- `shade/test/features/consent/shared/consent.test.ts`: a category needs a lowercase key and its texts as message
+  keys; a form's consent text is trimmed and at most 300 characters.
+- `shade/test/features/consent/server/consent.test.ts`: the texts in the page's language from the plugin's files, else
+  the site's default, else English; a `de.json` (`setPluginMessages`) gives German pages German texts and a new version.
 - `packages/client/test/consent/`: the store (a choice per category and version, a new or changed category asks
   again, broken data ignored, withdrawn categories), the cookies withdrawal expires, the banner's markup (equal buttons,
   nothing ticked, escaped details).
 - The conformance fixture in each framework: `packages/astro/test/site/consent.test.ts` (with `ConsentGate`),
   `packages/next/test/consent.test.tsx`, `packages/nuxt/test/consent.test.ts`, `packages/sveltekit/test/consent.test.ts`.
 - `shade/test/features/consent/server/manifest.test.ts`: site sources each covered by a category or an exemption;
-  hosts the sources do not name; both declared; a head part found and refused without consent; the entry's lines; the
-  version changing with anything declared and not with key order. The analytics plugin (`test/plugin.test.ts`) and
-  `package-probe` are exempt; `test-consent` declares a full category.
+  hosts the sources do not name; both declared; a head part found and refused without consent; texts missing from
+  `locales/en.json`; the entry's lines; the version changing with anything declared, a language file's text or a new
+  language file, and not with key order. The analytics plugin (`test/plugin.test.ts`) and
+  `package-probe` are exempt; `test-consent` declares a full category, its texts in `locales/en.json` and `nl.json`.
 - `shade/test/features/consent/server/proof.test.ts`: a configuration logged once per stretch it is live, also when
   two readers see it at once; a receipt only for a choice answering the configuration where a category needs proof,
   with nothing else kept; found and erased by its id, admins only, audited without it; erased with the account; 3
