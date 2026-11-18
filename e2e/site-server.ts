@@ -8,6 +8,10 @@
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
  * 3. `astro build` of SHADE's site (`shade-site`, decision 0017) against that API, then `astro preview` on
  *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
+ *    With SITE_HOST=cloudflare (plan FK1): built for Cloudflare (`SHADE_STATIC_HOST`, islands sealed with a
+ *    `SHADE_ISLAND_SECRET` of this run), served by the site's Worker on workerd (`wrangler dev`, as the site's
+ *    `preview:cloudflare`) on SITE_PORT, and its islands by the site's Node server (`astro preview`) at its own
+ *    address, SITE_ISLAND_PORT (`SHADE_ISLAND_URL`), as on the instance.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -50,6 +54,7 @@ const uploads = `${root}e2e/.data/site-uploads`
 const apiPort = process.env.SITE_API_PORT ?? String(4341 + portOffset())
 const sitePort = process.env.SITE_PORT ?? String(4322 + portOffset())
 const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? 4343 + portOffset())
+const islandPort = process.env.SITE_ISLAND_PORT ?? String(4344 + portOffset())
 const apiUrl = `http://localhost:${apiPort}`
 const siteUrl = `http://localhost:${sitePort}`
 const appSecret = randomBytes(48).toString('base64')
@@ -137,7 +142,15 @@ async function main(): Promise<void> {
     await db.$client.end()
   }
 
-  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
+  const cloudflare = process.env.SITE_HOST === 'cloudflare'
+  const islandSecret = randomBytes(32).toString('base64url')
+  const siteEnv = {
+    ...process.env,
+    SHADE_API_URL: apiUrl,
+    SHADE_API_TOKEN: token,
+    SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads`,
+    ...(cloudflare ? { SHADE_STATIC_HOST: 'cloudflare', SHADE_ISLAND_SECRET: islandSecret, SHADE_ISLAND_URL: `http://localhost:${islandPort}` } : {})
+  }
   const build = spawnSync('pnpm', ['run', 'build'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
   // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).
@@ -145,9 +158,19 @@ async function main(): Promise<void> {
     await startSiteImages({ siteDir, startApi, token, waitFor })
   }
 
-  const preview = spawn('pnpm', ['exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
-  children.push(preview)
-  preview.on('exit', code => process.exit(code ?? 0))
+  const serve = (args: string[]) => {
+    const child = spawn('pnpm', args, { cwd: siteDir, stdio: 'inherit', env: { ...siteEnv, WRANGLER_SEND_METRICS: 'false' }, shell: true })
+    children.push(child)
+    child.on('exit', code => process.exit(code ?? 0))
+  }
+  if (cloudflare) {
+    // The islands on the site's Node server, as on the instance; the static site on the Worker, forwarding off.
+    serve(['exec', 'astro', 'preview', '--port', islandPort, '--host', '127.0.0.1'])
+    await waitFor(`http://localhost:${islandPort}/`)
+    serve(['exec', 'wrangler', 'dev', '--port', sitePort, '--ip', '127.0.0.1', '--show-interactive-dev-session=false'])
+  } else {
+    serve(['exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'])
+  }
 }
 
 main().catch((error: unknown) => {

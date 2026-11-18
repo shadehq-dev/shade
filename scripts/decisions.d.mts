@@ -12,3 +12,7 @@ export function unknownCitations(file: string, text: string, known: Map<string, 
 export function unknownCitationsIn(checkout?: string, known?: Map<string, string>): string[]
 /** A checkout's submodules, as paths inside it. */
 export function submodulesOf(checkout?: string): string[]
+/** Each record's points: number → labels. */
+export function recordPoints(dir?: string): Map<string, Set<string>>
+/** Every point a checkout cites that its record no longer has. */
+export function missingPointsIn(checkout?: string, points?: Map<string, Set<string>>): string[]

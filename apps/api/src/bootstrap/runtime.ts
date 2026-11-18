@@ -246,6 +246,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         db,
         secret: config.APP_SECRET,
         baseURL: config.userUrl,
+        ...(config.userCookieDomain ? { cookieDomain: config.userCookieDomain } : {}),
         siteOrigin: () => runtime.siteOrigin(),
         sendMail: mail => sendUserMail(baseContext(runtime, 'api'), mail)
       })

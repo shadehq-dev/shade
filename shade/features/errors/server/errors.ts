@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Actor } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
@@ -251,6 +251,31 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
   } catch (error) {
     log.error('could not count a permission refusal', { error })
   }
+}
+
+/** At most this many surges are read at once: an alert lists ten lines. */
+const MAX_SURGES = 10
+
+/**
+ * The accounts refused at least `atLeast` actions in the hour of `now`, with a refusal after `since`, most first (at
+ * most ten), with the last action refused: for the team's surge rule (`permission-refusals`).
+ */
+export async function permissionRefusalSurges(db: DbOrTx, since: Date, now: Date, atLeast: number): Promise<{ actorId: string, count: number, lastAction: string }[]> {
+  return db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
+    .from(permissionRefusals)
+    .where(and(eq(permissionRefusals.hour, hourOf(now)), gte(permissionRefusals.count, atLeast), gt(permissionRefusals.lastAt, since)))
+    .orderBy(desc(permissionRefusals.count)).limit(MAX_SURGES)
+}
+
+/**
+ * The plugins acting as themselves refused at least `atLeast` actions in the hour of `now`, as
+ * `permissionRefusalSurges`: for the plugin manager's surge rule (`plugin-refusals`).
+ */
+export async function pluginRefusalSurges(db: DbOrTx, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
+  return db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
+    .from(pluginRefusals)
+    .where(and(eq(pluginRefusals.hour, hourOf(now)), gte(pluginRefusals.count, atLeast), gt(pluginRefusals.lastAt, since)))
+    .orderBy(desc(pluginRefusals.count)).limit(MAX_SURGES)
 }
 
 /**

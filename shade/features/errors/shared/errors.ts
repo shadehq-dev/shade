@@ -125,48 +125,32 @@ export type PluginPartErrorInput = z.infer<typeof PluginPartErrorInput>
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024
 
 /**
- * The security alert rules (decision 0019), each over what core records:
- * - `failed-sign-ins`: a burst of failed sign-ins;
- * - `rate-limited`: repeated rate-limit refusals (`protection.rate-limited`);
- * - `new-token`: a new API token;
- * - `plugins`: a plugin installed, or held by its limits;
- * - `admins`: a new admin, or a role change;
- * - `permission-refusals`: a surge of permission refusals by one account;
- * - `plugin-refusals`: a surge of permission refusals of one plugin acting as itself (decision 0008);
- * - `user-roles`: a user given a role whose members give roles themselves (audit meta `givesRoles`, decision 0011), by an
- *   admin or by another user;
- * - `new-error`: a new error group;
- * - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing (decision 0004 point 20
- *   point 6), raised by the features' health round on the worker;
- * - `plugin-health`: a plugin unhealthy for 10 minutes (decision 0010 point 23), raised by the plugins' health checks
- *   (`raiseAlert`), not by a rule of its own over the log;
- * - `backups`: no good backup in the last 26 hours (decision 0003 point 9.8), raised by the backups' check on the worker;
- * - `email-suppressed`: a team member's address, or one a form notifies, was blocked after a bounce or a complaint
- *   (decision 0010 point 29.3): the business stops getting its own mail;
- * - `limits`: one of the instance's usage limits reached 80% or 100% (decision 0002 point 17.7), once per limit and level a day;
- * - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because it kept failing
- *   (its circuit breaker, decision 0019 point 13.11), named by the feature or plugin that calls it and its host, once per
- *   stretch.
+ * A security alert rule's text (its title, its help) in each admin language. The rules are registered by the parts
+ * whose records they read (`registerAlertRule`, errors/server/alerts.ts, plan F2c), each with its texts: there is no
+ * central list.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'programs', 'backups', 'email-suppressed', 'limits', 'outside-service'] as const
-export const AlertRule = z.enum(ALERT_RULES)
-export type AlertRule = z.infer<typeof AlertRule>
+export interface AlertRuleText {
+  en: string
+  nl: string
+}
 
 export interface AlertRulesView {
-  rules: { rule: AlertRule, on: boolean }[]
+  rules: { rule: string, on: boolean, title: AlertRuleText, help: AlertRuleText }[]
   /** Without email, alerts are only listed on the Errors screen. */
   emailConfigured: boolean
 }
 
 export const UpdateAlertRulesInput = z.object({
-  rules: z.partialRecord(AlertRule, z.boolean())
+  rules: z.record(z.string().max(64), z.boolean())
 })
 export type UpdateAlertRulesInput = z.infer<typeof UpdateAlertRulesInput>
 
 /** One alert: a rule that fired, with what it saw. At most one per rule per hour; repeats within it are counted. */
 export interface SecurityAlert {
   id: string
-  rule: AlertRule
+  rule: string
+  /** The rule's title; its name for a rule no part registers any more. */
+  title: AlertRuleText
   /** How many events it saw within its hour. */
   count: number
   /** What happened, as the audit log or the error log said it (in English), at most ten. */

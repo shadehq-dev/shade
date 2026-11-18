@@ -29,6 +29,8 @@ export interface ContentSecurityOptions {
   userApiUrl: string
   /** Where SHADE serves media: images of live data blocks (decision 0017) come from there. */
   mediaBaseUrl?: string
+  /** The island route's own address, when it isn't the site's (`SHADE_ISLAND_URL`, plan FK1): the pages fetch from it. */
+  islandUrl?: string | undefined
 }
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
@@ -191,7 +193,9 @@ export function sitePolicy(html: string, options: ContentSecurityOptions): strin
     scripts: inlineScriptHashes(html),
     styles: [...inlineStyleHashes(html), ...(attributes.length ? ['\'unsafe-hashes\'', ...attributes] : [])]
   })
-  return policyText(withSources(directives, pageContentSources(html)))
+  const sources = pageContentSources(html)
+  const island = options.islandUrl ? new URL(options.islandUrl).origin : null
+  return policyText(withSources(directives, island ? { ...sources, connect: [...(sources.connect ?? []), island] } : sources))
 }
 
 /**

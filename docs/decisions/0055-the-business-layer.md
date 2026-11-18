@@ -4,8 +4,8 @@
 plans/core-boundary-batches-2026-11-15.md. Contacts and money are built and move into the layer there. Amends
 [0004](0004-the-code-and-the-api.md) point 5 (the layers), [0049](0049-what-belongs-in-core.md) points 1 and 3, [0053](0053-plugins-stay-apart-and-connect.md) point 1.4,
 [0010](0010-services-shade-gives-plugins.md) point 8 and [0018](0018-privacy-and-the-european-market.md) points 3
-and 9. Written in the shape of the F5 proposal (short points, no file lists); build detail goes to each part's
-README.
+and 9. Written in the short shape (index, "How records change"); build detail goes to each part's README. Changes:
+[history](history/0055.md).
 
 ## Context
 An evaluation of phase E's first move (E1, calendars into appointments) on 18 November 2026 found that the calendars
@@ -128,12 +128,3 @@ wrong breaks a law, money or capacity.
 - A third plugin needs a fact the parts don't hold, the same way: it is a new part through point 2.
 - A business part is used by one plugin only a year after 0.1.0: it moves into that plugin.
 - A client sells outside the EU or in another currency.
-
-## History
-- 18 November 2026: accepted by Dimitri after the calendars evaluation and the sweep of primitives; terms acceptance
-  placed in `business` with its proof in consent's receipt store. 0004, 0049, 0053, 0010 and 0018 amended. (History moves
-  to the appendix of F5 with the rest.)
-- 18 November 2026: principles review (Dimitri): point 6: experimental covers the SDK's shape only (0009 point 6); "built with a user" is 0049 point 2's now.
-- 18 November 2026 (EB1): contacts and money built in the layer (`shade/business/<part>`); the bulk mail lists keyed to
-  contacts as the mailing lists, a business part of their own (point 7.12; email keeps sending, blocks and objections); money
-  moved here rather than in E2, its VAT helpers left in it for EB4.

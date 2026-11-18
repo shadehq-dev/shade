@@ -2,7 +2,7 @@
  * The site's redirects as real HTTP redirects (known issue 1.10), for the server in front of the static build. The
  * build also writes a meta-refresh page at each old path, which browsers follow, but search engines only take a 301
  * as "moved". One list, three formats: Caddy's rules (`redirects.caddy`, which the site's Caddyfiles import), and the
- * `_redirects` file of Cloudflare Pages and of Netlify (the `staticHost` option of `shade()`).
+ * `_redirects` file of Cloudflare (Workers with static assets) and of Netlify (the `staticHost` option of `shade()`).
  *
  * Every format leaves out the paths where a page lives (the page wins, as in the build), the home page, and paths or
  * targets the server could misread.
@@ -17,10 +17,11 @@ export interface SiteRedirect {
 const SAFE = /^[^\s"'`{}\\]+$/
 
 /**
- * Paths the site's server answers itself: the user API, server islands, built assets and the preview. A redirect from
- * one would take sign-in, personal blocks, scripts or previews away.
+ * Paths the site's server answers itself: the user API, server islands (Astro's, and the island route the Cloudflare
+ * Worker answers), built assets and the preview. A redirect from one would take sign-in, personal blocks, scripts or
+ * previews away.
  */
-const RESERVED = /^\/(?:api|_server-islands|_astro|preview)(?:\/|$)/
+const RESERVED = /^\/(?:api|_server-islands|shade-island|_astro|preview)(?:\/|$)/
 
 /**
  * Redirects every format writes: not the home page, not a page's path, not a reserved path, and no `%` codes in old
@@ -46,7 +47,7 @@ export function caddyRedirects(redirects: readonly SiteRedirect[], pagePaths: Re
 }
 
 /**
- * Cloudflare Pages' limits (developers.cloudflare.com/pages/configuration/redirects): 2,000 static redirects, 1,000
+ * Cloudflare's limits (developers.cloudflare.com/workers/static-assets/redirects): 2,000 static redirects, 1,000
  * characters a line. Redirects past them are left out (their meta-refresh pages still work).
  */
 export const CLOUDFLARE_REDIRECT_LIMIT = 2000
@@ -69,7 +70,7 @@ export interface HostRedirects {
 }
 
 /**
- * Cloudflare Pages' `_redirects` lines: `<from> <to> <status>`. Redirects there always win over a file at the path,
+ * Cloudflare's `_redirects` lines: `<from> <to> <status>`. Redirects there always win over a file at the path,
  * so the meta-refresh page never shows. A rule matches its path exactly: each redirect gets a line for the path with
  * and without a trailing slash, and for its encoded form when it has non-ASCII characters (whether Cloudflare
  * compares the decoded or the encoded path is not documented).

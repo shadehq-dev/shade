@@ -257,6 +257,11 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       .toMatchObject({ requireEmailVerification: true, revokeSessionsOnPasswordReset: true })
     expect(typeof visitorOptions.emailAndPassword?.onPasswordReset, `visitors: a reset confirms the address. ${update}`).toBe('function')
     expect(visitorOptions.disabledPaths, `visitors: following the link alone never confirms. ${update}`).toEqual(['/verify-email'])
+    // The visitors' cookie is the user address's host only, unless the operator names a parent domain (plan FK1);
+    // never Better Auth's guess of a root domain.
+    expect(visitorOptions.advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toBeUndefined()
+    const shared = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://api.example.test', cookieDomain: 'example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+    expect((shared.options as CoreOptions).advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toEqual({ enabled: true, domain: 'example.test' })
     expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
     expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')
     expect(typeof visitorOptions.hooks?.before, `visitors: Better Auth's reset redirect (the token in a query string) refused. ${update}`).toBe('function')

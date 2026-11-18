@@ -127,6 +127,19 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      (point 10), adds the Content-Security-Policy (point 6), fetches the plugins' site parts (only their `head`) and
      writes a static host's files; it compiles every `@shadestack` package in SSR (they ship TypeScript), so
      `astro dev` loads the renderer.
+   - **Host adapters for static hosts** (plan FK1, built 18 November 2026): `@shadestack/cloudflare` runs a static
+     build on Cloudflare Workers with static assets, with a `wrangler.jsonc` template. Personal parts are rendered on
+     the instance, never on the host (Dimitri, 18 November 2026): the build seals them (`SHADE_ISLAND_SECRET`; an
+     Astro build with it seals instead of `server:defer`), and the pages fill them from the site's Node server at its
+     own address under the user API's (`SHADE_ISLAND_URL`, `islands.api.example.com`), which answers the site's origin
+     only, with CORS and credentials (`serverIslandRoute`'s `siteOrigin`). The user cookie stays on the user API's
+     host and its subdomains (`SHADE_USER_COOKIE_DOMAIN`, [0006](0006-accounts-roles-and-permissions.md) point 3), so
+     the host never gets it, and forms, sign-in and accounts go from the browser to the instance directly: the host
+     serves only public files ([0018](0018-privacy-and-the-european-market.md)). The Worker only forwards
+     `/api/v1/user/*` (`@shadestack/client/forward`, Netlify's too), off unless `USER_API_URL` is set, and the docs
+     say personal data then passes through the host. A Worker rendering islands passed the conformance suite on
+     workerd too, but would give the host each signed-in visitor's cookie. `/preview` stays on the instance. Dimitri
+     approved `wrangler` as a devDependency of the site only (the template and `wrangler dev`).
    - Dimitri approved `next`, `react` and `react-dom`, and `@sveltejs/kit` and `svelte`, as dependencies of those
      packages only. Nuxt and Vue were in the repository already.
    - `@iconify-json/lucide` is a dependency of `@shadestack/render` (point 10); `prismjs` (MIT) too, for `shade:code`
@@ -623,7 +636,7 @@ tampering with what reaches their browser, another site's page, and anyone holdi
 | A deferred island's payload (both branches of a visitor condition) read in the browser, or sent with a framework's page data | Rendering with the visitor is the default; payloads are never part of the result's data; the per-request render reads only the fields named, of `name` and `email` | `resolve.test.ts`: "renders a server island with the visitor the caller gives", "defers a server island when asked…", "keeps a deferred island's payload out of the result's data…"; `packages/astro/test/tree/tree.test.ts`: "render their payload per request…"; `packages/client/test/visitor.test.ts`: "gives a deferred server island only the allowed fields it reads" |
 | A sealed deferred payload (Next, Nuxt, SvelteKit) read in the page, or changed to render something else | Sealed with AES-256-GCM under a key derived from `SHADE_ISLAND_SECRET`; the route refuses anything that doesn't open (400, empty), and a token over 8,000 characters before opening it | `packages/render/test/seal.test.ts`: "seals each deferred island's payload into its placeholder, readable by nobody…", "refuses a token changed, cut, made up, too long or sealed with another secret…"; the conformance suite's deferred fixtures in each package; `e2e/tests/render-deferred.spec.ts`: "stays empty when the route refuses a payload changed in the page" |
 | The island route answering another site, another method, or leaking why it failed, or its answer cached for someone else | GET only, a `Sec-Fetch-Site` other than `same-origin` refused, every refusal and failure an empty body (the reason only in the server's log), `Cache-Control: private, no-store` | `packages/client/test/islands.test.ts`: "denies by default…", "answers 500 with nothing of why…" |
-| A server island's answer on SHADE's site served from a cache to someone else | Caddy and the static hosts' worker answer `/_server-islands/*` with `private, no-store`; the user is asked of the user API per request with their own cookie | `packages/astro/test/static-host/worker.test.ts`: "answers islands private, no-store from the site's Node server"; `islands.test.ts`: "asks the user API for the session with the visitor's cookie, projected to the fields the island reads"; Caddy's header has no test of its own |
+| A server island's answer on SHADE's site served from a cache to someone else | Caddy, Netlify's Edge Function and the island route answer islands with `private, no-store`; the user is asked of the user API per request with their own cookie | `packages/client/test/forward.test.ts`: "answers islands private, no-store from the site's Node server"; `packages/client/test/islands.test.ts`: "answers the site's own origin at another address of the same site with CORS and credentials, and no other (plan FK1)"; `islands.test.ts`: "asks the user API for the session with the visitor's cookie, projected to the fields the island reads"; Caddy's header has no test of its own |
 | Island data or structured data closing its script element (`</script>` in an entry's text) | `scriptJson` escapes `<`, `>`, `&` and the line separators; each JSON-LD writer writes only what `isScriptJson` passes | `packages/render/test/head.test.ts`: "writes JSON that can't end the script element it stands in", "tells the JSON-LD writers which texts…"; `packages/astro/test/tree/tree.test.ts`: "writes a client island's data after it as JSON nothing can end"; each renderer's "leaves out a structured data text that could end its script, whoever made it" |
 | A heading level in stored rich text naming another tag (`2.5`, `7`, `2"><script>`) | Levels rounded and held to `h2`–`h4` from a fixed list | `hardening.test.ts`: "gives a heading of level 2, 3 or 4 only…" |
 | Acting in the visitor's name without them (a `POST` or redirect on `load`), or on another island's state | `LOAD_ACTIONS` checked again; actions only on the island's declared state and type; events only in a client island of the same tree | `resolve.test.ts`: "refuses a load event that would act in the visitor's name", "refuses events outside client islands…"; `island.test.ts`: "reads what was typed, and refuses a value that doesn't fit the state…" |
@@ -751,3 +764,7 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 17 November 2026: the Fastly and Netlify purge drivers built: Fastly by service, Netlify by site, hard purges only,
   their requests checked against each provider's documented API; the purge targets' `zone_id` renamed `cdn_id`,
   since it holds every CDN's id (Dimitri; point 11.9; batch C11).
+- 18 November 2026: host adapters for static hosts, Cloudflare first (point 3, plan FK1): `@shadestack/cloudflare`,
+  sealed islands for Astro on a static host, rendered on the instance (Dimitri), the forwarding moved to
+  `@shadestack/client/forward`, `staticHost: 'cloudflare-pages'` renamed `'cloudflare'` (Workers with static assets;
+  no `_worker.js` or `_routes.json` in the build).

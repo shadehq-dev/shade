@@ -24,10 +24,10 @@ export interface ShadeOptions {
   /** The site parts (`head`) of the server packages installed on SHADE. Off with `false` (a site that uses none). */
   plugins?: boolean
   /**
-   * Writes the files a static host needs into the build (`_headers`, `_redirects`, and on Cloudflare Pages
-   * `_worker.js` with `_routes.json`): `'cloudflare-pages'` or `'netlify'`, or with the forwarding targets
-   * (`{ host, userApiUrl, siteServerUrl }`, default `USER_API_URL` and `SITE_SERVER_URL`). Default
-   * `SHADE_STATIC_HOST`; off (a build for Caddy) when neither is set.
+   * Writes the files a static host needs into the build (`_headers`, `_redirects`, and on Netlify the forwarding Edge
+   * Function): `'cloudflare'` (Workers with static assets; the Worker is `@shadestack/cloudflare`'s) or `'netlify'`, or
+   * with Netlify's forwarding targets (`{ host, userApiUrl, siteServerUrl }`, default `USER_API_URL` and
+   * `SITE_SERVER_URL`). Default `SHADE_STATIC_HOST`; off (a build for Caddy) when neither is set.
    */
   staticHost?: StaticHostName | StaticHostOptions | false
 }
@@ -37,8 +37,8 @@ export interface ShadeOptions {
  * - Takes Astro's `site` from SHADE's Site URL setting (decision 0017), unless `site` is set in `astro.config`.
  * - Fetches the site parts of the server packages installed on SHADE, compiled with the site
  *   (`virtual:shade/plugin-sites`).
- * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_USER_URL`, read through
- *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
+ * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_USER_URL`,
+ *   `SHADE_ISLAND_SECRET`, `SHADE_ISLAND_URL`, read through `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
  * - Copies every image the pages use into the build (visitors never load from SHADE).
  * - Indexes the built pages for the site's search (Pagefind).
  * - Puts a Content-Security-Policy in every built page, with the hashes of its inline scripts.
@@ -67,7 +67,14 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
               SHADE_API_URL: envField.string({ context: 'server', access: 'public', default: 'http://localhost:3000' }),
               SHADE_API_TOKEN: envField.string({ context: 'server', access: 'secret', default: '' }),
               // Where visitors' browsers post (forms): the API's public role. Default: SHADE_API_URL.
-              SHADE_USER_URL: envField.string({ context: 'server', access: 'public', default: '' })
+              SHADE_USER_URL: envField.string({ context: 'server', access: 'public', default: '' }),
+              // Set: the build seals its server islands for the site's own island route (`/shade-island`, the
+              // Cloudflare Worker's) instead of `server:defer`; the same value where that route runs.
+              SHADE_ISLAND_SECRET: envField.string({ context: 'server', access: 'secret', default: '' }),
+              // Where the sealed islands are rendered when not on the site's own origin: the site's Node server on the
+              // instance (`https://islands.api.example.com`, plan FK1). The pages say it in
+              // `<meta name="shade-island-url">`, and the policy lets them fetch from it.
+              SHADE_ISLAND_URL: envField.string({ context: 'server', access: 'public', default: '' })
             }
           },
           // SHADE's packages ship their TypeScript source: Vite compiles them, in `astro dev` too (Node can't load them).
@@ -83,8 +90,8 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
     ...(options.search === false ? [] : [searchIndex()]),
     ...(options.contentSecurity === false
       ? []
-      : [contentSecurity({ userApiUrl: process.env.SHADE_USER_URL || apiUrl, mediaBaseUrl, ...options.contentSecurity })]),
-    ...(host ? [staticHost({ ...host, apiUrl, ...(process.env.SHADE_API_TOKEN ? { token: process.env.SHADE_API_TOKEN } : {}) })] : [])
+      : [contentSecurity({ userApiUrl: process.env.SHADE_USER_URL || apiUrl, mediaBaseUrl, islandUrl: process.env.SHADE_ISLAND_URL || undefined, ...options.contentSecurity })]),
+    ...(host ? [staticHost({ ...host, apiUrl, sealedIslands: Boolean(process.env.SHADE_ISLAND_SECRET && process.env.SHADE_ISLAND_URL), ...(process.env.SHADE_API_TOKEN ? { token: process.env.SHADE_API_TOKEN } : {}) })] : [])
   ]
 }
 

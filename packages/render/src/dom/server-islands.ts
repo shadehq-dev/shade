@@ -23,8 +23,28 @@ const BASE_PATH = /^(?:\/[\w.~!$&'()*+,;=:@%-]+)*\/?$/
 export interface ServerIslandsOptions {
   /** The site's base path, where its island route is: `<base>/shade-island`. Default: the origin's root. */
   base?: string
+  /**
+   * The island route's own origin, when it runs at another address of the same site than the page (a static host's
+   * page, the route on the instance, plan FK1): `<origin>/shade-island`, asked with the visitor's cookies for that
+   * address. An http(s) origin as the build was given it, without a path; `base` is then not used.
+   */
+  origin?: string
   root?: ParentNode
   fetcher?: typeof fetch
+}
+
+/** The island route at `origin`; throws for anything but an http(s) origin without a path, query or fragment. */
+export function serverIslandOrigin(origin: string): string {
+  let url: URL | null = null
+  try {
+    url = new URL(origin)
+  } catch {
+    // Not an address: refused below.
+  }
+  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== origin.replace(/\/$/, '')) {
+    throw new Error(`SHADE: the island route's origin must be an http(s) address without a path, such as https://islands.api.example.com; got ${JSON.stringify(origin)}`)
+  }
+  return `${url.origin}${SERVER_ISLAND_ROUTE}`
 }
 
 /** The island route under `base`; throws for a base that isn't a same-origin path. */
@@ -39,8 +59,9 @@ export function serverIslandAddress(base = ''): string {
  * is left alone, one whose request failed or was refused is asked again, and an answer that comes after its wrapper
  * changed or left the page is dropped.
  */
-export async function loadServerIslands({ base, root = document, fetcher = fetch }: ServerIslandsOptions = {}): Promise<void> {
-  const route = serverIslandAddress(base)
+export async function loadServerIslands({ base, origin, root = document, fetcher = fetch }: ServerIslandsOptions = {}): Promise<void> {
+  const route = origin === undefined ? serverIslandAddress(base) : serverIslandOrigin(origin)
+  const credentials: RequestCredentials = origin === undefined ? 'same-origin' : 'include'
   const wrappers = [...root.querySelectorAll(`${ISLAND_TAG}[${DEFER_ATTRIBUTE}]`)]
   await Promise.all(wrappers.map(async (wrapper) => {
     const token = wrapper.getAttribute(DEFER_ATTRIBUTE)
@@ -48,7 +69,7 @@ export async function loadServerIslands({ base, root = document, fetcher = fetch
     LOADED.set(wrapper, token)
     let filled = false
     try {
-      const response = await fetcher(`${route}?${SERVER_ISLAND_PARAMETER}=${encodeURIComponent(token)}`, { credentials: 'same-origin', headers: { accept: 'text/html' } })
+      const response = await fetcher(`${route}?${SERVER_ISLAND_PARAMETER}=${encodeURIComponent(token)}`, { credentials, headers: { accept: 'text/html' } })
       if (!response.ok || !(response.headers.get('content-type') ?? '').startsWith('text/html')) return
       const html = await response.text()
       if (!wrapper.isConnected || wrapper.getAttribute(DEFER_ATTRIBUTE) !== token) return
