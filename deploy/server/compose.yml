@@ -1,0 +1,214 @@
+# SHADE on a server of your own, as `shade install` sets it up in /etc/shade (plan OS1; shade-docs:
+# content/2.run/2.own-server.md): deploy/compose.yml's containers and settings, behind Traefik, with every secret in a
+# file of its own instead of the container's configuration, so `docker inspect` shows none:
+# - SHADE's containers read /etc/shade/shade.env, mounted read-only (SHADE_ENV_FILE); SHADE refuses to start when
+#   other users of the server can read it. Only the container role and its few settings are set here.
+# - Postgres reads its passwords from files (POSTGRES_PASSWORD_FILE), and Redis its password from its config file.
+# - Traefik (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
+#   it reads its routes from files SHADE writes (routes/), never Docker's socket, and its API and dashboard are off.
+# `shade install` copies this file from SHADE's image and `shade update` copies it again from the new one, with the
+# Traefik version that release pins; your own services (the site) go in compose.override.yml, which neither touches.
+# deploy/compose.yml, the file Coolify deploys, stays as it is. scripts/deploy-template.test.ts holds both.
+
+x-logging: &logging
+  # Docker keeps container logs without limit by default.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+x-api: &api
+  image: ${SHADE_IMAGE:?Set SHADE_IMAGE in /etc/shade/.env (shade install does)}
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 256
+  stop_grace_period: 40s
+  # The image's check of /health, more often, so `shade update` moves on as soon as a container is ready.
+  healthcheck:
+    interval: 10s
+    timeout: 5s
+    start_period: 30s
+  <<: *logging
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  # As in deploy/compose.yml, with its passwords in files only Postgres's user (uid 70) reads.
+  postgres:
+    image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres-password:/run/secrets/postgres-password:ro
+      - ./shade-db-password:/run/secrets/shade-db-password:ro
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/10-shade-role.sh
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U shade -d shade']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    <<: *logging
+
+  # The restore rehearsal's scratch database (decision 0003 point 9.7), as in deploy/compose.yml.
+  postgres-rehearsal:
+    image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rehearsal
+      POSTGRES_PASSWORD_FILE: /run/secrets/rehearsal-password
+      POSTGRES_DB: rehearsal
+    volumes:
+      - rehearsal:/var/lib/postgresql
+      - ./rehearsal-password:/run/secrets/rehearsal-password:ro
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rehearsal -d rehearsal']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    <<: *logging
+
+  # As in deploy/compose.yml, with its settings and password in a file only Valkey's user (uid 999) reads. The health
+  # check needs no password: an answer, even one asking for it, means the server is up.
+  redis:
+    image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
+    restart: unless-stopped
+    command: ['valkey-server', '/etc/valkey/valkey.conf']
+    user: valkey
+    read_only: true
+    volumes:
+      - ./redis.conf:/etc/valkey/valkey.conf:ro
+    tmpfs:
+      - /data:size=16m,uid=999,gid=1000,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping 2>&1 | grep -qE "PONG|NOAUTH"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    <<: *logging
+
+  admin:
+    <<: *api
+    environment:
+      SHADE_ENV_FILE: /run/shade/shade.env
+      SHADE_API_ROLE: admin
+      MIGRATE_ON_START: 'true'
+    volumes:
+      - ./shade.env:/run/shade/shade.env:ro
+      - data:/app/data
+
+  public:
+    <<: *api
+    environment:
+      SHADE_ENV_FILE: /run/shade/shade.env
+      SHADE_API_ROLE: public
+      MIGRATE_ON_START: 'false'
+    volumes:
+      - ./shade.env:/run/shade/shade.env:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/data:size=128m,uid=1000,gid=1000,mode=0755
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+
+  worker:
+    <<: *api
+    environment:
+      SHADE_ENV_FILE: /run/shade/shade.env
+      SHADE_API_ROLE: worker
+      MIGRATE_ON_START: 'false'
+      PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
+    volumes:
+      - ./shade.env:/run/shade/shade.env:ro
+      - data:/app/data
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/packages:size=128m,uid=1000,gid=1000,mode=0755
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+
+  # HTTPS for every domain (plan OS1). Its own user (1001: never SHADE's, so it can't read shade.env), no capabilities:
+  # it listens on 8000 and 8443, published as 80 and 443. Its routes and certificates are files in /etc/shade.
+  traefik:
+    image: traefik:v3.7.19@sha256:aa942a00bce033c909bf1f7e861d93761be4b31a035f10d2410d33e38a8f41cf
+    profiles: [proxy]
+    restart: unless-stopped
+    user: '1001:1001'
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    ports:
+      - '80:8000'
+      - '443:8443'
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./routes:/etc/traefik/routes:ro
+      - ./acme:/data
+    <<: *logging
+
+# The init script of the instance's database, as in deploy/compose.yml: SHADE's role, with its password from its file.
+configs:
+  postgres-init:
+    content: |
+      #!/bin/sh
+      set -e
+      psql -v ON_ERROR_STOP=1 -v password="$$(cat /run/secrets/shade-db-password)" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      CREATE DATABASE shade OWNER shade;
+      SQL
+
+volumes:
+  postgres:
+  data:
+  rehearsal:

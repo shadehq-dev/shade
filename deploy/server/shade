@@ -1,0 +1,267 @@
+#!/bin/sh
+# shade: sets up and updates SHADE on a server of your own (plan OS1; shade-docs: content/2.run/2.own-server.md).
+#
+#   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
+#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin] [--force]
+#   shade update  [--version <version> | --image <ref>] [--timeout <seconds>]
+#   shade doctor  [--json]
+#
+# It needs Docker with its Compose plugin, and root. Everything SHADE-specific runs inside SHADE's image
+# (console/install.mjs writes /etc/shade, console/doctor.mjs checks the instance); this script only checks the server,
+# runs Docker and waits. Its own copy comes from the image too: `shade update` replaces it with the new image's.
+set -eu
+
+SHADE_DIR=${SHADE_DIR:-/etc/shade}
+REGISTRY=ghcr.io/shadehq-dev/shade
+# Docker Compose's `configs: content:`, which the compose file uses for Postgres's init script.
+COMPOSE_MIN=2.23.1
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'warning  %s\n' "$*" >&2; }
+fail() { printf 'shade: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  sed -n '4,7p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-1}"
+}
+
+compose() { (cd "$SHADE_DIR" && docker compose "$@"); }
+
+setting() { sed -n "s/^$1=//p" "$SHADE_DIR/.env"; }
+
+# The container that runs the admin: `admin`, or the small profile's one `shade`.
+admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say admin; fi; }
+
+need_root() { [ "$(id -u)" = 0 ] || fail "run it as root: sudo shade $1"; }
+
+# 1 when version $1 is older than $2 (both x.y.z).
+older() {
+  printf '%s\n%s\n' "$1" "$2" | awk -F. 'NR == 1 { split($0, a, ".") } NR == 2 { split($0, b, "."); for (i = 1; i <= 3; i++) { if (a[i] + 0 < b[i] + 0) { print 1; exit } if (a[i] + 0 > b[i] + 0) { print 0; exit } } print 0 }'
+}
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 || fail 'Docker is not installed (https://docs.docker.com/engine/install/).'
+  docker info >/dev/null 2>&1 || fail 'Docker does not answer: is it running? (systemctl start docker)'
+  version=$(docker compose version --short 2>/dev/null | sed 's/^v//') || true
+  [ -n "$version" ] || fail 'Docker Compose is missing: install the docker-compose-plugin package.'
+  [ "$(older "$version" "$COMPOSE_MIN")" = 0 ] || fail "Docker Compose $version is too old: SHADE's compose file needs $COMPOSE_MIN or newer."
+}
+
+# The image to run: --image as given, --version from SHADE's registry. Pulled when the registry has it; a local image
+# (built from a checkout) is used as it is.
+resolve_image() {
+  ref=$1
+  if docker pull --quiet "$ref" >/dev/null 2>&1; then
+    say "$ref"
+  elif docker image inspect "$ref" >/dev/null 2>&1; then
+    warn "$ref could not be pulled; using the image of that name on this server." >&2
+    say "$ref"
+  else
+    fail "There is no SHADE image $ref, in the registry or on this server. Until SHADE's first release is published,
+build one from a checkout of the SHADE workspace (git clone --recurse-submodules) and pass it with --image:
+  docker build -f shade/apps/api/Dockerfile -t shade:local shade
+  shade ${2:-install} --image shade:local ..."
+  fi
+}
+
+# Waits until a service's container reports healthy (SHADE's check is /health), or runs when it has no check (Traefik);
+# stops with what it said when it doesn't.
+wait_healthy() {
+  service=$1
+  limit=$2
+  waited=0
+  while :; do
+    id=$(compose ps -q "$service" 2>/dev/null | head -n 1)
+    status=missing
+    [ -n "$id" ] && status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unchecked-{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing)
+    case $status in
+      healthy) say "ok       $service is healthy"; return 0 ;;
+      unchecked-running) say "ok       $service runs"; return 0 ;;
+      unchecked-exited|unchecked-dead) status=exited; why="$service stopped" ;;
+      exited|dead) why="$service stopped" ;;
+      *) why="$service is not healthy after ${limit} seconds" ;;
+    esac
+    if [ "$status" = exited ] || [ "$status" = dead ] || [ "$waited" -ge "$limit" ]; then
+      say "failed   $why. Its last health checks and log lines:" >&2
+      [ -n "$id" ] && docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}{{end}}{{end}}' "$id" 2>/dev/null | tail -n 3 >&2
+      compose logs --no-color --tail 30 "$service" >&2 || true
+      return 1
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+}
+
+# What the server needs that Docker doesn't check: ports 80 and 443, Docker at boot, a firewall, gVisor for programs.
+host_checks() {
+  programs=$1
+  for port in 80 443; do
+    used=''
+    if command -v ss >/dev/null 2>&1; then
+      used=$(ss -ltnpH "sport = :$port" 2>/dev/null | head -n 1)
+    elif command -v netstat >/dev/null 2>&1; then
+      used=$(netstat -ltnp 2>/dev/null | awk -v p=":$port" '$4 ~ p"$"' | head -n 1)
+    fi
+    case $used in
+      ''|*docker-proxy*) ;;
+      *) fail "Port $port is in use by another program ($used): stop it first; Traefik answers on 80 and 443." ;;
+    esac
+  done
+  if command -v systemctl >/dev/null 2>&1; then
+    if [ "$(systemctl is-enabled docker 2>/dev/null || true)" = enabled ]; then say 'ok       Docker starts at boot'
+    else warn 'Docker does not start at boot, so neither does SHADE: systemctl enable docker'; fi
+  fi
+  firewall=''
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then firewall=ufw
+  elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then firewall=firewalld; fi
+  if [ -n "$firewall" ]; then
+    say "ok       $firewall is active. Docker publishes 80 and 443 past its rules; SHADE publishes nothing else."
+  else
+    warn 'No firewall is active: allow SSH only (ufw allow OpenSSH && ufw enable). Docker publishes 80 and 443 itself, past ufw, and SHADE publishes nothing else.'
+  fi
+  if [ "$programs" = 1 ]; then
+    if docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q runsc; then say "ok       gVisor (runsc) is installed for untrusted client programs"
+    else warn "gVisor's runsc is not installed: untrusted client programs will not start (runsc install, then restart Docker)."; fi
+    network="shade-check-$$"
+    if docker network create --internal "$network" >/dev/null 2>&1; then
+      docker network rm "$network" >/dev/null 2>&1 || true
+      say 'ok       Docker can give each client program an internal network of its own'
+    else
+      warn 'Docker cannot create an internal network: client programs need one each (check its default-address-pools).'
+    fi
+  fi
+}
+
+# Every container restarts after a reboot or a crash, as the compose file says.
+check_restarts() {
+  for id in $(compose ps -q); do
+    policy=$(docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' "$id")
+    case $policy in
+      *' unless-stopped') ;;
+      *) warn "${policy% *} does not restart on its own (${policy##* }): it should be unless-stopped." ;;
+    esac
+  done
+}
+
+run_installer() {
+  image=$1
+  shift
+  docker run --rm --user root --network none -v "$SHADE_DIR:$SHADE_DIR" "$image" node console/install.mjs --dir "$SHADE_DIR" --image "$image" "$@"
+}
+
+# The new image's copy of this script, in place of this one, when it differs.
+replace_script() {
+  self=$(command -v "$0" 2>/dev/null || say "$0")
+  [ -w "$(dirname "$self")" ] || return 0
+  docker run --rm "$1" cat /app/deploy/shade > "$self.new" 2>/dev/null || { rm -f "$self.new"; return 0; }
+  if [ -s "$self.new" ] && ! cmp -s "$self" "$self.new"; then
+    chmod 755 "$self.new" && mv "$self.new" "$self" && say "ok       shade itself was updated from $1"
+  else
+    rm -f "$self.new"
+  fi
+}
+
+cmd_install() {
+  image='' programs=0 admin=1
+  count=$#
+  while [ "$count" -gt 0 ]; do
+    arg=$1
+    shift
+    count=$((count - 1))
+    case $arg in
+      --version) [ "$count" -gt 0 ] || usage; image="$REGISTRY:$1"; shift; count=$((count - 1)) ;;
+      --image) [ "$count" -gt 0 ] || usage; image=$1; shift; count=$((count - 1)) ;;
+      --programs) programs=1 ;;
+      --no-admin) admin=0 ;;
+      -h|--help) usage 0 ;;
+      *) set -- "$@" "$arg" ;;
+    esac
+  done
+  [ -n "$image" ] || fail 'Give the SHADE version to install (--version 0.1.0), or an image (--image <ref>).'
+  need_root install
+  need_docker
+  host_checks "$programs"
+  image=$(resolve_image "$image" install)
+  mkdir -p -m 700 "$SHADE_DIR"
+  run_installer "$image" "$@" || exit 1
+  say 'Starting SHADE...'
+  compose up -d
+  for service in $(compose config --services); do
+    wait_healthy "$service" 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
+  done
+  check_restarts
+  service=$(admin_service)
+  if [ "$admin" = 1 ]; then
+    if [ -t 0 ] && [ -t 1 ]; then
+      say 'Your own account, the first admin:'
+      compose exec "$service" node console/create-admin.mjs || warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+    else
+      say "Make the first admin: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+    fi
+  fi
+  say "SHADE runs. Point each domain's DNS (A and AAAA records) at this server; Traefik then gets their certificates."
+  say 'Check it all with: shade doctor'
+}
+
+cmd_update() {
+  image='' timeout=900
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --version) [ $# -gt 1 ] || usage; image="$REGISTRY:$2"; shift 2 ;;
+      --image) [ $# -gt 1 ] || usage; image=$2; shift 2 ;;
+      --timeout) [ $# -gt 1 ] || usage; timeout=$2; shift 2 ;;
+      -h|--help) usage 0 ;;
+      *) usage ;;
+    esac
+  done
+  need_root update
+  need_docker
+  [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
+  current=$(setting SHADE_IMAGE)
+  image=$(resolve_image "${image:-$current}" update)
+  say "Updating from $current to $image."
+  run_installer "$image" --refresh || exit 1
+  compose config --quiet || fail "The new compose file does not load (see above); go back with: shade update --image $current"
+  # The images this release pins (Traefik, Postgres, Valkey), then those containers, recreated where they changed.
+  others=''
+  for service in $(compose config --services); do
+    case $service in admin|public|worker|shade) ;; *) others="$others $service" ;; esac
+  done
+  # shellcheck disable=SC2086
+  compose pull --quiet $others
+  # shellcheck disable=SC2086
+  compose up -d --no-deps $others
+  # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next.
+  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+  for service in $order; do
+    say "Restarting $service..."
+    compose up -d --no-deps "$service"
+    wait_healthy "$service" "$timeout" || fail "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
+Fix what its log says and run shade update again, or go back with: shade update --image $current
+(a new image's migrations stay applied: its backup before migrating is in your backups, docs: Updating and backups)"
+  done
+  check_restarts
+  replace_script "$image"
+  say "SHADE runs $image."
+}
+
+cmd_doctor() {
+  [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
+  # The server's clock: only the host knows whether it is synchronised (certificates, two-factor codes and sessions need it).
+  clock=unknown
+  if command -v timedatectl >/dev/null 2>&1; then
+    case $(timedatectl show -p NTPSynchronized --value 2>/dev/null) in yes) clock=synced ;; no) clock=unsynced ;; esac
+  fi
+  compose exec -T "$(admin_service)" node console/doctor.mjs --proxy traefik:8443 --host-clock "$clock" "$@"
+}
+
+[ $# -gt 0 ] || usage
+command=$1
+shift
+case $command in
+  install) cmd_install "$@" ;;
+  update) cmd_update "$@" ;;
+  doctor) cmd_doctor "$@" ;;
+  -h|--help|help) usage 0 ;;
+  *) usage ;;
+esac

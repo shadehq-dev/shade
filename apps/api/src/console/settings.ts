@@ -22,7 +22,7 @@ import type { UpdateEmailSettingsInput } from '@shadestack/core/schema'
 import { readAppSecret, readDatabaseUrl } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { consoleContext } from './context.ts'
-import { readFirstLine } from './create-admin.ts'
+import { readFirstLine } from './terminal.ts'
 
 const USAGE = 'usage: settings email smtp --host <host> --port <port> [--secure] [--username <user>] --from-name <name> --from-address <address> [--password-stdin]'
 

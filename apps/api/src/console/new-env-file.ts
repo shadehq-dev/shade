@@ -8,42 +8,13 @@
  *
  * Refuses to overwrite a file (a new APP_SECRET would sign everyone out and make stored secrets unreadable).
  */
-import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { envFileText } from '../env-file.ts'
 
 const USAGE = 'usage: new-env-file <path> [--url https://admin.example.com]'
-
-/** The file's text: what the API needs to start, with a new APP_SECRET; the rest commented, as in .env.example. */
-export function envFileText(apiUrl: string, secret = randomBytes(48).toString('base64')): string {
-  return [
-    '# SHADE\'s variables for this server (SHADE_ENV_FILE). Keep this file outside the app, readable by SHADE\'s user',
-    '# only (chmod 600), and in your backups: APP_SECRET encrypts the secrets stored in the database.',
-    '',
-    '# Postgres: user, password, host and database.',
-    'DATABASE_URL=postgres://shade:change-me@localhost:5432/shade',
-    '# Redis (required; work in flight only): the password it is started with (--requirepass), host and port.',
-    'REDIS_URL=redis://:change-me@localhost:6379',
-    '# Signs sessions and encrypts stored secrets. Generated for this server; never change it once in use.',
-    `APP_SECRET=${secret}`,
-    '# Where the API answers, and the team opens the admin unless SHADE_ADMIN_URL gives the admin an address of its own.',
-    `SHADE_API_URL=${apiUrl}`,
-    '# SHADE_ADMIN_URL=https://admin.example.com',
-    '# all: one process for editors and visitors. Larger sites: admin here, public in a second process.',
-    'SHADE_API_ROLE=all',
-    'MIGRATE_ON_START=true',
-    '',
-    '# Where visitors\' browsers reach the user API (forms, accounts): the site\'s own domain when its Caddy passes',
-    '# /api/v1/user on. Empty: SHADE_API_URL.',
-    '# SHADE_USER_URL=https://www.example.com',
-    '',
-    '# Media: local (a folder; mount it as a volume) or s3 (STORAGE_S3_* in .env.example).',
-    'STORAGE_DRIVER=local',
-    ''
-  ].join('\n')
-}
 
 /** Writes the file; refuses an existing one. Returns what to tell the user. */
 export function writeEnvFile(path: string, apiUrl: string): string {

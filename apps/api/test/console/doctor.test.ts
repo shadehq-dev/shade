@@ -217,7 +217,24 @@ describe('the doctor command', () => {
       pinged = true
     } })
     expect(await runDoctor(['--fix'], run.real)).toBe(1)
-    expect(run.out).toEqual(['usage: doctor [--json]'])
+    expect(run.out).toEqual(['usage: doctor [--json] [--proxy <host:port>] [--host-clock synced|unsynced|unknown]'])
     expect(pinged).toBe(false)
+  })
+
+  it('adds the clock and the proxy\'s checks when `shade doctor` asks for them (plan OS1)', async () => {
+    const run = deps({
+      env: { ...ENV, SHADE_API_URL: 'https://api.example.com' },
+      proxyProbes: {
+        certificate: async () => ({ authorized: true, validTo: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) }),
+        get: async () => ({ status: 200, body: '' }),
+        opens: async () => false,
+        now: () => new Date()
+      }
+    })
+    expect(await runDoctor(['--json', '--proxy', 'traefik:8443', '--host-clock', 'unsynced'], run.real)).toBe(0)
+    const report = JSON.parse(run.out[0]!)
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`).slice(-5)).toEqual(['clock warning', 'proxy-certificates ok', 'proxy-domains ok', 'proxy-health ok', 'proxy-api ok'])
+    expect(await runDoctor(['--proxy', 'traefik'], run.real)).toBe(1)
+    expect(await runDoctor(['--host-clock', 'maybe'], run.real)).toBe(1)
   })
 })

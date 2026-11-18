@@ -256,3 +256,99 @@ describe('the small profile (deploy/compose.small.yml, decision 0002 point 3)', 
     }
   })
 })
+
+/*
+ * The server's compose files (deploy/server/, plan OS1): what `shade install` copies into /etc/shade. The same
+ * containers and hardening as the template, behind Traefik, with every secret in a file: the containers' configuration
+ * holds none, so `docker inspect` shows none.
+ */
+type ServerService = Service & { logging?: { driver: string, options?: Record<string, string> }, profiles?: string[], volumes?: { type: string, source?: string, target: string, read_only?: boolean }[] }
+
+function serverTemplate(file: 'compose.yml' | 'compose.small.yml'): Record<string, ServerService> {
+  const env = { ...process.env, SHADE_IMAGE: 'shade:test' }
+  const result = spawnSync('docker', ['compose', '-p', 'shade-server-test', '--profile', 'proxy', '-f', `${root}deploy/server/${file}`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
+  if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/server/${file}: ${result.error?.message ?? result.stderr}`)
+  return (JSON.parse(result.stdout) as { services: Record<string, ServerService> }).services
+}
+
+const TRAEFIK = /^traefik:v3\.\d+\.\d+@sha256:[0-9a-f]{64}$/
+/** What a container's configuration may hold: the role and its few settings, never a secret or an address with one. */
+const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
+const initScript = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
+
+describe.each([
+  { file: 'compose.yml' as const, names: ['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'traefik', 'worker'], coolify: () => services },
+  { file: 'compose.small.yml' as const, names: ['postgres', 'redis', 'shade', 'traefik'], coolify: () => template('compose.small.yml') }
+])('the server\'s deploy/server/$file (plan OS1)', ({ file, names, coolify }) => {
+  const server = serverTemplate(file)
+  const traefik = server.traefik!
+
+  it('runs the template\'s containers with their images, limits and hardening, and Traefik', () => {
+    expect(Object.keys(server).sort()).toEqual(names)
+    for (const [name, service] of Object.entries(coolify())) {
+      const own = server[name]!
+      if (!service.environment?.SHADE_API_ROLE) expect(own.image, name).toBe(service.image)
+      for (const key of ['read_only', 'cap_drop', 'mem_limit', 'cpus', 'pids_limit', 'restart', 'stop_grace_period', 'user', 'tmpfs', 'security_opt'] as const) expect(own[key], `${name} ${key}`).toEqual(service[key])
+      expect(own.environment?.SHADE_API_ROLE, name).toBe(service.environment?.SHADE_API_ROLE)
+      expect(own.environment?.MIGRATE_ON_START, name).toBe(service.environment?.MIGRATE_ON_START)
+      expect(own.environment?.PLUGIN_PACKAGES_DIR, name).toBe(service.environment?.PLUGIN_PACKAGES_DIR)
+    }
+  })
+
+  it('keeps every secret out of the containers\' configuration: SHADE reads its env file, Postgres and Redis their files', () => {
+    for (const [name, service] of Object.entries(server)) {
+      for (const key of Object.keys(service.environment ?? {})) expect(NOT_SECRET.has(key), `${name} ${key}`).toBe(true)
+      expect(JSON.stringify(service.command ?? ''), name).not.toMatch(/requirepass|password/i)
+      // Every file mounted from /etc/shade is read only, but Traefik's certificates.
+      for (const volume of (service.volumes ?? []).filter(volume => volume.type === 'bind' && volume.target !== '/data')) expect(volume.read_only, `${name} ${volume.target}`).toBe(true)
+    }
+    for (const [name, service] of Object.entries(server).filter(([, service]) => service.environment?.SHADE_API_ROLE)) {
+      expect(service.environment?.SHADE_ENV_FILE, name).toBe('/run/shade/shade.env')
+      expect(service.volumes?.some(volume => volume.type === 'bind' && volume.target === '/run/shade/shade.env'), name).toBe(true)
+    }
+    expect(server.postgres!.environment?.POSTGRES_PASSWORD_FILE).toBe('/run/secrets/postgres-password')
+    expect(server.redis!.volumes?.some(volume => volume.target === '/etc/valkey/valkey.conf')).toBe(true)
+  })
+
+  it('publishes 80 and 443 from Traefik only, and nothing else', () => {
+    for (const [name, service] of Object.entries(server).filter(([name]) => name !== 'traefik')) expect(service.ports ?? [], name).toEqual([])
+    const ports = (traefik.ports ?? []) as { published: string, target: number }[]
+    expect(ports.map(port => `${port.published}:${port.target}`).sort()).toEqual(['443:8443', '80:8000'])
+  })
+
+  it('runs Traefik pinned by digest, in the `proxy` profile, as its own user without capabilities, and no container with the Docker socket', () => {
+    expect(traefik.image).toMatch(TRAEFIK)
+    expect(traefik.profiles).toEqual(['proxy'])
+    // Never SHADE's user (1000), so it can't read shade.env.
+    expect(traefik.user).toBe('1001:1001')
+    expect(traefik.read_only).toBe(true)
+    expect(traefik.cap_drop).toEqual(['ALL'])
+    expect(traefik.cap_add ?? []).toEqual([])
+    expect(traefik.security_opt).toContain('no-new-privileges:true')
+    // Its settings are its file's (deploy/traefik.ts: no API, no dashboard), not flags.
+    expect(traefik.command ?? null).toBeNull()
+    expect(traefik.volumes?.map(volume => `${volume.target}:${volume.read_only ? 'ro' : 'rw'}`).sort()).toEqual(['/data:rw', '/etc/traefik/routes:ro', '/etc/traefik/traefik.yml:ro'])
+    for (const [name, service] of Object.entries(server)) {
+      expect(service.privileged ?? false, name).toBe(false)
+      expect(service.network_mode ?? 'default', name).not.toBe('host')
+      for (const volume of service.volumes ?? []) expect(volume.source ?? '', name).not.toMatch(/docker\.sock/)
+    }
+  })
+
+  it('limits every container\'s logs, memory, CPU and processes, and restarts it unless stopped', () => {
+    for (const [name, service] of Object.entries(server)) {
+      expect(service.logging, name).toEqual({ driver: 'json-file', options: { 'max-size': '10m', 'max-file': '3' } })
+      expect(Number(service.mem_limit), name).toBeGreaterThan(0)
+      expect(Number(service.cpus), name).toBeGreaterThan(0)
+      expect(service.pids_limit, name).toBeGreaterThan(0)
+      expect(service.restart, name).toBe('unless-stopped')
+    }
+  })
+
+  it('makes SHADE\'s database role as the template\'s script does, with the password from its file', () => {
+    const script = initScript(readFileSync(`${root}deploy/server/${file}`, 'utf8'))
+    expect(script).toContain('password="$$(cat /run/secrets/shade-db-password)"')
+    const statements = (text: string) => text.split('\n').filter(line => /^\s+(CREATE|psql)/.test(line)).map(line => line.replace(/password="[^"]*"/, 'password=…'))
+    expect(statements(script)).toEqual(statements(initScript(compose)))
+  })
+})

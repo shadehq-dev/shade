@@ -13,6 +13,9 @@ import { securityTxt } from '../http/security-txt.ts'
 /** No plugins under SHADE_MAINTENANCE: one array, so apiDocument's cache (one document per array) hits. */
 const NO_PLUGINS: readonly ShadePlugin[] = []
 
+/** The readiness answer's path: Docker's health check, the proxy's and `shade update` wait on it (deploy/routes.ts). */
+export const HEALTH_PATH = '/health'
+
 /**
  * The health checks, on every container role (decision 0002 point 15). `GET /health/live`: the process answers, nothing else is
  * checked, so a restart is never caused by a database or Redis outage. `GET /health`, the readiness answer Docker's
@@ -23,7 +26,7 @@ const NO_PLUGINS: readonly ShadePlugin[] = []
 export function healthRoute(app: Hono<AppEnv>, config: Config): void {
   app.get('/health/live', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
   let readiness: ReturnType<typeof readinessOf> | undefined
-  app.get('/health', async (c) => {
+  app.get(HEALTH_PATH, async (c) => {
     readiness ??= readinessOf(c.var.runtime)
     const { ok, checks } = await readiness()
     return c.json({ ok, role: config.SHADE_API_ROLE, checks }, ok ? 200 : 503)
