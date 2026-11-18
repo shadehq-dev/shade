@@ -65,7 +65,10 @@ What changed against the old records:
      about one address across core and every plugin, including plugins that are switched off and the backups of
      uninstalled ones (found, but kept whole, since a backup holds other people's data too). What the law keeps (orders,
      paid payments) is counted instead of deleted, and so are a team member's account and their entries in the audit
-     log, which are security records. A source that keeps nothing personal says why (`keepReason`). A source that fails
+     log, which are security records. (to be built, [0055](0055-the-business-layer.md) point 7.9) A fiscal record
+     (an issued invoice, credit invoice or receipt) is kept by law: core's privacy owns that rule, so an erasure
+     counts it as kept, with its end date (seven years in the Netherlands), and erases it once that date has passed.
+     A source that keeps nothing personal says why (`keepReason`). A source that fails
      stops the erase; what was erased before it, and which source failed, are in the audit entry. A lookup is audited
      without the address. The Personal data screen also finds failed sign-in entries of the audit log by the address
      tried (`team.login-failed`, `shade/features/team/server/kept-data.ts`; old 0054 point 7).
@@ -315,7 +318,11 @@ What changed against the old records:
    ([0019](0019-errors-alerts-and-security-testing.md) points 8 and 11.5): the official plugin
    `shade-plugin-error-forwarding` (`plugins/error-forwarding`), whose servers are its settings, and core's
    error-reporting port. Both are off until set; the docs say to keep the server in the EU.
-9. **The shop's tax and shipping rules** (the commerce plugin; old 0028, old 0029, old 0030):
+9. **The shop's tax and shipping rules** (the commerce plugin; old 0028, old 0029, old 0030). (to be built) The VAT
+   categories, rates, reverse charge, exports and the One-Stop-Shop split move out of commerce into the business
+   layer's tax part ([0055](0055-the-business-layer.md) point 7.6), so events, memberships, rentals and quotes charge
+   VAT the same way; invoice numbers and the invoices themselves become its numbering and fiscal records (points 7.7
+   and 7.9). The rules below stay as they are:
    - **Prices include VAT, with a VAT category per product**: standard (the default), reduced or zero (batch K3,
      17 November 2026; before, the product stored the Dutch percentage); all variants share it. The rate charged is the
      category's in the VAT country: in the Netherlands 21, 9 or 0. A stored category the code doesn't know fails
@@ -346,7 +353,9 @@ What changed against the old records:
      VAT number. A business in another EU country whose number has that country's format pays the price without Dutch
      VAT and no VAT is charged ("VAT reverse-charged (Article 196 VAT Directive)", with company and number); a Dutch
      business pays Dutch VAT; a number that doesn't fit the delivery country is refused at checkout. The number's format
-     is checked, never VIES: that lookup is the business's own step (no outside services), and the help text says so.
+     is checked. A VIES check is optional and declared (to be built, [0055](0055-the-business-layer.md) point 7.6):
+     off by default, since no outside service is called unless the business chooses it (point 3); when VIES does not
+     answer, the format check decides and the order says so.
    - **Shipping by weight**: a weight per variant in grams with packaging (empty weighs nothing; a nullable
      `weight_grams` column on the variant tables); the parcel's weight is the sum of each line's weight × quantity. Up
      to 10 weight bands add a surcharge on top of the country's amount (or the shop's one amount); the heaviest band the
@@ -515,3 +524,4 @@ What changed against the old records:
   [0053](0053-plugins-stay-apart-and-connect.md) and [0054](0054-organisations-group-accounts.md), to be built).
 - 18 November 2026: privacy finds, exports and erases by contact (point 3; batch C12b); a source may erase part and keep the rest.
 - 18 November 2026: an erasure keeps an objection to list mail as a keyed hash of the address only (point 3; [0010](0010-services-shade-gives-plugins.md) point 31.6).
+- 18 November 2026: a fiscal record is kept by law with an end date, a rule of core's privacy (point 3); VAT moves to the business layer's tax part and VIES becomes an optional, declared check (point 9; [0055](0055-the-business-layer.md)) (Dimitri).

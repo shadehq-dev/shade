@@ -131,7 +131,11 @@ them services), and a plugin calls one small interface.
      ([0007](0007-trusted-and-untrusted-plugins.md)); `email.toAdmins` resolves to counts only, so a sandbox never
      learns the admins' addresses.
 8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed on 24 October 2026, with
-   the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021).
+   the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021). (to be built: split by
+   [0055](0055-the-business-layer.md) point 8 in batch E1) Opening periods and closed days become the business
+   layer's time rules, `calendar_bookings` become holds, and slot length, places, buffer, notice, horizon, slot
+   generation and the booking-rule half of `CalendarEditor` move into appointments; the `calendars` capability and
+   its feature switch go. The bullets below describe the part as built until then.
    - Calendars belong to a plugin (`ensureCalendar(ctx, key, name)`, with the `calendars` capability), created closed
      until they get hours: opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each
      booking, closed days, minimum notice and how far ahead.
@@ -1060,3 +1064,4 @@ them services), and a plugin calls one small interface.
 - 17 November 2026: point 31, bulk mail rules (double opt-in with proof, `List-Unsubscribe` with one click, suppression per list, bulk apart from transactional mail; batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9); experimental in the SDK.
 - 17 November 2026: point 32, editable emails for plugins (the manifest part `emailTemplates`, `composePluginEmail`, the Plugins group on the Messages screen) and address watchers as an event (`team.member.email-changed`); batch C8 of [0049](0049-what-belongs-in-core.md) point 9.9; experimental in the SDK.
 - 18 November 2026: point 31.6, an erased person's unsubscribe or complaint is kept as a keyed hash of the address only and checked before every bulk send and import (GDPR Art. 21(3)); point 31.7, `importBulkSubscribers`; point 31.8, the Lists screen (`private.read`); the old 31.7 is 31.9 (a follow-up to batch C4).
+- 18 November 2026: point 8, calendars, is split by [0055](0055-the-business-layer.md) point 8 (time rules and holds in the business layer, booking rules in appointments; the capability goes), to be built in E1 (Dimitri).

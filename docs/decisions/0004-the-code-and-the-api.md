@@ -102,6 +102,9 @@ What changed against the old records:
    - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
      media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, realtime,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
+   - **business** (to be built, [0055](0055-the-business-layer.md)): facts several product plugins must agree on:
+     contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
+     acceptance; above foundation and below content;
    - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
    - **publishing**: publishing; delivery (the content API, rebuilds, frontends); rendering;
    - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, programs, backups
@@ -675,3 +678,4 @@ What changed against the old records:
 - 17 November 2026: the kernel's `HookPayloads` and the features' `server/hooks.ts` removed with the hooks: a part tells
   others through events (points 5, 20.3 and 20.4, and the types the kernel names; [0051](0051-one-event-bus.md)), and `users` loses `canGive`
   (point 18), batch K2 (mess review rank 2).
+- 18 November 2026: point 5 gets the business layer between foundation and content ([0055](0055-the-business-layer.md)); the map follows with its first batch (Dimitri).
