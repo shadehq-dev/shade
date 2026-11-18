@@ -41,7 +41,7 @@ test('switches forms off and on from the Settings screen: the inbox goes, /api/f
     await expect(page.getByRole('link', { name: /Form submissions/ }).first()).toBeVisible()
     await page.goto('/settings#features')
     const card = page.getByTestId('feature-switches')
-    await expect(card.getByRole('switch')).toHaveCount(8)
+    await expect(card.getByRole('switch')).toHaveCount(7)
     await expectAccessible(page)
     const forms = card.getByRole('switch', { name: 'Forms' })
     await expect(forms).toBeChecked()
