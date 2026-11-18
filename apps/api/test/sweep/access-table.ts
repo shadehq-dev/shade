@@ -227,9 +227,9 @@ GET /api/v1/openapi.json                                           200       200
 GET /api/v1/user/access-probe/build                                404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/access-probe/editors                              404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/account/data                                      401       200  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/user/auth/*                                            404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/content-probe/mine                                401       200  401    401    401  401   401  401       401         401 401       401        401
 GET /api/v1/user/content-probe/posts                               200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/user/session                                           200       200  200    200    200  200   200  200       200         200 200       200        200
 GET /api/v1/user/links                                             404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/v1/user/sandbox-probe/open                                200       200  200    200    200  200   200  200       200         200 200       200        200
 GET /api/v1/user/user-probe/members/ping                           401       403  401    401    401  401   401  401       401         401 401       401        401
@@ -386,7 +386,7 @@ POST /api/v1/user/access-probe/hook                                401       401
 POST /api/v1/user/access-probe/hook#signed                         200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/account/confirm                                  422       422  422    422    422  422   422  422       422         422 422       422        422
 POST /api/v1/user/account/consent-receipt                          422       422  422    422    422  422   422  422       422         422 422       422        422
-POST /api/v1/user/auth/*                                           404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/user/account/delete                                   401       401  401    401    401  401   401  401       401         401 401       401        401
 POST /api/v1/user/content-probe/posts                              200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/content-probe/posts/:id/publish                  403       403  403    403    403  403   403  403       403         403 403       403        403
 POST /api/v1/user/email/events/:token                              404       404  404    404    404  404   404  404       404         404 404       404        404
@@ -395,8 +395,13 @@ POST /api/v1/user/forms/:id/submit                                 404       404
 POST /api/v1/user/links                                            404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/links/peek                                       200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/links/redeem                                     200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/user/password-reset                                   200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/user/password-reset/confirm                           422       422  422    422    422  422   422  422       422         422 422       422        422
 POST /api/v1/user/payments/webhook                                 409       409  409    409    409  409   409  409       409         409 409       409        409
 POST /api/v1/user/sandbox-probe/editors                            404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/user/sign-in                                          401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/user/sign-out                                         200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/user/sign-up                                          200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/slot-probe/check                                 404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/slot-probe/echo                                  404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/user-probe/notes                                 401       200  401    401    401  401   401  401       401         401 401       401        401

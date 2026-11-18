@@ -24,8 +24,10 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     shows every date in), `PUT /api/account/locale`, `POST /api/account/password` (own password, or another team member's with
     `userId`)
 - **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `custom_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
-- **Tables**: `team_members` (`teamMembers`; email, name, role, active, two_factor_enabled, last_login_at, locale…), plus Better Auth's
-  `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
+- **Tables**: `team_members` (`teamMembers`; email, name, role, active, last_login_at, locale…), `team_links` (SHADE's
+  own password, email-change and passkey-leave links), plus Better Auth's `auth_users` (its copy of a member with a
+  password: address, name, `email_verified`, `image`, `two_factor_enabled`), `auth_sessions`, `auth_accounts`,
+  `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
   (decision 0008), which no account can have: the team schemas take `TeamRole`.
 - **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
@@ -213,10 +215,18 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 - Better Auth setup: `shade/features/team/server/auth.ts` (`teamBetterAuth`). It holds the AI/inactive refusal
   (session `create.before` hook), the `team.login` audit and `last_login_at` update (`create.after`), and the passkey
   audit entries. Better Auth and its passkey plugin take about a second to import, so nothing imports `auth.ts`
-  directly: `auth-loader.ts` does on the first `createTeamAuth(options)` (async), and is what core's barrel exports,
-  with `isAuthRefusal`, `confirmWithPasskey` and, from `auth-common.ts`, the settings both read (`TeamAuthOptions`,
-  `SESSION_TTL_SECONDS`, `SESSION_UPDATE_AGE_SECONDS`, `PUBLIC_AUTH_PATHS`…). A plugin's manifest, the admin's
-  build and the worker never load Better Auth.
+  directly: `auth-loader.ts` does on the first `createTeamAuth(options)` (async), which returns an opaque `TeamAuth`
+  handle (`{ address }`), and is what core's barrel exports: the calls on it (`readTeamSession`, `signInTeamMember`,
+  `checkTeamCode`, `checkTeamPassword`, `startTeamTwoFactor`, `stopTeamTwoFactor`, `signOutTeamSession`,
+  `changeOwnTeamPassword`, `teamPasskeyOptions`, `confirmTeamPasskey`, `handleTeamAuth` for the passkey endpoints)
+  and, from `auth-common.ts`, SHADE's `AuthRefusal` (a refusal with Better Auth's code, `isAuthRefusal`) and the
+  settings both read (`TeamAuthOptions`, `SESSION_TTL_SECONDS`, `SESSION_UPDATE_AGE_SECONDS`, `PUBLIC_AUTH_PATHS`…).
+  No Better Auth type leaves `auth.ts`. A plugin's manifest, the admin's build and the worker never load Better Auth.
+- Better Auth's tables: only `auth.ts` (Better Auth itself) and `auth-store.ts` use them (batch AU1; core's
+  `auth.test.ts` holds it). `auth-store.ts` keeps Better Auth's copy of a member in step (`storePasswordHash`,
+  `setPasswordOf`, `followTeamMember` after an address or name change), ends sessions (`endTeamSessions`), removes a
+  password or two-factor, reads two-factor's state (`withTwoFactor`, `secondFactorsOf`) and a password hash
+  (`passwordHashOf`), purges expired sessions and codes, and reseals two-factor values when APP_SECRET rotates.
   Created lazily in `apps/api/src/bootstrap/runtime.ts` (`runtime.auth` is a promise, awaited where it is used; the
   `admin` and `all` roles start loading it once they listen) from `APP_SECRET` and `SHADE_ADMIN_URL` (else `SHADE_API_URL`): Better Auth answers, and binds passkeys, on the admin's address. With an address of its own, `apps/api/src/http/controllers/admin.ts` leads admin screens opened elsewhere there (308), and `apps/api/test/config.addresses.test.ts` and e2e `admin-address.spec.ts` test it.
 - Hashing: `shade/features/team/server/crypto.ts` (`hashPassword`, `verifyPassword`; also API token helpers).
@@ -236,9 +246,8 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   `team.login-failed` entry.
 - Services in `shade/features/team/server/team.ts`: `signIn`, `verifyTwoFactor`, `startTwoFactor`,
   `confirmTwoFactor`, `disableTwoFactor`, `resetTwoFactor`, `signOut`, `resolveSession`, `getCurrentTeamMember`,
-  `changePassword`. They call `auth.api` and map Better Auth's refusals to `ShadeError`, telling them from failures
-  with `isAuthRefusal` (and the `AuthRefusal` type) from `auth-loader.ts`: the service imports nothing of Better Auth
-  itself.
+  `changePassword`. They call `auth-loader.ts`'s functions and map refusals to `ShadeError`, telling them from
+  failures with `isAuthRefusal`: the service imports nothing of Better Auth itself.
 - **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `users/server/auth.ts` and the
   admin's `team/admin/composables/usePasskeys.ts` import Better Auth. The team's instance loads `two-factor`,
   `passkey` and SHADE's `shade-sign-in`; the users' none. `better-auth` and `@better-auth/passkey` are pinned to
@@ -258,8 +267,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
     `verify-authentication` rate limited first, the path read by `teamAuthPath`: repeated slashes as one, lower case)
   - `POST /api/account/password`, `POST /api/account/two-factor/start|confirm|disable`
   - `POST /api/team/:id/reset-two-factor` (`apps/api/src/http/controllers/team.ts`)
-- Tables: `users` (`two_factor_enabled`, `last_login_at`) in `shade/kernel/identity/identity.sql.ts`;
-  in `shade/features/team/server/team.sql.ts` `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`.
+- Tables: `team_members` (`last_login_at`) in `shade/kernel/identity/identity.sql.ts`; in
+  `shade/features/team/server/team.sql.ts` `team_links`, `auth_users` (`two_factor_enabled`), `auth_sessions`,
+  `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`.
 - Admin: `shade/features/team/admin/pages/login.vue`, `pages/account.vue`, `components/AccountSecurity.vue`
   (QR code rendered with `uqr`), `composables/useSession.ts`, `composables/usePasskeys.ts` (Better Auth's browser
   client with the passkey plugin); route guard `apps/admin/app/middleware/auth.global.ts`; *Log out* in
@@ -318,8 +328,8 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 - `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app and Better Auth): when the
   password hash fails, `POST /api/auth/login` answers 500, the error log records it and no `team.login-failed` is
   written; once hashing works the right password signs in and a wrong one is a 401 with one failed sign-in. The same
-  for a visitor's `POST /api/v1/user/auth/sign-in/email` (500 in the error log; then 200, and a wrong password
-  Better Auth's 401, not logged). With one place and the visitors' line full, a visitor's sign-in answers 503
+  for a visitor's `POST /api/v1/user/sign-in` (500 in the error log; then 200, and a wrong password a 401, not
+  logged). With one place and the visitors' line full, a visitor's sign-in answers 503
   `UNAVAILABLE`, recorded in the error log, while an editor's sign-in waits in their own line and gets in.
 - `apps/api/test/bootstrap/app.test.ts`: malformed JSON (422) and oversized bodies (413) on `/api/auth/login`.
 - `e2e/tests/login.spec.ts`: redirect to the login page when signed out; wrong password message.
@@ -569,7 +579,7 @@ Facts the guide used to give, kept here for developers.
   Auth's own endpoints are reachable only for passkeys (`/api/auth/passkey/*`), because the passkey exchange runs in
   the browser; on those, Better Auth refuses POST requests that carry cookies from an origin other than the admin's.
 - Team forgot password: `/forgot-password` page; the email links to `/reset-password?token=…`, valid once for an hour.
-  The token is random; only its SHA-256 is stored, in `auth_verifications` under `shade-password:`. Saving a new
+  The token is random; only its SHA-256 is stored, in `team_links` (kind `password`). Saving a new
   password ends every session and removes all the account's links. Routes `POST /api/auth/forgot-password` and `POST
   /api/auth/reset-password` have the sign-in rate limit; forgot-password answers at once and sends the email
   afterwards, so its timing does not tell whether an account exists.

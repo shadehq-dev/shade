@@ -4,7 +4,8 @@ import { setEditorLanguages } from '../../email/server/index.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { findAuditEntries } from '../../audit/server/index.ts'
-import { apiTokens, authSessions, authVerifications } from './team.sql.ts'
+import { apiTokens, teamLinks } from './team.sql.ts'
+import { purgeExpiredSignIns } from './auth-store.ts'
 import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
@@ -61,8 +62,8 @@ registerRetention({
   purge: purgeTokenRequests
 })
 
-// Editors' sessions and sign-in codes (decision 0006): Better Auth refuses expired ones but never deletes them, and
-// they hold an IP address and a browser.
+// Editors' sessions, sign-in codes and links (decision 0006): Better Auth refuses expired ones but never deletes them,
+// and sessions hold an IP address and a browser.
 registerRetention({
   key: 'expired-sessions',
   label: 'retention.kinds.expiredSessions',
@@ -70,9 +71,8 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   purge: async (db, before) => {
-    const sessions = await db.delete(authSessions).where(lt(authSessions.expiresAt, before)).returning({ id: authSessions.id })
-    const codes = await db.delete(authVerifications).where(lt(authVerifications.expiresAt, before)).returning({ id: authVerifications.id })
-    return sessions.length + codes.length
+    const links = await db.delete(teamLinks).where(lt(teamLinks.expiresAt, before)).returning({ id: teamLinks.id })
+    return await purgeExpiredSignIns(db, before) + links.length
   }
 })
 

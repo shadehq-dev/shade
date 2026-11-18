@@ -10,6 +10,7 @@ import { confirmAccountContact, confirmContact, findOrAddContact, getContact, li
 import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 describe('contacts (decision 0053 point 6)', () => {
   let test: TestDatabase
@@ -52,7 +53,7 @@ describe('contacts (decision 0053 point 6)', () => {
   })
 
   it('never links an account by a typed address, only when the person signs in with it', async () => {
-    const [user] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning()
+    const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
     const id = await findOrAddContact(ctx(), { email: 'ann@example.org' })
     expect((await getContact(ctx(), id)).accountId).toBeNull()
 
@@ -116,7 +117,7 @@ describe('contacts (decision 0053 point 6)', () => {
   })
 
   it('finds the contacts linked to the account with the address, whatever their own address', async () => {
-    const [user] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning()
+    const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
     await confirmAccountContact(test.db, { id: user!.id, email: 'old@example.org' })
     const found = await findPersonalData(ctx(), { email: 'ann@example.org' })
     expect(found.kinds.find(kind => kind.key === 'contacts')?.records).toEqual([expect.objectContaining({ email: 'old@example.org' })])

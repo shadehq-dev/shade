@@ -64,7 +64,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     const spoofed = { 'x-shade-proxy-secret': 'guess', 'x-shade-client-ip': '198.51.100.1' }
     const options = { proxySecret: secret, clientIp: '203.0.113.7' }
     const { calls, fetch } = upstream()
-    await forward(new Request('https://site.example/api/v1/user/auth/sign-in/email', { method: 'POST', body: '{}', headers: spoofed }), targets, { fetch, ...options })
+    await forward(new Request('https://site.example/api/v1/user/sign-in', { method: 'POST', body: '{}', headers: spoofed }), targets, { fetch, ...options })
     const toApi = new Headers(calls[0]!.init.headers)
     expect(toApi.get('x-shade-proxy-secret')).toBe(secret)
     expect(toApi.get('x-shade-client-ip')).toBe('203.0.113.7')
@@ -91,7 +91,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
       headers.append('set-cookie', 'shade_user.state=x; Path=/')
       return new Response(null, { status: 302, headers })
     }
-    const response = (await forward(new Request('https://site.example/api/v1/user/auth/sign-in/email', { method: 'POST', body: '{}' }), targets, { fetch: upstream(answer).fetch }))!
+    const response = (await forward(new Request('https://site.example/api/v1/user/sign-in', { method: 'POST', body: '{}' }), targets, { fetch: upstream(answer).fetch }))!
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/account/')
     expect(response.headers.getSetCookie()).toEqual(['shade_user.session=new; Path=/; HttpOnly; Secure', 'shade_user.state=x; Path=/'])

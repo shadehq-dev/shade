@@ -83,14 +83,15 @@
       "confirmedOnly": "Rollen worden alleen gegeven aan accounts met een bevestigd adres",
       "setUpEmail": "Stel eerst e-mail in: gebruikers bevestigen hun adres per e-mail",
       "passwordWrong": "Dat wachtwoord klopt niet",
-      "resetTokenInBody": "Het resettoken hoort in de body van het verzoek",
       "hasRole": "De gebruiker heeft deze rol al",
       "defaultRole": "Elk account met een bevestigd adres heeft deze rol al",
       "alreadyConfirmed": "Dit adres is al bevestigd",
       "linkExpired": "Deze link werkt niet meer",
       "stillNeeded": "Gebruikersaccounts zijn nog nodig voor een plugin met gebruikersrollen of -routes: zet die eerst uit",
       "userNotFound": "Gebruiker niet gevonden",
-      "signedInOnly": "Alleen een ingelogde gebruiker geeft rollen"
+      "signedInOnly": "Alleen een ingelogde gebruiker geeft rollen",
+      "notConfirmed": "Bevestig eerst je adres, met de link in de e-mail",
+      "passwordLength": "Kies een wachtwoord van {min} tot {max} tekens"
     }
   }
 }

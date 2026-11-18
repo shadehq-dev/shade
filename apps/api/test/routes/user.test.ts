@@ -22,7 +22,7 @@ describe('visitor routes', () => {
   function app() {
     return testApp(test.db, { redis: redis.connect() })
   }
-  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/user/auth/sign-in/email', {
+  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/user/sign-in', {
     method: 'POST',
     body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password' }),
     headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test', 'x-forwarded-for': ip }
@@ -70,7 +70,7 @@ describe('visitor routes', () => {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': 'GET', 'x-forwarded-for': '203.0.113.21' }
     })
-    for (const path of ['/api/v1/user/account/data', '/api/v1/user/auth/get-session']) {
+    for (const path of ['/api/v1/user/account/data', '/api/v1/user/session']) {
       const site = await preflight('https://www.example.test', path)
       expect(site.headers.get('access-control-allow-origin'), path).toBe('https://www.example.test')
       expect(site.headers.get('access-control-allow-credentials'), path).toBe('true')

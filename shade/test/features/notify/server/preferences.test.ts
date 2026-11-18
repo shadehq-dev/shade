@@ -15,6 +15,7 @@ import { registerProviderSetup } from '../../../../features/providers/server/ind
 import { registerNotifyChannel, unregisterNotifyChannel } from '../../../../features/notify/server/channels.ts'
 import { chooseNotifyChannels, notifyChoices } from '../../../../features/notify/server/preferences.ts'
 import '../../../../features/notify/server/notify.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * A person's own choice of notify channels (decision 0049 point 9.6): only the signed-in user of a plugin's user route
@@ -46,8 +47,8 @@ describe('notify channel choices (decision 0049 point 9.6)', () => {
   })
   beforeEach(async () => {
     for (const table of [tables.notifyChannelChoices, tables.users]) await test.db.delete(table)
-    ann = (await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning({ id: tables.users.id }))[0]!.id
-    bob = (await test.db.insert(tables.users).values({ email: 'bob@example.org', name: 'Bob', emailVerified: true }).returning({ id: tables.users.id }))[0]!.id
+    ann = (await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }]))[0]!.id
+    bob = (await insertUsers(test.db, [{ email: 'bob@example.org', name: 'Bob' }]))[0]!.id
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }

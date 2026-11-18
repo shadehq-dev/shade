@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { cookieOf, postJson, type Send } from './http.ts'
 
 /*
- * Signing in, in the API's tests: the team's (`/api/auth/login`) and visitors' (`/api/v1/user/auth/*`), with the one
+ * Signing in, in the API's tests: the team's (`/api/auth/login`) and visitors' (`/api/v1/user/sign-in` …), with the one
  * password the tests give the accounts they make. For tests only.
  */
 
@@ -36,10 +36,17 @@ export async function signInTeam(send: Send, email: string, headers: Record<stri
  */
 export async function signUpUser(send: Send, db: TestDatabase['db'], email: string, headers: Record<string, string>, name = email.split('@')[0]!): Promise<{ response: Response, cookie: string }> {
   const api = { request: send }
-  const up = await postJson(api, '/api/v1/user/auth/sign-up/email', { name, email, password: TEST_PASSWORD }, headers)
+  const up = await postJson(api, '/api/v1/user/sign-up', { name, email, password: TEST_PASSWORD }, headers)
   expect(up.ok).toBe(true)
-  await db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-  const response = await postJson(api, '/api/v1/user/auth/sign-in/email', { email, password: TEST_PASSWORD }, headers)
+  await db.update(tables.userLogins).set({ emailVerified: true }).where(eq(tables.userLogins.email, email))
+  const response = await postJson(api, '/api/v1/user/sign-in', { email, password: TEST_PASSWORD }, headers)
   expect(response.ok).toBe(true)
   return { response, cookie: cookieOf(response) }
+}
+
+/** Signs a user in again (one `signUpUser` made) and checks it worked: their session cookie. */
+export async function signInUser(send: Send, email: string, headers: Record<string, string>): Promise<string> {
+  const response = await postJson({ request: send }, '/api/v1/user/sign-in', { email, password: TEST_PASSWORD }, headers)
+  expect(response.ok, `signing in ${email}`).toBe(true)
+  return cookieOf(response)
 }

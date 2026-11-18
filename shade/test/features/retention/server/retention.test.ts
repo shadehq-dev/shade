@@ -149,9 +149,10 @@ describe('retention', () => {
     await test.db.insert(tables.authSessions).values([{ token: 'old', userId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: user!.id, expiresAt: NOW }])
     await test.db.insert(tables.userSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
     await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
+    await test.db.insert(tables.teamLinks).values({ kind: 'password', key: 'old', memberId: user!.id, expiresAt: daysAgo(2) })
     await test.db.insert(tables.userVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
     // Editors' sign-ins are users' kind, visitors' their own (cleanup step 5).
-    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 2, 'expired-user-sessions': 1 })
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3, 'expired-user-sessions': 1 })
     expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
     expect((await test.db.select().from(tables.userSessions)).map(row => row.token)).toEqual(['live'])
     expect(await test.db.$count(tables.userVerifications)).toBe(1)

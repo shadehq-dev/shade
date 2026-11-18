@@ -134,6 +134,13 @@
       "when": 1795012093276,
       "tag": "0018_terms_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795018932699,
+      "tag": "0019_team_users_auth_tables_apart",
+      "breakpoints": true
     }
   ]
 }

@@ -1,14 +1,34 @@
 import { ApiTokenKind } from '../shared/auth.ts'
-import { boolean, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 export const apiTokenKindEnum = pgEnum('api_token_kind', enumValues(ApiTokenKind))
+/** What a row of `team_links` is (`teamLinks`). */
+export const teamLinkKindEnum = pgEnum('team_link_kind', ['password', 'email', 'passkey'])
 
 /*
  * Better Auth's tables (decision 0006), under its field names. Better Auth answers "who is this"; roles,
- * permissions and the audit log stay SHADE's own.
+ * permissions and the audit log stay SHADE's own. Only auth.ts (Better Auth itself) and auth-store.ts write them.
  */
+
+/**
+ * Better Auth's own copy of a team member who can sign in (its "user"), by the member's id: the address and name it
+ * signs in by, kept in step with `team_members` by auth-store.ts, and what only Better Auth needs (`email_verified`,
+ * `image`, two-factor's `two_factor_enabled`). Made when the member gets a password.
+ */
+export const authUsers = pgTable('auth_users', {
+  id: uuid('id').primaryKey().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  /** Lowercase, as the member's. */
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  /** True once the member confirmed their authenticator app (Better Auth's two-factor plugin). */
+  twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
 
 /** Signed-in editors. The cookie carries the token, signed with APP_SECRET. */
 export const authSessions = pgTable('auth_sessions', {
@@ -44,7 +64,7 @@ export const authAccounts = pgTable('auth_accounts', {
   index('auth_accounts_user_id_idx').on(t.userId)
 ])
 
-/** One-time values (email verification, password reset links). */
+/** Better Auth's one-time values (its own; SHADE's links are in `team_links`). */
 export const authVerifications = pgTable('auth_verifications', {
   id: id(),
   identifier: text('identifier').notNull(),
@@ -86,6 +106,27 @@ export const authPasskeys = pgTable('auth_passkeys', {
 }, t => [
   index('auth_passkeys_user_id_idx').on(t.userId),
   index('auth_passkeys_credential_id_idx').on(t.credentialID)
+])
+
+/**
+ * SHADE's own one-time values for the team (decision 0006), never Better Auth's: an emailed link to choose a password
+ * (`password`: an invitation or a reset) or to confirm a new address (`email`, with `new_email`), by the SHA-256 of its
+ * token; and a session's leave to add a passkey (`passkey`), by the session's id, for five minutes.
+ */
+export const teamLinks = pgTable('team_links', {
+  id: id(),
+  kind: teamLinkKindEnum('kind').notNull(),
+  /** The SHA-256 of a link's token, or the session's id of a leave to add a passkey. */
+  key: text('key').notNull(),
+  memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  /** The address an `email` link changes to. */
+  newEmail: text('new_email'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt()
+}, t => [
+  unique('team_links_kind_key_key').on(t.kind, t.key),
+  index('team_links_member_id_idx').on(t.memberId),
+  index('team_links_expires_at_idx').on(t.expiresAt)
 ])
 
 export const apiTokens = pgTable('api_tokens', {

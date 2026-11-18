@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEnv } from '../../../src/http/env.ts'
 import { onError } from '../../../src/http/errors.ts'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
@@ -9,6 +9,25 @@ import { memoryRedis } from '../../testing/redis.ts'
 import { postJson } from '../../testing/http.ts'
 import { routes } from '../../../src/http/router.ts'
 import * as auth from '../../../src/http/controllers/auth.ts'
+
+/**
+ * What reached the team's sign-in behind the routes: its stand-ins below record the attempts. A password always needs
+ * a code next, no code is ever right, and the session is `session`.
+ */
+const stand = vi.hoisted(() => ({ handled: 0, tried: [] as string[], session: null as { id: string, memberId: string } | null }))
+
+// The team's sign-in (core's auth-loader.ts, as the API and core's team part import it), with stand-ins for the calls
+// the sign-in routes make.
+vi.mock('../../../../../shade/features/team/server/auth-loader.ts', async (importOriginal) => {
+  const loader = await importOriginal<typeof import('../../../../../shade/features/team/server/auth-loader.ts')>()
+  return {
+    ...loader,
+    readTeamSession: vi.fn(async () => ({ session: stand.session, headers: new Headers() })),
+    handleTeamAuth: vi.fn(async () => (stand.handled++, Response.json({ ok: true }))),
+    signInTeamMember: vi.fn(async () => (stand.tried.push('password'), { memberId: null, headers: new Headers() })),
+    checkTeamCode: vi.fn(async (_auth: unknown, input: { backup: boolean }) => (stand.tried.push(input.backup ? 'backup' : 'code'), { memberId: null, headers: new Headers() }))
+  }
+})
 
 /** The sign-in routes as routes/api.ts registers them, without the session and same-origin middleware. */
 function signInRoutes(app: Hono<AppEnv>) {
@@ -21,22 +40,22 @@ function signInRoutes(app: Hono<AppEnv>) {
 describe('passkey sign-in', () => {
   let test: TestDatabase
   let redis: RedisPorts
-  let handled: number
 
   beforeEach(async () => {
     test = await createTestDatabase()
     // The instance's Redis, in memory: the rate limits count on it, afresh with each case.
     redis = memoryRedis()
-    handled = 0
+    stand.handled = 0
+    stand.session = null
   })
   afterEach(async () => {
     await test.drop()
   })
 
-  /** The auth routes with a stand-in for Better Auth's handler, which counts what reaches it. */
-  function app(session: unknown = null) {
-    const auth = { handler: async () => (handled++, Response.json({ ok: true })), api: { getSession: async () => session } }
-    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth, redis } as unknown as Runtime
+  /** The auth routes, the sign-in's stand-ins counting what reaches it (`stand.handled`). */
+  function app(session: { id: string, memberId: string } | null = null) {
+    stand.session = session
+    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth: Promise.resolve({ address: 'http://localhost:3000' }), redis } as unknown as Runtime
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -57,7 +76,7 @@ describe('passkey sign-in', () => {
     expect(blocked.status).toBe(429)
     expect(await blocked.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
     expect((await post(api, '/passkey/verify-authentication/')).status).toBe(429)
-    expect(handled).toBe(10)
+    expect(stand.handled).toBe(10)
 
     // Another IP, and the options step, have their own budgets.
     expect((await post(api, '/passkey/verify-authentication', '198.51.100.1')).status).toBe(200)
@@ -65,47 +84,38 @@ describe('passkey sign-in', () => {
   })
 
   it('starts adding a passkey only after the password gave this session leave (review F2)', async () => {
-    const api = app({ session: { id: 'session-1' }, user: { id: '00000000-0000-0000-0000-000000000001' } })
+    const api = app({ id: 'session-1', memberId: '00000000-0000-0000-0000-000000000001' })
     const refused = await post(api, '/passkey/generate-register-options')
     expect(refused.status).toBe(403)
     expect(await refused.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
     expect((await post(api, '//Passkey/Generate-Register-Options/')).status).toBe(403)
-    expect(handled).toBe(0)
+    expect(stand.handled).toBe(0)
   })
 
   it('does not count the passkey endpoints that need a session', async () => {
     const api = app()
     for (let i = 0; i < 12; i++) expect((await post(api, '/passkey/list-user-passkeys')).status).toBe(200)
-    expect(handled).toBe(12)
+    expect(stand.handled).toBe(12)
   })
 })
 
 describe('password and code sign-in', () => {
   let test: TestDatabase
   let redis: RedisPorts
-  let tried: string[]
 
   beforeEach(async () => {
     test = await createTestDatabase()
     // The instance's Redis, in memory: the rate limits count on it, afresh with each case.
     redis = memoryRedis()
-    tried = []
+    stand.tried.length = 0
   })
   afterEach(async () => {
     await test.drop()
   })
 
-  /**
-   * The auth routes with a Better Auth stand-in that records the attempts: a password always needs a code next, and
-   * no code is ever right.
-   */
+  /** The auth routes, the sign-in's stand-ins recording the attempts (`stand.tried`). */
   function app() {
-    const answer = (what: string, response: unknown) => async () => {
-      tried.push(what)
-      return { response, headers: new Headers() }
-    }
-    const auth = { api: { signInEmail: answer('password', { twoFactorRedirect: true }), verifyTOTP: answer('code', {}), verifyBackupCode: answer('backup', {}) } }
-    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth, redis } as unknown as Runtime
+    const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth: Promise.resolve({ address: 'http://localhost:3000' }), redis } as unknown as Runtime
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -127,7 +137,7 @@ describe('password and code sign-in', () => {
     const blocked = await post(api, '/login', login)
     expect(blocked.status).toBe(429)
     expect(await blocked.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
-    expect(tried).toHaveLength(10)
+    expect(stand.tried).toHaveLength(10)
     expect((await post(api, '/login', login, '198.51.100.1')).status).toBe(200)
   })
 
@@ -136,7 +146,7 @@ describe('password and code sign-in', () => {
     for (let i = 0; i < 5; i++) expect((await post(api, '/two-factor', { code: '000000' })).status).toBe(401)
     for (let i = 0; i < 5; i++) expect((await post(api, '/two-factor', { code: 'abcde-fghij', backup: true })).status).toBe(401)
     expect((await post(api, '/two-factor', { code: '000000' })).status).toBe(429)
-    expect(tried.filter(what => what !== 'password')).toHaveLength(10)
+    expect(stand.tried.filter(what => what !== 'password')).toHaveLength(10)
     // Passwords have their own budget.
     expect((await post(api, '/login', { email: 'ann@example.com', password: 'wrong-password' })).status).toBe(200)
   })

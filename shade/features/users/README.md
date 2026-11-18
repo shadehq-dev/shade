@@ -12,11 +12,13 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   - `shared/users.ts`: `User`, `UserAccountSettings` (`{ enabled }`), `UserAccountSettingsView`
     (`+ emailReady`), `UserListQuery` (page, perPage, search), `UpdateUserInput` (a strict `{ name? }`:
     `emailVerified` and anything else is refused, decision 0006), `ConfirmUserAddressInput`
-    (`{ token, password }`, at most 4096 and 256 characters).
+    (`{ token, password }`, at most 4096 and 256 characters), and the user API's sign-in shapes (batch AU1):
+    `UserSignInInput`, `UserSignUpInput` (`back`: the page the emails lead back to), `UserPasswordResetInput`,
+    `UserNewPasswordInput`, `UserPasswordInput`, `UserSessionView` (`{ user: { name, email } | null }`).
   - `server/users.ts`: `isUserAccountsOn(db)`, `getUserAccountSettings`, `updateUserAccountSettings`,
     `listUsers`, `updateUser` (the name), `resendUserConfirmation`, `sendUserPasswordLink(ctx, id, send)`
     (an admin's link to choose a password: `settings.update`, NOT_FOUND, audited `users.password-link`; the route
-    passes Better Auth's `requestPasswordReset` in), `signOutUser`, `deleteUser`, `sendUserMail` (kinds
+    passes `requestUserPasswordReset` in), `signOutUser`, `deleteUser`, `sendUserMail` (kinds
     `verify`, `reset` and `exists`), `linkLanguage` (a Better Auth link's `callbackURL`, or a confirmation or reset
     link's own path when its fragment holds `confirm` or `reset`). The
     on/off setting is stored as provider settings under
@@ -25,8 +27,12 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     address (Better Auth's `session.create.after` in `server/auth.ts` calls `userSignedIn`): contacts confirms the
     contact of the address and links it to the account (decision 0053 point 6.3).
   - `server/auth.ts`: `userBetterAuth(options)`, imported on the first (async) `createUserAuth(options)` of
-    `server/auth-loader.ts`, which core's barrel exports with `handleUserAuth`, `confirmUserAddress` and
-    `resolveUserSession`; the settings and links both read are in `server/auth-common.ts`, so nothing that only
+    `server/auth-loader.ts`, which returns an opaque `UserAuth` handle (`{ address }`) and is what core's barrel
+    exports, with the calls on it: `readUserSession`, `signInUser`, `signUpUser`, `signOutUserSession`,
+    `requestUserPasswordReset`, `resetUserPassword`, `sendUserConfirmation`, `deleteOwnUserAccount`,
+    `confirmUserAddress` and `resolveUserSession` (each answers Better Auth's refusals as SHADE's errors, `refusalOf`:
+    `users.errors.passwordWrong`, `notConfirmed`, `passwordLength`, `linkExpired`, `limits.errors.users`; anything
+    else goes on to the API's error handler); the settings and links both read are in `server/auth-common.ts`, so nothing that only
     imports core loads Better Auth (Better Auth config; passwords hashed in the `users` line of
     `features/team/server/crypto.ts`; no Better Auth plugins; decision 0006, pre-account hijacking: `disabledPaths: ['/verify-email']`,
     `beforeEmailVerification` refusing any call with a request, `autoSignInAfterVerification: false`,
@@ -34,10 +40,8 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     `onExistingUserSignUp` sending the `exists` email with a reset link through `requestPasswordReset`; the
     confirmation email's link is `confirmationLink(...)`, every reset email's `resetLink(...)`; `hooks.before`
     answers 404 for Better Auth's `GET /reset-password/:token` (`RESET_REDIRECT_PATH`), the redirect that would put
-    the reset token in the site's query string; `onAPIError.onError` keeps every error that is not one of Better
-    Auth's refusals, and `handleUserAuth(auth, request)`, which the API's visitor auth route answers with, throws
-    it on to the API's `onError` once Better Auth has answered, so it is answered 500 or 503 and recorded in the error
-    log; Better Auth only logs what the hook itself throws since 1.7.9),
+    the reset token in the site's query string, should anything reach it: nothing serves Better Auth over HTTP;
+    `user.create.before` makes SHADE's `users` row first and gives Better Auth's copy, `user_logins`, its id),
     `confirmUserAddress(auth, db, { token, password }, headers)` (checks the token with `verifyJWT` and the
     instance's key, that it was sent to this account (its `userId`, which Better Auth binds a link to since 1.7.16),
     the password against the `credential` account with SHADE's `verifyPassword`, then calls Better
@@ -46,29 +50,35 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     `accountPage(back, siteOrigin)` (the account page the user came from on the site's origin, else `/account`,
     with the token in the fragment, `#confirm=<token>`, so it never reaches a server's log or analytics),
     `resetLink(betterAuthLink, token, siteOrigin)` (the same page with `#reset=<token>`),
-    `USER_AUTH_PATH = '/api/v1/user/auth'`,
+    `USER_AUTH_PATH` (Better Auth's own base path, which its links are built on; nothing is served there),
     `USER_SESSION_TTL_SECONDS`, `resolveUserSession(auth, headers)` (the user `{ id, email }` for
     plugins' user routes, only with a confirmed address, and Better Auth's renewed cookie).
   - `server/account-table.ts`: registers `users` as a table of people's accounts with privacy
     (`registerAccountTable`), so the loader can refuse a plugin table that refers to it without personal data
     covering it. Loaded with every feature part (`shade/exports/manifest-parts.ts`).
-  - `server/users.sql.ts`: the tables `users`, `user_sessions`, `user_accounts`, `user_verifications` and
-    `user_memberships`.
+  - `server/auth-store.ts`: the only other file that uses Better Auth's tables (batch AU1; core's team
+    `auth.test.ts` holds it): whether accounts are confirmed (`confirmedAmong`, `isConfirmed`), Better Auth's copy
+    following an admin's name change (`followUser`), sessions (`activeSessionCounts`, `lastSeenOf`,
+    `endUserSessions`) and the purge of expired ones (`purgeExpiredUserSignIns`).
+  - `server/users.sql.ts`: the tables `users`, `user_logins` (Better Auth's copy of an account: address, name,
+    `email_verified`, `image`), `user_sessions`, `user_accounts`, `user_verifications` and `user_memberships`.
+  - The user API's sign-in routes (`apps/api/src/routes/user.ts`, `apps/api/src/http/controllers/users.ts`):
+    `GET /api/v1/user/session`, `POST /api/v1/user/sign-in`, `sign-up`, `sign-out`, `password-reset`,
+    `password-reset/confirm` and `account/delete`, beside `account/confirm`; 404 while accounts are off, the site's
+    origin only, each limited per IP (`user.auth.<action>`) and sign-in, sign-up and reset links per address too.
   - `admin/pages/users.vue` (the Users screen, route `/users`), `admin/components/UserRolesModal.vue`,
     `admin/locales/{en,nl}.json`.
 - **Runtime**: `apps/api/src/bootstrap/runtime.ts` creates the user auth lazily with `APP_SECRET`,
   `SHADE_USER_URL` (else `SHADE_API_URL`) as base URL, the site origin and `sendUserMail`.
 - **API routes** (`apps/api/src/routes/user.ts`, actions in `http/controllers/users.ts` and `privacy.ts`):
-  - Public role: `GET|POST /api/v1/user/auth/*` → `users.auth`: 404 while accounts are off, for
-    `verify-email` in any spelling, and for `reset-password` other than POST (Better Auth's reset redirect), the
-    users feature's rule (`assertUserAuthRequest` in `features/users/server/users.ts`); then SHADE's rate limit by action (`userAuthAction(path)`: the first segment,
-    repeated slashes as one, lower case; decision 0006) and, for `sign-in`, `sign-up`, `send-verification-email` and
-    `request-password-reset`, per account (`ACCOUNT_LIMITS`: the body's `email` read from a copy of the request,
-    trimmed and lowercased; 422 without one; `sign-up` and `send-verification-email` share
-    `user.auth.email-account`, `request-password-reset` has `user.auth.reset-account` of its own), then Better
-    Auth's handler (the account page uses `get-session`,
-    `sign-up/email`, `sign-in/email`, `sign-out`, `request-password-reset`, `reset-password` with the token in the body,
-    `delete-user`).
+  - Public role, SHADE's own sign-in routes (batch AU1, decision 0006), each from the site's own pages only
+    (`originGuard(siteRule)`), 404 while accounts are off, limited per IP (`user.auth.<action>`, 10 a minute;
+    reading the session `user.auth.read`, 120) before the body is read, then by `ACCOUNT_LIMITS` per address for
+    `sign-in` (`user.auth.sign-in-account`), `sign-up` (`user.auth.email-account`) and `password-reset`
+    (`user.auth.reset-account`): `GET /session` (`{ user: { name, email } | null }`, no-store, a renewed cookie
+    forwarded), `POST /sign-in`, `/sign-up`, `/sign-out`, `/password-reset`, `/password-reset/confirm` (the token in the
+    body only) and `/account/delete` (the password). Better Auth itself is never served; `/api/v1/user/auth/*` falls to
+    the plugins' dispatcher, where `auth` is a reserved name, and answers 404.
   - Public role: `POST /api/v1/user/account/confirm` → `users.confirm` (decision 0006): 10 per IP a minute
     (`user.account.confirm`, refusals audited), 404 while accounts are off, 403 for an `Origin` other than the
     site's or `Sec-Fetch-Site: cross-site`, `ConfirmUserAddressInput`, 10 per link a quarter hour
@@ -77,11 +87,10 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     (the `/account/` prefix).
   - Admin role, a team member's session (`apps/api/src/http/controllers/users.ts`): `GET /api/users/settings`,
     `PUT /api/users/settings`, `GET /api/users` (search, page, perPage), `PATCH /api/users/:id` (the name
-    only), `POST /api/users/:id/resend-confirmation`, `POST /api/users/:id/password-link` (204; Better Auth's
-    reset email for the address, `redirectTo` the site's `/account`, its link `<site>/account#reset=<token>`), `POST /api/users/:id/sign-out`,
+    only), `POST /api/users/:id/resend-confirmation`, `POST /api/users/:id/password-link` (204; the reset email for the address, back to the site's `/account`, its link `<site>/account#reset=<token>`), `POST /api/users/:id/sign-out`,
     `DELETE /api/users/:id` (204).
   - The public role serves only `/health`, `/api/v1/openapi.json` (`routes/web.ts`), the user API:
-    `/api/v1/user/*`, user sign-in (`/api/v1/user/auth/*`) included, and the content API to read tokens
+    `/api/v1/user/*`, user sign-in (`/api/v1/user/session`, `sign-in` …) included, and the content API to read tokens
     (`routes/content.ts`, decision 0002 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
 - **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
   step 2). Their interactive parts use the tree's `account` action; `packages/render/src/account.ts` is its client
@@ -284,7 +293,7 @@ Facts the guide used to give, kept here for developers.
 - A part per visitor is a server island: `ShadeTree` renders it through `ShadeServerIsland.astro`
   (`@shadestack/astro/tree`) with Astro's `server:defer`; the static page holds an empty placeholder and the browser
   asks `/_server-islands/*`, which the site's Node server renders for this visitor. It detects a user by a
-  `shade_user.` cookie in the request; with one it calls `/api/v1/user/auth/get-session` on the API's public role
+  `shade_user.` cookie in the request; with one it calls `/api/v1/user/session` on the API's public role
   (`SHADE_USER_URL`, else `SHADE_API_URL`: in a split deployment the admin role doesn't serve the user API;
   `userSessionUrl`) and its formulas read `visitor.signedIn` and the allowed `name` and `email` (`visitorProjection`);
   otherwise `visitor.signedIn` is no; an unreachable API renders as signed out. The island's response is

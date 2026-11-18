@@ -1,11 +1,11 @@
-import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth-loader.ts'
-import { authPasskeys, authTwoFactors } from './team.sql.ts'
+import { checkTeamCode, checkTeamPassword, confirmTeamPasskey, isAuthRefusal, readTeamSession, teamPasskeyOptions, type TeamAuth } from './auth-loader.ts'
+import { secondFactorsOf } from './auth-store.ts'
+
+// The second factors a member set up are the auth store's (Better Auth's tables).
+export { secondFactorsOf }
 
 /*
  * Signing in again for one step that needs it (decision 0006; the plugin approval flow of decision 0007 point 6): the
@@ -14,23 +14,15 @@ import { authPasskeys, authTwoFactors } from './team.sql.ts'
  * team member, now.
  */
 
-/** The second factors a team member has set up: two-factor confirmed in an app, and passkeys. */
-export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
-  const [member] = await db.select({ twoFactorEnabled: teamMembers.twoFactorEnabled }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  const [app] = await db.select({ id: authTwoFactors.id }).from(authTwoFactors).where(and(eq(authTwoFactors.userId, memberId), eq(authTwoFactors.verified, true))).limit(1)
-  const [key] = await db.select({ id: authPasskeys.id }).from(authPasskeys).where(eq(authPasskeys.userId, memberId)).limit(1)
-  return { twoFactor: !!member?.twoFactorEnabled && !!app, passkey: !!key }
-}
-
 /**
  * The id of the session the request came with, when it is the signed-in team member's; else UNAUTHORIZED. FORBIDDEN
  * for an automation token (decision 0006 point 12): signing in again is a person's.
  */
 export async function currentSessionId(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<string> {
   assertInPerson(ctx.actor)
-  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
-  if (!session || session.user.id !== ctx.actor.id) throw unauthorized()
-  return session.session.id
+  const { session } = await readTeamSession(auth, headers)
+  if (!session || session.memberId !== ctx.actor.id) throw unauthorized()
+  return session.id
 }
 
 /**
@@ -39,8 +31,7 @@ export async function currentSessionId(ctx: ServiceContext, auth: TeamAuth, head
  */
 export async function passkeyConfirmationOptions(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<{ value: unknown, headers: Headers }> {
   await currentSessionId(ctx, auth, headers)
-  const result = await auth.api.generatePasskeyAuthenticationOptions({ headers, returnHeaders: true })
-  return { value: result.response, headers: result.headers }
+  return teamPasskeyOptions(auth, headers)
 }
 
 /** What confirming takes: the password with a code, or the password with a passkey assertion. */
@@ -70,23 +61,19 @@ export async function confirmIdentity(ctx: ServiceContext, auth: TeamAuth, heade
   if (input.code !== undefined && !factors.twoFactor) return null
   if (input.passkey !== undefined && !factors.passkey) return null
   try {
-    await auth.api.verifyPassword({ body: { password: input.password }, headers })
+    await checkTeamPassword(auth, input.password, headers)
   } catch (error) {
     if (isAuthRefusal(error)) return null
     throw error
   }
   if (input.passkey !== undefined) {
-    // Better Auth checks its shape (`verifyAuthenticationResponse`); anything else is no assertion. Kept: its type is
-    // WebAuthn's JSON from a package core doesn't depend on, and parsing it here again would duplicate that check.
-    const response = input.passkey as unknown as NonNullable<Parameters<TeamAuth['api']['verifyPasskeyAuthentication']>[0]>['body']['response']
-    const confirmed = await confirmWithPasskey(memberId, () => auth.api.verifyPasskeyAuthentication({ body: { response }, headers }))
+    const confirmed = await confirmTeamPasskey(auth, memberId, input.passkey, headers)
     return confirmed ? { sessionId, by: 'passkey' } : null
   }
   const code = input.code!.trim()
   const totp = /^\d{6}$/.test(code)
   try {
-    if (totp) await auth.api.verifyTOTP({ body: { code }, headers })
-    else await auth.api.verifyBackupCode({ body: { code, disableSession: true }, headers })
+    await checkTeamCode(auth, { code, backup: !totp }, headers, false)
   } catch (error) {
     if (isAuthRefusal(error)) return null
     throw error

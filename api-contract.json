@@ -575,6 +575,26 @@
     "GET /api/v1/user/account/data": {
       "auth": "userSession"
     },
+    "POST /api/v1/user/account/delete": {
+      "auth": "userSession",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "password"
+          ],
+          "type": "object"
+        }
+      }
+    },
     "POST /api/v1/user/email/events/{token}": {
       "auth": "none",
       "parameters": {
@@ -767,12 +787,191 @@
         }
       }
     },
+    "POST /api/v1/user/password-reset": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "back": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "POST /api/v1/user/password-reset/confirm": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "token": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "password",
+            "token"
+          ],
+          "type": "object"
+        }
+      }
+    },
     "POST /api/v1/user/payments/webhook": {
       "auth": "none",
       "body": {
         "type": "application/x-www-form-urlencoded",
         "required": true,
         "schema": {}
+      }
+    },
+    "GET /api/v1/user/session": {
+      "auth": "userSession",
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "name"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/user/sign-in": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            },
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email",
+            "password"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "name"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/user/sign-out": {
+      "auth": "userSession"
+    },
+    "POST /api/v1/user/sign-up": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "back": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email",
+            "name",
+            "password"
+          ],
+          "type": "object"
+        }
       }
     }
   }

@@ -9,7 +9,7 @@ describe('visitorProjection', () => {
     const api = { SHADE_API_URL: 'https://admin.example' }
     expect(await visitorProjection(api, 'shade_user.session=x', ['name', 'phone'], fetcher as unknown as typeof fetch)).toEqual({ name: 'Ada' })
     expect(await visitorProjection(api, 'shade_user.session=x', ['*'], fetcher as unknown as typeof fetch)).toEqual({ name: 'Ada', email: 'ada@example.com' })
-    expect(fetcher).toHaveBeenCalledWith('https://admin.example/api/v1/user/auth/get-session', { headers: { cookie: 'shade_user.session=x' }, signal: expect.any(AbortSignal) })
+    expect(fetcher).toHaveBeenCalledWith('https://admin.example/api/v1/user/session', { headers: { cookie: 'shade_user.session=x' }, signal: expect.any(AbortSignal) })
   })
 
   it('sends SHADE only its own cookies, never the other cookies of the site', async () => {

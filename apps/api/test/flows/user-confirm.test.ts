@@ -39,7 +39,7 @@ describe('confirming a user’s address', () => {
 
   /** The real app on the test database; the users' emails are kept here instead of sent. */
   function app() {
-    return testApp(test.db, { redis, site: SITE, userAuth: { sendMail: mail => void mails.push(mail) } })
+    return testApp(test.db, { redis, site: SITE, plugins: 'none', userAuth: { sendMail: mail => void mails.push(mail) } })
   }
   type Api = ReturnType<typeof app>
 
@@ -68,20 +68,20 @@ describe('confirming a user’s address', () => {
 
   it('gives a stranger who signed up with someone else’s address nothing, even when the link is opened', async () => {
     const api = app()
-    expect((await post(api, '/auth/sign-up/email', { name: 'Not Ann', email: 'ann@example.test', password: 'het-wachtwoord-van-een-ander', callbackURL: `${SITE}/account` })).status).toBe(200)
+    expect((await post(api, '/sign-up', { name: 'Not Ann', email: 'ann@example.test', password: 'het-wachtwoord-van-een-ander', back: `${SITE}/account` })).status).toBe(200)
     const token = tokenOf(mails[0]!)
-    // Ann's mail scanner opens Better Auth's link (in any spelling): nothing is confirmed, no cookie is set.
+    // Ann's mail scanner opens Better Auth's link (in any spelling): never served, nothing is confirmed, no cookie is set.
     for (const path of [`/auth/verify-email?token=${token}`, `/auth/VERIFY-EMAIL?token=${token}`, `/auth//verify-email?token=${token}`, `/auth/verify-email/?token=${token}`]) {
       const opened = await get(api, path)
       expect(opened.status, path).toBe(404)
       expect(opened.headers.getSetCookie(), path).toEqual([])
     }
     // The site's page with the token, opened by a scanner, is a static page: it confirms nothing either.
-    const [ann] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [ann] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(ann!.emailVerified).toBe(false)
 
     // The stranger still can't sign in, so gets no session and none of the data kept for Ann's address.
-    const signIn = await post(api, '/auth/sign-in/email', { email: 'ann@example.test', password: 'het-wachtwoord-van-een-ander' })
+    const signIn = await post(api, '/sign-in', { email: 'ann@example.test', password: 'het-wachtwoord-van-een-ander' })
     expect(signIn.status).toBe(403)
     expect(signIn.headers.getSetCookie()).toEqual([])
     expect((await get(api, '/account/data', { cookie: cookieOf(signIn) })).status).toBe(401)
@@ -91,7 +91,7 @@ describe('confirming a user’s address', () => {
 
   it('confirms with the token and the password from the site’s account page, and signs in', async () => {
     const api = app()
-    await post(api, '/auth/sign-up/email', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })
+    await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord', back: `${SITE}/account` })
     const token = tokenOf(mails[0]!)
 
     const wrong = await post(api, '/account/confirm', { token, password: 'een-ander-wachtwoord' })
@@ -112,7 +112,7 @@ describe('confirming a user’s address', () => {
   it('runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password', async () => {
     const inbox: Sent[] = []
     const api = await appWithInbox(inbox)
-    expect((await post(api, '/auth/sign-up/email', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })).status).toBe(200)
+    expect((await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord', back: `${SITE}/account` })).status).toBe(200)
     expect(inbox).toHaveLength(1)
     expect(inbox[0]!.to).toEqual(['ann@example.test'])
     const links = inbox[0]!.text!.match(/https?:\/\/\S+/g) ?? []
@@ -127,23 +127,23 @@ describe('confirming a user’s address', () => {
     const wrong = await post(api, '/account/confirm', { token, password: 'een-ander-wachtwoord' })
     expect(wrong.status).toBe(401)
     expect(wrong.headers.getSetCookie()).toEqual([])
-    const [before] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [before] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(before!.emailVerified).toBe(false)
 
     // The right one confirms the address and signs in.
     const confirmed = await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(confirmed.status).toBe(200)
-    const [after] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [after] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(after!.emailVerified).toBe(true)
     expect((await get(api, '/account/data', { cookie: cookieOf(confirmed) })).status).toBe(200)
-    expect((await post(api, '/auth/sign-in/email', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
+    expect((await post(api, '/sign-in', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.confirm'))
     expect(entry).toMatchObject({ targetId: after!.id, via: 'api', actorId: null })
   })
 
   it('refuses another site’s page, malformed input, and works only while accounts are on', async () => {
     const api = app()
-    await post(api, '/auth/sign-up/email', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord' })
+    await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord' })
     const token = tokenOf(mails[0]!)
     // Another site posting someone's token and password would sign that browser in to their account.
     expect((await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' }, { origin: 'https://evil.example' })).status).toBe(403)
@@ -153,7 +153,7 @@ describe('confirming a user’s address', () => {
 
     await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'user-accounts'))
     expect((await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })).status).toBe(404)
-    const [ann] = await test.db.select().from(tables.users)
+    const [ann] = await test.db.select().from(tables.userLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 
@@ -169,12 +169,12 @@ describe('confirming a user’s address', () => {
 
   it('limits guessing the password with one link to ten a quarter hour, however many addresses ask', async () => {
     const api = app()
-    await post(api, '/auth/sign-up/email', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord' })
+    await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord' })
     const token = tokenOf(mails[0]!)
     for (let i = 0; i < 10; i++) expect((await post(api, '/account/confirm', { token, password: `gok-${i}-wachtwoord` })).status).toBe(401)
     const refused = await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(429)
-    const [ann] = await test.db.select().from(tables.users)
+    const [ann] = await test.db.select().from(tables.userLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 })

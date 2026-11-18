@@ -209,8 +209,8 @@ What changed against the old records:
     becomes a container role of the same image.
 15. **The API is versioned** (old 0039): the content API at `/api/v1/content/…` (with full-text search at
     `GET /api/v1/content/search`, [0005](0005-collections-fields-languages-and-media.md) point 12.5) and the user API at
-    `/api/v1/user/…` (was `/api/v1/visitor/…`; users' sign-in at `/api/v1/user/auth/*`, Better Auth's protocol, left
-    out of the document). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The old
+    `/api/v1/user/…` (was `/api/v1/visitor/…`; users' sign-in is SHADE's own routes there, `session`, `sign-in` …,
+    in the document since batch AU1, [0006](0006-accounts-roles-and-permissions.md) point 3). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The old
     unversioned paths answer 404, without aliases. The admin API (`/api/…` for the admin's screens) is no contract; it
     changes with the admin. The content API was renamed from `/api/v1/public` to `/api/v1/content` because "public"
     also named the container role that serves visitors, while this API needs a token and runs on the `admin` container

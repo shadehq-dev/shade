@@ -61,15 +61,21 @@ What changed against the old records:
      ([0011](0011-visitors-routes-and-groups.md)). An ability never passes `can()`, and an action never opens a user
      route.
 2. **The team** (`shade/features/team/server/auth.ts`).
-   - Better Auth 1.7 on SHADE's tables: `team_members` (its user model, with `role`, `active` and `last_login_at` as
-     SHADE's fields), `auth_sessions`, `auth_accounts` (the `credential` account holds the password),
-     `auth_verifications`, `auth_two_factors` and `auth_passkeys`. Ids are uuids. Telemetry is off.
+   - Better Auth 1.7 on its own tables: `auth_users` (its user model: its copy of each member who has a password, by
+     the member's id, with the address and name it signs in by and what only it needs, `email_verified`, `image` and
+     two-factor's `two_factor_enabled`), `auth_sessions`, `auth_accounts` (the `credential` account holds the
+     password), `auth_verifications`, `auth_two_factors` and `auth_passkeys`. Who a member is and may be (`role`,
+     `active`, `last_login_at`) stays in `team_members`. SHADE's own one-time values (invitation, password and
+     email-change links, a session's leave to add a passkey) are in `team_links`, never in Better Auth's tables. Ids
+     are uuids. Telemetry is off.
    - Sign-up is off; admins create team members (and invite them with a link that works for a week). Inactive and AI
      accounts get no session, refused like a wrong password. Invitation and password links stop working once the
      address they went to no longer belongs to the member, or an admin sets the member's password.
-   - The API's own routes call `auth.api`, add audit entries and forward the session cookie (`shade.session_token`,
-     signed with `APP_SECRET`). Only the passkey endpoints are mounted (`/api/auth/passkey/*`), because the WebAuthn
-     ceremonies run in the browser. The team signs in with `rememberMe: true`.
+   - The API's own routes call the team part's sign-in functions (`signInTeamMember`, `readTeamSession`, … in
+     `auth-loader.ts`, on an opaque `TeamAuth` handle; batch AU1), add audit entries and forward the session cookie
+     (`shade.session_token`, signed with `APP_SECRET`). Only the passkey endpoints are mounted
+     (`/api/auth/passkey/*`), because the WebAuthn ceremonies run in the browser. The team signs in with
+     `rememberMe: true`.
    - **Two-factor** (TOTP with backup codes) and **passkeys**: team members set them up on the account page; admins can
      reset someone's two-factor, never their own. Passkeys are bound to the host of `SHADE_ADMIN_URL`, which must be the
      address the team uses. Adding one needs the password first, as turning two-factor on does, since a passkey then
@@ -97,9 +103,14 @@ What changed against the old records:
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11) and exporting the audit log
      ([0019](0019-errors-alerts-and-security-testing.md) point 12).
 3. **Users** (`shade/features/users/server/auth.ts`): a second Better Auth instance, separate in every way.
-   - Its own tables (`users`, `user_sessions`, `user_accounts`, `user_verifications`), its own cookie
-     (`shade_user.*`), its own signing key (derived from `APP_SECRET` with the label `shade:user-auth:`), its own path:
-     only the public role mounts it, at `/api/v1/user/auth/*`. A user's session never verifies as a team member's, also
+   - Its own tables (`user_logins`, its copy of each account by the id of SHADE's `users` row, made with it at sign-up
+     and holding `email_verified`; `user_sessions`, `user_accounts`, `user_verifications`), its own cookie
+     (`shade_user.*`), its own signing key (derived from `APP_SECRET` with the label `shade:user-auth:`). It is never
+     served over HTTP: the public role answers **SHADE's own user API** on a fixed list, in the OpenAPI document
+     (`/api/v1/user/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`, `password-reset/confirm`,
+     `account/confirm`, `account/delete`; batch AU1, 18 November 2026), with SHADE's errors (`users.errors.*`), and
+     calls the users part's functions on an opaque `UserAuth` handle. No frontend speaks Better Auth's protocol or
+     reads its error codes. A user's session never verifies as a team member's, also
      with the cookie renamed, and the other way round. The cookie belongs to the user address's host; only an
      operator's `SHADE_USER_COOKIE_DOMAIN` sets it for a domain instead (the user address's own, so the site's island
      route at a subdomain of it gets it, for a site on a static host, [0017](0017-frontends-and-the-rendering-core.md),
@@ -111,8 +122,8 @@ What changed against the old records:
      users, correct a name, resend the confirmation, sign a user out, send a link to choose a password, and delete an
      account on request; the audit entry keeps no name or address.
    - Emails go out through the email service in the language of the page the user came from (`linkLanguage`), else the
-     site's default, and link back to that page (`callbackURL`, `redirectTo`): a confirmation to the page they signed
-     up on, a reset to the page they asked on; `/account` is the fallback. A failed send is logged, never shown to the
+     site's default, and link back to that page (`back`): a confirmation to the page they signed up on, a reset to the
+     page they asked on; `/account` is the fallback. A failed send is logged, never shown to the
      user.
    - The site's account pages are pages of the site, built from the website plugin's starters Sign in, Create account,
      New password and My account, styled and translated in the editor with the header and footer. An interactive part
@@ -121,8 +132,9 @@ What changed against the old records:
      (`#confirm=`, `#reset=`) once, takes it off the address bar and gives it only to the step it is for, so neither a
      binding, the state nor the page ever holds it. A frontend in another framework gets the same from
      `@shadestack/render`.
-   - CORS sends cookies for the Site URL's origin only, on the user accounts' endpoints and the plugins' user routes
-     ([0011](0011-visitors-routes-and-groups.md)).
+   - CORS sends cookies for the Site URL's origin only, on the user accounts' routes and the plugins' user routes
+     ([0011](0011-visitors-routes-and-groups.md)); every sign-in route refuses a request from another site, as the
+     confirm route does.
 4. **Only reviewed parts of Better Auth.** Better Auth's core (email and password, sessions, email confirmation and
    password reset), two-factor and passkeys, nothing else:
    - the team: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`, with its
@@ -153,7 +165,7 @@ What changed against the old records:
 
    | File | Imports |
    | --- | --- |
-   | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's auth for its published declarations, [0020](0020-releases-licence-and-names.md) point 1), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt` and the type `SecretConfig`, to encrypt two-factor secrets again when `APP_SECRET` is rotated, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 12), `@better-auth/passkey` |
+   | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's instance inside this file only: everything else gets an opaque handle), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt` and the type `SecretConfig`, to encrypt two-factor secrets again when `APP_SECRET` is rotated, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 12), `@better-auth/passkey` |
    | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
    | `shade/features/team/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
    | `shade/test/features/team/server/secrets-rotation.test.ts` | `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt`): a test, writing two-factor values as Better Auth did before versioned secrets and reading them back |
@@ -161,11 +173,16 @@ What changed against the old records:
    The test lists each import by module and name and fails on any other import anywhere in `shade/`, `apps/`,
    `packages/`, `e2e/` and `scripts/` (imports, re-exports, `import()`, `require()` and type imports, in TypeScript,
    JavaScript, Vue, Svelte and Astro files), and checks that this record names every file and module above. Everything
-   else asks those files: the team's and users' services tell Better Auth's refusals from failures with
-   `isAuthRefusal`, plugins get the user from `resolveUserSession`, the user routes confirm an address with
-   `confirmUserAddress`. Errors that are not Better Auth's own refusals (a password that cannot be checked, a database
-   that is down) go to the API's error handler (`onAPIError`, awaited by Better Auth, so the users' failures reach the
-   error log through `handleUserAuth`) and into the error log ([0019](0019-errors-alerts-and-security-testing.md)).
+   else asks those files, through each part's `auth-loader.ts` and an opaque handle (`TeamAuth`, `UserAuth`): the
+   team's services tell a refusal from a failure with SHADE's `AuthRefusal`, plugins get the user from
+   `resolveUserSession`, the user routes sign in with `signInUser` and confirm an address with `confirmUserAddress`. No
+   Better Auth type reaches another file or a published declaration. Errors that are not Better Auth's own refusals (a
+   password that cannot be checked, a database that is down) go to the API's error handler and into the error log
+   ([0019](0019-errors-alerts-and-security-testing.md)).
+
+   **Its tables stay behind one module per part** (batch AU1): only `auth.ts` (Better Auth itself) and `auth-store.ts`
+   (SHADE's own reads and writes: setting a password, ending sessions, two-factor's state, purging) use Better Auth's
+   tables, which the same test holds. Replacing Better Auth touches those files and one migration.
 6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.18 (`shade/package.json`),
    the other Better Auth packages with them. The test checks every `package.json`, that the lockfile resolves every
    Better Auth package to that version, and that `REVIEWED_VERSION` is the version of this record's advisory check:
@@ -246,11 +263,10 @@ What changed against the old records:
      and ends every session of the account (`revokeSessionsOnPasswordReset`);
    - the reset email's link is the site's account page with the token in the fragment (`#reset=<token>`, `resetLink`),
      for every reset email (asked for, `exists`, sent by an admin); the page posts it in the body with the new password
-     to `POST /api/v1/user/auth/reset-password`. Better Auth's own `GET /reset-password/:token`, which would put the
-     token in the query string, is never sent and answers 404 (`hooks.before`, and SHADE's route for any non-POST
-     spelling). A reset with its token in the query string, which Better Auth would accept, is refused (400). The
-     account page also takes a `?token=` off the address bar on load;
-   - signing up with an address that has an account gets Better Auth's generic answer and sends the address a link to
+     to `POST /api/v1/user/password-reset/confirm`, which reads the token from the body only. Better Auth's own
+     `GET /reset-password/:token`, which would put the token in the query string, is never served (`hooks.before`
+     refuses it should anything reach it). The account page also takes a `?token=` off the address bar on load;
+   - signing up with an address that has an account gets the same answer as a new one and sends the address a link to
      choose a password (`onExistingUserSignUp`, the `exists` email);
    - an admin never confirms an address by hand: that would confirm whatever password the account has. The Users
      screen's **Send a link to choose a password** sends Better Auth's reset email instead
@@ -676,10 +692,11 @@ check it.
   test fails until its list, `REVIEWED_VERSION` and this record say so. The test and `better-auth-advisories.mjs` read
   this record: its file name, the backticked names above, the section *The advisory check* (its last
   "Against `<version>`" line is the version checked) and every GHSA id it names.
-- The way out stays open. SHADE owns its team, roles, custom roles, API tokens and user tables, and its own password
-  hashes (scrypt). Replacing Better Auth means swapping the session and sign-in layer (the two auth files,
-  `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys` and the users' session
-  and account tables), not the accounts.
+- The way out stays open. SHADE owns its team, roles, custom roles, API tokens, user tables, links and user API, and
+  its own password hashes (scrypt). Replacing Better Auth means swapping each part's `auth.ts` and `auth-store.ts` and
+  Better Auth's tables (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`,
+  `auth_passkeys`, `user_logins` and the users' session, account and verification tables) in one migration, not the
+  accounts, the frontends or the API.
 - Every frontend with user accounts needs the confirm and reset steps, with the token read from the fragment
   (`location.hash`) and cleared with `history.replaceState`: `@shadestack/render`'s account action does this, and the
   website plugin's account starters use it (shade-docs: `content/3.guide/4.users-and-security/2.user-accounts.md`). A
@@ -756,3 +773,8 @@ check it.
   `required` (point 15.1), batch K2 (mess review rank 2).
 - 17 November 2026: a token's last use is written only when the one stored is older than a minute, instead of an UPDATE
   on every request (point 12; read and publish speed RP4).
+- 18 November 2026: Better Auth behind SHADE's own contract (batch AU1, Dimitri): users sign in through SHADE's own
+  user API instead of Better Auth's endpoints at `/api/v1/user/auth/*`; `TeamAuth` and `UserAuth` are opaque handles;
+  SHADE's links are in `team_links`; Better Auth's columns moved off `team_members` and `users` into `auth_users` and
+  `user_logins` (migration `0019_team_users_auth_tables_apart`); its tables stay behind each part's `auth-store.ts`
+  (points 2, 3, 5 and 8).

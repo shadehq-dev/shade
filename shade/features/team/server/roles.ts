@@ -12,7 +12,7 @@ import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-rol
 import { recordAudit } from '../../audit/server/index.ts'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, WhyQuery, type BuiltInRole, type CustomRole, type WhyAnswer } from '../shared/roles.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { authSessions } from './team.sql.ts'
+import { endTeamSessions } from './auth-store.ts'
 import { teamScopeOf } from './scope.ts'
 
 /*
@@ -302,7 +302,7 @@ async function dropPluginRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
   if (members.length) {
     const ids = members.map(member => member.id)
     await tx.update(teamMembers).set({ active: false, customRole: null, needsRole: true }).where(and(inArray(teamMembers.id, ids), eq(teamMembers.customRole, role.key)))
-    await tx.delete(authSessions).where(inArray(authSessions.userId, ids))
+    await endTeamSessions(tx, ids)
     for (const member of members) {
       await recordAudit(tx, ctx, {
         action: 'team.manage',

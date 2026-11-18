@@ -1,4 +1,4 @@
-import { and, eq, like } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -33,7 +33,7 @@ describe('password links', () => {
   beforeEach(async () => {
     sent = []
     ports = memoryCoordination()
-    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
+    for (const table of [tables.teamLinks, tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
   })
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
@@ -67,7 +67,7 @@ describe('password links', () => {
     expect(sent[0]!.text).toContain('https://admin.example.org/reset-password?token=')
     const token = tokenIn(sent[0]!.text)
     // Only the token's hash is stored.
-    expect(JSON.stringify(await test.db.select().from(tables.authVerifications))).not.toContain(token)
+    expect(JSON.stringify(await test.db.select().from(tables.teamLinks))).not.toContain(token)
 
     expect(await resetPasswordWithLink(ctx(), { token, newPassword: 'een-nieuw-wachtwoord' })).toEqual({ ok: true })
     expect(await verifyPassword('een-nieuw-wachtwoord', await passwordOf(bea.id))).toBe(true)
@@ -129,8 +129,8 @@ describe('password links', () => {
   })
 
   /** The password links stored for a member. */
-  const linksOf = (userId: string) => test.db.select().from(tables.authVerifications)
-    .where(and(like(tables.authVerifications.identifier, 'shade-password:%'), eq(tables.authVerifications.value, userId)))
+  const linksOf = (userId: string) => test.db.select().from(tables.teamLinks)
+    .where(and(eq(tables.teamLinks.kind, 'password'), eq(tables.teamLinks.memberId, userId)))
 
   it('sends no link to an address that changed between the request and the link (concurrency pass CP1)', async () => {
     await emailOn()
@@ -160,7 +160,7 @@ describe('password links', () => {
     await test.db.transaction(async (tx) => {
       // A link being issued: the member's row held while its address is checked, and the link stored.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bea.id)).for('share')
-      await tx.insert(tables.authVerifications).values({ identifier: 'shade-password:issued-meanwhile', value: bea.id, expiresAt: new Date(Date.now() + 60_000) })
+      await tx.insert(tables.teamLinks).values({ kind: 'password', key: 'issued-meanwhile', memberId: bea.id, expiresAt: new Date(Date.now() + 60_000) })
       confirming = confirmEmailChange(ctx(), { token: change }).then(() => void (confirmed = true))
       await new Promise(resolve => setTimeout(resolve, 150))
       expect(confirmed).toBe(false)
@@ -199,7 +199,7 @@ describe('password links', () => {
     await emailOn()
     const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
     await requestPasswordReset(ctx(), { email: 'bea@example.org' })
-    await test.db.update(tables.authVerifications).set({ expiresAt: new Date(Date.now() - 1000) })
+    await test.db.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
     await expect(resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(resetPasswordWithLink(ctx(), { token: 'x'.repeat(43), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await verifyPassword('een-oud-wachtwoord', await passwordOf(bea.id))).toBe(true)
@@ -214,7 +214,7 @@ describe('password links', () => {
     await test.db.update(tables.teamMembers).set({ locale: 'nl' })
     expect(await sendInvitation(asAnn, cas.id)).toEqual({ ok: true })
     expect(sent[0]).toMatchObject({ to: ['cas@example.org'], subject: 'Je bent uitgenodigd voor het beheer van My site' })
-    const [link] = await test.db.select().from(tables.authVerifications)
+    const [link] = await test.db.select().from(tables.teamLinks)
     expect(link!.expiresAt.getTime() - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000)
     await resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'mijn-eerste-wachtwoord' })
     expect(await verifyPassword('mijn-eerste-wachtwoord', await passwordOf(cas.id))).toBe(true)

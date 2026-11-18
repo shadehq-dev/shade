@@ -29,7 +29,7 @@ describe('the Worker (plan FK1)', () => {
     const files = assets()
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
-    for (const path of ['/api/v1/user/auth/get-session', '/_server-islands/Account']) {
+    for (const path of ['/api/v1/user/session', '/_server-islands/Account']) {
       const response = await handle(new Request(`https://site.example${path}`, { headers: { cookie: 'shade_user.session_token=s' } }), env({ ASSETS: files.binding }))
       expect(response.status, path).toBe(404)
       expect([response.headers.get('cache-control'), response.headers.get('x-frame-options')]).toEqual(['no-store', 'SAMEORIGIN'])

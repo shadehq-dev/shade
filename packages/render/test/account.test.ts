@@ -38,19 +38,19 @@ afterEach(() => {
 describe('the account action in the browser', () => {
   it('reads who is signed in, their name and email only, with the visitor\'s cookie', async () => {
     openPage('https://site.example/account')
-    const asked = stubFetch({ '/auth/get-session': [200, { user: { name: 'Ann', email: 'ann@example.org', id: 'u1', role: 'x' }, session: { token: 't' } }] })
+    const asked = stubFetch({ '/session': [200, { user: { name: 'Ann', email: 'ann@example.org', role: 'x' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
-    expect(asked).toEqual([{ url: `${API}/api/v1/user/auth/get-session`, method: 'GET', body: undefined, credentials: 'include' }])
-    stubFetch({ '/auth/get-session': [200, null] })
+    expect(asked).toEqual([{ url: `${API}/api/v1/user/session`, method: 'GET', body: undefined, credentials: 'include' }])
+    stubFetch({ '/session': [200, { user: null }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedOut', user: null })
     // Accounts switched off: the user API answers 404.
-    stubFetch({ '/auth/get-session': [404] })
+    stubFetch({ '/session': [404] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'unavailable', user: null })
   })
 
   it('takes an email link\'s token off the address bar at once, and gives it only to its own step', async () => {
     const replaced = openPage('https://site.example/en/account?ref=mail#confirm=abc123')
-    const asked = stubFetch({ '/account/confirm': [200, {}], '/auth/get-session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
+    const asked = stubFetch({ '/account/confirm': [200, {}], '/session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'confirmLink' })
     expect(replaced).toEqual(['/en/account?ref=mail'])
     // The reset step can't use a confirmation's token.
@@ -64,26 +64,25 @@ describe('the account action in the browser', () => {
 
   it('leaves the query alone: a `?token=` or `?error=` is the page\'s own, not an email link (a preview)', async () => {
     const replaced = openPage('https://site.example/preview?token=abc&error=x')
-    const asked = stubFetch({ '/auth/get-session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
+    const asked = stubFetch({ '/session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
-    expect(asked.map(call => call.url)).toEqual([`${API}/api/v1/user/auth/get-session`])
+    expect(asked.map(call => call.url)).toEqual([`${API}/api/v1/user/session`])
     expect(replaced).toEqual([])
     expect(accountLink()).toBeNull()
   })
 
   it('turns each refusal into a status a page can show', async () => {
     openPage('https://site.example/account')
-    stubFetch({ '/auth/sign-in/email': [403, { code: 'EMAIL_NOT_VERIFIED' }] })
+    stubFetch({ '/sign-in': [403, { error: { code: 'FORBIDDEN', key: 'users.errors.notConfirmed' } }] })
     expect(await accountStep(API, 'signIn', { email: 'a@example.org', password: 'x' })).toEqual({ status: 'notConfirmed' })
-    stubFetch({ '/auth/sign-in/email': [401, { code: 'INVALID_EMAIL_OR_PASSWORD' }] })
+    stubFetch({ '/sign-in': [401, { error: { code: 'UNAUTHORIZED', key: 'users.errors.passwordWrong' } }] })
     expect(await accountStep(API, 'signIn', { email: 'a@example.org', password: 'x' })).toEqual({ status: 'wrong' })
-    stubFetch({ '/auth/sign-in/email': [429] })
+    stubFetch({ '/sign-in': [429] })
     expect(await accountStep(API, 'signIn', { email: 'a@example.org', password: 'x' })).toEqual({ status: 'tooMany' })
-    stubFetch({ '/auth/sign-up/email': [422, { code: 'USER_ALREADY_EXISTS' }] })
-    expect(await accountStep(API, 'signUp', { fullName: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'exists' })
-    stubFetch({ '/auth/sign-up/email': [400, { code: 'PASSWORD_TOO_SHORT' }] })
+    // Signing up never says whether the address has an account: its owner gets a link to choose a password instead.
+    stubFetch({ '/sign-up': [422, { error: { code: 'VALIDATION', key: 'users.errors.passwordLength' } }] })
     expect(await accountStep(API, 'signUp', { fullName: 'A', email: 'a@example.org', password: 'x' })).toEqual({ status: 'tooShort' })
-    stubFetch({ '/auth/delete-user': [400] })
+    stubFetch({ '/account/delete': [401, { error: { code: 'UNAUTHORIZED', key: 'users.errors.passwordWrong' } }] })
     expect(await accountStep(API, 'deleteAccount', { password: 'x' })).toEqual({ status: 'wrong' })
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw new TypeError('offline')
@@ -93,12 +92,12 @@ describe('the account action in the browser', () => {
 
   it('links emails back to this page, and says a reset link was sent whether the address has an account or not', async () => {
     openPage('https://site.example/nl/account/')
-    const asked = stubFetch({ '/auth/sign-up/email': [200, {}], '/auth/request-password-reset': [200, {}] })
+    const asked = stubFetch({ '/sign-up': [200, {}], '/password-reset': [200, {}] })
     expect(await accountStep(API, 'signUp', { fullName: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).toEqual({ status: 'checkEmail' })
     expect(await accountStep(API, 'forgotPassword', { email: 'nobody@example.org' })).toEqual({ status: 'linkSent' })
     expect(asked.map(call => call.body)).toEqual([
-      { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: 'https://site.example/nl/account' },
-      { email: 'nobody@example.org', redirectTo: 'https://site.example/nl/account' }
+      { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord', back: 'https://site.example/nl/account' },
+      { email: 'nobody@example.org', back: 'https://site.example/nl/account' }
     ])
   })
 
@@ -109,7 +108,7 @@ describe('the account action in the browser', () => {
       await accountStep(API, step, { name: 'A', email: 'a@example.org', password: 'x' })
     }
     expect(new Set(asked.map(call => call.url))).toEqual(new Set([
-      '/auth/reset-password', '/auth/sign-in/email', '/auth/sign-up/email', '/auth/sign-out', '/auth/request-password-reset', '/auth/delete-user', '/account/data'
+      '/password-reset/confirm', '/sign-in', '/sign-up', '/sign-out', '/password-reset', '/account/delete', '/account/data'
     ].map(path => `${API}/api/v1/user${path}`)))
     expect(asked.every(call => call.credentials === 'include')).toBe(true)
   })

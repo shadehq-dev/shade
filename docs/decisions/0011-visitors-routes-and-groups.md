@@ -40,8 +40,10 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 ## Decision
 ### User accounts
 1. **One account per instance, kept by core**: Better Auth's second instance, separate from the team's in every way
-   (tables `users`, `user_sessions`, `user_accounts` and `user_verifications`; cookie `shade_user.*`; its own signing
-   key derived from APP_SECRET, label `shade:user-auth:`; mounted only by the public role at `/api/v1/user/auth/*`). A
+   (tables `users`, Better Auth's own `user_logins`, `user_sessions`, `user_accounts` and `user_verifications`; cookie
+   `shade_user.*`; its own signing key derived from APP_SECRET, label `shade:user-auth:`; reached only through SHADE's
+   own sign-in routes on the public role, `/api/v1/user/session`, `sign-in` …, [0006](0006-accounts-roles-and-permissions.md)
+   point 3). A
    user's session never verifies as a team member's. Sign-in, its security, and privacy's find, export and erase are
    core's for every plugin; no plugin keeps accounts of its own. How Better Auth is kept within bounds is
    [0006](0006-accounts-roles-and-permissions.md).

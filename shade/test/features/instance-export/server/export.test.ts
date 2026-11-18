@@ -30,13 +30,13 @@ import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { confirmTwoFactor, createApiToken, createTeamMember, signIn, startTwoFactor } from '../../../../features/team/server/team.ts'
-import { users } from '../../../../features/users/server/users.sql.ts'
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
 import { instanceDataProducer } from '../../../../features/instance-export/server/export.ts'
 import { confirmTakeData, startTakeData, TAKE_DATA_PER_DAY, takeDataFactors } from '../../../../features/team/server/take-data.ts'
 import { mediaFileName, pluginPathProblem, writeExport } from '../../../../features/instance-export/server/layout.ts'
 import { measure, streamExport } from '../../../../features/instance-export/server/stream.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * Exporting an instance (decision 0003 point 11, Part 1): admins only, after signing in again with the password and a second
@@ -183,7 +183,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     ])
     const picture = new Uint8Array(await sharp({ create: { width: 30, height: 20, channels: 3, background: '#3a7' } }).png().toBuffer())
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
-    await test.db.insert(users).values({ email: 'visitor@example.org', name: 'Visitor', emailVerified: true })
+    await insertUsers(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     const [account] = await test.db.select().from(tables.authAccounts)
     const [twoFactor] = await test.db.select().from(tables.authTwoFactors)

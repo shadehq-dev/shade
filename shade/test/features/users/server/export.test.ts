@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { exportedUsers, type ExportedUser } from '../../../../features/users/server/export.ts'
 import { userAccounts, userMemberships, users, userSessions } from '../../../../features/users/server/users.sql.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * Users in an instance's export (decision 0003 point 11.2): an allow-list of what is exported, a page of 500 at a time.
@@ -22,7 +23,7 @@ describe('users in the instance export', () => {
   })
 
   it('gives each user\'s name, address, roles and last activity, and never a password, session or link', async () => {
-    const [ann] = await test.db.insert(users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true, createdAt: new Date('2026-01-02T03:04:05.000Z') }).returning()
+    const [ann] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann', createdAt: new Date('2026-01-02T03:04:05.000Z') }])
     await test.db.insert(userAccounts).values({ userId: ann!.id, accountId: ann!.id, providerId: 'credential', password: 'a-password-hash' })
     await test.db.insert(userMemberships).values([
       { userId: ann!.id, role: 'shop:customer' },

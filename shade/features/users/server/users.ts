@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gt, ilike, inArray, or } from 'drizzle-orm'
+import { count, desc, eq, ilike, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { conflict, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -16,12 +16,13 @@ import { UpdateUserInput, UserAccountSettings, UserListQuery, type User, type Us
 import type { UserMail } from './auth-loader.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-import { userSessions, users } from './users.sql.ts'
+import { users } from './users.sql.ts'
+import { activeSessionCounts, confirmedAmong, endUserSessions, followUser, isConfirmed } from './auth-store.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
  * User accounts as the admin manages them (decisions 0006, 0011): switching them on, the list of users,
- * and deleting an account (a user's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
+ * and deleting an account (a user's request under the GDPR). Signing up and in is auth.ts's (on Better Auth).
  */
 
 const PROVIDER = 'user-accounts'
@@ -29,21 +30,6 @@ const PROVIDER = 'user-accounts'
 /** True when users can sign up and sign in. */
 export async function isUserAccountsOn(db: DbOrTx): Promise<boolean> {
   return UserAccountSettings.safeParse((await readProviderSettings(db, PROVIDER)).settings).data?.enabled ?? false
-}
-
-/**
- * Which of Better Auth's user endpoints are served (decision 0006, review API 4), whatever serves them: none while
- * accounts are off (NOT_FOUND). `verify-email` never: confirming an address takes the password too (the API's own
- * confirm route). Nor the reset link's `GET /reset-password/:token`: the reset email links to the site's account page
- * with the token in the fragment, and Better Auth's redirect would put it in the site's query string; for the same
- * reason a reset that carries its token in the query string, which Better Auth would accept, is refused (VALIDATION).
- * `action` is the first segment after the auth path, in lower case.
- */
-export async function assertUserAuthRequest(db: DbOrTx, request: { action: string, method: string, url: string }): Promise<void> {
-  if (!await isUserAccountsOn(db)) throw notFound()
-  const { action, method } = request
-  if (action === 'verify-email' || (action === 'reset-password' && method !== 'POST')) throw notFound()
-  if (action === 'reset-password' && new URL(request.url).searchParams.has('token')) throw validation({ key: 'users.errors.resetTokenInBody' }, 'The reset token belongs in the request body')
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
@@ -74,23 +60,14 @@ export async function updateUserAccountSettings(ctx: ServiceContext, input: z.in
   return getUserAccountSettings(ctx)
 }
 
-const toUser = (row: typeof users.$inferSelect, sessions = 0): User => ({
+const toUser = (row: typeof users.$inferSelect, confirmed: boolean, sessions = 0): User => ({
   id: row.id,
   name: row.name,
   email: row.email,
-  emailVerified: row.emailVerified,
+  emailVerified: confirmed,
   sessions,
   createdAt: toIso(row.createdAt)
 })
-
-/** Active sessions per user. */
-async function sessionCounts(db: DbOrTx, ids: string[], now = new Date()): Promise<Map<string, number>> {
-  if (!ids.length) return new Map()
-  const rows = await db.select({ id: userSessions.userId, value: count() }).from(userSessions)
-    .where(and(inArray(userSessions.userId, ids), gt(userSessions.expiresAt, now)))
-    .groupBy(userSessions.userId)
-  return new Map(rows.map(row => [row.id, row.value]))
-}
 
 async function userRow(db: DbOrTx, id: string) {
   const key = normalizeUuid(id)
@@ -109,8 +86,9 @@ export async function listUsers(ctx: ServiceContext, query: z.input<typeof UserL
     ctx.db.select().from(users).where(where).orderBy(desc(users.createdAt), desc(users.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(users).where(where)
   ])
-  const sessions = await sessionCounts(ctx.db, rows.map(row => row.id))
-  return { items: rows.map(row => toUser(row, sessions.get(row.id) ?? 0)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  const ids = rows.map(row => row.id)
+  const [sessions, confirmed] = await Promise.all([activeSessionCounts(ctx.db, ids), confirmedAmong(ctx.db, ids)])
+  return { items: rows.map(row => toUser(row, confirmed.has(row.id), sessions.get(row.id) ?? 0)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /**
@@ -124,10 +102,11 @@ export async function updateUser(ctx: ServiceContext, id: string, input: z.input
   const row = await userRow(ctx.db, id)
   const updated = await ctx.db.transaction(async (tx) => {
     const [after] = await tx.update(users).set({ ...changes, updatedAt: new Date() }).where(eq(users.id, row.id)).returning()
+    await followUser(tx, row.id)
     await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: row.id, summary: 'Changed a user account', meta: { fields: Object.keys(changes) } })
     return after!
   })
-  return toUser(updated, (await sessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
+  return toUser(updated, await isConfirmed(ctx.db, row.id), (await activeSessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
 }
 
 /**
@@ -137,7 +116,7 @@ export async function updateUser(ctx: ServiceContext, id: string, input: z.input
 export async function resendUserConfirmation(ctx: ServiceContext, id: string, send: (email: string) => Promise<void>): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
   const row = await userRow(ctx.db, id)
-  if (row.emailVerified) throw conflict({ key: 'users.errors.alreadyConfirmed' }, 'This address is confirmed already')
+  if (await isConfirmed(ctx.db, row.id)) throw conflict({ key: 'users.errors.alreadyConfirmed' }, 'This address is confirmed already')
   await send(row.email)
   await recordAudit(ctx.db, ctx, { action: 'users.confirmation', targetType: 'user', targetId: row.id, summary: 'Sent a user the confirmation email again' })
 }
@@ -161,9 +140,9 @@ export async function signOutUser(ctx: ServiceContext, id: string): Promise<{ en
   assertCan(ctx.actor, 'settings.update')
   const row = await userRow(ctx.db, id)
   return ctx.db.transaction(async (tx) => {
-    const ended = await tx.delete(userSessions).where(eq(userSessions.userId, row.id)).returning({ id: userSessions.id })
-    await recordAudit(tx, ctx, { action: 'users.sign-out', targetType: 'user', targetId: row.id, summary: `Signed a user out everywhere (${ended.length} session(s))` })
-    return { ended: ended.length }
+    const ended = await endUserSessions(tx, row.id)
+    await recordAudit(tx, ctx, { action: 'users.sign-out', targetType: 'user', targetId: row.id, summary: `Signed a user out everywhere (${ended} session(s))` })
+    return { ended }
   })
 }
 

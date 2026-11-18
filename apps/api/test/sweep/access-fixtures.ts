@@ -230,6 +230,13 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/user/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/user/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
   'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
+  // Users signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
+  // address makes an account no test signs in with; an address per actor keeps the per-account budgets out of the way.
+  'POST /api/v1/user/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },
+  'POST /api/v1/user/sign-up': { body: (actor: string) => ({ name: 'Swept', email: `swept-${actor}@example.test`, password: 'another-long-password' }) },
+  'POST /api/v1/user/password-reset': { body: (actor: string) => ({ email: `nobody-${actor}@example.test` }) },
+  'POST /api/v1/user/password-reset/confirm': { body: { token: 'x'.repeat(32), password: 'another-long-password' } },
+  'POST /api/v1/user/account/delete': { body: { password: WRONG_PASSWORD } },
   'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }
 }
 

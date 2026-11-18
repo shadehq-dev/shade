@@ -6,6 +6,7 @@ import {
   confirmTwoFactor,
   disableTwoFactor,
   getCurrentTeamMember,
+  handleTeamAuth,
   log,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
@@ -114,7 +115,7 @@ export async function betterAuth(c: Ctx, next: Next) {
   const auth = await c.var.runtime.auth
   // Adding a passkey needs the password first (review F2): a session alone does not start one.
   if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed(c.var.runtime.db, auth, c.req.raw.headers)
-  return auth.handler(c.req.raw)
+  return handleTeamAuth(auth, c.req.raw)
 }
 
 /** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */

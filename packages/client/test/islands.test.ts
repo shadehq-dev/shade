@@ -24,7 +24,7 @@ describe('the island route (decision 0017)', () => {
     const request = new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_user.session_token=s; other=1' } })
     const response = await answerServerIsland(request, { ...options, userApi: { SHADE_API_URL: 'https://api.example', SHADE_USER_URL: 'https://users.example' }, fetcher: fetcher as unknown as typeof fetch })
     expect(await response.text()).toBe('<p>Welcome back, Sam</p>')
-    expect(fetcher).toHaveBeenCalledWith('https://users.example/api/v1/user/auth/get-session', { headers: { cookie: 'shade_user.session_token=s' }, signal: expect.any(AbortSignal) })
+    expect(fetcher).toHaveBeenCalledWith('https://users.example/api/v1/user/session', { headers: { cookie: 'shade_user.session_token=s' }, signal: expect.any(AbortSignal) })
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
   })
 

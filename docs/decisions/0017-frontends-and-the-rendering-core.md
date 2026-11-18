@@ -233,7 +233,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      in; a server island reads `visitor.signedIn` besides the projection's fields (`visitorValue`). In the editor's
      canvas they render for nobody. The account page is islands too, with the account action (point 8).
    - **Who the user is:** the island asks the API's `public` container role who is signed in
-     (`/api/v1/user/auth/get-session` at `SHADE_USER_URL`, else `SHADE_API_URL`; `userSessionUrl`), forwarding the
+     (`/api/v1/user/session` at `SHADE_USER_URL`, else `SHADE_API_URL`; `userSessionUrl`), forwarding the
      visitor's `shade_user.*` cookie, and passes the user on as `visitor`. Its answer is never cached
      (`Cache-Control: private, no-store`).
    - **The site's Content-Security-Policy** (`contentSecurity` in `@shadestack/astro`) allows its own files, the inline

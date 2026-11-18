@@ -7,7 +7,7 @@ import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
  * Who can act in SHADE, as the kernel knows it (decision 0004): the team's table, their roles and the surfaces a
  * call comes through. What an actor is (`kernel/actor.ts`) is stored here, so every part may refer to a team member
  * (audit's actor, a version's author) without using the team part. Signing in, tokens and managing team members stay
- * in the team part (features/team), with Better Auth's tables.
+ * in the team part (features/team), with Better Auth's tables (its own copy of a member, `auth_users`, among them).
  */
 
 export const roleEnum = pgEnum('role', enumValues(TeamRole))
@@ -58,12 +58,6 @@ export const teamMembers = pgTable('team_members', {
    * admin gives them a role (the editor defaults chosen on purpose count) in the request that reactivates them.
    */
   needsRole: boolean('needs_role').notNull().default(false),
-  /** Better Auth: verified email address. Editors are created by admins, so this starts false and is informational. */
-  emailVerified: boolean('email_verified').notNull().default(false),
-  /** Better Auth: avatar URL (unused by the admin so far). */
-  image: text('image'),
-  /** Better Auth two-factor plugin: true once the editor confirmed their authenticator app. */
-  twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /** The admin language the editor chose (`en`, `nl`); emails to them use it. Null until they choose. */
   locale: text('locale'),

@@ -285,7 +285,7 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     const demoted = listen_(await open('/rooms/a', { cookie: bob.cookie })).closed
     await quiet(300)
     const kept = listen_(await open('/rooms/a', { cookie: ann.cookie }))
-    expect((await app.request('/api/v1/user/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, 'cookie': ann.cookie, 'x-forwarded-for': '203.0.113.9' }, body: '{}' })).ok).toBe(true)
+    expect((await app.request('/api/v1/user/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, 'cookie': ann.cookie, 'x-forwarded-for': '203.0.113.9' }, body: '{}' })).ok).toBe(true)
     await takeUserRole(admin(), bob.id, bob.membership!.id)
     expect(await signedOut).toBe(4403)
     expect(await demoted).toBe(4403)

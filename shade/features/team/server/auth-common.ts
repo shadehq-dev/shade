@@ -12,6 +12,23 @@ export const TWO_FACTOR_PENDING_SECONDS = 10 * 60
 /** "Trust this browser for 30 days" on the code step. */
 export const TRUST_BROWSER_SECONDS = 30 * 24 * 60 * 60
 
+/**
+ * A refusal by the team's sign-in (a wrong password or code, a stale session), as opposed to a failure: SHADE's own
+ * type, with the sign-in's code (`INVALID_PASSWORD`), so nothing outside auth.ts knows Better Auth's errors.
+ */
+export class AuthRefusal extends Error {
+  override readonly name = 'AuthRefusal'
+  readonly code: string
+
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.code = code
+  }
+}
+
+/** Whether `error` is the team's sign-in refusing (`AuthRefusal`), not failing. */
+export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof AuthRefusal
+
 /** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
 export const PUBLIC_AUTH_PATHS = ['/passkey/']
 

@@ -13,7 +13,7 @@ test('switches user accounts on and deletes an account', async ({ page }) => {
 
   // Someone signs up on the site (the user auth endpoint the account page uses).
   const email = `visitor-${Date.now()}@voorbeeld.test`
-  const signedUp = await page.request.post('/api/v1/user/auth/sign-up/email', {
+  const signedUp = await page.request.post('/api/v1/user/sign-up', {
     headers: { origin: 'http://localhost:4321' },
     data: { name: 'Vera Visitor', email, password: 'een-lang-wachtwoord' }
   })

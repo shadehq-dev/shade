@@ -22,6 +22,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from '../../../../features/notify/server/notify.ts'
 import { registerNotifyChannel, unregisterNotifyChannel, type ChannelDelivery } from '../../../../features/notify/server/channels.ts'
 import { registerProviderSetup } from '../../../../features/providers/server/index.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * Notify (decision 0010 point 25): a plugin tells a person something now or at a set time,
@@ -208,7 +209,8 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     const status = async (key: string) => (await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, key)))[0]
     /** Ann's account, with the channels she chose (her opt-in), as `chooseNotifyChannels` keeps them. */
     async function annChose(...channels: string[]): Promise<void> {
-      const [user] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).onConflictDoUpdate({ target: tables.users.email, set: { name: 'Ann' } }).returning({ id: tables.users.id })
+      const [found] = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, 'ann@example.org'))
+      const user = found ?? (await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }]))[0]
       await test.db.delete(tables.notifyChannelChoices)
       for (const [index, channel] of channels.entries()) await test.db.insert(tables.notifyChannelChoices).values({ userId: user!.id, channel, chosenAt: new Date(Date.now() + index) })
     }
@@ -218,7 +220,7 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
       await annChose()
       await notify(clinicCtx(), reminder())
       // Someone else's choice is not hers.
-      const [bob] = await test.db.insert(tables.users).values({ email: 'bob@example.org', name: 'Bob', emailVerified: true }).returning({ id: tables.users.id })
+      const [bob] = await insertUsers(test.db, [{ email: 'bob@example.org', name: 'Bob' }])
       await test.db.insert(tables.notifyChannelChoices).values({ userId: bob!.id, channel: 'text' })
       await notify(clinicCtx(), reminder())
       expect(texts).toEqual([])

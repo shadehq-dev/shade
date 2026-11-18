@@ -61,7 +61,7 @@ describe('signing in when the password cannot be checked', () => {
   async function app() {
     const runtime = testRuntime({}, { redis })
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
@@ -72,11 +72,12 @@ describe('signing in when the password cannot be checked', () => {
   /** A user with a confirmed address and PASSWORD, and user accounts on. */
   async function visitor() {
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
+    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera' }).returning()
+    await test.db.insert(tables.userLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
-  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/user/auth/sign-in/email', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
+  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/user/sign-in', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
   const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
 
   it('answers a server error recorded in the error log, not "wrong password"', async () => {
@@ -103,9 +104,9 @@ describe('signing in when the password cannot be checked', () => {
     const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/user/auth/sign-in/email' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/user/sign-in' }]))
 
-    // Once hashing works again the right password signs in, and a wrong one is Better Auth's own refusal, not logged.
+    // Once hashing works again the right password signs in, and a wrong one is a refusal, not logged.
     scryptControl.failing = false
     expect((await userLogin(api, PASSWORD)).status).toBe(200)
     expect((await userLogin(api, 'not the password at all')).status).toBe(401)
@@ -124,7 +125,7 @@ describe('signing in when the password cannot be checked', () => {
     const res = await userLogin(api, PASSWORD)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.', key: 'team.errors.passwordsBusy' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/user/auth/sign-in/email' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/user/sign-in' }]))
 
     // The team's line is not full: an editor waits their turn (ahead of the users) and signs in.
     const editor = login(api, PASSWORD)
