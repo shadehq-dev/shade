@@ -74,11 +74,6 @@
       "switchedOff": "{feature} staat uit",
       "saveFailed": "Kon het onderdeel niet schakelen",
       "items": {
-        "calendars": {
-          "title": "Agenda's",
-          "description": "Openingstijden en afspraken die plug-ins bijhouden.",
-          "stops": "Plug-ins kunnen geen tijdsloten meer lezen of boeken, en herinneringen uit agenda's wachten."
-        },
         "payments": {
           "title": "Betalingen",
           "description": "Betalingen aannemen via de betaalprovider.",

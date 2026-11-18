@@ -148,6 +148,20 @@
       "when": 1795022379458,
       "tag": "0020_holds",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795024769110,
+      "tag": "0021_time_rules_holds_waitlists",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795024772031,
+      "tag": "0022_calendars_go",
+      "breakpoints": true
     }
   ]
 }

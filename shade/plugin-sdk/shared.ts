@@ -33,7 +33,8 @@ export { Slug, slugify } from '../kernel/common.ts'
 // available language fits the one asked for, and a time from start to end written in a language.
 export { formatDateRange, formattingLocale, pickLanguage, primaryLanguage, type DateRangeOptions } from '../kernel/languages.ts'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments.ts'
-export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars.ts'
+// Time rules (decision 0055 point 7.4), browser-safe and experimental: the rules, and when they say open.
+export { appliesOn, closedRules, isOpen, MAX_INTERVAL_DAYS, OpeningPeriod, openIntervals, periodsOn, RECURRENCES, TimeException, TimeRules, withoutPast, type OpenInterval, type Recurrence, type TimeRulesInput } from '../business/time-rules/shared/index.ts'
 /** The permission names. A plugin adds its own: `declare module '@shadestack/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
 // Money (decision 0018 point 9; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, writing and reading.
 export {

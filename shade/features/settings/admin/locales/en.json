@@ -74,11 +74,6 @@
       "switchedOff": "{feature} is off",
       "saveFailed": "Could not switch the feature",
       "items": {
-        "calendars": {
-          "title": "Calendars",
-          "description": "Opening hours and bookings that plugins keep.",
-          "stops": "Plugins can no longer read or book time slots, and calendar reminders wait."
-        },
         "payments": {
           "title": "Payments",
           "description": "Taking payments through the payment provider.",

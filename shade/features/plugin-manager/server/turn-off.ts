@@ -196,7 +196,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     collections[collection.slug] = entries
     rows += entries.length
   }
-  // What core keeps for it in its own tables (`registerPluginOwnedData`): kv, files, calendars, notifications, roles.
+  // What core keeps for it in its own tables (`registerPluginOwnedData`): kv, files, holds, time rules, notifications, roles.
   for (const [table, kept] of Object.entries(await pluginOwnedRows(ctx.db, plugin))) {
     tablesData[table] = kept
     rows += kept.length

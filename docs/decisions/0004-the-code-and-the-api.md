@@ -100,7 +100,7 @@ What changed against the old records:
      `runThreadTask`; [0010](0010-services-shade-gives-plugins.md) point 26) run trusted plugins' code in a worker
      thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`); they replaced the thread checks;
    - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
-     media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, realtime,
+     media, limits); providers (the provider registry, email, payments, kv, queue, files, notify, realtime,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
    - **business** (the layer is in the map, with no parts yet; [0055](0055-the-business-layer.md)): facts several product plugins must agree on:
      contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
@@ -466,7 +466,7 @@ What changed against the old records:
       `shade/exports/features.ts`, which registers every `feature.ts` with the kernel (`registerFeatures`). What a
       feature provides is not listed: its front doors, its events (`defineEvent`), its screens (`admin/pages`) and
       its schedules and queues already say it, and a hand-kept copy would be noise the test cannot check cheaply.
-    - 20.5. **A switch per feature.** An optional feature can be off for an instance: calendars, payments, data, forms,
+    - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data, forms,
       webhooks, live, notify, files and search ([0005](0005-collections-fields-languages-and-media.md) point 12). Never
       the kernel, team, audit, settings, errors, privacy, retention, entries or publishing. Off is a setting, not a
       build option; its tables and rows stay. It is stored in `feature_switches` (settings part,

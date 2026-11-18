@@ -62,7 +62,7 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('media'))).toThrow(/reserved/)
     expect(() => validatePlugin(testPlugin('collections'))).toThrow(/reserved/)
     // Core's parts and built-in collections too (architecture review, bug 4); the website's parts are its plugin's.
-    for (const name of ['users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai', 'forms', 'queue', 'webhook']) {
+    for (const name of ['users', 'consent', 'privacy', 'retention', 'data', 'ai', 'forms', 'queue', 'webhook']) {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
     // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).

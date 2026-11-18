@@ -5,8 +5,8 @@ const dictionary: Record<string, string> = {
   'app.permissions.areas.media': 'Media',
   'app.permissions.verbs.upload': 'Upload',
   'app.permissions.verbs.read': 'View',
-  'app.permissions.verbs.hours.update': 'Edit opening hours',
-  'app.permissions.areas.calendars': 'Calendars',
+  'app.permissions.verbs.update': 'Edit',
+  'app.permissions.areas.time-rules': 'Opening hours',
   'shop.plugin.title': 'Shop',
   'shop.actions.orders.read': 'View orders',
   'userProbe.plugin.title': 'User probe'
@@ -21,7 +21,7 @@ const label = (action: string) => nameAction(action, texts).label
 describe('naming an action (UI review 5c)', () => {
   it('names SHADE’s own areas from the shell’s texts, nested verbs too', () => {
     expect(label('media.upload')).toBe('Media: Upload')
-    expect(label('calendars.hours.update')).toBe('Calendars: Edit opening hours')
+    expect(label('time-rules.update')).toBe('Opening hours: Edit')
   })
 
   it('names a collection’s actions by the collection, grouped per collection', () => {

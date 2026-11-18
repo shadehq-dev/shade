@@ -1,0 +1,47 @@
+{
+  "timeRules": {
+    "week": "Openingstijden",
+    "weekdays": {
+      "0": "Maandag",
+      "1": "Dinsdag",
+      "2": "Woensdag",
+      "3": "Donderdag",
+      "4": "Vrijdag",
+      "5": "Zaterdag",
+      "6": "Zondag"
+    },
+    "closedDay": "Gesloten",
+    "open": "Open",
+    "opens": "{day} open vanaf",
+    "closes": "{day} open tot",
+    "addPeriod": "Openingstijden toevoegen op {day}",
+    "removePeriod": "Deze tijden op {day} verwijderen",
+    "timeZone": "Tijden zijn in de tijdzone van de site, {zone}: wijzig die onder Instellingen.",
+    "exceptions": "Gesloten dagen en andere tijden",
+    "exceptionsHelp": "Feestdagen, vrije dagen en afwijkende openingstijden, eenmalig of herhalend. Een losse datum gaat voor een herhalende.",
+    "exceptionDate": "Datum",
+    "addException": "Datum toevoegen",
+    "removeException": "Uitzondering op {date} verwijderen",
+    "kindFor": "Gesloten of open op {date}",
+    "everyFor": "Hoe vaak vanaf {date}",
+    "untilFor": "Laatste datum vanaf {date} (optioneel)",
+    "note": "Waarom (optioneel)",
+    "noteFor": "Waarom, op {date}",
+    "kinds": {
+      "closed": "Gesloten",
+      "open": "Open op andere tijden"
+    },
+    "every": {
+      "once": "Eenmalig (of elke dag tot)",
+      "week": "Elke week",
+      "month": "Elke maand op deze dag",
+      "month-weekday": "Elke maand op deze weekdag",
+      "year": "Elk jaar"
+    },
+    "errors": {
+      "endsBeforeStart": "Eindigt voordat het begint",
+      "periodsOverlap": "Tijden op één dag mogen niet overlappen",
+      "periods": "Andere tijden hebben hun tijden nodig; een gesloten dag heeft er geen"
+    }
+  }
+}

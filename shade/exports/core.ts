@@ -216,7 +216,7 @@ export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTem
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
 export * from '../features/payments/server/payments.ts'
-export * from '../features/calendars/server/calendars.ts'
+export * from '../business/time-rules/server/time-rules.ts'
 export * from '../features/users/server/users.ts'
 export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'

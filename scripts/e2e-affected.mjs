@@ -33,7 +33,6 @@ export const FEATURE_SPECS = {
   'audit': ['audit', 'audit-export'],
   'backups': ['backups', 'take-data', 'maintenance'],
   'cache': [],
-  'calendars': [],
   'consent': ['privacy'],
   // Codes and signed links (decision 0055 point 7.8): no screen; appointments' links are tested in its own suite.
   'codes': [],
@@ -54,6 +53,8 @@ export const FEATURE_SPECS = {
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
   // Holds (decision 0055 point 7.5): no screen; commerce's checkout uses them.
   'holds': [],
+  // Time rules (decision 0055 point 7.4): the opening-hours field, on appointments' screen.
+  'time-rules': [],
   'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
   // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its users.

@@ -49,11 +49,11 @@ wrong breaks a law, money or capacity.
    3. **Locations** (built in EB2): a place of the business with its address; countries with their EU membership; address formats
       and postcode checks per country. First users: the invoice's seller, appointments per location, rentals, the
       website's structured data.
-   4. **Time rules**: opening rules (weekly periods with no overlap, closed dates, intervals that are open between
+   4. **Time rules** (built in E1): opening rules (weekly periods with no overlap, closed dates, intervals that are open between
       two moments, correct across clock changes) and recurrence (every week, the nth weekday of a month, monthly,
       yearly, with exceptions), plus an opening-hours admin field. The site's time zone and its helpers stay in the
       kernel. First users: appointments, restaurants, rentals, events and courses.
-   5. **Holds** (built in E1b; waitlists in E1): hold N of a resource until an expiry, or a time range (overlap beyond the capacity refused, with an optional buffer);
+   5. **Holds** (built in E1b, waitlists in E1): hold N of a resource until an expiry, or a time range (overlap beyond the capacity refused, with an optional buffer);
       confirm or release; atomic in Postgres; expired holds swept; live counts through the realtime islands (C13). A
       waitlist is a feature of holds: ordered claims and offers that expire. A plugin names its resources; holds keep
       no resource catalogue. First users: commerce's stock reservations (replacing its own) and appointments' slots
@@ -92,7 +92,7 @@ wrong breaks a law, money or capacity.
        per plugin, list and contact, with double opt-in and the proof of consent. Email (foundation) may not use
        contacts, so the lists sit here and email sends their mail; blocked addresses and erased people's objections
        stay email's. First users: the `newsletter-probe` fixture, then the newsletter plugin.
-8. **Calendars split.** Core's calendars part goes: opening rules become time rules (point 7.4), bookings become
+8. **Calendars split** (built in E1). Core's calendars part goes: opening rules become time rules (point 7.4), bookings become
    holds (point 7.5), and slot length, notice, horizon, slot generation, the calendar settings and the booking-rule
    half of the editor move into appointments. The `calendars` capability and its feature switch go with it.
 9. **Plugins depend on business parts, not on each other.** Rentals, restaurants and events use time rules and
