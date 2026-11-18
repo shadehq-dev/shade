@@ -30,6 +30,8 @@ export interface OutgoingEmail {
   replyTo?: string
   /** Files sent with it (an invoice), each body as base64. */
   attachments?: { filename: string, contentType: string, content: string }[]
+  /** Extra headers, only ever set by core itself (bulk mail's `List-Unsubscribe`, decision 0010 point 31); never from a plugin. */
+  headers?: Record<string, string>
   from: { name: string, address: string }
 }
 

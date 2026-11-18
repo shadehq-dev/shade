@@ -1,16 +1,16 @@
 import { and, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { assertUnchangedSince, changedMeanwhile, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, changedMeanwhile, conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { log } from '../../../kernel/log.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import {
   EMAIL_TEMPLATE_LANGUAGES,
   EMAIL_TEMPLATES,
-  EmailTemplateId,
   EmailTemplateLanguage,
   emailTextIssues,
   fillEmail,
@@ -18,12 +18,14 @@ import {
   sampleValues,
   SendEmailTemplateTestInput,
   UpdateEmailTemplateInput,
+  type EmailTemplateId,
   type EmailText,
   type EmailTemplateDefinition,
   type EmailTemplateView,
   type EmailValues
 } from '../shared/templates.ts'
 import { editorLanguages } from './editors.ts'
+import { pluginEmailTemplates, placeholdersOf, type PluginEmailTemplate } from './manifest.ts'
 import { sendSettingsTest } from './email.ts'
 import { emailTemplates } from './email.sql.ts'
 
@@ -33,12 +35,39 @@ import { emailTemplates } from './email.sql.ts'
  * `composeEmail`, which takes the edited version when there is one and the default otherwise.
  */
 
-const definitionOf = (id: EmailTemplateId): EmailTemplateDefinition => EMAIL_TEMPLATES[id]
+/** An email with its definition: core's (`EMAIL_TEMPLATES`) or a plugin's (`emailTemplates`, id `<plugin>.<key>`). */
+interface Resolved {
+  id: string
+  definition: EmailTemplateDefinition
+  plugin?: NonNullable<EmailTemplateView['plugin']>
+}
 
-function checkedId(id: string): EmailTemplateId {
-  const parsed = EmailTemplateId.safeParse(id)
-  if (!parsed.success) throw notFound({ key: 'email.errors.templateNotFound' }, 'No such email')
-  return parsed.data
+const coreResolved = (id: EmailTemplateId): Resolved => ({ id, definition: EMAIL_TEMPLATES[id] })
+
+/** A plugin's declared email, as one definition in the Messages screen's `plugins` group. */
+function pluginResolved(plugin: string, key: string, template: PluginEmailTemplate): Resolved {
+  return {
+    id: `${plugin}.${key}`,
+    definition: { group: 'plugins', placeholders: placeholdersOf(template), defaults: template.defaults },
+    plugin: { name: plugin, title: template.title, description: template.description }
+  }
+}
+
+/** The email of an id: core's first, else a plugin's, only while the plugin is on; undefined for none. */
+function resolve(id: string): Resolved | undefined {
+  if (Object.hasOwn(EMAIL_TEMPLATES, id)) return coreResolved(id as EmailTemplateId)
+  for (const [plugin, templates] of pluginEmailTemplates()) {
+    if (!id.startsWith(`${plugin}.`) || !isPluginOn(plugin)) continue
+    const key = id.slice(plugin.length + 1)
+    if (Object.hasOwn(templates, key)) return pluginResolved(plugin, key, templates[key]!)
+  }
+  return undefined
+}
+
+function checkedId(id: string): Resolved {
+  const found = resolve(id)
+  if (!found) throw notFound({ key: 'email.errors.templateNotFound' }, 'No such email')
+  return found
 }
 
 function checkedLanguage(language: string): EmailTemplateLanguage {
@@ -48,7 +77,7 @@ function checkedLanguage(language: string): EmailTemplateLanguage {
 }
 
 /** The edited version of an email in a language, or undefined. */
-async function storedText(db: DbOrTx, id: EmailTemplateId, language: EmailTemplateLanguage) {
+async function storedText(db: DbOrTx, id: string, language: EmailTemplateLanguage) {
   const [row] = await db.select().from(emailTemplates).where(and(eq(emailTemplates.template, id), eq(emailTemplates.language, language)))
   return row
 }
@@ -60,8 +89,11 @@ async function storedText(db: DbOrTx, id: EmailTemplateId, language: EmailTempla
  * The subject is one line of at most 200 characters.
  */
 export async function composeEmail<Id extends EmailTemplateId>(db: DbOrTx, id: Id, language: string, values: EmailValues<Id>): Promise<{ subject: string, text: string }> {
+  return composeResolved(db, coreResolved(id), language, values)
+}
+
+async function composeResolved(db: DbOrTx, { id, definition }: Resolved, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
   const lang: EmailTemplateLanguage = language.startsWith('nl') ? 'nl' : 'en'
-  const definition = definitionOf(id)
   const stored = await storedText(db, id, lang)
   let text: EmailText = definition.defaults[lang]
   if (stored) {
@@ -72,8 +104,23 @@ export async function composeEmail<Id extends EmailTemplateId>(db: DbOrTx, id: I
   return { subject: filled.subject, text: filled.body }
 }
 
-function viewOf(id: EmailTemplateId, rows: readonly (typeof emailTemplates.$inferSelect)[]): EmailTemplateView {
-  const definition = definitionOf(id)
+/**
+ * A plugin's own email in a language (decision 0010 point 32; experimental): the admin's edited wording or the plugin's
+ * default for `key` (declared in its manifest's `emailTemplates`), filled with `values` as plain text, as core's are: a
+ * value is never read as a placeholder, and the subject is one line. Every declared placeholder needs a value (the plugin's
+ * bug otherwise, thrown). Send the result with `sendEmail`. FORBIDDEN outside a plugin's context.
+ */
+export async function composePluginEmail(ctx: ServiceContext, key: string, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'email.errors.bulkPluginsOnly' }, 'Only a plugin has emails of its own')
+  const template = pluginEmailTemplates().find(([name]) => name === plugin)?.[1][key]
+  if (!template) throw new Error(`The plugin ${plugin} declares no email "${key}" in emailTemplates`)
+  const missing = template.placeholders.filter(placeholder => !Object.hasOwn(values, placeholder.name)).map(placeholder => placeholder.name)
+  if (missing.length) throw new Error(`The email ${plugin}.${key} needs a value for: ${missing.join(', ')}`)
+  return composeResolved(ctx.db, pluginResolved(plugin, key, template), language, values)
+}
+
+function viewOf({ id, definition, plugin }: Resolved, rows: readonly (typeof emailTemplates.$inferSelect)[]): EmailTemplateView {
   const languages = Object.fromEntries(EMAIL_TEMPLATE_LANGUAGES.map((language) => {
     const row = rows.find(candidate => candidate.template === id && candidate.language === language)
     const fallback = definition.defaults[language]
@@ -82,6 +129,7 @@ function viewOf(id: EmailTemplateId, rows: readonly (typeof emailTemplates.$infe
   return {
     id,
     group: definition.group,
+    ...(plugin ? { plugin } : {}),
     placeholders: definition.placeholders.map(placeholder => ({ name: placeholder.name, required: !!placeholder.required, sample: placeholder.sample })),
     languages
   }
@@ -91,7 +139,8 @@ function viewOf(id: EmailTemplateId, rows: readonly (typeof emailTemplates.$infe
 export async function listEmailTemplates(ctx: ServiceContext): Promise<EmailTemplateView[]> {
   assertCan(ctx.actor, 'settings.update')
   const rows = await ctx.db.select().from(emailTemplates)
-  return (Object.keys(EMAIL_TEMPLATES) as EmailTemplateId[]).map(id => viewOf(id, rows))
+  const plugins = pluginEmailTemplates().filter(([plugin]) => isPluginOn(plugin)).flatMap(([plugin, templates]) => Object.entries(templates).map(([key, template]) => pluginResolved(plugin, key, template)))
+  return [...(Object.keys(EMAIL_TEMPLATES) as EmailTemplateId[]).map(coreResolved), ...plugins].map(resolved => viewOf(resolved, rows))
 }
 
 function refuseIssues(definition: EmailTemplateDefinition, text: EmailText): void {
@@ -107,10 +156,10 @@ function refuseIssues(definition: EmailTemplateDefinition, text: EmailText): voi
  */
 export async function updateEmailTemplate(ctx: ServiceContext, id: string, language: string, input: z.input<typeof UpdateEmailTemplateInput>): Promise<EmailTemplateView> {
   assertCan(ctx.actor, 'settings.update')
-  const template = checkedId(id)
+  const resolved = checkedId(id)
+  const { id: template, definition } = resolved
   const lang = checkedLanguage(language)
   const { subject, body, baseUpdatedAt } = parseInput(UpdateEmailTemplateInput, input)
-  const definition = definitionOf(template)
   refuseIssues(definition, { subject, body })
   const asDefault = subject === definition.defaults[lang].subject && body === definition.defaults[lang].body
   await ctx.db.transaction(async (tx) => {
@@ -131,7 +180,7 @@ export async function updateEmailTemplate(ctx: ServiceContext, id: string, langu
     }
     await recordAudit(tx, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Edited the wording of the ${template} email (${lang})`, meta: { change: asDefault ? 'reset' : 'edit', language: lang } })
   })
-  return viewOf(template, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)))
+  return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)))
 }
 
 /**
@@ -140,7 +189,8 @@ export async function updateEmailTemplate(ctx: ServiceContext, id: string, langu
  */
 export async function resetEmailTemplate(ctx: ServiceContext, id: string, language: string, input: z.input<typeof ResetEmailTemplateInput>): Promise<EmailTemplateView> {
   assertCan(ctx.actor, 'settings.update')
-  const template = checkedId(id)
+  const resolved = checkedId(id)
+  const template = resolved.id
   const lang = checkedLanguage(language)
   const { baseUpdatedAt } = parseInput(ResetEmailTemplateInput, input)
   await ctx.db.transaction(async (tx) => {
@@ -151,7 +201,7 @@ export async function resetEmailTemplate(ctx: ServiceContext, id: string, langua
     await tx.delete(emailTemplates).where(where)
     await recordAudit(tx, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Reset the wording of the ${template} email (${lang}) to the default`, meta: { change: 'reset', language: lang } })
   })
-  return viewOf(template, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)))
+  return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)))
 }
 
 /**
@@ -162,9 +212,8 @@ export async function resetEmailTemplate(ctx: ServiceContext, id: string, langua
  */
 export async function sendEmailTemplateTest(ctx: ServiceContext, id: string, input: z.input<typeof SendEmailTemplateTestInput>): Promise<{ to: string }> {
   assertCan(ctx.actor, 'settings.update')
-  const template = checkedId(id)
+  const { definition } = checkedId(id)
   const { language, subject, body } = parseInput(SendEmailTemplateTestInput, input)
-  const definition = definitionOf(template)
   refuseIssues(definition, { subject, body })
   const to = ctx.actor ? await editorLanguages().addressOf(ctx.db, ctx.actor.id) : null
   if (!to) throw conflict({ key: 'email.errors.noOwnAddress' }, 'Only a team member signed in with their own address can send a test to themselves')

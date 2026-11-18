@@ -13,6 +13,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, type SuppressionReason } from '../shared/email.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
+import { endSubscriptions } from './bulk-state.ts'
 
 /*
  * The addresses SHADE does not send to (decision 0010 point 29.2). A hard bounce, a complaint and an admin's block hold
@@ -74,6 +75,8 @@ export async function recordSuppression(db: DbOrTx, event: SuppressionEvent, now
   })
   const recorded = await once() ?? await once()
   if (recorded === null) throw new Error('The blocked address could not be recorded: its row went while it was written')
+  // A hard bounce or a complaint ends the address's bulk subscriptions too (decision 0010 point 31).
+  if (event.kind === 'hard' || event.kind === 'complaint') await endSubscriptions(db, address, event.kind, now)
   return recorded
 }
 

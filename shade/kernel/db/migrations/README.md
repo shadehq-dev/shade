@@ -18,6 +18,9 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0004_plugin_manager_outbound_limits` | New table `plugin_outbound_limits` | An admin's tighter limit on a plugin's calls out to each host (decision 0008 point 3, batch C5, 17 November 2026) |
 | `0005_plugin_manager_oauth` | `plugin_oauth_grants` (a trusted plugin's connected accounts, tokens sealed, `refreshing_until` the claim of one container's refresh) and `plugin_oauth_states` (connections started, bound to a session) | The OAuth2 client (decision 0049 point 9.9, batch C2, 17 November 2026) |
 | `0006_errors_level` | `error_log.level`: `error` (the default, so every group already logged) or `warning` | A warning is listed and counted, never fires `new-error` and never makes a plugin unhealthy (decision 0019 point 2, phase C wave 1, 17 November 2026) |
+| `0007_notify_channels` | New table `notify_channel_choices`; `notifications.sent_via` | Each person's choice of notify channels and the channels a message went through (decision 0049 point 9.6, batch C3, 17 November 2026) |
+| `0008_notify_sent_via` | `notifications.channel` dropped | Replaced by `sent_via` (batch C3); a step of its own, so neither step is a rename |
+| `0009_email_bulk_subscriptions` | A new table `email_bulk_subscriptions` (a plugin's list, an address, its status and the proof of consent, with the confirmation and unsubscribe tokens) and `email_log.kind` (`transactional` by default) | Bulk mail rules: double opt-in, one-click unsubscribe and suppression per list, with bulk mail kept apart from transactional mail (batch C4, 17 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

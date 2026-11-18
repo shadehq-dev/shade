@@ -17,7 +17,9 @@ const id = computed(() => String(route.params.id))
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const template = computed(() => data.value.items.find(item => item.id === id.value) ?? null)
-const title = computed(() => (template.value ? t(`email.messages.templates.${template.value.id}.title`) : t('email.messages.title')))
+// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language; core's by this screen's texts.
+const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value.startsWith('nl') ? 'nl' : 'en'] : t(`email.messages.templates.${item.id}.${field}`))
+const title = computed(() => (template.value ? words(template.value, 'title') : t('email.messages.title')))
 useSeoMeta({ title: () => title.value })
 
 type Texts = Record<EmailTemplateLanguage, EmailText>
@@ -149,7 +151,7 @@ async function reload() {
             ← {{ t('email.messages.back') }}
           </ULink>
           <p class="text-sm text-muted">
-            {{ t(`email.messages.templates.${template.id}.description`) }}
+            {{ words(template, 'description') }}
           </p>
           <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="email-message-changed" @reload="reload" />
 
