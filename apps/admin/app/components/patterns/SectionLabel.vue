@@ -7,7 +7,7 @@ withDefaults(defineProps<{ as?: string }>(), { as: 'p' })
 </script>
 
 <template>
-  <component :is="as" class="font-mono text-xs font-medium uppercase tracking-wider text-muted">
+  <component :is="as" class="font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted">
     <slot />
   </component>
 </template>

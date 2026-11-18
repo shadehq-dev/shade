@@ -222,7 +222,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
 
       <ListError v-if="error" :error="error" @retry="refresh()" />
       <!-- No bordered box around an empty list: the empty state below says it. -->
-      <ul v-else-if="view === 'list' && data.items.length" class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="media-list">
+      <ul v-else-if="view === 'list' && data.items.length" class="flex flex-col divide-y divide-default rounded-xl border border-default" data-testid="media-list">
         <li v-for="item in data.items" :key="item.id">
           <button type="button" class="flex w-full items-center gap-3 p-2 text-left text-sm hover:bg-elevated" @click="selected = item">
             <MediaThumb :media="item" mode="row" />
@@ -251,7 +251,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
           v-for="item in data.items"
           :key="item.id"
           type="button"
-          class="group relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
+          class="group relative aspect-square overflow-hidden rounded-xl bg-elevated ring ring-default hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
           @click="selected = item"
         >
           <span class="absolute inset-x-0 top-0 bottom-7">

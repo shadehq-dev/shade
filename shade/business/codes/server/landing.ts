@@ -30,12 +30,17 @@ export async function linkTheme(ctx: ServiceContext): Promise<string> {
   return theme(asPlugin(ctx, name))
 }
 
-/** SHADE's rules, on the theme's variables with plain fallbacks. */
-const BASE_CSS = 'body{margin:0;background:var(--color-background,#fff);color:var(--color-text,#1a1a1a);font-family:var(--font-body,system-ui,sans-serif);line-height:1.5}'
-  + 'main{max-width:36rem;margin:0 auto;padding:3rem 1rem}h1{font-size:1.5rem;line-height:1.25}'
-  + 'fieldset{border:1px solid var(--color-border,#ccc);border-radius:var(--radius,6px);padding:.5rem 1rem;margin:0 0 1rem}'
-  + 'button{font:inherit;cursor:pointer;padding:.6rem 1.2rem;border:0;border-radius:var(--radius,6px);background:var(--color-primary,#1a1a1a);color:var(--color-primary-contrast,#fff)}'
-  + 'button:focus-visible,input:focus-visible{outline:2px solid var(--color-primary,#1a1a1a);outline-offset:2px}'
+/**
+ * SHADE's rules, on the theme's variables with plain fallbacks, in SHADE's design language (shade-brand tokens version
+ * 3): a pill button, the choice in a panel at the theme's radius, every control at least 44 px to touch, and a 2 px
+ * focus ring in the ink, 3 px off, as on the site.
+ */
+const BASE_CSS = 'body{margin:0;background:var(--color-background,#fff);color:var(--color-text,#404040);font-family:var(--font-body,system-ui,sans-serif);line-height:1.5}'
+  + 'main{max-width:36rem;margin:0 auto;padding:3rem 1rem}h1{font-family:var(--font-heading,inherit);font-size:1.75rem;line-height:1.2;letter-spacing:-0.035em;color:var(--color-primary,#171717)}'
+  + 'fieldset{border:1px solid var(--color-border,#e5e5e5);border-radius:var(--radius,16px);padding:.5rem 1rem;margin:0 0 1rem}'
+  + 'label{display:flex;align-items:center;gap:.5rem;min-height:44px}'
+  + 'button{font:inherit;font-weight:500;cursor:pointer;min-height:44px;padding:.6rem 1.4rem;border:0;border-radius:9999px;background:var(--color-primary,#171717);color:var(--color-primary-contrast,#fff)}'
+  + 'button:focus-visible,input:focus-visible{outline:2px solid var(--color-primary,#171717);outline-offset:3px}'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[char]!)
 

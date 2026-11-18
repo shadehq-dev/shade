@@ -266,7 +266,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
     <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
     <a
       href="#main"
-      class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-primary"
+      class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-primary"
       @click.prevent="skipToContent"
     >{{ t('app.skipToContent') }}</a>
     <!-- The new screen's title, for screen readers; no status role, which screens use for their own messages. -->

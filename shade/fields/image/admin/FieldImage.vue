@@ -43,7 +43,7 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
     <button
       v-if="model"
       type="button"
-      class="h-16 shrink-0 overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary"
+      class="h-16 shrink-0 overflow-hidden rounded-lg bg-elevated ring ring-default hover:ring-primary"
       :style="frameStyle"
       :aria-label="preview ? t('app.fields.image.changeNamed', { filename: preview.filename }) : t('app.fields.image.change')"
       @click="pickerOpen = true"

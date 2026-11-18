@@ -44,7 +44,7 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
   <UPopover>
     <button
       type="button"
-      class="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      class="inline-flex rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       :aria-label="`${view.label}: ${view.meaning}`"
       data-testid="plugin-trust"
     >

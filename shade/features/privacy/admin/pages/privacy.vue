@@ -210,7 +210,7 @@ async function erase() {
           </p>
           <UEmpty v-if="!configurations?.length" icon="i-lucide-shield-check" :description="t('privacy.configurations.none')" />
           <ul v-else class="flex flex-col gap-2">
-            <li v-for="configuration in configurations" :key="configuration.id" class="flex flex-col rounded-md border border-default p-3">
+            <li v-for="configuration in configurations" :key="configuration.id" class="flex flex-col rounded-xl border border-default p-3">
               <span class="font-medium">
                 {{ configuration.liveTo ? t('privacy.configurations.was', { from: when(configuration.liveFrom), to: when(configuration.liveTo) }) : t('privacy.configurations.live', { from: when(configuration.liveFrom) }) }}
               </span>

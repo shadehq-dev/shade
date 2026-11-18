@@ -142,7 +142,7 @@ async function exportLog() {
         <p>{{ t('audit.export.done', { count: done.entries, file: done.filename }) }}</p>
         <div class="flex flex-col gap-1">
           <span class="text-muted">{{ t('audit.export.sha256') }}</span>
-          <code class="break-all rounded-md bg-muted p-2 text-xs" data-testid="audit-export-sha256">{{ done.sha256 }}</code>
+          <code class="break-all rounded-lg bg-muted p-2 text-xs" data-testid="audit-export-sha256">{{ done.sha256 }}</code>
         </div>
         <p class="text-muted">
           {{ t('audit.export.doneHelp') }}

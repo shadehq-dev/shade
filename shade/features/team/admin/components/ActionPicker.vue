@@ -47,7 +47,7 @@ function toggleGroup(group: Group, on: boolean) {
 
 <template>
   <div class="flex flex-col gap-3">
-    <fieldset v-for="group in groups" :key="group.key" class="rounded-md p-3 ring ring-default">
+    <fieldset v-for="group in groups" :key="group.key" class="rounded-xl p-3 ring ring-default">
       <legend class="px-1">
         <UCheckbox
           :model-value="allIn(group)"

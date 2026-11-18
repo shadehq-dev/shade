@@ -124,7 +124,7 @@ const issueText = (issue: ImportIssue) => {
                 data-testid="entry-import-download"
               />
             </div>
-            <div class="overflow-auto rounded-md border border-default">
+            <div class="overflow-auto rounded-xl border border-default">
               <table class="w-full text-sm" data-testid="entry-import-problems">
                 <caption class="sr-only">
                   {{ t('entries.import.result.problems') }}

@@ -6,7 +6,8 @@ const { locale } = useI18n()
 // Nuxt UI's own texts (close buttons, pagination, empty states) follow the admin language.
 const uiLocale = computed(() => locale.value === 'nl' ? uiLocales.nl : uiLocales.en_gb)
 
-const color = computed(() => colorMode.value === 'dark' ? '#1b1718' : 'white')
+// The browser's own bar takes the page's background (shade-theme.css: --ui-bg).
+const color = computed(() => colorMode.value === 'dark' ? '#0a0a0a' : '#ffffff')
 
 useHead({
   meta: [

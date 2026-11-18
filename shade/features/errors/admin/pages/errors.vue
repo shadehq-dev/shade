@@ -271,7 +271,7 @@ onBeforeUnmount(() => clearInterval(timer))
             {{ t('errors.alerts.intro') }}
           </p>
           <ListEmpty v-if="!alerts.length" icon="i-lucide-shield-check" :title="t('errors.alerts.empty')" />
-          <ul v-else class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="security-alerts">
+          <ul v-else class="flex flex-col divide-y divide-default rounded-xl border border-default" data-testid="security-alerts">
             <li v-for="alert in alerts" :key="alert.id" class="flex flex-col gap-1 p-3">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium text-highlighted">{{ locale === 'nl' ? alert.title.nl : alert.title.en }}</span>
@@ -311,7 +311,7 @@ onBeforeUnmount(() => clearInterval(timer))
               <h3 class="mt-4 text-sm font-medium">
                 {{ t('errors.fields.stack') }}
               </h3>
-              <pre class="mt-1 overflow-auto rounded-md bg-muted p-3 text-xs" tabindex="0">{{ selected.stack }}</pre>
+              <pre class="mt-1 overflow-auto rounded-lg bg-muted p-3 text-xs" tabindex="0">{{ selected.stack }}</pre>
             </template>
             <UButton
               v-if="mayChange"

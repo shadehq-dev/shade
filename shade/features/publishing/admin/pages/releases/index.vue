@@ -92,7 +92,7 @@ const { busy: busy, run: create } = useApiAction(async () => {
           <h2 class="font-semibold text-highlighted">
             {{ t('publishing.releases.published') }}
           </h2>
-          <ul class="flex flex-col divide-y divide-default rounded-md text-sm ring ring-default">
+          <ul class="flex flex-col divide-y divide-default rounded-xl text-sm ring ring-default">
             <li v-for="release in published" :key="release.id" class="flex flex-wrap items-center gap-2 px-3 py-2">
               <NuxtLink :to="`/releases/${release.id}`" class="font-medium text-highlighted hover:underline">
                 {{ release.name }}
