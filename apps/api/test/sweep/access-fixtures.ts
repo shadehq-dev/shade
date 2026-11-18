@@ -150,6 +150,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/frontends/:id/builds/report': { body: { ok: true } },
   // A purge webhook: adding one calls nothing.
   'POST /api/purge-targets': { body: { name: 'Sweep cache', fronts: 'api', driver: 'webhook', url: 'https://purge.example.test/purge' } },
+  'POST /api/locations': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
+  'PUT /api/locations/:id': { body: { name: 'Voorbeeld', address: { line1: 'Kade 1', postalCode: '1011 AA', city: 'Amsterdam', country: 'NL' } } },
   'POST /api/media': { file: true },
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },
@@ -223,6 +225,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },
   'POST /api/v1/user/content-probe/posts': { body: { title: 'From the sweep' } },
   'POST /api/v1/user/errors': { body: { message: 'Swept', path: '/' } },
+  'POST /api/v1/user/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
+  'POST /api/v1/user/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/user/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
   'POST /api/v1/user/forms/:id/submit': { body: { values: {} } },
   'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }

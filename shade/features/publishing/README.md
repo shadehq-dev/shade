@@ -126,7 +126,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `admin/components/FrontendsCard.vue` on the settings page. A frontend's builder reports its builds with a build
   token (`reportFrontendBuild`, `POST /api/frontends/:id/builds/report`, `controllers/purge-targets.ts`), kept as
   `last_build_*` and shown on the card beside the last rebuild. A frontend may name its preview route
-  (`preview_path`, *Preview address*), where core's previews go.
+  (`preview_path`, *Preview address*), where core's previews go, and its *Links page* (`links_path`): SHADE's signed
+  links land on `<origin><linksPath>?owner=…&purpose=…&token=…` when a frontend declares one (the first by name when
+  several do; `registerLinkLanding` in `server/frontends.ts`, decision 0055 point 7.8), else on SHADE's own page.
 - **Core previews of entries and releases** (C14, built in T1; decisions 0013 point 14 and 0017 point 3):
   `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `PreviewLinkResult`, `PreviewShare`,
   `ContentPreview`, `ContentPreviewQuery`), `server/previews.sql.ts` (`preview_shares`: share links, never their token),

@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest'
+import { CODE_ALPHABET, normalizeCode } from '../../../../business/codes/shared/codes.ts'
+
+describe('the readable alphabet of typed codes (decision 0055 point 7.8)', () => {
+  it('has 32 characters without I, L, O and U', () => {
+    expect(CODE_ALPHABET).toHaveLength(32)
+    expect(new Set(CODE_ALPHABET).size).toBe(32)
+    for (const char of 'ILOU') expect(CODE_ALPHABET).not.toContain(char)
+  })
+
+  it('reads a typed code back: capitals, no spaces or hyphens, O as 0 and I or L as 1', () => {
+    expect(normalizeCode(' ab-cd ef ')).toBe('ABCDEF')
+    expect(normalizeCode('o1il')).toBe('0111')
+    expect(normalizeCode('abcu')).toBeNull()
+    expect(normalizeCode('ab!')).toBeNull()
+    expect(normalizeCode(' - ')).toBeNull()
+  })
+})

@@ -60,7 +60,7 @@ code it describes. The kernel's other parts are described where they are used (t
   per rule a sample rate and fields to drop, and up to 20 ordered rules by source and plugin; it answers `declined` for
   "don't forward", a missing DSN or a browser error left to the port, `kept` for one kept in or sampled out, and throws
   on a non-2xx answer.
-- **Privacy (11.6).** `kernel/scrub.ts` runs over every message and every text in a log line's fields; a field named
+- **Privacy (11.6).** `kernel/scrub.ts` (`scrub(text, max, { strict: true })` also hides IBANs, UUIDs and long numbers, keeping dates; error forwarding uses it, and the SDK exports it) runs over every message and every text in a log line's fields; a field named
   like a body, headers, a cookie, a token, a secret, a password, an email address, an IP address, an address, a query,
   a session or a user is written `[redacted]` (`isPrivateField`); depth, list length and text length are capped; a line
   that can't be written is dropped. Plugins' log lines and span attributes pass the same rules. The settings that send

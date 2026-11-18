@@ -121,7 +121,7 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
       plugins don't load. It only copies and never waits; a failed send is dropped.
     - 11.6. **Privacy rules for all of it.** No personal data in logs, traces, metrics or reports: never a body, header,
       cookie, IP or email address, user's or team member's id or name, query string or token. `scrub` runs over every
-      text, and fields named like private data are redacted. Every setting that sends something out names a host the
+      text (its `strict` level also hides IBANs, UUIDs and long numbers; error forwarding uses it), and fields named like private data are redacted. Every setting that sends something out names a host the
       operator chose, through the environment only, never by a plugin; the docs say it must be in the EU or the
       client's own, and that the client must know of it ([0018](0018-privacy-and-the-european-market.md) point 3).
     - 11.7. **Not in the admin.** Dashboards, retention and alerting on these signals are the operator's tools

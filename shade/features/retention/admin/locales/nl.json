@@ -48,7 +48,8 @@
       "expiredUserSessionsHelp": "Sessies en aanmeldcodes van websitegebruikers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
       "emailSuppressions": "Geblokkeerde e-mailadressen",
       "consentReceipts": "Toestemmingsbewijzen",
-      "consentReceiptsHelp": "De keuze van een bezoeker in de toestemmingsbanner waar een categorie bewijs vraagt: de categorieën en of elk werd toegestaan, geen adres of browser. Vast 3 jaar bewaard."
+      "consentReceiptsHelp": "De keuze van een bezoeker in de toestemmingsbanner waar een categorie bewijs vraagt: de categorieën en of elk werd toegestaan, geen adres of browser. Vast 3 jaar bewaard.",
+      "codes": "Codes en links die niet meer werken"
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

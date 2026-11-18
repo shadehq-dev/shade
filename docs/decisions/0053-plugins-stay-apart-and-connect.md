@@ -85,7 +85,9 @@ another or each stays in its own plugin, open to connections. A reading of the c
    2. The SDK gets `contactReference(name)` (a column referring to a contact, like `userReference`) and
       `findOrAddContact(ctx, { email, language })`, which returns the contact's id and never says whether it was new.
    3. A contact is confirmed only when the person proves the address: a confirmation link a plugin sends through
-      core, or signing in. An account is linked to a contact only by a confirmed address.
+      core, or signing in. An account is linked to a contact only by a confirmed address. The confirmation link is
+      core's signed link (0055 point 7.8) that names the contact it was sent to: using it confirms the contact (built
+      with EB3, 18 November 2026).
    4. Plugins' tables with a `contactReference` are personal data by construction: privacy finds, exports and erases
       by contact, through each plugin's `personalData` source, and a contact is erased with everything that refers to
       it. Find by email stays for plain columns that predate it.
@@ -103,9 +105,9 @@ another or each stays in its own plugin, open to connections. A reading of the c
    `ownedByContact`, all experimental until a second, different plugin's data refers to contacts. Signing in confirms
    the contact of the address and links it to the account. Commerce's orders and appointments' bookings are its first
    users (appointments' confirm link confirms the contact); the forms plugin's submissions follow with the forms
-   plugin (E3). A confirmation link core sends for a plugin is not built: a plugin that proved the address itself
-   calls `confirmContact`; core's confirmation link comes with the business layer's codes and signed links (0055
-   point 7.8).
+   plugin (E3). Core's confirmation link came with the business layer's codes and signed links (0055 point 7.8, EB3): a
+   link that names its contact confirms it when used; a plugin that proved the address another way still calls
+   `confirmContact`.
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
    page can also read and set up what the page shows. (to be built, per plugin)
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
@@ -168,3 +170,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026: point 6 built (batch C12b), with commerce's orders and appointments' bookings as its first users.
 - 18 November 2026: point 1.4 names the business layer's parts ([0055](0055-the-business-layer.md)); catalogue plugins depend on them, not on appointments; contacts are a business part (point 6) and the confirmation link comes with its codes (Dimitri).
 - 18 November 2026: principles review (Dimitri): point 1 says the rule against importing covers server code and tables; plugins connect only through contributions, events, `requires` calls and core's shared parts.
+- 18 November 2026 (EB3): point 6.3's confirmation link built as a signed link that names its contact; using it confirms the contact (Dimitri approved the design).

@@ -15,6 +15,12 @@ export const frontends = pgTable('frontends', {
    * `<origin><previewPath>?token=…`. Null: no previews on this frontend.
    */
   previewPath: text('preview_path'),
+  /**
+   * Its page for signed links (`/links`, decision 0055 point 7.8): SHADE's links land on
+   * `<origin><linksPath>?owner=…&purpose=…&token=…`, which shows them through the user API's `/links/peek` and
+   * `/links/redeem`. Null: links land on SHADE's own page.
+   */
+  linksPath: text('links_path'),
   /** The builder's last report (decision 0017 point 11.2: `POST /api/frontends/:id/builds/report` with a build token). */
   lastBuildAt: timestamp('last_build_at', { withTimezone: true }),
   lastBuildOk: boolean('last_build_ok'),

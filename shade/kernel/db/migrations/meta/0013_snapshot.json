@@ -1,5 +1,5 @@
 {
-  "id": "8c22f7ef-06d4-4592-a456-6bcc66fbe7b6",
+  "id": "05f503bd-74bd-4b3c-8808-01fb8b8e4776",
   "prevId": "85500c01-aab1-4586-b32f-57b5ded9bb94",
   "version": "7",
   "dialect": "postgresql",
@@ -6021,203 +6021,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.build_hook_deliveries": {
-      "name": "build_hook_deliveries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "frontend_id": {
-          "name": "frontend_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "plugin": {
-          "name": "plugin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "response_status": {
-          "name": "response_status",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by_id": {
-          "name": "requested_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "build_status": {
-          "name": "build_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "build_error": {
-          "name": "build_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "built_at": {
-          "name": "built_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "build_hook_deliveries_frontend_idx": {
-          "name": "build_hook_deliveries_frontend_idx",
-          "columns": [
-            {
-              "expression": "frontend_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "build_hook_deliveries_plugin_idx": {
-          "name": "build_hook_deliveries_plugin_idx",
-          "columns": [
-            {
-              "expression": "plugin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "build_hook_deliveries_status_created_at_idx": {
-          "name": "build_hook_deliveries_status_created_at_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "build_hook_deliveries_frontend_id_frontends_id_fk": {
-          "name": "build_hook_deliveries_frontend_id_frontends_id_fk",
-          "tableFrom": "build_hook_deliveries",
-          "tableTo": "frontends",
-          "columnsFrom": [
-            "frontend_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "build_hook_deliveries_requested_by_id_team_members_id_fk": {
-          "name": "build_hook_deliveries_requested_by_id_team_members_id_fk",
-          "tableFrom": "build_hook_deliveries",
-          "tableTo": "team_members",
-          "columnsFrom": [
-            "requested_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "build_hook_deliveries_one_owner": {
-          "name": "build_hook_deliveries_one_owner",
-          "value": "(\"build_hook_deliveries\".\"frontend_id\" is null) <> (\"build_hook_deliveries\".\"plugin\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.frontends": {
       "name": "frontends",
       "schema": "",
@@ -6249,6 +6052,24 @@
         },
         "preview_path": {
           "name": "preview_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_rebuild_at": {
+          "name": "last_rebuild_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_rebuild_ok": {
+          "name": "last_rebuild_ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_rebuild_error": {
+          "name": "last_rebuild_error",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9527,6 +9348,111 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.locations": {
+      "name": "locations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line1": {
+          "name": "line1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line2": {
+          "name": "line2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "main": {
+          "name": "main",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "locations_one_main_idx": {
+          "name": "locations_one_main_idx",
+          "columns": [
+            {
+              "expression": "main",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"locations\".\"main\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "locations_country_check": {
+          "name": "locations_country_check",
+          "value": "\"locations\".\"country\" ~ '^[A-Z]{2}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.mailing_list_subscriptions": {
       "name": "mailing_list_subscriptions",
       "schema": "",
@@ -9717,6 +9643,57 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.number_series": {
+      "name": "number_series",
+      "schema": "",
+      "columns": {
+        "owner": {
+          "name": "owner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "series": {
+          "name": "series",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last": {
+          "name": "last",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "number_series_owner_series_year_pk": {
+          "name": "number_series_owner_series_year_pk",
+          "columns": [
+            "owner",
+            "series",
+            "year"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "number_series_last_check": {
+          "name": "number_series_last_check",
+          "value": "\"number_series\".\"last\" > 0"
+        }
+      },
       "isRLSEnabled": false
     }
   },

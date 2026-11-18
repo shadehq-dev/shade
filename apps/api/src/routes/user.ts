@@ -1,4 +1,4 @@
-import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
+import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, LinkInput, RedeemLinkInput, SiteErrorInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
 import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
@@ -7,6 +7,7 @@ import type { Config } from '../config.ts'
 import * as errors from '../http/controllers/errors.ts'
 import * as email from '../http/controllers/email.ts'
 import * as forms from '../http/controllers/forms.ts'
+import * as links from '../http/controllers/links.ts'
 import * as payments from '../http/controllers/payments.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as consent from '../http/controllers/consent.ts'
@@ -95,6 +96,12 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // A consent choice's receipt (decision 0018 point 6): the site's origin with credentials, so a signed-in user's is theirs.
     .post('/account/consent-receipt', doc({ summary: 'Keeps a consent choice as a receipt (a random id, the categories and whether each was allowed; no address or browser)', body: ConsentReceiptInput }), rateLimit(LIMITS.consentReceipt), consent.receipt)
     .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), originGuard(siteRule), rateLimit(LIMITS.userData), privacy.ownData)
+    // Signed links (decision 0055 point 7.8): SHADE's page (GET shows, its form POSTs), and the same as data for a
+    // frontend's own page (peek, redeem). The token is the permission; each has its rate limit per IP.
+    .get('/links', doc({ summary: 'The page SHADE shows for a signed link: what it is for, with a button while it works (text/html)' }), rateLimit(LIMITS.linkView), links.show)
+    .post('/links', doc({ summary: 'Uses a signed link from the page SHADE shows (its form), and shows the outcome (text/html)', bodyType: 'application/x-www-form-urlencoded' }), rateLimit(LIMITS.linkUse), links.submit)
+    .post('/links/peek', doc({ summary: 'What a signed link shows, without using it, for a page of a frontend', body: LinkInput }), rateLimit(LIMITS.linkView), links.peek)
+    .post('/links/redeem', doc({ summary: 'Uses a signed link from a page of a frontend, with the option chosen, and answers what it shows then', body: RedeemLinkInput }), rateLimit(LIMITS.linkUse), links.redeem)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)

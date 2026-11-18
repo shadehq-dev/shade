@@ -26,7 +26,8 @@
     "./preview": "./src/preview.ts",
     "./rebuild": "./src/rebuild.ts",
     "./render": "./src/render.ts",
-    "./user": "./src/user.ts"
+    "./user": "./src/user.ts",
+    "./links": "./src/links.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

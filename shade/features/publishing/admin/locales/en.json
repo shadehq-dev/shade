@@ -138,7 +138,10 @@
       "noReport": "Its builder has not reported a build",
       "previewPath": "Preview address",
       "previewPathHelp": "Optional: the path of its preview route, such as /preview. The Preview button and preview share links of entries and releases open it with ?token=…",
-      "previews": "Previews at {path}"
+      "linksPath": "Links page",
+      "linksPathHelp": "Optional: the path of its page for links SHADE emails, such as /links (to confirm, cancel or move something). Without one, links open SHADE's own page.",
+      "previews": "Previews at {path}",
+      "links": "Links on {path}"
     },
     "errors": {
       "buildHookNeedsPlugin": "A plugin's build hook is called with the context SHADE gave the plugin",
@@ -181,7 +184,8 @@
       "notPreviewable": "Only entries of a collection with a public API and drafts can be previewed",
       "previewShareNotFound": "Share link not found",
       "previewExpired": "This preview link has expired. Open the preview again from the admin.",
-      "previewPathExample": "Use a path such as /preview"
+      "previewPathExample": "Use a path such as /preview",
+      "linksPathExample": "Use a path such as /links"
     },
     "purge": {
       "title": "CDN caches",

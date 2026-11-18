@@ -37,3 +37,9 @@ export {
   addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney, netOfGross,
   parseMoney, rateTenths, scaleMoney, subtractMoney, sumMoney, vatInGross, vatOnNet, type AllocateOptions, type Money, type Rounding
 } from '../business/money/shared/index.ts'
+// Locations (decision 0055 point 7.3; experimental until a second, different plugin uses them): countries with their EU
+// membership, postal addresses with their postcode checks, and an address written its country's way.
+export {
+  checkPostcode, COUNTRIES, countryName, EU_COUNTRIES, formatAddress, isCountry, isEuCountry, isPostcodeOf, Location, normalizePostcode,
+  PostalAddress, type Country, type EuCountry, type FormattedAddressInput
+} from '../business/locations/shared/index.ts'

@@ -5,6 +5,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { asPlugin, type ServiceContext } from '../kernel/context.ts'
+import { useLink, viewLink } from '../business/codes/server/index.ts'
+import type { LinkView } from '../business/codes/shared/index.ts'
 import type { ShadePlugin } from '../kernel/plugins/define.ts'
 import { notFound } from '../kernel/errors.ts'
 import { loadPlugins } from '../kernel/plugins/loader.ts'
@@ -98,6 +100,21 @@ export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, re
 
 // A plugin's jobs (decision 0003 point 8.4) run in its tests as the worker runs them: every due job, one try each.
 export { runQueuedJobs } from '../features/queue/server/queue.ts'
+
+/**
+ * What SHADE's signed link at `url` (as a plugin's mail holds it) shows, or does when the person presses its button
+ * (`followLink`, with the option chosen): the same `LinkView` its page shows (decision 0055 point 7.8). Experimental.
+ */
+export async function openLink(ctx: ServiceContext, url: string): Promise<LinkView> {
+  return viewLink(ctx, linkFields(url))
+}
+export async function followLink(ctx: ServiceContext, url: string, choice?: string): Promise<LinkView> {
+  return useLink(ctx, { ...linkFields(url), ...(choice !== undefined ? { choice } : {}) })
+}
+function linkFields(url: string): { owner: string, purpose: string, token: string } {
+  const params = new URL(url).searchParams
+  return { owner: params.get('owner') ?? '', purpose: params.get('purpose') ?? '', token: params.get('token') ?? '' }
+}
 
 /** How a process ended in `runProcessOnce`. */
 export interface ProcessRunOnce {
