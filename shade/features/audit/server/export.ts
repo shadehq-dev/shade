@@ -1,4 +1,5 @@
 import { and, asc, min, sql, type SQL } from 'drizzle-orm'
+import { csvCell } from '../../../kernel/csv.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { AuditEntry, AuditExportFormat, AuditExportQuery } from '../shared/audit.ts'
 import { auditLog } from './audit.sql.ts'
@@ -20,12 +21,6 @@ export const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', '
 /** The entry with its fields in the file's order. */
 function ordered(entry: AuditEntry): Record<(typeof AUDIT_EXPORT_FIELDS)[number], unknown> {
   return Object.fromEntries(AUDIT_EXPORT_FIELDS.map(field => [field, entry[field]])) as Record<(typeof AUDIT_EXPORT_FIELDS)[number], unknown>
-}
-
-/** A CSV cell (point 4): a leading `=`, `+`, `-`, `@`, tab or carriage return gets a `'`; quoted per RFC 4180 when needed. */
-export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 /** One line of the file, with its line end. */
