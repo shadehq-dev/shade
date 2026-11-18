@@ -1,4 +1,4 @@
-# 0002 — An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run
+# 0002 — An instance: one business, one image, Postgres and Redis, and how it is run
 
 **Status: Accepted** (21 October 2026). Built, except update waves and the release script
 (points 5 and 8), read replicas (point 13), the liveness check of a stuck event loop (point 15.1), thread tasks given
@@ -95,9 +95,13 @@ know each other. The building blocks exist: read tokens for the content API, sig
 is preparation. Several instances stay one client's; one instance never holds several clients.
 
 ## Decision
-1. **An instance is SHADE's one image, plus Postgres, plus Redis**, anywhere Docker runs. One instance per client, with
-   its own database, uploads, secrets and backups. Clients' data is never combined in one database or process
-   (old 0005). Every instance has Redis; there is no instance without it
+1. **An instance is one business: SHADE's one image, plus Postgres, plus Redis.** It runs from the image or, natively,
+   from the flake ([0052](0052-native-on-nixos.md)); frontends run anywhere, but the instance never runs on a third-party edge
+   (a CDN's workers or functions), since it holds the database, the secrets and the personal data. No instance holds
+   two businesses, and no instance shares a Postgres or Redis (Valkey) server with another: each has its own database,
+   uploads, secrets and backups, and businesses' data is never combined in one database or process (old 0005). Who
+   hosts an instance (the business itself, RG Digital, an EU community host) is an operating choice (point 2). Every
+   instance has Redis; there is no instance without it
    ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 2. **Nothing in core assumes a host.** No code, setting or check in core names Coolify or another orchestrator. The
    deployment template (`deploy/compose.yml`, [0019](0019-errors-alerts-and-security-testing.md)) is plain Docker
@@ -936,3 +940,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 17 November 2026: the Context names the stream's limit by its current name, `REALTIME_STREAM_MS` in `apps/api/src/http/realtime.ts`
   (batch K2, mess review 7b).
 - 17 November 2026: the manifest part `dataTasks` (the earlier name of `dataMigrations`) is removed from the code, the SDK's contract and the docs, batch K2 (mess review rank 2).
+- 18 November 2026: principles review (Dimitri): point 1 says one instance is one business, with no Postgres or Redis server shared between instances, and replaces "anywhere Docker runs" with the image or the flake, frontends anywhere and the instance never on a third-party edge; who hosts it is an operating choice. The title follows; the file name keeps its words.

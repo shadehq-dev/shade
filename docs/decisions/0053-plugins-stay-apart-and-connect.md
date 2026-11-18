@@ -55,7 +55,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
       restaurants and events do not require appointments.
 
    A giver may use the receiver's SDK to write what it contributes, as an optional peer; it never imports the
-   receiver's server code or tables, at build time or at run time.
+   receiver's server code or tables, at build time or at run time. That is what keeps plugins apart: no plugin imports
+   another's server code or reads its tables, and they connect only in the four ways above.
 2. **Events first.** Integration between commerce, appointments and forms goes through events wherever nobody waits
    for an answer. The forms plugin emits `forms.submission.received` (shade-workspace:
    plans/forms-next-2026-11-17.md); the payments plugin emits `payments.payment.<status>`; commerce and appointments
@@ -166,3 +167,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
   wave. 0009 point 21, 0011 points 5 and 6 and 0018 point 3 amended; C12b added to the batch plan.
 - 18 November 2026: point 6 built (batch C12b), with commerce's orders and appointments' bookings as its first users.
 - 18 November 2026: point 1.4 names the business layer's parts ([0055](0055-the-business-layer.md)); catalogue plugins depend on them, not on appointments; contacts are a business part (point 6) and the confirmation link comes with its codes (Dimitri).
+- 18 November 2026: principles review (Dimitri): point 1 says the rule against importing covers server code and tables; plugins connect only through contributions, events, `requires` calls and core's shared parts.

@@ -10,8 +10,9 @@ permissions, the admin, a versioned API, collections and media, the audit and er
 project adds the official plugins it needs, a plugin of its own and a frontend of its own. Website editing is one of
 those plugins, and it is optional.
 
-SHADE is self-hosted. An instance is one image, Postgres and Redis, and it runs anywhere Docker runs. Each client has
-an instance of their own, and a client can always leave with everything needed to run it.
+SHADE is self-hosted. An instance is one business: SHADE's one image (or the flake), Postgres and Redis of its own.
+SHADE needs no outside service to run, and a client can always leave with everything needed to run it. The principles
+are listed in one place, [0001](0001-what-shade-is.md) point 11.
 
 Read these first:
 - [0001](0001-what-shade-is.md): what SHADE is, who it is for, and the words used for it.
@@ -45,7 +46,7 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks; the host of client code built, not yet released |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one business, one image, Postgres and Redis, and how it is run | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks; the host of client code built, not yet released |
 | [0052](0052-native-on-nixos.md) | Native on NixOS: a flake beside the image, experimental in 0.1 | Accepted (15 November 2026); not built yet |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress |
 
