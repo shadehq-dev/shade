@@ -1,0 +1,9 @@
+{
+  "fiscalRecords": {
+    "errors": {
+      "filesOff": "Privébestanden staan uit, en fiscale stukken daarmee ook",
+      "kind": "De soort van een fiscaal stuk bestaat uit kleine letters, cijfers en streepjes",
+      "contact": "Geen contact"
+    }
+  }
+}

@@ -35,7 +35,9 @@
       "securityRecordsKept": "Geweigerde acties per uur en de meldingen over het account (wat het deed, of wat ermee gedaan is) zijn beveiligingsgegevens, bewaard zo lang als de foutenlog (zie Bewaartermijnen).",
       "emailSuppressions": "Geblokkeerd e-mailadres (wissen laat mail het adres weer bereiken)",
       "consentReceipts": "Toestemmingsbewijzen van hun account",
-      "events": "Gebeurtenissen"
+      "events": "Gebeurtenissen",
+      "fiscalRecords": "Fiscale stukken: facturen en creditfacturen op hun naam",
+      "fiscalRecordsKept": "Wettelijk bewaard tot de datum bij elk stuk (zeven jaar vanaf het einde van het jaar van uitgifte)."
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

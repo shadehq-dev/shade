@@ -48,6 +48,8 @@ export const FEATURE_SPECS = {
   // The event bus (decision 0051): entries emit its first events.
   'events': ['entries', 'trash'],
   'files': ['plugins-processes'],
+  // Fiscal records (decision 0055 point 7.9): no screen; the Personal data screen lists them, and retention's purges them.
+  'fiscal-records': ['privacy', 'retention'],
   'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
   'instance-export': ['instance-export'],
