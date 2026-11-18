@@ -8,7 +8,6 @@ import ai from '../features/ai/feature.ts'
 import audit from '../features/audit/feature.ts'
 import backups from '../features/backups/feature.ts'
 import cache from '../features/cache/feature.ts'
-import calendars from '../features/calendars/feature.ts'
 import consent from '../features/consent/feature.ts'
 import codes from '../business/codes/feature.ts'
 import contacts from '../business/contacts/feature.ts'
@@ -28,6 +27,7 @@ import kv from '../features/kv/feature.ts'
 import lifecycle from '../business/lifecycle/feature.ts'
 import limits from '../features/limits/feature.ts'
 import holds from '../business/holds/feature.ts'
+import timeRules from '../business/time-rules/feature.ts'
 import mailingLists from '../business/mailing-lists/feature.ts'
 import locations from '../business/locations/feature.ts'
 import media from '../features/media/feature.ts'
@@ -62,7 +62,6 @@ registerFeatures({
   audit,
   backups,
   cache,
-  calendars,
   consent,
   codes,
   contacts,
@@ -82,6 +81,7 @@ registerFeatures({
   lifecycle,
   limits,
   holds,
+  'time-rules': timeRules,
   'mailing-lists': mailingLists,
   locations,
   media,

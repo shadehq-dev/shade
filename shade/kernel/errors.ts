@@ -120,7 +120,7 @@ export function validation(first?: string | MessageKey, second?: string | Valida
 /**
  * Converts a ZodError into a VALIDATION ShadeError with flattened `path`/`message` issues: "Invalid input" by its key,
  * or `message` by `keyed`. A refinement's issue says its message by key when it gives one (decision 0004 point 19):
- * `.refine(check, { message: 'Ends before it starts', params: { key: 'calendars.errors.endsBeforeStart' } })`, and
+ * `.refine(check, { message: 'Ends before it starts', params: { key: 'timeRules.errors.endsBeforeStart' } })`, and
  * `ctx.addIssue({ code: 'custom', message, params: { key } })` the same. Zod's own checks (`.regex`, `z.url`,
  * `z.literal`) keep no params: write one as a refinement to give it a key.
  */

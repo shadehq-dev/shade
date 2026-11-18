@@ -81,7 +81,7 @@ What changed against the old records:
      intake ([0005](0005-collections-fields-languages-and-media.md),
      [0012](0012-drafts-schedules-reviews-and-releases.md), [0010](0010-services-shade-gives-plugins.md));
    - the audit log, settings, privacy and retention, consent, AI access (MCP);
-   - the capabilities plugins build on, with their providers in foundation: email, payments, calendars, kv, the queue,
+   - the capabilities plugins build on, with their providers in foundation: email, payments, kv, the queue,
      processes, live updates, notify, private files and outgoing webhooks
      ([0008](0008-one-capabilities-declaration.md), [0010](0010-services-shade-gives-plugins.md)). A plugin that needs a
      container next to SHADE names the client program it requires (the `programs` capability,

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { confirmHold, groupHolds, heldCount, heldCounts, hold, holdsTopic, releaseGroup, releaseHold, sweepHolds } from '../../../../business/holds/server/holds.ts'
+import { confirmHold, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
+import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -104,6 +105,7 @@ describe('holds (decision 0055 point 7.5)', () => {
     await hold(ctx(), { resource: 'calendar:default', capacity: 2, during: range('09:00', '09:20'), expiresAt: later }, now)
     expect(await heldCount(ctx(), 'calendar:default', { during: range('09:00', '09:20'), at: now })).toBe(2)
     expect(await heldCount(ctx(), 'calendar:default', { during: range('11:00', '12:00'), at: now })).toBe(0)
+    expect((await heldRanges(ctx(), 'calendar:default', { during: range('09:40', '11:00'), at: now })).map(held => [held.start.toISOString(), held.quantity])).toEqual([['2026-11-20T09:30:00.000Z', 1]])
   })
 
   it('limits running holds per holder with a quota, each holder apart', async () => {
@@ -146,10 +148,10 @@ describe('holds (decision 0055 point 7.5)', () => {
   it('sweeps expired holds and deletes ended ones after a week', async () => {
     const held = await hold(ctx(), { resource: 'sku:A', holders: ['contact:1'], expiresAt: later }, now)
     const after = new Date(later.getTime() + 1000)
-    expect(await sweepHolds(core(), after)).toEqual({ expired: 1, deleted: 0 })
+    expect(await sweepHolds(core(), after)).toEqual({ expired: 1, lapsed: 0, deleted: 0 })
     const [row] = await test.db.select().from(tables.holds)
     expect(row).toMatchObject({ id: held.id, status: 'expired', holders: [] })
-    expect(await sweepHolds(core(), new Date(after.getTime() + 8 * 24 * 60 * 60_000))).toEqual({ expired: 0, deleted: 1 })
+    expect(await sweepHolds(core(), new Date(after.getTime() + 8 * 24 * 60 * 60_000))).toEqual({ expired: 0, lapsed: 0, deleted: 1 })
   })
 
   it('names a realtime topic for every resource', () => {

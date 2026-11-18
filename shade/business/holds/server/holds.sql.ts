@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, customType, index, integer, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { check, customType, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /** Postgres's range of moments (`tstzrange`); read through `starts_at` and `ends_at`, never parsed. */
@@ -55,4 +55,39 @@ export const holds = pgTable('holds', {
   check('holds_quantity_check', sql`${t.quantity} > 0`),
   check('holds_range_check', sql`(${t.startsAt} is null) = (${t.endsAt} is null) and (${t.startsAt} is null or ${t.startsAt} < ${t.endsAt})`),
   check('holds_expiry_check', sql`${t.status} <> 'held' or ${t.expiresAt} is not null`)
+])
+
+/**
+ * Where a claim on a waitlist is (decision 0055 point 7.5): `waiting` in line; `offered` a hold that expires
+ * (`offer_hold_id`); `accepted` when that hold was confirmed; `withdrawn` by the plugin; `lapsed` when the offer ran out.
+ */
+export const holdClaimStatusEnum = pgEnum('hold_claim_status', ['waiting', 'offered', 'accepted', 'withdrawn', 'lapsed'])
+
+/*
+ * Waitlists (decision 0055 point 7.5): ordered claims on a plugin's resource, or on a time range of it, by one holder
+ * each. When room comes free, the plugin offers it to the first claims in line (`offerNext`): each gets a hold that
+ * expires, which the claimant accepts or lets lapse.
+ */
+export const holdClaims = pgTable('hold_claims', {
+  id: id(),
+  owner: text('owner').notNull(),
+  resource: text('resource').notNull(),
+  quantity: integer('quantity').notNull().default(1),
+  /** The time range claimed, or both null for a count. */
+  startsAt: timestamp('starts_at', { withTimezone: true }),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  /** Who waits, as the plugin's key (`contact:<id>`); emptied once the claim ends. */
+  holder: text('holder'),
+  /** The plugin's name for what the claim is for (its own record), given back with the offer. */
+  group: text('group'),
+  status: holdClaimStatusEnum('status').notNull().default('waiting'),
+  /** The hold offered, while the claim is offered or accepted. */
+  offerHoldId: uuid('offer_hold_id').references(() => holds.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  endedAt: timestamp('ended_at', { withTimezone: true })
+}, t => [
+  index('hold_claims_line_idx').on(t.owner, t.resource, t.status, t.createdAt),
+  index('hold_claims_group_idx').on(t.owner, t.group),
+  check('hold_claims_quantity_check', sql`${t.quantity} > 0`),
+  check('hold_claims_range_check', sql`(${t.startsAt} is null) = (${t.endsAt} is null) and (${t.startsAt} is null or ${t.startsAt} < ${t.endsAt})`)
 ])

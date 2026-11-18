@@ -68,7 +68,7 @@ export const SiteSettings = z.object({
   /** Site name and SEO defaults for the other languages, by language code. */
   translations: z.record(LanguageCode, LanguageSettings).default({}),
   /**
-   * The business's time zone (decision 2 of section 5): calendars' opening hours and bookings, and the days
+   * The business's time zone (decision 2 of section 5): time rules, holds of time, and the days
    * analytics and retention count in.
    */
   timeZone: TimeZone.default('Europe/Amsterdam')

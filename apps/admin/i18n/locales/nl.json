@@ -347,7 +347,7 @@
         "roles": "Rollen",
         "users": "Gebruikers",
         "programs": "Eigen programma's",
-        "calendars": "Agenda’s",
+        "time-rules": "Openingstijden",
         "forms": "Formulieren",
         "payments": "Betalingen",
         "privacy": "Privacy",
@@ -413,9 +413,6 @@
         "install": "Installeren",
         "uninstall": "Verwijderen",
         "restart": "Herstarten",
-        "hours": {
-          "update": "Openingstijden bewerken"
-        },
         "submissions": {
           "delete": "Inzendingen verwijderen"
         },

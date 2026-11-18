@@ -347,7 +347,7 @@
         "roles": "Roles",
         "users": "Users",
         "programs": "Client programs",
-        "calendars": "Calendars",
+        "time-rules": "Opening hours",
         "forms": "Forms",
         "payments": "Payments",
         "privacy": "Privacy",
@@ -413,9 +413,6 @@
         "install": "Install",
         "uninstall": "Uninstall",
         "restart": "Restart",
-        "hours": {
-          "update": "Edit opening hours"
-        },
         "submissions": {
           "delete": "Delete submissions"
         },

@@ -130,24 +130,17 @@ them services), and a plugin calls one small interface.
    - Untrusted plugins: `email` reaches only the instance's admins, never other addresses
      ([0007](0007-trusted-and-untrusted-plugins.md)); `email.toAdmins` resolves to counts only, so a sandbox never
      learns the admins' addresses.
-8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed on 24 October 2026, with
-   the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021). (to be built: split by
-   [0055](0055-the-business-layer.md) point 8 in batch E1) Opening periods and closed days become the business
-   layer's time rules, `calendar_bookings` become holds, and slot length, places, buffer, notice, horizon, slot
-   generation and the booking-rule half of `CalendarEditor` move into appointments; the `calendars` capability and
-   its feature switch go. The bullets below describe the part as built until then.
-   - Calendars belong to a plugin (`ensureCalendar(ctx, key, name)`, with the `calendars` capability), created closed
-     until they get hours: opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each
-     booking, closed days, minimum notice and how far ahead.
-   - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default), used by every calendar: one
-     instance is one business. A time zone stored in a calendar is ignored. Times are handled with `Intl` alone, no date
-     library; clock changes are tested.
-   - `availableSlots` gives the free time slots (`TimeSlot`) between two local dates; `reserveSlot` locks the calendar
-     row, so the last place is never taken twice; `cancelBooking` frees a place. A plugin reaches only its own calendars
-     and bookings, the plugin taken from the context SHADE gave its code, in its transaction.
-   - The calendar holds time only (`calendar_bookings`); who booked and why stays in the plugin. `CalendarEditor` is a
-     component plugin pages show for opening hours.
-   - Trusted plugins only.
+8. **Calendars and availability: split** (built in batch E1, 18 November 2026, by [0055](0055-the-business-layer.md)
+   point 8). Core's calendars part (`features/calendars`, was `features/scheduling`) is gone, with the `calendars`
+   capability and its feature switch:
+   - when something is open is the business layer's time rules (0055 point 7.4): a plugin's named rules, a week of
+     opening periods and exceptions that recur, with the opening-hours admin field (`OpeningHoursField`);
+   - what is taken is holds (0055 point 7.5): a booked time is a confirmed hold on a time range, under a lock per
+     resource, so the last place is never taken twice;
+   - slot length, places, buffer, notice, horizon and slot generation are the appointments plugin's own, with the
+     booking-rule half of the old editor.
+   - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default) still holds for every rule: one
+     instance is one business. Times are handled with `Intl` alone, no date library; clock changes are tested.
 9. **Forms: core keeps the intake, a forms plugin the builder** (`features/forms`; the contact form plugin was merged
    into it, old 0025; Dimitri, 21 October 2026).
    - **Core keeps only the forms intake**: receiving safely (rate limits, the honeypot, consent), storing submissions
@@ -864,8 +857,8 @@ them services), and a plugin calls one small interface.
 | Payments or email switched off under a plugin that needs them | The provider registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `shade/test/features/email/server/email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `shade/test/features/providers/server/registry.test.ts`: "says what still needs a provider: …" |
 | A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
-| The last slot taken twice | `reserveSlot` locks the calendar row | `shade/test/features/calendars/server/calendars.test.ts`: "never overbooks the last place, however many ask at once" |
-| A plugin reaching another plugin's calendar | Calendars are per plugin, the plugin from its context | `calendars.test.ts`: "keeps a plugin to its own calendars and bookings, and writes in its transaction" |
+| The last slot taken twice | A booked time is a hold, counted under a lock per resource (0055 point 7.5) | `shade/test/business/holds/server/holds.test.ts`: "never holds the last place twice when callers race" |
+| A plugin reaching another plugin's opening hours or bookings | Time rules and holds are per plugin, the plugin from its context | `shade/test/business/time-rules/server/time-rules.test.ts`: "keeps each plugin to its own rules, and removes them"; `holds.test.ts`: "keeps each plugin to its own holds" |
 | Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `shade/test/features/forms/server/forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
 | A CSV export running formulas in a spreadsheet | Formula-like values defused | `forms.test.ts`: "lists, exports and deletes submissions for editors only" |
 | A plugin reading submissions it was never given | Only connected forms; connecting is an admin's, never a plugin's | `deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |
@@ -1067,3 +1060,6 @@ them services), and a plugin calls one small interface.
 - 17 November 2026: point 32, editable emails for plugins (the manifest part `emailTemplates`, `composePluginEmail`, the Plugins group on the Messages screen) and address watchers as an event (`team.member.email-changed`); batch C8 of [0049](0049-what-belongs-in-core.md) point 9.9; experimental in the SDK.
 - 18 November 2026: point 31.6, an erased person's unsubscribe or complaint is kept as a keyed hash of the address only and checked before every bulk send and import (GDPR Art. 21(3)); point 31.7, `importBulkSubscribers`; point 31.8, the Lists screen (`private.read`); the old 31.7 is 31.9 (a follow-up to batch C4).
 - 18 November 2026: point 8, calendars, is split by [0055](0055-the-business-layer.md) point 8 (time rules and holds in the business layer, booking rules in appointments; the capability goes), to be built in E1 (Dimitri).
+- 18 November 2026 (batch E1): point 8 built as [0055](0055-the-business-layer.md) point 8 decides: core's calendars, the
+  `calendars` capability and its feature switch are gone; time rules and holds in the business layer, the booking
+  rules in appointments. The threat rows point at their tests.

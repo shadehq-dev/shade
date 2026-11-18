@@ -112,8 +112,6 @@ export interface PluginCapabilities {
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
   payments?: CapabilityEntry
-  /** The plugin's own calendars and bookings (decision 0010 point 8). Trusted plugins only. */
-  calendars?: CapabilityEntry
   /** Lines from the `users` part and user routes: roles, scopes, can, users.roles.give, default, profile, tables, shared roles. */
   users?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
@@ -144,7 +142,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email', 'payments',
-  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
+  'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 

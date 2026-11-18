@@ -90,14 +90,13 @@ reasons (point 12).
    | `notify` | notifications, at once or at a set time ([0010](0010-services-shade-gives-plugins.md) point 25) | both (untrusted: to the instance's admins only; point 12.2) | channels (`email`) | — |
    | `email` | send email through the email provider; addresses that bounced or complained are held back ([0010](0010-services-shade-gives-plugins.md) points 7 and 29) | both (untrusted: to the instance's admins only) | — | `email:send` (untrusted); the manifest's `services: ['email']` |
    | `payments` | take payments through the hosted checkout; only its own payments are found, cancelled or refunded | trusted | — | the manifest's `services: ['payments']` |
-   | `calendars` | its own calendars with opening hours, and bookings in them ([0010](0010-services-shade-gives-plugins.md) point 8) | trusted | — | a `source` argument naming the calendars |
    | `programs` (was `services`) | call the client's programs through the host with `callProgram`, by name ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) | trusted | the names (`{ names: ['price-model'] }`), each a line | — |
    | `users` | user roles and their abilities ([0011](0011-visitors-routes-and-groups.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; `services: ['visitor-accounts']` |
    | `content` | read published content and plugins' read models; for a trusted plugin also serve read models under `/api/v1/content/<plugin>` and keys of the site data | both (untrusted: reading only) | paths, keys | `content:read` (untrusted), `readRoutes` |
    | `rebuild` | take part in every rebuild of the frontends | trusted | — | `rebuilds` |
    | `forms` | receive the submissions of forms an admin connects (point 9) | trusted | — | `formSubmissions` |
 
-   Payments, calendars, kv, files and notify take the plugin from the context SHADE gave its code
+   Payments, kv, files and notify take the plugin from the context SHADE gave its code
    (`pluginOfContext`, point 6), never from an argument a plugin could set to another plugin's name. A call to a
    program a plugin's `programs` doesn't name is refused and counted for the plugin, as every capability refusal.
 
@@ -513,3 +512,5 @@ reasons (point 12).
 - 17 November 2026: every call a plugin makes out counts against a limit per plugin and host, refused at once over it, with
   `network.callsPerMinute`, an admin's tighter limit and the Plugins page's use (point 3; batch C5; experimental until a
   second plugin adopts it).
+- 18 November 2026 (batch E1): the `calendars` capability is gone with core's calendars ([0055](0055-the-business-layer.md)
+  point 8): time rules and holds are business parts, always on, with no capability.

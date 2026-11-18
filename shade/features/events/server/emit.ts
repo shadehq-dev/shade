@@ -6,7 +6,7 @@ import { currentRequestId } from '../../../kernel/log-context.ts'
 import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 import { announceJobs, enqueueMany } from '../../queue/server/index.ts'
-import { eventDeclaration } from './catalog.ts'
+import { eventDeclaration, pluginHears } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent } from './chain.ts'
 import { events } from './events.sql.ts'
 import { isHeard, subscribersOf } from './subscriptions.ts'
@@ -111,6 +111,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     for (const event of emitted) {
       for (const subscriber of subscribersOf(event.name)) {
         if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
+        if (subscriber.plugin && !pluginHears(event, subscriber.plugin.name)) continue
         try {
           await subscriber.handle(ctx, event)
         } catch (error) {
