@@ -1,0 +1,44 @@
+{
+  "locations": {
+    "title": "Locations",
+    "info": "The places of your business, each with its address. The main location is your business's own address: plugins use it, for example as the seller on a shop's invoices.",
+    "add": "Add location",
+    "addTitle": "Add a location",
+    "editTitle": "Change the location",
+    "edit": "Change",
+    "create": "Add",
+    "save": "Save",
+    "saved": "Location saved",
+    "saveFailed": "The location could not be saved",
+    "empty": "No locations yet.",
+    "emptyHint": "Add your business's address: it becomes the main location.",
+    "main": "Main location",
+    "makeMain": "Make this the main location",
+    "makeMainHelp": "Plugins use the main location as your business's own address.",
+    "remove": "Remove",
+    "removeTitle": "Remove {name}?",
+    "removeDescription": "What was issued with its address, such as an invoice, keeps the address as it was.",
+    "removeMainDescription": "It is the main location: the oldest of the others becomes the main one. What was issued with its address, such as an invoice, keeps the address as it was.",
+    "removed": "Location removed",
+    "removeFailed": "The location could not be removed",
+    "columns": {
+      "name": "Name",
+      "address": "Address"
+    },
+    "fields": {
+      "name": "Name",
+      "nameHelp": "The name your business uses there, as it appears on an invoice.",
+      "line1": "Street and number",
+      "line2": "Second address line",
+      "postalCode": "Postcode",
+      "city": "Town or city",
+      "region": "State, province or county",
+      "country": "Country"
+    },
+    "errors": {
+      "notFound": "This location no longer exists",
+      "postcode": "This is not a postcode of the chosen country",
+      "country": "Choose a country"
+    }
+  }
+}

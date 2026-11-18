@@ -46,7 +46,7 @@ wrong breaks a law, money or capacity.
       own, the mailing lists (point 7.12), since email (foundation) may not use contacts.
    2. **Money** (built, C9; moved from the kernel in EB1): the money amount type, with a browser-safe shared export for
       frontends and admin code. Its VAT helpers go to tax (point 7.6).
-   3. **Locations**: a place of the business with its address; countries with their EU membership; address formats
+   3. **Locations** (built in EB2): a place of the business with its address; countries with their EU membership; address formats
       and postcode checks per country. First users: the invoice's seller, appointments per location, rentals, the
       website's structured data.
    4. **Time rules**: opening rules (weekly periods with no overlap, closed dates, intervals that are open between
@@ -63,7 +63,7 @@ wrong breaks a law, money or capacity.
       check of a VAT number is optional and declared: off by default, since SHADE calls no outside service unless
       the business chooses it (0018 point 3), and when VIES does not answer the format check decides and the order
       says so. First users: commerce, then events, memberships, rentals and quotes. Donations are outside VAT.
-   7. **Numbering**: gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
+   7. **Numbering** (built in EB2): gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
       asks; a Postgres sequence leaves gaps and is not used. First users: commerce's invoices, orders and credit
       invoices (replacing its two tables), then memberships, donations and quotes.
    8. **Codes and signed links**: a code or link bound to one purpose, expiring, kept only as a hash, redeemed
@@ -117,7 +117,7 @@ wrong breaks a law, money or capacity.
 | --- | --- | --- |
 | The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock, a range under an exclusion on overlap with its buffer | To be built |
 | Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
-| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | To be built |
+| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | To be built |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |

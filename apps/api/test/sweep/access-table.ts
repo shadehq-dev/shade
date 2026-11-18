@@ -38,6 +38,7 @@ DELETE /api/forms/:id/plugins/:plugin                              401       401
 DELETE /api/forms/:id/submissions                                  401       401  200    403    401  401   401  401       401         401 401       403        200
 DELETE /api/forms/:id/submissions/:submission                      401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/frontends/:id                                          401       401  403    403    401  401   401  401       401         401 401       403        404
+DELETE /api/locations/:id                                          401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/mcp                                                    401       401  401    401    401  401   401  401       401         200 401       401        401
 DELETE /api/media/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/plugins/approvals/:id                                  401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -124,6 +125,7 @@ GET /api/health/secrets                                            401       401
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/instance/export/factors                                   401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/locations                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/mcp                                                       401       401  401    401    401  401   401  401       401         200 401       401        401
 GET /api/media                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
@@ -306,6 +308,7 @@ POST /api/frontends/:id/builds/report                              401       401
 POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/export/options                                  401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/locations                                                401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/mcp                                                      401       401  401    401    401  401   401  401       401         400 401       401        401
 POST /api/mcp#tools                                                401       401  401    401    401  401   401  401       401         200 401       401        401
 POST /api/media                                                    401       401  201    403    401  401   401  401       401         401 401       201        201
@@ -414,6 +417,7 @@ PUT /api/email/templates/:id/:language                             401       401
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/locations/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/maintenance                                               401       401  403    403    401  401   401  401       401         401 401       401        200
 PUT /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/plugins/capabilities/:name/:capability                    401       401  403    403    401  401   401  401       401         401 401       403        404
