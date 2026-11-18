@@ -72,6 +72,8 @@ export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
+// Text taken clean of personal and secret data, as the logger and the error log do; `{ strict: true }` also hides IBANs, UUIDs and long numbers (decision 0019 point 11.6).
+export { scrub } from '../kernel/scrub.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
 // Forwarding errors to a server the client chose, before core's own error reporting (decision 0019 point 11.5): the manifest's `errorForwarding`.
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'

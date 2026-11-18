@@ -367,6 +367,7 @@
       "resolveDataSource": { "since": "0.1.0", "kind": "value" },
       "runThreadTask": { "since": "0.1.0", "kind": "value" },
       "saveEntry": { "since": "0.1.0", "kind": "value" },
+      "scrub": { "since": "0.1.0", "kind": "value", "experimental": true },
       "sendEmail": { "since": "0.1.0", "kind": "value" },
       "composePluginEmail": { "since": "0.1.0", "kind": "value", "experimental": true },
       "PluginEmailTemplate": { "since": "0.1.0", "kind": "type", "experimental": true },

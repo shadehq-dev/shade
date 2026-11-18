@@ -115,7 +115,7 @@ and should not pause the shop because Mollie was down for three minutes.
    - **Nothing personal.** Request bodies, headers, cookies and IP addresses are never passed in. What is kept is
      scrubbed (`scrub`, `shade/kernel/scrub.ts`, which the error log re-exports): email and IP addresses, query
      strings, credentials in URLs (`scheme://[credentials]@`), SHADE's API tokens (`shd_…`), bearer and basic
-     credentials, and payment providers' keys (`live_…`, `test_…`, `sk_live_…`, `sk_test_…`).
+     credentials, and payment providers' keys (`live_…`, `test_…`, `sk_live_…`, `sk_test_…`). A `strict` level (`scrub(text, max, { strict: true })`, built 18 November 2026 with batch ES4) also hides IBANs (`[iban]`), UUIDs (`[id]`) and long numbers (`[number:<digits>]`), keeping dates, times and Unix timestamps readable; core's own text keeps the default level, and error forwarding's extra scrubbing uses the strict one.
 3. **Where errors are caught**, each also written to the log (point 11.2) (`apps/api/src/bootstrap/capture.ts`):
    - `onError`: every 500 and every 503 (`UNAVAILABLE`, such as too many passwords waiting: 50 per line, the team's and
      users' lines apart, 10 seconds each; `PASSWORD_HASH_LINE`), with the request's id, method and path. The users'
@@ -744,3 +744,4 @@ than an outside tester would. An audit export is a copy of personal data that re
 - 17 November 2026: error groups have a level, `error` or `warning` (point 2; migration `0006_errors_level`, every group
   already logged an error); a warning never fires `new-error` or makes a plugin unhealthy, and goes on as `warning`
   (Dimitri, at phase C wave 1's integration; appointments' live free times is the first warning).
+- 18 November 2026: `scrub` has a `strict` level, taken from error forwarding's own scrubbing (point 11.6; batch ES4, [0049](0049-what-belongs-in-core.md) point 9.9); the plugin keeps only the admin's own words and its rules. It is in the SDK's server entry (experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6). The default level is unchanged.
