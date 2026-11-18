@@ -89,6 +89,8 @@ export const PARTS: Record<string, Part> = {
   'tax': { layer: 'business', uses: ['money', 'locations'], role: 'tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report' },
   // Numbering (0055 point 7.7): gap-free series per plugin per year, in the caller's transaction; the year in the site's time zone.
   'numbering': { layer: 'business', role: 'numbering: gap-free series per plugin per year, taken in the caller\'s transaction' },
+  // Holds (0055 point 7.5): N of a plugin's resource until an expiry, or a time range of it, under a lock per resource.
+  'holds': { layer: 'business', role: 'holds: N of a resource a plugin names, until an expiry, or a time range of it; confirm and release, a quota per holder, the expiry sweep and live counts' },
   // Locations (0055 point 7.3): the business's places and their addresses, countries, postcode checks and address formats.
   'locations': { layer: 'business', role: 'locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats' },
 

@@ -51,6 +51,8 @@ import '../business/contacts/server/kept-data.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0055 point 7.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'
+// Holds' sweep and what a removed plugin leaves of them (decision 0055 point 7.5).
+import '../business/holds/server/holds.ts'
 // The mailing lists' personal data and retention, and what email asks of them (decisions 0010 point 31, 0055 point 7.1).
 import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0011).

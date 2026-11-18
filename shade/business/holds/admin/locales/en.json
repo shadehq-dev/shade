@@ -1,0 +1,8 @@
+{
+  "holds": {
+    "errors": {
+      "full": "{available} left",
+      "quota": "At most {max} held at once"
+    }
+  }
+}

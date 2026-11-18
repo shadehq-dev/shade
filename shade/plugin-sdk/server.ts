@@ -231,6 +231,9 @@ export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '.
 // The lifecycle guard (decision 0055 point 7.10), experimental until a second, different plugin uses it: a transition table
 // whose `move` writes a status only from a source status, with its audit entry and event in the same transaction.
 export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
+// Holds (decision 0055 point 7.5), experimental until a second, different plugin uses them: N of the plugin's resource
+// until an expiry, or a time range of it, under a lock per resource; confirm, release, a quota per holder, live counts.
+export { confirmHold, groupHolds, heldCount, heldCounts, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
 // Terms acceptance (decision 0055 point 7.11), experimental until a second, different plugin uses it.
 export { acceptTerms, termsVersion, type AcceptTermsInput, type TermsAcceptance } from '../business/terms/server/index.ts'
 export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../business/fiscal-records/server/index.ts'
