@@ -39,7 +39,7 @@ export async function requireCapability(ctx: ServiceContext, capability: Capabil
 
 /**
  * The plugin core made `ctx` for (`pluginOfContext`), or `refusal`'s error for core's own contexts and any other: what
- * every service that is a plugin's own starts with (kv, files, notify, live, webhooks, payments, calendars). The refusal
+ * every service that is a plugin's own starts with (kv, files, notify, live, webhooks, payments). The refusal
  * is the caller's own words (a FORBIDDEN error saying whose the service is), which the admin translates.
  */
 export function pluginOf(ctx: ServiceContext, refusal: () => Error): string {

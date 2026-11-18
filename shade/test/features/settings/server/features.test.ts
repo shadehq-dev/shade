@@ -52,9 +52,9 @@ describe('switching optional features', () => {
 
   it('lists the eight optional features, all on at first', async () => {
     const list = await listFeatures(context())
-    expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(list.map(feature => feature.name).sort()).toEqual(['data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
     expect(list.every(feature => feature.enabled && feature.state === 'on' && feature.pausedAt === null && !feature.pausedReason.length)).toBe(true)
-    expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(optionalFeatures().sort()).toEqual(['data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a feature off and on, audits both, announces both and keeps its rows', async () => {

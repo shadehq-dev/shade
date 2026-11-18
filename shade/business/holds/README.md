@@ -27,18 +27,36 @@ services](https://docs.shadehq.dev/developers/plugins/background-and-services) p
   - `confirmHold(ctx, id, { taken? })`: a held hold before its expiry, or with `taken` a confirmed one; null when it
     can't (expired, ended, unknown, another plugin's). `releaseHold`, `releaseGroup`: running holds end as
     `released`. An ended or taken hold keeps nobody's key (`holders` emptied);
-  - `heldCount(ctx, resource, { during?, bufferMinutes?, at? })`; `groupHolds(ctx, group)`;
+  - `heldCount(ctx, resource, { during?, bufferMinutes?, at? })`, `heldCounts` for many resources and `heldRanges`
+    (the held ranges over a span, for a page of free times); `groupHolds(ctx, group)`;
   - live counts: every change tells `holdsTopic(resource)` (`holds:<resource>`, or a hash for a name a realtime topic
     can't hold) on the plugin's realtime channel once it commits (`announce` after `afterCommit`), so pages listening
     to a plugin route with that topic ask again;
-  - `sweepHolds`, core's schedule `holds.sweep` every minute: held holds past their expiry become `expired` (they
+  - `sweepHolds` (`server/sweep.ts`, apart so holds and waitlists don't import each other), core's schedule
+    `holds.sweep` every minute: held holds past their expiry become `expired` (they
     stopped counting at their expiry already), their pages are told, and released or expired holds ended a week ago
     are deleted, at most 500 of each per run;
-  - a removed plugin's holds are backed up and forgotten (`registerPluginOwnedData`, key `holds`).
+  - room coming free (a release, or the sweep's expiry) emits `holds.hold.freed` (owner, resource, quantity, range),
+    heard only by the plugin whose hold it was (`heardOnlyBy` in the events' catalog);
+  - a removed plugin's holds and claims are backed up and forgotten (`registerPluginOwnedData`, key `holds`).
+- Waitlists (batch E1, Dimitri): `server/waitlists.ts`, table `hold_claims` (`owner`, `resource`, `quantity`, the
+  range, `holder`, `group`, `status` of type `hold_claim_status`: `waiting`, `offered`, `accepted`, `withdrawn`,
+  `lapsed`, and `offer_hold_id`):
+  - `claim(ctx, { resource, quantity?, during?, holder, group? })`: in line, with its place; a holder's running claim
+    on the same resource and range is given back;
+  - `offerNext(ctx, resource, { capacity, during?, bufferMinutes?, offerMinutes })`: under the resource's lock, the
+    first claims that fit, strictly in order, each get a hold that expires after `offerMinutes`, held by the claimant
+    in the claim's group; the first that doesn't fit stops it;
+  - `acceptOffer(ctx, id)`: the offer's hold confirmed; `withdrawClaim(ctx, id)`: out of line, its offer released;
+    `groupClaims(ctx, group)`;
+  - the sweep lapses offers whose hold is no longer held (their room was told free by the hold) and waiting claims
+    whose range has started, and deletes ended claims a week after; an ended claim keeps nobody's key.
 - SDK (`shade/plugin-sdk/server.ts`, experimental): `hold`, `confirmHold`, `releaseHold`, `releaseGroup`,
-  `groupHolds`, `heldCount`, `holdsTopic`, `Hold`, `HoldInput`, `HoldStatus`, `CountOptions`, `TimeRange`.
-- First user: commerce's stock reservations (`sku:<SKU>`, the order's group) and its cap on unpaid orders (resource
-  `orders`, held by the contact and the IP's visitor key, a quota of three).
+  `groupHolds`, `heldCount`, `heldCounts`, `heldRanges`, `holdsTopic`, `claim`, `offerNext`, `acceptOffer`,
+  `withdrawClaim`, `groupClaims` and their types.
+- First users: commerce's stock reservations (`sku:<SKU>`, the order's group) and its cap on unpaid orders (resource
+  `orders`, held by the contact and the IP's visitor key, a quota of three); appointments' booked times (resource
+  `calendar`, a confirmed hold per appointment) and the waitlist of a full time.
 
 ## Tests
 
@@ -47,5 +65,9 @@ services](https://docs.shadehq.dev/developers/plugins/background-and-services) p
   after; confirmed counts on, taken counts no more; release one and a group; time ranges with buffers and a capacity
   of one and two; a quota per holder, each apart, freed by a release; each plugin its own; a rollback; plain errors for
   programming mistakes; the sweep and the week's keeping; the realtime topic.
+- `shade/test/business/holds/server/waitlists.test.ts` (Postgres): a line in order, one claim per holder; freed room
+  offered to the first, accepted offers counting; a first claim that doesn't fit stops the offers; a lapsed offer
+  freeing its room for the next; withdrawing; `holds.hold.freed` heard by its plugin only; each plugin its own.
 - `shade/test/contract/plugin-owned-data.test.ts`: holds are backed up and forgotten on uninstall.
+- The appointments plugin's `test/server/service.test.ts`: a visitor waits for a full time, is offered it and books it.
 - Commerce's `test/server/service.test.ts`: its checkout, payments and expiry on holds.

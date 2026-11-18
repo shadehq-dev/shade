@@ -69,8 +69,7 @@ export const PARTS: Record<string, Part> = {
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // The plugins' cache in Redis (decision 0003 point 3): cleared by the content events of entries, media and settings.
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
-  // Providers and people (decision 0004 point 5): calendars behind its capability, users beside the team.
-  'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
+  // Providers and people (decision 0004 point 5): users beside the team.
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
 
   // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
@@ -90,6 +89,8 @@ export const PARTS: Record<string, Part> = {
   'numbering': { layer: 'business', role: 'numbering: gap-free series per plugin per year, taken in the caller\'s transaction' },
   // Holds (0055 point 7.5): N of a plugin's resource until an expiry, or a time range of it, under a lock per resource.
   'holds': { layer: 'business', role: 'holds: N of a resource a plugin names, until an expiry, or a time range of it; confirm and release, a quota per holder, the expiry sweep and live counts' },
+  // Time rules (0055 point 7.4): a plugin's named rules for when something is open, with recurrence; the site's time zone.
+  'time-rules': { layer: 'business', role: 'time rules: when something is open, as weekly periods and exceptions that recur, in the site’s time zone' },
   // Locations (0055 point 7.3): the business's places and their addresses, countries, postcode checks and address formats.
   'locations': { layer: 'business', role: 'locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats' },
 
@@ -112,7 +113,7 @@ export const PARTS: Record<string, Part> = {
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // The calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'management', uses: ['calendars', 'users'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['users'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0009 point 22): each team member's own and the instance default; checks plugin widgets' settings.
   'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
   // The client's programs (decision 0002 point 14): their declarations, an admin's approval and a token each.

@@ -1,0 +1,47 @@
+{
+  "timeRules": {
+    "week": "Opening hours",
+    "weekdays": {
+      "0": "Monday",
+      "1": "Tuesday",
+      "2": "Wednesday",
+      "3": "Thursday",
+      "4": "Friday",
+      "5": "Saturday",
+      "6": "Sunday"
+    },
+    "closedDay": "Closed",
+    "open": "Open",
+    "opens": "{day} opens",
+    "closes": "{day} closes",
+    "addPeriod": "Add opening hours on {day}",
+    "removePeriod": "Remove these hours on {day}",
+    "timeZone": "Times are in the site's time zone, {zone}: change it under Settings.",
+    "exceptions": "Closed days and other hours",
+    "exceptionsHelp": "Holidays, days off and special opening hours, once or repeating. A single date wins over a repeating one.",
+    "exceptionDate": "Date",
+    "addException": "Add a date",
+    "removeException": "Remove the exception on {date}",
+    "kindFor": "Closed or open on {date}",
+    "everyFor": "How often from {date}",
+    "untilFor": "Last date from {date} (optional)",
+    "note": "Why (optional)",
+    "noteFor": "Why, on {date}",
+    "kinds": {
+      "closed": "Closed",
+      "open": "Open at other hours"
+    },
+    "every": {
+      "once": "Once (or each day until)",
+      "week": "Every week",
+      "month": "Every month on this day",
+      "month-weekday": "Every month on this weekday",
+      "year": "Every year"
+    },
+    "errors": {
+      "endsBeforeStart": "Ends before it starts",
+      "periodsOverlap": "Periods on one day may not overlap",
+      "periods": "Other hours need their times; a closed day has none"
+    }
+  }
+}

@@ -152,8 +152,22 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1795027740737,
-      "tag": "0021_payments_to_plugin",
+      "when": 1795024769110,
+      "tag": "0021_time_rules_holds_waitlists",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795024772031,
+      "tag": "0022_calendars_go",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795031985564,
+      "tag": "0023_payments_to_plugin",
       "breakpoints": true
     }
   ]

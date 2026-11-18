@@ -74,11 +74,6 @@
       "switchedOff": "{feature} is off",
       "saveFailed": "Could not switch the feature",
       "items": {
-        "calendars": {
-          "title": "Calendars",
-          "description": "Opening hours and bookings that plugins keep.",
-          "stops": "Plugins can no longer read or book time slots, and calendar reminders wait."
-        },
         "data": {
           "title": "Data sources",
           "description": "Lists of items that pages show, such as a loop over products.",

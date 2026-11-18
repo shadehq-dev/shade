@@ -53,6 +53,11 @@ export interface EventDeclaration {
    * which waited while it was off and is over once it hears it); null for none.
    */
   notHeardBy?: (event: ShadeEvent) => string | null
+  /**
+   * The one plugin that hears this one, whatever other plugins' `on` says (`holds.hold.freed`: only the plugin whose hold
+   * it was); core's own subscribers hear it as always. Null for every plugin.
+   */
+  heardOnlyBy?: (event: ShadeEvent) => string | null
 }
 
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */
@@ -97,6 +102,14 @@ export function registerPluginEvent(declaration: EventDeclaration): void {
 /** Forgets the plugins' events (the catalog loading again). */
 export function forgetPluginEvents(): void {
   pluginEvents.clear()
+}
+
+/** Whether the plugin `plugin` hears `event`, by its declaration's `notHeardBy` and `heardOnlyBy`. */
+export function pluginHears(event: ShadeEvent, plugin: string): boolean {
+  const declaration = eventDeclaration(event.name)
+  if (declaration?.notHeardBy?.(event) === plugin) return false
+  const only = declaration?.heardOnlyBy?.(event)
+  return !only || only === plugin
 }
 
 /** The declaration of `name`, or undefined for an event nobody declares. */

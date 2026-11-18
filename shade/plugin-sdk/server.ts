@@ -236,7 +236,9 @@ export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '.
 export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
 // Holds (decision 0055 point 7.5), experimental until a second, different plugin uses them: N of the plugin's resource
 // until an expiry, or a time range of it, under a lock per resource; confirm, release, a quota per holder, live counts.
-export { confirmHold, groupHolds, heldCount, heldCounts, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
+export { confirmHold, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
+// Waitlists, a feature of holds (decision 0055 point 7.5): ordered claims, offered room as holds that expire.
+export { acceptOffer, claim, groupClaims, offerNext, withdrawClaim, type Claim, type ClaimInput, type ClaimStatus, type Offer, type OfferOptions } from '../business/holds/server/index.ts'
 // Terms acceptance (decision 0055 point 7.11), experimental until a second, different plugin uses it.
 export { acceptTerms, termsVersion, type AcceptTermsInput, type TermsAcceptance } from '../business/terms/server/index.ts'
 export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../business/fiscal-records/server/index.ts'
@@ -505,7 +507,9 @@ export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription
 export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
-export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars.ts'
+// Time rules (decision 0055 point 7.4), experimental until a second, different plugin uses them: the plugin's named
+// rules for when something is open, in the site's time zone.
+export { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules, SaveTimeRulesInput, type TimeRulesRecord } from '../business/time-rules/server/index.ts'
 export { addDays, localParts, zonedInstant } from '../kernel/time.ts'
 // CSV with the spreadsheet-formula guard, as SHADE's own exports and imports write and read it (experimental).
 export { csvCell, CsvSyntaxError, parseCsv } from '../kernel/csv.ts'

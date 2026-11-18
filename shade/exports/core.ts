@@ -215,7 +215,7 @@ export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../featu
 export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../features/email/server/templates.ts'
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
-export * from '../features/calendars/server/calendars.ts'
+export * from '../business/time-rules/server/time-rules.ts'
 export * from '../features/users/server/users.ts'
 export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'

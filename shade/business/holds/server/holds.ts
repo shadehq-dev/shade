@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto'
-import { and, asc, eq, getTableName, gt, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, getTableName, gt, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { afterCommit, inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { log } from '../../../kernel/log.ts'
 import { REALTIME_TOPIC } from '../../../kernel/plugins/define.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
-import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
+import * as z from 'zod'
+import { defineEvent, emitEvents } from '../../../features/events/server/index.ts'
 import { realtimeChannel } from '../../../features/realtime/server/index.ts'
-import { holds } from './holds.sql.ts'
+import { holdClaims, holds } from './holds.sql.ts'
 
 /*
  * Holds (decision 0055 point 7.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
@@ -21,6 +21,27 @@ import { holds } from './holds.sql.ts'
  */
 
 type HoldRow = typeof holds.$inferSelect
+
+/**
+ * Room came free on a plugin's resource: one of its holds was released or expired (decision 0055 point 7.5). Heard
+ * only by the plugin whose hold it was, which offers the room to its waitlist (`offerNext`). No one's key in it.
+ */
+defineEvent({
+  name: 'holds.hold.freed',
+  source: 'holds',
+  description: 'A plugin\'s hold was released or expired, so its room is free again',
+  data: z.strictObject({ owner: z.string(), resource: z.string(), quantity: z.number().int(), start: z.string().nullable(), end: z.string().nullable() }),
+  heardOnlyBy: event => (event.data as { owner: string }).owner
+})
+
+/** The `holds.hold.freed` events of holds that ended, in `ctx`'s transaction (also the sweep's, `sweep.ts`). */
+export async function freed(ctx: ServiceContext, rows: readonly Pick<HoldRow, 'id' | 'owner' | 'resource' | 'quantity' | 'startsAt' | 'endsAt'>[]): Promise<void> {
+  await emitEvents(ctx, rows.map(row => ({
+    name: 'holds.hold.freed',
+    subject: { type: 'hold', id: row.id },
+    data: { owner: row.owner, resource: row.resource, quantity: row.quantity, start: toIsoOrNull(row.startsAt), end: toIsoOrNull(row.endsAt) }
+  })))
+}
 
 /** A resource's name: 1 to 200 characters, no control characters. */
 const RESOURCE = /^[^\p{Cc}]{1,200}$/u
@@ -123,8 +144,8 @@ export function holdsTopic(resource: string): string {
   return REALTIME_TOPIC.test(plain) ? plain : `holds:~${createHash('sha256').update(resource).digest('hex').slice(0, 32)}`
 }
 
-/** Tells the pages that show `resource`'s count that it changed, once the change commits. */
-async function changed(ctx: ServiceContext, owner: string, resources: Iterable<string>): Promise<void> {
+/** Tells the pages that show `resource`'s count that it changed, once the change commits (also the sweep's). */
+export async function changed(ctx: ServiceContext, owner: string, resources: Iterable<string>): Promise<void> {
   for (const resource of new Set(resources)) {
     await afterCommit(ctx, () => announce(ctx, realtimeChannel(owner, holdsTopic(resource)), 'changed'))
   }
@@ -158,6 +179,30 @@ export async function heldCount(ctx: ServiceContext, resource: string, options: 
   assertKey(resource, 'A resource')
   assertRange(options.during)
   return countHeld(ctx.db, owner, resource, options)
+}
+
+/** A held time range and how many it holds, as `heldRanges` gives them. */
+export interface HeldRange {
+  start: Date
+  end: Date
+  quantity: number
+}
+
+/**
+ * The counting holds on time ranges of the plugin's `resource` that overlap `during` (widened by `bufferMinutes`),
+ * earliest first: one read for a page of free times, which the plugin counts per slot itself.
+ */
+export async function heldRanges(ctx: ServiceContext, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
+  const owner = ownerOf(ctx, 'heldRanges')
+  assertKey(resource, 'A resource')
+  assertRange(options.during)
+  const rows = await ctx.db.select({ start: holds.startsAt, end: holds.endsAt, quantity: holds.quantity }).from(holds).where(and(
+    eq(holds.owner, owner),
+    eq(holds.resource, resource),
+    counting(options.at ?? new Date()),
+    overlapping(options.during, options.bufferMinutes ?? 0)
+  )).orderBy(asc(holds.startsAt))
+  return rows.flatMap(row => row.start && row.end ? [{ start: row.start, end: row.end, quantity: row.quantity }] : [])
 }
 
 /**
@@ -259,12 +304,16 @@ export async function confirmHold(ctx: ServiceContext, id: string, options: { ta
   return toHold(row)
 }
 
-/** Ends running holds matching `where`: they count no more and keep nobody's key. */
+/** Ends running holds matching `where`: they count no more and keep nobody's key; the plugin hears its room is free. */
 async function release(ctx: ServiceContext, owner: string, where: SQL, now: Date): Promise<Hold[]> {
-  const rows = await ctx.db.update(holds).set({ status: 'released', expiresAt: null, holders: [], endedAt: now })
-    .where(and(eq(holds.owner, owner), inArray(holds.status, ['held', 'confirmed']), where)).returning()
-  await changed(ctx, owner, rows.map(row => row.resource))
-  return rows.map(toHold)
+  return inTransaction(ctx, async (inTx) => {
+    // Held ones already past their expiry freed their room then: the sweep tells of those.
+    const rows = await inTx.db.update(holds).set({ status: 'released', expiresAt: null, holders: [], endedAt: now })
+      .where(and(eq(holds.owner, owner), inArray(holds.status, ['held', 'confirmed']), where)).returning()
+    await changed(inTx, owner, rows.map(row => row.resource))
+    await freed(inTx, rows)
+    return rows.map(toHold)
+  })
 }
 
 /** Releases one of the plugin's held or confirmed holds. Null when there was none to release (ended, unknown, another plugin's). */
@@ -288,43 +337,16 @@ export async function groupHolds(ctx: ServiceContext, group: string): Promise<Ho
   return rows.map(toHold)
 }
 
-/** How many expired holds one sweep marks at most; the rest wait for the next run (every minute). */
-const SWEEP_LIMIT = 500
-/** How long an ended hold is kept before the sweep deletes it: taken holds stay, as proof. */
-const ENDED_KEPT_MS = 7 * 24 * 60 * 60_000
-
-/**
- * Marks `held` holds past their expiry as `expired` (they stopped counting at their expiry already) and empties their
- * holders, tells the pages showing their resources, and deletes released and expired holds ended a week ago. At most
- * `limit` per run, the oldest first.
- */
-export async function sweepHolds(ctx: ServiceContext, now = new Date(), limit = SWEEP_LIMIT): Promise<{ expired: number, deleted: number }> {
-  const due = ctx.db.select({ id: holds.id }).from(holds).where(and(eq(holds.status, 'held'), lt(holds.expiresAt, now))).orderBy(asc(holds.expiresAt)).limit(limit)
-  const expired = await ctx.db.update(holds).set({ status: 'expired', holders: [], endedAt: now })
-    .where(and(inArray(holds.id, due), eq(holds.status, 'held'))).returning({ owner: holds.owner, resource: holds.resource })
-  const byOwner = new Map<string, string[]>()
-  for (const row of expired) byOwner.set(row.owner, [...byOwner.get(row.owner) ?? [], row.resource])
-  for (const [owner, resources] of byOwner) await changed(ctx, owner, resources)
-  const old = ctx.db.select({ id: holds.id }).from(holds).where(and(inArray(holds.status, ['released', 'expired']), lt(holds.endedAt, new Date(now.getTime() - ENDED_KEPT_MS)))).limit(limit)
-  const deleted = await ctx.db.delete(holds).where(inArray(holds.id, old)).returning({ id: holds.id })
-  if (expired.length) log.info('holds expired', { expired: expired.length })
-  return { expired: expired.length, deleted: deleted.length }
-}
-
-registerCoreSchedule({
-  name: 'holds.sweep',
-  intervalMs: 60_000,
-  run: async (ctx: ServiceContext): Promise<void> => {
-    await sweepHolds(ctx)
-  }
-})
-
 // A plugin's holds, backed up and forgotten when it is uninstalled: installed again, it starts with nothing held.
 registerPluginOwnedData({
   key: 'holds',
   backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(holds).where(eq(holds.owner, plugin))
-    return own.length ? { [getTableName(holds)]: own } : {}
+    const claims = await db.select().from(holdClaims).where(eq(holdClaims.owner, plugin))
+    return { ...(own.length ? { [getTableName(holds)]: own } : {}), ...(claims.length ? { [getTableName(holdClaims)]: claims } : {}) }
   },
-  forget: async (tx, plugin) => ({ holds: (await tx.delete(holds).where(eq(holds.owner, plugin)).returning({ id: holds.id })).length })
+  forget: async (tx, plugin) => ({
+    holdClaims: (await tx.delete(holdClaims).where(eq(holdClaims.owner, plugin)).returning({ id: holdClaims.id })).length,
+    holds: (await tx.delete(holds).where(eq(holds.owner, plugin)).returning({ id: holds.id })).length
+  })
 })

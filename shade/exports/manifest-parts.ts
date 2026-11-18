@@ -7,8 +7,6 @@
 // Which core features exist and which can be switched off (decision 0004 point 20).
 import './features.ts'
 import '../features/ai/server/mcp/manifest.ts'
-// The calendars capability (decision 0010 point 8): calendars registers the capability it gives.
-import '../features/calendars/server/manifest.ts'
 // The cache capability (decision 0003 point 3): the plugins' cache registers the capability it gives.
 import '../features/cache/server/manifest.ts'
 import '../features/consent/server/manifest.ts'
@@ -52,6 +50,9 @@ import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'
 // Holds' sweep and what a removed plugin leaves of them (decision 0055 point 7.5).
 import '../business/holds/server/holds.ts'
+import '../business/holds/server/sweep.ts'
+// What a removed plugin leaves of its time rules (decision 0055 point 7.4).
+import '../business/time-rules/server/time-rules.ts'
 // The mailing lists' personal data and retention, and what email asks of them (decisions 0010 point 31, 0055 point 7.1).
 import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0011).
