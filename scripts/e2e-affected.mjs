@@ -248,6 +248,12 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       RENDER_SPECS.forEach(name => picked.add(name))
       continue
     }
+    // Core's texts for visitors (decision 0018; ES2): the renderers, the consent banner and the site show them.
+    if (/^shade\/locales\/[^/]+\.json$/.test(file)) {
+      [...RENDER_SPECS, 'privacy'].forEach(name => picked.add(name))
+      site = true
+      continue
+    }
     reasons.add(`${file}: no rule places it`)
   }
   if (smoke.size) SMOKE_SPECS.forEach(name => picked.add(name))
