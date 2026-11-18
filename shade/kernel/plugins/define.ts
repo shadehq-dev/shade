@@ -8,6 +8,7 @@ import type { PluginProcess } from '../processes/supervisor.ts'
 import type { WebhookScheme } from '../protection/webhooks.ts'
 import type { PluginCapabilities } from './capabilities/index.ts'
 import type { PluginTeamRole } from './team-roles.ts'
+import type { PluginProvides } from './calls.ts'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
@@ -255,6 +256,12 @@ export interface ShadePlugin<N extends string = string> {
    */
   shares?: { collections?: readonly string[], userRoles?: readonly string[] }
   /**
+   * Calls it offers the plugins that require it (decision 0053 point 3, D8; experimental): typed functions by name,
+   * each with a Zod input and answer (`definePluginCalls`). A caller reaches them with `callPlugin`; trusted plugins
+   * only. Its contract (the schemas) is published from a browser-safe entry of its package, for the callers.
+   */
+  provides?: PluginProvides
+  /**
    * What it hands other plugins, by their name and the key they accept (decision 0009, `contributions.ts`): plain JSON,
    * such as `{ website: { starters: [...] } }`, the components it gives the website editor. Counted only while the
    * other plugin is installed and on, and checked against that plugin's `accepts` when read; never a requirement. At
@@ -484,7 +491,7 @@ export function routeRealtimeProblems(route: { method: string, auth?: unknown, a
 
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'provides', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
   'db', 'server', 'permissions', 'uses', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
 ]
 

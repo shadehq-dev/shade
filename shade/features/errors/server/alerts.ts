@@ -106,12 +106,19 @@ export type AlertRuleRegistration = { name: string, title: AlertRuleText, help: 
 
 /** The rules, each registered by the part whose records it reads (review foundation 9; plan F2c). */
 const RULES = createRegistry<AlertRuleRegistration>('alert rule', 'refuse')
-const RULE_NAME = /^[a-z][a-z0-9-]{0,63}$/
+// A plugin's rule is named `<plugin>:<name>` (the manifest part `alerts`), so it never meets a core rule's name.
+const RULE_NAME = /^(?:[a-z][a-z0-9-]{0,63}:)?[a-z][a-z0-9-]{0,63}$/
 
 /** Registers a rule, from the part whose audit entries or records it reads. A name registered twice is refused. */
 export function registerAlertRule(rule: AlertRuleRegistration): void {
   if (!RULE_NAME.test(rule.name)) throw new Error(`Invalid alert rule name "${rule.name}"`)
   RULES.register(rule.name, rule)
+}
+
+/** Forgets a plugin's rule (`<plugin>:<name>`) before the plugins load again; core's rules stay. */
+export function unregisterPluginAlertRule(name: string): void {
+  if (!name.includes(':')) throw new Error(`"${name}" is a core alert rule, never unregistered`)
+  RULES.unregister(name)
 }
 
 /** The registered rules' names, in the order their parts registered them (the API loads every part: all of them). */

@@ -32,7 +32,8 @@ export { Slug, slugify } from '../kernel/common.ts'
 // Languages for what visitors read (batches ES3 and ES2, experimental): a tag's primary code (`en-GB` → `en`), which
 // available language fits the one asked for, and a time from start to end written in a language.
 export { formatDateRange, formattingLocale, pickLanguage, primaryLanguage, type DateRangeOptions } from '../kernel/languages.ts'
-export { Payment, PaymentStatus } from '../features/payments/shared/payments.ts'
+// A call's contract between plugins (decision 0053 point 3, D8; experimental), for an offering plugin's browser-safe entry.
+export type { PluginCallContract, PluginCallSpec } from '../kernel/plugins/calls.ts'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars.ts'
 /** The permission names. A plugin adds its own: `declare module '@shadestack/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
 // Money (decision 0018 point 9; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, writing and reading.

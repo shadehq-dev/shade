@@ -2,8 +2,10 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { systemActor } from '../../../../kernel/actor.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
-import { recordRefusal, type RefusalRecord } from '../../../../features/audit/server/refusals.ts'
+import { recordPluginRefusal, recordRefusal, type RefusalRecord } from '../../../../features/audit/server/refusals.ts'
 
 /* Refusals as audit entries (plan F2a): one entry per subject and window, every one without a window, never a throw. */
 describe('recording a refusal', () => {
@@ -58,5 +60,20 @@ describe('recording a refusal', () => {
     // A window marker without the counters is a caller's mistake, reported the same way.
     expect(await recordRefusal({ db: test.db, report: error => reported.push(error) }, refusal('route:client-a'))).toBe(false)
     expect(String(reported[1])).toContain('needs the counters')
+  })
+
+  it('records a plugin\'s refusal as its own audit action, once per subject and window, and refuses another plugin\'s action', async () => {
+    const { counters } = memoryCoordination()
+    const ctx = { db: test.db, counters, actor: systemActor('test'), via: 'api', plugin: 'payments' } as ServiceContext
+    const now = Date.UTC(2026, 10, 18, 10, 0, 30)
+    const refused = { action: 'payments.webhook-refused', subject: 'mollie', summary: 'Refused a payment webhook', reason: 'unknown-payment', windowMs: 60_000 }
+    expect(await recordPluginRefusal(ctx, refused, now)).toBe(true)
+    expect(await recordPluginRefusal(ctx, refused, now + 1000)).toBe(false)
+    const rows = await entries()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ action: 'payments.webhook-refused', targetType: 'plugin', targetId: 'payments', meta: { reason: 'unknown-payment' } })
+    await expect(recordPluginRefusal(ctx, { ...refused, action: 'commerce.refused' }, now)).rejects.toThrow('own audit action')
+    await expect(recordPluginRefusal({ ...ctx, plugin: undefined } as ServiceContext, refused, now)).rejects.toThrow('context SHADE gave')
+    await expect(recordPluginRefusal(ctx, { ...refused, windowMs: 10 }, now)).rejects.toThrow('at least a minute')
   })
 })

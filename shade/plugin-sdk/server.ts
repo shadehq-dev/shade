@@ -152,6 +152,9 @@ export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0004 point 19): `{ key, params }`, the key under `<plugin>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+// A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
+export { recordPluginRefusal, type PluginRefusal } from '../features/audit/server/refusals.ts'
+export type { PluginAlertRule } from '../features/errors/server/manifest.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
 export { teamMemberIdOf }
 
@@ -377,6 +380,10 @@ export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
 export { contributionIssues, pluginContributions } from '../kernel/plugins/loader.ts'
 export type { ContributionIssue, PluginContribution } from '../kernel/plugins/contributions.ts'
+// Calls between plugins (decision 0053 point 3, D8; experimental): `provides: definePluginCalls(contract, handlers)` offers
+// them, `callPlugin(ctx, plugin, contract, name, input)` calls one of a plugin it requires.
+export { callPlugin } from '../kernel/plugins/loader.ts'
+export { definePluginCalls, type PluginCall, type PluginCallHandler, type PluginCaller, type PluginProvides } from '../kernel/plugins/calls.ts'
 export type { AnswerType } from '../kernel/plugins/answers.ts'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
