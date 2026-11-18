@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '../../kernel/vault.ts'
-import { isBot, primaryLanguage, visitorKey } from '../../kernel/visitors.ts'
+import { isBot, visitorKey } from '../../kernel/visitors.ts'
 
 const ctx = { vault: createVault('a-test-secret-that-is-long-enough-to-use') }
 
@@ -46,19 +46,5 @@ describe('bots', () => {
   it('lets people\'s browsers through', () => {
     expect(isBot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')).toBe(false)
     expect(isBot('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe(false)
-  })
-})
-
-describe('primary languages', () => {
-  it('takes the primary code of a tag or of an Accept-Language header', () => {
-    expect(primaryLanguage('en-GB')).toBe('en')
-    expect(primaryLanguage('nl_BE')).toBe('nl')
-    expect(primaryLanguage('DE')).toBe('de')
-    expect(primaryLanguage('de-DE,de;q=0.9,en;q=0.8')).toBe('de')
-    expect(primaryLanguage('fil')).toBe('fil')
-  })
-
-  it('is empty for what is not a language', () => {
-    for (const tag of ['', null, undefined, '*', '12', 'english', '-']) expect(primaryLanguage(tag)).toBe('')
   })
 })

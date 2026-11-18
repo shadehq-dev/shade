@@ -2,8 +2,8 @@ import type { ServiceContext } from './context.ts'
 
 /*
  * Visitors without knowing who they are (decision 0018 point 3, batch ES3): a key for an IP address that is only good
- * for one purpose, whether a user agent is a bot, and the language a tag names. Core, analytics, the shop and bookings
- * each needed them and had written their own.
+ * for one purpose, and whether a user agent is a bot. Core, analytics, the shop and bookings each needed them
+ * and had written their own (a tag's primary language is in `languages.ts`).
  */
 
 /** User agents that are not people: crawlers, link previews, monitors, headless browsers and HTTP libraries. */
@@ -41,13 +41,4 @@ export function visitorKey(ctx: Pick<ServiceContext, 'vault'>, purpose: string, 
 /** Whether a request's user agent is a bot, or names none (people's browsers always send one). */
 export function isBot(userAgent: string | null | undefined): boolean {
   return !userAgent?.trim() || BOTS.test(userAgent)
-}
-
-/**
- * A language tag's primary code in lower case (`en-GB` → `en`, `nl_BE` → `nl`), or `''` when it isn't one. Takes the
- * first of an `Accept-Language` header (`de-DE,de;q=0.9` → `de`).
- */
-export function primaryLanguage(tag: string | null | undefined): string {
-  const code = (tag ?? '').trim().split(/[-_;,]/)[0]!.toLowerCase()
-  return /^[a-z]{2,3}$/.test(code) ? code : ''
 }
