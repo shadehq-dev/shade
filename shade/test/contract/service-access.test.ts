@@ -6,6 +6,9 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
 import * as sdk from '../../plugin-sdk/server.ts'
 import * as core from '../../exports/core.ts'
+import { registerCollectionTables, unregisterCollectionTables } from '../../features/entries/server/model.ts'
+import { collectionTables } from '../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { SERVICE_ACCESS } from './service-access.ts'
 
 /*
@@ -113,13 +116,15 @@ async function outcome(name: string, actor: unknown, args: readonly unknown[]): 
 
 describe('every service checks who calls it (decision 0019)', () => {
   beforeAll(() => {
-    // The built-in collections (forms), so the collection services know the slug they are given.
+    // The entry-probe fixture's collections, so the collection services know the slug they are given.
     clearCollections()
     resetPermissions()
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
+    registerCollections([...builtinCollections, ...probeCollections])
+    registerCollectionActions([...builtinCollections, ...probeCollections])
+    registerCollectionTables(collectionTables)
   })
   afterAll(() => {
+    unregisterCollectionTables(Object.keys(collectionTables))
     clearCollections()
     resetPermissions()
   })

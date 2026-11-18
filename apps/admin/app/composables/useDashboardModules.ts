@@ -34,7 +34,7 @@ export function useDashboardModules() {
   // Core's own, each only for an editor who may open what it shows (step D3).
   const core: DashboardModuleDefinition[] = [
     { id: 'core:greeting', label: 'app.dashboard.modules.greeting.label', description: 'app.dashboard.modules.greeting.description', size: 'wide', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardGreeting, bare: true },
-    ...(can('collections.forms.read') || can('content.read')
+    ...(can('content.read')
       ? [{ id: 'core:waiting', label: 'app.dashboard.modules.waiting.label', description: 'app.dashboard.modules.waiting.description', size: 'small' as const, sizes: ['small' as const, 'medium' as const], inDefault: true, settings: [], component: DashboardWaiting }]
       : []),
     ...(can('content.read')

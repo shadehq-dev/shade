@@ -65,13 +65,13 @@ describe('editor role', () => {
 
 describe('data tokens (decision 0006)', () => {
   it('reach only their collections, read or write, within the role of their owner', () => {
-    registerCollectionActions([{ slug: 'posts' }, { slug: 'forms' }] as never)
+    registerCollectionActions([{ slug: 'posts' }, { slug: 'notes' }] as never)
     try {
       const writer = { role: 'editor' as const, token: { kind: 'data' as const, actions: dataTokenActions({ posts: 'write' as const }) } }
       const reader = { role: 'admin' as const, token: { kind: 'data' as const, actions: dataTokenActions({ posts: 'read' as const }) } }
       expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
       expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
-      expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
+      expect(can(writer, 'collections.notes.read' as Action)).toBe(false)
       expect(can(writer, 'content.read')).toBe(false)
       expect(can(writer, 'media.upload')).toBe(false)
       // An admin's token with a read grant reads that collection and nothing more.

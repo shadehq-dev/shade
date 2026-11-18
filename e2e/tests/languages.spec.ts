@@ -20,7 +20,7 @@ test('adds a language that is being prepared', async ({ page }) => {
 test('translates a singleton into another language', async ({ page }) => {
   await withHiddenEnglish(page.request)
   // Dutch text to translate: empty text is not missing, so a fresh menu shows no warning. The entry-probe fixture's
-  // menu (decision 0013: the built-in collections are forms only).
+  // menu.
   const dutch = `Voorbeeld ${Date.now()}`
   const footer = await (await page.request.get('/api/collections/entry-probe-menu/singleton')).json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string | null } }
   const saved = await page.request.put(`/api/collections/entry-probe-menu/${footer.id}`, { data: { data: { ...footer.data, note: dutch }, baseVersionId: footer.meta.latestVersionId } })
@@ -49,24 +49,4 @@ test('translates a singleton into another language', async ({ page }) => {
   await page.getByRole('option', { name: 'Dutch' }).click()
   await expect(page).not.toHaveURL(/language=/)
   await expect(copyright).toHaveValue(dutch)
-})
-
-test('translates the choices of a form line by line (decision 7)', async ({ page }) => {
-  await withHiddenEnglish(page.request)
-  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
-    title: `Keuzes ${Date.now()}`, fields: [{ label: 'Dag', type: 'select', options: ['Zaterdag', 'Zondag'].join('\n') }], submitLabel: 'Verstuur', successMessage: 'Dank je!'
-  } } })).json() as { id: string }
-  await page.goto(`/collections/forms/${created.id}?language=en`)
-  await page.getByRole('button', { name: 'Dag', exact: true }).click()
-  // One input per Dutch choice, with the choice next to it: the number and order cannot drift.
-  const lines = page.getByTestId('lines-translation')
-  await expect(lines).toContainText('Zaterdag')
-  await expect(lines).toContainText('Zondag')
-  await lines.getByLabel('Translation of Zaterdag').fill('Saturday')
-  await lines.getByLabel('Translation of Zondag').fill('Sunday')
-  await page.getByRole('button', { name: 'Save draft' }).click()
-  await expect.poll(async () => {
-    const english = await (await page.request.get(`/api/collections/forms/${created.id}`, { params: { locale: 'en' } })).json() as { data: { fields: { options: string }[] } }
-    return english.data.fields[0]!.options
-  }).toBe(['Saturday', 'Sunday'].join('\n'))
 })

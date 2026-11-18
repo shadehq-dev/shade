@@ -365,7 +365,7 @@ export async function queueBacklog(db: DbOrTx, now = new Date()): Promise<{ queu
   return rows.map(row => ({ queue: row.queue, waiting: row.waiting, oldestDueAt: new Date(row.oldest) }))
 }
 
-/** The feature a core queue belongs to (`forms.deliver` → `forms`); null for a queue that belongs to none. */
+/** The feature a core queue belongs to (`webhooks.deliver` → `webhooks`); null for a queue that belongs to none. */
 export function featureOfQueue(queue: string): string | null {
   return queues.get(queue)?.feature ?? null
 }

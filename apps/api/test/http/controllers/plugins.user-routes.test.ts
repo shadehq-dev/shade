@@ -48,6 +48,8 @@ const echo = definePlugin({
       },
       { method: 'POST', path: '/order', auth: 'user', idempotent: true, handler: async (_ctx, request) => ({ for: request.user?.email }) },
       { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },
+      // A bulk export of personal data: a team member's session only, never a token (D7, decision 0006 point 12).
+      { method: 'GET', path: '/personal', personal: true, handler: async () => ({ personal: true }) },
       { method: 'GET', path: '/headers', auth: 'public', rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' }, handler: async (_ctx, request) => ({ headers: request.headers, ip: request.ip }) },
       { method: 'GET', path: '/greedy', auth: 'user', handler: greedy },
       { method: 'GET', path: '/export', auth: 'token', handler: greedy }
@@ -335,6 +337,22 @@ describe('plugins’ routes for users (decision 0011)', () => {
     expect(exported.status).toBe(200)
     expect(exported.headers.get('cache-control')).toBe('no-store')
     for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(exported.headers.get(name), name).toBeNull()
+  })
+
+  it('refuses an automation token on a personal route, which other session routes take (D7)', async () => {
+    const api = app()
+    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const admin = await createTeamMember(system, { email: 'personal-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
+    // The admin's own automation token, within the admin's rights.
+    const own = { ...system, actor: { id: admin.id, role: 'admin', name: 'Admin' }, via: 'admin' } as unknown as ServiceContext
+    const token = await createApiToken(own, { name: 'script', kind: 'automation', actions: ['plugins.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
+    const headers = { 'x-forwarded-for': '203.0.113.15' }
+    const byToken = (path: string) => api.request(`/api/plugins/user-echo${path}`, { headers: { ...headers, authorization: `Bearer ${token.raw}` } })
+    expect((await byToken('/editors')).status).toBe(200)
+    const refused = await byToken('/personal')
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toMatchObject({ error: { key: 'api.errors.sessionOnly' } })
+    // A team member's session reaches it as any session route (the forms plugin's browser test takes its CSV so).
   })
 
   it('finds a user\'s rows with their data and erases them with it', async () => {

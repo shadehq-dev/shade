@@ -23,8 +23,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   untrusted install checks "Allow untrusted plugins" again under the lock that its switch takes too.
 - **Turn-off and uninstall:** `shade/features/plugin-manager/server/turn-off.ts`: `getPluginImpact`, `turnOffPlugin`,
   `exportPluginData`, `uninstallPlugin`, `listPluginBackups`, `getPluginBackup`, `deletePluginBackup`. `uninstallPlugin`
-  also removes the plugin's form connections and failed deliveries in its transaction (`forgetFormPlugin`, the forms
-  part's front door; `meta.formConnections`, `meta.failedDeliveries` in its audit entry). Exporting a plugin's data
+  also removes what the plugin's own-data registrations keep for it (`registerPluginOwnedData`). Exporting a plugin's data
   and uninstalling or removing a plugin (trusted or untrusted) take a session only, never a token (the `personal`
   group of `apps/api/src/routes/api.ts`, decision 0006 point 12).
 - **Shared types and inputs:** `shade/features/plugin-manager/shared/plugins.ts` (`PluginInfo`, `PluginImpact`,
@@ -77,8 +76,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   schedule whose last run failed, and `PLUGIN_ERRORS_UNHEALTHY` (10) errors in this hour and the hour before
   (`pluginErrorCount` in the errors part: SHADE's own capture points only; a plugin route's error is recorded for its
   plugin), its webhook events that did not get through (`failedWebhooksOf` from the webhooks part, a `webhooks`
-  problem), and the form submissions it did not receive after all their tries (`failedDeliveriesOf` from the forms
-  part; any is a problem, `deliveries`, until an admin sends them again). The plugin's own `health`
+  problem). The plugin's own `health`
   check runs as the plugin's own actor with `HEALTH_CHECK_TIMEOUT_MS` (10 s); an untrusted plugin's goes through
   `SandboxHost.health` (`GET /__shade/health`). A plugin unhealthy for `PLUGIN_UNHEALTHY_ALERT_MS` (10 minutes) raises
   `plugin-health` through `raiseAlert`, once per stretch (kept in Redis under `plugin-unhealthy:<name>`). What a
@@ -120,7 +118,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`Role` is `TeamRole` plus `plugin`); in `shade/kernel/permissions.ts` the grants of each plugin's actor
   (`setPluginGrants`, `clearPluginGrants`, `pluginGrantsOf`, checked by `can`), what can never be granted
   (`CEILINGS.plugin`: classes `admin`, `never-plugin`, `in-person`, `reauth`; `media.upload` and `rebuild.request` are
-  `never-ai` but not `never-plugin`; the forms collection is `never-plugin`; checked with `mayHold`), what a use may be (`pluginUseProblem`) and `assertSignedIn` for services any
+  `never-ai` but not `never-plugin`; a collection of personal data may be `never-plugin`; checked with `mayHold`), what a use may be (`pluginUseProblem`) and `assertSignedIn` for services any
   signed-in user may call. The manifest's `uses` (`PluginUse`, `define.ts`) is checked by `validatePlugin`, another
   plugin's collection by the collections feature part's `validateAll` (`features/entries/server/manifest.ts`), and granted
   by `registerCatalog` once every action is registered; the `Scheduler` gives a plugin's schedule its actor, the
@@ -136,8 +134,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   hour (see [Errors and alerts](../errors/README.md)). `uses` is signed in the package beside its
   capabilities (`packageUses`); the consent words each grant with `pluginUseText` (with words of their own for
   `collections.website-pages.publish` and `collections.website-pages.delete`, under `uses.pages`) and `PLUGIN_GRANTABLE_CORE_ACTIONS`
-  (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Receiving form submissions is the `forms`
-  capability, from the forms feature part ([Forms](../forms/README.md)); each capability is worded under
+  (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
 - **No catalog:** SHADE ships no plugin (decision 0007). `shade/test/testing/fixtures/plugins` holds core's fixture
@@ -402,7 +399,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   manifest whose parts need a capability it does not declare, naming it, and writes the packages it bundles.
 - A plugin acting as itself (decision 0008). `shade/test/kernel/plugins/loader.test.ts`: a plugin's actor holds
   exactly its `uses` and nothing another plugin declared, the grants go when the catalog loads without them, admins'
-  actions, the forms collection and MCP's forbidden list but uploading media and publishing and deleting pages can
+  actions and MCP's forbidden list but uploading media and publishing and deleting pages can
   never be granted, those three can, another plugin's actions and
   collections, undeclared own actions, repeats and unknown actions are refused (the last two at load, keeping the
   plugins loaded before), `permissions.grants` cannot grant to the `plugin` role, an untrusted plugin may not have
@@ -424,7 +421,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `uses`, a signed list without a grant the manifest declares is caught, and an update that asks for a new grant asks
   again. `shade/test/features/plugin-manager/server/packages.uses-words.test.ts`: every grant has its words in English and Dutch, and every reason a package is left out,
   those of `media.update` and `content.read` say all they allow, and those of `media.upload`, `collections.website-pages.publish`,
-  `collections.website-pages.delete` and `formSubmissions` are pinned.
+  `collections.website-pages.delete` are pinned.
 - `apps/api/test/plugins/plugin-modules.test.ts`: in a child process, a package outside the repository gets the API's own
   SDK, zod and drizzle, in the source and in a real production build; without the hooks it can't resolve them.
 - `e2e/tests/plugins-packages.spec.ts`: a package seeded before start runs from the production build, and its admin
@@ -466,7 +463,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - `e2e/tests/plugins.spec.ts` (Playwright): switching core's fixture plugin, installed as a package, on (sidebar
   **Probe** appears, its signed-in route answers 200 from the table its own migration made) and off through the
   dialog (impact report, the route answers 404 again, its admin page says it is switched off); a plugin's capabilities
-  on its card (`PluginCapabilitiesList.vue`, `lead-probe`): required and active, and its optional email switched on
+  on its card (`PluginCapabilitiesList.vue`, `event-probe`): required and active, and its optional email switched on
   and off by an admin.
 - Core's fixture plugin is `shade/test/testing/fixtures/plugins/package-probe` (`dev-probe`): a table with its own
   migration, a public and a signed-in route, an admin page with texts and Dutch labels, a sidebar entry and a site

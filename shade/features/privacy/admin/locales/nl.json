@@ -14,7 +14,6 @@
       "userRoles": "Rollen op de website (van plugins)",
       "userProfiles": "Wat plugins in het profiel van het account bewaren",
       "pluginKv": "Wat plugins voor hun account bewaren (kv)",
-      "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",
       "mailingLists": "Mailinglijsten waarop de persoon staat, met het bewijs van toestemming",
       "webhookDeliveries": "Webhookgebeurtenissen waarin ze genoemd worden",
@@ -44,7 +43,7 @@
     "erase": {
       "button": "Alles verwijderen wat mag",
       "title": "Gegevens van {email} verwijderen?",
-      "description": "Het account op de website, formulierinzendingen, berichten, wat plugins over deze persoon bewaren en het log van e-mails aan deze persoon worden definitief verwijderd. Wat de wet vraagt te bewaren, zoals bestellingen, blijft.",
+      "description": "Het account op de website, berichten, wat plugins over deze persoon bewaren en het log van e-mails aan deze persoon worden definitief verwijderd. Wat de wet vraagt te bewaren, zoals bestellingen, blijft.",
       "confirm": "Verwijderen",
       "done": "Niets verwijderd | {deleted} gegeven verwijderd | {deleted} gegevens verwijderd",
       "kept": "{kept} gegeven is bewaard omdat de wet dat vraagt. | {kept} gegevens zijn bewaard omdat de wet dat vraagt.",

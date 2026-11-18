@@ -49,7 +49,6 @@ describe('the catalog', () => {
       'users.confirm': ['link'],
       'users.account-exists': ['link'],
       'users.password-reset': ['link'],
-      'forms.submission': [],
       'alerts.security': [],
       'alerts.backup-downloaded': ['who'],
       'alerts.instance-exported': ['who'],
@@ -129,9 +128,9 @@ describe('email templates', () => {
   })
 
   it('keeps a subject on one line, and sends plain text only', async () => {
-    const view = await updateEmailTemplate(context(), 'forms.submission', 'en', { subject: 'New:\r\n{form}\n', body: '<b>{form}</b>\n\n{answers}' })
-    expect(view.languages.en!.subject).toBe('New: {form}')
-    const filled = await composeEmail(test.db, 'forms.submission', 'en', { form: 'Contact\r\nBcc: x@example.org', siteName: 'Voorbeeld', answers: 'Name:\n<script>Ann</script>' })
+    const view = await updateEmailTemplate(context(), 'alerts.security', 'en', { subject: 'New:\r\n{title}\n', body: '<b>{title}</b>\n\n{items}' })
+    expect(view.languages.en!.subject).toBe('New: {title}')
+    const filled = await composeEmail(test.db, 'alerts.security', 'en', { title: 'Contact\r\nBcc: x@example.org', siteName: 'Voorbeeld', items: 'Name:\n<script>Ann</script>' })
     expect(filled).toEqual({ subject: 'New: Contact Bcc: x@example.org', text: '<b>Contact\r\nBcc: x@example.org</b>\n\nName:\n<script>Ann</script>' })
     expect(Object.keys(filled)).toEqual(['subject', 'text'])
   })

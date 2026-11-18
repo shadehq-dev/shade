@@ -63,15 +63,6 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
-    "forms.submission": {
-      "subject": "{form} via {siteName}",
-      "body": "A new submission of \"{form}\":\n\n{answers}\n\n—\nIt is also under Form submissions in your SHADE admin.",
-      "samples": {
-        "form": "Contact",
-        "siteName": "Voorbeeld",
-        "answers": "Name:\nAnn de Vries\n\nMessage:\nCould you call me back?"
-      }
-    },
     "alerts.security": {
       "subject": "{siteName}: {title}",
       "body": "{title}\n\n{items}\n\nYou get at most one email per kind of alert per hour. Every alert is listed under Errors in your SHADE admin; switch alerts on or off under Settings.",
@@ -93,14 +84,13 @@
     },
     "alerts.instance-exported": {
       "subject": "{siteName}: the instance was exported",
-      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {submissions} form submissions, {teamMembers} team members and {users} users.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
+      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {teamMembers} team members and {users} users.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
         "size": "12.5 MB",
         "entries": "120",
         "media": "40",
-        "submissions": "15",
         "teamMembers": "3",
         "users": "8"
       }

@@ -1,6 +1,5 @@
 import type { FieldDescriptor } from '../../../../../fields/index.ts'
 import { describe, expect, it } from 'vitest'
-import { formsCollection } from '../../../../../features/entries/shared/builtin/index.ts'
 import { defineCollection, type CollectionConfig } from '../../../../../features/entries/shared/define.ts'
 import { planCollection, type ColumnPlan, type TablePlan } from '../../../../../features/entries/shared/plan.ts'
 import { renderDrizzleSchema } from '../../../../../features/entries/server/generate/render.ts'
@@ -15,7 +14,7 @@ const column = (table: TablePlan, name: string): ColumnPlan => {
 }
 const mainOf = (fields: readonly FieldDescriptor[], extra?: Partial<CollectionConfig>) => planCollection(collection(fields, extra)).main
 
-// Collections shaped like a site's (the built-in collections are forms only, decision 0013).
+// Collections shaped like a site's (core has no built-in collections).
 const link = [{ kind: 'text', name: 'label', label: 'Label' }, { kind: 'link', name: 'link', label: 'Link' }] as const
 const navigationCollection = defineCollection({
   slug: 'navigation',
@@ -244,7 +243,7 @@ describe('planCollection: a json field', () => {
 })
 
 describe('renderDrizzleSchema', () => {
-  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, formsCollection].map(planCollection))
+  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection].map(planCollection))
 
   it('is deterministic (same input, byte-identical output)', () => {
     expect(builtins()).toBe(builtins())
@@ -273,5 +272,13 @@ describe('renderDrizzleSchema', () => {
   it('writes the published version index over the rows that have one', () => {
     const file = renderDrizzleSchema([planCollection(collection([{ kind: 'text', name: 'title', label: 'Title' }]))], { for: 'plugin' })
     expect(file).toContain('uniqueIndex(\'things_published_version_unique\').on(t.publishedVersionId).where(sql`' + '${t.publishedVersionId} is not null`)')
+  })
+})
+
+describe('renderDrizzleSchema without collections', () => {
+  it('imports nothing and keeps the lookup, as core\'s file is while it has no built-in collection', () => {
+    const file = renderDrizzleSchema([])
+    expect(file).not.toContain('import ')
+    expect(file).toContain('export const collectionTables = {')
   })
 })

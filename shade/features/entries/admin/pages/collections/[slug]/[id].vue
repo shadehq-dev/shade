@@ -626,6 +626,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
             :issues="issues"
             :translating="translating"
             :access="fieldRules"
+            :published="!!entry?.meta.publishedVersionId"
             :disabled="!verb(isNew ? 'create' : 'update')"
             @update:model-value="onChange"
           />

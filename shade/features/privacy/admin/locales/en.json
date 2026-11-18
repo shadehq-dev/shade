@@ -14,7 +14,6 @@
       "userRoles": "Roles on the website (from plugins)",
       "userProfiles": "What plugins keep on the account's profile",
       "pluginKv": "What plugins keep for their account (kv)",
-      "formSubmissions": "Form submissions",
       "emailLog": "Emails sent to them",
       "mailingLists": "Mailing lists they joined, with the proof of consent",
       "webhookDeliveries": "Webhook events that named them",
@@ -44,7 +43,7 @@
     "erase": {
       "button": "Delete everything that may go",
       "title": "Delete the data of {email}?",
-      "description": "Their website account, form submissions, messages, what plugins keep about them and the log of emails sent to them are deleted for good. Records the law requires keeping, such as orders, stay.",
+      "description": "Their website account, messages, what plugins keep about them and the log of emails sent to them are deleted for good. Records the law requires keeping, such as orders, stay.",
       "confirm": "Delete",
       "done": "Nothing deleted | Deleted {deleted} record | Deleted {deleted} records",
       "kept": "{kept} record was kept because the law requires it. | {kept} records were kept because the law requires it.",

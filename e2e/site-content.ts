@@ -1,7 +1,7 @@
 /**
  * The site tests' core content (site-server.ts), also the content of the workspace's migration check
  * (shade-workspace: scripts/migration-check): an admin, the site's settings in Dutch and English, an image, a price list,
- * two forms, email set up, a server package, user accounts with a visitor, and the plugins given installed and on. The
+ * email set up, a server package, user accounts with a visitor, and the plugins given installed and on. The
  * plugins' own content (`e2e/site-seed.ts`, plugins.ts) goes in once the API has loaded them.
  */
 import { randomBytes } from 'node:crypto'
@@ -17,8 +17,6 @@ import {
   signUpUser,
   updateUserAccountSettings,
   createTeamMember,
-  publishEntry,
-  createEntry,
   registerCollectionActions,
   SYSTEM_ACTOR_ID,
   updateMedia,
@@ -71,7 +69,7 @@ export function siteSeedContext(db: Database, instance: SiteInstance): ServiceCo
 /** Seeds the content; what to sign in and build with. */
 export async function seedSiteContent(databaseUrl: string, plugins: readonly E2ePlugin[], instance: SiteInstance): Promise<SiteContent> {
   const { apiUrl, siteUrl, appSecret } = instance
-  // The built-in content model; the installed plugins' collections join it once the API made their tables.
+  // Core has no built-in collection; the installed plugins' collections join once the API made their tables.
   registerCollections(builtinCollections)
   registerCollectionActions(builtinCollections)
   const db = createDb(databaseUrl, { max: 1 })
@@ -95,18 +93,9 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // A price list (a document in the media library).
     await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
-    // A contact form from the form builder (decision 0010): email set up (to a host that does not exist: submissions
-    // are kept, the notification waits for a retry); the website plugin puts it on the about page.
+    // Email set up (to a host that does not exist: what a plugin sends waits for a retry). The plugins' own seeds
+    // (plugins.ts) make what the site shows of them.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    const contactForm = await createEntry(ctx, 'forms', { data: {
-      title: 'Contact',
-      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }, { label: 'Bericht', type: 'textarea', required: true }],
-      submitLabel: 'Verstuur',
-      successMessage: 'Bedankt, we antwoorden snel.',
-      consent: 'Ik ga akkoord met de privacyverklaring.',
-      notify: 'info@voorbeeld.test'
-    } })
-    await publishEntry(ctx, 'forms', contactForm.id, {})
     // A trusted plugin's server package (decision 0007), switched on: the site build fetches its site part from the
     // API and compiles it with the site (roadmap 15.3).
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
@@ -115,15 +104,6 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
     // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
     await installE2ePlugins(db, plugins, { enabled: true })
-    // A form from the form builder, for the website's /aanmelden.
-    const signUpForm = await createEntry(ctx, 'forms', { data: {
-      title: 'Aanmelden open dag',
-      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'Aantal personen', type: 'number', required: true }, { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' }],
-      submitLabel: 'Aanmelden',
-      successMessage: 'Je bent aangemeld.',
-      notify: ''
-    } })
-    await publishEntry(ctx, 'forms', signUpForm.id, {})
     // User accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateUserAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')

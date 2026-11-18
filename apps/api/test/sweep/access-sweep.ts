@@ -22,7 +22,7 @@ import { loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugin
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
+// The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { userProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/user-probe/server/notes.sql.ts'
 import { createApp } from '../../src/bootstrap/app.ts'

@@ -4,8 +4,9 @@ import type { ValidationIssue } from '../../../../kernel/common.ts'
 /*
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm) provides the
  * issues once; every FieldRenderer below it looks up its own dotted path (`seo.title`, `items.2.label`).
- * The form also provides its current values, so a slug field can follow its `from` field, and, when the editor
- * works in another language than the default, which language that is (decision 0005).
+ * The form also provides its current values, so a slug field can follow its `from` field, whether its entry is
+ * published (a slug then keeps the value it has), and, when the editor works in another language than the default,
+ * which language that is (decision 0005).
  */
 
 /** Editing the text of one of the site's other languages. */
@@ -39,6 +40,8 @@ interface FieldContext {
   /** The form's values at its root level. */
   values: Ref<Record<string, unknown>>
   translating: Ref<FieldTranslating | null>
+  /** The entry has a published version: what others know it by (a slug with `from`) stays as it is. */
+  published: Ref<boolean>
 }
 
 const key: InjectionKey<FieldContext> = Symbol('shade:field-context')
@@ -51,7 +54,8 @@ export function provideFieldContext(
   issues: Ref<readonly ValidationIssue[] | undefined>,
   values: Ref<Record<string, unknown>>,
   prefix = '',
-  translating: Ref<FieldTranslating | null | undefined> = ref(null)
+  translating: Ref<FieldTranslating | null | undefined> = ref(null),
+  published: Ref<boolean | undefined> = ref(false)
 ): void {
   const byPath = computed(() => {
     const map = new Map<string, string>()
@@ -61,13 +65,18 @@ export function provideFieldContext(
     }
     return map
   })
-  provide(key, { issues: byPath, values, translating: computed(() => translating.value ?? null) })
+  provide(key, { issues: byPath, values, translating: computed(() => translating.value ?? null), published: computed(() => !!published.value) })
 }
 
 /** The issue message for `path`, if the server reported one. */
 export function useFieldIssue(path: Ref<string>) {
   const context = inject(key, null)
   return computed(() => context?.issues.value.get(path.value))
+}
+
+/** Whether the enclosing form's entry is published (false outside an entry's form). */
+export function useFieldPublished() {
+  return inject(key, null)?.published ?? ref(false)
 }
 
 /** The enclosing form's root values (empty outside a form). */

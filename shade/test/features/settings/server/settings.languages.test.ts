@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
-import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getLanguages, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
-import { forms } from '../../../../features/entries/server/collections.generated.sql.ts'
+import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -15,12 +14,10 @@ describe('site languages', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
+    await loadEntryProbe(test.db)
   })
   afterEach(async () => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
     await test.drop()
   })
 
@@ -52,7 +49,7 @@ describe('site languages', () => {
   it('fixes the default language once there is content', async () => {
     const admin = context('admin')
     await updateSettings(admin, { languages: { default: 'en', others: [] } })
-    await createEntry(admin, 'forms', { data: { title: 'Contact' } })
+    await createEntry(admin, 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })
     await expect(updateSettings(admin, { languages: { default: 'nl', others: [] } })).rejects.toMatchObject({ code: 'CONFLICT' })
     // Adding languages is still fine.
     await updateSettings(admin, { languages: { default: 'en', others: [{ code: 'nl', visible: false }] } })
@@ -63,7 +60,7 @@ describe('site languages', () => {
     await updateSettings(admin, { languages: { default: 'en', others: [] } })
     // The first entry is held just before it is stored; meanwhile an admin changes the default language.
     const held = hold()
-    const creating = createEntry(contextBeforeQuery(admin, 'insert', forms, held.wait), 'forms', { data: { title: 'Contact' } })
+    const creating = createEntry(contextBeforeQuery(admin, 'insert', entryProbePosts, held.wait), 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })
     await held.reached
     const changing = updateSettings(admin, { languages: { default: 'nl', others: [] } })
     await waitingOrSettled(test.db, changing)

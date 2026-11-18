@@ -20,7 +20,6 @@
       "eventsHelp": "Wijzigingen waarover SHADE en plugins hun abonnees vertelden (opgeslagen, gepubliceerd, betaald), met wie ze veroorzaakte.",
       "queueJobs": "Afgeronde achtergrondtaken",
       "queueJobsHelp": "Werk dat SHADE later deed (bezorgingen, e-mails, herinneringen), afgerond of opgegeven, zonder wat het meenam.",
-      "formSubmissions": "Formulierinzendingen",
       "auditLog": "Auditlog",
       "errorLog": "Foutenlog en beveiligingsmeldingen",
       "errorLogHelp": "Gerekend vanaf de laatste keer dat een fout optrad; meldingen en geweigerde acties vanaf het moment dat ze zijn vastgelegd.",

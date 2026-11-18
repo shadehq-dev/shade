@@ -63,15 +63,6 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
-    "forms.submission": {
-      "subject": "{form} via {siteName}",
-      "body": "Een nieuwe inzending van \"{form}\":\n\n{answers}\n\n—\nJe vindt hem ook onder Formulierinzendingen in je SHADE-beheer.",
-      "samples": {
-        "form": "Contact",
-        "siteName": "Voorbeeld",
-        "answers": "Naam:\nAnn de Vries\n\nBericht:\nKunt u mij terugbellen?"
-      }
-    },
     "alerts.security": {
       "subject": "{siteName}: {title}",
       "body": "{title}\n\n{items}\n\nJe krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-beheer; zet ze aan of uit onder Instellingen.",
@@ -93,14 +84,13 @@
     },
     "alerts.instance-exported": {
       "subject": "{siteName}: de omgeving is geëxporteerd",
-      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {submissions} formulierinzendingen, {teamMembers} teamleden en {users} gebruikers.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {teamMembers} teamleden en {users} gebruikers.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
         "size": "12.5 MB",
         "entries": "120",
         "media": "40",
-        "submissions": "15",
         "teamMembers": "3",
         "users": "8"
       }

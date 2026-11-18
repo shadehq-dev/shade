@@ -116,9 +116,9 @@ export async function markLogEntry(db: DbOrTx, messageId: string, kind: 'hard' |
 }
 
 /**
- * Who relies on an address (decision 0010 point 29.3): the team (its members) and forms (the addresses a form notifies)
+ * Who relies on an address (decision 0010 point 29.3): the team (its members)
  * register here, and the `email-suppressed` alert asks. Each answers with a label per address it knows, never the
- * address itself ("the team member Ann", "the form Contact").
+ * address itself ("the team member Ann").
  */
 export type AddressWatcher = (db: DbOrTx, addresses: readonly string[]) => Promise<{ address: string, label: string }[]>
 const WATCHERS = createRegistry<AddressWatcher>('address watcher', 'refuse')

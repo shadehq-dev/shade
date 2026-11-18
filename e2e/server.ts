@@ -84,7 +84,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
-    // the content screens (decision 0013: the built-in collections are forms only); its user-probe fixture,
+    // the content screens; its user-probe fixture,
     // switched on: routes for users (decision 0011); slot-probe,
     // in every place of the admin (decision 0009), and process-probe, with processes on the worker (decision 0010
     // point 16), both switched off, as are test-consent (the privacy spec's consent receipts), webhook-probe
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/user-probe`, `${root}shade/test/testing/fixtures/plugins/lead-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`, `${root}shade/test/testing/fixtures/plugins/backfill-probe`, `${root}shade/test/testing/fixtures/plugins/webhook-probe`, `${root}shade/test/testing/fixtures/plugins/newsletter-probe`, `${root}shade/test/testing/fixtures/plugins/test-consent`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/user-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`, `${root}shade/test/testing/fixtures/plugins/backfill-probe`, `${root}shade/test/testing/fixtures/plugins/webhook-probe`, `${root}shade/test/testing/fixtures/plugins/event-probe`, `${root}shade/test/testing/fixtures/plugins/newsletter-probe`, `${root}shade/test/testing/fixtures/plugins/test-consent`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 

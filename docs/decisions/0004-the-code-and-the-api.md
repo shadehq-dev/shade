@@ -35,7 +35,7 @@ The code went through several shapes:
   English (the refinement review's finding API 8, 4 November 2026).
 - **Features as locked boxes** (point 20). On 9 November 2026 the baseline still listed 11 imports past a front door.
   The import check covered code, not data: front doors exported their tables, and about 25 service files outside
-  their owner read or joined them (most `team_members` and `audit_log`; also `media` and the entries' `forms`).
+  their owner read or joined them (most `team_members` and `audit_log`; also `media`).
   Fourteen `*.sql.ts` files pointed a foreign key at another part's table, nearly all at `team_members`. Parts already
   talked through events where no answer was needed (the hooks in each part's `server/hooks.ts`, run after the change
   commits). A plugin's manifest said what it needs (0007, 0008); core's features had no such declaration, and every
@@ -105,7 +105,7 @@ What changed against the old records:
    - **business** (the layer is in the map, with no parts yet; [0055](0055-the-business-layer.md)): facts several product plugins must agree on:
      contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
      acceptance; above foundation and below content;
-   - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
+   - **content**: fields, entries, search, data, preview, paths, presence, trash;
    - **publishing**: publishing; delivery (the content API, rebuilds, frontends); rendering;
    - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, programs, backups
      and the instance export;
@@ -158,7 +158,7 @@ What changed against the old records:
       routes/api.ts        the team's API (session): one list of every URL → controller
       routes/content.ts    the content API for frontends' builds and previews (read token)
       routes/data.ts       data tokens' API
-      routes/user.ts       the user API: the forms intake, user accounts, payment webhooks, plugins' public and user routes
+      routes/user.ts       the user API: user accounts, payment webhooks, plugins' public and user routes
       routes/mcp.ts        MCP (mcp token)
       routes/web.ts        the admin's files, uploads, icons, security.txt, the OpenAPI document
       http/controllers/    thin handlers: parse input, call a service, return
@@ -429,8 +429,7 @@ What changed against the old records:
       using the team); `idempotency_keys` stays the kernel's (`kernel/protection/protection.ts`; retention's purge calls
       `purgeIdempotencyKeys`). Two things stay allowed:
       - **a foreign key** from another part's `*.sql.ts` to a table's primary key, so the database keeps the reference
-        whole, to a table the owner lists as `referenceable` (team: `teamMembers`, `customRoles`, `apiTokens`;
-        entries: `forms`);
+        whole, to a table the owner lists as `referenceable` (team: `teamMembers`, `customRoles`, `apiTokens`);
       - **`shade/exports/tables.ts`** (`TABLE_GATHERERS`), which gathers every table for the plugin SDK, the apps and
         the tests, never for core's parts.
       An import of another part's table outside a `*.sql.ts` file is a finding however it is reached (the name is
@@ -443,7 +442,7 @@ What changed against the old records:
       - audit (`features/audit/server/search.ts`): the entries an alert counts or a person's data includes are
         described as data (`AuditFilter`) and read with `countAuditEntries`, `findAuditEntries`, `findAuditSubjects`;
         `purgeAuditLog` is retention's. Alert rules pass filters (`audited({ action: [...] })`), not SQL;
-      - media (`mediaBriefsOf`), entries (`entryBriefs(db, slug, ids?)`; forms read their form through it) and kv
+      - media (`mediaBriefsOf`), entries (`entryBriefs(db, slug, ids?)`) and kv
         (`readAdminKvValue`, `writeAdminKvValue`);
       - errors cannot use the team (the team uses errors): errors defines what it asks (`TeamPeople`,
         `features/errors/server/team-people.ts`) and the team registers it at load (`features/team/server/alerts.ts`).
@@ -466,7 +465,7 @@ What changed against the old records:
       `shade/exports/features.ts`, which registers every `feature.ts` with the kernel (`registerFeatures`). What a
       feature provides is not listed: its front doors, its events (`defineEvent`), its screens (`admin/pages`) and
       its schedules and queues already say it, and a hand-kept copy would be noise the test cannot check cheaply.
-    - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data, forms,
+    - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data,
       webhooks, live, notify, files and search ([0005](0005-collections-fields-languages-and-media.md) point 12). Never
       the kernel, team, audit, settings, errors, privacy, retention, entries or publishing. Off is a setting, not a
       build option; its tables and rows stay. It is stored in `feature_switches` (settings part,
@@ -480,13 +479,13 @@ What changed against the old records:
       ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), and keeps it in memory (`isFeatureOn`,
       `kernel/features.ts`). What off does:
       - routes: `featureOn(feature)` (`apps/api/src/http/middleware/features.ts`) at the head of the feature's routes
-        answers NOT_FOUND: `/api/forms` and the form submit route, `/api/webhooks`, `/api/payments` and the provider's
+        answers NOT_FOUND: `/api/webhooks`, `/api/payments` and the provider's
         webhook, the content API's data sources and search; a route asked for `text/event-stream` answers as usual
         instead of streaming while live is off;
       - the admin hides the feature's sidebar entries and pages (`offFeatures` from `/api/plugins/catalog/switches`);
       - schedules tagged with the feature (`BackgroundSchedule.feature`, `ScheduledWork.feature`; today search's
         `search.reconcile`) skip their due times; retention's purge keeps running for the feature's data;
-      - queued jobs of a queue tagged with it (`QueueSettings.feature`: `forms.deliver`, `events.deliver`,
+      - queued jobs of a queue tagged with it (`QueueSettings.feature`: `events.deliver`,
         `webhooks.deliver`, `notify.send` and search's jobs) are neither sent by the relay nor claimed, so they wait,
         kept, and run when it is on again; jobs already running finish;
       - subscribers of the event bus with the feature ([0051](0051-one-event-bus.md): `subscribe(…, { feature })`): an
@@ -679,3 +678,4 @@ What changed against the old records:
   others through events (points 5, 20.3 and 20.4, and the types the kernel names; [0051](0051-one-event-bus.md)), and `users` loses `canGive`
   (point 18), batch K2 (mess review rank 2).
 - 18 November 2026: point 5 gets the business layer between foundation and content ([0055](0055-the-business-layer.md)); the map follows with its first batch (Dimitri).
+- 18 November 2026: forms left core for the forms plugin: no `forms` feature (so no switch, route or queue for it in point 20.5), no forms intake on `routes/user.ts`, and the entries part's `forms` table is no longer referenceable (batch E3a).

@@ -37,7 +37,7 @@ export type AuditQuery = z.infer<typeof AuditQuery>
 
 /**
  * An audit action: `<area>.<verb>` or longer, lowercase with dashes (`collections.pages.publish`, `collections.posts.unpublish`,
- * `forms.submissions.delete`). Checked when an entry is recorded, so the action filter stays clean.
+ * `webhooks.create`). Checked when an entry is recorded, so the action filter stays clean.
  */
 export const AuditAction = z.string().max(100).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/)
 

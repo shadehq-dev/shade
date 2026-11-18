@@ -1,13 +1,11 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
-import '../../../../features/forms/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/users/server/kept-data.ts'
 import '../../../../features/payments/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import '../../../../features/publishing/server/kept-data.ts'
-import { randomUUID } from 'node:crypto'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -37,7 +35,7 @@ describe('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
@@ -53,12 +51,11 @@ describe('retention', () => {
   })
 
   const email = (createdAt: Date) => test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
-  const submission = (createdAt: Date) => test.db.insert(tables.formSubmissions).values({ formId: randomUUID(), answers: [{ id: 'name', label: 'Naam', value: 'Ann' }], createdAt })
   const audit = (createdAt: Date) => test.db.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin', createdAt })
 
   it('lists every kind with its period, default and minimum', async () => {
     const { kinds } = await getRetention(ctx())
-    expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'form-submissions', 'audit-log', 'request-protection']))
+    expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'audit-log', 'request-protection']))
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 90, defaultDays: 90, minDays: 7, fixed: false })
     expect(kinds.find(kind => kind.key === 'request-protection')).toMatchObject({ days: 1, fixed: true })
     // SHADE's own kinds name no plugin; the admin groups the plugins' kinds under their plugin (UI review 5e).
@@ -86,20 +83,18 @@ describe('retention', () => {
   it('keeps both of two periods changed at the same moment (the concurrency pass)', async () => {
     // Both read the stored periods before either writes: lined up at the retention row's lock, then let go together.
     const lock = await holdLock(test.db, 'retention-periods')
-    const saves = [updateRetention(ctx(), { days: { 'email-log': 30 } }), updateRetention(ctx(), { days: { 'form-submissions': 60 } })]
+    const saves = [updateRetention(ctx(), { days: { 'email-log': 30 } }), updateRetention(ctx(), { days: { 'audit-log': 800 } })]
     await lock.waiting(2)
     await lock.release()
     await Promise.all(saves)
     const { kinds } = await getRetention(ctx())
     expect(kinds.find(kind => kind.key === 'email-log')!.days).toBe(30)
-    expect(kinds.find(kind => kind.key === 'form-submissions')!.days).toBe(60)
+    expect(kinds.find(kind => kind.key === 'audit-log')!.days).toBe(800)
   })
 
   it('deletes what is older than its period, keeps the rest, and audits the count', async () => {
     await email(daysAgo(91))
     await email(daysAgo(89))
-    await submission(daysAgo(400))
-    await submission(daysAgo(300))
     await audit(daysAgo(800))
     await audit(daysAgo(10))
     await test.db.insert(tables.idempotencyKeys).values([
@@ -108,13 +103,12 @@ describe('retention', () => {
     ])
 
     const deleted = await purgeExpired(ctx('admin', 'retention.purge'), NOW)
-    expect(deleted).toEqual({ 'email-log': 1, 'form-submissions': 1, 'audit-log': 1, 'request-protection': 1 })
+    expect(deleted).toEqual({ 'email-log': 1, 'audit-log': 1, 'request-protection': 1 })
     expect(await test.db.$count(tables.emailLog)).toBe(1)
-    expect(await test.db.$count(tables.formSubmissions)).toBe(1)
     expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['today'])
 
     const purges = (await listAudit(ctx(), { action: 'retention.purge' })).items
-    expect(purges.map(item => item.targetId).sort()).toEqual(['audit-log', 'email-log', 'form-submissions', 'request-protection'])
+    expect(purges.map(item => item.targetId).sort()).toEqual(['audit-log', 'email-log', 'request-protection'])
     expect(purges.find(item => item.targetId === 'email-log')).toMatchObject({ actorName: 'retention.purge', via: 'cli', meta: { count: 1, days: 90 } })
 
     // A second run finds nothing more.

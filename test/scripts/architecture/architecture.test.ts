@@ -137,20 +137,20 @@ describe('the architecture checks', () => {
 
   it('finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles', () => {
     const found = check(graph([
-      ['kernel/hooks.ts', 'features/forms/server/forms.ts'],
-      ['features/forms/server/forms.ts', 'features/entries/server/collections.ts'],
-      ['features/entries/server/collections.ts', 'features/forms/server/forms.ts'],
+      ['kernel/hooks.ts', 'features/search/server/search.ts'],
+      ['features/search/server/search.ts', 'features/entries/server/collections.ts'],
+      ['features/entries/server/collections.ts', 'features/search/server/search.ts'],
       ['features/data/server/index.ts', 'features/fields/shared/index.ts', true],
       ['features/fields/shared/index.ts', 'features/data/server/index.ts', true]
     ]))
     // Type-only imports count for the direction (fields may not know data), not for cycles.
     expect(found.layer).toEqual([
-      'features/entries/server/collections.ts -> features/forms/server/forms.ts',
+      'features/entries/server/collections.ts -> features/search/server/search.ts',
       'features/fields/shared/index.ts -> features/data/server/index.ts',
-      'kernel/hooks.ts -> features/forms/server/forms.ts'
+      'kernel/hooks.ts -> features/search/server/search.ts'
     ])
-    expect(found.door).toContain('features/forms/server/forms.ts -> features/entries/server/collections.ts')
-    expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/forms/server/forms.ts'])
+    expect(found.door).toContain('features/search/server/search.ts -> features/entries/server/collections.ts')
+    expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/search/server/search.ts'])
     expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
   })
 
@@ -165,7 +165,7 @@ describe('the architecture checks', () => {
       'features/audit/server/audit.ts': 'import { auditLog } from \'./audit.sql.ts\'',
       'features/media/server/media.sql.ts': 'import { auditLog } from \'../../audit/server/index.ts\'\nexport const media = pgTable(\'media\', {})',
       'features/media/server/media.ts': 'import { tokens } from \'../../team/server/index.ts\'\nimport { auditLog } from \'../../audit/server/index.ts\'\nimport type { Row } from \'../../audit/server/index.ts\'',
-      'features/forms/server/forms.ts': 'import { media } from \'../../../exports/tables.ts\'',
+      'features/search/server/search.ts': 'import { media } from \'../../../exports/tables.ts\'',
       'kernel/hooks.ts': 'import { auditLog } from \'../features/audit/server/index.ts\'',
       'exports/tables.ts': 'export * from \'../features/media/server/media.sql.ts\''
     }
@@ -234,14 +234,14 @@ describe('the architecture checks', () => {
   })
 
   it('reads the list of features and refuses a missing, misplaced or unknown one', () => {
-    const parts = { kernel: { layer: 'kernel', role: 'k' }, audit: { layer: 'foundation', role: 'a' }, forms: { layer: 'content', role: 'f' }, fields: { layer: 'content', role: 'x' }, exports: { layer: 'entry', role: 'e' } } as const
+    const parts = { kernel: { layer: 'kernel', role: 'k' }, audit: { layer: 'foundation', role: 'a' }, search: { layer: 'content', role: 'f' }, fields: { layer: 'content', role: 'x' }, exports: { layer: 'entry', role: 'e' } } as const
     const source = (...lines: string[]) => lines.join('\n')
     const imports = (...names: string[]) => names.map(name => (name === 'fields' ? 'import fields from \'../fields/feature.ts\'' : `import ${name} from '../features/${name}/feature.ts'`))
-    expect(featureListFindings(source(...imports('audit', 'forms', 'fields'), 'registerFeatures({ audit, forms, fields })'), parts)).toEqual([])
-    expect(featureListFindings(source(...imports('audit', 'ghost'), 'import other from \'../features/audit/feature.ts\'', 'registerFeatures({ audit, forms: other, ghost })'), parts)).toEqual([
+    expect(featureListFindings(source(...imports('audit', 'search', 'fields'), 'registerFeatures({ audit, search, fields })'), parts)).toEqual([])
+    expect(featureListFindings(source(...imports('audit', 'ghost'), 'import other from \'../features/audit/feature.ts\'', 'registerFeatures({ audit, search: other, ghost })'), parts)).toEqual([
       'exports/features.ts: "fields" is not listed (import its feature.ts and add it to registerFeatures)',
-      'exports/features.ts: "forms" must be imported from ../features/forms/feature.ts',
-      'exports/features.ts: "ghost" is no feature'
+      'exports/features.ts: "ghost" is no feature',
+      'exports/features.ts: "search" must be imported from ../features/search/feature.ts'
     ])
     expect(featureListFindings('export {}', parts)).toEqual(['exports/features.ts: it must call `registerFeatures({ … })` with an object literal'])
   })

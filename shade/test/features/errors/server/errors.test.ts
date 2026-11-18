@@ -210,18 +210,18 @@ describe('the error log (decision 0019)', () => {
 
     it('keeps a report apart from the plugin’s server-side groups: it never merges into one, overwrites its sample or reopens it', async () => {
       // A real error of the plugin's server code, with the same name and message an editor's report will have.
-      const server = (await recordError(context(), { source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'forms.onSubmission', error: { name: 'Error', message: 'widget broken' }, request: { path: '/api/forms/x' } }))!
+      const server = (await recordError(context(), { source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'shop.onOrder', error: { name: 'Error', message: 'widget broken' }, request: { path: '/api/orders/x' } }))!
       await setErrorResolved(context(admin), server.id, { resolved: true })
       // The same name and message, and the same part's report again: one group of its own, counted there.
       for (let i = 0; i < 2; i++) await reportPluginPartError(context(editor), { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'widget broken', path: '/x' }, known)
       const [kept] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.id, server.id))
-      expect(kept).toMatchObject({ count: 1, scope: 'forms.onSubmission', path: '/api/forms/x', reported: 'server', resolvedAt: expect.any(Date), reopenedAt: null })
+      expect(kept).toMatchObject({ count: 1, scope: 'shop.onOrder', path: '/api/orders/x', reported: 'server', resolvedAt: expect.any(Date), reopenedAt: null })
       const reports = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'browser'))
       expect(reports).toMatchObject([{ source: 'plugin:slot-probe', scope: 'widget broken', path: '/x', count: 2 }])
       expect(reports[0]!.fingerprint).not.toBe(kept!.fingerprint)
       // A browser's groups say so, for the Errors screen and the forwarders (errors.error.reported).
       const listed = (await listErrors(context(admin), { source: 'plugin:slot-probe', status: 'all' })).items
-      expect(listed.map(group => [group.scope, group.reported]).sort()).toEqual([['forms.onSubmission', 'server'], ['widget broken', 'browser']])
+      expect(listed.map(group => [group.scope, group.reported]).sort()).toEqual([['shop.onOrder', 'server'], ['widget broken', 'browser']])
     })
 
     it('keeps every part’s reports in groups of their own', async () => {

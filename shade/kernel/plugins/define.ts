@@ -176,6 +176,12 @@ export interface PluginRoute {
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, verifying by fetching back). */
   rawBody?: boolean
   /**
+   * Session routes only (experimental, decision 0049 point 8, D7): a signed-in team member's session, never an
+   * automation token, as core's own `personal` routes (decision 0006 point 12): a bulk export of personal data, such
+   * as a form's submissions as CSV. A request with an `Authorization` header gets 401.
+   */
+  personal?: true
+  /**
    * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
    * script they include (decision 0010). Otherwise the API's answers are same-origin.
    */
@@ -345,7 +351,7 @@ export interface ShadePlugin<N extends string = string> {
    * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
    * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
    * rights; these never add to them. Admins' actions (users, tokens, roles,
-   * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
+   * settings, theme, plugins, the audit and error logs) and everything
    * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, rebuilds) can never be
    * listed. Not for untrusted plugins.
    */

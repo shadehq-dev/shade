@@ -91,8 +91,6 @@ export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
-// What a plugin's `forms.onSubmission` receives (decision 0010).
-export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
@@ -355,6 +353,8 @@ export type { PublishCheck, PublishPrecheck } from '../features/entries/server/p
 export type { DataSource } from '../features/data/server/sources.ts'
 export { itemPathsOf } from '../features/paths/server/index.ts'
 export { isSitePath } from '../features/paths/server/index.ts'
+// Whether a page id has an address on the site (experimental; the forms plugin keeps a submission's page only then).
+export { hasPublicAddress } from '../features/paths/server/index.ts'
 export { readSiteSettings } from '../features/settings/server/settings.ts'
 /**
  * The plugin's texts for visitors in a page's language (batch ES2; experimental until a second, different plugin uses
@@ -384,8 +384,6 @@ export async function textsIn(ctx: ServiceContext, key: string, options: { langu
 export type { Messages } from '../kernel/messages.ts'
 // The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
 export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources.ts'
-// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.
-export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server/index.ts'
 export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader.ts'
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
 export { contributionIssues, pluginContributions } from '../kernel/plugins/loader.ts'

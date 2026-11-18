@@ -4,7 +4,7 @@ import { expectAccessible } from '../a11y.ts'
 
 // The admin's main screens (decision 0016). Runs last, so the earlier tests left content on every screen. The website's
 // screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0013).
-const screens = ['/', '/media', '/trash', '/form-submissions', '/collections/entry-probe-posts', '/collections/forms', '/team', '/tokens', '/plugins', '/email', '/payments', '/users', '/settings', '/privacy', '/audit', '/errors', '/account', '/plugins/dev-probe/probe', '/plugin-settings/slot-probe']
+const screens = ['/', '/media', '/trash', '/collections/entry-probe-posts', '/team', '/tokens', '/plugins', '/email', '/payments', '/users', '/settings', '/privacy', '/audit', '/errors', '/account', '/plugins/dev-probe/probe', '/plugin-settings/slot-probe']
 
 for (const path of screens) {
   test(`${path} meets WCAG 2.1 AA`, async ({ page }) => {
@@ -82,7 +82,7 @@ test('a screen reader hears the new screen\'s title after moving to another scre
   await expect(announcer).toHaveAttribute('aria-live', 'polite')
   // Not a status role: that would be read as a message, and screens use their own.
   expect(await announcer.getAttribute('role')).toBeNull()
-  const link = page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Form submissions' })
+  const link = page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Reviews' })
   await link.focus()
   await link.press('Enter')
   await expect(page).not.toHaveURL(/\/$/)

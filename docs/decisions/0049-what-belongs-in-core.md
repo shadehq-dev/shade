@@ -69,7 +69,11 @@ part and hook by the web need it serves, the safety core adds and its planned us
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
    events for a finished build and a deleted media file), each built as a general extension point in its own change.
    The events are built ([0051](0051-one-event-bus.md), 16 November 2026): `publishing.build.succeeded` and
-   `media.file.deleted`, which the purge hears and plugins may too.
+   `media.file.deleted`, which the purge hears and plugins may too. For the forms plugin (E3a, 18 November 2026) a
+   plugin route may declare `personal: true` (session routes only: a signed-in team member's session, never an
+   automation token, as core's `personal` routes, [0006](0006-accounts-roles-and-permissions.md) point 12), built; the
+   forms plugin's CSV export is its first user. File uploads on plugin public routes are not built: they wait for the
+   plugin that first needs them, after 0.1.0 (Dimitri).
 9. **The primitives, decided (Dimitri, 15 November 2026).**
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names moved with it (the feature switch row); signed
@@ -109,15 +113,17 @@ part and hook by the web need it serves, the safety core adds and its planned us
    7. (to be built) **Payments.** The provider logic (Mollie, later Stripe) becomes an official payments plugin, which commerce and
       appointments' deposits call. Core keeps the safety parts every integration and money-touching plugin needs:
       idempotency, incoming webhook verification and a money amount type.
-   8. (to be built) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox, tables, the built-in
+   8. (built 18 November 2026, batch E3a) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox, tables, the built-in
       `forms` collection, the capability and part. Sites post through plugin routes (`callRoute`); `sendForm` goes.
-      Delivery to other plugins stays per form (an admin connects a form to a plugin and can send again), rebuilt on
-      events. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
+      Delivery to other plugins is not per form any more (Dimitri, 18 November 2026, a change of this point's first
+      wording): the plugin emits the event `forms.submission.received` and a subscriber hears it in its manifest's `on`
+      and filters on `form.key` itself; an admin's per-form connect, resend and per-form webhook consent wait until
+      after 0.1.0. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
       with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,
-      untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`), and editable email templates and address watchers for plugins.
+      untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`; stable since the forms plugin, a second user, batch E3a), and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
         secret, previousSecret? }` (`PluginRouteWebhook`), the scheme `hmac` (a header, maybe a delivery id header),
@@ -171,7 +177,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - **Removing the sandbox and approvals.** About 6k lines no official plugin uses, but safe third-party plugins are part
   of what SHADE offers against WordPress (Dimitri, 15 November 2026). Refactored instead (point 7).
 - **Keeping forms' intake in core** ([0010](0010-services-shade-gives-plugins.md) point 9): not every site wants forms,
-  and the form builder is the plugin that should own them.
+  and the form builder is the plugin that should own them (done 18 November 2026, batch E3a).
 - **A side container per plugin** beside services: two ways to run the same thing (point 9.4).
 - **No consent proof on the server** ([0018](0018-privacy-and-the-european-market.md) point 6): the controller must be
   able to demonstrate consent; banner versions alone are enough for most sites, receipts for marketing categories.
@@ -271,3 +277,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 18 November 2026: principles review (Dimitri): point 2 takes in the batch plan's "built with a user" (each primitive ships with its first user, on the public SDK only; no speculative product features); point 5 exempts the guarantees and the business layer.
 - 18 November 2026: point 6's short records begun (F5a and F5b): 0019 brought to the short shape with its history in an appendix, a check that every cited point is still in its record, the index made a table, and the shape written into the index's "How records change".
 - 18 November 2026: entry import and export left core for the official `import` plugin (batch E5; [0005](0005-collections-fields-languages-and-media.md) point 15), which saves as the member who started it through [0050](0050-one-permission-model.md) point 11. The instance's export and import stay in core.
+- 18 November 2026: batch E3a built point 8's forms (9.8) and left core: the intake, inbox, tables, built-in collection, capability and `sendForm` are gone; delivery to other plugins became the event `forms.submission.received` with subscribers filtering on `form.key`, and the admin's per-form connect, resend and webhook consent wait until after 0.1.0 (Dimitri). Point 8 gains session-only plugin routes (`personal: true`, built; uploads on public routes wait). The spam check (C7) and the email templates (C8) are stable: the forms plugin is their second user.

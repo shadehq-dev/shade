@@ -59,7 +59,7 @@ where plugins add modules.
    - `isSitePath(db, path)`, `getPaymentById` (also inside a transaction), `collectionReferences` (the core tables a
      collection's columns may point at: `media`);
    - for a json field's check, lookups that are not about trees: `findDataSource` and `dataSourceParameterIssues` (a
-     data source by name and what its settings refuse), `findPublishedForms` (published forms by id) and
+     data source by name and what its settings refuse) and
      `findMediaTypes` (each media library file's type), so a plugin never reads core's media table;
    - the content services: `listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`,
      `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`, each checking the context's actor;
@@ -114,7 +114,7 @@ where plugins add modules.
    major (`earliestRemoval(version, true)`). Experimental covers the SDK's shape only: what a plugin stores through an
    experimental part follows the release rules like any stored data ([0002](0002-an-instance-anywhere-docker-runs.md) point 6), and the
    second user that makes a name stable is a different plugin, never a fixture. In 0.1 these manifest parts are experimental, because work planned in
-   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms`, `payments` and `oauth`.
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `payments` and `oauth`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
    P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
@@ -135,9 +135,7 @@ where plugins add modules.
    messages a visitor may send on it, for the website editor's `listenSocket` and `sendSocket` actions;
    [0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13), until a second, different plugin gives islands a socket (appointments' Free times is the first). So are notify's channel choices ([0049](0049-what-belongs-in-core.md)
    point 9.6, batch C3): `notifyChoices`, `chooseNotifyChannels` and the type `NotifyChannelChoice`, until a second,
-   different plugin offers people a choice of channels (the appointments plugin's reminders are the first). So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail` and `importBulkSubscribers` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput`, `SendBulkEmailResult`, `ImportBulkSubscribersInput` and `ImportBulkSubscribersResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). So are editable emails for plugins ([0010](0010-services-shade-gives-plugins.md) point 32, batch C8): the manifest part `emailTemplates` and the export `composePluginEmail` with the type `PluginEmailTemplate`, until a second, different plugin uses them (commerce and appointments are the first two). So is the spam check for public routes (batch C7):
-   `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`, until a second, different plugin uses it (appointments'
-   bookings are the first; core's forms use it from the kernel and become the second when they leave core, E3). So is the one
+   different plugin offers people a choice of channels (the appointments plugin's reminders are the first). So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail` and `importBulkSubscribers` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput`, `SendBulkEmailResult`, `ImportBulkSubscribersInput` and `ImportBulkSubscribersResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). Editable emails for plugins ([0010](0010-services-shade-gives-plugins.md) point 32, batch C8: the manifest part `emailTemplates`, `composePluginEmail`, `PluginEmailTemplate`) and the spam check for public routes (batch C7: `SpamCheckFields`, `isSpam`, `SPAM_CHECK_RATE_LIMIT`) are stable since 18 November 2026: a second, different plugin, the forms plugin, uses each (batch E3a). So are the paths' `hasPublicAddress` and a plugin route's `personal: true` (session routes only: a signed-in team member's session, never an automation token), until a second, different plugin uses them (the forms plugin's address check and CSV export are the first; batch E3a, D7). So is the one
    build-hook path ([0017](0017-frontends-and-the-rendering-core.md), batch ES5): `callBuildHook`, `listBuildHooks` and
    `reportBuildHooks` with `BuildHookDelivery`, `BuildHookStatus`, `BuildReportStatus`, `ReportBuildHookInput`,
    `BuildHookBurst` and `BuildHookResult`, until a second, different plugin keeps a site's builds (the website plugin is
@@ -363,8 +361,10 @@ where plugins add modules.
     - Not a capability and not on the consent: data handed over gives the giver nothing of the receiver's, and the
       receiver decides what it takes. Rejected: a core part per kind of data (`starters` in core would put website
       words into core), and a plugin-to-plugin API through `requires` (bookings would need website editing).
-    - (to be built) A contributed starter may ask for one item of one of its giver's data sources when an admin adds
-      it ("which form?"), and is then added once per item; the website's own `form: true` goes. A receiver may accept
+    - (Built 18 November 2026, batch E3a.) A contributed starter may declare one `pick` (`{ source, parameter, prop, label }`):
+      the editor lists that data source's items ("which form?"), puts the chosen one as the starter's source property
+      default, and allows the starter once per item, named `<starter>-<item title slug>`; the website's own Form starter
+      and `form: true` are gone, and the forms plugin's Form starter (data source `forms.forms`) is the first user. A receiver may accept
       panels for its own screens the same way ([0053](0053-plugins-stay-apart-and-connect.md) points 4 and 5).
 22. **Dashboard modules** (`shade/features/dashboard`; Dimitri, 11 November 2026). The dashboard is a layout of modules
     each team member may arrange. The plugins' part stays `admin.widgets` (point 12), whose entries are the modules; the
@@ -599,3 +599,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: principles review (Dimitri): point 6: "experimental" covers the SDK's shape only; stored data follows the release rules, and a second user is a different plugin, not a fixture.
 - 18 November 2026: the one build-hook path's exports are experimental until a second plugin keeps a site's builds
   (point 6; batch ES5).
+- 18 November 2026: batch E3a: `findPublishedForms` and the manifest part `forms` left the SDK with core's forms; the email templates and the spam check are stable (the forms plugin is the second user); `hasPublicAddress` and a plugin route's `personal: true` are experimental; the starter's `pick` is built (points 5, 6 and 21).
