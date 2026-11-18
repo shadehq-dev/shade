@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import * as z from 'zod'
+import { readLocales, type MessageCatalogue } from '../../../kernel/messages.ts'
 import { registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
-import { EMAIL_TEMPLATE_LANGUAGES, EMAIL_TEMPLATES, emailTextIssues, type EmailPlaceholder, type EmailTemplateLanguage, type EmailText } from '../shared/templates.ts'
+import { EMAIL_TEMPLATES, emailTextIssues } from '../shared/templates.ts'
 
 /*
  * The email capability (decision 0008 point 1, decision 0010 point 7), registered by email, its provider: send email
@@ -21,16 +23,15 @@ registerCapability<Record<string, never>>({
   available: () => true
 })
 
-/** An email of a plugin an admin may edit (decision 0010 point 32): its wording in English and Dutch and the placeholders it fills. */
+/**
+ * An email of a plugin an admin may edit (decision 0010 point 32): the placeholders it fills. Its texts are in the plugin's
+ * locale files (`locales/<language>.json`, batch ES2): `emails.<key>.title` and `.description` (what admins call it on the
+ * Messages screen, and when it is sent), `.subject` and `.body` (the wording that goes until an admin edits it, plain
+ * text) and `.samples.<name>` (what fills the preview and the test email), each in `en.json` at least.
+ */
 export interface PluginEmailTemplate {
-  /** What admins call it on the Messages screen, per language. */
-  title: Record<EmailTemplateLanguage, string>
-  /** When it is sent, per language. */
-  description: Record<EmailTemplateLanguage, string>
-  /** `{name}` in the texts; `required` ones must stay in an edited body. `sample` fills the preview and the test mail (one text for both languages, or one each). */
-  placeholders: readonly { name: string, required?: true, sample: string | Record<EmailTemplateLanguage, string> }[]
-  /** The wording that goes until an admin edits it, plain text. */
-  defaults: Record<EmailTemplateLanguage, EmailText>
+  /** `{name}` in the texts; `required` ones must stay in an edited body. */
+  placeholders: readonly { name: string, required?: true }[]
 }
 
 declare module '../../../kernel/plugins/define' {
@@ -38,26 +39,55 @@ declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
      * The plugin's emails whose wording an admin may edit, by key (`order-confirmation`; lower case, digits and hyphens): their
-     * id on the Messages screen is `<plugin>.<key>`. The plugin writes one with `composePluginEmail`. Experimental (decision 0009
-     * point 6). Needs the `email` capability.
+     * id on the Messages screen is `<plugin>.<key>`, their texts `emails.<key>.…` in its locale files. The plugin writes one
+     * with `composePluginEmail`. Experimental (decision 0009 point 6). Needs the `email` capability.
      */
     emailTemplates?: Record<string, PluginEmailTemplate>
   }
 }
 
-/** A sample is one text for both languages, or a text for each. */
-const hasSample = (sample: unknown): boolean => typeof sample === 'string' || (typeof sample === 'object' && sample !== null && EMAIL_TEMPLATE_LANGUAGES.every(language => typeof (sample as Record<string, unknown>)[language] === 'string'))
-
 const KEY = /^[a-z][a-z0-9-]{0,63}$/
 const PLACEHOLDER_NAME = /^[A-Za-z][A-Za-z0-9]*$/
 
-/** A template as the Messages screen and `composePluginEmail` use it: the placeholders with a sample in both languages. */
-export function placeholdersOf(template: PluginEmailTemplate): EmailPlaceholder[] {
-  return template.placeholders.map(placeholder => ({
-    name: placeholder.name,
-    ...(placeholder.required ? { required: true as const } : {}),
-    sample: typeof placeholder.sample === 'string' ? { en: placeholder.sample, nl: placeholder.sample } : placeholder.sample
-  }))
+/** The placeholders a manifest declares, as far as they are `{ name, required? }` (`validate` refuses the rest). */
+function declaredPlaceholders(template: unknown): { name: string, required?: true }[] {
+  const placeholders: unknown = typeof template === 'object' && template !== null && 'placeholders' in template ? template.placeholders : undefined
+  if (!Array.isArray(placeholders)) return []
+  return (placeholders as unknown[]).flatMap(placeholder => (typeof placeholder === 'object' && placeholder !== null && 'name' in placeholder && typeof placeholder.name === 'string'
+    ? [{ name: placeholder.name, ...'required' in placeholder && placeholder.required === true ? { required: true as const } : {} }]
+    : []))
+}
+
+/** The texts each email needs in the plugin's `locales/en.json`, by the key's last part. */
+const NEEDED = ['title', 'description', 'subject', 'body'] as const
+
+/** What is wrong with a plugin's email texts in its folder's `locales`: missing from `en.json`, or a text that does not fit its placeholders. */
+function localeProblems(templates: Record<string, PluginEmailTemplate>, dir: string, problems: string[]): void {
+  let catalogue: MessageCatalogue
+  try {
+    catalogue = readLocales(join(dir, 'locales'))
+  } catch (error) {
+    problems.push((error as Error).message)
+    return
+  }
+  const english = catalogue.en ?? {}
+  for (const [key, template] of Object.entries(templates)) {
+    const at = `emails.${key}`
+    const placeholders = declaredPlaceholders(template)
+    for (const field of NEEDED) {
+      if (!english[`${at}.${field}`]?.trim()) problems.push(`locales/en.json needs the text ${at}.${field}`)
+    }
+    for (const placeholder of placeholders) {
+      if (english[`${at}.samples.${placeholder.name}`] === undefined) problems.push(`locales/en.json needs the text ${at}.samples.${placeholder.name}`)
+    }
+    for (const [language, texts] of Object.entries(catalogue)) {
+      const subject = texts[`${at}.subject`]
+      const body = texts[`${at}.body`]
+      if (subject === undefined && body === undefined) continue
+      const text = { subject: subject ?? english[`${at}.subject`] ?? '', body: body ?? english[`${at}.body`] ?? '' }
+      for (const issue of emailTextIssues(placeholders, text)) problems.push(`locales/${language}.json: ${at}.${issue.path}: ${issue.message}`)
+    }
+  }
 }
 
 const templates = registerPluginValues<Record<string, PluginEmailTemplate>>({
@@ -72,26 +102,21 @@ const templates = registerPluginValues<Record<string, PluginEmailTemplate>>({
     for (const [key, template] of Object.entries(plugin.emailTemplates)) {
       const at = `emailTemplates.${key}`
       if (!KEY.test(key)) problems.push(`${at}: the key is lower case letters, digits and hyphens, starting with a letter`)
-      const names = (template.placeholders ?? []).map(placeholder => placeholder?.name)
+      if (typeof template !== 'object' || template === null || !Array.isArray(template.placeholders)) {
+        problems.push(`${at} must be { placeholders: [{ name, required? }] }`)
+        continue
+      }
+      const extra = Object.keys(template).filter(field => field !== 'placeholders')
+      if (extra.length) problems.push(`${at}: ${extra.join(', ')} ${extra.length === 1 ? 'is' : 'are'} not part of it: its texts are emails.${key}.… in the plugin's locales/<language>.json`)
+      const names = (template.placeholders as readonly unknown[]).map(placeholder => (typeof placeholder === 'object' && placeholder !== null && 'name' in placeholder ? placeholder.name : undefined))
       if (names.some(name => typeof name !== 'string' || !PLACEHOLDER_NAME.test(name))) problems.push(`${at}: placeholder names are letters and digits, starting with a letter`)
       if (new Set(names).size !== names.length) problems.push(`${at}: a placeholder is declared twice`)
-      for (const language of EMAIL_TEMPLATE_LANGUAGES) {
-        for (const field of ['title', 'description'] as const) {
-          if (typeof template[field]?.[language] !== 'string' || !template[field][language].trim()) problems.push(`${at}.${field}.${language} is missing`)
-        }
-        const text = template.defaults?.[language]
-        if (typeof text?.subject !== 'string' || !text.subject.trim() || typeof text.body !== 'string' || !text.body.trim()) {
-          problems.push(`${at}.defaults.${language} needs a subject and a body`)
-          continue
-        }
-        for (const issue of emailTextIssues(placeholdersOf(template), text)) problems.push(`${at}.defaults.${language}.${issue.path}: ${issue.message}`)
-      }
-      for (const placeholder of template.placeholders ?? []) {
-        if (!hasSample(placeholder?.sample)) problems.push(`${at}: the placeholder ${placeholder?.name} needs a sample`)
-      }
       // Core's own ids are `<group>.<what>`: a plugin never takes one.
       if (`${plugin.name}.${key}` in EMAIL_TEMPLATES) problems.push(`${at}: ${plugin.name}.${key} is one of SHADE's own emails`)
     }
+  },
+  validateFolder: (plugin, dir, problems) => {
+    if (plugin.emailTemplates && typeof plugin.emailTemplates === 'object') localeProblems(plugin.emailTemplates, dir, problems)
   },
   of: plugin => plugin.emailTemplates
 })

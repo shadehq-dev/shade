@@ -477,6 +477,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   useLink: open('as viewLink: the token is the permission, used once under its limit in the owner\'s transaction (decision 0055 point 7.8)'),
   invalidView: open('the words for a link that does not work, in the site\'s language; reads nothing about the link (decision 0055 point 7.8)'),
   linkTheme: open('the theme a plugin gives SHADE\'s link page: CSS variables, nothing of a person (decision 0055 point 7.8)'),
+  messages: open('the texts visitors read, from a plugin\'s own locale files, in a page\'s language: public words, nothing about anyone (batch ES2)'),
+  textsIn: open('as messages: a key\'s public text in each of the site\'s languages (batch ES2)'),
   mainLocation: internal('the business\'s own address, which a trusted plugin\'s code puts on what it issues (an invoice\'s seller); no permission, as it is the business\'s public address (decision 0055 point 7.3)'),
   nextNumber: open('takes the next number of the calling plugin\'s own series in the transaction it is given; it refuses a context SHADE did not make for a plugin and never reaches another plugin\'s series (decision 0055 point 7.7)'),
   acceptTerms: open('records that a person accepted one of the calling plugin\'s own texts, in the transaction it is given; it refuses a context SHADE did not make for a plugin (decision 0055 point 7.11)'),

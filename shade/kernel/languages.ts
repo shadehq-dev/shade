@@ -12,8 +12,11 @@ export function primaryLanguage(tag: string | null | undefined): string {
   return /^[a-z]{2,3}$/.test(code) ? code : ''
 }
 
-/** A language tag as Intl takes it: a bare `en` is European English (`en-GB`, day before month); a bad tag `en-GB` too. */
-function intlLocale(language: string): string {
+/**
+ * A language as `Intl` formats dates, numbers and money in it: the tag itself, but a bare `en` as European English
+ * (`en-GB`: day before month, `€ 5.00`), and a tag `Intl` does not know as `en-GB` too.
+ */
+export function formattingLocale(language: string): string {
   const tag = language.trim().replace(/_/g, '-')
   if (!tag || tag.toLowerCase() === 'en') return 'en-GB'
   try {
@@ -37,24 +40,35 @@ function acceptedTags(header: string): string[] {
 }
 
 /**
- * Which of `available` (the languages there are texts in, such as a plugin's locale files or a site's languages) to
- * use for `wanted`: a page's language (`nl-BE`), an `Accept-Language` header, or a list of either, best first. Per
- * wanted tag: the same tag (in any case), else one with its primary code (`nl-BE` → `nl`, `nl` → `nl-BE`). When none
- * fits, `fallback` when it is available, else `en` when it is, else the first available. Throws without any available.
+ * The one of `available` that fits `tag` (a language tag or an `Accept-Language` header): the same tag in any case,
+ * else one with its primary code (`nl-BE` → `nl`, `nl` → `nl-BE`); for a header, its tags best first. Undefined when
+ * none fits.
  */
-export function pickLanguage(wanted: string | readonly (string | null | undefined)[] | null | undefined, available: readonly string[], fallback?: string): string {
-  if (!available.length) throw new Error('pickLanguage: no languages to pick from')
-  const tags = (typeof wanted === 'string' ? [wanted] : wanted ?? []).flatMap(tag => (tag ? acceptedTags(tag) : []))
+export function fittingLanguage(tag: string | null | undefined, available: readonly string[]): string | undefined {
   const lower = available.map(language => language.toLowerCase())
-  for (const tag of tags) {
-    const exact = lower.indexOf(tag.toLowerCase().replace(/_/g, '-'))
+  for (const wanted of tag ? acceptedTags(tag) : []) {
+    const exact = lower.indexOf(wanted.toLowerCase().replace(/_/g, '-'))
     if (exact >= 0) return available[exact]!
-    const primary = primaryLanguage(tag)
+    const primary = primaryLanguage(wanted)
     const same = primary ? available.find(language => primaryLanguage(language) === primary) : undefined
     if (same) return same
   }
-  const settled = [fallback, 'en'].map(tag => (tag ? lower.indexOf(tag.toLowerCase()) : -1)).find(index => index >= 0)
-  return available[settled ?? 0]!
+  return undefined
+}
+
+/**
+ * Which of `available` (the languages there are texts in, such as a plugin's locale files or a site's languages) to
+ * use for `wanted`: a page's language (`nl-BE`), an `Accept-Language` header, or a list of either, best first; each
+ * as `fittingLanguage` matches it. When none fits, `fallback` when it fits, else `en` when available, else the first
+ * available. Throws without any available.
+ */
+export function pickLanguage(wanted: string | readonly (string | null | undefined)[] | null | undefined, available: readonly string[], fallback?: string): string {
+  if (!available.length) throw new Error('pickLanguage: no languages to pick from')
+  for (const tag of typeof wanted === 'string' ? [wanted] : wanted ?? []) {
+    const found = fittingLanguage(tag, available)
+    if (found) return found
+  }
+  return fittingLanguage(fallback, available) ?? fittingLanguage('en', available) ?? available[0]!
 }
 
 export interface DateRangeOptions {
@@ -73,7 +87,7 @@ export function formatDateRange(start: Date | string, end: Date | string, langua
   const from = new Date(start)
   const to = new Date(end)
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new Error('formatDateRange: not a date')
-  const locale = intlLocale(language)
+  const locale = formattingLocale(language)
   const { timeZone, time = true } = options
   const date: Intl.DateTimeFormatOptions = { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
   const day = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)

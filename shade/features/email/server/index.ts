@@ -1,5 +1,5 @@
 // Email's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
-export { setEditorLanguages, type EditorLanguages, type EmailLanguage } from './editors.ts'
+export { setContactLanguages, setEditorLanguages, type ContactLanguages, type EditorLanguages, type EmailLanguage } from './editors.ts'
 export { isEmailConfigured, languageGroups, sendEmail, sendEmailInLanguages } from './email.ts'
 // Bulk mail for the mailing lists (decision 0055 point 7.1): they keep the lists, email sends, blocks and keeps objections.
 export { deliverEmail, type BulkDelivery } from './email.ts'

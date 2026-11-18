@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { EMAIL_TEMPLATE_LANGUAGES, emailTextIssues, fillEmail, sampleValues, type EmailTemplateLanguage, type EmailTemplateView, type EmailText } from '../../../../shared/templates'
+import { emailTextIssues, fillEmail, sampleValues, type EmailTemplateView, type EmailText } from '../../../../shared/templates'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.update' })
 
 /**
- * One email's wording (decision 0010 point 30): the subject and body per language, the placeholders it fills (inserted at
+ * One email's wording (decision 0010 point 30): the subject and body per language (a tab for each the email is kept in), the placeholders it fills (inserted at
  * the cursor), a preview with sample values, Save, Reset to default and a test to the admin's own address. Plain text only.
  * A required placeholder (a sign-in or reset link) must stay in the body; the screen says so before the API refuses it.
  */
@@ -14,32 +14,38 @@ const route = useRoute()
 const toast = useToast()
 const confirm = useConfirm()
 const id = computed(() => String(route.params.id))
+// A language's name in the admin's language (`Intl.DisplayNames`).
+const { nameOf } = useLanguages()
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const template = computed(() => data.value.items.find(item => item.id === id.value) ?? null)
-// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language; core's by this screen's texts.
-const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value.startsWith('nl') ? 'nl' : 'en'] : t(`email.messages.templates.${item.id}.${field}`))
+// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language or else English; core's by this screen's texts.
+const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
 const title = computed(() => (template.value ? words(template.value, 'title') : t('email.messages.title')))
 useSeoMeta({ title: () => title.value })
 
-type Texts = Record<EmailTemplateLanguage, EmailText>
-const savedTexts = (): Texts => Object.fromEntries(EMAIL_TEMPLATE_LANGUAGES.map(language => [language, {
-  subject: template.value?.languages[language].subject ?? '',
-  body: template.value?.languages[language].body ?? ''
-}])) as Texts
+type Texts = Record<string, EmailText>
+/** The languages the email is kept in: the site's, the default first, then those its locale files add. */
+const languages = computed(() => template.value?.order ?? [])
+const savedTexts = (): Texts => Object.fromEntries(languages.value.map(language => [language, {
+  subject: template.value?.languages[language]?.subject ?? '',
+  body: template.value?.languages[language]?.body ?? ''
+}]))
 // The draft, and the question before leaving with changes that are not saved.
 const { state, dirty, markSaved, reset } = useSettingsForm<Texts>(savedTexts)
-// The admin's own language first.
-const language = ref<EmailTemplateLanguage>(locale.value === 'nl' ? 'nl' : 'en')
-const languageTabs = computed(() => EMAIL_TEMPLATE_LANGUAGES.map(code => ({ label: t(`email.messages.languages.${code}`), value: code })))
+// The admin's own language first when the email is kept in it, else the site's default.
+const language = ref<string>(languages.value.includes(locale.value) ? locale.value : languages.value[0] ?? locale.value)
+const languageTabs = computed(() => languages.value.map(code => ({ label: nameOf(code), value: code })))
 const shown = computed(() => template.value?.languages[language.value])
+// What is typed in the language shown (empty until the email is loaded).
+const current = computed<EmailText>(() => state.value[language.value] ?? { subject: '', body: '' })
 const changedMeanwhile = ref(false)
 
 /** What is wrong with the text shown: a required placeholder missing, or one the email does not fill. */
-const issues = computed(() => (template.value ? emailTextIssues(template.value.placeholders, state.value[language.value]) : []))
+const issues = computed(() => (template.value ? emailTextIssues(template.value.placeholders, current.value) : []))
 const issueText = (path: 'subject' | 'body') => issues.value.filter(issue => issue.path === path).map(issue => t(issue.key!, issue.params ?? {})).join(' ') || undefined
-const invalidIn = computed(() => EMAIL_TEMPLATE_LANGUAGES.filter(code => template.value && emailTextIssues(template.value.placeholders, state.value[code]).length))
-const preview = computed(() => (template.value ? fillEmail(state.value[language.value], sampleValues(template.value.placeholders, language.value)) : null))
+const invalidIn = computed(() => languages.value.filter(code => template.value && state.value[code] && emailTextIssues(template.value.placeholders, state.value[code]).length))
+const preview = computed(() => (template.value ? fillEmail(current.value, sampleValues(template.value.placeholders, language.value)) : null))
 
 /** Where a placeholder goes: the field last typed in, at its cursor (the end of the body before either was used). */
 const fields = { subject: ref<{ inputRef?: HTMLInputElement } | null>(null), body: ref<{ textareaRef?: HTMLTextAreaElement } | null>(null) }
@@ -50,6 +56,7 @@ function remember(field: 'subject' | 'body', event: Event) {
 }
 async function insert(name: string) {
   const text = state.value[language.value]
+  if (!text) return
   const field = target.value?.field ?? 'body'
   const current = text[field]
   const start = target.value?.field === field ? target.value.start : current.length
@@ -72,9 +79,10 @@ async function save() {
   const sent = JSON.parse(JSON.stringify(state.value)) as Texts
   const before = savedTexts()
   try {
-    for (const code of EMAIL_TEMPLATE_LANGUAGES) {
-      if (sent[code].subject === before[code].subject && sent[code].body === before[code].body) continue
-      await $fetch(`/api/email/templates/${template.value.id}/${code}`, { method: 'PUT', body: { ...sent[code], baseUpdatedAt: template.value.languages[code].updatedAt } })
+    for (const code of languages.value) {
+      const text = sent[code]
+      if (!text || (text.subject === before[code]?.subject && text.body === before[code]?.body)) continue
+      await $fetch(`/api/email/templates/${template.value.id}/${code}`, { method: 'PUT', body: { ...text, baseUpdatedAt: template.value.languages[code]?.updatedAt ?? null } })
     }
     markSaved(sent)
     toast.add({ title: t('email.messages.saved'), color: 'success' })
@@ -89,7 +97,7 @@ async function save() {
 
 const { busy: resetting, run: resetToDefault } = useApiAction(async () => {
   if (!template.value || !shown.value) return
-  const sure = await confirm({ title: t('email.messages.resetTitle'), description: t('email.messages.resetDescription', { language: t(`email.messages.languages.${language.value}`) }), confirmLabel: t('email.messages.reset') })
+  const sure = await confirm({ title: t('email.messages.resetTitle'), description: t('email.messages.resetDescription', { language: nameOf(language.value) }), confirmLabel: t('email.messages.reset') })
   if (!sure) return
   try {
     await $fetch(`/api/email/templates/${template.value.id}/${language.value}`, { method: 'DELETE', query: shown.value.updatedAt ? { baseUpdatedAt: shown.value.updatedAt } : {} })
@@ -109,7 +117,7 @@ const { busy: resetting, run: resetToDefault } = useApiAction(async () => {
 
 const { busy: testing, run: sendTest } = useApiAction(async () => {
   if (!template.value) return
-  const { to } = await $fetch<{ to: string }>(`/api/email/templates/${template.value.id}/test`, { method: 'POST', body: { language: language.value, ...state.value[language.value] } })
+  const { to } = await $fetch<{ to: string }>(`/api/email/templates/${template.value.id}/test`, { method: 'POST', body: { language: language.value, ...current.value } })
   toast.add({ title: t('email.messages.testSent', { to }), color: 'success' })
 }, { failed: 'email.messages.testFailed' })
 
@@ -164,7 +172,7 @@ async function reload() {
             :aria-label="t('email.messages.language')"
           />
           <p v-if="invalidIn.length" class="text-sm text-error" role="status">
-            {{ t('email.messages.fixFirst', { languages: invalidIn.map(code => t(`email.messages.languages.${code}`)).join(', ') }) }}
+            {{ t('email.messages.fixFirst', { languages: invalidIn.map(code => nameOf(code)).join(', ') }) }}
           </p>
 
           <UPageCard variant="subtle">
@@ -180,7 +188,7 @@ async function reload() {
               <UFormField :label="t('email.messages.subject')" :error="issueText('subject')">
                 <UInput
                   :ref="fields.subject"
-                  v-model="state[language].subject"
+                  v-model="current.subject"
                   class="w-full"
                   maxlength="200"
                   @blur="remember('subject', $event)"
@@ -189,7 +197,7 @@ async function reload() {
               <UFormField :label="t('email.messages.body')" :help="t('email.messages.bodyHelp')" :error="issueText('body')">
                 <UTextarea
                   :ref="fields.body"
-                  v-model="state[language].body"
+                  v-model="current.body"
                   class="w-full font-mono"
                   :rows="12"
                   autoresize

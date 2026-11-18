@@ -14,7 +14,9 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
-import { emailQueue, getEmailSettings, isEmailConfigured, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { emailQueue, getEmailSettings, isEmailConfigured, languageGroups, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
+// Contacts tell email the language each contact last used (registered at load, as in the API).
+import '../../../../business/contacts/server/contacts.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
@@ -349,5 +351,26 @@ describe('email service', () => {
     const [dutch] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
     await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
     expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
+  })
+})
+
+describe('the language of each recipient (batch ES2)', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  it('groups by tag: an editor\'s admin language, else the language a contact last used, else the site\'s default', async () => {
+    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'fr', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'en' })
+    await test.db.insert(tables.contacts).values([{ email: 'jonas@example.org', language: 'de-AT' }, { email: 'anna@example.org', language: 'nl' }, { email: 'piet@example.org', language: null }])
+    expect(await languageGroups(test.db, ['jonas@example.org', 'Anna@example.org', 'piet@example.org', 'someone@example.org'])).toEqual([
+      { language: 'de-AT', to: ['jonas@example.org'] },
+      { language: 'en', to: ['Anna@example.org'] },
+      { language: 'fr', to: ['piet@example.org', 'someone@example.org'] }
+    ])
   })
 })

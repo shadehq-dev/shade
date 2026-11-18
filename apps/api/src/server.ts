@@ -9,7 +9,7 @@ import { startUp } from './bootstrap/start-up.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endRealtimeStreams } from './http/realtime.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
-import { configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
+import { configureCoreLocales, configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
 import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
@@ -34,6 +34,7 @@ async function main(): Promise<void> {
   setLimits(config.limits)
   // Every line from here on is a JSON object with this container's role (decision 0019 point 11.2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
+  configureCoreLocales(config.LOCALES_DIR)
   // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0019 point 11.3).
   const telemetry = await startTelemetry(config)
   // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.

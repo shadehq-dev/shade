@@ -174,7 +174,7 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
     throw new Error(`Plugin "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Plugins screen and SHADE stores them encrypted; getPluginSettings(ctx, name) gives them to the plugin.`)
   }
   const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, adminFilesOf(plugin.admin)) }
-  for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'site', 'shared']) {
+  for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'locales', 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }

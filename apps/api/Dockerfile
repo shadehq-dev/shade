@@ -59,6 +59,7 @@ ENV NODE_ENV=production \
     PORT=4000 \
     ADMIN_DIST=/app/admin \
     MIGRATIONS_DIR=/app/migrations \
+    LOCALES_DIR=/app/locales \
     PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
@@ -66,6 +67,7 @@ ENV NODE_ENV=production \
 # server.mjs, console/ (create-admin, restore, maintenance), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
+COPY --from=build /repo/shade/locales ./locales
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

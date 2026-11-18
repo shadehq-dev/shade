@@ -19,6 +19,7 @@ import { withProcessDefaults } from '../../../kernel/processes/supervisor.ts'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../../features/retention/server/retention.ts'
 import { clearCollections, getCollection } from '../../../features/entries/shared/index.ts'
 import { activeConsentCategories, publicConsentCategories } from '../../../features/consent/server/consent.ts'
+import { setPluginMessages } from '../../../kernel/messages.ts'
 import { contactReference, userReference } from '../../../plugin-sdk/server.ts'
 
 const pluginsDir = fileURLToPath(new URL('../../testing/fixtures/plugins', import.meta.url))
@@ -618,17 +619,21 @@ describe('matchPluginRoute', () => {
 })
 
 describe('consent categories', () => {
-  const maps = { key: 'embed', label: { nl: 'Kaarten', en: 'Maps' }, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' }, purpose: { nl: 'De kaart op de pagina tonen.', en: 'Show the map on the page.' } }
+  const maps = { key: 'embed', label: 'consent.maps.label', description: 'consent.maps.description', purpose: 'consent.maps.purpose' }
 
-  it('refuses categories without both languages or with the same key twice', () => {
-    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/consent category "embed": label\.en/)
+  it('refuses categories whose texts are not keys, or with the same key twice', () => {
+    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/consent category "embed": label/)
     expect(() => validatePlugin(testPlugin('consent-twice', { consent: { categories: [maps, maps] } }))).toThrow(/declared twice/)
   })
 
   it('gives the site the categories of plugins that are on, in the page language', async () => {
     await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(publicConsentCategories(await activeConsentCategories({} as never), 'nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, head: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
-    expect(publicConsentCategories(await activeConsentCategories({} as never), 'en')[0]?.label).toBe('Maps')
+    setPluginMessages('consent-maps', {
+      en: { 'consent.maps.label': 'Maps', 'consent.maps.description': 'Load maps from Google.', 'consent.maps.purpose': 'Show the map on the page.' },
+      nl: { 'consent.maps.label': 'Kaarten', 'consent.maps.description': 'Kaarten van Google laden.', 'consent.maps.purpose': 'De kaart op de pagina tonen.' }
+    })
+    expect(publicConsentCategories(await activeConsentCategories({} as never), 'nl', 'nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, head: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
+    expect(publicConsentCategories(await activeConsentCategories({} as never), 'en', 'nl')[0]?.label).toBe('Maps')
     setPluginSwitch(['consent-maps'], [])
     try {
       expect(await activeConsentCategories({} as never)).toEqual([])

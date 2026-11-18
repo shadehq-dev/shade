@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EMAIL_TEMPLATE_GROUPS, EMAIL_TEMPLATE_LANGUAGES, type EmailTemplateView } from '../../../../shared/templates'
+import { EMAIL_TEMPLATE_GROUPS, type EmailTemplateView } from '../../../../shared/templates'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.update' })
@@ -9,13 +9,15 @@ definePageMeta({ can: 'settings.update' })
  * languages an admin edited. Opening one edits it.
  */
 const { t, locale } = useI18n()
+// A language's name in the admin's language (`Intl.DisplayNames`).
+const { nameOf } = useLanguages()
 useSeoMeta({ title: () => t('email.messages.title') })
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const groups = computed(() => EMAIL_TEMPLATE_GROUPS.map(group => ({ group, items: data.value.items.filter(item => item.group === group) })).filter(entry => entry.items.length))
-// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language; core's by this screen's texts.
-const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value.startsWith('nl') ? 'nl' : 'en'] : t(`email.messages.templates.${item.id}.${field}`))
-const editedIn = (item: EmailTemplateView) => EMAIL_TEMPLATE_LANGUAGES.filter(language => item.languages[language].edited)
+// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language or else English; core's by this screen's texts.
+const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
+const editedIn = (item: EmailTemplateView) => item.order.filter(language => item.languages[language]?.edited)
 </script>
 
 <template>
@@ -55,7 +57,7 @@ const editedIn = (item: EmailTemplateView) => EMAIL_TEMPLATE_LANGUAGES.filter(la
                       :key="language"
                       color="primary"
                       variant="subtle"
-                      :label="t('email.messages.editedIn', { language: t(`email.messages.languages.${language}`) })"
+                      :label="t('email.messages.editedIn', { language: nameOf(language) })"
                     />
                   </span>
                 </NuxtLink>

@@ -7,9 +7,11 @@ import * as z from 'zod'
  * while at least one switched-on plugin has one.
  */
 
-/** A text in the site's two languages; Dutch for Dutch pages, English otherwise. */
-export const SiteText = z.object({ nl: z.string().min(1).max(500), en: z.string().min(1).max(500) })
-export type SiteText = z.infer<typeof SiteText>
+/**
+ * A text visitors read, as a key into the declaring plugin's locale files (`locales/<language>.json`, batch ES2):
+ * `consent.maps.label`. Letters, digits, `.`, `-` and `_`.
+ */
+export const ConsentMessageKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/)
 
 /**
  * An outside host a category loads from: `https://` and a host name, as the plugin's site `allowedSources` name it
@@ -37,10 +39,11 @@ export type ConsentCookie = z.infer<typeof ConsentCookie>
 export const ConsentCategory = z.object({
   /** Unique within the plugin; the site sees `<plugin>.<key>`. */
   key: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  label: SiteText,
-  description: SiteText,
+  /** What the visitor is asked: keys of texts in the plugin's locale files, each in `en.json` at least. */
+  label: ConsentMessageKey,
+  description: ConsentMessageKey,
   /** Why it is needed: what the visitor gets or what is done with it. */
-  purpose: SiteText,
+  purpose: ConsentMessageKey,
   hosts: z.array(ConsentHost).max(20).default([]),
   cookies: z.array(ConsentCookie).max(50).default([]),
   /** The outside party's privacy statement; required when `hosts` is not empty. */
@@ -69,15 +72,10 @@ export const PublishedConsentCategory = z.object({
   needsProof: z.boolean(),
   /** Whether it gates its plugin's site head part (`consent.head`): the site renders that part inert until it is allowed. */
   head: z.boolean(),
-  /** A hash of everything the category declares, in both languages: it changes whenever anything does. */
+  /** A hash of everything the category declares, its texts in every language of its plugin's files: it changes whenever anything does. */
   version: z.string()
 })
 export type PublishedConsentCategory = z.infer<typeof PublishedConsentCategory>
-
-/** The text for a page language. */
-export function siteText(text: SiteText, locale: string): string {
-  return locale.toLowerCase().startsWith('nl') ? text.nl : text.en
-}
 
 /**
  * Consent given on a form (a consent checkbox, the shop's terms): what the visitor ticked, as the text the box said,

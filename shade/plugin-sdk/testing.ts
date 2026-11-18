@@ -17,6 +17,7 @@ import { createTestDatabase } from '../kernel/db/testing.ts'
 import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
+import { readLocales, setPluginMessages } from '../kernel/messages.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
 import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
@@ -44,6 +45,14 @@ export { forPlugin as pluginContext } from '../kernel/context.ts'
  */
 export { userRouteContext } from '../kernel/context.ts'
 export { createVault } from '../kernel/vault.ts'
+/**
+ * Reads a plugin's texts for visitors from `dir` (its `locales/<language>.json`) in place of those it loaded with (batch
+ * ES2): a test proves a language needs only a file, `setPluginLocales('shop', folderWithAGermanFile)`, and puts the
+ * plugin's own back after with its own folder.
+ */
+export function setPluginLocales(plugin: string, dir: string): void {
+  setPluginMessages(plugin, readLocales(dir))
+}
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
 export { stubPluginNetwork } from '../features/plugin-manager/server/network.ts'
 // The country of an IP address from a test's own data (decision 0055 point 7.3): `stubIpCountries(packIpCountries(csv, month))`,

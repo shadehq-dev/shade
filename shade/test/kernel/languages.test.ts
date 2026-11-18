@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateRange, pickLanguage, primaryLanguage } from '../../kernel/languages.ts'
+import { formatDateRange, formattingLocale, pickLanguage, primaryLanguage } from '../../kernel/languages.ts'
 
 describe('primary languages', () => {
   it('takes the primary code of a tag or of an Accept-Language header', () => {
@@ -12,6 +12,17 @@ describe('primary languages', () => {
 
   it('is empty for what is not a language', () => {
     for (const tag of ['', null, undefined, '*', '12', 'english', '-']) expect(primaryLanguage(tag)).toBe('')
+  })
+})
+
+describe('the locale to format in', () => {
+  it('formats a bare en the European way, other tags as they are, and an unknown one as en-GB', () => {
+    expect(formattingLocale('en')).toBe('en-GB')
+    expect(formattingLocale('en-US')).toBe('en-US')
+    expect(formattingLocale('nl')).toBe('nl')
+    expect(formattingLocale('de_AT')).toBe('de-AT')
+    expect(formattingLocale('')).toBe('en-GB')
+    expect(formattingLocale('not a tag')).toBe('en-GB')
   })
 })
 

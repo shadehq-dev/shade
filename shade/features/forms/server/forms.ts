@@ -7,7 +7,7 @@ import { INVALID_INPUT, isShadeError, notFound, parseInput, validation } from '.
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { composeEmail, sendEmailInLanguages } from '../../email/server/index.ts'
+import { composeEmail, languageGroups, sendEmailInLanguages } from '../../email/server/index.ts'
 import { uncheckedEntries, applyTranslation, entryBriefs } from '../../entries/server/index.ts'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
@@ -223,9 +223,10 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
       // The wording an admin may edit (decision 0010 point 30), in each language once.
       const values = { form: form.title, siteName: site.siteName, answers: answers.map(answer => `${answer.label}:\n${answer.value || '—'}`).join('\n\n') }
-      const texts = { en: await composeEmail(ctx.db, 'forms.submission', 'en', values), nl: await composeEmail(ctx.db, 'forms.submission', 'nl', values) }
+      const texts = new Map<string, { subject: string, text: string }>()
+      for (const { language } of await languageGroups(ctx.db, notify)) texts.set(language, await composeEmail(ctx.db, 'forms.submission', language, values))
       await sendEmailInLanguages(systemContext(ctx, 'forms', ctx.via), notify, language => ({
-        ...texts[language],
+        ...texts.get(language)!,
         ...(replyTo ? { replyTo: answers.find(answer => answer.id === replyTo.id)!.value } : {})
       }), { source: 'forms' })
     })().catch((error: unknown) => {

@@ -24,6 +24,7 @@ import { answerType, type AnswerType } from './answers.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
 import type { UpgradeBackup } from '../upgrades/backup.ts'
 import { WEBHOOK_SCHEMES } from '../protection/webhooks.ts'
+import { readLocales, setPluginMessages, type MessageCatalogue } from '../messages.ts'
 import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
 
 export interface LoadedPlugins {
@@ -521,7 +522,8 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  * 1. The given plugins (packages and development folders), rejecting duplicate names, and plugins whose required
  *    plugins (`requires`, decision 0009) are not among them, are of a version outside the range, or require each
  *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
- * 2. `validatePlugin` each, and check that no action is already taken.
+ * 2. `validatePlugin` each, and check that no action is already taken; read its texts for visitors from its folder's
+ *    `locales/<language>.json` (`readLocales`; a broken file refuses the load), set once the load succeeded.
  * 3. Migrations (`options.migrate`): when any plugin's are pending, the backup port first (`options.backup`); then each
  *    plugin with `db` runs drizzle's migrator on `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table
  *    `__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`).
@@ -553,6 +555,8 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
 
   // The plugins' own actions from an earlier load are not taken: they are registered again.
   const taken = new Set(listActions().filter(action => !loadedActions.includes(action)))
+  // Each plugin's texts for visitors (`locales/<language>.json`, batch ES2), read before anything registers.
+  const locales = new Map<string, MessageCatalogue>()
   for (const plugin of plugins) {
     validatePlugin(plugin)
     if (plugin.shade !== undefined && !satisfiesVersion(SHADE_VERSION, plugin.shade)) {
@@ -570,6 +574,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (folder && existsSync(folder)) {
       const [problem, ...more] = folderProblems(plugin, folder)
       if (problem) throw new Error(`Plugin "${plugin.name}": ${[problem, ...more].join('; ')}`)
+      locales.set(plugin.name, readLocales(join(folder, 'locales')))
     }
     if (options.migrate && plugin.db) {
       const folder = resolve(dirOf(plugin, options), plugin.db.migrationsFolder)
@@ -606,6 +611,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
+  for (const plugin of plugins) setPluginMessages(plugin.name, locales.get(plugin.name) ?? {})
 
   return { plugins, routes, schedules, migrated }
 }

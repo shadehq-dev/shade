@@ -1,21 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { ConsentCategory, ConsentText, GivenConsent, siteText } from '../../../../features/consent/shared/consent.ts'
+import { ConsentCategory, ConsentText, GivenConsent } from '../../../../features/consent/shared/consent.ts'
 
-const text = { nl: 'Kaarten', en: 'Maps' }
+const text = 'consent.maps.label'
 
 describe('consent texts and categories (decision 0018)', () => {
-  it('shows Dutch on Dutch pages, whatever the region or case, and English on every other', () => {
-    for (const locale of ['nl', 'nl-NL', 'nl-BE', 'NL']) expect(siteText(text, locale), locale).toBe('Kaarten')
-    for (const locale of ['en', 'en-GB', 'de', 'fr-BE', '']) expect(siteText(text, locale), locale).toBe('Maps')
-  })
-
-  it('takes a category with a lowercase key and both languages, and refuses the rest', () => {
-    const category = { key: 'maps-embed', label: text, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' }, purpose: { nl: 'De kaart tonen.', en: 'Show the map.' } }
+  it('takes a category with a lowercase key and keys of texts in its locale files, and refuses the rest', () => {
+    const category = { key: 'maps-embed', label: text, description: 'consent.maps.description', purpose: 'consent.maps.purpose' }
     expect(ConsentCategory.safeParse(category).success).toBe(true)
     for (const key of ['Maps', '1maps', 'maps.embed', 'maps embed', '']) expect(ConsentCategory.safeParse({ ...category, key }).success, key).toBe(false)
-    expect(ConsentCategory.safeParse({ ...category, label: { nl: 'Kaarten' } }).success).toBe(false)
-    expect(ConsentCategory.safeParse({ ...category, description: { nl: '', en: 'Load maps.' } }).success).toBe(false)
-    expect(ConsentCategory.safeParse({ ...category, label: { nl: 'x'.repeat(501), en: 'Maps' } }).success).toBe(false)
+    // A text is a key, never the words themselves in each language.
+    expect(ConsentCategory.safeParse({ ...category, label: { nl: 'Kaarten', en: 'Maps' } }).success).toBe(false)
+    for (const label of ['', 'Kaarten laden', 'consent/maps', 'x'.repeat(201)]) expect(ConsentCategory.safeParse({ ...category, label }).success, label).toBe(false)
+    expect(ConsentCategory.safeParse({ ...category, label: 'Consent_maps-1.label' }).success).toBe(true)
     expect(ConsentCategory.safeParse({ ...category, purpose: undefined }).success).toBe(false)
   })
 

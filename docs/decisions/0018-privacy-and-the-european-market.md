@@ -251,7 +251,9 @@ What changed against the old records:
      Privacy screen (audited without the id).
    - Plugin scripts ask before loading: `window.shadeConsent.has('<plugin>.<key>')`, and the `shade:consent` event on
      `document` (detail `{ granted }`) when the visitor chooses.
-   - Texts follow the page's language: Dutch on Dutch pages, English otherwise.
+   - Texts follow the page's language, else English: a category's label, description and purpose are keys in its
+     plugin's locale files (`locales/<language>.json`), each read in the page's language, its primary code, the site's
+     default language or English, the first that has it. A language is one more file, never code (batch ES2).
    - In the frontend packages the consent gate is the packages' own ([0017](0017-frontends-and-the-rendering-core.md)).
    - **Restyled, never rebuilt.** The banner stays core's and stays as it is; a site restyles it with its own
      variables ([0017](0017-frontends-and-the-rendering-core.md)), never by building it from elements. Its colours stay
@@ -540,3 +542,5 @@ What changed against the old records:
 - 18 November 2026 (EB5): point 3: fiscal records built; an erasure counts them as kept until 1 January of the eighth
   year after their year of issue, and retention deletes them after ([0055](0055-the-business-layer.md) point 7.9).
 - 18 November 2026: the audit log export and the instance export leave the instance the one way every copy of its data does (point 3; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10, F4b and F4c).
+- 18 November 2026 (ES2, Dimitri): point 6: the consent texts follow the page's language, else English, from the plugins'
+  locale files; a third language is a file, not code. Core's email defaults come from its own locale files too.

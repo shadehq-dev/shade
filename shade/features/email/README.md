@@ -18,8 +18,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   message with a sign-in or reset link: never stored for a retry
   (`email.test.ts`: "never keeps an email with a sign-in or reset link"). A subject is kept to one line of at most
   200 characters by the message's schema (`EmailSubject`), so callers pass it as they build it.
-  `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`): the
-  business's side of a form, an order or a booking.
+  `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`, a tag
+  each): the business's side of a form, an order or a booking.
 - `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer),
   `brevo.ts` (fetch). Both send through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
   server's `host:port` (`judgeSmtp`: no connection, a time-out or a 421 is a failure; a refused recipient or a wrong
@@ -43,13 +43,22 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   only and sealed with the API's vault (APP_SECRET). Tested in `apps/api/test/console/settings.test.ts`.
 - `ServiceContext.mail` (`shade/kernel/context.ts`) replaces the configured driver; only the tests set it today.
 - The wording of core's emails (decision 0010 point 30):
-  - `shade/features/email/shared/templates.ts`: `EMAIL_TEMPLATES` (each email's group, placeholders with their sample
-    values and the required ones: every link, and what a security notice is about, `{newEmail}`, `{who}`, `{plugin}`;
-    and its default subject and body in `en` and `nl`), `EmailTemplateId`,
+  - `shade/features/email/shared/templates.ts`: `EMAIL_TEMPLATES` (each email's group and placeholders, with the
+    required ones: every link, and what a security notice is about, `{newEmail}`, `{who}`, `{plugin}`), `EmailTemplateId`,
     `placeholdersIn`, `fillEmailText` / `fillEmail` (plain text, once; a line holding only an empty placeholder goes),
     `oneLineSubject`, `sampleValues`, `emailTextIssues` (a required placeholder missing from the body, or an unknown
-    one), `UpdateEmailTemplateInput`, `ResetEmailTemplateInput`, `SendEmailTemplateTestInput`, `EmailTemplateView`.
-  - `shade/features/email/server/templates.ts`: `composeEmail(db, id, language, values)` (the edited version, else the
+    one), `UpdateEmailTemplateInput`, `ResetEmailTemplateInput`, `SendEmailTemplateTestInput`, `EmailTemplateView`
+    (`order`: the languages it is kept in; `languages`, `placeholders[].sample` and a plugin's `title` and
+    `description` by language tag).
+  - The defaults are texts in core's locale files (batch ES2), `shade/locales/<language>.json` (`en.json`, `nl.json`;
+    read by `coreCatalogue()` in `kernel/messages.ts`): `emails.<id>.subject`, `emails.<id>.body` (lines joined with
+    `\n`) and `emails.<id>.samples.<placeholder>`, and the settings' test email (`testEmail.subject`,
+    `testEmail.body`). A third language is one more file, no code. An email is kept in the site's languages (the
+    default first, then the others in order) and then those its files add, each once; a language without a file gets
+    the site default's text, else English's, as its default (`messagesFrom`). Editing, resetting and testing refuse
+    (NOT_FOUND) a language the email is not kept in.
+  - `shade/features/email/server/templates.ts`: `composeEmail(db, id, language, values)` (in the one of the email's
+    languages that fits `language` (`fittingLanguage`), else the site's default; the edited version, else the
     default; one that no longer fits its placeholders is passed over and logged), which every core sender calls:
     `team/server/password-links.ts`, `users/server/users.ts` (`sendUserMail`), `forms/server/forms.ts`,
     `errors/server/alerts.ts`, `backups/server/download.ts`, `instance-export/server/export.ts`,
@@ -65,8 +74,9 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only
     `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
   - Admin: `admin/components/EmailTabs.vue` (Settings and Messages), `admin/pages/email/messages/index.vue` (the list,
-    grouped) and `admin/pages/email/messages/[id].vue` (editing one language at a time, the placeholders inserted at the
-    cursor, the preview, Save, Reset to default, Send test to me).
+    grouped) and `admin/pages/email/messages/[id].vue` (a tab per language of the email, named by `Intl.DisplayNames` in
+    the admin's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
+    preview, Save, Reset to default, Send test to me).
 
 **Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0008), so
 the plugin cannot be switched on before email is set up (`sendEmail` refuses a plugin's context without it), then
@@ -103,13 +113,15 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   the log.
 - Callers have their own tests (visitors, forms, the plugins).
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
-  refused while user accounts need it; a secret that cannot be opened; the test email in Dutch.
+  refused while user accounts need it; a secret that cannot be opened; the test email in Dutch (core's locale files).
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
-- `shade/test/features/email/server/templates.test.ts`: every default declares its placeholders; the required ones of
-  each email; filling is plain text
+- `shade/test/features/email/server/templates.test.ts`: every default in core's locale files declares its placeholders
+  and has its samples; the required ones of each email; filling is plain text
   and once; the edited text in its language, else the default; required and unknown placeholders refused; the subject
   on one line and plain text only; reset (and saving the default stores nothing), audited; admins only; the
-  changed-meanwhile check; the test to the admin's own address; an edit that no longer fits passed over.
+  changed-meanwhile check; the test to the admin's own address; the site's languages first, another refused; a `de`
+  site language without a file gets the site default's text and can be edited, with a `de.json` its text and samples;
+  an edit that no longer fits passed over.
 - Each sender's own test sends the edited wording in the recipient's language and the default otherwise:
   `team/server/password-links.test.ts`, `users/server/users.test.ts` ("user emails"), `forms/server/forms.test.ts`,
   `errors/server/alerts.test.ts`, `backups/server/download.test.ts`, `instance-export/server/export.test.ts`,
@@ -126,10 +138,14 @@ Facts the guide used to give, kept here for developers.
   and `invitation` (`shade/features/team/server/password-links.ts`), `user-accounts` (`sendUserMail` in
   features/users), `forms` (`submitForm`), `appointments` (appointments plugin), `commerce` (commerce plugin). The
   source is only a label: no source changes how an email is sent.
-- Language per recipient: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's admin
-  language from `team.locale` (saved when they switch, or when they first open the admin), else the site's default
-  language. User-account mails use the language of the page the user came from (`linkLanguage`). Either way Dutch when
-  it starts with `nl`, otherwise English, in the wording an admin edited for it (decision 0010 point 30), else the default.
+- Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
+  admin language from `team.locale` (saved when they switch, or when they first open the admin; `EditorLanguages`,
+  registered by the team), else the language a contact with that address last used (`setContactLanguages`, registered
+  by `business/contacts`), else the site's default language. User-account mails use the language of the page the user
+  came from (`linkLanguage`). Either way the email's language that fits it, else the site's default, in the wording an
+  admin edited for it (decision 0010 point 30), else the default from the locale files. The admin's own texts in an
+  alert (its title and lines, `errors/server/alerts.ts`, `plugin-manager/server/turn-off.ts`) stay English or Dutch
+  (decision 0018), Dutch when the tag fits `nl`.
 - Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
   `https://api.brevo.com/v3/smtp/email`.
 - Retries (decision 0003 point 8): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
@@ -212,8 +228,8 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
 
 ## Plugins' editable emails and address watchers (decision 0010 point 32; experimental)
 
-- `server/manifest.ts`: the manifest part `emailTemplates` (`PluginEmailTemplate`, `pluginEmailTemplates()`, `placeholdersOf`): checked at load (key, placeholders, both languages, defaults that fit their own placeholders, the `email` capability, no clash with core's ids).
+- `server/manifest.ts`: the manifest part `emailTemplates` (`PluginEmailTemplate`: `{ placeholders: [{ name, required? }] }`, `pluginEmailTemplates()`): checked at load (key, placeholders, nothing else, the `email` capability, no clash with core's ids). Its texts are in the plugin's `locales/<language>.json` (batch ES2): `emails.<key>.title`, `.description`, `.subject`, `.body` and `.samples.<name>`; `validateFolder` (`folderProblems`, so `shade-plugin build` and `loadPlugins`) asks for each in `en.json`, and refuses a file whose subject or body does not fit the placeholders.
 - `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a plugin's (`<plugin>.<key>`, only while the plugin is on); listing, editing, resetting and testing work for both; `composePluginEmail(ctx, key, language, values)` is the plugin's door (its own declaration only, every placeholder needs a value).
-- The Messages screen has a group `plugins`; a plugin's email is named by the plugin (`EmailTemplateView.plugin`).
+- The Messages screen has a group `plugins`; a plugin's email is named by the plugin (`EmailTemplateView.plugin`, by the languages of its files; the admin shows its own language, else English).
 - Address watchers are the event `team.member.email-changed` (`features/team/server/events.ts`, emitted in `updateTeamMember` and `confirmEmailChange`).
 - Tests: `shade/test/features/email/server/plugin-templates.test.ts`, `shade/test/features/team/server/password-links.test.ts`; the plugins' own tests for commerce's and appointments' confirmations.
