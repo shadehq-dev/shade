@@ -138,7 +138,10 @@
       "noReport": "De builder heeft nog geen build gemeld",
       "previewPath": "Voorbeeldadres",
       "previewPathHelp": "Optioneel: het pad van de voorbeeldroute, zoals /preview. De knop Voorbeeld en deellinks van voorbeelden van items en releases openen het met ?token=…",
-      "previews": "Voorbeelden op {path}"
+      "linksPath": "Pagina voor links",
+      "linksPathHelp": "Optioneel: het pad van de pagina voor links die SHADE mailt, zoals /links (om iets te bevestigen, te annuleren of te verzetten). Zonder opent een link de eigen pagina van SHADE.",
+      "previews": "Voorbeelden op {path}",
+      "links": "Links op {path}"
     },
     "errors": {
       "alreadyInRelease": "Staat al in de release \"{release}\"",
@@ -180,7 +183,8 @@
       "notPreviewable": "Alleen items van een collectie met een publieke API en concepten hebben een voorbeeld",
       "previewShareNotFound": "Deellink niet gevonden",
       "previewExpired": "Deze voorbeeldlink is verlopen. Open het voorbeeld opnieuw vanuit de beheeromgeving.",
-      "previewPathExample": "Gebruik een pad zoals /preview"
+      "previewPathExample": "Gebruik een pad zoals /preview",
+      "linksPathExample": "Gebruik een pad zoals /links"
     },
     "purge": {
       "title": "CDN-caches",

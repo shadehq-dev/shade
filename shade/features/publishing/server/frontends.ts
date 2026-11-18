@@ -11,6 +11,7 @@ import { postWebhook } from '../../../kernel/post-webhook.ts'
 import { isMaskedWebhook, maskWebhook } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
+import { registerLinkLanding } from '../../../business/codes/server/index.ts'
 import { buildHookRedirectMessage } from '../shared/build-hooks.ts'
 import { buildHookProblem, FrontendInput, UpdateFrontendInput, type Frontend } from '../shared/frontends.ts'
 import { ReportFrontendBuildInput } from '../shared/purge-targets.ts'
@@ -24,6 +25,16 @@ import { frontends as frontendsTable } from './frontends.sql.ts'
 
 type Row = typeof frontendsTable.$inferSelect
 
+/**
+ * Where SHADE's signed links land (decision 0055 point 7.8): the links page of the frontend that declares one (the first
+ * by name when several do), so links open on a page of the client's own frontend; without, SHADE's own page.
+ */
+registerLinkLanding('frontends', async (db) => {
+  const [row] = await db.select({ origin: frontendsTable.origin, linksPath: frontendsTable.linksPath }).from(frontendsTable)
+    .where(isNotNull(frontendsTable.linksPath)).orderBy(asc(frontendsTable.name)).limit(1)
+  return row?.linksPath ? `${row.origin}${row.linksPath}` : null
+})
+
 function frontendOf(row: Row): Frontend {
   return {
     id: row.id,
@@ -33,6 +44,7 @@ function frontendOf(row: Row): Frontend {
     buildHookUrl: maskWebhook(row.buildHookUrl),
     buildHookProblem: row.buildHookUrl ? buildHookProblem(row.buildHookUrl) : null,
     previewPath: row.previewPath,
+    linksPath: row.linksPath,
     lastRebuild: row.lastRebuildAt ? { at: row.lastRebuildAt.toISOString(), ok: row.lastRebuildOk ?? false, error: row.lastRebuildError } : null,
     lastBuild: row.lastBuildAt ? { at: row.lastBuildAt.toISOString(), ok: row.lastBuildOk ?? false, error: row.lastBuildError } : null,
     updatedAt: row.updatedAt.toISOString(),
@@ -59,11 +71,11 @@ async function checkOrigin(ctx: ServiceContext, origin: string, except?: string)
 /** Adds a frontend. Permission `settings.update`. CONFLICT for an address listed already. Audit `settings.update`. */
 export async function createFrontend(ctx: ServiceContext, input: z.input<typeof FrontendInput>): Promise<Frontend> {
   assertCan(ctx.actor, 'settings.update')
-  const { name, address, buildHookUrl, previewPath } = parseInput(FrontendInput, input)
+  const { name, address, buildHookUrl, previewPath, linksPath } = parseInput(FrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin)
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath }).returning()
+    const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath, linksPath }).returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
@@ -79,7 +91,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
  */
 export async function updateFrontend(ctx: ServiceContext, id: string, input: z.input<typeof UpdateFrontendInput>): Promise<Frontend> {
   assertCan(ctx.actor, 'settings.update')
-  const { name, address, buildHookUrl, previewPath, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
+  const { name, address, buildHookUrl, previewPath, linksPath, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin, id)
   const row = await ctx.db.transaction(async (tx) => {
@@ -95,7 +107,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
       }
     }
     const [updated] = await tx.update(frontendsTable)
-      .set({ name, origin, previewPath, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
+      .set({ name, origin, previewPath, linksPath, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
       .where(eq(frontendsTable.id, stored.id))
       .returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })

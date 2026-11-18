@@ -35,6 +35,8 @@ export const FEATURE_SPECS = {
   'cache': [],
   'calendars': [],
   'consent': ['privacy'],
+  // Codes and signed links (decision 0055 point 7.8): no screen; appointments' links are tested in its own suite.
+  'codes': [],
   // Contacts (decision 0053 point 6): privacy finds and erases by them; the People screen has no spec of its own yet.
   'contacts': ['privacy'],
   'dashboard': ['dashboard'],
@@ -82,7 +84,7 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
-  'consent': ['privacy'], 'contacts': ['privacy'], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],

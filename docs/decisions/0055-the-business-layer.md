@@ -66,10 +66,15 @@ wrong breaks a law, money or capacity.
    7. **Numbering**: gap-free series per plugin per year, taken inside the caller's transaction, as Dutch invoice law
       asks; a Postgres sequence leaves gaps and is not used. First users: commerce's invoices, orders and credit
       invoices (replacing its two tables), then memberships, donations and quotes.
-   8. **Codes and signed links**: a code or link bound to one purpose, expiring, kept only as a hash, redeemed
-      atomically under a use limit, with a readable alphabet for codes people type. First users: the contact
-      confirmation link 0053 point 6 left unbuilt, appointments' confirm and cancel links, event tickets' QR codes,
-      discount codes (commerce-next SH1), organisation invites (0054 point 4) and newsletter double opt-in.
+   8. **Codes and signed links** (built, EB3): a code or link bound to one purpose, expiring, kept only as a keyed
+      hash (its key sealed like a provider's secret, so codes outlive a rotation of APP_SECRET), redeemed atomically
+      under a use limit, with a readable alphabet for codes people type. A link names the contact it is sent to, and
+      using it confirms that contact: this is the contact confirmation link of 0053 point 6.3. SHADE serves links
+      itself: the owner of a purpose gives what a link shows and does as data, never HTML, and SHADE shows it on its own
+      page (styled with the site's theme when a plugin gives one) or on a frontend's page of its own, which reads the
+      same data through the user API. First users: appointments' confirm, cancel and reschedule links, then event
+      tickets' QR codes, discount codes (commerce-next SH1), organisation invites (0054 point 4) and newsletter double
+      opt-in.
    9. **Fiscal records**: an issued document (its number from point 7.7, an immutable file, its legal retention:
       seven years in the Netherlands). A fiscal record is kept by law: an erasure counts it as kept until its end
       date, and core's privacy owns that rule (0018 point 3). First users: commerce's invoices and credit invoices,
@@ -137,3 +142,7 @@ wrong breaks a law, money or capacity.
 - 18 November 2026 (EB1): contacts and money built in the layer (`shade/business/<part>`); the bulk mail lists keyed to
   contacts as the mailing lists, a business part of their own (point 7.12; email keeps sending, blocks and objections); money
   moved here rather than in E2, its VAT helpers left in it for EB4.
+- 18 November 2026 (EB3): codes and signed links built (point 7.8), with a keyed hash rather than a plain one (a short
+  typed code has too little entropy for a plain hash); links served by SHADE from the owner's data, on its page or a
+  frontend's own (Dimitri: the page must be a default a developer can replace); the contact confirmation link is a link
+  that names its contact (0053 point 6.3). Appointments' reschedule link moved here from BK3.

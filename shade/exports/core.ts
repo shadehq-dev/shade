@@ -217,6 +217,7 @@ export * from '../features/users/server/users.ts'
 export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'
 export { confirmContact, findOrAddContact, getContact, listContacts } from '../business/contacts/server/contacts.ts'
+export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).

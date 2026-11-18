@@ -13,7 +13,7 @@ const can = useCan()
 const { data: frontends, refresh } = await useFetch<Frontend[]>('/api/frontends', { default: () => [] })
 
 const editing = ref<Frontend | 'new' | null>(null)
-const form = reactive({ name: '', address: '', buildHookUrl: '', previewPath: '' })
+const form = reactive({ name: '', address: '', buildHookUrl: '', previewPath: '', linksPath: '' })
 /** Whether saving was tried: an address that isn't one yet is pointed out only then, not while typing. */
 const tried = ref(false)
 /** Someone else changed the frontend since the form was opened (the concurrency pass): saving waits for a reload. */
@@ -23,8 +23,8 @@ function open(frontend: Frontend | 'new') {
   tried.value = false
   changedMeanwhile.value = false
   Object.assign(form, frontend === 'new'
-    ? { name: '', address: '', buildHookUrl: '', previewPath: '' }
-    : { name: frontend.name, address: frontend.origin, buildHookUrl: frontend.buildHookUrl ?? '', previewPath: frontend.previewPath ?? '' })
+    ? { name: '', address: '', buildHookUrl: '', previewPath: '', linksPath: '' }
+    : { name: frontend.name, address: frontend.origin, buildHookUrl: frontend.buildHookUrl ?? '', previewPath: frontend.previewPath ?? '', linksPath: frontend.linksPath ?? '' })
 }
 
 /**
@@ -44,7 +44,7 @@ const webhookError = computed(() => {
 async function save() {
   tried.value = true
   if (webhookError.value || changedMeanwhile.value) return
-  const body = { name: form.name, address: form.address, buildHookUrl: form.buildHookUrl.trim() || null, previewPath: form.previewPath.trim() || null }
+  const body = { name: form.name, address: form.address, buildHookUrl: form.buildHookUrl.trim() || null, previewPath: form.previewPath.trim() || null, linksPath: form.linksPath.trim() || null }
   const target = editing.value
   try {
     if (target === 'new') await $fetch('/api/frontends', { method: 'POST', body })
@@ -105,6 +105,13 @@ async function remove(frontend: Frontend) {
           variant="subtle"
           size="sm"
           :label="t('publishing.frontends.previews', { path: frontend.previewPath })"
+        />
+        <UBadge
+          v-if="frontend.linksPath"
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          :label="t('publishing.frontends.links', { path: frontend.linksPath })"
         />
         <!-- What its builder reported (decision 0017 point 11.2): a purge waits for a build that worked. -->
         <UBadge
@@ -167,6 +174,13 @@ async function remove(frontend: Frontend) {
         :help="t('publishing.frontends.previewPathHelp')"
       >
         <UInput v-model="form.previewPath" placeholder="/preview" class="w-full" />
+      </UFormField>
+      <UFormField
+        :label="t('publishing.frontends.linksPath')"
+        name="linksPath"
+        :help="t('publishing.frontends.linksPathHelp')"
+      >
+        <UInput v-model="form.linksPath" placeholder="/links" class="w-full" />
       </UFormField>
       <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="frontends-changed" @reload="reloadForm" />
       <div class="flex gap-2">
