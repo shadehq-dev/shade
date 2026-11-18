@@ -53,11 +53,13 @@ export const ADMIN_HOST_IMPORTS = [
  *   until a second screen uses each (`apps/admin/app/components/patterns`, shown in the gallery): `PageHeader` (a
  *   page's title, lead, actions and note), `StatCard` in a `StatRow` (a figure with its change on the period before),
  *   `RankList` (ranked values with a bar behind each), `BarChart` (bars with a text summary and a table), `CopyField`
- *   (a value to copy, optionally masked) and `SectionLabel` (the mono, uppercase label).
+ *   (a value to copy, optionally masked), `SectionLabel` (the mono, uppercase label), `SettingRow` (a switch with its
+ *   label and one line of help; every toggle field is drawn as one) and `ConnectionCard` (an outside service: connected
+ *   or not, its account, the data it receives, connect and disconnect).
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer', 'RelativeTime',
-  'BarChart', 'CopyField', 'PageHeader', 'RankList', 'SectionLabel', 'StatCard', 'StatRow',
+  'BarChart', 'ConnectionCard', 'CopyField', 'PageHeader', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
 ] as const

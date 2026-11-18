@@ -60,6 +60,30 @@
         "settings": "Settings",
         "eyebrow": "Connected",
         "body": "A label above a card's content, a navigation group or a group of settings."
+      },
+      "settingRow": {
+        "title": "Setting rows",
+        "on": "Hide long numbers and ids",
+        "onHelp": "Numbers of six digits or more become [number:9] before an error leaves.",
+        "off": "Send build markers",
+        "offHelp": "Each site build is marked on the error server.",
+        "error": "Ask before booking",
+        "errorText": "Switch on email first.",
+        "readOnly": "Only admins",
+        "readOnlyHelp": "Shown to a team member who may read this setting, not change it.",
+        "locked": "Read only"
+      },
+      "connectionCard": {
+        "title": "Connection cards",
+        "brevo": "Brevo",
+        "brevoDescription": "Sends the newsletter and keeps its subscribers in step.",
+        "sendcloud": "Sendcloud",
+        "sendcloudDescription": "Makes shipping labels for paid orders.",
+        "receives1": "Subscribers' email addresses",
+        "receives2": "Names",
+        "receives3": "Shipping addresses",
+        "receives4": "Order numbers",
+        "lastSync": "Last synchronised 4 minutes ago."
       }
     },
     "parts": {

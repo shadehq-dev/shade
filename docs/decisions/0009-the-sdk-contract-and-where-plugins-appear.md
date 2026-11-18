@@ -286,7 +286,10 @@ where plugins add modules.
     line, its controls in the `actions` slot and an optional note), `StatCard` in a `StatRow` (a figure in mono with
     its change on the period before, in words), `RankList` (ranked values with a bar behind each), `BarChart` (bars in
     one colour with a line of text and a "Show as a table" view), `CopyField` (a value to copy, optionally masked) and
-    `SectionLabel` (the mono, uppercase label). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
+    `SectionLabel` (the mono, uppercase label). AP3 adds `SettingRow` (a switch with its label and one line of help;
+    `FieldRenderer` draws every toggle field as one, so a plugin's settings form has it without code) and
+    `ConnectionCard` (an outside service: connected or not in words, its account, the data it receives, connect and
+    disconnect; the newsletter's Brevo is its first user). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
     in step with every Nuxt UI release, for no gain the theme doesn't already give), and a separate
     `@shadestack/plugin-sdk/admin` package (a plugin's pages take the admin's components from the host at runtime,
     decision [0007](0007-trusted-and-untrusted-plugins.md), so a package would ship a second copy).
@@ -570,3 +573,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: admin patterns are host components (point 16): `PageHeader`, `StatCard`, `StatRow`, `RankList`,
   `BarChart`, `CopyField` and `SectionLabel`, experimental until a second screen uses each (point 6; plan
   admin-patterns, AP1).
+- 18 November 2026: `SettingRow` and `ConnectionCard` join the admin patterns, experimental; every toggle field is
+  drawn as a `SettingRow` (point 16; plan admin-patterns, AP3).

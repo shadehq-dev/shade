@@ -96,6 +96,14 @@
         "failed": "Could not copy: select it and copy it yourself.",
         "show": "Show {label}",
         "hide": "Hide {label}"
+      },
+      "connection": {
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "account": "Account",
+        "receives": "Receives",
+        "connect": "Connect {name}",
+        "disconnect": "Disconnect {name}"
       }
     }
   },
