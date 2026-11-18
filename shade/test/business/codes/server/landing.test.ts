@@ -33,6 +33,11 @@ describe('SHADE\'s page for a signed link (decision 0055 point 7.8)', () => {
     const html = await response.text()
     expect(html).toContain(':root{--color-primary:#c00}')
     expect(html).toContain('var(--color-primary,')
+    // SHADE's design language: a pill button, 44 px to touch, the focus ring 3 px off, the panel at the theme's radius.
+    expect(html).toContain('border-radius:9999px')
+    expect(html).toContain('min-height:44px')
+    expect(html).toContain('outline-offset:3px')
+    expect(html).toContain('border-radius:var(--radius,16px)')
     const policy = response.headers.get('content-security-policy')!
     expect(policy).toMatch(/^default-src 'none'; style-src 'sha256-[\w+/=]+'; /)
     expect(policy).toContain('form-action \'self\'')

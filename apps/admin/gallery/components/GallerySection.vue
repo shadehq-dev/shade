@@ -18,7 +18,7 @@ defineProps<{ id: string, title: string, lead?: string }>()
         {{ lead }}
       </p>
     </header>
-    <div class="flex flex-col gap-6 rounded-lg border border-default bg-default p-4 sm:p-6">
+    <div class="flex flex-col gap-6 rounded-xl border border-default bg-default p-4 sm:p-6">
       <slot />
     </div>
   </section>

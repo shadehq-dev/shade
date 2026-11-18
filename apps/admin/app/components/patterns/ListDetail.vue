@@ -44,7 +44,7 @@ watch([open, wide], async ([isOpen, isWide], [wasOpen]) => {
       ref="aside"
       tabindex="-1"
       :aria-labelledby="`${id}-title`"
-      class="sticky top-0 flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-lg border border-default bg-default outline-none focus-visible:ring-2 focus-visible:ring-(--ui-primary)"
+      class="sticky top-0 flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-xl border border-default bg-default outline-none focus-visible:ring-2 focus-visible:ring-(--ui-primary)"
       data-slot="detail"
       @keydown.esc="open = false"
     >

@@ -60,7 +60,7 @@ const label = computed(() => (model.value ? t('media.focal.position', { x: Math.
   <div class="flex flex-col gap-3">
     <div
       ref="frame"
-      class="relative touch-none overflow-hidden rounded-md bg-elevated outline-none select-none focus-visible:ring-2 focus-visible:ring-primary"
+      class="relative touch-none overflow-hidden rounded-lg bg-elevated outline-none select-none focus-visible:ring-2 focus-visible:ring-primary"
       :class="disabled ? '' : 'cursor-crosshair'"
       :tabindex="disabled ? -1 : 0"
       role="slider"

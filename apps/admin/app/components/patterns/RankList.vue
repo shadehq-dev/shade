@@ -19,9 +19,9 @@ const largest = computed(() => Math.max(0, ...props.items.map(item => item.value
 <template>
   <div>
     <ol v-if="items.length" class="flex flex-col gap-1 text-sm">
-      <li v-for="item in items" :key="item.key ?? item.label" class="relative flex items-center justify-between gap-3 rounded-md px-2 py-1">
+      <li v-for="item in items" :key="item.key ?? item.label" class="relative flex items-center justify-between gap-3 rounded-lg px-2 py-1">
         <span
-          class="absolute inset-y-0 start-0 rounded-md bg-elevated"
+          class="absolute inset-y-0 start-0 rounded-lg bg-elevated"
           :style="{ width: `${shareOf(item.value, largest)}%` }"
           aria-hidden="true"
         />

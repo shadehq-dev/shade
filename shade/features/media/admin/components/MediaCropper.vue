@@ -45,7 +45,7 @@ function crop() {
   <div class="flex flex-col gap-3" data-testid="media-cropper">
     <div
       ref="frame"
-      class="relative cursor-crosshair touch-none overflow-hidden rounded-md select-none"
+      class="relative cursor-crosshair touch-none overflow-hidden rounded-lg select-none"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"

@@ -43,7 +43,7 @@ const isAccess = (value: unknown): value is FieldAccess => value === 'edit' || v
     <details
       v-for="collection in props.collections"
       :key="collection.slug"
-      class="rounded-md ring ring-default"
+      class="rounded-xl ring ring-default"
       :data-testid="`role-fields-${collection.slug}`"
     >
       <summary class="cursor-pointer px-3 py-2 font-medium">

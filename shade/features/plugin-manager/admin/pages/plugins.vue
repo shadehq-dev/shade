@@ -305,7 +305,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
           <p class="text-sm text-muted">
             {{ t('pluginManager.backups.help') }}
           </p>
-          <ul class="divide-y divide-default rounded-md ring ring-default">
+          <ul class="divide-y divide-default rounded-xl ring ring-default">
             <li v-for="backup in backups" :key="backup.id" class="flex items-center gap-2 px-3 py-2 text-sm">
               <span class="flex-1">
                 {{ t('pluginManager.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: formatDate(backup.createdAt) }) }}

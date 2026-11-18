@@ -19,7 +19,7 @@ const rows = computed(() => [
 <template>
   <ul class="flex flex-col gap-2" data-testid="dashboard-waiting">
     <li v-for="row in rows" :key="row.to">
-      <NuxtLink :to="row.to" class="flex items-center gap-2 rounded-md p-2 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary">
+      <NuxtLink :to="row.to" class="flex items-center gap-2 rounded-lg p-2 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary">
         <UIcon :name="row.icon" class="size-4 text-muted" aria-hidden="true" />
         <span class="flex-1">{{ row.label }}</span>
       </NuxtLink>

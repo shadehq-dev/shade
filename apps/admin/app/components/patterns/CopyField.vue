@@ -35,7 +35,7 @@ onBeforeUnmount(() => clearTimeout(reset))
 <template>
   <div class="flex min-w-0 items-center gap-2" role="group" :aria-label="label">
     <code
-      class="min-w-0 flex-1 truncate rounded-md bg-elevated px-2 py-1 font-mono text-xs"
+      class="min-w-0 flex-1 truncate rounded-lg bg-elevated px-2 py-1 font-mono text-xs"
       :title="hidden ? undefined : value"
     >{{ hidden ? '•'.repeat(Math.min(24, Math.max(8, value.length))) : value }}</code>
     <UButton

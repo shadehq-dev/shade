@@ -98,7 +98,7 @@ const issueText = (issue: ImportIssue) => {
               type="file"
               accept=".csv,.json,text/csv,application/json"
               aria-describedby="entry-import-file-help"
-              class="block w-full text-sm file:me-3 file:rounded-md file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-default"
+              class="block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-default"
               data-testid="entry-import-file"
               @change="chosen"
             >
@@ -147,7 +147,7 @@ const issueText = (issue: ImportIssue) => {
             :description="check.ignoredColumns.map(item => item.reason === 'unknown' ? t('entries.import.ignoredUnknown', { column: item.column }) : t('entries.import.ignoredNested', { column: item.column })).join(', ')"
             data-testid="entry-import-ignored"
           />
-          <div class="max-h-80 overflow-auto rounded-md border border-default">
+          <div class="max-h-80 overflow-auto rounded-xl border border-default">
             <table class="w-full text-start text-sm" data-testid="entry-import-rows">
               <caption class="sr-only">
                 {{ t('entries.import.rows') }}

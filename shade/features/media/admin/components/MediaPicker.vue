@@ -139,7 +139,7 @@ async function choose() {
             v-for="item in data.items"
             :key="item.id"
             type="button"
-            class="relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary"
+            class="relative aspect-square overflow-hidden rounded-xl bg-elevated ring ring-default hover:ring-primary"
             :class="{ 'ring-2 ring-primary': item.id === current?.id }"
             :aria-pressed="item.id === current?.id"
             :aria-label="item.filename"

@@ -8,7 +8,8 @@ export default defineAppConfig({
     // Filters wrap onto a second line on narrow screens instead of scrolling out of sight (frontend plan step 7).
     dashboardToolbar: { slots: { root: 'flex-wrap py-1.5', left: 'flex-wrap', right: 'flex-wrap' } },
     // Section labels (the sidebar's Inbox and Content, the settings area's groups) as muted headings a step above the
-    // groups and links under them, not bold text that competes with them (dashboard polish, 2026-11-14).
-    navigationMenu: { slots: { label: 'text-xs/5 font-medium text-muted pt-4 first:pt-1.5' } }
+    // groups and links under them, not bold text that competes with them (dashboard polish, 2026-11-14), in the brand's
+    // label style: mono, uppercase, spaced (tokens version 3).
+    navigationMenu: { slots: { label: 'font-mono uppercase tracking-[0.06em] text-xs/5 font-medium text-muted pt-4 first:pt-1.5' } }
   }
 })

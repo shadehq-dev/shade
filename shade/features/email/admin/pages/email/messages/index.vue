@@ -42,7 +42,7 @@ const editedIn = (item: EmailTemplateView) => EMAIL_TEMPLATE_LANGUAGES.filter(la
             <h2 class="font-semibold text-highlighted">
               {{ t(`email.messages.groups.${group}`) }}
             </h2>
-            <ul class="divide-y divide-default rounded-md border border-default">
+            <ul class="divide-y divide-default rounded-xl border border-default">
               <li v-for="item in items" :key="item.id">
                 <NuxtLink :to="`/email/messages/${item.id}`" class="flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary">
                   <span class="flex min-w-0 flex-col">

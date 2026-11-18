@@ -73,7 +73,7 @@ function applySettings() {
       <li
         v-for="(entry, index) in draft"
         :key="entry.module"
-        class="flex flex-wrap items-center gap-2 rounded-md border border-default p-2"
+        class="flex flex-wrap items-center gap-2 rounded-xl border border-default p-2"
         :class="dragging === index ? 'opacity-50' : ''"
         draggable="true"
         :data-testid="`editor-module-${entry.module.replace(':', '-')}`"
@@ -149,7 +149,7 @@ function applySettings() {
           <li v-for="module in addable" :key="module.id">
             <button
               type="button"
-              class="w-full rounded-md border border-default p-3 text-start hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+              class="w-full rounded-xl border border-default p-3 text-start hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
               @click="add(module)"
             >
               <span class="block font-medium text-highlighted">{{ label(module.label) }}</span>
