@@ -53,7 +53,7 @@ wrong breaks a law, money or capacity.
       two moments, correct across clock changes) and recurrence (every week, the nth weekday of a month, monthly,
       yearly, with exceptions), plus an opening-hours admin field. The site's time zone and its helpers stay in the
       kernel. First users: appointments, restaurants, rentals, events and courses.
-   5. **Holds**: hold N of a resource until an expiry, or a time range (overlap refused, with an optional buffer);
+   5. **Holds** (built in E1b; waitlists in E1): hold N of a resource until an expiry, or a time range (overlap beyond the capacity refused, with an optional buffer);
       confirm or release; atomic in Postgres; expired holds swept; live counts through the realtime islands (C13). A
       waitlist is a feature of holds: ordered claims and offers that expire. A plugin names its resources; holds keep
       no resource catalogue. First users: commerce's stock reservations (replacing its own) and appointments' slots
@@ -120,8 +120,8 @@ wrong breaks a law, money or capacity.
 ## Threat model
 | Threat | Answer | Test |
 | --- | --- | --- |
-| The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock, a range under an exclusion on overlap with its buffer | To be built |
-| Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
+| The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock per resource, for a time range too (its overlaps, widened by the buffer) | `shade/test/business/holds/server/holds.test.ts` |
+| Held stock never released after an abandoned checkout | Every hold has an expiry: it stops counting then, a sweep marks it, and a confirm after expiry is refused | `shade/test/business/holds/server/holds.test.ts` |
 | A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | `shade/test/business/codes/server/codes.test.ts` |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | `shade/test/business/fiscal-records/server/fiscal-records.test.ts` |

@@ -1,0 +1,8 @@
+{
+  "holds": {
+    "errors": {
+      "full": "Nog {available} beschikbaar",
+      "quota": "Maximaal {max} tegelijk vastgehouden"
+    }
+  }
+}

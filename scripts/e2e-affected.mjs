@@ -52,6 +52,8 @@ export const FEATURE_SPECS = {
   'fiscal-records': ['privacy', 'retention'],
   'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
+  // Holds (decision 0055 point 7.5): no screen; commerce's checkout uses them.
+  'holds': [],
   'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
   // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its users.

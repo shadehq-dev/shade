@@ -27,6 +27,7 @@ import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
 import lifecycle from '../business/lifecycle/feature.ts'
 import limits from '../features/limits/feature.ts'
+import holds from '../business/holds/feature.ts'
 import mailingLists from '../business/mailing-lists/feature.ts'
 import locations from '../business/locations/feature.ts'
 import media from '../features/media/feature.ts'
@@ -80,6 +81,7 @@ registerFeatures({
   kv,
   lifecycle,
   limits,
+  holds,
   'mailing-lists': mailingLists,
   locations,
   media,
