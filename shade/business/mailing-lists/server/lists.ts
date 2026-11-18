@@ -1,0 +1,86 @@
+import { and, asc, count, desc, eq, inArray, not, or, sql, type SQL } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { Paginated } from '../../../kernel/common.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
+import { contactEmail } from '../../contacts/server/index.ts'
+import { addressBlockedNow, bulkSentPerPlugin, countObjections } from '../../../features/email/server/index.ts'
+import { BulkListKey, BulkSubscribersQuery, type BulkListsView, type BulkSubscriberStatus, type BulkSubscriberView } from '../shared/mailing-lists.ts'
+import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
+import { BULK_PER_DAY } from './subscriptions.ts'
+
+/*
+ * The Lists screen (decision 0010 point 31.8): every plugin's lists, who is subscribed, waiting, unsubscribed and
+ * suppressed, and each plugin's bulk mail of the last 24 hours against its cap. Read only: people join and leave
+ * through the plugin's own routes, and an admin blocks an address on the Email screen. Permission: `private.read`
+ * (admins), as the email log: it shows addresses.
+ */
+
+/** A block that stands now on the subscriber's address (decision 0010 point 29: a soft bounce only while it lasts). */
+const blockedNow = (now: Date) => addressBlockedNow(contactEmail(subs.contactId), now)
+
+/** The rows of each status as the screen shows it: a confirmed address with a block standing counts as suppressed. */
+function statusIs(status: BulkSubscriberStatus, now: Date): SQL {
+  switch (status) {
+    case 'subscribed': return and(eq(subs.status, 'confirmed'), not(blockedNow(now)))!
+    case 'pending': return eq(subs.status, 'pending')
+    case 'unsubscribed': return eq(subs.status, 'unsubscribed')
+    case 'suppressed': return or(inArray(subs.status, ['bounced', 'complained']), and(eq(subs.status, 'confirmed'), blockedNow(now)))!
+  }
+}
+
+const shownStatus = (row: { status: string, blocked: boolean }): BulkSubscriberStatus =>
+  row.status === 'confirmed' ? (row.blocked ? 'suppressed' : 'subscribed') : row.status === 'pending' || row.status === 'unsubscribed' ? row.status : 'suppressed'
+
+/** Every list with its counts, each plugin's bulk mail of the last 24 hours, and the objections kept. */
+export async function listBulkLists(ctx: ServiceContext, now = new Date()): Promise<BulkListsView> {
+  assertCan(ctx.actor, 'private.read')
+  const counted = (status: BulkSubscriberStatus) => sql<number>`count(*) filter (where ${statusIs(status, now)})`.mapWith(Number)
+  const [lists, sent, objections] = await Promise.all([
+    ctx.db.select({ plugin: subs.plugin, list: subs.list, subscribed: counted('subscribed'), pending: counted('pending'), unsubscribed: counted('unsubscribed'), suppressed: counted('suppressed') })
+      .from(subs).groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
+    // Counted as the cap counts them (`sendBulkEmail`): a send refused for a block is no send.
+    bulkSentPerPlugin(ctx.db, now),
+    countObjections(ctx.db)
+  ])
+  const plugins = [...new Set([...lists.map(row => row.plugin), ...sent.keys()])].sort()
+  return { lists, plugins: plugins.map(plugin => ({ plugin, sent: sent.get(plugin) ?? 0, cap: BULK_PER_DAY })), objections }
+}
+
+/**
+ * One list's subscribers, the latest sign-up first, optionally of one status. NOT_FOUND for a list nobody is on (and for
+ * names that cannot be a list).
+ */
+export async function listBulkSubscribers(ctx: ServiceContext, plugin: string, list: string, query: z.input<typeof BulkSubscribersQuery>, now = new Date()): Promise<Paginated<BulkSubscriberView>> {
+  assertCan(ctx.actor, 'private.read')
+  const parsed = parseInput(BulkSubscribersQuery, query)
+  if (!BulkListKey.safeParse(plugin).success || !BulkListKey.safeParse(list).success) throw notFound({ key: 'mailingLists.errors.noList' }, 'There is no such list')
+  const ofList = and(eq(subs.plugin, plugin), eq(subs.list, list))
+  const [any] = await ctx.db.select({ id: subs.id }).from(subs).where(ofList).limit(1)
+  if (!any) throw notFound({ key: 'mailingLists.errors.noList' }, 'There is no such list')
+  const where = parsed.status ? and(ofList, statusIs(parsed.status, now)) : ofList
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select({ id: subs.id, contactId: subs.contactId, address: contactEmail(subs.contactId), status: subs.status, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt, endedBy: subs.endedBy, blocked: sql<boolean>`${blockedNow(now)}` })
+      .from(subs).where(where).orderBy(desc(subs.requestedAt), asc(subs.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(subs).where(where)
+  ])
+  return {
+    items: rows.map(row => ({
+      id: row.id,
+      contactId: row.contactId,
+      address: row.address,
+      status: shownStatus(row),
+      source: row.source,
+      requestedAt: toIso(row.requestedAt),
+      confirmedAt: row.confirmedAt ? toIso(row.confirmedAt) : null,
+      endedAt: row.unsubscribedAt ? toIso(row.unsubscribedAt) : null,
+      endedBy: row.endedBy
+    })),
+    total: total?.value ?? 0,
+    page: parsed.page,
+    perPage: parsed.perPage
+  }
+}

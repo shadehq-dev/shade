@@ -27,7 +27,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
  * FULL_SUITE_SPECS.
  */
 
-/** The specs of a core feature (`shade/features/<name>/`), where their names don't say it. Absent: `<name>.spec.ts`. */
+/** The specs of a core feature (`shade/features/<name>/`, or a business part's `shade/business/<name>/`), where their names don't say it. Absent: `<name>.spec.ts`. */
 export const FEATURE_SPECS = {
   'ai': ['ai-changes'],
   'audit': ['audit', 'audit-export'],
@@ -52,6 +52,10 @@ export const FEATURE_SPECS = {
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],
   'media': ['media', 'trash'],
+  // The mailing lists (decision 0055 point 7.1): the Lists screen and the newsletter fixture's flow.
+  'mailing-lists': ['email-lists'],
+  // Money (decision 0055 point 7.2): its unit tests cover it; the money field shows it in lists.
+  'money': ['entries', 'lists'],
   'notify': ['user-routes'],
   'paths': ['entries', 'frontends'],
   'payments': ['payments'],
@@ -143,7 +147,7 @@ const FULL = [
   [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
   [/^shade\/(exports|plugin-sdk|sdk)\//, 'core\'s entry points, the plugin SDK or the read client'],
   [/^shade\/features\/(team|users)\//, 'signing in, which every spec does first (team, users)'],
-  [/^shade\/feature\.ts$|^shade\/features\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
+  [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
   [/^apps\/admin\//, 'the admin\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
@@ -193,7 +197,7 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
     if (full) {
       smoke.add(`${file}: ${full[1]}`)
       // A feature's declaration, or the team's or the users' code: that feature's specs too.
-      const feature = /^shade\/features\/([^/]+)\//.exec(file)?.[1]
+      const feature = /^shade\/(?:features|business)\/([^/]+)\//.exec(file)?.[1]
       if (feature !== undefined) (Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : []).forEach(name => picked.add(name))
       continue
     }
@@ -202,7 +206,7 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       picked.add(spec)
       continue
     }
-    const feature = /^shade\/features\/([^/]+)\//.exec(file)?.[1]
+    const feature = /^shade\/(?:features|business)\/([^/]+)\//.exec(file)?.[1]
     if (feature) {
       const listed = Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : undefined
       if (listed === undefined) reasons.add(`${file}: the feature "${feature}" has no specs listed (FEATURE_SPECS)`)

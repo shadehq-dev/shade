@@ -11,7 +11,7 @@ import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
 // kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
 import '../../../../features/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0053 point 6.3), as the API loads them.
-import '../../../../features/contacts/server/contacts.ts'
+import '../../../../business/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserMail, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
