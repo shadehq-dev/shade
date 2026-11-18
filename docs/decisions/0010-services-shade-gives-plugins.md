@@ -71,43 +71,44 @@ them services), and a plugin calls one small interface.
    users; only product features wait for a first plugin that needs them, and they are plugins.
 4. **Capability settings in one place**, replacing "foundation services": settings are kept in one shared table
    (`provider_settings`); secrets (an SMTP password, an API key) are sealed with the vault. In tests and development,
-   `ServiceContext` replaces a driver (`mail`, `payments`).
+   `ServiceContext` replaces a driver (`mail`).
 5. **A plugin declares each capability it uses**, with its parameters, in its `capabilities` declaration
-   ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
-   is a capability (`email`, `payments`, `users`); the manifest has no `services` key. Which capabilities untrusted
+   ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email or user accounts
+   is a capability (`email`, `users`); the manifest has no `services` key. Which capabilities untrusted
    plugins may have is said per capability below, and is enforced by each definition's `untrusted` ([0008](0008-one-capabilities-declaration.md) point 1): `queue`,
    `webhooks`, `files`, `events` and `process` are for trusted plugins only, and so are `network`'s streams (point 28); `realtime` and `notify` are for
    both ([0008](0008-one-capabilities-declaration.md) point 12); cache headers (point 22) are part of a route's `http`
    line and hold for both; health (point 23) is no capability and covers both.
 
 ### The capabilities
-6. **Payments through a hosted checkout** (capability `payments`, `features/payments`). Card data never touches the
-   instance, which keeps it out of PCI DSS scope beyond the simplest questionnaire; the provider is the one outside
-   service a shop cannot avoid, and it is the client's own account.
-   - Mollie first, behind `PaymentProvider`, over `fetch` (no SDK). The API key is sealed; test or live comes from the
-     key.
-   - `createCheckout(ctx, { reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns the
-     hosted checkout's URL. The same idempotency key returns the same payment, also for two requests at the same
-     moment.
-   - A plugin starts, reads, cancels and refunds only its own payments: the service takes the plugin from the context
-     SHADE gave its code, never from an argument, so another plugin's payment is not found.
-   - The webhook (`POST /api/v1/user/payments/webhook`, rate limit `paymentsWebhook`) only names a payment; SHADE
-     fetches it again from the provider before anything changes. A paid amount or currency that differs counts as
-     failed. The address given to the provider is built from `SHADE_API_URL`
-     (`<SHADE_API_URL>/api/v1/user/payments/webhook`, the service context's `apiUrl`).
-   - A checkout validates the cart and the stock, reserves the stock in a transaction, creates the payment and redirects
+6. **Payments through a hosted checkout, in the official payments plugin** (a core capability, `features/payments`,
+   until batch E2 moved it out on 18 November 2026; [0049](0049-what-belongs-in-core.md) point 9.7). Card data never
+   touches the instance, which keeps it out of PCI DSS scope beyond the simplest questionnaire; the provider is the one
+   outside service a shop cannot avoid, and it is the client's own account.
+   - The provider's logic is the plugin `payments` (`shadehq-dev/shade-plugin-payments`): Mollie over `fetch` (its
+     `pluginFetch`, https to `api.mollie.com` only), the payments table, the key as its secret setting (test or live
+     comes from the key), the Payments screen. Core keeps the safety parts every money-touching plugin needs:
+     idempotency, incoming webhook verification (`verifyByFetchingBack`) and the money type
+     ([0055](0055-the-business-layer.md) point 7.2).
+   - A plugin that takes money `requires` the payments plugin and calls it ([0053](0053-plugins-stay-apart-and-connect.md)
+     point 3): `start`, `get`, `getMany`, `cancel`, `refund`, amounts as `Money` in euros. Each call reaches only the
+     caller's own payments, so another plugin's payment is not found. The same idempotency key returns the same payment,
+     also for two requests at the same moment.
+   - The webhook (`POST /api/v1/user/payments/webhook`, the plugin's public route, 300 a minute per IP) only names a
+     payment; the plugin fetches it again from Mollie before anything changes. A paid amount or currency that differs
+     counts as failed. The address given to Mollie is built from `SHADE_API_URL`.
+   - A checkout validates the cart and the stock, reserves the stock in a transaction, starts the payment and redirects
      to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
-   - Tests point `MOLLIE_API_URL` (`apps/api/src/config.ts`, Mollie's own API by default) at a local fake Mollie, so a
-     whole purchase is tested end to end.
-   - A plugin's `payments.onStatus` runs for every status it has not handled yet (`handled_status`), as the plugin
-     itself (`asPlugin`, [0008](0008-one-capabilities-declaration.md)), also for statuses that came in while it
-     was off. Throwing answers 500, so the provider retries. A refund the provider reports that SHADE did not record
-     (made in the provider's dashboard) clears `handled_status`, so the plugin hears the payment again with its new
-     `refundedCents` (13 November 2026); a handler is idempotent for a status it heard before.
-   - `refundPayment` refunds at most what is left, records refunds made at the same moment, and never refunds twice.
-   - A Payments screen with the key and the payments taken (`settings.update`). The key stays while a plugin that takes
-     payments is on.
-   - Trusted plugins only.
+   - Every change is an event, `payments.payment.<status>` and `payments.payment.refunded` (a refund made in Mollie's
+     dashboard too), heard durably in the starting plugin's `on` ([0051](0051-one-event-bus.md) point 6): retried when
+     its handler fails, kept while it is off. The `onStatus` handler and its `handled_status` are gone.
+   - A refund is at most what is left, refunds made at the same moment are all recorded, and a refund is never made twice.
+   - Tests and proxies: the operator may name another address for a plugin's provider in `SHADE_PROVIDER_URLS`
+     (`<plugin>.<provider>=<url>`, replacing `MOLLIE_API_URL`; Dimitri, 18 November 2026). Only the environment sets
+     it, never an admin; the plugin reads its own with `providerUrl(ctx, name)`, and its `pluginFetch` may call that
+     origin, over http and inside the network too, while no other plugin may (`networkVerdict`'s `providers`). The
+     site tests point the payments plugin's Mollie at a local stand-in with it, so a whole purchase is tested end to end.
+   - Trusted plugins only (calls between plugins are, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 20).
 7. **Email** (capability `email`, `features/email`).
    - `sendEmail(ctx, { to, subject, text, replyTo, attachments })`: plain text only. A plugin's email is labelled with
      the plugin from its context, never a label it names; core's own mail names its label (`{ source: 'forms' }`). It
@@ -784,7 +785,8 @@ them services), and a plugin calls one small interface.
   SHADE gave its code, so it can't name another.
 - **The form builder in core**: the intake is what every client needs safe; how a form looks and is laid out belongs to
   a plugin, rendered the same by every frontend from its data.
-- **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for the payments capability.
+- **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for one payments integration (the
+  payments plugin since 18 November 2026).
 - **A payment SDK**: Mollie over `fetch` is enough and adds no dependency.
 - **Card data on the server**: it would pull the instance into PCI DSS scope.
 - **Rich HTML email**: plain text only; no HTML templates to sanitise (the wording admins edit, point 30, is plain text).
@@ -855,13 +857,14 @@ them services), and a plugin calls one small interface.
 | A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `shade/test/features/queue/server/queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/kernel/queue/consumer.test.ts`: "runs each job once, acks it and says it is done" |
 | A plugin given a form submission twice, or a failing one hammered | A delivery is claimed with a conditional update before each try, so a job given twice delivers once; retries wait 1, 2, 4 and 8 minutes, then stop | `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try"; `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
-| A forged webhook marking an order paid | The webhook only names a payment; SHADE fetches it from the provider | `shade/test/features/payments/server/providers/mollie.test.ts`: "reads the payment id from a webhook, and nothing else"; `shade/test/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself" |
-| A payment of a lower amount counting as paid | A differing amount or currency counts as failed | `payments.test.ts`: "counts a payment of the wrong amount as failed" |
-| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | `payments.test.ts`: "starts a checkout once per idempotency key, with the webhook address", "gives two checkouts with the same key at the same moment one payment"; `mollie.test.ts`: "creates a payment with an idempotency key and returns its checkout" |
-| Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | `payments.test.ts`: "refunds at most what was paid", "records refunds made at the same moment, and refuses what is no longer left", "keeps a refund Mollie made even when recording it failed, and never refunds it twice" |
-| A payment handler running as nobody, or as the admin who switched the plugin on | `asPlugin` | `payments.test.ts`: "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
-| A lost status when a plugin's handler fails | It runs again on the next webhook | `payments.test.ts`: "retries a failed plugin handler on the next webhook" |
-| Payments or email switched off under a plugin that needs them | The provider registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `shade/test/features/email/server/email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `shade/test/features/providers/server/registry.test.ts`: "says what still needs a provider: …" |
+| A forged webhook marking an order paid | The webhook only names a payment; the payments plugin fetches it from Mollie | shade-plugin-payments `test/server/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)"; `test/server/service.test.ts`: "follows Mollie on webhooks, and states each change once as an event", "refuses a webhook naming no Mollie payment, ignores one it does not know, and records both once a minute" |
+| A payment of a lower amount counting as paid | A differing amount or currency counts as failed | shade-plugin-payments `service.test.ts`: "counts a payment of the wrong amount as failed" |
+| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | shade-plugin-payments `service.test.ts`: "starts a payment once per idempotency key, with the webhook address, for the plugin that calls", "gives two starts with the same key at the same moment one payment" |
+| Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | shade-plugin-payments `service.test.ts`: "refunds at most what was paid, and records refunds made at the same moment", "keeps a refund Mollie made whose record was lost, and never refunds it twice" |
+| An admin, or another plugin, pointing a plugin's provider inside the network | Only `SHADE_PROVIDER_URLS`, from the environment, names another address, and only for the plugin it names; a setting's origin stays https and public | `shade/test/features/plugin-manager/server/network.test.ts`: "calls the operator's address for the plugin's own provider inside the network, never for another plugin, and never from an admin's setting (decision 0010 point 6)"; `apps/api/test/config.test.ts`: "reads SHADE_PROVIDER_URLS as none by default, …" |
+| A plugin reaching another plugin's payments | Each call reaches only the caller's own; a plugin that does not require payments calls nothing | shade-plugin-payments `service.test.ts`: "keeps a plugin to its own payments: …"; `shade/test/kernel/plugins/calls.test.ts`: "refuses a plugin that does not require the other, …" |
+| A lost status when the shop fails or is off | Each change is an event, delivered durably: retried, kept while the plugin is off | `shade/test/features/events/` (the bus's durable delivery); shade-plugin-commerce `test/server/service.test.ts` |
+| Email switched off under a plugin that needs it | The provider registry refuses | `shade/test/features/email/server/email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `shade/test/features/providers/server/registry.test.ts`: "says what still needs a provider: …" |
 | A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
 | The last slot taken twice | `reserveSlot` locks the calendar row | `shade/test/features/calendars/server/calendars.test.ts`: "never overbooks the last place, however many ask at once" |
@@ -942,7 +945,7 @@ them services), and a plugin calls one small interface.
 - The providers' interfaces are contracts several plugins rely on; they are in the SDK's contract
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Each new capability and context member (`connections`, now `network`'s streams,
   `SendEmailResult`, `PluginEvent`) was a direct change of the contract with a release note, as allowed until 0.1.0.
-- A plugin declares the `email`, `payments` or `users` capability instead of a `services` key, and a manifest with
+- A plugin declares the `email` or `users` capability instead of a `services` key, and a manifest with
   `services` is refused at load. The provider settings are checked in the provider registry (`features/providers`),
   fed from the declaration.
 - `nodemailer` is a dependency of every instance; Brevo needs none. The client picks either driver on the Email screen,
@@ -1067,3 +1070,4 @@ them services), and a plugin calls one small interface.
 - 17 November 2026: point 32, editable emails for plugins (the manifest part `emailTemplates`, `composePluginEmail`, the Plugins group on the Messages screen) and address watchers as an event (`team.member.email-changed`); batch C8 of [0049](0049-what-belongs-in-core.md) point 9.9; experimental in the SDK.
 - 18 November 2026: point 31.6, an erased person's unsubscribe or complaint is kept as a keyed hash of the address only and checked before every bulk send and import (GDPR Art. 21(3)); point 31.7, `importBulkSubscribers`; point 31.8, the Lists screen (`private.read`); the old 31.7 is 31.9 (a follow-up to batch C4).
 - 18 November 2026: point 8, calendars, is split by [0055](0055-the-business-layer.md) point 8 (time rules and holds in the business layer, booking rules in appointments; the capability goes), to be built in E1 (Dimitri).
+- 18 November 2026: point 6, payments, moved into the official payments plugin with batch E2 ([0049](0049-what-belongs-in-core.md) point 9.7): commerce requires it and calls it ([0053](0053-plugins-stay-apart-and-connect.md) point 3), statuses are events (`onStatus`, `handled_status` and the missed-status delivery gone), amounts are `Money`; the `payments` capability, its provider settings and `ServiceContext.payments` are gone.

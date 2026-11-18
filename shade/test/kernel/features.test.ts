@@ -24,7 +24,7 @@ describe('the feature switch', () => {
     setFeatureSwitch(['forms'])
     expect(offFeatures()).toEqual(['forms'])
     expect(() => assertFeatureOn('forms')).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
-    expect(isFeatureOn('payments')).toBe(true)
+    expect(isFeatureOn('realtime')).toBe(true)
   })
 
   it('answers UNAVAILABLE (503) for a feature that is paused, and treats it as not on for background work (decision 0004 point 20.6)', () => {
@@ -33,7 +33,7 @@ describe('the feature switch', () => {
     expect(featureState('forms')).toBe('paused')
     expect(isFeatureOn('forms')).toBe(false)
     expect(() => assertFeatureOn('forms')).toThrowError(expect.objectContaining({ code: 'UNAVAILABLE', key: 'settings.errors.featurePaused' }))
-    expect(featureState('payments')).toBe('on')
+    expect(featureState('realtime')).toBe('on')
   })
 
   it('says off before paused when a feature is both', () => {

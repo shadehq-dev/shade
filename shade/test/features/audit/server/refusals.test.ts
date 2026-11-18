@@ -64,15 +64,15 @@ describe('recording a refusal', () => {
 
   it('records a plugin\'s refusal as its own audit action, once per subject and window, and refuses another plugin\'s action', async () => {
     const { counters } = memoryCoordination()
-    const ctx = { db: test.db, counters, actor: systemActor('test'), via: 'api', plugin: 'payments' } as ServiceContext
+    const ctx = { db: test.db, counters, actor: systemActor('test'), via: 'api', plugin: 'pay-probe' } as ServiceContext
     const now = Date.UTC(2026, 10, 18, 10, 0, 30)
-    const refused = { action: 'payments.webhook-refused', subject: 'mollie', summary: 'Refused a payment webhook', reason: 'unknown-payment', windowMs: 60_000 }
+    const refused = { action: 'pay-probe.webhook-refused', subject: 'provider', summary: 'Refused a webhook', reason: 'unknown-id', windowMs: 60_000 }
     expect(await recordPluginRefusal(ctx, refused, now)).toBe(true)
     expect(await recordPluginRefusal(ctx, refused, now + 1000)).toBe(false)
     const rows = await entries()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ action: 'payments.webhook-refused', targetType: 'plugin', targetId: 'payments', meta: { reason: 'unknown-payment' } })
-    await expect(recordPluginRefusal(ctx, { ...refused, action: 'commerce.refused' }, now)).rejects.toThrow('own audit action')
+    expect(rows[0]).toMatchObject({ action: 'pay-probe.webhook-refused', targetType: 'plugin', targetId: 'pay-probe', meta: { reason: 'unknown-id' } })
+    await expect(recordPluginRefusal(ctx, { ...refused, action: 'other-probe.refused' }, now)).rejects.toThrow('own audit action')
     await expect(recordPluginRefusal({ ...ctx, plugin: undefined } as ServiceContext, refused, now)).rejects.toThrow('context SHADE gave')
     await expect(recordPluginRefusal(ctx, { ...refused, windowMs: 10 }, now)).rejects.toThrow('at least a minute')
   })

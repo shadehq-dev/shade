@@ -9,7 +9,7 @@ import { manualClock } from '../../../kernel/coordination/memory.ts'
 
 const fail = { ok: false, probe: false, note: '503' }
 
-async function opened(breakers: ReturnType<typeof memoryBreakers>, key = 'payments:api.mollie.com') {
+async function opened(breakers: ReturnType<typeof memoryBreakers>, key = 'email:smtp.example.org') {
   let view = await breakers.record(key, fail)
   for (let i = 1; i < 5; i++) view = await breakers.record(key, fail)
   return view
@@ -30,18 +30,18 @@ describe('a breaker over time (decision 0019 point 13)', () => {
     expect(first).toMatchObject({ state: 'open', retryAt: clock.now() + BREAKER_FIRST_OPEN_MS, since: clock.now() })
 
     await clock.advance(BREAKER_FIRST_OPEN_MS)
-    expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: true })
+    expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: true })
     // One probe at a time: the next call waits for the probe's turn.
-    expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: false, retryAt: clock.now() + 10_000 })
-    const again = await breakers.record('payments:api.mollie.com', { ...fail, probe: true })
+    expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: false, retryAt: clock.now() + 10_000 })
+    const again = await breakers.record('email:smtp.example.org', { ...fail, probe: true })
     // Open again for twice as long, the stretch still counted from the first open.
     expect(again).toEqual({ state: 'open', retryAt: clock.now() + 2 * BREAKER_FIRST_OPEN_MS, since: first.since, opened: false })
 
     await clock.advance(2 * BREAKER_FIRST_OPEN_MS)
-    expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: true })
-    expect(await breakers.record('payments:api.mollie.com', { ok: true, probe: true })).toEqual({ state: 'closed', retryAt: null, since: null, opened: false })
+    expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: true })
+    expect(await breakers.record('email:smtp.example.org', { ok: true, probe: true })).toEqual({ state: 'closed', retryAt: null, since: null, opened: false })
     // Closed with its counts cleared: one failure does not open it.
-    expect(await breakers.record('payments:api.mollie.com', fail)).toMatchObject({ state: 'closed' })
+    expect(await breakers.record('email:smtp.example.org', fail)).toMatchObject({ state: 'closed' })
   })
 
   it('gives the probe\'s turn to another call when the probe never came back', async () => {
@@ -49,9 +49,9 @@ describe('a breaker over time (decision 0019 point 13)', () => {
     const breakers = memoryBreakers(clock, () => 0)
     await opened(breakers)
     await clock.advance(BREAKER_FIRST_OPEN_MS)
-    expect((await breakers.admit('payments:api.mollie.com', 10_000)).allowed).toBe(true)
+    expect((await breakers.admit('email:smtp.example.org', 10_000)).allowed).toBe(true)
     await clock.advance(10_000)
-    expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: true })
+    expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: true })
   })
 
   it('counts in a fixed window: failures a minute apart never open it', async () => {
@@ -68,6 +68,6 @@ describe('a breaker over time (decision 0019 point 13)', () => {
     const breakers = memoryBreakers(clock, () => 0)
     await opened(breakers)
     await clock.advance(BREAKER_FIRST_OPEN_MS + BREAKER_KEEP_MS)
-    expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: false })
+    expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: false })
   })
 })

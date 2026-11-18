@@ -127,7 +127,7 @@ describe('every service checks who calls it (decision 0019)', () => {
   it('finds the services by reading the entry points', () => {
     // A guard against the reader finding nothing (and so passing everything).
     expect(services.size).toBeGreaterThan(150)
-    for (const name of ['createTeamMember', 'listAudit', 'getEntry', 'signIn', 'refundPayment', 'assertPluginAdmin']) expect(services.has(name)).toBe(true)
+    for (const name of ['createTeamMember', 'listAudit', 'getEntry', 'signIn', 'pluginFetch', 'assertPluginAdmin']) expect(services.has(name)).toBe(true)
     // Found by type, not by the annotation's text: a context with only a database, a part of the context, a generic one.
     expect(services.get('readPluginSettings')?.takes).toBe('handle')
     expect(services.get('sandboxCall')?.takes).toBe('handle')

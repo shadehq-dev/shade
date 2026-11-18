@@ -8,7 +8,6 @@ import * as errors from '../http/controllers/errors.ts'
 import * as email from '../http/controllers/email.ts'
 import * as forms from '../http/controllers/forms.ts'
 import * as links from '../http/controllers/links.ts'
-import * as payments from '../http/controllers/payments.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
@@ -62,7 +61,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
    */
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
-    // Core's own segments (sign-in, account, forms, errors, payments …) are reserved names no plugin can take.
+    // Core's own segments (sign-in, account, forms, errors …) are reserved names no plugin can take.
     if (!name || RESERVED_NAMES.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
@@ -111,9 +110,6 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .post('/links', doc({ summary: 'Uses a signed link from the page SHADE shows (its form), and shows the outcome (text/html)', bodyType: 'application/x-www-form-urlencoded' }), rateLimit(LIMITS.linkUse), links.submit)
     .post('/links/peek', doc({ summary: 'What a signed link shows, without using it, for a page of a frontend', body: LinkInput }), rateLimit(LIMITS.linkView), links.peek)
     .post('/links/redeem', doc({ summary: 'Uses a signed link from a page of a frontend, with the option chosen, and answers what it shows then', body: RedeemLinkInput }), rateLimit(LIMITS.linkUse), links.redeem)
-    // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
-    // call Mollie endlessly.
-    .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
     // A WebSocket upgrade (http/sockets.ts, decision 0011 point 21) is checked as a call and answers whether to admit it.
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, PREFIX) : calls(c))

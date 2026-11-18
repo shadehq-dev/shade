@@ -52,9 +52,9 @@ describe('switching optional features', () => {
 
   it('lists the eight optional features, all on at first', async () => {
     const list = await listFeatures(context())
-    expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'payments', 'realtime', 'search', 'webhooks'])
+    expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
     expect(list.every(feature => feature.enabled && feature.state === 'on' && feature.pausedAt === null && !feature.pausedReason.length)).toBe(true)
-    expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'payments', 'realtime', 'search', 'webhooks'])
+    expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a feature off and on, audits both, announces both and keeps its rows', async () => {
@@ -77,11 +77,11 @@ describe('switching optional features', () => {
   })
 
   it('does nothing, and says nothing, when the feature already is as asked', async () => {
-    await setFeature(context(), 'payments', { enabled: true })
+    await setFeature(context(), 'realtime', { enabled: true })
     expect(published).toEqual([])
     expect(await auditOf()).toEqual([])
-    await setFeature(context(), 'payments', { enabled: false })
-    await setFeature(context(), 'payments', { enabled: false })
+    await setFeature(context(), 'realtime', { enabled: false })
+    await setFeature(context(), 'realtime', { enabled: false })
     expect(published).toHaveLength(1)
     expect(await auditOf()).toHaveLength(1)
   })
@@ -149,8 +149,8 @@ describe('switching optional features', () => {
       await setFeature(context(), 'realtime', { enabled: false })
       expect(await pauseFeature(system(), 'realtime', reason)).toBe(false)
       expect(await pauseFeature(system(), 'entries', reason)).toBe(false)
-      await expect(pauseFeature(context(), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(pauseFeature(context('editor'), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(pauseFeature(context(), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(pauseFeature(context('editor'), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect((await auditOf()).filter(entry => entry.action === 'features.pause')).toHaveLength(1)
       expect(published.filter(([, message]) => message.kind === 'paused')).toHaveLength(1)
     })

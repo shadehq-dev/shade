@@ -307,7 +307,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
   // connections (decision 0049 point 9.9).
   'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
-  'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'backup', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'form', 'frontends', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
   'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax', 'terms',
@@ -340,7 +340,7 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
- *   plugins). The manifest's `services` is gone: a plugin declares the email, payments or users capability instead.
+ *   plugins). The manifest's `services` is gone: a plugin declares the email or users capability instead.
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
  * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
@@ -368,7 +368,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).
-    if (key === 'services') problems.push('services is gone: declare the email, payments or users capability instead (capabilities: { email: {} })')
+    if (key === 'services') problems.push('services is gone: declare the email or users capability instead (capabilities: { email: {} })')
     else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
@@ -556,7 +556,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
  * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
- * 7. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
+ * 7. Every feature part registers itself (data sources, collection tables, publish checks, MCP tools,
  *    retention, personal data, consent, the events a plugin hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's tables are.
  *

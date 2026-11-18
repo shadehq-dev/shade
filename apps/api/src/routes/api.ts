@@ -12,7 +12,6 @@ import * as forms from '../http/controllers/forms.ts'
 import * as health from '../http/controllers/health.ts'
 import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
-import * as payments from '../http/controllers/payments.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
@@ -70,7 +69,7 @@ import { routes } from '../http/router.ts'
  * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's programs,
  * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data, a form's submissions as CSV:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
- * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
+ * core feature (forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -409,12 +408,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The wording of core's emails, a reset or sign-in link's among them: session only, never a token (decision 0006 point 12).
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
-
-  // Payments (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
-  api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group
-    .get('/settings', payments.settings)
-    .put('/settings', payments.updateSettings)
-    .get('', payments.index))
 
   personal.group({ prefix: '/users' }, group => group
     .get('/settings', users.settings)

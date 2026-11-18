@@ -1,8 +1,6 @@
-import * as z from 'zod'
-
 /*
  * The ports of the service context (decision 0004): what the kernel lends every service, defined here and
- * implemented by the parts that own them (storage by media, email drivers by email, payment providers by payments,
+ * implemented by the parts that own them (storage by media, email drivers by email,
  * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
 
@@ -84,55 +82,6 @@ export interface EmailDriver {
   parseEvent?(body: unknown): EmailEvent | null
   confirmEvent?(event: EmailEvent, now: Date): Promise<boolean>
   recentEvents?(since: Date, now: Date): Promise<EmailEvent[]>
-}
-
-/** A payment's state, as providers report it and SHADE stores it. */
-export const PaymentStatus = z.enum(['open', 'pending', 'paid', 'failed', 'canceled', 'expired'])
-export type PaymentStatus = z.infer<typeof PaymentStatus>
-
-/**
- * A hosted-checkout payment provider (decision 0010: card data never touches the server). Mollie is the first;
- * Stripe or others implement the same interface. Amounts are integer cents, always.
- */
-export interface PaymentProvider {
-  /** Stable id stored on payments, e.g. `mollie`. */
-  readonly name: string
-  /** `test` takes no real money. */
-  readonly mode: 'test' | 'live'
-
-  /** Creates a payment and returns where to send the visitor. */
-  createPayment(input: {
-    paymentId: string
-    amountCents: number
-    currency: 'EUR'
-    description: string
-    /** Where the provider sends the visitor afterwards (a page of the site). */
-    redirectUrl: string
-    /** Where the provider notifies SHADE (the public webhook route). */
-    webhookUrl: string
-    locale?: string
-    /** Forwarded so a retried request cannot create two payments at the provider. */
-    idempotencyKey: string
-  }): Promise<{ providerPaymentId: string, checkoutUrl: string }>
-
-  /** The payment's current state at the provider. Webhooks call this instead of trusting the request. */
-  getPayment(providerPaymentId: string): Promise<{ status: PaymentStatus, amountCents: number, currency: string, refundedCents?: number }>
-
-  /**
-   * Cancels a payment that is not paid yet, so it can no longer be paid. Providers allow this only for some payment
-   * methods and states; a refusal throws.
-   */
-  cancel?(providerPaymentId: string): Promise<{ status: PaymentStatus }>
-
-  /** Refunds (part of) a paid payment. */
-  refund(providerPaymentId: string, amountCents: number, reason?: string): Promise<{ providerRefundId: string }>
-
-  /**
-   * Where a webhook names the payment, verified by fetching back (`verifyByFetchingBack`, decision 0049 point 9.9):
-   * the body's `field` (a form field or a JSON key) holding an id that is `pattern` whole. Nothing else in the request
-   * is trusted: the payment's state is `getPayment`'s. Mollie posts an unsigned form body `id=tr_…`.
-   */
-  readonly webhookId: { field: string, pattern: RegExp }
 }
 
 /**

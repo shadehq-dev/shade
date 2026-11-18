@@ -221,8 +221,8 @@ What changed from the old records:
       refuses every name that would reach a prototype (`__proto__`, `constructor`, `prototype` and `Object.prototype`'s
       other members), and enforces limits: 256 parts, 32 levels, 1,000 characters per text, 8 fields per path, 8
       arguments per call. It is iterative. Everything that reads an expression runs it first.
-    - **Types and a checker.** Values are text, number, on/off, date (ISO 8601), money (`{ amountCents, currency }`, the
-      payments' shape), URL, rich text, link, image, nothing, a value that may be nothing, a list, a record and a data
+    - **Types and a checker.** Values are text, number, on/off, date (ISO 8601), money (`{ amount, currency }`, SHADE's
+      money type), URL, rich text, link, image, nothing, a value that may be nothing, a list, a record and a data
       source. `checkExpression(expression, scope, expected)` checks it fits its place: a text can't stand where a toggle
       is expected, `+` never joins a text and a number, `&&` takes on/off values only (no truthiness), a value that may
       be nothing needs `??` where something must be decided. Every issue points at the part it concerns (`args.0.left`),

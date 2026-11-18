@@ -105,7 +105,7 @@ describe('capability states (decision 0008)', () => {
     // A refusal that names the plugin: the API's error handler and recordError count it for the plugin.
     expect(refusedPlugin(refused)).toBe('mailer')
     await expect(requireCapability(pluginContext, 'email')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(requireCapability(pluginContext, 'payments')).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('(not declared)') })
+    await expect(requireCapability(pluginContext, 'webhooks')).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('(not declared)') })
     expect(await hasCapability(pluginContext, 'email')).toBe(false)
     // Core's own context is no plugin's: nothing to refuse.
     await expect(requireCapability(as(), 'email')).resolves.not.toBeUndefined()

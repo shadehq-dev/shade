@@ -161,7 +161,7 @@ export interface PluginRoute {
    * loader refuses any other limit.
    */
   rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'user' }
-  /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
+  /** Require an `Idempotency-Key` header and replay stored responses for retries (a checkout). */
   idempotent?: boolean
   /**
    * An incoming webhook (experimental, decision 0049 point 9.9): checked before the handler runs, over the raw body
@@ -219,7 +219,7 @@ export interface PluginRoute {
 
 /**
  * Manifest of an extension plugin. The core parts are declared here; the parts a feature owns (settings,
- * collections, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
+ * collections, data sources, publish checks, MCP tools, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
  * added by that feature's `manifest.ts` (module augmentation, decision 0004), which also checks and registers
  * them. See shade-docs: content/4.developers/3.plugins/2.manifest.md.
@@ -342,7 +342,7 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its schedules, its public and user routes, its payment handlers and the
+   * never another plugin's) and its own actions its schedules, its public and user routes and the
    * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
    * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
    * rights; these never add to them. Admins' actions (users, tokens, roles,
@@ -383,8 +383,8 @@ export interface ShadePlugin<N extends string = string> {
    * the loader refuses a required one the plugin's trust doesn't allow. `shade-plugin build` refuses a manifest whose
    * parts need a capability it doesn't declare (its routes `http`, its schedules `schedule`, its user roles `users`…) and
    * writes the declaration into the package, where the signature covers it; the install consent and the Plugins page
-   * are generated from it, and an update that asks for more asks again. Needing email, payments or user accounts is a
-   * capability too (`email`, `payments`, `users`; the manifest's `services` key is gone).
+   * are generated from it, and an update that asks for more asks again. Needing email or user accounts is a
+   * capability too (`email`, `users`; the manifest's `services` key is gone).
    */
   capabilities?: PluginCapabilities
   /**

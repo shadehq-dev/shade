@@ -16,7 +16,7 @@ import { useOutboundCounters } from '../../../../kernel/outbound-limit.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../../../features/plugin-manager/server/outbound-limits.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { isDeclaredHost, networkVerdict, pluginFetch, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
+import { isDeclaredHost, networkVerdict, pluginFetch, providerUrl, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -57,6 +57,15 @@ describe('the network rules for one address (decision 0008 point 3)', () => {
     expect(verdict('http://shade-site:8081/admin', 0, 'rebuild')).toEqual({ allow: false, reason: 'scheme' })
     // Not from a setting: a declared host is never internal.
     expect(verdict('https://api.example.test/rebuild', 0, 'rebuild')).toEqual({ allow: true })
+  })
+
+  it('lets the operator\'s address for one of the plugin\'s providers be http and internal, at any hop (decision 0010 point 6)', () => {
+    const withProvider = { ...rules, providers: ['http://localhost:4343'] }
+    expect(networkVerdict(new URL('http://localhost:4343/v2/payments'), 0, withProvider)).toEqual({ allow: true, internal: true })
+    expect(networkVerdict(new URL('http://localhost:4343/v2/payments/tr_1'), 2, withProvider)).toEqual({ allow: true, internal: true })
+    // Another port or scheme of the same host is another origin.
+    expect(networkVerdict(new URL('http://localhost:4344/'), 0, withProvider)).toEqual({ allow: false, reason: 'scheme' })
+    expect(networkVerdict(new URL('https://localhost:4343/'), 0, withProvider)).toEqual({ allow: false, reason: 'host' })
   })
 
   it('words a refusal as the capability refusal, with the scheme and host only', () => {
@@ -195,6 +204,23 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     expect((await pluginFetch(own(), 'https://hooks.example.test/deploy?token=geheim', { method: 'POST' })).status).toBe(200)
     await setHook('https://other-hooks.example.test/deploy')
     await expect(pluginFetch(own(), 'https://hooks.example.test/deploy')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('calls the operator\'s address for the plugin\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0010 point 6)', async () => {
+    answers = () => ['172.18.0.4']
+    const withUrls = (urls: Record<string, string>): ServiceContext => Object.create(as(), { providerUrls: { value: urls } }) as ServiceContext
+    const operator = (plugin: string) => asPlugin(withUrls({ 'fetcher.stand-in': 'https://stand-in.example.test/v2' }), plugin)
+    expect(providerUrl(operator('fetcher'), 'stand-in')).toBe('https://stand-in.example.test/v2')
+    expect((await pluginFetch(operator('fetcher'), 'https://stand-in.example.test/v2/items')).status).toBe(200)
+    // Named for the fetcher only: another plugin with the network capability gets neither the address nor the call.
+    expect(providerUrl(operator('limited'), 'stand-in')).toBeUndefined()
+    await expect(pluginFetch(operator('limited'), 'https://stand-in.example.test/v2/items')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // An admin's setting naming the same internal address is a setting's origin, never the operator's: refused.
+    await setHook('https://stand-in.example.test/v2')
+    await expect(pluginFetch(own(), 'https://stand-in.example.test/v2/items')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Code that is no plugin's has no provider.
+    expect(providerUrl(withUrls({ 'fetcher.stand-in': 'https://stand-in.example.test' }), 'stand-in')).toBeUndefined()
+    expect(seen).toEqual(['https://stand-in.example.test/v2/items'])
   })
 
   it('lets only the site runner\'s /rebuild from a setting be internal, when asked', async () => {

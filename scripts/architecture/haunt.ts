@@ -16,7 +16,7 @@ import { LAYERS, PARTS, type Layer } from './map.ts'
 /** What each layer holds, for Haunt's bands. */
 const NOTES: Record<Layer, string> = {
   entry: 'the package\'s entry points and the SDKs',
-  management: 'plugins, AI, payments, bookings, visitors',
+  management: 'plugins, AI, bookings, visitors',
   publishing: 'delivery and rendering',
   business: 'facts several plugins must agree on: contacts, money, time, tax, numbering',
   content: 'collections, fields, trees, forms, data sources',

@@ -21,6 +21,7 @@ const seen: ServiceContext[] = []
 const offering: ShadePlugin = {
   name: 'call-giver',
   version: '1.2.0',
+  description: 'Offers a call',
   provides: definePluginCalls(CONTRACT, {
     start: async (ctx, input, { caller }) => {
       seen.push(ctx)
@@ -28,10 +29,10 @@ const offering: ShadePlugin = {
     }
   })
 }
-const caller: ShadePlugin = { name: 'call-taker', version: '1.0.0', requires: { 'call-giver': '^1.0.0' } }
-const stranger: ShadePlugin = { name: 'call-stranger', version: '1.0.0' }
+const caller: ShadePlugin = { name: 'call-taker', version: '1.0.0', description: 'Calls', requires: { 'call-giver': '^1.0.0' } }
+const stranger: ShadePlugin = { name: 'call-stranger', version: '1.0.0', description: 'Calls without requiring' }
 
-const ctxOf = (plugin: string | undefined, actor = systemActor('test')): ServiceContext => ({ db: unusedDb, actor, via: 'api', ...(plugin ? { plugin } : {}) }) as ServiceContext
+const ctxOf = (plugin: string | undefined, actor = systemActor('test')): ServiceContext => ({ db: unusedDb, actor, via: 'api', ...(plugin ? { plugin } : {}) }) as unknown as ServiceContext
 
 async function load(on: string[]) {
   await loadPlugins([offering, caller, stranger], { db: unusedDb, migrate: false, pluginsDir })

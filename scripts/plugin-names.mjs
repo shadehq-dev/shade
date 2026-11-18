@@ -22,11 +22,11 @@ export function pluginNames() {
 }
 
 /**
- * Names that are everyday words as well (decision 0013: `website`): flagged only as a plugin names itself in code and
- * texts, in its namespaces (`website-pages`, `website_redirects`, `website.theme.read`) and its folder
- * (`plugins/website`), never as the word (Open Graph's `og:type`, "the website" in a sentence).
+ * Names that are everyday words as well (decision 0013: `website`; `payments`, batch E2): flagged only as a plugin names
+ * itself in code and texts, in its namespaces (`website-pages`, `website_redirects`, `website.theme.read`) and its folder
+ * (`plugins/website`), never as the word (Open Graph's `og:type`, "the website" in a sentence, Mollie's `/v2/payments`).
  */
-export const EVERYDAY_WORDS = new Set(['website'])
+export const EVERYDAY_WORDS = new Set(['website', 'payments'])
 
 const escaped = name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
 const pattern = () => new RegExp(pluginNames().map(name => EVERYDAY_WORDS.has(name)

@@ -1,6 +1,10 @@
 {
   "$comment": "What clients of /api/v1 rely on (decision 0004 points 15 and 16), from the OpenAPI document. Written by pnpm api:contract; apps/api/test/http/api-contract.test.ts fails while it differs from the routes. A breaking change comes as /api/v2.",
-  "notes": {},
+  "notes": {
+    "0.1.0": [
+      "Payments moved to the official payments plugin (batch E2, 18 November 2026): core no longer serves POST /api/v1/user/payments/webhook; with the plugin installed, the same address is its public route."
+    ]
+  },
   "schemes": {
     "dataToken": {
       "scheme": "bearer",
@@ -834,14 +838,6 @@
           ],
           "type": "object"
         }
-      }
-    },
-    "POST /api/v1/user/payments/webhook": {
-      "auth": "none",
-      "body": {
-        "type": "application/x-www-form-urlencoded",
-        "required": true,
-        "schema": {}
       }
     },
     "GET /api/v1/user/session": {

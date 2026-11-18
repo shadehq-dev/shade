@@ -24,6 +24,12 @@ export interface SiteE2eOptions {
   plugins?: readonly (URL | string)[]
   /** `cloudflare`: the site built for Cloudflare and served by its Worker on workerd (`wrangler dev`, plan FK1). */
   host?: 'cloudflare'
+  /**
+   * The plugins' outside providers the site tests' stand-ins answer, by `<plugin>.<provider>`: `{ '<plugin>.mollie':
+   * 'mollie' }` points that plugin's Mollie at the stand-in for Mollie's API (`fake-mollie.ts`), through
+   * SHADE_PROVIDER_URLS (decision 0010 point 6).
+   */
+  standIns?: Readonly<Record<string, 'mollie'>>
 }
 
 const folderOf = (dir: URL | string) => (typeof dir === 'string' ? dir : fileURLToPath(dir))
@@ -89,6 +95,6 @@ export function pluginSiteE2eConfig(pluginDir: URL | string, options: SiteE2eOpt
     testDir: join(dir, 'e2e', 'site'),
     outputDir: join(dir, 'e2e', 'test-results'),
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]), E2E_STAND_INS: JSON.stringify(options.standIns ?? {}) } }
   }
 }

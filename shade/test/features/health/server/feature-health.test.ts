@@ -184,9 +184,9 @@ describe('feature health (decision 0004 point 20.6)', () => {
     expect(featureState('forms')).toBe('off')
     expect(await healthOf('forms')).toMatchObject({ state: 'off', healthy: true })
     // Errors of a browser, or tagged with no feature, are no feature's.
-    await recordError(context(null), { source: 'site', error: new Error('Broke'), reported: 'browser', feature: 'payments' })
-    await fail('payments', 3)
-    expect(await healthOf('payments')).toMatchObject({ healthy: true, measured: { errors: 3 } })
+    await recordError(context(null), { source: 'site', error: new Error('Broke'), reported: 'browser', feature: 'realtime' })
+    await fail('realtime', 3)
+    expect(await healthOf('realtime')).toMatchObject({ healthy: true, measured: { errors: 3 } })
   })
 
   it('runs as a schedule on the worker every 5 minutes, as the system', async () => {

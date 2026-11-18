@@ -57,26 +57,23 @@ describe('the routes of an optional feature, in the real app', () => {
   }
   const asVisitor = { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test' } }
 
-  it('answers 404 on the form submit route and the payment webhook while forms and payments are off, and not otherwise', async () => {
+  it('answers 404 on the form submit route while forms are off, and not otherwise', async () => {
     const api = app()
     const submit = () => api.request('/api/v1/user/forms/00000000-0000-4000-8000-000000000001/submit', asVisitor)
-    const webhook = () => api.request('/api/v1/user/payments/webhook', { ...asVisitor, headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': 'https://www.example.test' }, body: 'id=tr_1' })
-    const before = [(await submit()).status, (await webhook()).status]
-    setFeatureSwitch(['forms', 'payments'])
+    const before = (await submit()).status
+    setFeatureSwitch(['forms'])
     const off = await submit()
     expect(off.status).toBe(404)
     expect(await off.json()).toMatchObject({ error: { code: 'NOT_FOUND', key: 'settings.errors.featureOff', params: { feature: 'forms' } } })
-    expect((await webhook()).status).toBe(404)
     setFeatureSwitch([])
-    expect([(await submit()).status, (await webhook()).status]).toEqual(before)
+    expect((await submit()).status).toEqual(before)
   })
 
-  it('answers 503 on the form submit route and the payment webhook while they are paused', async () => {
+  it('answers 503 on the form submit route while forms are paused', async () => {
     const api = app()
-    setFeatureSwitch([], ['forms', 'payments'])
+    setFeatureSwitch([], ['forms'])
     const paused = await api.request('/api/v1/user/forms/00000000-0000-4000-8000-000000000001/submit', asVisitor)
     expect(paused.status).toBe(503)
     expect(await paused.json()).toMatchObject({ error: { code: 'UNAVAILABLE', key: 'settings.errors.featurePaused' } })
-    expect((await api.request('/api/v1/user/payments/webhook', { ...asVisitor, headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': 'https://www.example.test' }, body: 'id=tr_1' })).status).toBe(503)
   })
 })

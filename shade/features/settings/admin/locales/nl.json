@@ -79,11 +79,6 @@
           "description": "Openingstijden en afspraken die plug-ins bijhouden.",
           "stops": "Plug-ins kunnen geen tijdsloten meer lezen of boeken, en herinneringen uit agenda's wachten."
         },
-        "payments": {
-          "title": "Betalingen",
-          "description": "Betalingen aannemen via de betaalprovider.",
-          "stops": "Het scherm Betalingen en de webhook van de provider stoppen, en plug-ins kunnen geen betaling meer starten."
-        },
         "data": {
           "title": "Gegevensbronnen",
           "description": "Lijsten met items die pagina's tonen, zoals een lus over producten.",

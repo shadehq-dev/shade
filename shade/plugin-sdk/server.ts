@@ -424,7 +424,7 @@ export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 export { findVisitorSocket, sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
-export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
+export { pluginFetch, providerUrl, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
 // The OAuth2 client (decision 0049 point 9.9, batch C2; experimental): the manifest part `oauth` names the providers,
 // an admin connects accounts, and the plugin calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
@@ -505,7 +505,6 @@ export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription
 export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
-export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars.ts'
 export { addDays, localParts, zonedInstant } from '../kernel/time.ts'
 // CSV with the spreadsheet-formula guard, as SHADE's own exports and imports write and read it (experimental).

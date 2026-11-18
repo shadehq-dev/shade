@@ -11,7 +11,7 @@ import { expect, test } from '../test.ts'
 const since = new Date(Date.now() - 12 * 60_000).toISOString()
 const next = new Date(Date.now() + 60_000).toISOString()
 const SERVICES = [
-  { key: 'payments:api.mollie.com', owner: 'payments', host: 'api.mollie.com', state: 'open', since, retryAt: next, lastFailure: '503' },
+  { key: 'tax:ec.europa.eu', owner: 'tax', host: 'ec.europa.eu', state: 'open', since, retryAt: next, lastFailure: '503' },
   { key: 'plugin:lead-probe:crm.example.com', owner: 'plugin:lead-probe', host: 'crm.example.com', state: 'half-open', since, retryAt: next, lastFailure: 'timeout' }
 ]
 
@@ -27,10 +27,10 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
   const card = page.getByTestId('outside-services')
   await expect(card).toContainText('Outside services SHADE stopped calling')
   await expect(card).toContainText('30 seconds at first, at most 5 minutes')
-  const mollie = page.getByTestId('outside-service-payments:api.mollie.com')
-  await expect(mollie).toContainText('Payments')
-  await expect(mollie).toContainText('api.mollie.com')
-  await expect(mollie).toContainText('Last failure: 503.')
+  const vies = page.getByTestId('outside-service-tax:ec.europa.eu')
+  await expect(vies).toContainText('VAT number check (VIES)')
+  await expect(vies).toContainText('ec.europa.eu')
+  await expect(vies).toContainText('Last failure: 503.')
   const plugin = page.getByTestId('outside-service-plugin:lead-probe:crm.example.com')
   await expect(plugin).toContainText('Plugin lead-probe')
   await expect(plugin).toContainText('Trying again since')
@@ -38,18 +38,18 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
   await expect(plugin.getByRole('button', { name: 'Try now: crm.example.com' })).toHaveCount(0)
   await expectAccessible(page)
 
-  await mollie.getByRole('button', { name: 'Try now: api.mollie.com' }).click()
-  await expect(page.getByText('The next call to api.mollie.com tries again').first()).toBeVisible()
-  expect(retried).toEqual([{ key: 'payments:api.mollie.com' }])
-  await expect(mollie.getByRole('button', { name: 'Try now: api.mollie.com' })).toHaveCount(0)
+  await vies.getByRole('button', { name: 'Try now: ec.europa.eu' }).click()
+  await expect(page.getByText('The next call to ec.europa.eu tries again').first()).toBeVisible()
+  expect(retried).toEqual([{ key: 'tax:ec.europa.eu' }])
+  await expect(vies.getByRole('button', { name: 'Try now: ec.europa.eu' })).toHaveCount(0)
 })
 
 test('the server refuses Try now for a breaker that is not open, and the card shows only what it lists', async ({ page }) => {
   // Other specs on the same server may have opened a breaker (the email spec sends to an SMTP server that does not
-  // exist), so the list is read, not assumed empty; the test instance never calls Mollie.
+  // exist), so the list is read, not assumed empty; the test instance never calls VIES.
   const listed = await (await page.request.get('/api/outside-services')).json() as { key: string }[]
-  expect(listed.map(service => service.key)).not.toContain('payments:api.mollie.com')
-  expect((await page.request.post('/api/outside-services/retry', { data: { key: 'payments:api.mollie.com' } })).status()).toBe(404)
+  expect(listed.map(service => service.key)).not.toContain('tax:ec.europa.eu')
+  expect((await page.request.post('/api/outside-services/retry', { data: { key: 'tax:ec.europa.eu' } })).status()).toBe(404)
   await page.goto('/plugins')
   await expect(page.getByTestId('outside-services')).toHaveCount(listed.length ? 1 : 0)
 })

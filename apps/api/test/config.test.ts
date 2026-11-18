@@ -55,6 +55,16 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(loadConfig({ ...BASE, ...redis, SHADE_SMTP_ALLOW_INTERNAL: 'true' }).SHADE_SMTP_ALLOW_INTERNAL).toBe(true)
   })
 
+  it('reads SHADE_PROVIDER_URLS as none by default, a plugin\'s provider by <plugin>.<provider>, and refuses anything else (decision 0010 point 6)', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).providerUrls).toEqual({})
+    expect(loadConfig({ ...BASE, ...redis, SHADE_PROVIDER_URLS: 'shop.mollie=http://localhost:4343/v2/, shop.vies=https://proxy.example.test' }).providerUrls)
+      .toEqual({ 'shop.mollie': 'http://localhost:4343/v2', 'shop.vies': 'https://proxy.example.test' })
+    for (const value of ['mollie=http://localhost', 'shop.mollie=ftp://localhost', 'shop.mollie=https://user:secret@example.test', 'Shop.mollie=https://example.test', 'shop.mollie=not an address']) {
+      expect(refusal({ ...BASE, ...redis, SHADE_PROVIDER_URLS: value }).join('\n'), value).toContain('SHADE_PROVIDER_URLS is plugin.provider=address pairs')
+    }
+  })
+
   it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0019 point 11.3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).telemetry).toBeNull()

@@ -9,11 +9,11 @@ import { metrics } from '../../kernel/metrics.ts'
  * a plugin's keys, and failing open when the shared breakers (Redis) do not answer.
  */
 
-const MOLLIE = 'https://api.mollie.com/v2'
+const SERVICE = 'https://smtp.example.org/v2'
 const failing = () => Promise.resolve(new Response('', { status: 503 }))
 const answering = () => Promise.resolve(new Response('{}', { status: 200 }))
 
-async function openIt(owner = 'payments', target = MOLLIE) {
+async function openIt(owner = 'email', target = SERVICE) {
   for (let i = 0; i < 5; i++) await throughBreaker(owner, target, failing, { timeoutMs: 10_000 })
 }
 
@@ -45,7 +45,7 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
   })
 
   it('keys a breaker by owner and host, with the port when there is one', () => {
-    expect(breakerKey('payments', MOLLIE)).toBe('payments:api.mollie.com')
+    expect(breakerKey('email', SERVICE)).toBe('email:smtp.example.org')
     expect(breakerKey('plugin:shop', new URL('https://api.example.com:8443/a?token=secret'))).toBe('plugin:shop:api.example.com:8443')
     expect(breakerKey('email', 'smtp.example.com:587')).toBe('email:smtp.example.com:587')
   })
@@ -57,20 +57,20 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
       calls++
       return answering()
     }
-    const refused = await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 }).catch((error: unknown) => error)
+    const refused = await throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 }).catch((error: unknown) => error)
     expect(calls).toBe(0)
     expect(refused).toBeInstanceOf(OutboundFailure)
-    expect(refused).toMatchObject({ reason: 'open', target: 'api.mollie.com', retryAt: Date.now() + BREAKER_FIRST_OPEN_MS })
-    expect((refused as Error).message).toBe('SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:00 UTC')
+    expect(refused).toMatchObject({ reason: 'open', target: 'smtp.example.org', retryAt: Date.now() + BREAKER_FIRST_OPEN_MS })
+    expect((refused as Error).message).toBe('SHADE stopped calling smtp.example.org after repeated failures; it tries again at 14:00 UTC')
     // Another owner calling the same host is not stopped.
-    await throughBreaker('plugin:shop', MOLLIE, call, { timeoutMs: 10_000 })
+    await throughBreaker('plugin:shop', SERVICE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(1)
 
     vi.setSystemTime(Date.now() + BREAKER_FIRST_OPEN_MS)
-    await expect(throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })).resolves.toBeInstanceOf(Response)
+    await expect(throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })).resolves.toBeInstanceOf(Response)
     expect(calls).toBe(2)
     // The probe answered: closed, calls go out again.
-    await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
+    await throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(3)
   })
 
@@ -78,7 +78,7 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
     await openIt()
     vi.setSystemTime(Date.now() + BREAKER_FIRST_OPEN_MS)
     const stopped = () => Promise.reject(new DOMException('stopped', 'AbortError'))
-    await expect(throughBreaker('payments', MOLLIE, stopped, { timeoutMs: 10_000 })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(throughBreaker('email', SERVICE, stopped, { timeoutMs: 10_000 })).rejects.toMatchObject({ name: 'AbortError' })
     // Nothing was recorded: not closed by an answer, not opened again by a failure.
     expect((await listBreakers()).map(breaker => breaker.state)).toEqual(['half-open'])
     let calls = 0
@@ -87,19 +87,19 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
       return answering()
     }
     // During the stopped probe's turn every other call is refused, told to come back when the turn ends.
-    await expect(throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 10_000 })
+    await expect(throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 10_000 })
     expect(calls).toBe(0)
     // Once its turn ran out, the next call is the probe; its answer closes the breaker.
     vi.setSystemTime(Date.now() + 10_000)
-    await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
+    await throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(1)
     expect(await listBreakers()).toEqual([])
   })
 
   it('stays open for a 429\'s Retry-After when it is longer than the open time, up to the longest open time', async () => {
     const limited = (seconds: number) => () => Promise.resolve(new Response('', { status: 429, headers: { 'retry-after': String(seconds) } }))
-    for (let i = 0; i < 5; i++) await throughBreaker('payments', MOLLIE, limited(120), { timeoutMs: 10_000 })
-    await expect(throughBreaker('payments', MOLLIE, answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 120_000 })
+    for (let i = 0; i < 5; i++) await throughBreaker('email', SERVICE, limited(120), { timeoutMs: 10_000 })
+    await expect(throughBreaker('email', SERVICE, answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 120_000 })
 
     // A wait past the longest open time (5 minutes) is cut to it.
     for (let i = 0; i < 5; i++) await throughBreaker('email', 'smtp.example.com:587', limited(3600), { timeoutMs: 10_000 })
@@ -108,11 +108,11 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
 
   it('makes the first call after "Try now" the probe: a failure there opens the breaker again at once (point 10)', async () => {
     await openIt()
-    expect(await resetBreaker(breakerKey('payments', MOLLIE))).toBe(true)
-    await throughBreaker('payments', MOLLIE, failing, { timeoutMs: 10_000 })
+    expect(await resetBreaker(breakerKey('email', SERVICE))).toBe(true)
+    await throughBreaker('email', SERVICE, failing, { timeoutMs: 10_000 })
     expect((await listBreakers()).map(breaker => breaker.state)).toEqual(['open'])
     let calls = 0
-    await expect(throughBreaker('payments', MOLLIE, () => {
+    await expect(throughBreaker('email', SERVICE, () => {
       calls++
       return answering()
     }, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
@@ -129,23 +129,23 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
       return answering()
     }
     // "Try now" in another container: the shared breaker is half-open, but this one still refuses from what it saw.
-    await shared.reset(breakerKey('payments', MOLLIE))
-    await expect(throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
+    await shared.reset(breakerKey('email', SERVICE))
+    await expect(throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
     expect(calls).toBe(0)
     // The message arrives: the next call asks the shared breakers, goes out as the probe and closes it.
     forgetOpenBreakers()
-    await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
+    await throughBreaker('email', SERVICE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(1)
     expect(await listBreakers()).toEqual([])
   })
 
   it('counts opens and refused calls, and the state, per owner and host (decision 0019 point 13.12)', async () => {
-    await openIt('payments', 'https://metrics.example.com')
-    await expect(throughBreaker('payments', 'https://metrics.example.com', answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
+    await openIt('email', 'https://metrics.example.com')
+    await expect(throughBreaker('email', 'https://metrics.example.com', answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
     const text = await metrics.render()
-    expect(text).toMatch(/shade_breaker_opens_total\{owner="payments",host="metrics\.example\.com"\} 1\n/)
-    expect(text).toMatch(/shade_breaker_refused_total\{owner="payments",host="metrics\.example\.com"\} 1\n/)
-    expect(text).toMatch(/shade_breaker_state\{owner="payments",host="metrics\.example\.com"\} 2\n/)
+    expect(text).toMatch(/shade_breaker_opens_total\{owner="email",host="metrics\.example\.com"\} 1\n/)
+    expect(text).toMatch(/shade_breaker_refused_total\{owner="email",host="metrics\.example\.com"\} 1\n/)
+    expect(text).toMatch(/shade_breaker_state\{owner="email",host="metrics\.example\.com"\} 2\n/)
   })
 
   it('never opens on 4xx answers or refusals', async () => {
@@ -164,7 +164,7 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
       return breakers.record(key, outcome)
     } })
     await throughBreaker('plugin:shop', 'https://api.example.com', answering, { timeoutMs: 10_000 })
-    await throughBreaker('payments', MOLLIE, answering, { timeoutMs: 10_000 })
+    await throughBreaker('email', SERVICE, answering, { timeoutMs: 10_000 })
     expect(recorded).toEqual([{ name: 'plugin:shop', limit: 50 }, undefined])
   })
 
@@ -179,12 +179,12 @@ describe('a call through a breaker (decision 0019 point 13)', () => {
 
   it('finds an open breaker in an error\'s causes, and turns it into UNAVAILABLE for a request', async () => {
     await openIt()
-    const open = openBreakerIn(await throughBreaker('payments', MOLLIE, answering, { timeoutMs: 10_000 }).catch((error: unknown) => error))!
+    const open = openBreakerIn(await throughBreaker('email', SERVICE, answering, { timeoutMs: 10_000 }).catch((error: unknown) => error))!
     const wrapped = new Error('the shop could not start the payment', { cause: open })
     expect(openBreakerIn(wrapped)).toBe(open)
     expect(openBreakerIn(new Error('other'))).toBeNull()
-    const unavailable = breakerUnavailable(open, { key: 'payments.errors.unavailable', message: 'Payments are not available just now.' })
-    expect(unavailable).toMatchObject({ code: 'UNAVAILABLE', key: 'payments.errors.unavailable', params: { host: 'api.mollie.com' } })
+    const unavailable = breakerUnavailable(open, { key: 'email.errors.unavailable', message: 'Email is not available just now.' })
+    expect(unavailable).toMatchObject({ code: 'UNAVAILABLE', key: 'email.errors.unavailable', params: { host: 'smtp.example.org' } })
     expect(openBreakerIn(unavailable)).toBe(open)
   })
 })

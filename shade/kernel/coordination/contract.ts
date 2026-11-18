@@ -406,17 +406,17 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
     }
 
     it('opens at five failures that are half the calls or more, and then refuses until its time', run(async ({ ports: { breakers } }) => {
-      for (let i = 0; i < 6; i++) await breakers.record('payments:api.mollie.com', answer)
-      for (let i = 0; i < 5; i++) expect(await breakers.record('payments:api.mollie.com', fail)).toMatchObject({ state: 'closed', opened: false })
+      for (let i = 0; i < 6; i++) await breakers.record('email:smtp.example.org', answer)
+      for (let i = 0; i < 5; i++) expect(await breakers.record('email:smtp.example.org', fail)).toMatchObject({ state: 'closed', opened: false })
       // Five of eleven is less than half: still closed. The sixth failure makes it half.
-      const opened = await breakers.record('payments:api.mollie.com', fail)
+      const opened = await breakers.record('email:smtp.example.org', fail)
       expect(opened).toMatchObject({ state: 'open', opened: true })
       opensFor(opened)
-      expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: false, retryAt: opened.retryAt })
+      expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: false, retryAt: opened.retryAt })
       // A call that went out before it opened and fails late changes nothing.
-      expect(await breakers.record('payments:api.mollie.com', fail)).toMatchObject({ state: 'open', retryAt: opened.retryAt, opened: false })
+      expect(await breakers.record('email:smtp.example.org', fail)).toMatchObject({ state: 'open', retryAt: opened.retryAt, opened: false })
       // Other keys are their own.
-      expect(await breakers.admit('plugin:shop:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: false })
+      expect(await breakers.admit('plugin:shop:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: false })
     }))
 
     it('never opens on answers, and closes on one', run(async ({ ports: { breakers } }) => {
@@ -438,17 +438,17 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
 
     it('lists the breakers that are not closed, and lets "Try now" make the next call the probe', run(async ({ ports: { breakers } }) => {
       expect(await breakers.list()).toEqual([])
-      for (let i = 0; i < 5; i++) await breakers.record('payments:api.mollie.com', { ...fail, note: '503' })
+      for (let i = 0; i < 5; i++) await breakers.record('email:smtp.example.org', { ...fail, note: '503' })
       await breakers.record('webhooks:hooks.example.com', fail)
       const [listed, ...rest] = await breakers.list()
       expect(rest).toEqual([])
-      expect(listed).toMatchObject({ key: 'payments:api.mollie.com', state: 'open', lastFailure: '503' })
+      expect(listed).toMatchObject({ key: 'email:smtp.example.org', state: 'open', lastFailure: '503' })
       expect(listed!.retryAt - listed!.since).toBeGreaterThanOrEqual(BREAKER_FIRST_OPEN_MS)
       expect(await breakers.reset('webhooks:hooks.example.com')).toBe(false)
-      expect(await breakers.reset('payments:api.mollie.com')).toBe(true)
-      expect(await breakers.list()).toMatchObject([{ key: 'payments:api.mollie.com', state: 'half-open', since: listed!.since }])
-      expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: true })
-      await breakers.record('payments:api.mollie.com', { ...answer, probe: true })
+      expect(await breakers.reset('email:smtp.example.org')).toBe(true)
+      expect(await breakers.list()).toMatchObject([{ key: 'email:smtp.example.org', state: 'half-open', since: listed!.since }])
+      expect(await breakers.admit('email:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: true })
+      await breakers.record('email:smtp.example.org', { ...answer, probe: true })
       expect(await breakers.list()).toEqual([])
     }))
 

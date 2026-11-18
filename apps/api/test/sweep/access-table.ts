@@ -130,8 +130,6 @@ GET /api/media                                                     401       401
 GET /api/media/:id                                                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/media/:id/usage                                           401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/outside-services                                          401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/payments                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/access-probe/build                                401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/plugins/access-probe/editors                              401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/plugins/approvals                                         401       401  403    403    401  401   401  401       401         401 401       401        200
@@ -397,7 +395,6 @@ POST /api/v1/user/links/peek                                       200       200
 POST /api/v1/user/links/redeem                                     200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/password-reset                                   200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/password-reset/confirm                           422       422  422    422    422  422   422  422       422         422 422       422        422
-POST /api/v1/user/payments/webhook                                 409       409  409    409    409  409   409  409       409         409 409       409        409
 POST /api/v1/user/sandbox-probe/editors                            404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/sign-in                                          401       401  401    401    401  401   401  401       401         401 401       401        401
 POST /api/v1/user/sign-out                                         200       200  200    200    200  200   200  200       200         200 200       200        200
@@ -422,7 +419,6 @@ PUT /api/forms/:id/submissions/:submission/read                    401       401
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/locations/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/maintenance                                               401       401  403    403    401  401   401  401       401         401 401       401        200
-PUT /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/plugins/capabilities/:name/:capability                    401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/catalog/:name/enabled                             401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/catalog/:name/settings                            401       401  403    403    401  401   401  401       401         401 401       403        404

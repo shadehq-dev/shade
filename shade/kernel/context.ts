@@ -4,7 +4,7 @@ import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, traceFor, type TraceFn } from './trace.ts'
-import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
+import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
 /**
@@ -38,7 +38,7 @@ export interface ServiceContext {
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
   /**
-   * The plugin whose code runs with this context (its routes, events, schedules, payment handlers, data sources; decision
+   * The plugin whose code runs with this context (its routes, events, schedules, calls, data sources; decision
    * 0009), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
@@ -50,17 +50,16 @@ export interface ServiceContext {
    * instance's own, or a mail catcher in development. Without it such a host is refused before SHADE connects.
    */
   internalSmtp?: boolean
-  /** Takes payments instead of the configured provider (tests, local development). */
-  payments?: PaymentProvider
-  /** Where the API answers (`SHADE_API_URL`), for links providers call back (payment webhooks) and scripts frontends load. */
+  /** Where the API answers (`SHADE_API_URL`), for links providers call back (a plugin's webhooks) and scripts frontends load. */
   apiUrl?: string
   /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */
   adminUrl?: string
   /** Where visitors reach `/api/v1/user` (SHADE_USER_URL, else SHADE_API_URL), for links in visitor emails. */
   userUrl?: string
   /**
-   * Base URLs of outside services by name, instead of their defaults: `mollie` (`MOLLIE_API_URL`). Tests point them at
-   * a local stand-in.
+   * Where a plugin's outside provider answers instead of its own address, by `<plugin>.<provider>`
+   * (`SHADE_PROVIDER_URLS`, the operator's only, decision 0010 point 6): a local stand-in in tests, or a proxy. The
+   * plugin reads its own with `providerUrl`, and its `fetch` may call that origin.
    */
   providerUrls?: Readonly<Record<string, string>>
   /** Keys plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0007); none when not set. */
@@ -245,7 +244,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 /**
  * The context for a plugin's own work that nobody signed in started (decision 0008): `forPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
- * user routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `forPlugin`'s.
+ * user routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
  */
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {

@@ -79,11 +79,6 @@
           "description": "Opening hours and bookings that plugins keep.",
           "stops": "Plugins can no longer read or book time slots, and calendar reminders wait."
         },
-        "payments": {
-          "title": "Payments",
-          "description": "Taking payments through the payment provider.",
-          "stops": "The Payments screen and the provider's webhook stop, and plugins can no longer start a payment."
-        },
         "data": {
           "title": "Data sources",
           "description": "Lists of items that pages show, such as a loop over products.",

@@ -33,7 +33,6 @@ import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0005 point 12).
 import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
-import '../features/payments/server/manifest.ts'
 import '../features/plugin-manager/server/manifest.ts'
 import '../features/publishing/server/manifest.ts'
 // Plugins' jobs and the queue capability (decision 0003 point 8).

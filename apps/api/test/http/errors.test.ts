@@ -60,7 +60,7 @@ describe('the error log over HTTP (decision 0019)', () => {
       throw new Error('The shop could not reach its provider', { cause: open() })
     })
     app.post('/test/unavailable', () => {
-      throw breakerUnavailable(open(), { key: 'payments.errors.unavailable', message: 'Payments are not available just now. Try again in a few minutes.' })
+      throw breakerUnavailable(open(), { key: 'email.errors.unavailable', message: 'Email is not available just now. Try again in a few minutes.' })
     })
     app.post('/test/refuse-plugin-bare', () => {
       assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
@@ -105,7 +105,7 @@ describe('the error log over HTTP (decision 0019)', () => {
     const keyed = await app().request('/test/unavailable', { method: 'POST' })
     expect(keyed.status).toBe(503)
     expect(Number(keyed.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
-    expect(await keyed.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Payments are not available just now. Try again in a few minutes.', key: 'payments.errors.unavailable', params: { host: 'api.mollie.com' } } })
+    expect(await keyed.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Email is not available just now. Try again in a few minutes.', key: 'email.errors.unavailable', params: { host: 'api.mollie.com' } } })
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
   })

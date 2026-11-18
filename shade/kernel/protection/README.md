@@ -63,8 +63,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - **Errors**: `RATE_LIMITED` maps to 429 in `apps/api/src/http/errors.ts`; Hono's own 413 passes through.
   `UNAVAILABLE` (a limit that cannot be counted) maps to 503 with `Retry-After: 5`, and the first of every five
   seconds goes to the error log.
-- **Payment webhook**: `handlePaymentWebhook` in `shade/features/payments/server/payments.ts`, verified by fetching
-  back with the provider's `webhookId` (Mollie's in `shade/features/payments/server/providers/mollie.ts`).
+- **Payment webhook**: the payments plugin's (`shadehq-dev/shade-plugin-payments`, `server/service.ts`), verified by
+  fetching back (`verifyByFetchingBack`) with Mollie's id (`MOLLIE_WEBHOOK_ID` in its `server/mollie.ts`).
 - **Spam checks**: `submitForm` in `shade/features/forms/server/forms.ts`, `submit` in
   `book` in `plugins/appointments/server/service.ts`.
 
@@ -148,8 +148,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
   role does not serve the user API; CORS preflight allowed only for the site
   origin.
-- `shade/test/features/payments/server/providers/mollie.test.ts`: the webhook is verified by fetching back, asking
-  Mollie only about a whole `tr_…` id.
+- shade-plugin-payments `test/server/mollie.test.ts`: the webhook is verified by fetching back, asking Mollie only
+  about a whole `tr_…` id.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
   editor, media, theme, settings, users, tokens, account, plugins, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
