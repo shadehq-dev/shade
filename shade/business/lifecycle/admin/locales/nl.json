@@ -1,0 +1,7 @@
+{
+  "lifecycle": {
+    "errors": {
+      "cannotMove": "Iets dat {from} is, kan niet {to} worden"
+    }
+  }
+}

@@ -223,6 +223,11 @@ export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '.
 // Fiscal records (decision 0055 point 7.9), experimental until a second, different plugin uses them: a document the law
 // keeps, issued in the change's transaction with the next number of the plugin's series, never changed, kept until its
 // end date.
+// The lifecycle guard (decision 0055 point 7.10), experimental until a second, different plugin uses it: a transition table
+// whose `move` writes a status only from a source status, with its audit entry and event in the same transaction.
+export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
+// Terms acceptance (decision 0055 point 7.11), experimental until a second, different plugin uses it.
+export { acceptTerms, termsVersion, type AcceptTermsInput, type TermsAcceptance } from '../business/terms/server/index.ts'
 export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../business/fiscal-records/server/index.ts'
 /**
  * A column referring to a fiscal record the plugin issued. Nullable: once the record's end date has passed, retention

@@ -776,5 +776,5 @@ check it.
 - 18 November 2026: Better Auth behind SHADE's own contract (batch AU1, Dimitri): users sign in through SHADE's own
   user API instead of Better Auth's endpoints at `/api/v1/user/auth/*`; `TeamAuth` and `UserAuth` are opaque handles;
   SHADE's links are in `team_links`; Better Auth's columns moved off `team_members` and `users` into `auth_users` and
-  `user_logins` (migration `0018_team_users_auth_tables_apart`); its tables stay behind each part's `auth-store.ts`
+  `user_logins` (migration `0019_team_users_auth_tables_apart`); its tables stay behind each part's `auth-store.ts`
   (points 2, 3, 5 and 8).

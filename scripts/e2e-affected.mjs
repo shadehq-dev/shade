@@ -54,6 +54,8 @@ export const FEATURE_SPECS = {
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
   'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
+  // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its users.
+  'lifecycle': [],
   'limits': ['usage'],
   'locations': ['locations'],
   'media': ['media', 'trash'],
@@ -81,6 +83,8 @@ export const FEATURE_SPECS = {
   // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
   // tokens, the programs' tokens and the dialog that takes a copy of the instance's data (`TakeDataModal`).
   'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
+  // Terms acceptance (decision 0055 point 7.11): no screen; the Personal data screen lists them, retention purges them.
+  'terms': ['privacy', 'retention'],
   // Tax (decision 0055 point 7.6): the VAT rates screen.
   'tax': ['vat-rates'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],

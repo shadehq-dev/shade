@@ -25,6 +25,7 @@ import forms from '../features/forms/feature.ts'
 import health from '../features/health/feature.ts'
 import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
+import lifecycle from '../business/lifecycle/feature.ts'
 import limits from '../features/limits/feature.ts'
 import mailingLists from '../business/mailing-lists/feature.ts'
 import locations from '../business/locations/feature.ts'
@@ -49,6 +50,7 @@ import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
 import tax from '../business/tax/feature.ts'
 import team from '../features/team/feature.ts'
+import terms from '../business/terms/feature.ts'
 import trash from '../features/trash/feature.ts'
 import users from '../features/users/feature.ts'
 import webhooks from '../features/webhooks/feature.ts'
@@ -76,6 +78,7 @@ registerFeatures({
   health,
   'instance-export': instanceExport,
   kv,
+  lifecycle,
   limits,
   'mailing-lists': mailingLists,
   locations,
@@ -100,6 +103,7 @@ registerFeatures({
   settings,
   tax,
   team,
+  terms,
   trash,
   users,
   webhooks,
