@@ -1,197 +1,71 @@
-import { createHash, randomBytes } from 'node:crypto'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { systemContext } from '../../../kernel/context.ts'
+import { createHash } from 'node:crypto'
 import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
-import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
-import { log } from '../../../kernel/log.ts'
-import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
-import { hitRateLimit } from '../../../kernel/protection/protection.ts'
-import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
-import { earliestAuditDay, recordAudit, writeAuditExport } from '../../audit/server/index.ts'
-import { AuditExportInput, ConfirmAuditExportInput, type AuditExportFormat, type AuditExportFactors, type AuditExportQuery, type AuditExportResult } from '../../audit/shared/index.ts'
-import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
-import type { TeamAuth } from './auth-loader.ts'
-import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf } from './confirm-identity.ts'
-import { activeAdmins } from './directory.ts'
+import { earliestAuditDay, writeAuditExport } from '../../audit/server/index.ts'
+import { AuditExportOptions, type AuditExportFormat, type AuditExportQuery } from '../../audit/shared/index.ts'
+import { composeEmail } from '../../email/server/index.ts'
+import type { DataProducer } from './take-data.ts'
 
 /*
- * Exporting the audit log (decision 0019 point 12). An admin (`audit.export`, the admin role only) signs in again with the
- * password and a second factor, which gives a ticket for five minutes, for that session and that one export: its format
- * and its filters, used once. The export reads the log in one snapshot (a read-only transaction in `repeatable read`)
- * twice: first to count the entries and hash the file, then to stream it. So the audit entry and the email to every
- * admin, written before the first byte, hold the file's SHA-256 and its count, and the browser can check the file it
- * got. One at a time per instance (a lease), ten a day (a counter); one that stops part way counts.
+ * Exporting the audit log (decision 0019 point 12): the producer `audit` of the one way a copy of the instance's data
+ * leaves it (`take-data.ts`: signing in again, the ticket, the limits, the audit entry and the email). An admin
+ * (`audit.export`, the admin role only) takes one export: its format and its filters, bound to the ticket. The export
+ * reads the log in one snapshot (a read-only transaction in `repeatable read`) twice: first to count the entries and hash
+ * the file, then to stream it. So the audit entry and the email to every admin, written before the first byte, hold the
+ * file's SHA-256 and its count, and the browser can check the file it got (the dialog asks for them as the copy's
+ * result). Ten a day, one at a time.
  */
 
-/** How long a confirmation stays good. */
-export const AUDIT_EXPORT_TICKET_TTL_MS = 5 * 60_000
-/** Exports per instance in 24 hours. */
+/** Exports of the audit log per instance in 24 hours (decision 0019 point 12.8). */
 export const AUDIT_EXPORTS_PER_DAY = 10
-/** Tries at signing in again, per admin in 15 minutes. */
-export const AUDIT_EXPORT_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as const
-/** The lease one export holds while it reads and streams; renewed while it goes on. */
-const EXPORT_LEASE = 'audit.export'
-const EXPORT_LEASE_TTL_MS = 60_000
 
-export const NEEDS_SECOND_FACTOR_FOR_EXPORT = { key: 'audit.export.errors.needsSecondFactor' }
-
-/** Who asks, as the team's Better Auth knows the request. */
-export interface ExportIdentity {
-  auth: TeamAuth
-  headers: Headers
-}
-
-/** What a ticket is bound to. */
-interface Ticket {
-  memberId: string
-  sessionId: string
-  format: AuditExportFormat
-  query: AuditExportQuery
-}
-
-const tickets = oneTimeTickets<Ticket>('audit:export-ticket', AUDIT_EXPORT_TICKET_TTL_MS)
-
-/** What an export started with a ticket holds, kept for the admin and session that started it. */
-interface StoredResult extends AuditExportResult {
-  memberId: string
-  sessionId: string
-}
-
-const resultKey = (ticket: string) => `audit:export-result:${createHash('sha256').update(ticket).digest('hex')}`
-
-/** The admin's own second factors, whether email is set up and the first day the log holds, for the dialog. Permission: `audit.export`. */
-export async function auditExportFactors(ctx: ServiceContext): Promise<AuditExportFactors> {
-  assertCan(ctx.actor, 'audit.export')
-  assertInPerson(ctx.actor)
-  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db), earliest: await earliestAuditDay(ctx.db) }
-}
-
-/** An export is refused until email is set up, so every admin is always told (decision 0019 point 12.6). */
-async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
-  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'audit.export.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when the audit log is exported')
-}
-
-/** A passkey challenge for signing in again, with its cookie. Permission: `audit.export`. */
-export async function auditExportPasskeyOptions(ctx: ServiceContext, identity: ExportIdentity): Promise<{ value: unknown, headers: Headers }> {
-  assertCan(ctx.actor, 'audit.export')
-  assertInPerson(ctx.actor)
-  return passkeyConfirmationOptions(ctx, identity.auth, identity.headers)
-}
+const formatName = (format: AuditExportFormat) => format === 'csv' ? 'CSV' : 'NDJSON'
 
 /**
- * Signing in again before an export: the password and a two-factor code or a passkey (decision 0019 point 12.5).
- * - Permission: `audit.export`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; VALIDATION for filters the export does not
- *   take (no days, more than 366 of them) and for a wrong password or factor; RATE_LIMITED after 5 tries in 15 minutes.
- * - Returns a ticket for five minutes, bound to this admin, this session, the format and the filters, used once.
+ * The audit log export as a copy an admin takes: action `audit.export`, options `{ format, query }` (VALIDATION for
+ * filters the export does not take: no days, more than 366 of them). The dialog gets the first day the log holds
+ * (`earliest`), and the result the count and SHA-256 (`entries`, `sha256`), as audited and emailed. The snapshot is
+ * given back when the body ends, fails or is dropped.
  */
-export async function confirmAuditExport(ctx: ServiceContext, identity: ExportIdentity, input: ConfirmAuditExportInput): Promise<{ ticket: string, expiresAt: string }> {
-  assertCan(ctx.actor, 'audit.export')
-  assertInPerson(ctx.actor)
-  await assertEmailSetUp(ctx)
-  const { password, code, passkey, format, query } = parseInput(ConfirmAuditExportInput, input)
-  if (!ctx.cache) throw new Error('confirmAuditExport needs the cache port on the context')
-  const memberId = ctx.actor.id
-  const factors = await secondFactorsOf(ctx.db, memberId)
-  if (!factors.twoFactor && !factors.passkey) throw forbidden(NEEDS_SECOND_FACTOR_FOR_EXPORT, 'Set up two-factor or a passkey on your account page before you export the audit log')
-  const attempt = await hitRateLimit(ctx.counters, `audit.export-confirm:${memberId}`, AUDIT_EXPORT_ATTEMPTS.limit, AUDIT_EXPORT_ATTEMPTS.windowMs)
-  if (!attempt.allowed) throw new ShadeError('RATE_LIMITED', 'Too many attempts to sign in again. Try again in a quarter of an hour.')
-  const confirmed = await confirmIdentity(ctx, identity.auth, identity.headers, { password, ...(code !== undefined ? { code } : {}), ...(passkey !== undefined ? { passkey } : {}) })
-  if (!confirmed) {
-    throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
-  }
-  return tickets.issue(ctx.cache, { memberId, sessionId: confirmed.sessionId, format, query })
-}
-
-/** What the API streams to the browser. */
-export interface AuditExport {
-  filename: string
-  contentType: string
-  /** The file's exact size, its SHA-256 (hex) and how many entries it holds: the same as in the audit entry. */
-  bytes: number
-  sha256: string
-  entries: number
-  body: AsyncIterable<Uint8Array>
-}
-
-/**
- * Starts an export (decision 0019 points 12.2 to 12.8).
- * - Permission: `audit.export`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, less than five
- *   minutes ago (it is used up either way); CONFLICT while another export runs; RATE_LIMITED past ten in 24 hours.
- * - Reads the entries in one snapshot: once for the count, size and SHA-256, which are audited (`audit.export`, with the
- *   format, the filters and the IP as a keyed hash) and emailed to every admin before the first byte; then again as the
- *   body, whose hash is checked at its end. The snapshot and the lease are given back when the body ends, fails or is
- *   dropped.
- */
-export async function startAuditExport(ctx: ServiceContext, identity: ExportIdentity, input: AuditExportInput, request: { ip: string | null }): Promise<AuditExport> {
-  assertCan(ctx.actor, 'audit.export')
-  assertInPerson(ctx.actor)
-  await assertEmailSetUp(ctx)
-  const { ticket } = parseInput(AuditExportInput, input)
-  if (!ctx.cache || !ctx.leases) throw new Error('startAuditExport needs the cache and leases ports on the context')
-  const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const bound = await tickets.take(ctx.cache, ticket)
-  if (!bound || bound.memberId !== ctx.actor.id || bound.sessionId !== sessionId) {
-    throw forbidden({ key: 'audit.export.errors.confirmationLapsed' }, 'Sign in again to export: that confirmation was used, has expired, or is for another session')
-  }
-  const { format, query } = bound
-
-  const stop = new AbortController()
-  const lease = await ctx.leases.hold(EXPORT_LEASE, EXPORT_LEASE_TTL_MS, `export-${randomBytes(6).toString('hex')}`, stop.signal)
-  if (!lease) throw conflict({ key: 'audit.export.errors.running' }, 'Another export of the audit log is running. Try again when it is done.')
-  let snapshot: Snapshot | null = null
-  try {
-    const day = await hitRateLimit(ctx.counters, 'audit.export', AUDIT_EXPORTS_PER_DAY, 24 * 60 * 60_000)
-    if (!day.allowed) throw new ShadeError('RATE_LIMITED', `The audit log can be exported at most ${AUDIT_EXPORTS_PER_DAY} times a day. Try again tomorrow.`, undefined, { key: 'audit.export.errors.perDay', params: { count: AUDIT_EXPORTS_PER_DAY } })
-    snapshot = await openSnapshot(ctx.db, 'an audit log export')
-    const tx = snapshot.tx
-    const file = await measure(counted => writeAuditExport(tx, query, format, counted))
-    const ipHash = request.ip && ctx.vault ? ctx.vault.hash(request.ip) : null
-    await recordAudit(ctx.db, ctx, {
-      action: 'audit.export',
-      targetType: 'audit_log',
-      summary: `Exported ${file.entries} audit ${file.entries === 1 ? 'entry' : 'entries'} as ${format === 'csv' ? 'CSV' : 'NDJSON'} (${query.from} to ${query.to})`,
-      meta: { format, query, entries: file.entries, bytes: file.bytes, sha256: file.sha256, ipHash }
-    })
-    await emailAdmins(ctx, format, query, file)
-    const filename = `audit-log-${query.from}-to-${query.to}.${format}`
-    // The browser saves the file as it streams, so it cannot read the answer's headers: it asks for these instead.
-    await ctx.cache.set(resultKey(ticket), { memberId: ctx.actor.id, sessionId, filename, ...file } satisfies StoredResult, AUDIT_EXPORT_TICKET_TTL_MS)
-    const opened = snapshot
-    const body = checked(writeAuditExport(opened.tx, query, format), file.sha256)
-    return {
-      filename,
-      contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8',
-      ...file,
-      body: whenStreamEnds(body, () => {
-        opened.close()
-        stop.abort()
-      })
+export const auditDataProducer: DataProducer<{ format: AuditExportFormat, query: AuditExportQuery }> = {
+  kind: 'audit',
+  action: 'audit.export',
+  source: 'audit',
+  options: AuditExportOptions,
+  perDay: AUDIT_EXPORTS_PER_DAY,
+  details: async ctx => ({ earliest: await earliestAuditDay(ctx.db) }),
+  prepare: async (ctx, { format, query }) => {
+    let snapshot: Snapshot | null = null
+    try {
+      snapshot = await openSnapshot(ctx.db, 'an audit log export')
+      const tx = snapshot.tx
+      const file = await measure(counted => writeAuditExport(tx, query, format, counted))
+      const opened = snapshot
+      return {
+        filename: `audit-log-${query.from}-to-${query.to}.${format}`,
+        contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8',
+        bytes: file.bytes,
+        body: checked(writeAuditExport(opened.tx, query, format), file.sha256),
+        audit: {
+          targetType: 'audit_log',
+          summary: `Exported ${file.entries} audit ${file.entries === 1 ? 'entry' : 'entries'} as ${formatName(format)} (${query.from} to ${query.to})`,
+          meta: { format, query, entries: file.entries, sha256: file.sha256 }
+        },
+        result: { entries: file.entries, sha256: file.sha256 },
+        email: (db, language, about) => composeEmail(db, 'alerts.audit-exported', language, {
+          ...about,
+          format: formatName(format),
+          entries: String(file.entries),
+          from: query.from,
+          to: query.to,
+          sha256: file.sha256
+        }),
+        close: () => opened.close()
+      }
+    } catch (error) {
+      snapshot?.close()
+      throw error
     }
-  } catch (error) {
-    snapshot?.close()
-    stop.abort()
-    throw error
   }
-}
-
-/**
- * What the export started with `ticket` holds: its file name, count, size and SHA-256, as audited and emailed, for the
- * dialog to show while the browser saves the file (decision 0019 point 12, As built point 3). Permission: `audit.export`, in
- * person; NOT_FOUND before the export started, five minutes after, and for another admin or session.
- */
-export async function auditExportResult(ctx: ServiceContext, identity: ExportIdentity, input: AuditExportInput): Promise<AuditExportResult> {
-  assertCan(ctx.actor, 'audit.export')
-  assertInPerson(ctx.actor)
-  const { ticket } = parseInput(AuditExportInput, input)
-  if (!ctx.cache) throw new Error('auditExportResult needs the cache port on the context')
-  const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const stored = await ctx.cache.get<StoredResult>(resultKey(ticket))
-  if (!stored || stored.memberId !== ctx.actor.id || stored.sessionId !== sessionId) {
-    throw notFound({ key: 'audit.export.errors.noResult' }, 'No export was started with that confirmation in this session')
-  }
-  const { filename, entries, bytes, sha256 } = stored
-  return { filename, entries, bytes, sha256 }
 }
 
 /** The file read once: its size, SHA-256 and entries, without keeping it. */
@@ -217,27 +91,4 @@ async function* checked(body: AsyncIterable<Uint8Array>, sha256: string): AsyncI
     yield chunk
   }
   if (hash.digest('hex') !== sha256) throw new Error('The audit log export changed while it streamed')
-}
-
-/** Tells every active admin, in their own admin language, in the wording an admin may edit (decision 0010 point 30; 0019 point 12.6). Never throws. */
-async function emailAdmins(ctx: ServiceContext, format: AuditExportFormat, query: AuditExportQuery, file: { entries: number, sha256: string }): Promise<void> {
-  try {
-    if (!await isEmailConfigured(ctx.db)) return
-    const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
-    const { siteName } = await readSiteSettings(ctx.db)
-    for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const mail = await composeEmail(ctx.db, 'alerts.audit-exported', language, {
-        siteName: siteName || 'SHADE',
-        who: ctx.actor?.name ?? 'An admin',
-        format: format === 'csv' ? 'CSV' : 'NDJSON',
-        entries: String(file.entries),
-        from: query.from,
-        to: query.to,
-        sha256: file.sha256
-      })
-      await sendEmail(systemContext(ctx, 'audit', ctx.via), { to, ...mail }, { source: 'audit' })
-    }
-  } catch (error) {
-    log.error('could not tell the admins about an audit log export', { error })
-  }
 }

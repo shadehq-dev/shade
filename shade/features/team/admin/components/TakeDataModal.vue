@@ -1,27 +1,34 @@
 <script setup lang="ts">
-import type { TakeDataFactors } from '../../shared/take-data'
+import type { TakeDataFactors, TakeDataResult } from '../../shared/take-data'
 
 /**
  * Taking a copy of the instance's data (decision 0003 point 10), for every kind: the kind's own words on what the file
  * is (its props and the default slot), then signing in again with the password and a two-factor code or a passkey. The
  * confirmation gives a ticket for five minutes, and a form post with it makes the browser save the file as it streams.
  * Without email set up, the dialog says so and links to the Email screen (every admin is emailed about each copy); an
- * admin with neither second factor is sent to their account page before anything is asked.
+ * admin with neither second factor is sent to their account page before anything is asked. A kind that shows what the
+ * copy holds (`showResult`: the audit export's count and SHA-256) asks for it with the same ticket while the browser
+ * saves the file, and shows it in the `done` slot.
  */
 const props = defineProps<{
-  /** The kind of copy: `backup`. */
+  /** The kind of copy: `backup`, `instance` or `audit`. */
   kind: string
   /** What to take, as the kind takes it (a backup's `{ id }`). */
   options?: Record<string, unknown>
   title: string
   /** The confirm button's label, such as "Download". */
   confirmLabel: string
-  /** The toast's help once the browser saves the file. */
+  /** The toast once the browser saves the file: its title ("The download has started") and its help. */
+  started: string
   startedHelp: string
   /** The toast's title when it could not start. */
   failed: string
+  /** What the kind still needs before it can be taken (an audit export's days): the button waits. */
+  blocked?: boolean
+  /** Ask for what the copy holds once it starts, and show it in the `done` slot. */
+  showResult?: boolean
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], factors: [TakeDataFactors] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -38,18 +45,20 @@ const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
 const code = ref('')
 const busy = ref(false)
+const done = ref<TakeDataResult | null>(null)
 
 onMounted(async () => {
   try {
     factors.value = await $fetch<TakeDataFactors>(`${base.value}/factors`)
     method.value = factors.value.twoFactor ? 'code' : 'passkey'
+    emit('factors', factors.value)
   } catch (error) {
     loadError.value = apiErrorMessage(error)
   }
 })
 
 const hasSecondFactor = computed(() => !!factors.value && (factors.value.twoFactor || factors.value.passkey))
-const ready = computed(() => hasSecondFactor.value && !!password.value && (method.value === 'passkey' || !!code.value.trim()))
+const ready = computed(() => hasSecondFactor.value && !props.blocked && !!password.value && (method.value === 'passkey' || !!code.value.trim()))
 
 /** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
 async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
@@ -79,6 +88,20 @@ function saveWith(ticket: string) {
   form.remove()
 }
 
+/** How often, and how many times, the dialog asks for what the copy holds: it is known before the file's first byte. */
+const RESULT_EVERY_MS = 1000
+const RESULT_TRIES = 60
+
+/** What the copy holds, once the server has measured it; null when it never started. */
+async function resultOf(ticket: string): Promise<TakeDataResult | null> {
+  for (let tries = 0; tries < RESULT_TRIES && open.value; tries++) {
+    await new Promise(resolve => setTimeout(resolve, RESULT_EVERY_MS))
+    const result = await $fetch<TakeDataResult>(`${base.value}/result`, { method: 'POST', body: { ticket } }).catch(() => null)
+    if (result) return result
+  }
+  return null
+}
+
 async function take() {
   busy.value = true
   try {
@@ -89,7 +112,12 @@ async function take() {
       body: { password: password.value, ...factor, options: props.options ?? {} }
     })
     saveWith(ticket)
-    toast.add({ title: t('team.takeData.started'), description: props.startedHelp, color: 'success' })
+    if (props.showResult) {
+      done.value = await resultOf(ticket)
+      if (!done.value) toast.add({ title: props.failed, description: t('team.takeData.noResult'), color: 'error' })
+      return
+    }
+    toast.add({ title: props.started, description: props.startedHelp, color: 'success' })
     open.value = false
   } catch (error) {
     toast.add({ title: props.failed, description: apiErrorMessage(error), color: 'error' })
@@ -109,10 +137,13 @@ async function take() {
     :close="!busy"
   >
     <template #body>
-      <div class="flex flex-col gap-4 text-sm" data-testid="take-data">
+      <div v-if="done" class="flex flex-col gap-3 text-sm" data-testid="take-data-done">
+        <slot name="done" :result="done" />
+      </div>
+      <div v-else class="flex flex-col gap-4 text-sm" data-testid="take-data">
         <slot />
-        <p class="text-muted">
-          {{ t('team.takeData.seen') }}
+        <p v-if="factors" class="text-muted">
+          {{ t('team.takeData.seen', { count: factors.perDay }) }}
         </p>
 
         <p v-if="!factors && !loadError" class="text-muted">
@@ -199,21 +230,28 @@ async function take() {
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('common.actions.cancel')"
-          :disabled="busy"
+          v-if="done"
+          :label="t('team.takeData.close')"
           @click="open = false"
         />
-        <UButton
-          v-if="!factors || factors.email"
-          icon="i-lucide-download"
-          :label="confirmLabel"
-          :loading="busy"
-          :disabled="!ready"
-          data-testid="take-data-confirm"
-          @click="take"
-        />
+        <template v-else>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            :label="t('common.actions.cancel')"
+            :disabled="busy"
+            @click="open = false"
+          />
+          <UButton
+            v-if="!factors || factors.email"
+            icon="i-lucide-download"
+            :label="confirmLabel"
+            :loading="busy"
+            :disabled="!ready"
+            data-testid="take-data-confirm"
+            @click="take"
+          />
+        </template>
       </div>
     </template>
   </UModal>

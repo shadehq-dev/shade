@@ -140,7 +140,7 @@ describe('downloading a backup (decision 0003 point 10)', () => {
     const listed = await listDownloadableBackups(as(ann), source())
     expect(listed.map(backup => backup.id)).toEqual([second.id, first.id])
     expect(listed[0]!.bytes).toBeGreaterThan(second.parts.reduce((total, part) => total + part.bytes, 0))
-    expect(await takeDataFactors(as(ann), producer())).toEqual({ twoFactor: true, passkey: false, email: true })
+    expect(await takeDataFactors(as(ann), producer())).toEqual({ twoFactor: true, passkey: false, email: true, perDay: 5 })
 
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')

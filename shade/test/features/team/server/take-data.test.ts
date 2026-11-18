@@ -10,6 +10,8 @@ import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { backupDataProducer } from '../../../../features/backups/server/download.ts'
+import { instanceDataProducer } from '../../../../features/instance-export/server/export.ts'
+import { auditDataProducer } from '../../../../features/team/server/audit-export.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
 import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
@@ -137,7 +139,7 @@ describe('taking a copy of the instance\'s data (decision 0003 point 10)', () =>
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     const token = context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['backups.download', 'instance.export'] } })
     const plugin = context(pluginActor('probe'))
-    for (const producer of [backupDataProducer(null), alpha, beta]) {
+    for (const producer of [backupDataProducer(null), instanceDataProducer, auditDataProducer, alpha, beta]) {
       for (const who of [as(editor), token, plugin]) {
         await expect(takeDataFactors(who, producer), producer.kind).rejects.toMatchObject({ code: 'FORBIDDEN' })
         await expect(takeDataPasskeyOptions(who, producer, identity(annCookie)), producer.kind).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -145,7 +147,7 @@ describe('taking a copy of the instance\'s data (decision 0003 point 10)', () =>
         await expect(startTakeData(who, producer, identity(annCookie), { ticket: 'made-up' }, { ip: null }), producer.kind).rejects.toMatchObject({ code: 'FORBIDDEN' })
       }
     }
-    expect(await takeDataFactors(as(ann), alpha)).toEqual({ twoFactor: true, passkey: false, email: true })
+    expect(await takeDataFactors(as(ann), alpha)).toEqual({ twoFactor: true, passkey: false, email: true, perDay: TAKE_DATA_PER_DAY })
   })
 
   it('binds a ticket to its kind and its options, takes it once, and checks what to take before signing in again', async () => {
@@ -174,7 +176,7 @@ describe('taking a copy of the instance\'s data (decision 0003 point 10)', () =>
   it('refuses until email is set up, so every admin is always told', async () => {
     const ticket = await ticketFor(alpha)
     await test.db.delete(providerSettings)
-    expect(await takeDataFactors(as(ann), alpha)).toEqual({ twoFactor: true, passkey: false, email: false })
+    expect(await takeDataFactors(as(ann), alpha)).toEqual({ twoFactor: true, passkey: false, email: false, perDay: TAKE_DATA_PER_DAY })
     const refused = { code: 'CONFLICT', key: 'team.takeData.errors.emailNotSetUp' }
     await expect(confirmTakeData(as(ann), alpha, identity(annCookie), { password: PASSWORD, code: code(), options: { word: 'hello' } })).rejects.toMatchObject(refused)
     await expect(take(alpha, ticket)).rejects.toMatchObject(refused)

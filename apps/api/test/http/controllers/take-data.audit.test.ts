@@ -10,7 +10,7 @@ import { cookieOf, JSON_HEADERS as json } from '../../testing/http.ts'
 import { totp } from '../../../../../shade/test/testing/team-auth.ts'
 
 /*
- * Exporting the audit log through the admin's API (decision 0019 point 12): session only, admins only, signing in again first;
+ * Exporting the audit log through the admin's API (`/api/instance/data/audit/…`, decision 0019 point 12): session only, admins only, signing in again first;
  * the answer is the file to save, with its exact size, its SHA-256 and its entry count in headers.
  */
 describe('the audit log export routes', () => {
@@ -50,16 +50,16 @@ describe('the audit log export routes', () => {
   })
 
   it('confirms and answers with the file to save, its size, hash and count', async () => {
-    const factors = await request('/api/audit/export/factors', { headers: { cookie: cookies.admin! } })
+    const factors = await request('/api/instance/data/audit/factors', { headers: { cookie: cookies.admin! } })
     expect(factors.status).toBe(200)
-    expect(await factors.json()).toEqual({ twoFactor: true, passkey: false, email: true, earliest: TODAY })
+    expect(await factors.json()).toEqual({ twoFactor: true, passkey: false, email: true, perDay: 10, earliest: TODAY })
 
-    const confirm = await request('/api/audit/export/confirm', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ password: PASSWORD, code: code(), format: 'ndjson', query: { from: TODAY, to: TODAY } }) })
+    const confirm = await request('/api/instance/data/audit/confirm', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ password: PASSWORD, code: code(), options: { format: 'ndjson', query: { from: TODAY, to: TODAY } } }) })
     expect(confirm.status).toBe(200)
     const { ticket } = await confirm.json() as { ticket: string }
 
     // A form post, as the dialog sends it: the browser saves the file as it streams.
-    const answer = await request('/api/audit/export', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
+    const answer = await request('/api/instance/data/audit', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(answer.status).toBe(200)
     expect(answer.headers.get('content-type')).toBe('application/x-ndjson; charset=utf-8')
     expect(answer.headers.get('content-disposition')).toContain(`filename="audit-log-${TODAY}-to-${TODAY}.ndjson"`)
@@ -71,18 +71,18 @@ describe('the audit log export routes', () => {
     expect(lines).toHaveLength(Number(answer.headers.get('x-shade-entries')))
 
     // What the dialog shows meanwhile: the same count and hash.
-    const result = await request('/api/audit/export/result', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ ticket }) })
+    const result = await request('/api/instance/data/audit/result', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ ticket }) })
     expect(await result.json()).toEqual({ filename: `audit-log-${TODAY}-to-${TODAY}.ndjson`, entries: lines.length, bytes: file.length, sha256: answer.headers.get('x-shade-sha256') })
 
     // The ticket is used up.
-    const again = await request('/api/audit/export', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
+    const again = await request('/api/instance/data/audit', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(again.status).toBe(403)
   })
 
   it('refuses editors, tokens and other sites', async () => {
-    expect((await request('/api/audit/export/factors', { headers: { cookie: cookies.editor! } })).status).toBe(403)
-    expect((await request('/api/audit/export/factors', { headers: { authorization: 'Bearer shade_nothing' } })).status).toBe(401)
-    const elsewhere = await request('/api/audit/export', { method: 'POST', headers: { ...json, origin: 'https://evil.example', cookie: cookies.admin! }, body: JSON.stringify({ ticket: 'x' }) })
+    expect((await request('/api/instance/data/audit/factors', { headers: { cookie: cookies.editor! } })).status).toBe(403)
+    expect((await request('/api/instance/data/audit/factors', { headers: { authorization: 'Bearer shade_nothing' } })).status).toBe(401)
+    const elsewhere = await request('/api/instance/data/audit', { method: 'POST', headers: { ...json, origin: 'https://evil.example', cookie: cookies.admin! }, body: JSON.stringify({ ticket: 'x' }) })
     expect(elsewhere.status).toBe(403)
   })
 })

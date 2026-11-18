@@ -31,7 +31,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 export const FEATURE_SPECS = {
   'ai': ['ai-changes'],
   'audit': ['audit', 'audit-export'],
-  'backups': ['backups', 'backup-download', 'maintenance'],
+  'backups': ['backups', 'take-data', 'maintenance'],
   'cache': [],
   'calendars': [],
   'consent': ['privacy'],
@@ -50,7 +50,7 @@ export const FEATURE_SPECS = {
   'files': ['plugins-processes'],
   'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
-  'instance-export': ['instance-export'],
+  'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],
   'locations': ['locations'],
@@ -78,7 +78,7 @@ export const FEATURE_SPECS = {
   'programs': ['programs'],
   // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
   // tokens, the programs' tokens and the dialog that takes a copy of the instance's data (`TakeDataModal`).
-  'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs', 'backup-download'],
+  'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
   // Tax (decision 0055 point 7.6): the VAT rates screen.
   'tax': ['vat-rates'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
@@ -88,13 +88,13 @@ export const FEATURE_SPECS = {
 
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
-  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
+  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
-  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'locations': ['locations'], 'media': ['media'],
+  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['backup-download'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
   'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 

@@ -68,34 +68,6 @@ export const AuditExportQuery = z.strictObject({
 })
 export type AuditExportQuery = z.infer<typeof AuditExportQuery>
 
-/** `POST /api/audit/export/confirm`: signing in again (decision 0019 point 12.5) for one export, its format and its filters. */
-export const ConfirmAuditExportInput = z.strictObject({
-  password: z.string().min(1).max(256),
-  /** A TOTP or backup code. */
-  code: z.string().trim().min(1).max(40).optional(),
-  /** A passkey assertion as the browser gives it. */
-  passkey: z.record(z.string(), z.unknown()).optional(),
-  format: AuditExportFormat,
-  query: AuditExportQuery
-})
-export type ConfirmAuditExportInput = z.infer<typeof ConfirmAuditExportInput>
-
-/** `POST /api/audit/export`: the ticket the confirmation gave. */
-export const AuditExportInput = z.strictObject({ ticket: z.string().min(1).max(200) })
-export type AuditExportInput = z.infer<typeof AuditExportInput>
-
-/** `GET /api/audit/export/factors`: the admin's second factors, whether email is set up, and the first day the log still holds (null when empty). */
-/** What an export holds, as audited and emailed: the dialog shows it while the browser saves the file. */
-export interface AuditExportResult {
-  filename: string
-  entries: number
-  bytes: number
-  sha256: string
-}
-
-export interface AuditExportFactors {
-  twoFactor: boolean
-  passkey: boolean
-  email: boolean
-  earliest: string | null
-}
+/** What one export takes (decision 0019 point 12): its format and its filters, as the options of the kind `audit`, bound to the ticket. */
+export const AuditExportOptions = z.strictObject({ format: AuditExportFormat, query: AuditExportQuery })
+export type AuditExportOptions = z.infer<typeof AuditExportOptions>

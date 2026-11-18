@@ -57,6 +57,7 @@ const sizeOf = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
       :options="{ id: chosen.id }"
       :title="t('backups.download.modalTitle')"
       :confirm-label="t('backups.download.confirm')"
+      :started="t('backups.download.started')"
       :started-help="t('backups.download.startedHelp')"
       :failed="t('backups.download.failed')"
       @close="chosen = null"

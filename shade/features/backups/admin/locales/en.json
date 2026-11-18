@@ -73,6 +73,7 @@
       "what": "Backup {id}, taken {date}: one .tar file of {size}, with a README on restoring it.",
       "keyNote": "The file is encrypted. To open it you need the backup key, which is never in the admin. Ask whoever runs your server.",
       "confirm": "Download",
+      "started": "The download has started",
       "startedHelp": "Your browser saves the file. A large backup takes a while.",
       "failed": "Could not download the backup"
     }
