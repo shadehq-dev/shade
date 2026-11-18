@@ -64,7 +64,7 @@ const { busy: installing, run: install } = useApiAction(async (accepted: Record<
 </script>
 
 <template>
-  <section class="flex flex-col gap-3 rounded-md p-4 ring ring-default" data-testid="plugin-uploads">
+  <section class="flex flex-col gap-3 rounded-xl p-4 ring ring-default" data-testid="plugin-uploads">
     <div class="flex items-start gap-4">
       <div class="min-w-0 flex-1">
         <h2 class="font-semibold text-highlighted">

@@ -102,7 +102,7 @@ const shown = (result: { filename: string, entries?: unknown, sha256?: unknown }
         <p>{{ t('audit.export.done', { count: shown(result).count, file: shown(result).file }) }}</p>
         <div class="flex flex-col gap-1">
           <span class="text-muted">{{ t('audit.export.sha256') }}</span>
-          <code class="break-all rounded-md bg-muted p-2 text-xs" data-testid="audit-export-sha256">{{ shown(result).sha256 }}</code>
+          <code class="break-all rounded-lg bg-muted p-2 text-xs" data-testid="audit-export-sha256">{{ shown(result).sha256 }}</code>
         </div>
         <p class="text-muted">
           {{ t('audit.export.doneHelp') }}

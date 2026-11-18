@@ -40,7 +40,7 @@ async function submit() {
 
 <template>
   <div class="flex flex-col gap-4 text-sm" data-testid="publish-schedule-form">
-    <ul v-if="schedules.pending.value.length" class="flex flex-col divide-y divide-default rounded-md ring ring-default" data-testid="publish-schedule-pending">
+    <ul v-if="schedules.pending.value.length" class="flex flex-col divide-y divide-default rounded-xl ring ring-default" data-testid="publish-schedule-pending">
       <li v-for="item in schedules.pending.value" :key="item.id" class="flex items-center gap-2 px-3 py-2">
         <UIcon :name="item.action === 'publish' ? 'i-lucide-upload' : 'i-lucide-eye-off'" class="size-4 shrink-0 text-muted" />
         <span class="flex-1">

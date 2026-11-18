@@ -71,7 +71,7 @@ What changed against the old records:
      about one address across core and every plugin, including plugins that are switched off and the backups of
      uninstalled ones (found, but kept whole, since a backup holds other people's data too). What the law keeps (orders,
      paid payments) is counted instead of deleted, and so are a team member's account and their entries in the audit
-     log, which are security records. (to be built, [0055](0055-the-business-layer.md) point 7.9) A fiscal record
+     log, which are security records. A fiscal record ([0055](0055-the-business-layer.md) point 7.9)
      (an issued invoice, credit invoice or receipt) is kept by law: core's privacy owns that rule, so an erasure
      counts it as kept, with its end date (seven years in the Netherlands), and erases it once that date has passed.
      A source that keeps nothing personal says why (`keepReason`). A source that fails
@@ -537,4 +537,6 @@ What changed against the old records:
 - 18 November 2026: principles review (Dimitri): point 3: SHADE needs no outside service to run; every outside call is declared, off by default, through the outbound path with a breaker, to the EU or the client's own servers unless the docs name the transfer; "European first" became the EU or the client's own servers by default; the Cloudflare forwarder stays, off by default, its transfer named.
 - 18 November 2026 (EB4): point 9: the VAT rates are the business's, on Settings, *VAT rates*, in core's tax part, with the
   VIES switch there; the rate check before a release is SHADE's ([0055](0055-the-business-layer.md) point 7.6).
+- 18 November 2026 (EB5): point 3: fiscal records built; an erasure counts them as kept until 1 January of the eighth
+  year after their year of issue, and retention deletes them after ([0055](0055-the-business-layer.md) point 7.9).
 - 18 November 2026: the audit log export and the instance export leave the instance the one way every copy of its data does (point 3; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10, F4b and F4c).

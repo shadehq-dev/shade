@@ -173,7 +173,7 @@ async function restore(version: VersionSummary) {
               @click="restore(version)"
             />
           </div>
-          <div v-if="expanded === version.id" class="mt-2 flex flex-col gap-3 rounded-md bg-elevated/50 p-2 text-sm">
+          <div v-if="expanded === version.id" class="mt-2 flex flex-col gap-3 rounded-lg bg-elevated/50 p-2 text-sm">
             <p v-if="previews[version.id] === undefined" class="text-muted">
               {{ t('entries.history.loading') }}
             </p>

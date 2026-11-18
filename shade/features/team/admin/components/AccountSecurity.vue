@@ -223,7 +223,7 @@ onMounted(async () => {
         <div class="flex flex-wrap items-start gap-4">
           <!-- eslint-disable vue/no-v-html -- the QR code is SVG this screen made itself -->
           <div
-            class="size-44 rounded-md bg-white p-2 text-black"
+            class="size-44 rounded-lg bg-white p-2 text-black"
             role="img"
             :aria-label="t('team.security.qrLabel')"
             v-html="qr"
@@ -289,7 +289,7 @@ onMounted(async () => {
         </p>
       </div>
       <ListError v-if="keysError" :error="keysError" @retry="loadKeys()" />
-      <ul v-else-if="keys.length" class="divide-y divide-default rounded-md border border-default">
+      <ul v-else-if="keys.length" class="divide-y divide-default rounded-xl border border-default">
         <li v-for="key in keys" :key="key.id" class="flex items-center justify-between gap-2 px-3 py-2 text-sm">
           <form v-if="renaming === key.id" class="flex flex-1 items-center gap-2" @submit.prevent="saveRename(key)">
             <UInput

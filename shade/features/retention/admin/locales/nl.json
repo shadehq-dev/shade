@@ -49,7 +49,9 @@
       "emailSuppressions": "Geblokkeerde e-mailadressen",
       "consentReceipts": "Toestemmingsbewijzen",
       "consentReceiptsHelp": "De keuze van een bezoeker in de toestemmingsbanner waar een categorie bewijs vraagt: de categorieën en of elk werd toegestaan, geen adres of browser. Vast 3 jaar bewaard.",
-      "codes": "Codes en links die niet meer werken"
+      "codes": "Codes en links die niet meer werken",
+      "fiscalRecords": "Fiscale stukken (facturen, creditfacturen)",
+      "fiscalRecordsHelp": "Wettelijk bewaard: zeven jaar vanaf het einde van het jaar waarin ze zijn uitgegeven, daarna verwijderd. De termijn is niet te wijzigen."
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

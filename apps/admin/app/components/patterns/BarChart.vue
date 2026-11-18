@@ -38,7 +38,7 @@ const heights = { sm: 'h-28', md: 'h-40' } as const
 <template>
   <div class="flex flex-col gap-1">
     <div
-      class="flex items-end gap-px rounded-md border border-default p-2"
+      class="flex items-end gap-px rounded-xl border border-default p-2"
       :class="heights[size]"
       role="img"
       :aria-label="`${caption}. ${summary}`"

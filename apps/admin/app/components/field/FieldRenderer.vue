@@ -107,7 +107,7 @@ const help = computed(() => locked.value
     </fieldset>
     <div
       v-if="outdated"
-      class="mt-2 flex flex-col items-start gap-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-sm"
+      class="mt-2 flex flex-col items-start gap-2 rounded-xl border border-warning/40 bg-warning/5 p-2 text-sm"
       data-testid="field-outdated"
     >
       <p class="min-w-0 break-words">

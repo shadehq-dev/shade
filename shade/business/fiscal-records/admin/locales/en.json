@@ -1,0 +1,9 @@
+{
+  "fiscalRecords": {
+    "errors": {
+      "filesOff": "Private files are switched off, and fiscal records with them",
+      "kind": "A fiscal record’s kind is small letters, digits and hyphens",
+      "contact": "Not a contact"
+    }
+  }
+}

@@ -199,7 +199,7 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
             </dt>
             <dd>{{ selected.summary }}</dd>
           </dl>
-          <pre v-if="selected?.meta" class="mt-4 overflow-auto rounded-md bg-muted p-3 text-xs">{{ JSON.stringify(selected.meta, null, 2) }}</pre>
+          <pre v-if="selected?.meta" class="mt-4 overflow-auto rounded-lg bg-muted p-3 text-xs">{{ JSON.stringify(selected.meta, null, 2) }}</pre>
         </template>
       </USlideover>
       <AuditExportModal v-if="exporting" :filters="exportFilters" @close="exporting = false" />

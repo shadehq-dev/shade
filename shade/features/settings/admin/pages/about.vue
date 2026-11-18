@@ -51,7 +51,7 @@ const packages = computed<ThirdPartyLicence[]>(() => {
           <h2 id="about-notice" class="text-base font-semibold text-highlighted">
             {{ t('settings.about.notice') }}
           </h2>
-          <pre v-if="about.notice" class="overflow-x-auto rounded-md bg-elevated p-4 font-mono text-sm whitespace-pre-wrap" data-testid="about-notice">{{ about.notice }}</pre>
+          <pre v-if="about.notice" class="overflow-x-auto rounded-lg bg-elevated p-4 font-mono text-sm whitespace-pre-wrap" data-testid="about-notice">{{ about.notice }}</pre>
           <UAlert
             v-else
             color="warning"
@@ -75,7 +75,7 @@ const packages = computed<ThirdPartyLicence[]>(() => {
               :aria-label="t('settings.about.filter')"
               class="w-full sm:w-72"
             />
-            <ul class="divide-y divide-default rounded-md ring ring-default" data-testid="about-third-party">
+            <ul class="divide-y divide-default rounded-xl ring ring-default" data-testid="about-third-party">
               <li v-for="item in packages" :key="item.name" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm">
                 <span class="min-w-0 break-all">
                   <span class="font-medium text-highlighted">{{ item.name }}</span>

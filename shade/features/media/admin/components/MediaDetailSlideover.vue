@@ -174,7 +174,7 @@ defineShortcuts({
   <USlideover v-model:open="open" :title="media?.filename ?? t('media.title')" :ui="{ content: 'max-w-lg' }">
     <template #body>
       <div v-if="media" class="flex flex-col gap-6">
-        <div v-if="!isImageMime(media.mime)" class="flex flex-col items-start gap-3 rounded-md bg-elevated p-4">
+        <div v-if="!isImageMime(media.mime)" class="flex flex-col items-start gap-3 rounded-lg bg-elevated p-4">
           <MediaThumb :media="media" mode="detail" />
           <UButton
             :to="media.url"

@@ -184,7 +184,7 @@ async function destroy() {
           <p v-if="!release.items.length" class="text-sm text-muted">
             {{ t('publishing.releases.empty') }}
           </p>
-          <ul v-else class="flex flex-col divide-y divide-default rounded-md text-sm ring ring-default" data-testid="release-items">
+          <ul v-else class="flex flex-col divide-y divide-default rounded-xl text-sm ring ring-default" data-testid="release-items">
             <li v-for="item in release.items" :key="item.id" class="flex flex-wrap items-center gap-2 px-3 py-2">
               <UIcon :name="item.action === 'publish' ? 'i-lucide-upload' : 'i-lucide-eye-off'" class="size-4 shrink-0 text-muted" />
               <NuxtLink v-if="item.status !== 'missing'" :to="editorOf(item)" class="font-medium text-highlighted hover:underline">

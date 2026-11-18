@@ -35,7 +35,9 @@
       "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention).",
       "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)",
       "consentReceipts": "Consent receipts of their account",
-      "events": "Events"
+      "events": "Events",
+      "fiscalRecords": "Fiscal records: invoices and credit invoices issued to them",
+      "fiscalRecordsKept": "Kept by law until the date each says (seven years from the end of the year it was issued)."
     },
     "erase": {
       "button": "Delete everything that may go",

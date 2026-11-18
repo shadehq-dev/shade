@@ -48,7 +48,7 @@ function onUpdate(value: unknown) {
 </script>
 
 <template>
-  <div class="rounded-md ring ring-default">
+  <div class="rounded-xl ring ring-default">
     <UEditor
       v-slot="{ editor }"
       :model-value="local"

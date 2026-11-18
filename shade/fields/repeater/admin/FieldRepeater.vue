@@ -78,7 +78,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
     <div
       v-for="(item, index) in items"
       :key="index"
-      class="rounded-md ring ring-default"
+      class="rounded-xl ring ring-default"
     >
       <div class="flex items-center gap-1 px-2 py-1.5">
         <UButton
