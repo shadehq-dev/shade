@@ -160,6 +160,12 @@ and should not pause the shop because Mollie was down for three minutes.
    - A browser's text is never quoted in an alert or email; on the Errors screen it is shown as text, to admins only. A
      listener of `errors.error.reported` gets `group.reported` and treats a browser's text as such.
 6. **Security signals:**
+   - refusals reach the audit log through one recorder, `recordRefusal` (`shade/features/audit/server/refusals.ts`,
+     plan F2a): one entry for the first refusal of a subject in a window (a fixed window of its own, so an attack that
+     goes on is recorded again in each window), and the refusal stands when it cannot be recorded (the answer stays
+     401, 403 or 429; the error log says why). A rate limit's refusal is `protection.rate-limited`, once per client and
+     window; a refused webhook call `protection.webhook-refused`, once per route a minute, with why; a failed sign-in
+     is recorded every time;
    - each failed sign-in (a refused password, a wrong two-factor or backup code) is audited as `team.login-failed`,
      with the address tried and the IP as a keyed hash;
    - permission refusals (`FORBIDDEN` from `assertCan`, carrying the action) are counted per account per hour in
@@ -170,8 +176,13 @@ and should not pause the shop because Mollie was down for three minutes.
      `plugin_refusals` as `capability.network` where it is refused, so the plugin refusal alert sees it whether the
      plugin catches the refusal or not. A breaker's refusal is not a refusal and is never counted (point 13.10).
 7. **Security alerts**, checked every minute by the `errors.alerts` schedule, run as the system actor
-   ([0006](0006-accounts-roles-and-permissions.md) point 14). The rules (`ALERT_RULES`,
-   `shade/features/errors/shared/errors.ts`; each registered by the part whose records it reads):
+   ([0006](0006-accounts-roles-and-permissions.md) point 14). Each rule is registered by the part whose records it
+   reads, `registerAlertRule({ name, mode, check, title, help })` (`shade/features/errors/server/alerts.ts`, plan
+   F2c), with its title and help in both admin languages; the list of rules is what the parts registered, so a new
+   part adds a rule without changing errors. `mode` is `checked` (the schedule runs its `check`) or `raised` (raised
+   from outside by the part that alone knows, `raiseAlert`). The refusal rules are registered where the refusals are
+   made: `rate-limited` by the API's protection, `permission-refusals` by the team, `plugin-refusals` by the plugin
+   manager. The rules:
    - `failed-sign-ins`: ten or more within 15 minutes;
    - `rate-limited`: three or more `protection.rate-limited` entries within an hour;
    - `new-token`: a new API token (the audit action `tokens.manage`, created);
@@ -208,8 +219,9 @@ and should not pause the shop because Mollie was down for three minutes.
    An alert is listed on the Errors screen and emailed to every active admin in their admin language. At most one alert
    and one email per rule per hour; repeats are counted on it. Each new alert is audited (`errors.alert`). The check is
    one transaction with each rule in its own savepoint, on the API's pool (not the job runner's transaction); emails go
-   out only after it commits, so an alert is never emailed twice. The rules raised from outside the check
-   (`plugin-health`, `feature-health`, `backups`) go through the same throttle, switch, audit and email (`raiseAlert`).
+   out only after it commits, so an alert is never emailed twice. The `raised` rules (`plugin-health`,
+   `feature-health`, `backups`) go through the same throttle, switch, audit and email (`raiseAlert`, which refuses a
+   rule not registered as `raised`).
    Settings switches rules on and off (all on until switched off; audited); switching one off is emailed to every
    active admin, so one admin can't silence the alerts unseen. Without email, alerts are only listed.
 8. **Retention and forwarding.** Error groups are kept 30 days after they last happened, at least 7 (`error-log`), with
@@ -524,9 +536,9 @@ and should not pause the shop because Mollie was down for three minutes.
 | What | Value | Where |
 | --- | --- | --- |
 | Failed sign-ins that make a burst | 10 within 15 minutes, any accounts | `FAILED_SIGN_IN_BURST` (`alerts.ts`) |
-| Rate-limit refusals that count as repeated | 3 within an hour | `RATE_LIMITED_REPEAT` |
-| Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
-| Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
+| Rate-limit refusals that count as repeated | 3 within an hour | `RATE_LIMITED_REPEAT` (`apps/api/src/http/middleware/protection.ts`) |
+| Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` (`team/server/alerts.ts`) |
+| Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` (`plugin-manager/server/alerts.ts`) |
 | One alert and one email per rule | per hour; repeats counted on the alert | `ALERT_THROTTLE_MS` |
 | How often the rules are checked | every minute | `ALERTS_INTERVAL_MS`, schedule `errors.alerts` |
 | Lines an alert keeps, accounts it keeps | 10, 100 | `alerts.ts` |
@@ -611,7 +623,9 @@ and should not pause the shop because Mollie was down for three minutes.
 | Someone other than an admin reading or changing the log | `errors.read` and `errors.manage` are admins' only: no custom role, MCP or read token | `errors.test.ts`: "shows the log to admins only, and changes it only with errors.manage"; `apps/api/test/http/errors.test.ts`: "serves the Errors screen's routes to signed-in admins only"; `alerts.test.ts`: "refuses everyone but admins" |
 | Silencing the alarms | Switching a rule off is audited and emailed to every active admin; a failing rule stops no other | `alerts.test.ts`: "emails every active admin when an admin switches a rule off, not when one is switched on", "runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice" |
 | The same alert emailed again and again | One alert and one email per rule per hour; emails only after the check commits, on its own pool | `alerts.test.ts`: "emails every active admin about a burst of failed sign-ins, in their language, once per hour", "throttles the %s rule to one alert and one email per hour, counting repeats on it" (`it.each` over the rules checked by the schedule, `services` and `email-suppressed` included), "the job checks on its own pool, so it commits before it emails…"; `shade/test/features/limits/server/limits.test.ts`: "alerts each limit once a day per level" |
-| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role rules | `shade/test/features/team/server/team.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the user-roles rule for a role that can give others when …"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "records the hash, the approver and the time, audits plugins.approve and raises the plugins alert", "leaves a revoked package out at the next start, with the reason" |
+| Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role rules | `shade/test/features/team/server/team.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: tokens, plugins, admins"; `apps/api/test/http/middleware/protection.alerts.test.ts`: "raises when three clients are refused within an hour, and names how many routes"; `alerts.test.ts`: "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the user-roles rule for a role that can give others when …"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "records the hash, the approver and the time, audits plugins.approve and raises the plugins alert", "leaves a revoked package out at the next start, with the reason" |
+| A flood of refusals filling the audit log, or a refusal let through because it could not be recorded | `recordRefusal`: one entry per subject and window; it never throws, and the refusal stands | `shade/test/features/audit/server/refusals.test.ts`: "makes 1,000 refusals of one subject in a window one entry, and records the next window and another subject", "never throws when it cannot record: the refusal stands, and the reporter is told why"; `apps/api/test/http/middleware/protection.test.ts`: "still answers 429 when the refusal cannot be audited, and reports why" |
+| A part adding an alert rule nobody can switch, read or name | A rule registers with its name, mode and texts; a name twice or malformed is refused; every rule has its texts | `shade/test/features/errors/server/alerts.rules.test.ts`: "refuse a name registered twice, and a name that is not lowercase words and hyphens"; `alerts.test.ts`: "skips rules an admin switched off, and lists alerts without email when it is not set up" |
 | Anyone on the internet raising the accounts' alert through a plugin's public route | A plugin actor's refusals count per plugin, with its own rule | `apps/api/test/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert (decision 0008)"; `alerts.test.ts`: "raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)", "counts a plugin's refusal reported from its job or hook for that plugin" |
 | A plugin's refused outgoing calls going unseen because its code catches the refusal | `pluginFetch` and the sandbox's egress count each refusal for the plugin where they refuse, as `capability.network` | `shade/test/features/plugin-manager/server/network.test.ts`: "refuses an undeclared host, http and another port, counted for the plugin"; `apps/api/test/sandbox/bridge.test.ts`: "refuses an undeclared host, http and other ports, counted for the plugin" |
 | The log as a way to slow or break the API | `recordError` never throws; `onError` and MCP never wait; a failing forwarder is never recorded again | `errors.test.ts`: "never throws, even when the database is gone"; `apps/api/test/http/errors.test.ts`: "answers a 500 and a refusal at once, without waiting for the error log"; `shade/test/features/events/server/adapters.test.ts`: "records nothing for an onErrorReported handler that throws…"; `shade/test/features/errors/server/forwarding.test.ts` |
@@ -744,3 +758,6 @@ than an outside tester would. An audit export is a copy of personal data that re
 - 17 November 2026: error groups have a level, `error` or `warning` (point 2; migration `0006_errors_level`, every group
   already logged an error); a warning never fires `new-error` or makes a plugin unhealthy, and goes on as `warning`
   (Dimitri, at phase C wave 1's integration; appointments' live free times is the first warning).
+- 18 November 2026: refusals reach the audit log through one recorder, `recordRefusal` (point 6; the rate limits', the
+  webhooks' and the sign-ins' recording moved onto it, action names kept), and alert rules register themselves with
+  their mode and texts, the central list gone (point 7; plan F2, batches F2a and F2c). Thresholds unchanged.

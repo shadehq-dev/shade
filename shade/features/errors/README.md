@@ -27,6 +27,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
     `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
     decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
+    `permissionRefusalSurges(db, since, now, atLeast)` and `pluginRefusalSurges(...)` (the counts the team's and the
+    plugin manager's surge rules read),
     `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
     schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0004 point 20.6),
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
@@ -35,16 +37,22 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `setErrorResolved(ctx, id, { resolved, seenAt })` (`errors.manage`, audited `errors.resolve` / `errors.reopen`; a
     resolve with `seenAt`, the `lastSeenAt` the admin saw, leaves a group that happened again since then open, which
     the Errors screen says).
-  - `server/alerts.ts` — the rules (`failed-sign-ins`, `rate-limited`, `new-token`, `plugins`, `admins` — users
-    created as admins, role and custom role changes, admins made active again, `roles.create` and `roles.update` —,
-    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.givesRoles`, decision
-    0011) —,
-    `permission-refusals`, `plugin-refusals` — one plugin acting as itself refused `PLUGIN_REFUSAL_SURGE` (10) times
-    in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
-    plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `feature-health` (a feature paused, or a required one failing; raised by the features' health round through `raiseAlert`, registered in the plugin manager's `alerts.ts`), `plugin-health`
-    — raised from outside the rules by the plugins' health checks (`raiseAlert(ctx, rule, finding)`, `errors.read`:
-    the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0003 point 9.8; `features/backups/server/status.ts`) —, `services` — `programs.approve` and
-    `programs.revoke` entries (decision 0002 point 14, registered by `features/programs/server/alerts.ts`) —,
+  - `server/alerts.ts` — `registerAlertRule({ name, mode, check, title, help })` (plan F2c): each rule is registered
+    by the part whose records it reads, with its title and help in English and Dutch (`AlertRuleText`), so the list of
+    rules (`alertRuleNames()`, in registration order) is what the parts registered; a name twice, or one that is not
+    lowercase letters, digits and hyphens, is refused. `mode` is `checked` (the schedule runs its `check`) or `raised`
+    (raised from outside by the part that alone knows, `raiseAlert(ctx, rule, finding)`, `errors.read`: the same
+    switch, throttle, audit and email; it refuses a rule not registered as `raised`). Errors registers `limits`,
+    `email-suppressed`, `outside-service` and `new-error` (what browsers reported, site errors and plugins' admin parts,
+    only counted; server errors quoted scrubbed in 120 characters). The others: `failed-sign-ins`, `new-token`, `admins`
+    (users created as admins, role and custom role changes, admins made active again, `roles.create` and
+    `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `user-roles` in
+    `features/users/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one plugin acting as
+    itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0008) in
+    `features/plugin-manager/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `feature-health`
+    (raised) in `features/health/server/alerts.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
+    `rate-limited` (`RATE_LIMITED_REPEAT`) in `apps/api/src/http/middleware/protection.ts`, where the refusals are
+    recorded. A part that raises a rule imports its registration. Also
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the mark of the last check
     (`security_alert_checks`, one row) in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
     pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`
@@ -67,7 +75,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     'repeat' }`, decision 0051), heard immediately only: a plugin hears it in `on` with `{ handler, delivery:
     'immediate', repair }`; its handler is not waited for, and its failure is only logged, never recorded.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
-    `SITE_ERROR_BODY_LIMIT`, `ALERT_RULES`, `AlertRule`, `AlertRulesView`, `UpdateAlertRulesInput`, `SecurityAlert`,
+    `SITE_ERROR_BODY_LIMIT`, `AlertRuleText`, `AlertRulesView` (each rule with its texts), `UpdateAlertRulesInput`, `SecurityAlert` (with its rule's title),
     exported via `@shadestack/core/schema`.
   - `admin/pages/errors.vue` (the Errors screen; Resolve with `errors.manage`), `admin/components/ErrorAlertSettings.vue`
     (the Settings card; switches with `errors.manage`), `admin/locales/{en,nl}.json`.
@@ -131,9 +139,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | What | Value | Constant |
 | --- | --- | --- |
 | Failed sign-in burst | 10 within 15 minutes | `FAILED_SIGN_IN_BURST` |
-| Repeated rate-limit refusals | 3 within an hour | `RATE_LIMITED_REPEAT` |
-| Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
-| Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
+| Repeated rate-limit refusals | 3 within an hour | `RATE_LIMITED_REPEAT` (the API's `protection.ts`) |
+| Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` (`team/server/alerts.ts`) |
+| Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` (`plugin-manager/server/alerts.ts`) |
 | One alert and email per rule | per hour | `ALERT_THROTTLE_MS` |
 | An outside service's breaker open before `outside-service` names it (decision 0019 point 13) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
 | Rules checked | every minute | `ALERTS_INTERVAL_MS` |
