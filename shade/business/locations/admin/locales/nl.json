@@ -1,0 +1,44 @@
+{
+  "locations": {
+    "title": "Locaties",
+    "info": "De plekken van je bedrijf, elk met een adres. De hoofdlocatie is het adres van je bedrijf zelf: plugins gebruiken het, bijvoorbeeld als verkoper op de facturen van een winkel.",
+    "add": "Locatie toevoegen",
+    "addTitle": "Een locatie toevoegen",
+    "editTitle": "De locatie wijzigen",
+    "edit": "Wijzigen",
+    "create": "Toevoegen",
+    "save": "Opslaan",
+    "saved": "Locatie opgeslagen",
+    "saveFailed": "De locatie kon niet worden opgeslagen",
+    "empty": "Nog geen locaties.",
+    "emptyHint": "Voeg het adres van je bedrijf toe: dat wordt de hoofdlocatie.",
+    "main": "Hoofdlocatie",
+    "makeMain": "Maak dit de hoofdlocatie",
+    "makeMainHelp": "Plugins gebruiken de hoofdlocatie als het adres van je bedrijf zelf.",
+    "remove": "Verwijderen",
+    "removeTitle": "{name} verwijderen?",
+    "removeDescription": "Wat met dit adres is uitgegeven, zoals een factuur, houdt het adres zoals het was.",
+    "removeMainDescription": "Dit is de hoofdlocatie: de oudste van de andere wordt de hoofdlocatie. Wat met dit adres is uitgegeven, zoals een factuur, houdt het adres zoals het was.",
+    "removed": "Locatie verwijderd",
+    "removeFailed": "De locatie kon niet worden verwijderd",
+    "columns": {
+      "name": "Naam",
+      "address": "Adres"
+    },
+    "fields": {
+      "name": "Naam",
+      "nameHelp": "De naam die je bedrijf daar gebruikt, zoals op een factuur.",
+      "line1": "Straat en huisnummer",
+      "line2": "Tweede adresregel",
+      "postalCode": "Postcode",
+      "city": "Plaats",
+      "region": "Staat, provincie of graafschap",
+      "country": "Land"
+    },
+    "errors": {
+      "notFound": "Deze locatie bestaat niet meer",
+      "postcode": "Dit is geen postcode van het gekozen land",
+      "country": "Kies een land"
+    }
+  }
+}

@@ -19,6 +19,7 @@ import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as contacts from '../http/controllers/contacts.ts'
+import * as locations from '../http/controllers/locations.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
 import * as outboundCalls from '../http/controllers/outbound-calls.ts'
@@ -151,6 +152,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/settings/features/:name', settings.switchFeature)
     .post('/settings/features/:name/resume', settings.resumeFeature)
     .get('/languages', settings.languages)
+  // The places of the business (decision 0055 point 7.3): read with settings.read, changed with settings.update.
+  api.group({ prefix: '/locations' }, group => group
+    .get('', locations.index)
+    .post('', locations.store)
+    .put('/:id', locations.update)
+    .delete('/:id', locations.destroy))
   // Maintenance mode (decision 0002 point 16): the banner and Settings read it; only an admin switches it, never with a token.
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)

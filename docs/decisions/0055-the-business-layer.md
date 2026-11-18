@@ -117,7 +117,7 @@ wrong breaks a law, money or capacity.
 | --- | --- | --- |
 | The last place held twice, or a time range double-booked | Holds are atomic in Postgres: a count under a lock, a range under an exclusion on overlap with its buffer | To be built |
 | Held stock never released after an abandoned checkout | Every hold has an expiry and a sweep releases it; a confirm after expiry is refused | To be built |
-| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | To be built |
+| A gap or a duplicate in an invoice series | The number is taken in the caller's transaction from a row per series, never a sequence; a rollback returns it | `shade/test/business/numbering/server/numbering.test.ts` |
 | A code guessed, replayed or used beyond its limit | Codes are long enough for their purpose, kept as hashes, bound to one purpose, expiring, redeemed atomically under the limit; a refusal never says why | To be built |
 | An invoice erased, or changed after it was issued | A fiscal record's file is immutable; erasure counts it as kept by law until its end date | To be built |
 | A status jumps a step, or two changes race | The guard updates only where the status is a source; the loser changes nothing and is told | To be built |
@@ -137,3 +137,6 @@ wrong breaks a law, money or capacity.
 - 18 November 2026 (EB1): contacts and money built in the layer (`shade/business/<part>`); the bulk mail lists keyed to
   contacts as the mailing lists, a business part of their own (point 7.12; email keeps sending, blocks and objections); money
   moved here rather than in E2, its VAT helpers left in it for EB4.
+- 18 November 2026: points 7.7 (numbering) and 7.3 (locations) built (batch EB2): commerce's order, invoice and
+  credit invoice numbers and its countries, postcode check and invoice seller (the main location) use them; the year of
+  a series is counted in the site's time zone.
