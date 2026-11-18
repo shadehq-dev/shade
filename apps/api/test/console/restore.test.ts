@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
 import { writeTar } from '@shadestack/core/plugins'
 import { instanceName, maintenanceAfterRestore, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
+import { CACHES_CLEARED, cachesNotCleared } from '../../src/console/caches.ts'
 import { tarFileTarget } from '../../src/console/tar-source.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../../shade/test/testing/backups.ts'
 
@@ -42,8 +43,9 @@ describe('the restore command (decision 0003 point 9.6)', () => {
   }
 
   /** The command's dependencies: restoring into `database`, and what it printed and asked. */
-  function deps(bucket: Awaited<ReturnType<typeof backedUp>>, database: TestDatabase, answers: string[] = [], workerRunning: boolean | null = false) {
+  function deps(bucket: Awaited<ReturnType<typeof backedUp>>, database: TestDatabase, answers: string[] = [], workerRunning: boolean | null = false, redisAnswers = true) {
     const out: string[] = []
+    const cleared: boolean[] = []
     const asked: string[] = []
     const media: Buffer[] = []
     const real: RestoreDeps = {
@@ -58,6 +60,10 @@ describe('the restore command (decision 0003 point 9.6)', () => {
       fromFile: async file => ({ target: await tarFileTarget(file), key }),
       workerRunning: async () => workerRunning,
       switchMaintenanceOn: maintenanceAfterRestore,
+      clearCaches: async () => {
+        cleared.push(redisAnswers)
+        return redisAnswers
+      },
       extractMedia: async (stream) => {
         for await (const part of stream) media.push(Buffer.from(part))
       },
@@ -67,7 +73,7 @@ describe('the restore command (decision 0003 point 9.6)', () => {
       },
       out: line => void out.push(line)
     }
-    return { real, out, asked, media }
+    return { real, out, asked, media, cleared }
   }
 
   it('lists the backups and checks one, saying plainly what is wrong with one that was changed', async () => {
@@ -103,6 +109,18 @@ describe('the restore command (decision 0003 point 9.6)', () => {
     // The instance starts closed (decision 0002 point 16.5): on in the restored database, audited as the restore.
     expect(await other.db.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
     expect(run.out).toContain('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
+    // Nothing the plugins cached from the database that was there before comes back.
+    expect(run.cleared).toEqual([true])
+    expect(run.out).toContain(CACHES_CLEARED)
+  })
+
+  it('says plainly when Redis could not be reached to clear the plugins\' cached values, and still restores', async () => {
+    const bucket = await backedUp()
+    await emptyDatabase(other.db)
+    const run = deps(bucket, other, [], false, false)
+    expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
+    expect(run.out).toContain(cachesNotCleared('restore'))
+    expect(cachesNotCleared('restore')).toMatch(/^Redis could not be reached, so the plugins' cached values were not cleared: .*before the restore\. Empty Redis/)
   })
 
   it('with --replace refuses while a worker wrote its heartbeat in the last two minutes, before it asks or empties anything', async () => {
@@ -144,6 +162,8 @@ describe('the restore command (decision 0003 point 9.6)', () => {
     expect(wrong.out.at(-1)).toBe('That is not the instance\'s name. Nothing was changed.')
     expect(wrong.media).toEqual([])
     expect(await isDatabaseEmpty(other.db)).toBe(false)
+    // Nothing was restored, so nothing is cleared.
+    expect([...refused.cleared, ...wrong.cleared]).toEqual([])
   })
 
   it('with --replace and the name typed back, empties the database, restores, and lists the erasures made after the backup', async () => {

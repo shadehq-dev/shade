@@ -28,6 +28,7 @@ import { createDb } from '@shadestack/core/db'
 import { createFilesFor } from '../bootstrap/files.ts'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
+import { CACHES_CLEARED, cachesNotCleared, clearPluginCaches } from './caches.ts'
 import { consoleContext } from './context.ts'
 import { loadConsolePlugins } from './plugins.ts'
 import { tarFileSource } from './tar-source.ts'
@@ -39,6 +40,8 @@ export interface ImportDeps {
   plugins: () => Promise<{ leftOut: string[] }>
   /** Reads the file and loads it. */
   load: (file: string) => Promise<ContentImportResult>
+  /** Clears every plugin's cached values (`clearPluginCaches`); false when Redis cannot be reached. */
+  clearCaches: () => Promise<boolean>
   out: (line: string) => void
 }
 
@@ -64,6 +67,8 @@ export async function runImport(argv: string[], deps: ImportDeps): Promise<numbe
   try {
     const loaded = await deps.load(file)
     deps.out(`Loaded ${loaded.entries} entries in ${loaded.collections} collections and ${loaded.media} media items, with the settings.`)
+    // What plugins kept in their cache was read from what was there before: none of it may come back.
+    deps.out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('import'))
     for (const left of loaded.settingsLeft) deps.out(`Left as it was: ${left}`)
     if (loaded.pluginsOn.length) deps.out(`On in the export, off here until you switch them on: ${loaded.pluginsOn.join(', ')}.`)
     deps.out('Secrets are not in an export: set the SMTP password, payment keys and plugins\' secret settings again. Then build the site.')
@@ -92,6 +97,7 @@ async function main(argv: string[]): Promise<number> {
     return await runImport(argv, {
       plugins: () => loadConsolePlugins(config, db),
       load: async file => importContent(ctx, await tarFileSource(resolve(file))),
+      clearCaches: () => clearPluginCaches(config.REDIS_URL, 'import'),
       out: line => console.log(line)
     })
   } finally {

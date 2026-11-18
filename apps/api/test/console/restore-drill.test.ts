@@ -169,6 +169,7 @@ describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar i
       secrets: { backupKey: '', appSecret: '' },
       workerRunning: async () => false,
       switchMaintenanceOn: maintenanceAfterRestore,
+      clearCaches: async () => true,
       ask: async () => '',
       out: line => void out.push(line)
     })

@@ -298,6 +298,15 @@ export async function clearContentTags(ctx: Pick<ServiceContext, 'cache'>, tags:
   }
 }
 
+/**
+ * Clears every plugin's cached values at once, for every container: moves the content epoch on, so each reads as a miss.
+ * For what replaces the content underneath them all, a restore or a content import, run from the console once the data is
+ * back. Throws when Redis does not answer, so the command can say the values were not cleared.
+ */
+export async function clearEveryPluginCache(port: Cache): Promise<void> {
+  await bump(port, EPOCH_KEY)
+}
+
 /** The cache ports (one per container) that owe a content clear they could not make. */
 const owing = new WeakSet<Cache>()
 
