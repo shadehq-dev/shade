@@ -46,6 +46,7 @@ import realtime from '../features/realtime/feature.ts'
 import retention from '../features/retention/feature.ts'
 import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
+import tax from '../business/tax/feature.ts'
 import team from '../features/team/feature.ts'
 import trash from '../features/trash/feature.ts'
 import users from '../features/users/feature.ts'
@@ -95,6 +96,7 @@ registerFeatures({
   retention,
   search,
   settings,
+  tax,
   team,
   trash,
   users,

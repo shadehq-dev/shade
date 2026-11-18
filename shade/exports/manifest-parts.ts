@@ -56,3 +56,5 @@ import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0011).
 import '../features/users/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'
+// The One-Stop-Shop report's sources (decision 0055 point 7.6).
+import '../business/tax/server/manifest.ts'

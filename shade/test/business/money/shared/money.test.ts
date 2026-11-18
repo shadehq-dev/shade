@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addMoney, allocateMoney, compareMoney, currencyDigits, divideRounded, formatMoney, isMoney, money, multiplyMoney, netOfGross, parseMoney,
-  rateTenths, scaleMoney, subtractMoney, sumMoney, vatInGross, vatOnNet
+  addMoney, allocateMoney, compareMoney, currencyDigits, divideRounded, formatMoney, isMoney, money, multiplyMoney, parseMoney,
+  scaleMoney, subtractMoney, sumMoney
 } from '../../../../business/money/shared/money.ts'
 
 const eur = (amount: number) => money(amount, 'EUR')
@@ -66,42 +66,6 @@ describe('money', () => {
         const exact = (a * n) / b
         if (Math.abs((exact % 1) - 0.5) < 1e-6) continue
         expect(scaleMoney(eur(a), n, b).amount).toBe(Math.round(exact))
-      }
-    })
-  })
-
-  describe('VAT', () => {
-    it('takes VAT from gross with a rate of one decimal', () => {
-      expect(vatInGross(eur(12100), 21)).toEqual(eur(2100))
-      expect(vatInGross(eur(1000), 21)).toEqual(eur(174)) // 173.553…
-      expect(vatInGross(eur(1055), 5.5)).toEqual(eur(55))
-      expect(vatInGross(eur(1000), 25.5)).toEqual(eur(203)) // 203.188…
-      expect(vatInGross(eur(1000), 0)).toEqual(eur(0))
-      // 109 × 9 / 109 = 9 exactly; 5 × 21 / 121 = 0.867 rounds to 1; an exact half goes up: 1 × 100 / 200.
-      expect(vatInGross(eur(109), 9)).toEqual(eur(9))
-      expect(vatInGross(eur(5), 21)).toEqual(eur(1))
-      expect(vatInGross(eur(1), 100)).toEqual(eur(1))
-      expect(netOfGross(eur(12100), 21)).toEqual(eur(10000))
-      expect(vatOnNet(eur(10000), 21)).toEqual(eur(2100))
-      expect(vatOnNet(eur(1050), 5.5)).toEqual(eur(58)) // 57.75
-    })
-
-    it('refuses a rate with more than one decimal or below zero', () => {
-      expect(rateTenths(21)).toBe(210)
-      expect(rateTenths(13.5)).toBe(135)
-      expect(() => rateTenths(5.25)).toThrow('one decimal')
-      expect(() => rateTenths(-1)).toThrow()
-      expect(() => rateTenths(Number.NaN)).toThrow()
-    })
-
-    it('keeps VAT between 0 and the gross amount for every rate', () => {
-      const next = random(11)
-      for (let i = 0; i < 2000; i++) {
-        const gross = int(next, 10_000_000)
-        const rate = int(next, 300) / 10
-        const vat = vatInGross(eur(gross), rate).amount
-        expect(vat).toBeGreaterThanOrEqual(0)
-        expect(vat).toBeLessThanOrEqual(gross)
       }
     })
   })

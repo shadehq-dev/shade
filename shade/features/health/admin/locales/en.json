@@ -19,7 +19,8 @@
         "backups": "Backups",
         "webhooks": "Webhooks",
         "publishing": "Build hooks",
-        "errors": "Error reporting"
+        "errors": "Error reporting",
+        "tax": "VAT number check (VIES)"
       },
       "open": "Stopped since {since}; next try {next}.",
       "trying": "Trying again since {since}.",

@@ -46,6 +46,11 @@ export { userRouteContext } from '../kernel/context.ts'
 export { createVault } from '../kernel/vault.ts'
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
 export { stubPluginNetwork } from '../features/plugin-manager/server/network.ts'
+// The country of an IP address from a test's own data (decision 0055 point 7.3): `stubIpCountries(packIpCountries(csv, month))`,
+// and the shipped data again with null.
+export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryData } from '../business/locations/server/ip-countries.ts'
+// VIES from a test's own stand-in for the connection (decision 0055 point 7.6): `stubVies({ send })`, and `stubVies({})` after.
+export { setTaxSeams as stubVies } from '../business/tax/server/vies.ts'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
 export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'

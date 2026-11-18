@@ -30,10 +30,10 @@ export { Slug, slugify } from '../kernel/common.ts'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments.ts'
 export { Calendar, CalendarSettings, type TimeSlot } from '../features/calendars/shared/calendars.ts'
 /** The permission names. A plugin adds its own: `declare module '@shadestack/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
-// Money (decision 0018 point 9; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, VAT from gross, writing and reading.
+// Money (decision 0018 point 9; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, writing and reading.
 export {
-  addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney, netOfGross,
-  parseMoney, rateTenths, scaleMoney, subtractMoney, sumMoney, vatInGross, vatOnNet, type AllocateOptions, type Money, type Rounding
+  addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney,
+  parseMoney, scaleMoney, subtractMoney, sumMoney, type AllocateOptions, type Money, type Rounding
 } from '../business/money/shared/index.ts'
 // Locations (decision 0055 point 7.3; experimental until a second, different plugin uses them): countries with their EU
 // membership, postal addresses with their postcode checks, and an address written its country's way.
@@ -41,3 +41,14 @@ export {
   checkPostcode, COUNTRIES, countryName, EU_COUNTRIES, formatAddress, isCountry, isEuCountry, isPostcodeOf, Location, normalizePostcode,
   PostalAddress, type Country, type EuCountry, type FormattedAddressInput
 } from '../business/locations/shared/index.ts'
+// Where a customer of digital services is (decision 0055 points 7.3 and 7.6; experimental, its first user the first digital
+// sale): two pieces of evidence of different kinds that agree, such as the billing address and `countryOfIp`.
+export { customerCountry, EVIDENCE_KINDS, type EvidenceKind, type EvidenceVerdict, type LocationEvidence } from '../business/locations/shared/index.ts'
+// Tax (decision 0055 point 7.6; experimental until a second, different plugin uses it): VAT categories and the dated rates of
+// the EU's 27, the VAT in an amount, VAT numbers, reverse charge, exports and the VAT per rate.
+export {
+  chargedRate, EU_VAT_RATES, EU_VAT_RATES_AS_OF, formatVatRate, isExport, isReverseCharge, isVatNumberOf, netOfGross, normalizeVatNumber,
+  rateTenths, toVatCategory, totalVat, VAT_CATEGORIES, VAT_KINDS, vatBreakdown, vatInGross, vatOnNet, type VatCategory, type VatKind,
+  type VatLine, type VatRateTable
+} from '../business/tax/shared/index.ts'
+export { VAT_NUMBER_CHECKS, type VatNumberCheck, type VatNumberCheckedBy } from '../business/tax/shared/settings.ts'

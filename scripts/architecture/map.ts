@@ -79,6 +79,8 @@ export const PARTS: Record<string, Part> = {
   'contacts': { layer: 'business', role: 'contacts: one per email address a plugin met, with or without an account (decisions 0053 point 6, 0055 point 7.1)' },
   'mailing-lists': { layer: 'business', uses: ['contacts'], role: 'mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0010 point 31, 0055 point 7.12)' },
   'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0055 point 7.2)' },
+  // Tax (0055 point 7.6): VAT categories and rates of the EU's 27, the VAT arithmetic, reverse charge and exports.
+  'tax': { layer: 'business', uses: ['money', 'locations'], role: 'tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report' },
   // Numbering (0055 point 7.7): gap-free series per plugin per year, in the caller's transaction; the year in the site's time zone.
   'numbering': { layer: 'business', role: 'numbering: gap-free series per plugin per year, taken in the caller\'s transaction' },
   // Locations (0055 point 7.3): the business's places and their addresses, countries, postcode checks and address formats.

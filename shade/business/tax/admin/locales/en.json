@@ -1,0 +1,56 @@
+{
+  "tax": {
+    "title": "VAT rates",
+    "rates": {
+      "title": "Rates",
+      "intro": "The rates your business charges per EU country: the standard rate and the main reduced rate (what is sold has a VAT category). The defaults are as of {date}; your bookkeeper checks the rates, and you set a rate of your own when a country changes one. A rate from a date starts at 00:00 that day ({timeZone}). What was sold already keeps the rates it was charged. Outside the EU a sale is an export at 0%.",
+      "country": "Country",
+      "kinds": {
+        "standard": "Standard",
+        "reduced": "Reduced"
+      },
+      "change": "{kind} rate of {country}",
+      "defaultIs": "Default {rate}",
+      "pending": "{rate} from {date}",
+      "formHelp": "The default is {rate}.",
+      "rate": "Rate (%)",
+      "rateHelp": "0 to 30, at most one decimal (25.5).",
+      "when": "Starts",
+      "now": "Now",
+      "later": "From a date",
+      "from": "Start date",
+      "fromHelp": "From 00:00 that day ({timeZone}). One rate can wait per country and kind; a new one replaces it.",
+      "save": "Save",
+      "reset": "Back to the default ({rate})",
+      "removePending": "Remove the pending rate",
+      "saved": "VAT rate saved",
+      "resetDone": "Back to the default rate",
+      "pendingRemoved": "Pending rate removed",
+      "failed": "The VAT rate was not saved"
+    },
+    "vies": {
+      "title": "VAT numbers",
+      "label": "Check VAT numbers in VIES",
+      "help": "When a business in another EU country orders without VAT, its VAT number is checked in VIES, the European Commission's register. This sends the number to the European Commission. Off: only the number's format is checked. When VIES does not answer, the format decides and the order says so.",
+      "on": "VAT numbers are checked in VIES",
+      "off": "VAT numbers are no longer checked in VIES",
+      "failed": "The VIES check was not switched"
+    },
+    "oss": {
+      "title": "One-Stop-Shop",
+      "intro": "The VAT charged at other EU countries' rates to consumers there, per country and rate, for your One-Stop-Shop return. Sales and refunds count in the quarter they were invoiced. SHADE files nothing: give this to your bookkeeper.",
+      "quarter": "Quarter",
+      "download": "Download (CSV)",
+      "empty": "Nothing was charged at another EU country's VAT in this quarter.",
+      "country": "Country",
+      "rate": "Rate",
+      "taxable": "Taxable amount",
+      "vat": "VAT"
+    },
+    "errors": {
+      "oneDecimal": "At most one decimal",
+      "nothingToChange": "Nothing to change",
+      "startAfterToday": "Start after today; a rate from today is set without a date"
+    }
+  }
+}

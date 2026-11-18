@@ -20,6 +20,7 @@ import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as contacts from '../http/controllers/contacts.ts'
 import * as locations from '../http/controllers/locations.ts'
+import * as tax from '../http/controllers/tax.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
 import * as outboundCalls from '../http/controllers/outbound-calls.ts'
@@ -158,6 +159,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('', locations.store)
     .put('/:id', locations.update)
     .delete('/:id', locations.destroy))
+  // VAT (decision 0055 point 7.6): the business's rates and the VIES switch (settings.update), the One-Stop-Shop report (settings.read).
+  api.group({ prefix: '/tax' }, group => group
+    .get('/rates', tax.rates)
+    .put('/rates', tax.setRate)
+    .put('/vies', tax.setVies)
+    .get('/oss', tax.oss))
   // Maintenance mode (decision 0002 point 16): the banner and Settings read it; only an admin switches it, never with a token.
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)

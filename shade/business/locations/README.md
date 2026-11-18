@@ -27,6 +27,16 @@ postal addresses and `mainLocation`.
   /api/locations/:id` (`apps/api/src/http/controllers/locations.ts`).
 - Admin: `admin/pages/locations.vue` (Settings → Locations).
 - SDK (experimental): the shared names above in `@shadestack/plugin-sdk/shared`, and `mainLocation` in `/server`.
+- IP addresses: `server/ip-countries.ts`: `countryOfIp(ip)` (the two-letter code, or null; the address is never kept),
+  looked up on the instance in DB-IP's IP to Country Lite (CC BY 4.0, credited in `NOTICE`), shipped as
+  `server/ip-countries.data.ts`; `ipCountriesMonth()` is the month to credit where countries are shown. `pnpm
+  data:countries` (`scripts/ip-countries.ts`) writes the data from DB-IP's file: run it before every release and at
+  least monthly. Moved from the analytics plugin (AN5) in batch EB4; analytics counts countries with it, and a sale of
+  digital services can take it as a piece of evidence of where the customer is (decision 0055 point 7.6).
+- Evidence of where a customer is: `shared/evidence.ts`: `customerCountry(evidence)`, settled when two pieces of
+  different kinds (`EVIDENCE_KINDS`: billing address, IP address, bank, SIM card, landline, other) point to one
+  country and no other country has two (Implementing Regulation 282/2011, article 24b, for digital services);
+  `contradicted` says a piece points elsewhere. Experimental: its first plugin user is the first digital sale.
 - First user: commerce: its countries, its checkout's postcode check, and its invoices' seller (the main location).
 
 ## Tests
@@ -36,4 +46,7 @@ postal addresses and `mainLocation`.
 - `shade/test/business/locations/server/locations.test.ts` (Postgres): the first location is main, a chosen one takes
   over, the main one stays main, removing it promotes the oldest; a wrong postcode, a change made meanwhile and an
   editor are refused.
+- `shade/test/business/locations/shared/evidence.test.ts`: two kinds agreeing, one kind, contradictions, nothing said.
+- `shade/test/business/locations/server/ip-countries.test.ts`: the lookup for IPv4 and IPv6, null outside every range,
+  making the data again from DB-IP's CSV, and the shipped month.
 - `e2e/tests/locations.spec.ts`: the screen, the postcode refused on its field, a second main location, removing it.

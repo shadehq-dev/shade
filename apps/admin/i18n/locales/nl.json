@@ -145,6 +145,7 @@
       "audit": "Auditlog",
       "errors": "Fouten",
       "locations": "Locaties",
+      "vatRates": "Btw-tarieven",
       "general": "Algemeen",
       "inbox": "Inbox",
       "settingsArea": "Instellingen",

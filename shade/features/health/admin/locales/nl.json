@@ -19,7 +19,8 @@
         "backups": "Back-ups",
         "webhooks": "Webhooks",
         "publishing": "Build hooks",
-        "errors": "Foutrapportage"
+        "errors": "Foutrapportage",
+        "tax": "Btw-nummercontrole (VIES)"
       },
       "open": "Gestopt sinds {since}; volgende poging {next}.",
       "trying": "Probeert het opnieuw sinds {since}.",

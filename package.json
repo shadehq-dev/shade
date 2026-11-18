@@ -42,6 +42,8 @@
     "migrations:notes": "node scripts/migration-notes.mjs",
     "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",
+    "data:countries": "node scripts/ip-countries.ts",
+    "vat-rates:check": "node scripts/vat-rates-check.ts",
     "release:packages": "node scripts/release-packages.mjs",
     "deploy:smoke": "node scripts/deploy-smoke.mjs",
     "security:audit": "node scripts/dependency-audit.mjs",
