@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 /*
  * What CI tests when (.github/workflows/ci.yml; decisions 0009 point 7 and 0020), read as text since GitHub Actions is
  * off: a pull request only what it changed, main and the nightly run everything, the browser tests by area, and the
- * framework lines. A job is the block under its two-space key, a step each `- ` at six spaces in it.
+ * framework lines; no job while the repository is private (shade#286). A job is the block under its two-space key, a step
+ * each `- ` at six spaces in it.
  */
 
 const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/ci.yml', import.meta.url)), 'utf8').replaceAll('\r\n', '\n')
@@ -21,8 +22,17 @@ function job(name: string): string {
 }
 const steps = (name: string) => job(name).split(/^ {6}- /m).slice(1)
 const stepRunning = (name: string, command: string) => steps(name).find(step => step.includes(`run: ${command}`))
+/** Every job's name, from the keys under `jobs:`. */
+const jobs = () => [...workflow.slice(workflow.search(/^jobs:\s*$/m)).matchAll(/^ {2}([a-z][\w-]*):\s*$/gm)].map(([, name]) => name!)
+/** A job's own condition, beside the private repository's guard every job has. */
+const runsWhen = (name: string) => /^ {4}if: \$\{\{ !github\.event\.repository\.private && \((.*)\) \}\}$/m.exec(job(name))?.[1]
 
 describe('what CI tests when', () => {
+  it('runs no job while the repository is private, each guarded on its own', () => {
+    expect(jobs()).toContain('check')
+    for (const name of jobs()) expect(job(name), name).toMatch(/^ {4}if: \$\{\{ !github\.event\.repository\.private( && \(.*\))? \}\}$/m)
+  })
+
   it('typechecks and tests only what a pull request changed, and everything on main and at night', () => {
     expect(stepRunning('check', 'pnpm test:affected typecheck')).toMatch(/if: github\.event_name == 'pull_request'/)
     expect(stepRunning('check', 'pnpm test:affected --base')).toMatch(/if: github\.event_name == 'pull_request'/)
@@ -36,7 +46,7 @@ describe('what CI tests when', () => {
 
   it('runs the browser tests on main and at night, by every area the Playwright configuration knows, each in all its shards', () => {
     // The browser test jobs need the build job, so they run when it does.
-    expect(job('e2e-build')).toMatch(/if: github\.event_name == 'push' \|\| github\.event\.schedule == '41 2 \* \* \*'/)
+    expect(runsWhen('e2e-build')).toBe('github.event_name == \'push\' || github.event.schedule == \'41 2 * * *\'')
     expect(job('e2e')).toMatch(/needs: e2e-build/)
     const shards = new Map<string, string[]>()
     for (const [, area, shard] of job('e2e').matchAll(/- \{ area: ([a-z]+), shard: (\d+\/\d+) \}/g)) shards.set(area!, [...shards.get(area!) ?? [], shard!])
@@ -64,7 +74,7 @@ describe('what CI tests when', () => {
   })
 
   it('runs the framework lines at night and by hand, each with its render bundles\' browser tests, the version through the environment', () => {
-    expect(job('framework-lines')).toMatch(/if: github\.event\.schedule == '41 2 \* \* \*' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.framework != ''\)/)
+    expect(runsWhen('framework-lines')).toBe('github.event.schedule == \'41 2 * * *\' || (github.event_name == \'workflow_dispatch\' && inputs.framework != \'\')')
     expect(job('framework-lines')).toContain('node scripts/framework-matrix.mjs list')
     expect(stepRunning('frameworks', 'pnpm test:frameworks "$FRAMEWORK" "$LINE" --e2e')).toBeDefined()
     // Never `${{ inputs.version }}` inside a script: it reaches the shell only as an environment variable.
