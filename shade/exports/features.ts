@@ -10,7 +10,7 @@ import backups from '../features/backups/feature.ts'
 import cache from '../features/cache/feature.ts'
 import calendars from '../features/calendars/feature.ts'
 import consent from '../features/consent/feature.ts'
-import contacts from '../features/contacts/feature.ts'
+import contacts from '../business/contacts/feature.ts'
 import dashboard from '../features/dashboard/feature.ts'
 import data from '../features/data/feature.ts'
 import dataMigrations from '../features/data-migrations/feature.ts'
@@ -24,7 +24,9 @@ import health from '../features/health/feature.ts'
 import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
 import limits from '../features/limits/feature.ts'
+import mailingLists from '../business/mailing-lists/feature.ts'
 import media from '../features/media/feature.ts'
+import money from '../business/money/feature.ts'
 import notify from '../features/notify/feature.ts'
 import paths from '../features/paths/feature.ts'
 import payments from '../features/payments/feature.ts'
@@ -68,7 +70,9 @@ registerFeatures({
   'instance-export': instanceExport,
   kv,
   limits,
+  'mailing-lists': mailingLists,
   media,
+  money,
   notify,
   paths,
   payments,

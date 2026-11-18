@@ -61,6 +61,39 @@
         "eyebrow": "Connected",
         "body": "A label above a card's content, a navigation group or a group of settings."
       },
+      "statusBadge": {
+        "title": "Status badges",
+        "paid": "Paid",
+        "pending": "Awaiting payment",
+        "failed": "Payment failed",
+        "shipped": "Shipped",
+        "expired": "Expired"
+      },
+      "keyValue": {
+        "title": "Key and value",
+        "status": "Status",
+        "placed": "Placed",
+        "paid": "Paid",
+        "payment": "Payment",
+        "address": "Address"
+      },
+      "timeline": {
+        "title": "Timelines",
+        "placed": "Order placed",
+        "paid": "Payment received",
+        "invoice": "Invoice 2026-0041 made",
+        "invoiceDetail": "€24.95, sent with the confirmation.",
+        "shipped": "Marked shipped",
+        "empty": "Nothing has happened yet."
+      },
+      "listDetail": {
+        "title": "List and detail",
+        "number": "Number",
+        "customer": "Customer",
+        "status": "Status",
+        "total": "Total",
+        "order": "Order {number}"
+      },
       "settingRow": {
         "title": "Setting rows",
         "on": "Hide long numbers and ids",

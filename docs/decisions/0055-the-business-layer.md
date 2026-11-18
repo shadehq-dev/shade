@@ -1,6 +1,6 @@
 # 0055 — The business layer: facts several product plugins must agree on, kept once by core
 
-**Status: Accepted** (18 November 2026). Not built yet: built batch by batch in phase E of shade-workspace:
+**Status: Accepted** (18 November 2026). Built batch by batch in phase E of shade-workspace:
 plans/core-boundary-batches-2026-11-15.md. Contacts and money are built and move into the layer there. Amends
 [0004](0004-the-code-and-the-api.md) point 5 (the layers), [0049](0049-what-belongs-in-core.md) points 1 and 3, [0053](0053-plugins-stay-apart-and-connect.md) point 1.4,
 [0010](0010-services-shade-gives-plugins.md) point 8 and [0018](0018-privacy-and-the-european-market.md) points 3
@@ -37,12 +37,15 @@ wrong breaks a law, money or capacity.
 5. **Always on.** Business parts have no feature switch: plugins depend on them and their data is often kept by law.
    Fiscal records follow the `files` switch, since their documents live there.
 6. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0009
-   point 6), and built with its first user (the batch plan's "built with a user" rule).
+   point 6), and built with its first user ([0049](0049-what-belongs-in-core.md) point 2). Experimental covers the
+   SDK's shape only: what a business part stores follows the release rules, and the second user is a different plugin,
+   not a fixture.
 7. **The parts.**
-   1. **Contacts** (built, C12b; moves from foundation): one contact per person, as 0053 point 6 decides. The bulk
-      mail lists of 0010 point 31 are keyed to contacts when it moves, not later.
-   2. **Money** (built, C9; moves from the kernel): the money amount type, with a browser-safe shared export for
-      frontends and admin code. It moves inside the payments batch (E2).
+   1. **Contacts** (built, C12b; moved from foundation in EB1): one contact per person, as 0053 point 6 decides. The bulk
+      mail lists of 0010 point 31 are keyed to contacts when it moves, not later: they are a business part of their
+      own, the mailing lists (point 7.12), since email (foundation) may not use contacts.
+   2. **Money** (built, C9; moved from the kernel in EB1): the money amount type, with a browser-safe shared export for
+      frontends and admin code. Its VAT helpers go to tax (point 7.6).
    3. **Locations**: a place of the business with its address; countries with their EU membership; address formats
       and postcode checks per country. First users: the invoice's seller, appointments per location, rentals, the
       website's structured data.
@@ -80,6 +83,10 @@ wrong breaks a law, money or capacity.
        keeps its proof in consent's receipt store (0049 point 9.3): consent is about what a site may load, terms are
        a contract, and the plugins that sell need the second. First users: commerce, then events, rentals,
        memberships and appointments.
+   12. **Mailing lists** (built, C4; moved from email in EB1): plugins' bulk mail lists (0010 point 31), a subscription
+       per plugin, list and contact, with double opt-in and the proof of consent. Email (foundation) may not use
+       contacts, so the lists sit here and email sends their mail; blocked addresses and erased people's objections
+       stay email's. First users: the `newsletter-probe` fixture, then the newsletter plugin.
 8. **Calendars split.** Core's calendars part goes: opening rules become time rules (point 7.4), bookings become
    holds (point 7.5), and slot length, notice, horizon, slot generation, the calendar settings and the booking-rule
    half of the editor move into appointments. The `calendars` capability and its feature switch go with it.
@@ -126,3 +133,7 @@ wrong breaks a law, money or capacity.
 - 18 November 2026: accepted by Dimitri after the calendars evaluation and the sweep of primitives; terms acceptance
   placed in `business` with its proof in consent's receipt store. 0004, 0049, 0053, 0010 and 0018 amended. (History moves
   to the appendix of F5 with the rest.)
+- 18 November 2026: principles review (Dimitri): point 6: experimental covers the SDK's shape only (0009 point 6); "built with a user" is 0049 point 2's now.
+- 18 November 2026 (EB1): contacts and money built in the layer (`shade/business/<part>`); the bulk mail lists keyed to
+  contacts as the mailing lists, a business part of their own (point 7.12; email keeps sending, blocks and objections); money
+  moved here rather than in E2, its VAT helpers left in it for EB4.

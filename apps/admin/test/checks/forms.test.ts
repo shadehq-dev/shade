@@ -15,7 +15,7 @@ function vueFiles(dir: string): string[] {
 
 /** Each `<UForm …>` opening tag of the admin's own screens and core's features. */
 function formTags(): { file: string, tag: string }[] {
-  const files = [...vueFiles(join(root, 'apps/admin/app')), ...vueFiles(join(root, 'shade/features'))]
+  const files = [...vueFiles(join(root, 'apps/admin/app')), ...vueFiles(join(root, 'shade/features')), ...vueFiles(join(root, 'shade/business'))]
   return files.flatMap(file => [...readFileSync(file, 'utf8').matchAll(/<UForm(?=[\s>])[^>]*>/g)]
     .map(match => ({ file: relative(root, file).split(sep).join('/'), tag: match[0] })))
 }

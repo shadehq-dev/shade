@@ -27,7 +27,8 @@
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
-    "./fields": "./fields/shared.ts"
+    "./fields": "./fields/shared.ts",
+    "./money": "./business/money/shared/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",

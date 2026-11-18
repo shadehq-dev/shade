@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
@@ -6,17 +6,22 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables.ts'
+import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../business/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../features/email/server/bulk.ts'
+import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
 import { objectedAmong, OBJECTIONS_ROW } from '../../../../features/email/server/objections.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+
+const subs = tables.mailingListSubscriptions
+/** A subscription with its contact's address, as the tests read it. */
+const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
  * An erased person's objection to list mail (GDPR Art. 21(3), decision 0010 point 31.6): erasing someone who left a
@@ -76,7 +81,7 @@ describe('erased people\'s objections to list mail', () => {
   async function leave(address: string) {
     await signUp(address)
     await confirmLast()
-    const [row] = await test.db.select().from(tables.emailBulkSubscriptions).where(eq(tables.emailBulkSubscriptions.address, address))
+    const [row] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), address))
     await unsubscribeBulk(news(), { token: row!.unsubscribeToken })
   }
   const objections = () => test.db.select().from(tables.emailObjections)
@@ -84,8 +89,10 @@ describe('erased people\'s objections to list mail', () => {
   it('keeps only a keyed hash when a person who unsubscribed is erased, and refuses to import them again', async () => {
     await leave('ann@example.org')
     const erased = await erasePersonalData(base(), { email: 'ann@example.org' })
-    expect(erased.kept['email-bulk']).toBe(1)
-    expect(await test.db.select().from(tables.emailBulkSubscriptions)).toEqual([])
+    expect(erased.kept['mailing-lists']).toBe(1)
+    // The subscriptions went first, so the contact went too (decision 0055 point 7.1).
+    expect(await contactIdOf(test.db, 'ann@example.org')).toBeNull()
+    expect(await test.db.select(withAddress).from(subs)).toEqual([])
 
     // One row, a 64-character hash and a time: no address, list or plugin, in any form.
     const rows = await objections()
@@ -102,7 +109,7 @@ describe('erased people\'s objections to list mail', () => {
 
     // The person's lookup says the objection is kept, without the hash.
     const found = await findPersonalData(base(), { email: 'ann@example.org' })
-    const kind = found.kinds.find(entry => entry.key === 'email-bulk')!
+    const kind = found.kinds.find(entry => entry.key === 'mailing-lists')!
     expect(kind.records).toHaveLength(1)
     expect(JSON.stringify(kind.records)).not.toContain(rows[0]!.addressHash)
   })
@@ -110,7 +117,8 @@ describe('erased people\'s objections to list mail', () => {
   it('refuses a send even if a confirmed row came back for an objected address', async () => {
     await leave('ann@example.org')
     await erasePersonalData(base(), { email: 'ann@example.org' })
-    await test.db.insert(tables.emailBulkSubscriptions).values({ plugin: 'news', list: 'launch', address: 'ann@example.org', status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
+    const [ann] = (await findOrAddContacts(test.db, ['ann@example.org'])).values()
+    await test.db.insert(subs).values({ plugin: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
     expect(sent.filter(message => message.to.includes('ann@example.org') && message.text.includes('We are live'))).toEqual([])
   })
@@ -146,8 +154,13 @@ describe('erased people\'s objections to list mail', () => {
     await confirmLast()
     sent = []
     expect(await importing(['ann@example.org', 'bob@example.org', 'cleo@example.org', 'dirk@example.org', 'DIRK@example.org'])).toEqual({ imported: 1, already: 1, left: 1, blocked: 1, objected: 0 })
-    const [dirk] = await test.db.select().from(tables.emailBulkSubscriptions).where(eq(tables.emailBulkSubscriptions.address, 'dirk@example.org'))
+    const [dirk] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'dirk@example.org'))
     expect(dirk).toMatchObject({ status: 'confirmed', consentText: CONSENT, source: 'Old mailing tool' })
+    // The imported person's contact is added but not confirmed: SHADE saw no proof of the address (decision 0053 point 6).
+    const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, dirk!.contactId))
+    expect(contact).toMatchObject({ email: 'dirk@example.org', confirmedAt: null })
+    // A blocked address gets no contact from an import.
+    expect(await contactIdOf(test.db, 'bob@example.org')).toBeNull()
     // No confirmation mail for an import.
     expect(sent).toEqual([])
     // Only the plugin's own list, and only with the email capability.

@@ -42,7 +42,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
    only kind that goes. Core builds the common web's primitives ahead of their users, so plugin authors find them
    ready (Dimitri, 15 November 2026; reading (b) of shade-workspace: plans/core-structure-review-2026-11-15.md): the
    primitive gaps (point 9.9) are built before the first release. "When a first plugin needs it" holds for product
-   features only, which are plugins anyway (point 3).
+   features only, which are plugins anyway (point 3); no product feature is built on speculation. **Never without a
+   user**: each primitive ships with its first user, written against the public SDK only, never core's internals: an
+   official plugin, or a fixture that follows a planned plugin's real flow.
 3. **Product features are plugins.** Forms, a payment provider's logic, booking rules, editorial workflow (schedules,
    reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
    Calendars are split ([0055](0055-the-business-layer.md) point 8): opening rules and holds are business parts, slot
@@ -54,7 +56,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
 4. **Strict inside, general extension points outside.** Core offers general extension points (collections, json fields with a
    plugin's check, hooks, one event bus, routes, admin and editor slots, data sources) rather than a manifest part per
    need.
-5. **Optional means removable.** What an instance can do without can be switched off without its code running.
+5. **Optional means removable.** What an instance can do without can be switched off without its code running. The
+   guarantees (point 1) and the business layer ([0055](0055-the-business-layer.md) point 5) are not optional: they are always
+   on.
 6. **A complexity budget.** A feature is explained on one page; every table has an owner and a reason; a decision
    record fits a few pages, with its history in an appendix.
 7. (built 16 November 2026: trust, batch B4a; the one install screen, batch B4b) **Third-party plugins stay.** The untrusted sandbox and the approval flow ([0007](0007-trusted-and-untrusted-plugins.md))
@@ -180,7 +184,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | A move to a plugin loses a check core made (permissions, field rules, audit) | The plugin calls the same SDK checks (`assertCan`, `recordAudit`, the entry service's save path); a move keeps its tests and adds a permission sweep for the plugin's routes | (to be built) per batch |
-| AI drafts published without a person once reviews leave core | The rule stays in core's publish path, not in the editorial plugin (point 3) | (to be built) a publishing test: an AI-written version can't be published by the AI or a token |
+| AI drafts published without a person once reviews leave core | The rule stays in core's publish path, not in the editorial plugin (point 3) | `shade/test/contract/ai-publish-guarantee.test.ts` (batch E0): "keeps publishing from the AI by the ceiling, not only by what its role is granted", and every way to published refused to the AI role, its MCP, data and automation tokens and to read, build and read-only tokens: "refuses a direct publish…", "…a review's approval…", "…a release…", "…scheduling a publish…", "does not run a schedule or a release for a member who has become the AI"; "lets a person publish what the AI wrote, by each way" |
 | A plugin loads trackers without consent | Load and build refuse site `allowedSources` or `head` parts without a category or exemption; head parts stay inert until granted (point 9.3) | loader and build tests (`test/features/consent/server/manifest.test.ts`), the banner conformance fixture (`@shadestack/client/consent/conformance`) |
 | A forged provider webhook: another secret, a changed body or a moved timestamp (point 9.9) | The signature over the raw body as it arrived, with the plugin's sealed secret, every candidate compared in constant time; any refusal 401 without saying why | `shade/test/kernel/protection/webhooks.test.ts`: "refuses other bodies, other secrets, garbage, no signature and empty secrets", "refuses a timestamp changed after signing, a changed body, and a header without t or v1"; `apps/api/test/http/controllers/plugins.webhooks.test.ts`: "refuses forged, changed, stale and unsigned Stripe calls with 401, audited once a minute with why" |
 | A captured webhook sent again later (point 9.9) | The signed timestamp within five minutes either way, checked before the signature | `webhooks.test.ts`: "checks the timestamp before the signature: an old or future request is stale, whoever signed it", "refuses a replay outside the window before checking the signature, a forged id and a missing header"; `apps/api/test/http/middleware/protection.test.ts`: "refuses a captured Standard Webhooks request sent again: as a duplicate inside the window, as stale after it" |
@@ -263,3 +267,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: point 9.9's editable emails for plugins and address watchers built with batch C8 ([0010](0010-services-shade-gives-plugins.md) point 32): the manifest part `emailTemplates` with commerce's order confirmation and appointments' booking confirmation as users, and address changes as the event `team.member.email-changed`; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 - 18 November 2026: point 9.9's shared spam helper built with batch C7 (`kernel/spam.ts`: the honeypot `website`, the fill time `elapsedMs` of at least 3 seconds and 5 posts per IP in 10 minutes, as the forms and appointments checked them by hand), exported as `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`; core's forms and appointments' bookings use it, visitors see no change; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6).
 - 18 November 2026: the business layer ([0055](0055-the-business-layer.md)) added to point 1's safe primitives; point 3 splits calendars between business time rules and holds and appointments' booking rules (Dimitri).
+- 18 November 2026: the threat row "AI drafts published without a person" proven in core with batch E0 (`ai-publish-guarantee.test.ts`), before reviews, schedules and releases leave for the editorial plugin (E4); no path let it through. A person's own token holding the publish action (a data token with write) is that person publishing, as before.
+- 18 November 2026: principles review (Dimitri): point 2 takes in the batch plan's "built with a user" (each primitive ships with its first user, on the public SDK only; no speculative product features); point 5 exempts the guarantees and the business layer.

@@ -61,6 +61,39 @@
         "eyebrow": "Verbonden",
         "body": "Een label boven de inhoud van een kaart, een groep in de navigatie of een groep instellingen."
       },
+      "statusBadge": {
+        "title": "Statuslabels",
+        "paid": "Betaald",
+        "pending": "Wacht op betaling",
+        "failed": "Betaling mislukt",
+        "shipped": "Verzonden",
+        "expired": "Verlopen"
+      },
+      "keyValue": {
+        "title": "Naam en waarde",
+        "status": "Status",
+        "placed": "Geplaatst",
+        "paid": "Betaald",
+        "payment": "Betaling",
+        "address": "Adres"
+      },
+      "timeline": {
+        "title": "Tijdlijnen",
+        "placed": "Bestelling geplaatst",
+        "paid": "Betaling ontvangen",
+        "invoice": "Factuur 2026-0041 gemaakt",
+        "invoiceDetail": "€ 24,95, verstuurd met de bevestiging.",
+        "shipped": "Als verzonden gemarkeerd",
+        "empty": "Er is nog niets gebeurd."
+      },
+      "listDetail": {
+        "title": "Lijst en detail",
+        "number": "Nummer",
+        "customer": "Klant",
+        "status": "Status",
+        "total": "Totaal",
+        "order": "Bestelling {number}"
+      },
       "settingRow": {
         "title": "Instellingsregels",
         "on": "Lange getallen en id's verbergen",

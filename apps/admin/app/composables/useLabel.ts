@@ -3,7 +3,7 @@
  * texts, as a plugin keeps its own `labels.nl.json`.
  */
 const DUTCH: Record<string, string> = Object.fromEntries(Object.values(import.meta.glob<Record<string, string>>(
-  '../../../../shade/features/*/admin/locales/labels.nl.json', { eager: true, import: 'default' })).flatMap(texts => Object.entries(texts)))
+  ['../../../../shade/features/*/admin/locales/labels.nl.json', '../../../../shade/business/*/admin/locales/labels.nl.json'], { eager: true, import: 'default' })).flatMap(texts => Object.entries(texts)))
 
 /**
  * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's

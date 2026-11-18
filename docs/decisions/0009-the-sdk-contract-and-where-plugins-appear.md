@@ -111,7 +111,9 @@ where plugins add modules.
    **Experimental manifest parts** (15 November 2026, batch Q4 of [0049](0049-what-belongs-in-core.md)). A contract
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
-   major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
+   major (`earliestRemoval(version, true)`). Experimental covers the SDK's shape only: what a plugin stores through an
+   experimental part follows the release rules like any stored data ([0002](0002-an-instance-anywhere-docker-runs.md) point 6), and the
+   second user that makes a name stable is a different plugin, never a fixture. In 0.1 these manifest parts are experimental, because work planned in
    0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations`, `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms`, `payments` and `oauth`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
@@ -294,7 +296,10 @@ where plugins add modules.
     `SectionLabel` (the mono, uppercase label). AP3 adds `SettingRow` (a switch with its label and one line of help;
     `FieldRenderer` draws every toggle field as one, so a plugin's settings form has it without code) and
     `ConnectionCard` (an outside service: connected or not in words, its account, the data it receives, connect and
-    disconnect; the newsletter's Brevo is its first user). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
+    disconnect; the newsletter's Brevo is its first user). AP2, with the shop's orders, adds `StatusBadge` (a state in a
+    dot and a word, from the screen's one map of its states to tones), `ListDetail` (a list with the selected item
+    beside it on a wide screen and as a sheet below that), `Timeline` (what happened, when, by whom or what) and
+    `KeyValue` (label and value rows, a row without a value left out). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
     in step with every Nuxt UI release, for no gain the theme doesn't already give), and a separate
     `@shadestack/plugin-sdk/admin` package (a plugin's pages take the admin's components from the host at runtime,
     decision [0007](0007-trusted-and-untrusted-plugins.md), so a package would ship a second copy).
@@ -583,4 +588,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
   admin-patterns, AP1).
 - 18 November 2026: `SettingRow` and `ConnectionCard` join the admin patterns, experimental; every toggle field is
   drawn as a `SettingRow` (point 16; plan admin-patterns, AP3).
+- 18 November 2026: `StatusBadge`, `ListDetail`, `Timeline` and `KeyValue` join the admin patterns, experimental; the
+  shop's orders screen is their first user (point 16; plan admin-patterns, AP2).
 - 18 November 2026: `importBulkSubscribers` and its types join the experimental bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31.7; point 6).
+- 18 November 2026: principles review (Dimitri): point 6: "experimental" covers the SDK's shape only; stored data follows the release rules, and a second user is a different plugin, not a fixture.

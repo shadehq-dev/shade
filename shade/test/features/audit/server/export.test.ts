@@ -2,7 +2,8 @@ import { asc, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
-import { AUDIT_EXPORT_PAGE, csvCell, earliestAuditDay, exportLine, writeAuditExport } from '../../../../features/audit/server/export.ts'
+import { csvCell } from '../../../../kernel/csv.ts'
+import { AUDIT_EXPORT_PAGE, earliestAuditDay, exportLine, writeAuditExport } from '../../../../features/audit/server/export.ts'
 import { AuditExportQuery, type AuditEntry } from '../../../../features/audit/shared/audit.ts'
 
 /*

@@ -4,7 +4,7 @@ import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, s
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
+import { LAYERS, PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decision 0004, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -108,6 +108,15 @@ describe('the architecture checks', () => {
     expect(mayUse(PARTS, 'kernel', 'entries')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'publishing')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
+  })
+
+  it('puts the business layer between foundation and content (decision 0055)', () => {
+    expect(LAYERS.slice(1, 4)).toEqual(['foundation', 'business', 'content'])
+    const parts = { audit: { layer: 'foundation', role: 'a' }, money: { layer: 'business', role: 'm' }, entries: { layer: 'content', role: 'e' } } as const
+    expect(mayUse(parts, 'money', 'audit')).toBe(true)
+    expect(mayUse(parts, 'entries', 'money')).toBe(true)
+    expect(mayUse(parts, 'audit', 'money')).toBe(false)
+    expect(mayUse(parts, 'money', 'entries')).toBe(false)
   })
 
   it('finds a website part in core and every import of one (decision 0013)', () => {

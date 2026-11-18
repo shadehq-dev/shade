@@ -17,6 +17,21 @@ export const Slug = z
   .regex(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/, 'Lowercase letters, numbers, dashes and slashes only')
 export type Slug = z.infer<typeof Slug>
 
+/**
+ * Turns a title into a slug segment the `Slug` schema accepts: lowercase ASCII letters and digits joined by single
+ * dashes, at most `max` characters (200, the schema's). Accents are dropped (`Über café` → `uber-cafe`), everything
+ * else becomes a separator. A cut can leave a trailing dash: callers that cut short trim it themselves.
+ */
+export function slugify(value: string, max = 200): string {
+  return value
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, max)
+}
+
 /** ISO 8601 timestamp as it travels over JSON. */
 export const Timestamp = z.iso.datetime({ offset: true })
 export type Timestamp = z.infer<typeof Timestamp>

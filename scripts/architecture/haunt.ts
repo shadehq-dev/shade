@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { check, type Baseline } from './check.ts'
-import { partOf as corePartOf, readGraph } from './graph.ts'
+import { PART_FOLDERS, partOf as corePartOf, readGraph } from './graph.ts'
 import { LAYERS, PARTS, type Layer } from './map.ts'
 
 /*
@@ -18,6 +18,7 @@ const NOTES: Record<Layer, string> = {
   entry: 'the package\'s entry points and the SDKs',
   management: 'plugins, AI, payments, bookings, visitors',
   publishing: 'delivery and rendering',
+  business: 'facts several plugins must agree on: contacts, money, time, tax, numbering',
   content: 'collections, fields, trees, forms, data sources',
   foundation: 'audit, settings, team, email, media, privacy',
   kernel: 'database, context, errors, permissions, plugins'
@@ -35,7 +36,10 @@ export default function architecture({ root }: { root: string, files: string[] }
   for (const rule of ['layer', 'door'] as const) {
     for (const key of findings[rule]) breaks.set(key, [...breaks.get(key) ?? [], rule])
   }
-  const folderOf = (part: string) => existsSync(join(core, 'features', part)) ? `shade/features/${part}` : `shade/${part}`
+  const folderOf = (part: string) => {
+    const folder = PART_FOLDERS.find(folder => existsSync(join(core, folder, part)))
+    return folder ? `shade/${folder}/${part}` : `shade/${part}`
+  }
 
   return {
     // Top to bottom, as Haunt draws them: map.ts lists the kernel first.

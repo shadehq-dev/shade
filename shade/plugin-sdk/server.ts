@@ -15,6 +15,9 @@ import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
 import { groupIdsOf } from '../features/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
+import type * as z from 'zod'
+import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
+import type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
 
 import { recordError } from '../features/errors/server/index.ts'
 import type { PublishedMedia } from '../features/media/shared/media.ts'
@@ -45,6 +48,15 @@ export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, Plug
 // Plugin roles: the team roles `permissions.roles` declares.
 export type { PluginTeamRole, TeamRolesGiveGrant } from '../kernel/plugins/team-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
+export type { McpToolSpec as PluginMcpToolSpec } from '../features/ai/server/mcp/spec.ts'
+/**
+ * An MCP tool for the manifest's `mcp.tools` (experimental): `safe-for-ai` unless `exposure` says `admin-only`. Core
+ * parses the input with `spec.input` before it calls the handler, which TypeScript cannot relate to the one handler type
+ * of every tool: that is the one cast, here, so a plugin's list of tools needs none.
+ */
+export function defineMcpTool<I extends z.ZodObject>(spec: McpToolSpec<I>, exposure: PluginMcpTool['exposure'] = 'safe-for-ai'): PluginMcpTool {
+  return { spec: spec as unknown as PluginMcpTool['spec'], exposure }
+}
 // A plugin's own shape in an instance's export (decision 0003 point 11.4): the manifest's `export`.
 export type { PluginExportBody, PluginExportWrite } from '../features/instance-export/server/manifest.ts'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
@@ -187,7 +199,7 @@ export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<Pl
 }
 // Contacts (decision 0053 point 6), experimental until a second, different plugin's data refers to them: one contact per
 // email address, kept by core, which a plugin's rows refer to instead of keeping a bare address.
-export { confirmContact, findOrAddContact } from '../features/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../business/contacts/server/contacts.ts'
 /**
  * A column referring to a contact (decision 0053 point 6): the person an order or a booking is for, with or without an
  * account. The table must be in the `tables` of one of the plugin's `personalData` sources that erases, or the plugin
@@ -199,9 +211,7 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  * The address of the contact a `contactReference` column refers to, as an SQL expression to select or filter on
  * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
  */
-export function contactEmail(column: PgColumn): SQL<string> {
-  return sql<string>`(select ${contacts.email} from ${contacts} where ${contacts.id} = ${column})`
-}
+export { contactEmail } from '../business/contacts/server/contacts.ts'
 /**
  * The where-clause for "only this user's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
  * contacts linked to the user's account or of their address, which is confirmed (`request.user`). Without a user it
@@ -413,10 +423,16 @@ export type { SendEmailResult } from '../features/email/shared/email.ts'
 export { composePluginEmail } from '../features/email/server/templates.ts'
 export type { PluginEmailTemplate } from '../features/email/server/manifest.ts'
 // Bulk mail rules (decision 0010 point 31, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
-export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../features/email/server/bulk.ts'
-export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../features/email/shared/bulk.ts'
+export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../business/mailing-lists/server/subscriptions.ts'
+export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
 export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars.ts'
 export { addDays, localParts, zonedInstant } from '../kernel/time.ts'
+// CSV with the spreadsheet-formula guard, as SHADE's own exports and imports write and read it (experimental).
+export { csvCell, CsvSyntaxError, parseCsv } from '../kernel/csv.ts'
+// Settling a delivery's try, only while the row is still in the claim the try made (experimental; state machines audit S2).
+export { settleDelivery, type DeliveryTable } from '../kernel/deliveries.ts'
+// Absolute addresses for emails, payment redirects and scripts: a user API route's, and a site page's in a language (experimental).
+export { siteUrl, userApiUrl } from '../features/paths/server/index.ts'

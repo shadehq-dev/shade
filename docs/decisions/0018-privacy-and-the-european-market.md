@@ -50,7 +50,13 @@ What changed against the old records:
 3. **Privacy by default.**
    - Each client's data is on their own instance, chosen in an EU region; clients' data is never combined
      ([0002](0002-an-instance-anywhere-docker-runs.md)).
-   - **No outside service receives visitor or client data unless the client chooses it.** SHADE's own parts need none:
+   - **No outside service receives visitor or client data unless the business chooses it.** SHADE needs no outside
+     service to run ([0001](0001-what-shade-is.md) point 10): every outside call is declared, off by default, made through
+     the kernel's outbound path with a breaker, and goes to the EU or the client's own servers unless the docs name the
+     transfer. A host outside the EU is the business's named choice, never a default.
+     So the forwarder for static frontends on Cloudflare (a Worker that forwards the user API on the site's own domain)
+     stays, off by default, and the docs name its transfer outside the EU and list EU static hosts first. SHADE's own
+     parts need none:
      payments go to a hosted checkout, email through the client's own SMTP host, errors stay in the instance. What may
      leave, only where the operator says so ([0019](0019-errors-alerts-and-security-testing.md) point 11): traces and
      logs to the operator's own collector (`OTEL_EXPORTER_OTLP_ENDPOINT`), metrics read by it from a port of their own
@@ -363,7 +369,7 @@ What changed against the old records:
      want that for heavy goods leaves the free-shipping amount at 0. Heavy orders are not split into several parcels: a
      shop that needs it sets a high band.
    - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are money amounts (`Money`, made by `money`) from the plugin SDK
-     (`shade/kernel/money.ts`; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
+     (`shade/business/money`, decision 0055 point 7.2; experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6): an
      integer of minor units and an ISO 4217 currency, never a float, arithmetic that refuses to mix currencies, and
      exact products (BigInt), so no amount passes through `x * rate / y` as a float. The columns stay integer cents
      (`…Cents`) and the shop works in euro only (`shared/money.ts`). **Rounding is half-up** (half away from zero, so a
@@ -525,3 +531,4 @@ What changed against the old records:
 - 18 November 2026: privacy finds, exports and erases by contact (point 3; batch C12b); a source may erase part and keep the rest.
 - 18 November 2026: an erasure keeps an objection to list mail as a keyed hash of the address only (point 3; [0010](0010-services-shade-gives-plugins.md) point 31.6).
 - 18 November 2026: a fiscal record is kept by law with an end date, a rule of core's privacy (point 3); VAT moves to the business layer's tax part and VIES becomes an optional, declared check (point 9; [0055](0055-the-business-layer.md)) (Dimitri).
+- 18 November 2026: principles review (Dimitri): point 3: SHADE needs no outside service to run; every outside call is declared, off by default, through the outbound path with a breaker, to the EU or the client's own servers unless the docs name the transfer; "European first" became the EU or the client's own servers by default; the Cloudflare forwarder stays, off by default, its transfer named.

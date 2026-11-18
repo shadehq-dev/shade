@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url'
 /** The repository's root, for the checks that read the admin texts of every folder. */
 export const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
+/** The folders that hold one core part each: the features and the business layer's parts (decision 0055). */
+export const PART_FOLDERS = ['shade/features', 'shade/business']
+
 /** Each feature's folder of admin texts (a feature without one is left out). */
 export function featureLocaleDirs(): string[] {
-  return readdirSync(join(root, 'shade/features'))
-    .map(feature => join(root, 'shade/features', feature, 'admin/locales'))
+  return PART_FOLDERS.flatMap(folder => readdirSync(join(root, folder)).map(feature => join(root, folder, feature, 'admin/locales')))
     .filter(dir => existsSync(dir))
 }
 
