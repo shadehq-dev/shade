@@ -71,6 +71,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
     ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
     DSN's host.
+  - Levels (decision 0019 point 2): a group is `error` (the default, and every group logged before levels) or `warning`
+    (migration `0006_errors_level`). The level is part of the fingerprint only for a warning, so an error's is what it
+    always was. A warning is listed and counted on the Errors screen (filtered by level), counted apart on a plugin's
+    health and never a problem there, never the `new-error` alert, and sent on at the error server's `warning` level. A
+    plugin reports one with `reportError(ctx, error, scope, { level: 'warning' })` (`ErrorLevel`).
   - `server/errors.ts` also declares the event `errors.error.reported` (`{ group, occurrence: 'new' | 'reopened' |
     'repeat' }`, decision 0051), heard immediately only: a plugin hears it in `on` with `{ handler, delivery:
     'immediate', repair }`; its handler is not waited for, and its failure is only logged, never recorded.
@@ -155,6 +160,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Kept message, stack, path | 2,000, 10,000, 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
+| Fingerprint frames | 5 | `FINGERPRINT_FRAMES` |
+| Passwords waiting to be checked | 50 per line (the team's and users' apart), 10 seconds each, then 503 in the log | `PASSWORD_HASH_LINE` (`crypto.ts`) |
+| An untrusted plugin's calls and outgoing requests | 600 a minute per plugin, across every container | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
+| A rate-limited request while Redis does not answer | 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
+| An error sent outside | 5 seconds, a warning at most once a minute | `ERROR_SEND_TIMEOUT_MS` (`forwarding.ts`) |
 - The `limits` alert rule (decision 0002 point 17.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
 
 ## Tests
