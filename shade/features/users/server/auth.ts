@@ -9,7 +9,7 @@ import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import * as z from 'zod'
 import { hashPassword, verifyPassword } from '../../team/server/index.ts'
-import { userAccounts, users, userSessions, userVerifications } from './users.sql.ts'
+import { userAccounts, userLogins, users, userSessions, userVerifications } from './users.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
@@ -22,7 +22,8 @@ import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, USER_AUT
 
 /**
  * Better Auth for users (decision 0006): sign-up with a confirmed email address, password sign-in, password
- * reset by email, and deleting one's own account. A separate instance from the team's: own tables (`users`, `user_*`),
+ * reset by email, and deleting one's own account. A separate instance from the team's: own tables (`user_*`, its copy
+ * of each account in `user_logins`, made with SHADE's `users` row at sign-up),
  * own cookie (`shade_user.*`), own signing key. Never served over HTTP: SHADE's own user routes (`/api/v1/user/sign-in`,
  * `session` …, routes/user.ts) call the functions below, which answer with SHADE's errors (decision 0006).
  * - Users can sign in only after confirming their email, and confirming needs the link and the account's password
@@ -77,10 +78,11 @@ export function userBetterAuth(options: UserAuthOptions) {
     telemetry: { enabled: false },
     database: drizzleAdapter(options.db, {
       provider: 'pg',
-      schema: { users, userSessions, userAccounts, userVerifications }
+      schema: { userLogins, userSessions, userAccounts, userVerifications }
     }),
     user: {
-      modelName: 'users',
+      // Its own copy of each account (`user_logins`), by the id of SHADE's `users` row (`databaseHooks.user`, below).
+      modelName: 'userLogins',
       deleteUser: {
         enabled: true,
         // What is kept by the account's id goes first, before Better Auth deletes anything (its sessions, password and
@@ -105,7 +107,7 @@ export function userBetterAuth(options: UserAuthOptions) {
       // …and the address is confirmed: the owner of an address someone else signed up with gets in this way.
       onPasswordReset: async ({ user }) => {
         if (user.emailVerified) return
-        await options.db.update(users).set({ emailVerified: true, updatedAt: new Date() }).where(eq(users.id, user.id))
+        await options.db.update(userLogins).set({ emailVerified: true, updatedAt: new Date() }).where(eq(userLogins.id, user.id))
         await audit(user.id, 'users.confirm', 'A user confirmed their address by choosing a new password')
       },
       // Someone signs up with an address that has an account: its owner gets a link to choose a password.
@@ -144,13 +146,18 @@ export function userBetterAuth(options: UserAuthOptions) {
           // 409, as every limit: Better Auth answers a 403 here with its made-up success for an address already taken.
           // This first check refuses early; it cannot hold its lock until Better Auth inserts the user, so the exact
           // one is when the new account gets its password (`account.create.before`, below).
-          before: async () => {
+          // Then SHADE's own row of the account (`users`) is made first, and Better Auth's copy takes its id.
+          before: async (user) => {
             if (!await options.db.transaction(tx => hasRoom(tx, 'users'))) throw usersLimitReached()
+            const [account] = await options.db.insert(users).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: users.id })
+            return { data: { id: account!.id } }
           }
         },
         delete: {
-          // A user deleting their own account: in the audit log like an admin's delete (no address: it is gone).
+          // A user deleting their own account: SHADE's row goes after Better Auth's copy (with what refers to it), and
+          // the audit log has it like an admin's delete (no address: it is gone).
           after: async (user) => {
+            await options.db.delete(users).where(eq(users.id, user.id))
             await audit(user.id, 'users.delete', 'A user deleted their own account')
           }
         }
@@ -160,7 +167,7 @@ export function userBetterAuth(options: UserAuthOptions) {
           // Signing in proves the address (decision 0053 point 6.3): contacts confirms its contact and links it to the
           // account (`onUserSignIn`). Users sign in only with a confirmed address; the check stays, should that change.
           after: async (session) => {
-            const [user] = await options.db.select({ id: users.id, email: users.email, emailVerified: users.emailVerified }).from(users).where(eq(users.id, session.userId))
+            const [user] = await options.db.select({ id: userLogins.id, email: userLogins.email, emailVerified: userLogins.emailVerified }).from(userLogins).where(eq(userLogins.id, session.userId))
             if (user?.emailVerified) await userSignedIn(options.db, { id: user.id, email: user.email })
           }
         }
@@ -239,10 +246,10 @@ export async function confirmUserAddress(auth: UserBetterAuth, db: Database, raw
   // A link for changing an address carries more (`updateTo`, `requestType`); users cannot change theirs.
   const email = typeof payload?.email === 'string' && payload.updateTo === undefined && payload.requestType === undefined ? payload.email.toLowerCase() : null
   if (!email) throw validation({ key: 'users.errors.linkExpired' }, 'This link no longer works')
-  const [user] = await db.select({ id: users.id, emailVerified: users.emailVerified, hash: userAccounts.password })
-    .from(users)
-    .leftJoin(userAccounts, and(eq(userAccounts.userId, users.id), eq(userAccounts.providerId, 'credential')))
-    .where(eq(users.email, email))
+  const [user] = await db.select({ id: userLogins.id, emailVerified: userLogins.emailVerified, hash: userAccounts.password })
+    .from(userLogins)
+    .leftJoin(userAccounts, and(eq(userAccounts.userId, userLogins.id), eq(userAccounts.providerId, 'credential')))
+    .where(eq(userLogins.email, email))
   // The link is for the account it was sent to (`userId`, since Better Auth 1.7.16): not for a later account with the
   // same address. Checked before the password, so a stale link reads as one rather than as a wrong password (Better
   // Auth's own refusal of it is a 401).

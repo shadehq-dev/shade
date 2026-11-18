@@ -169,12 +169,12 @@ Facts the guide used to give, kept here for developers.
   /api/v1/user/appointments/slots` 120/10 min/IP; `POST /api/v1/user/appointments/book` 5/10 min/IP; `POST
   /api/v1/user/commerce/cart/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/cart/view` 240/1 min/IP; `POST
   /api/v1/user/commerce/cart/add` 60/1 min/IP; `POST /api/v1/user/commerce/cart/set` 120/1 min/IP; `GET
-  /api/v1/user/commerce/product` 240/1 min/IP; `GET /api/v1/user/commerce/order-status` 60/1 min/IP; `POST
-  /api/v1/user/auth/*` 10/1 min/IP, a budget per action (`user.auth.sign-in`, …); `POST /api/v1/user/auth/sign-in/*` on
-  top 20/15 min per account (the address signed in with); `POST /api/v1/user/auth/sign-up/email` and
-  `send-verification-email` on top 3 together/1 h per account (the address the email goes to); `POST
-  /api/v1/user/auth/request-password-reset` on top 3/1 h per account, own budget; `POST /api/v1/user/account/confirm`
-  10/1 min/IP and on top 10/15 min per confirmation link; `GET /api/v1/user/auth/*` 120/1 min/IP; `GET
+  /api/v1/user/commerce/product` 240/1 min/IP; `GET /api/v1/user/commerce/order-status` 60/1 min/IP; users' sign-in routes (`POST
+  /api/v1/user/sign-in`, `sign-up`, `sign-out`, `password-reset`, `password-reset/confirm`, `account/delete`) 10/1
+  min/IP, a budget per action (`user.auth.sign-in`, …); `POST /api/v1/user/sign-in` on top 20/15 min per account (the
+  address signed in with); `POST /api/v1/user/sign-up` on top 3/1 h per account (the address the email goes to);
+  `POST /api/v1/user/password-reset` on top 3/1 h per account, own budget; `POST /api/v1/user/account/confirm` 10/1
+  min/IP and on top 10/15 min per confirmation link; `GET /api/v1/user/session` 120/1 min/IP; `GET
   /api/v1/user/account/data` 10/1 h/IP; `POST /api/v1/user/payments/webhook` 300/1 min/IP; plugin user route (`auth:
   'user'`) default 60/1 min per user; every plugin user route before the session is read 300/1 min/IP; `POST
   /api/v1/user/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `forms.submit` or `commerce:POST
@@ -258,8 +258,9 @@ Facts the guide used to give, kept here for developers.
   service refuses each file over its type's limit (`maxUploadBytes`: 100 MB for video and audio,
   `MAX_PLAYABLE_UPLOAD_BYTES`, 20 MB for everything else, `MAX_UPLOAD_BYTES`).
 - CORS: the user API (`/api/v1/user/*`) allows only the site's origin, from the Site URL setting (and the frontends');
-  methods GET and POST; preflight cached 10 minutes; no cookies except to `/api/v1/user/auth/*` and
-  `/api/v1/user/account/*`, which allow credentials for that origin; Better Auth for users trusts only that origin.
+  methods GET and POST; preflight cached 10 minutes; no cookies except to the users' sign-in routes
+  (`/api/v1/user/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/user/account/*`, which
+  allow credentials for that origin and refuse a request from another site.
   Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
   CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_ADMIN_URL`, else `SHADE_API_URL`): host and
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's

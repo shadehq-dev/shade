@@ -65,7 +65,8 @@ describe('a user’s link to choose a password', () => {
 
   /** A user with a confirmed address and PASSWORD. */
   async function visitor(email = 'vera@example.test') {
-    const [row] = await test.db.insert(tables.users).values({ email, name: 'Vera', emailVerified: true }).returning()
+    const [row] = await test.db.insert(tables.users).values({ email, name: 'Vera' }).returning()
+    await test.db.insert(tables.userLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD, { line: 'users' }) })
     return row!
   }

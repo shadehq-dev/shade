@@ -20,13 +20,14 @@ import { isEmailConfigured } from '../../email/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { forgetPasswordLinks, sendInvitation } from './password-links.ts'
-import { countPasswordCheck, credential, passwordCheckFailed, setPasswordOf } from './passwords.ts'
+import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
+import { endTeamSessions, followTeamMember, removePassword, removeTwoFactor, setPasswordOf, storePasswordHash, withTwoFactor } from './auth-store.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import './events.ts'
-import { apiTokens, authAccounts, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
+import { apiTokens, teamLinks } from './team.sql.ts'
 import { currentSessionId } from './confirm-identity.ts'
-import { endPasskeyAddition, PASSKEY_ADDITION_MS, passkeyAdditionOf } from './passkey-addition.ts'
+import { endPasskeyAddition, PASSKEY_ADDITION_MS } from './passkey-addition.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 
@@ -54,7 +55,6 @@ const publicTeamMemberColumns = {
   customRole: teamMembers.customRole,
   active: teamMembers.active,
   needsRole: teamMembers.needsRole,
-  twoFactorEnabled: teamMembers.twoFactorEnabled,
   lastLoginAt: teamMembers.lastLoginAt,
   locale: teamMembers.locale,
   createdAt: teamMembers.createdAt,
@@ -75,7 +75,8 @@ const publicTokenColumns = {
   createdAt: apiTokens.createdAt
 }
 
-function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColumns>): TeamMember {
+/** A member as the API answers it; `twoFactorEnabled` from the sign-in's own record (`withTwoFactor`). */
+function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColumns>, twoFactorEnabled: boolean): TeamMember {
   return {
     id: row.id,
     email: row.email,
@@ -85,7 +86,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
     customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, grants: [] } : null,
     active: row.active,
     needsRole: row.needsRole,
-    twoFactorEnabled: row.twoFactorEnabled,
+    twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
     locale: AdminLocale.safeParse(row.locale).data ?? null,
     createdAt: toIso(row.createdAt),
@@ -125,7 +126,7 @@ async function checkCustomRole(tx: DbOrTx, role: string, key: string): Promise<v
 async function loadTeamMember(ctx: ServiceContext, userId: string): Promise<TeamMember> {
   const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId))
   if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  return toTeamMember(row)
+  return toTeamMember(row, (await withTwoFactor(ctx.db, [row.id])).has(row.id))
 }
 
 /**
@@ -228,7 +229,7 @@ export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, 
   }
   await ctx.db.transaction(async (tx) => {
     await endPasskeyAddition(tx, sessionId)
-    await tx.insert(authVerifications).values({ identifier: passkeyAdditionOf(sessionId), value: ctx.actor!.id, expiresAt: new Date(Date.now() + PASSKEY_ADDITION_MS) })
+    await tx.insert(teamLinks).values({ kind: 'passkey', key: sessionId, memberId: ctx.actor!.id, expiresAt: new Date(Date.now() + PASSKEY_ADDITION_MS) })
   })
   return { ok: true }
 }
@@ -240,10 +241,11 @@ export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, 
 export async function assertPasskeyAdditionAllowed(db: DbOrTx, auth: TeamAuth, headers: Headers): Promise<void> {
   const { session } = await readTeamSession(auth, headers)
   if (!session) return
-  const [ticket] = await db.select({ id: authVerifications.id }).from(authVerifications).where(and(
-    eq(authVerifications.identifier, passkeyAdditionOf(session.id)),
-    eq(authVerifications.value, session.memberId),
-    gt(authVerifications.expiresAt, new Date())
+  const [ticket] = await db.select({ id: teamLinks.id }).from(teamLinks).where(and(
+    eq(teamLinks.kind, 'passkey'),
+    eq(teamLinks.key, session.id),
+    eq(teamLinks.memberId, session.memberId),
+    gt(teamLinks.expiresAt, new Date())
   ))
   if (!ticket) throw forbidden({ key: 'team.errors.passkeyNeedsPassword' }, 'Confirm your password before adding a passkey')
 }
@@ -308,11 +310,11 @@ export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<T
   if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (userId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
-    const [updated] = await tx.update(teamMembers).set({ twoFactorEnabled: false }).where(eq(teamMembers.id, userId)).returning(publicTeamMemberColumns)
-    if (!updated) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    await tx.delete(authTwoFactors).where(eq(authTwoFactors.userId, userId))
-    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: userId, summary: `Reset two-factor of ${updated.email}` })
-    return toTeamMember(updated)
+    const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    if (!member) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+    await removeTwoFactor(tx, userId)
+    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: userId, summary: `Reset two-factor of ${member.email}` })
+    return toTeamMember(member, false)
   })
 }
 
@@ -434,7 +436,7 @@ export async function getCurrentTeamMember(ctx: ServiceContext): Promise<Current
   const id = normalizeUuid(ctx.actor.id)
   const [user] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  return { ...toTeamMember(user), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
+  return { ...toTeamMember(user, (await withTwoFactor(ctx.db, [user.id])).has(user.id)), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
 }
 
 /**
@@ -471,6 +473,7 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
     if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (row.name === name) return
     await tx.update(teamMembers).set({ name }).where(eq(teamMembers.id, id))
+    await followTeamMember(tx, id)
     await recordAudit(tx, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
   })
   return getCurrentTeamMember(ctx)
@@ -499,7 +502,8 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
       .orderBy(asc(teamMembers.name), asc(teamMembers.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(teamMembers).where(where)
   ])
-  return { items: rows.map(toTeamMember), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  const twoFactor = await withTwoFactor(ctx.db, rows.map(row => row.id))
+  return { items: rows.map(row => toTeamMember(row, twoFactor.has(row.id))), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /**
@@ -539,9 +543,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
       await assertRoom(tx, 'team-members')
       await assertTeamRoom(tx, ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
-      if (passwordHash) {
-        await tx.insert(authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
-      }
+      if (passwordHash) await storePasswordHash(tx, created!.id, passwordHash)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
@@ -549,7 +551,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
         summary: `Created user ${email} (${customRole ?? role})`,
         meta: { email, role, ...(customRole ? { customRole } : {}), hasPassword: passwordHash !== null, ...scopeMeta(scope) }
       })
-      return toTeamMember(created!)
+      return toTeamMember(created!, false)
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()
@@ -637,7 +639,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
       }
       if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
-      if (Object.keys(diff).length === 0) return toTeamMember(before)
+      if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [userId])).has(userId))
 
       const deactivated = before.active && !after.active
       if (actor.id === userId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
@@ -652,8 +654,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       // A link sent to the old address no longer sets the password (review F2).
       if (diff.email) await forgetPasswordLinks(tx, userId)
       const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await tx.delete(authSessions).where(eq(authSessions.userId, userId))
-      if (becameAi) await tx.delete(authAccounts).where(credential(userId))
+      if (deactivated || becameAi) await endTeamSessions(tx, [userId])
+      if (becameAi) await removePassword(tx, userId)
       if (before.role === 'ai' && after.role !== 'ai') {
         await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, userId), eq(apiTokens.kind, 'mcp')))
       }
@@ -663,6 +665,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
         .where(eq(teamMembers.id, userId))
         .returning(publicTeamMemberColumns)
+      // Better Auth's copy follows the address and name it signs in by.
+      if (diff.email || diff.name) await followTeamMember(tx, userId)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
@@ -672,7 +676,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       })
       // A plugin's own records follow the address (decision 0010 point 32).
       if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: userId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
-      return toTeamMember(updated!)
+      return toTeamMember(updated!, (await withTwoFactor(tx, [userId])).has(userId))
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()

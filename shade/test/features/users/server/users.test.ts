@@ -69,7 +69,7 @@ describe('user accounts', () => {
   const resetTokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
   const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
-  const verified = async (email: string) => (await test.db.select().from(tables.users).where(eq(tables.users.email, email)))[0]?.emailVerified
+  const verified = async (email: string) => (await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, email)))[0]?.emailVerified
 
   it('signs up, confirms with the link and the password, then signs in; an unconfirmed user cannot', async () => {
     expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/en/account` })).ok).toBe(true)
@@ -243,7 +243,7 @@ describe('user accounts', () => {
 
   it('resets a forgotten password by email', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await test.db.update(tables.users).set({ emailVerified: true })
+    await test.db.update(tables.userLogins).set({ emailVerified: true })
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
     // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
@@ -322,7 +322,7 @@ describe('user accounts', () => {
 
   it('keeps users out of the admin: an editor session is not a user session, and the other way round', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await test.db.update(tables.users).set({ emailVerified: true })
+    await test.db.update(tables.userLogins).set({ emailVerified: true })
     const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
     const editors = teamBetterAuth({ db: test.db, secret: SECRET, baseURL: API })
     expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
@@ -418,7 +418,7 @@ describe('user accounts', () => {
     expect((await listUsers(ctx(), {})).items[0]!.emailVerified).toBe(false)
 
     // Signed in on a shared computer: end every session.
-    await test.db.update(tables.users).set({ emailVerified: true })
+    await test.db.update(tables.userLogins).set({ emailVerified: true })
     await expect(resendUserConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
     expect((await listUsers(ctx(), {})).items[0]!.sessions).toBe(1)

@@ -97,8 +97,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 - **Capture points (API):**
   - `apps/api/src/http/errors.ts` — `onError` records every 500 and every `UNAVAILABLE` (503) `ShadeError`
     (`source: 'api'`, request id, method, path; a report without a request takes the id of the request or queued job that is running, `kernel/log-context.ts`, a browser's report none) and counts a refusal for `c.var.ctx.actor`, or for the plugin when a
-    plugin acting as itself was refused, neither waited for. The visitors' Better Auth instance hands errors that are
-    not its own refusals on to it (`onAPIError` and `handleUserAuth`, `shade/features/users/server/auth.ts`).
+    plugin acting as itself was refused, neither waited for. The users' sign-in throws errors that are not Better
+    Auth's own refusals on to it (`refusalOf`, `shade/features/users/server/auth.ts`).
   - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
     not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
   - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's

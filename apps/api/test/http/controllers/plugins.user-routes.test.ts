@@ -140,9 +140,9 @@ describe('plugins’ routes for users (decision 0011)', () => {
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.2')
     expect((await call(api, 'GET', '/user-probe/notes', { cookie })).status).toBe(200)
     // The address is no longer confirmed (an admin's doing, or a change of address): the session is not enough.
-    await test.db.update(tables.users).set({ emailVerified: false })
+    await test.db.update(tables.userLogins).set({ emailVerified: false })
     expect((await call(api, 'GET', '/user-probe/notes', { cookie })).status).toBe(401)
-    await test.db.update(tables.users).set({ emailVerified: true })
+    await test.db.update(tables.userLogins).set({ emailVerified: true })
 
     await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'user-accounts'))
     const off = await call(api, 'GET', '/user-probe/notes', { cookie })

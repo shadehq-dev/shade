@@ -72,7 +72,8 @@ describe('signing in when the password cannot be checked', () => {
   /** A user with a confirmed address and PASSWORD, and user accounts on. */
   async function visitor() {
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
+    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera' }).returning()
+    await test.db.insert(tables.userLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.

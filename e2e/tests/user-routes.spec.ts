@@ -15,7 +15,7 @@ async function confirmLikeTheOwner(email: string): Promise<void> {
   url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
   const db = createDb(url.toString(), { max: 1 })
   try {
-    await db.$client.unsafe('update users set email_verified = true where email = $1', [email])
+    await db.$client.unsafe('update user_logins set email_verified = true where email = $1', [email])
   } finally {
     await db.$client.end()
   }

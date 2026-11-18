@@ -26,6 +26,7 @@ import { registerProgram, revokeProgram } from '../../../../features/programs/se
 import { programs } from '../../../../features/programs/server/programs.sql.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * The client's programs on the host (decision 0002 point 14; programs host plan step H5): an approved program is registered
@@ -342,7 +343,7 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     it('asks a program that keeps data by account with the ids of the person\'s accounts, read before the account goes', async () => {
       await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await test.db.insert(users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning()
+      const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       const own = await exportOwnPersonalData(Object.create(system(), { actor: { value: null } }) as ServiceContext, { email: 'ann@example.org' })
       expect(own.kinds.find(kind => kind.key === 'programs')!.records).toEqual([{ program: 'model', records: [{ quote: 12 }] }])
@@ -359,7 +360,7 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     it('erases the programs first, outside a transaction: one that fails stops the erase before SHADE deletes anything', async () => {
       await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await test.db.insert(users).values({ email: 'ann@example.org', name: 'Ann', emailVerified: true }).returning()
+      const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       // When the program is asked to erase, nothing of SHADE's went yet.
       const accountsWhenAsked: number[] = []

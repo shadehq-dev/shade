@@ -77,7 +77,7 @@ describe('confirming a user’s address', () => {
       expect(opened.headers.getSetCookie(), path).toEqual([])
     }
     // The site's page with the token, opened by a scanner, is a static page: it confirms nothing either.
-    const [ann] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [ann] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(ann!.emailVerified).toBe(false)
 
     // The stranger still can't sign in, so gets no session and none of the data kept for Ann's address.
@@ -127,13 +127,13 @@ describe('confirming a user’s address', () => {
     const wrong = await post(api, '/account/confirm', { token, password: 'een-ander-wachtwoord' })
     expect(wrong.status).toBe(401)
     expect(wrong.headers.getSetCookie()).toEqual([])
-    const [before] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [before] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(before!.emailVerified).toBe(false)
 
     // The right one confirms the address and signs in.
     const confirmed = await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(confirmed.status).toBe(200)
-    const [after] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
+    const [after] = await test.db.select().from(tables.userLogins).where(eq(tables.userLogins.email, 'ann@example.test'))
     expect(after!.emailVerified).toBe(true)
     expect((await get(api, '/account/data', { cookie: cookieOf(confirmed) })).status).toBe(200)
     expect((await post(api, '/sign-in', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
@@ -153,7 +153,7 @@ describe('confirming a user’s address', () => {
 
     await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'user-accounts'))
     expect((await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })).status).toBe(404)
-    const [ann] = await test.db.select().from(tables.users)
+    const [ann] = await test.db.select().from(tables.userLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 
@@ -174,7 +174,7 @@ describe('confirming a user’s address', () => {
     for (let i = 0; i < 10; i++) expect((await post(api, '/account/confirm', { token, password: `gok-${i}-wachtwoord` })).status).toBe(401)
     const refused = await post(api, '/account/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(429)
-    const [ann] = await test.db.select().from(tables.users)
+    const [ann] = await test.db.select().from(tables.userLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 })

@@ -1,8 +1,9 @@
-import { eq, inArray, lt } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
-import { userMemberships, userSessions, userVerifications, users } from './users.sql.ts'
+import { userMemberships, users } from './users.sql.ts'
+import { confirmedAmong, purgeExpiredUserSignIns } from './auth-store.ts'
 import './account-table.ts'
 
 /*
@@ -29,9 +30,11 @@ registerPersonalData({
   label: 'privacy.kinds.userAccount',
   // Deleting the account cascades to plugins' rows that refer to it: theirs are erased first (review F2).
   accounts: true,
-  find: async (ctx, email) => (await ctx.db.select({ name: users.name, email: users.email, emailVerified: users.emailVerified, createdAt: users.createdAt })
-    .from(users).where(eq(users.email, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
+  find: async (ctx, email) => {
+    const rows = await ctx.db.select({ id: users.id, name: users.name, email: users.email, createdAt: users.createdAt }).from(users).where(eq(users.email, email))
+    const confirmed = await confirmedAmong(ctx.db, rows.map(row => row.id))
+    return rows.map(({ id, ...row }) => ({ ...row, emailVerified: confirmed.has(id), createdAt: toIso(row.createdAt) }))
+  },
   // Sessions and sign-in records go with the account (on delete cascade).
   erase: async (ctx, email) => (await ctx.db.delete(users).where(eq(users.email, email)).returning({ id: users.id })).length
 })
@@ -45,8 +48,6 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   purge: async (db, before) => {
-    const sessions = await db.delete(userSessions).where(lt(userSessions.expiresAt, before)).returning({ id: userSessions.id })
-    const codes = await db.delete(userVerifications).where(lt(userVerifications.expiresAt, before)).returning({ id: userVerifications.id })
-    return sessions.length + codes.length
+    return purgeExpiredUserSignIns(db, before)
   }
 })

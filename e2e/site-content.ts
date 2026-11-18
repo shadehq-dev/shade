@@ -129,7 +129,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     const visitorPassword = randomBytes(12).toString('base64url')
     const userAuth = await createUserAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
     await signUpUser(userAuth, { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword }, new Headers(), siteUrl)
-    await db.update(tables.users).set({ emailVerified: true })
+    await db.update(tables.userLogins).set({ emailVerified: true })
 
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', kind: 'build' })
     return { token: raw, admin: { email: admin.email, password }, visitor: { email: 'ann@voorbeeld.test', password: visitorPassword } }

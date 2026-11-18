@@ -5,7 +5,9 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
  * User accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so a user can never
- * reach the admin. Same shapes as the team's `auth_*` tables, under Better Auth's field names.
+ * reach the admin. Its tables (`user_logins`, `user_sessions`, `user_accounts`, `user_verifications`) have the shapes
+ * of the team's `auth_*` tables, under Better Auth's field names; only auth.ts (Better Auth itself) and auth-store.ts
+ * write them.
  */
 
 /** Users: people with an account on the site (customers, members). Never team members. */
@@ -14,7 +16,20 @@ export const users = pgTable('users', {
   /** Stored lowercase. */
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
-  /** Users sign in only after confirming their address. */
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
+
+/**
+ * Better Auth's own copy of a user (its "user"), by the account's id: the address and name it signs in by, kept in step
+ * with `users` by auth-store.ts, and what only it keeps (`email_verified`: users sign in only after confirming their
+ * address; `image`). Made with the account at sign-up.
+ */
+export const userLogins = pgTable('user_logins', {
+  id: uuid('id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  /** Lowercase, as the account's. */
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
   createdAt: createdAt(),

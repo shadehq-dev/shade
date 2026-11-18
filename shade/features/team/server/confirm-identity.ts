@@ -1,11 +1,11 @@
-import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { checkTeamCode, checkTeamPassword, confirmTeamPasskey, isAuthRefusal, readTeamSession, teamPasskeyOptions, type TeamAuth } from './auth-loader.ts'
-import { authPasskeys, authTwoFactors } from './team.sql.ts'
+import { secondFactorsOf } from './auth-store.ts'
+
+// The second factors a member set up are the auth store's (Better Auth's tables).
+export { secondFactorsOf }
 
 /*
  * Signing in again for one step that needs it (decision 0006; the plugin approval flow of decision 0007 point 6): the
@@ -13,14 +13,6 @@ import { authPasskeys, authTwoFactors } from './team.sql.ts'
  * password alone. Nothing here makes or changes a session: it only answers whether the person at this session is the
  * team member, now.
  */
-
-/** The second factors a team member has set up: two-factor confirmed in an app, and passkeys. */
-export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
-  const [member] = await db.select({ twoFactorEnabled: teamMembers.twoFactorEnabled }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  const [app] = await db.select({ id: authTwoFactors.id }).from(authTwoFactors).where(and(eq(authTwoFactors.userId, memberId), eq(authTwoFactors.verified, true))).limit(1)
-  const [key] = await db.select({ id: authPasskeys.id }).from(authPasskeys).where(eq(authPasskeys.userId, memberId)).limit(1)
-  return { twoFactor: !!member?.twoFactorEnabled && !!app, passkey: !!key }
-}
 
 /**
  * The id of the session the request came with, when it is the signed-in team member's; else UNAUTHORIZED. FORBIDDEN

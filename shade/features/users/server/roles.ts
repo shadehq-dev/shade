@@ -6,6 +6,7 @@ import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
 import { requestUserOf, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { isConfirmed } from './auth-store.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
@@ -129,8 +130,7 @@ export async function userRolesFor(db: DbOrTx, userId: string, plugin: string): 
   const defaults = [...visible.values()].filter(seen => seen.source.isDefault && !held.some(role => role.role === seen.role))
   if (!defaults.length) return held
   const key = normalizeUuid(userId)
-  const [account] = key ? await db.select({ confirmed: users.emailVerified }).from(users).where(eq(users.id, key)) : []
-  if (!account?.confirmed) return held
+  if (!key || !await isConfirmed(db, key)) return held
   return [...held, ...defaults.map(seen => ({ role: seen.role, scope: null, abilities: seen.abilities }))]
     .sort((a, b) => a.role.localeCompare(b.role) || (a.scope ?? '').localeCompare(b.scope ?? ''))
 }
@@ -242,7 +242,7 @@ export async function assignUserRoleAs(ctx: ServiceContext, plugin: string, byUs
   if (!role || role.plugin !== plugin) throw notFound({ key: 'users.errors.noUserRole', params: { plugin, role: change.role } }, `The ${plugin} plugin has no user role "${change.role}"`)
   return ctx.db.transaction(async (tx) => {
     const target = await accountOf(tx, change.user)
-    if (!target || !target.emailVerified) throw notFound({ key: 'users.errors.noConfirmedUser' }, 'No user account with a confirmed address')
+    if (!target || !await isConfirmed(tx, target.id)) throw notFound({ key: 'users.errors.noConfirmedUser' }, 'No user account with a confirmed address')
     if (target.id === by) throw forbidden({ key: 'users.errors.ownRoles' }, 'A user cannot change their own roles')
     // The giver's roles of this plugin, now: those whose `users.roles.give` names the role.
     const givers = new Map([...roles.values()].filter(candidate => candidate.plugin === plugin && candidate.gives.includes(role.name)).map(giver => [giver.stored, giver]))
@@ -357,7 +357,7 @@ export async function giveUserRole(ctx: ServiceContext, userId: string, input: z
   await ctx.db.transaction(async (tx) => {
     const user = await accountOf(tx, { id: userId })
     if (!user) throw notFound({ key: 'users.errors.userNotFound' }, 'User not found')
-    if (!user.emailVerified) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address', key: 'users.errors.confirmedOnly' }])
+    if (!await isConfirmed(tx, user.id)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address', key: 'users.errors.confirmedOnly' }])
     const checked = await checkedScope(tx, role, scope)
     const changed = await writeChange(tx, ctx, { userId: user.id, role, scope: checked, take: false, by: { teamMember: ctx.actor!.id } })
     if (!changed) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'The user has this role already', key: 'users.errors.hasRole' }])

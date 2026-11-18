@@ -94,6 +94,11 @@ const isBetterAuth = (specifier: string) => /^(better-auth|@better-auth\/[^/]+)(
 const neverSpecifier = (specifier: string) => NEVER.some(name => specifier.split('/').includes(name))
 const NEVER_NAMES = ['oidcProvider', 'mcp', 'deviceAuthorization']
 
+/** Better Auth's tables, the team's and the users' (its copy of each account among them). */
+const BETTER_AUTH_TABLES = ['authAccounts', 'authPasskeys', 'authSessions', 'authTwoFactors', 'authUsers', 'authVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
+/** The files that use them: Better Auth itself (auth.ts) and SHADE's reads and writes of them (auth-store.ts), per part. */
+const AUTH_MODULES = ['shade/features/team/server/auth.ts', 'shade/features/team/server/auth-store.ts', 'shade/features/users/server/auth.ts', 'shade/features/users/server/auth-store.ts']
+
 /** Folders that hold SHADE's code: core, the apps, the framework packages, the browser tests and these scripts. */
 const CODE_FOLDERS = ['shade', 'apps', 'packages', 'e2e', 'scripts']
 const SKIPPED = new Set(['node_modules', 'dist', '.output', '.nuxt', '.data', '.astro', 'playwright-report', 'test-results', 'migrations'])
@@ -227,6 +232,18 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       '(isAuthRefusal, resolveUserSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
       'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0006.'
     ].join(' ')).toEqual(sorted(ALLOWED_IMPORTS))
+  })
+
+  it('keeps SHADE\'s own use of Better Auth\'s tables to each part\'s auth.ts and auth-store.ts (batch AU1)', () => {
+    const offending: string[] = []
+    for (const file of walk(join(ROOT, 'shade'), []).filter(path => !path.includes('/test/') && !path.endsWith('.sql.ts') && path !== 'shade/exports/tables.ts')) {
+      if (AUTH_MODULES.includes(file)) continue
+      for (const match of readFileSync(join(ROOT, file), 'utf8').matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'[^']*\.sql\.ts'/g)) {
+        const names = match[1]!.split(',').map(name => name.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!)
+        for (const name of names.filter(name => BETTER_AUTH_TABLES.includes(name))) offending.push(`${file}: ${name}`)
+      }
+    }
+    expect(offending, 'Only the team and users parts\' auth.ts (Better Auth itself) and auth-store.ts use Better Auth\'s tables (decision 0006): everything else asks auth-store.ts, so replacing Better Auth touches those files and one migration.').toEqual([])
   })
 
   it('keeps the core options the advisory check relied on', () => {

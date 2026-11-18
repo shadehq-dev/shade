@@ -11,7 +11,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from './crypto.ts'
 import { endPasskeyAddition } from './passkey-addition.ts'
-import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
+import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
@@ -40,7 +40,7 @@ export async function confirmWithPasskey(userId: string, verify: () => Promise<u
 
 /**
  * Better Auth for editors (decision 0006): sessions, password sign-in and password changes, two-factor (TOTP with
- * backup codes) and passkeys, on SHADE's own tables (`users`, `auth_*`). Better Auth answers "who is this"; SHADE
+ * backup codes) and passkeys, on its own tables (`auth_*`, its copy of each member in `auth_users`). Better Auth answers "who is this"; SHADE
  * keeps roles, permissions, the audit log, the last-admin guard and API tokens.
  *
  * - Sign-up is off: admins create team members (team service).
@@ -61,22 +61,12 @@ export async function confirmWithPasskey(userId: string, verify: () => Promise<u
  * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
  *   lists the plugins loaded here and fails when one is added without updating it and 0006.
  */
-/** The fields SHADE adds to Better Auth's user (its team member). */
-const TEAM_MEMBER_FIELDS = {
-  role: { type: 'string', required: true, input: false },
-  // Decision 0006: an editor's custom role, read into the session's actor.
-  customRole: { type: 'string', required: false, input: false },
-  active: { type: 'boolean', required: true, defaultValue: true, input: false },
-  lastLoginAt: { type: 'date', required: false, input: false }
-} as const
-
 /**
- * The options the team's Better Auth is typed by: its user's fields and its plugins, by Better Auth's own types.
- * Named, so a published declaration of `teamBetterAuth` names them instead of spelling out what they reach (the
- * passkey plugin's WebAuthn types, from a package core doesn't depend on; decision 0020).
+ * The options the team's Better Auth is typed by: its plugins, by Better Auth's own types. Named, so this file's own
+ * declarations name them instead of spelling out what they reach (the passkey plugin's WebAuthn types, from a package
+ * core doesn't depend on). Nothing outside this file sees it: auth-loader.ts hands out an opaque handle.
  */
-type TeamAuthConfig = Omit<BetterAuthOptions, 'user' | 'plugins'> & {
-  user: { modelName: string, additionalFields: typeof TEAM_MEMBER_FIELDS }
+type TeamAuthConfig = Omit<BetterAuthOptions, 'plugins'> & {
   plugins: [ReturnType<typeof twoFactor>, ReturnType<typeof passkey>, BetterAuthPlugin]
 }
 
@@ -108,12 +98,11 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     telemetry: { enabled: false },
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { teamMembers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys }
+      schema: { authUsers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys }
     }),
-    user: {
-      modelName: 'teamMembers',
-      additionalFields: TEAM_MEMBER_FIELDS
-    },
+    // Its own copy of each member who can sign in (`auth_users`, kept in step by auth-store.ts); who they are and may
+    // be (role, active) stays in `team_members`, read by the hooks below and by the team service.
+    user: { modelName: 'authUsers' },
     session: { modelName: 'authSessions', expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
     account: { modelName: 'authAccounts' },
     verification: { modelName: 'authVerifications' },

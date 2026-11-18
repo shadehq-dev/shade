@@ -79,7 +79,7 @@ export async function destroy(c: Ctx) {
  * On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up emails an
  * hour, and 3 reset links an hour of their own.
  */
-async function userAccounts(c: Ctx, action: UserAuthAction): Promise<void> {
+async function userAuthStep(c: Ctx, action: UserAuthAction): Promise<void> {
   if (!await isUserAccountsOn(c.var.runtime.db)) throw notFound()
   await applyRateLimit(c, action === 'session' ? LIMITS.userAuthRead : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
 }
@@ -105,7 +105,7 @@ const perAccount = (c: Ctx, action: keyof typeof ACCOUNT_LIMITS, email: string) 
 
 /** Who is signed in (`GET /api/v1/user/session`): a confirmed account's name and address, or `{ user: null }`. */
 export async function session(c: Ctx) {
-  await userAccounts(c, 'session')
+  await userAuthStep(c, 'session')
   const result = await readUserSession(await c.var.runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   c.header('cache-control', 'no-store')
@@ -114,7 +114,7 @@ export async function session(c: Ctx) {
 
 /** Signs in (`POST /api/v1/user/sign-in`): answers who, with the session cookie. */
 export async function signIn(c: Ctx) {
-  await userAccounts(c, 'sign-in')
+  await userAuthStep(c, 'sign-in')
   const input = await body(c, UserSignInInput)
   await perAccount(c, 'sign-in', input.email)
   const result = await signInUser(await c.var.runtime.userAuth, input, c.req.raw.headers)
@@ -126,7 +126,7 @@ export async function signIn(c: Ctx) {
 /** Signs up (`POST /api/v1/user/sign-up`): the same answer whether the address has an account or not. */
 export async function signUp(c: Ctx) {
   const { runtime } = c.var
-  await userAccounts(c, 'sign-up')
+  await userAuthStep(c, 'sign-up')
   const input = await body(c, UserSignUpInput)
   await perAccount(c, 'sign-up', input.email)
   await signUpUser(await runtime.userAuth, input, c.req.raw.headers, await runtime.siteOrigin())
@@ -135,7 +135,7 @@ export async function signUp(c: Ctx) {
 
 /** Signs out (`POST /api/v1/user/sign-out`); without a session nothing happens. */
 export async function signOutOwn(c: Ctx) {
-  await userAccounts(c, 'sign-out')
+  await userAuthStep(c, 'sign-out')
   const result = await signOutUserSession(await c.var.runtime.userAuth, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   return c.json({ ok: true as const })
@@ -144,7 +144,7 @@ export async function signOutOwn(c: Ctx) {
 /** Asks for a link to choose a password (`POST /api/v1/user/password-reset`): the same answer for any address. */
 export async function passwordReset(c: Ctx) {
   const { runtime } = c.var
-  await userAccounts(c, 'password-reset')
+  await userAuthStep(c, 'password-reset')
   const input = await body(c, UserPasswordResetInput)
   await perAccount(c, 'password-reset', input.email)
   await requestUserPasswordReset(await runtime.userAuth, input, await runtime.siteOrigin())
@@ -153,14 +153,14 @@ export async function passwordReset(c: Ctx) {
 
 /** Chooses a new password with the reset email's token (`POST /api/v1/user/password-reset/confirm`). */
 export async function confirmPasswordReset(c: Ctx) {
-  await userAccounts(c, 'password-reset-confirm')
+  await userAuthStep(c, 'password-reset-confirm')
   await resetUserPassword(await c.var.runtime.userAuth, await body(c, UserNewPasswordInput))
   return c.json({ ok: true as const })
 }
 
 /** Deletes the signed-in user's own account, with the password (`POST /api/v1/user/account/delete`). */
 export async function deleteOwn(c: Ctx) {
-  await userAccounts(c, 'delete')
+  await userAuthStep(c, 'delete')
   const result = await deleteOwnUserAccount(await c.var.runtime.userAuth, await body(c, UserPasswordInput), c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
   return c.json({ ok: true as const })

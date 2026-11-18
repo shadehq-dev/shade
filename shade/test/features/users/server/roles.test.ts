@@ -19,6 +19,7 @@ import { userProbeTasks } from '../../../testing/fixtures/plugins/user-probe/ser
 import { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../../../../features/users/server/roles.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * User roles (decision 0011) on Postgres, with core's user-probe fixture: helpers of a place read its tasks,
@@ -93,7 +94,7 @@ describe('user roles (decision 0011)', () => {
   /** What the dispatcher hands a user route of `plugin` called by `userId`: that context, bound to them. */
   const userCtx = (plugin: string, userId: string) => forPlugin(bindRequestUser(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, userId, plugin), plugin)
 
-  const user = async (email: string, confirmed = true) => (await test.db.insert(tables.users).values({ email, name: email.split('@')[0]!, emailVerified: confirmed }).returning())[0]!
+  const user = async (email: string, confirmed = true) => (await insertUsers(test.db, [{ email, name: email.split('@')[0]!, confirmed }]))[0]!
   const rolesOf = async (id: string) => (await test.db.select().from(tables.userMemberships).where(eq(tables.userMemberships.userId, id))).map(row => `${row.role}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
 
   it('lets admins only give and take roles: a permission no custom role and no plugin can hold', async () => {

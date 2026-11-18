@@ -21,9 +21,9 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 import { uploadMedia } from '../../../../features/media/server/media.ts'
 import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
 import { createApiToken, createTeamMember } from '../../../../features/team/server/team.ts'
-import { users } from '../../../../features/users/server/users.sql.ts'
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
+import { insertUsers } from '../../../testing/users.ts'
 
 /*
  * A content export (decision 0003 point 11.12): the console's `export --content`. Content and settings in the export's
@@ -103,7 +103,7 @@ describe('a content export (decision 0003 point 11.12)', () => {
     // People and secrets of every kind.
     const ann = await createTeamMember(cli(), { email: 'ann.voorbeeld@example.org', name: 'Ann Voorbeeld', role: 'admin', password: 'a long enough password' })
     const token = await createApiToken({ ...context('admin'), actor: { id: ann.id, role: 'admin', name: ann.name } }, { name: 'site build', kind: 'read' })
-    await test.db.insert(users).values({ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld', emailVerified: true })
+    await insertUsers(test.db, [{ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld' }])
     await test.db.transaction(tx => writeProviderSettings(tx, cli(), 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: SMTP_SECRET }))
     await test.db.insert(tables.plugins).values({ name: 'shop', enabled: true, settings: { currency: 'EUR', apiKey: PLUGIN_SECRET }, secrets: { apiKey: SEALED_PLUGIN_SECRET } })
 

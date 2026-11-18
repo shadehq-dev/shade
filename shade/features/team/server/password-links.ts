@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, gt, like, ne } from 'drizzle-orm'
+import { and, eq, gt, ne } from 'drizzle-orm'
 import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -11,24 +11,22 @@ import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from './crypto.ts'
-import { countPasswordCheck, passwordCheckFailed, setPasswordOf } from './passwords.ts'
+import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
+import { followTeamMember, passwordHashOf, setPasswordOf } from './auth-store.ts'
 import './events.ts'
-import { authAccounts, authVerifications } from './team.sql.ts'
+import { teamLinks } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
- * `/reset-password?token=…` on the admin. The token is random; only its SHA-256 is stored (in Better Auth's
- * `auth_verifications` table, under our own `shade-password:` prefix), with the user's id and an expiry. Using a
- * link sets the password the same way an admin's "Set password" does (every session ends) and removes all of the
- * user's links. Email links (decision 17): changing one's own email, confirmed from the new address
- * (`/confirm-email?token=…`, under the `shade-email:` prefix, the new address stored with the user's id).
+ * `/reset-password?token=…` on the admin. The token is random; only its SHA-256 is stored (in SHADE's own `team_links`,
+ * kind `password`), with the member's id and an expiry. Using a link sets the password the same way an admin's "Set
+ * password" does (every session ends) and removes all of the member's links. Email links (decision 17): changing one's
+ * own email, confirmed from the new address (`/confirm-email?token=…`, kind `email`, with the new address).
  */
 
-const PREFIX = 'shade-password:'
-const EMAIL_PREFIX = 'shade-email:'
 const EMAIL_MS = 24 * 60 * 60 * 1000
 const RESET_MS = 60 * 60 * 1000
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000
@@ -47,7 +45,7 @@ async function issueLink(ctx: ServiceContext, user: { id: string, email: string 
       .where(and(eq(teamMembers.id, user.id), eq(teamMembers.email, user.email), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
       .for('share')
     if (!still) return false
-    await tx.insert(authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: user.id, expiresAt: new Date(Date.now() + validForMs) })
+    await tx.insert(teamLinks).values({ kind: 'password', key: hashOf(token), memberId: user.id, expiresAt: new Date(Date.now() + validForMs) })
     return true
   })
   return issued ? `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}` : null
@@ -120,7 +118,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
  * a link sent to the old mailbox must not set the password (review F2), nor once an admin set it.
  */
 export async function forgetPasswordLinks(tx: DbOrTx, userId: string): Promise<void> {
-  await tx.delete(authVerifications).where(and(like(authVerifications.identifier, `${PREFIX}%`), eq(authVerifications.value, userId)))
+  await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, userId)))
 }
 
 /**
@@ -131,16 +129,16 @@ export async function forgetPasswordLinks(tx: DbOrTx, userId: string): Promise<v
 export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPasswordInput): Promise<{ ok: true }> {
   const { token, newPassword } = parseInput(ResetPasswordInput, input)
   const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
-  const [link] = await ctx.db.select().from(authVerifications)
-    .where(and(eq(authVerifications.identifier, `${PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
+  const [link] = await ctx.db.select().from(teamLinks)
+    .where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.key, hashOf(token)), gt(teamLinks.expiresAt, new Date())))
   if (!link) throw invalid()
-  const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.value))
+  const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   await ctx.db.transaction(async (tx) => {
     // Checked again with their row held: made an AI account or deactivated meanwhile, they get no password (CP1).
     if (!await holdActiveMember(tx, user.id)) throw invalid()
     // One use: this link and any other of theirs go.
-    const removed = await tx.delete(authVerifications).where(and(like(authVerifications.identifier, `${PREFIX}%`), eq(authVerifications.value, user.id))).returning({ id: authVerifications.id })
+    const removed = await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, user.id))).returning({ id: teamLinks.id })
     if (!removed.some(row => row.id === link.id)) throw invalid()
     await setPasswordOf(tx, user.id, newPassword)
     await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: user.id, summary: 'Set own password with an emailed link' })
@@ -161,9 +159,8 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
   if (!user || !user.active || user.role === 'ai') throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   await countPasswordCheck(ctx, user.id)
-  const [account] = await ctx.db.select({ password: authAccounts.password }).from(authAccounts)
-    .where(and(eq(authAccounts.userId, user.id), eq(authAccounts.providerId, 'credential')))
-  if (!account?.password || !await verifyPassword(currentPassword, account.password)) {
+  const hash = await passwordHashOf(ctx.db, user.id)
+  if (!hash || !await verifyPassword(currentPassword, hash)) {
     await passwordCheckFailed(ctx, user.id)
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   }
@@ -173,7 +170,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
 
   const token = randomBytes(32).toString('base64url')
-  await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
+  await ctx.db.insert(teamLinks).values({ kind: 'email', key: hashOf(token), memberId: user.id, newEmail: email, expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { language, siteName } = await wordsFor(ctx, user.locale)
   await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx.db, 'team.email-change', language, { name: user.name, siteName, link: url }) }, { source: 'email-change', link: true })
@@ -194,22 +191,24 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
 export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmailChangeInput): Promise<{ email: string }> {
   const { token } = parseInput(ConfirmEmailChangeInput, input)
   const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
-  const [link] = await ctx.db.select().from(authVerifications)
-    .where(and(eq(authVerifications.identifier, `${EMAIL_PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
-  if (!link) throw invalid()
-  const { userId, email } = JSON.parse(link.value) as { userId: string, email: string }
-  const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId))
+  const [link] = await ctx.db.select().from(teamLinks)
+    .where(and(eq(teamLinks.kind, 'email'), eq(teamLinks.key, hashOf(token)), gt(teamLinks.expiresAt, new Date())))
+  if (!link?.newEmail) throw invalid()
+  const email = link.newEmail
+  const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   try {
     await inTransaction(ctx, async ({ db: tx }) => {
       // Their row first: a password link being issued to the old address is waited for, and then forgotten below (CP1).
       await tx.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.id, user.id)).for('update')
-      const removed = await tx.delete(authVerifications)
-        .where(and(like(authVerifications.identifier, `${EMAIL_PREFIX}%`), like(authVerifications.value, `%"userId":"${user.id}"%`)))
-        .returning({ id: authVerifications.id })
+      const removed = await tx.delete(teamLinks)
+        .where(and(eq(teamLinks.kind, 'email'), eq(teamLinks.memberId, user.id)))
+        .returning({ id: teamLinks.id })
       if (!removed.some(row => row.id === link.id)) throw invalid()
       await forgetPasswordLinks(tx, user.id)
-      await tx.update(teamMembers).set({ email, emailVerified: true }).where(eq(teamMembers.id, user.id))
+      await tx.update(teamMembers).set({ email }).where(eq(teamMembers.id, user.id))
+      // Better Auth's copy follows, the new address proved by its link.
+      await followTeamMember(tx, user.id, { confirmed: true })
       await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: user.id }, { from: user.email.toLowerCase(), to: email.toLowerCase() })
       await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: user.id, summary: `Changed their email from ${user.email} to ${email}`, meta: { from: user.email, to: email } })
     })

@@ -1,9 +1,8 @@
-import { and, eq, gt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { SealedCount } from '../../../kernel/vault.ts'
 import { teamAuthSecrets, type TeamAuthKeys } from './auth-common.ts'
 import { reencryptTwoFactorValue } from './auth-loader.ts'
-import { authTwoFactors } from './team.sql.ts'
+import { countTwoFactorValuesToReseal, replaceTwoFactorValues, twoFactorValuesToReseal } from './auth-store.ts'
 
 /*
  * Two-factor secrets and backup codes while APP_SECRET is rotated (decision 0003 point 12). Better Auth encrypts them
@@ -18,10 +17,7 @@ const currentPrefix = (keys: TeamAuthKeys) => `$ba$${teamAuthSecrets(keys).secre
 
 /** How many team members' two-factor rows are not yet encrypted with APP_SECRET. */
 export async function countOldTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys): Promise<number> {
-  const prefix = `${currentPrefix(keys)}%`
-  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(authTwoFactors)
-    .where(sql`not (${authTwoFactors.secret} like ${prefix} and ${authTwoFactors.backupCodes} like ${prefix})`)
-  return row?.count ?? 0
+  return countTwoFactorValuesToReseal(db, currentPrefix(keys))
 }
 
 /**
@@ -31,12 +27,10 @@ export async function countOldTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys): 
  * already the current key's.
  */
 export async function resealTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys, batchSize: number): Promise<SealedCount> {
-  const prefix = `${currentPrefix(keys)}%`
+  const prefix = currentPrefix(keys)
   const count: SealedCount = { resealed: 0, unreadable: 0, skipped: 0 }
   for (let after = ''; ;) {
-    const rows = await db.select({ id: authTwoFactors.id, secret: authTwoFactors.secret, backupCodes: authTwoFactors.backupCodes }).from(authTwoFactors)
-      .where(and(after ? gt(authTwoFactors.id, after) : undefined, or(sql`${authTwoFactors.secret} not like ${prefix}`, sql`${authTwoFactors.backupCodes} not like ${prefix}`)))
-      .orderBy(authTwoFactors.id).limit(batchSize)
+    const rows = await twoFactorValuesToReseal(db, prefix, after, batchSize)
     for (const row of rows) {
       let secret: string, backupCodes: string
       try {
@@ -47,10 +41,7 @@ export async function resealTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys, bat
         continue
       }
       // Only if it is still what was read: a member who set two-factor up again meanwhile has a current value.
-      const updated = await db.update(authTwoFactors).set({ secret, backupCodes })
-        .where(and(eq(authTwoFactors.id, row.id), eq(authTwoFactors.secret, row.secret), eq(authTwoFactors.backupCodes, row.backupCodes)))
-        .returning({ id: authTwoFactors.id })
-      if (updated.length) count.resealed++
+      if (await replaceTwoFactorValues(db, row, { secret, backupCodes })) count.resealed++
       else count.skipped++
     }
     if (rows.length < batchSize) return count
