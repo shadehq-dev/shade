@@ -203,11 +203,22 @@ Facts the guide used to give, kept here for developers.
   a complaint ends the address's subscriptions; called by `recordSuppression`).
 - `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only
   `sendBulkEmail` passes; the log's `kind` is `bulk` for it, and `limit-counts.ts` leaves `bulk` out of emails-per-day.
-- Table `email_bulk_subscriptions` (`email.sql.ts`); personal data `email-bulk`, retention `email-bulk-pending` (30 days).
-- The SDK exports the four functions and the types, experimental; the fixture `newsletter-probe`
+- `importBulkSubscribers` (in `server/bulk.ts`): people who agreed elsewhere, added as `confirmed` with the proof the plugin
+  gives, up to 1000 a call; never a blocked address, an erased person's objection, or anyone who left the list. Counts only.
+- `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0010 point 31.6). Erasing
+  someone who unsubscribed or complained keeps an HMAC-SHA256 of the normalised address in `email_objections`, nothing else.
+  The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in
+  `provider_settings` (row `email-objections`), which `rotate-secrets` seals again with the providers' secrets: the hashes
+  survive a rotation. `sendBulkEmail`, the queue's retry and the import check it; a confirmed new sign-up lifts it.
+- `server/lists.ts`: the Lists screen's reads (`listBulkLists`, `listBulkSubscribers`; `private.read`), on the Email
+  screen's Lists tab (`admin/pages/email/lists`), decision 0010 point 31.8.
+- Tables `email_bulk_subscriptions` and `email_objections` (`email.sql.ts`); personal data `email-bulk` (which reports a
+  kept objection, without its hash, as kept), retention `email-bulk-pending` (30 days).
+- The SDK exports the five functions and the types, experimental; the fixture `newsletter-probe`
   (`shade/test/testing/fixtures/plugins/newsletter-probe`) is the first user.
-- Tests: `shade/test/features/email/server/bulk.test.ts` (the rules) and `newsletter-probe.test.ts` (the fixture's
-  whole flow).
+- Tests: `shade/test/features/email/server/bulk.test.ts` (the rules), `objections.test.ts` (erasure, import, rotation),
+  `lists.test.ts` (the screen's reads), `newsletter-probe.test.ts` (the fixture's whole flow) and the e2e spec
+  `e2e/tests/email-lists.spec.ts`.
 
 ## Plugins' editable emails and address watchers (decision 0010 point 32; experimental)
 

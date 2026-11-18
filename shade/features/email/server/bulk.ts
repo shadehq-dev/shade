@@ -1,15 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, count, eq, gte, ne } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, ne } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { forbidden, notFound, parseInput } from '../../../kernel/errors.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import {
-  BulkTokenInput, CONFIRM_URL_PLACEHOLDER, RequestBulkSubscriptionInput, SendBulkEmailInput, UnsubscribeBulkInput,
-  type BulkSubscriptionRef, type RequestBulkSubscriptionResult, type SendBulkEmailResult
+  BulkTokenInput, CONFIRM_URL_PLACEHOLDER, ImportBulkSubscribersInput, RequestBulkSubscriptionInput, SendBulkEmailInput, UnsubscribeBulkInput,
+  type BulkSubscriptionRef, type ImportBulkSubscribersResult, type RequestBulkSubscriptionResult, type SendBulkEmailResult
 } from '../shared/bulk.ts'
 import { emailBulkSubscriptions, emailLog } from './email.sql.ts'
 import { deliverEmail } from './email.ts'
+import { liftObjection, objectedAmong } from './objections.ts'
 import { suppressedAmong } from './suppressions.ts'
 
 /*
@@ -98,7 +99,11 @@ export async function confirmBulkSubscription(ctx: ServiceContext, input: { toke
   if (!row || !row.confirmExpiresAt || row.confirmExpiresAt <= now || (row.status !== 'pending' && row.status !== 'confirmed')) {
     throw notFound({ key: 'email.errors.noSubscription' }, 'That link is not valid')
   }
-  if (row.status === 'pending') await ctx.db.update(emailBulkSubscriptions).set({ status: 'confirmed', confirmedAt: now }).where(eq(emailBulkSubscriptions.id, row.id))
+  if (row.status === 'pending') {
+    await ctx.db.update(emailBulkSubscriptions).set({ status: 'confirmed', confirmedAt: now }).where(eq(emailBulkSubscriptions.id, row.id))
+    // The person agreed again themselves: an objection kept from an earlier erasure no longer stands (`objections.ts`).
+    await liftObjection(ctx, row.address)
+  }
   return { list: row.list, address: row.address }
 }
 
@@ -123,7 +128,8 @@ export async function unsubscribeBulk(ctx: ServiceContext, input: { token: strin
 /**
  * One mail of a list, to one confirmed subscriber (decision 0010 point 31). It carries `List-Unsubscribe` with the
  * subscriber's own link and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), and a footer with the same link.
- * Nothing is sent to an address that is not `confirmed` on this list, or is blocked (`suppressed`); the same checks run
+ * Nothing is sent to an address that is not `confirmed` on this list, or is blocked or kept as an erased person's
+ * objection (`suppressed`); the same checks run
  * again when a failed send is tried again. Bulk mail is logged as `bulk`, is not counted toward the emails-per-day
  * limit, and has a cap of its own per plugin (`BULK_PER_DAY`): it can never take the room an order confirmation needs.
  */
@@ -134,6 +140,8 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   const [row] = await ctx.db.select().from(emailBulkSubscriptions)
     .where(and(eq(emailBulkSubscriptions.plugin, plugin), eq(emailBulkSubscriptions.list, list), eq(emailBulkSubscriptions.address, to), eq(emailBulkSubscriptions.status, 'confirmed')))
   if (!row) return { sent: false, reason: 'not-subscribed' }
+  // An erased person's objection (`objections.ts`) holds even if a row came back without their own confirmation.
+  if ((await objectedAmong(ctx, [to])).size) return { sent: false, reason: 'suppressed' }
   const [counted] = await ctx.db.select({ value: count() }).from(emailLog)
     .where(and(eq(emailLog.kind, 'bulk'), eq(emailLog.source, plugin), gte(emailLog.createdAt, new Date(now.getTime() - 24 * HOUR_MS)), ne(emailLog.status, 'suppressed')))
   if ((counted?.value ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
@@ -148,4 +156,48 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   })
   // Accepted, or waiting on the queue to be tried again (which checks the list again); only a blocked address is refused.
   return result.suppressed.length ? { sent: false, reason: 'suppressed' } : { sent: true }
+}
+
+/** At most this many addresses in one import call. */
+export const IMPORT_BATCH = 1000
+
+/**
+ * Subscribers who agreed elsewhere (a list moved from another tool), added as `confirmed` with the proof the plugin
+ * gives: the consent text they agreed to, where (`source`, such as the tool's name) and when. No confirmation mail. Never
+ * added: a blocked address (`blocked`), an erased person's objection (`objected`, `objections.ts`), anyone who left
+ * this list (`left`: unsubscribed, bounced or complained; only a new confirmation joins them again) or who is
+ * subscribed already (`already`). Counts only, never which addresses. Up to `IMPORT_BATCH` addresses a call.
+ */
+export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBulkSubscribersInput, now = new Date()): Promise<ImportBulkSubscribersResult> {
+  const plugin = await bulkPlugin(ctx)
+  const { list, consentText, source, confirmedAt, ...rest } = parseInput(ImportBulkSubscribersInput, input)
+  const addresses = [...new Set(rest.addresses.map(address => address.toLowerCase()))]
+  const result: ImportBulkSubscribersResult = { imported: 0, already: 0, left: 0, blocked: 0, objected: 0 }
+  const blocked = await suppressedAmong(ctx.db, addresses, now)
+  const objected = await objectedAmong(ctx, addresses)
+  const existing = new Map((await ctx.db.select({ address: emailBulkSubscriptions.address, status: emailBulkSubscriptions.status }).from(emailBulkSubscriptions)
+    .where(and(eq(emailBulkSubscriptions.plugin, plugin), eq(emailBulkSubscriptions.list, list), inArray(emailBulkSubscriptions.address, addresses))))
+    .map(row => [row.address, row.status]))
+  const when = confirmedAt ? new Date(confirmedAt) : now
+  const fresh: (typeof emailBulkSubscriptions.$inferInsert)[] = []
+  const pending: string[] = []
+  for (const address of addresses) {
+    const status = existing.get(address)
+    if (blocked.has(address)) result.blocked++
+    else if (objected.has(address)) result.objected++
+    else if (status === 'confirmed') result.already++
+    else if (status && status !== 'pending') result.left++
+    else if (status === 'pending') pending.push(address)
+    else fresh.push({ plugin, list, address, status: 'confirmed', consentText, source, requestedAt: when, confirmedAt: when, unsubscribeToken: newToken() })
+  }
+  await ctx.db.transaction(async (tx) => {
+    if (fresh.length) result.imported += (await tx.insert(emailBulkSubscriptions).values(fresh).onConflictDoNothing().returning({ id: emailBulkSubscriptions.id })).length
+    // A sign-up waiting for its confirmation is confirmed by the proof the import brings.
+    if (pending.length) {
+      result.imported += (await tx.update(emailBulkSubscriptions).set({ status: 'confirmed', consentText, source, confirmedAt: when, confirmTokenHash: null, confirmExpiresAt: null })
+        .where(and(eq(emailBulkSubscriptions.plugin, plugin), eq(emailBulkSubscriptions.list, list), eq(emailBulkSubscriptions.status, 'pending'), inArray(emailBulkSubscriptions.address, pending)))
+        .returning({ id: emailBulkSubscriptions.id })).length
+    }
+  })
+  return result
 }

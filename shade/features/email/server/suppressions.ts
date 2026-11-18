@@ -14,6 +14,7 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, type SuppressionReason } from '../shared/email.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
 import { endSubscriptions } from './bulk-state.ts'
+import { keepObjection } from './objections.ts'
 
 /*
  * The addresses SHADE does not send to (decision 0010 point 29.2). A hard bounce, a complaint and an admin's block hold
@@ -204,13 +205,18 @@ export async function emailEventSeenLately(cache: Cache | undefined): Promise<bo
   return typeof await cache?.get<number>(EVENT_SEEN_KEY) === 'number'
 }
 
-// Personal data (decision 0018): found, exported and erased with the address. Erasing lets mail reach it again.
+// Personal data (decision 0018): found, exported and erased with the address. Erasing lets mail reach it again, except
+// list mail after a complaint: that objection is kept as a keyed hash (`objections.ts`, reported by `email-bulk`).
 registerPersonalData({
   key: 'email-suppressions',
   label: 'privacy.kinds.emailSuppressions',
   find: async (ctx, email) => (await ctx.db.select().from(emailSuppressions).where(eq(emailSuppressions.address, normal(email))))
     .map(row => ({ reason: row.reason, source: row.source, since: toIso(row.firstAt), lastAt: toIso(row.lastAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(emailSuppressions).where(eq(emailSuppressions.address, normal(email))).returning({ id: emailSuppressions.id })).length
+  erase: async (ctx, email) => {
+    const erased = await ctx.db.delete(emailSuppressions).where(eq(emailSuppressions.address, normal(email))).returning({ reason: emailSuppressions.reason })
+    if (erased.some(row => row.reason === 'complaint')) await keepObjection(ctx, email)
+    return erased.length
+  }
 })
 
 registerRetention({

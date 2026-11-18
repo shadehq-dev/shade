@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { ListQuery } from '../../../kernel/common.ts'
 import { EmailSubject } from './email.ts'
 
 /*
@@ -66,3 +67,59 @@ export type SendBulkEmailInput = z.input<typeof SendBulkEmailInput>
 
 /** `not-subscribed`: no confirmed subscription; `suppressed`: the address is blocked; `limited`: the plugin's day's bulk cap is reached. */
 export type SendBulkEmailResult = { sent: true } | { sent: false, reason: 'not-subscribed' | 'suppressed' | 'limited' }
+
+export const ImportBulkSubscribersInput = z.strictObject({
+  list: BulkListKey,
+  /** At most 1000 a call. */
+  addresses: z.array(z.email().max(254)).min(1).max(1000),
+  /** The consent text the people agreed to where they signed up; kept as the proof. */
+  consentText: z.string().trim().min(1).max(2000),
+  /** Where they agreed (the tool the list comes from); kept with the proof. */
+  source: z.string().trim().min(1).max(200),
+  /** When they agreed, if known (ISO); otherwise now. Never in the future. */
+  confirmedAt: z.iso.datetime({ offset: true }).refine(value => new Date(value).getTime() <= Date.now(), 'Not in the future').optional()
+})
+export type ImportBulkSubscribersInput = z.input<typeof ImportBulkSubscribersInput>
+
+/** How many addresses an import added and why the others were not: counts only, never which. */
+export interface ImportBulkSubscribersResult { imported: number, already: number, left: number, blocked: number, objected: number }
+
+/*
+ * The Lists screen (a follow-up to C4, 18 November 2026): every plugin's lists with who is on them, and each plugin's
+ * bulk mail against its cap. Admins only (`private.read`): it shows addresses.
+ */
+
+/** How a subscriber stands, as the screen shows it: `suppressed` is a bounce, a complaint, or a block that stands now. */
+export const BulkSubscriberStatus = z.enum(['subscribed', 'pending', 'unsubscribed', 'suppressed'])
+export type BulkSubscriberStatus = z.infer<typeof BulkSubscriberStatus>
+
+/** One list and how many stand each way. */
+export interface BulkListView { plugin: string, list: string, subscribed: number, pending: number, unsubscribed: number, suppressed: number }
+
+/** One plugin's bulk mail in the last 24 hours, against its cap. */
+export interface BulkPluginSendsView { plugin: string, sent: number, cap: number }
+
+export interface BulkListsView {
+  lists: BulkListView[]
+  plugins: BulkPluginSendsView[]
+  /** Erased people's objections kept as keyed hashes: they belong to no list any more. */
+  objections: number
+}
+
+export const BulkSubscribersQuery = ListQuery.pick({ page: true, perPage: true }).extend({
+  status: BulkSubscriberStatus.optional()
+})
+
+export interface BulkSubscriberView {
+  id: string
+  address: string
+  status: BulkSubscriberStatus
+  /** Where they signed up, as the plugin names it. */
+  source: string | null
+  requestedAt: string
+  confirmedAt: string | null
+  /** When they left or were suppressed for a bounce or a complaint. */
+  endedAt: string | null
+  /** `one-click`, `link`, `bounce` or `complaint`. */
+  endedBy: string | null
+}

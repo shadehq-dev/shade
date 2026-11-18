@@ -79,7 +79,8 @@
       "placeholderMissing": "Houd de invulplek {placeholder} in de tekst: zonder werkt de e-mail niet.",
       "placeholderUnknown": "Deze e-mail heeft geen invulplek {placeholder}.",
       "templateNotFound": "Deze e-mail bestaat niet",
-      "noOwnAddress": "Alleen een teamlid dat met een eigen adres is ingelogd kan zichzelf een test sturen."
+      "noOwnAddress": "Alleen een teamlid dat met een eigen adres is ingelogd kan zichzelf een test sturen.",
+      "noList": "Deze lijst bestaat niet"
     },
     "webhook": {
       "title": "Bounces en klachten",
@@ -121,7 +122,8 @@
     },
     "tabs": {
       "settings": "Instellingen",
-      "messages": "Berichten"
+      "messages": "Berichten",
+      "lists": "Lijsten"
     },
     "messages": {
       "title": "Berichten",
@@ -249,6 +251,53 @@
       "saveFailed": "Het bericht kon niet worden opgeslagen",
       "preview": "Voorbeeld",
       "previewHelp": "Met voorbeeldwaarden, zoals het verstuurd wordt."
+    },
+    "lists": {
+      "title": "Maillijsten",
+      "lead": "De lijsten die plugins bijhouden, wie erop staat en hoeveel lijstmail elke plugin de afgelopen 24 uur verstuurde.",
+      "note": "Alleen lezen: mensen melden zich aan en af via de eigen pagina's van de plugin. Blokkeer een adres op het tabblad Instellingen.",
+      "lists": "Lijsten",
+      "list": "Lijst",
+      "ofPlugin": "Plugin {plugin}",
+      "counts": {
+        "subscribed": "Aangemeld",
+        "pending": "Wacht op bevestiging",
+        "unsubscribed": "Afgemeld",
+        "suppressed": "Onderdrukt"
+      },
+      "help": {
+        "pending": "Aangemeld, nog niet bevestigd. Na 30 dagen verwijderd.",
+        "suppressed": "Een bounce, een spamklacht of een blokkade die nu geldt."
+      },
+      "phoneCounts": "{subscribed} aangemeld · {pending} wachtend · {unsubscribed} afgemeld · {suppressed} onderdrukt",
+      "empty": "Nog geen lijsten",
+      "emptyDescription": "De lijst van een plugin verschijnt hier zodra iemand zich aanmeldt.",
+      "sends": "Lijstmail in de afgelopen 24 uur",
+      "cap": "van maximaal {cap} per 24 uur",
+      "objections": "Er wordt geen bezwaar van een gewist persoon tegen lijstmail bewaard. | Van 1 gewist persoon wordt het bezwaar tegen lijstmail bewaard, alleen als hash van het adres met een geheime sleutel. | Van {shown} gewiste personen wordt het bezwaar tegen lijstmail bewaard, alleen als hashes van de adressen met een geheime sleutel.",
+      "back": "Alle lijsten",
+      "allStatuses": "Elke status",
+      "statusHeader": "Status",
+      "status": {
+        "subscribed": "Aangemeld",
+        "pending": "Wachtend",
+        "unsubscribed": "Afgemeld",
+        "suppressed": "Onderdrukt"
+      },
+      "address": "Adres",
+      "signedUp": "Aangemeld op",
+      "confirmed": "Bevestigd",
+      "ended": "Vertrokken",
+      "source": "Waar",
+      "endedOn": "{date} {how}",
+      "endedBy": {
+        "one-click": "(één klik)",
+        "link": "(link)",
+        "bounce": "(bounce)",
+        "complaint": "(klacht)"
+      },
+      "subscribers": "Aangemelden van {list}",
+      "noSubscribers": "Niemand met deze status"
     }
   }
 }

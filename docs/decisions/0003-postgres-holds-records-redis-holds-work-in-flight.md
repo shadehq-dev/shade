@@ -530,8 +530,10 @@ redirects checked, 10 seconds, 5 MB).
        hash checked, in constant time, against the current and the previous keys).
     2. **What depends on `APP_SECRET`, and what a rotation does to each:**
        - **Sealed with the vault** (`plugins.secrets`, untrusted plugins' too; `provider_settings.secrets`: SMTP
-         passwords, payment and other providers' keys; `webhook_endpoints.secret_sealed`): opened with the previous
-         key until `rotate-secrets` seals them again. Webhook receivers notice nothing: the signing secret is the same.
+         passwords, payment and other providers' keys, and the key of erased people's objections to list mail, row
+         `email-objections`, [0010](0010-services-shade-gives-plugins.md) point 31.6; `webhook_endpoints.secret_sealed`):
+         opened with the previous key until `rotate-secrets` seals them again. Webhook receivers notice nothing: the
+         signing secret is the same, and so is the objections' key, so their hashes stay valid.
        - **Trusted plugins' own sealed values** (`ctx.vault.seal` in their tables): the same, sealed again by their
          `onSecretsRotated` (point 12.3).
        - **Plugins' OAuth2 tokens** (`plugin_oauth_grants`, [0049](0049-what-belongs-in-core.md) point 9.9): core's
@@ -834,3 +836,4 @@ redirects checked, 10 seconds, 5 MB).
   point 14).
 - 16 November 2026: core clears an entry's cache tags as an immediate subscriber of its events (point 3; [0051](0051-one-event-bus.md), P2b part 2).
 - 17 November 2026: plugins' OAuth2 tokens are a store of core's that `rotate-secrets` seals again (point 12.2; [0049](0049-what-belongs-in-core.md) point 9.9, batch C2).
+- 18 November 2026: the key of erased people's objections to list mail is one of the sealed values `rotate-secrets` seals again (point 12; [0010](0010-services-shade-gives-plugins.md) point 31.6).

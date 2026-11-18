@@ -1,5 +1,5 @@
-import { blockEmailAddress, getEmailSettings, handleEmailWebhook, listEmailLog, listEmailSuppressions, listEmailTemplates, renewEmailWebhook, resetEmailTemplate, sendEmailTemplateTest, sendTestEmail, unblockEmailAddress, updateEmailSettings, updateEmailTemplate } from '@shadestack/core/services'
-import { BlockEmailAddressInput, EmailLogQuery, EmailSuppressionQuery, ResetEmailTemplateInput, SendEmailTemplateTestInput, SendTestEmailInput, UpdateEmailSettingsInput, UpdateEmailTemplateInput } from '@shadestack/core/schema'
+import { blockEmailAddress, getEmailSettings, handleEmailWebhook, listBulkLists, listBulkSubscribers, listEmailLog, listEmailSuppressions, listEmailTemplates, renewEmailWebhook, resetEmailTemplate, sendEmailTemplateTest, sendTestEmail, unblockEmailAddress, updateEmailSettings, updateEmailTemplate } from '@shadestack/core/services'
+import { BlockEmailAddressInput, BulkSubscribersQuery, EmailLogQuery, EmailSuppressionQuery, ResetEmailTemplateInput, SendEmailTemplateTestInput, SendTestEmailInput, UpdateEmailSettingsInput, UpdateEmailTemplateInput } from '@shadestack/core/schema'
 import { baseContext } from '../context.ts'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -17,6 +17,10 @@ export async function unblock(c: Ctx) {
   await unblockEmailAddress(c.var.ctx, param(c, 'id'))
   return c.body(null, 204)
 }
+/** Plugins' mailing lists (decision 0010 point 31.8): the lists with their counts and sends, and one list's subscribers; `private.read`. */
+export const lists = async (c: Ctx) => c.json(await listBulkLists(c.var.ctx))
+export const subscribers = async (c: Ctx) => c.json(await listBulkSubscribers(c.var.ctx, param(c, 'plugin'), param(c, 'list'), query(c, BulkSubscribersQuery)))
+
 /** A new webhook address for Brevo, shown in this answer only. */
 export const renewWebhook = async (c: Ctx) => c.json(await renewEmailWebhook(c.var.ctx))
 

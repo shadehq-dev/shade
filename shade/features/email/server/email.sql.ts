@@ -101,3 +101,14 @@ export const emailBulkSubscriptions = pgTable('email_bulk_subscriptions', {
   index('email_bulk_subscriptions_confirm_token_idx').on(t.confirmTokenHash),
   index('email_bulk_subscriptions_address_idx').on(t.address)
 ])
+
+/**
+ * An erased person's objection to a plugin's list mail (GDPR Art. 21(3), decision 0010 point 31.6): when someone who
+ * had unsubscribed or complained is erased, only a keyed hash of their normalised address stays (HMAC-SHA256, the key
+ * sealed in the vault, `objections.ts`), so no list mails them again unless they confirm a new sign-up themselves.
+ * No readable address, list or plugin is kept.
+ */
+export const emailObjections = pgTable('email_objections', {
+  addressHash: text('address_hash').primaryKey(),
+  since: timestamp('since', { withTimezone: true }).notNull().defaultNow()
+})

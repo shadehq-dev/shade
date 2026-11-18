@@ -104,6 +104,11 @@ What changed against the old records:
      person's lookup, export and erase find it by the accounts with their address (erased first, while those accounts
      can still be found), and deleting an account, by an admin or by the user, deletes it in the same step
      (`eraseAccountData`). A plugin keeps nothing for an id that is no account.
+   - **An erasure keeps an objection to list mail, as a keyed hash only** (GDPR Art. 21(3)). Erasing a person who had
+     unsubscribed from a plugin's mailing list or complained keeps an HMAC-SHA256 of the normalised address, with a key
+     derived from APP_SECRET and stored sealed (so a rotation keeps it), and nothing else: no readable address, list or
+     plugin. Every bulk send and import checks it, and only the person's own confirmation of a new sign-up lifts it; the
+     person's lookup and the erase's result count it as kept ([0010](0010-services-shade-gives-plugins.md) point 31.6).
    - **Postgres holds whatever must be exported or erased**
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing personal lives only in Redis.
    - **Copies an admin makes.** The export here is one person's. Two other files hold personal data: the audit log
@@ -509,3 +514,4 @@ What changed against the old records:
 - 17 November 2026: tables referring to a contact or an organisation are covered as account tables are (point 3;
   [0053](0053-plugins-stay-apart-and-connect.md) and [0054](0054-organisations-group-accounts.md), to be built).
 - 18 November 2026: privacy finds, exports and erases by contact (point 3; batch C12b); a source may erase part and keep the rest.
+- 18 November 2026: an erasure keeps an objection to list mail as a keyed hash of the address only (point 3; [0010](0010-services-shade-gives-plugins.md) point 31.6).

@@ -17,6 +17,7 @@ import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInp
 import { EmailRejectedError } from '../../../kernel/ports.ts'
 import { randomBytes } from 'node:crypto'
 import { confirmedAmong } from './bulk-state.ts'
+import { objectedAmong } from './objections.ts'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
 import { hasRoom } from '../../limits/server/index.ts'
 // What counts toward the emails-per-day limit (decision 0002 point 17).
@@ -321,6 +322,8 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       const blocked = await suppressedAmong(ctx.db, message.to)
       // Bulk mail also waits for no one who left the list meanwhile (decision 0010 point 31).
       if (bulk && !(await confirmedAmong(ctx.db, bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
+      // Nor anyone erased since with an objection kept (`objections.ts`).
+      if (bulk) for (const address of await objectedAmong(ctx, message.to)) blocked.add(address)
       const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
       if (!to.length) {
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'suppressed', error: `Blocked: ${message.to.join(', ')}`.slice(0, 500), attempts: attempt + 1 }, { status: 'retrying' })

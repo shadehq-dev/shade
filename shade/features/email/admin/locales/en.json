@@ -79,7 +79,8 @@
       "placeholderMissing": "Keep the placeholder {placeholder} in the body: the email does not work without it.",
       "placeholderUnknown": "This email has no placeholder {placeholder}.",
       "templateNotFound": "No such email",
-      "noOwnAddress": "Only a team member signed in with their own address can send a test to themselves."
+      "noOwnAddress": "Only a team member signed in with their own address can send a test to themselves.",
+      "noList": "There is no such list"
     },
     "webhook": {
       "title": "Bounces and complaints",
@@ -121,7 +122,8 @@
     },
     "tabs": {
       "settings": "Settings",
-      "messages": "Messages"
+      "messages": "Messages",
+      "lists": "Lists"
     },
     "messages": {
       "title": "Messages",
@@ -249,6 +251,53 @@
       "saveFailed": "Could not save the message",
       "preview": "Preview",
       "previewHelp": "With sample values, as it is sent."
+    },
+    "lists": {
+      "title": "Mailing lists",
+      "lead": "The lists plugins keep, with who is on them and how much list mail each plugin sent in the last 24 hours.",
+      "note": "Read only: people join and leave through the plugin's own pages. Block an address on the Settings tab.",
+      "lists": "Lists",
+      "list": "List",
+      "ofPlugin": "Plugin {plugin}",
+      "counts": {
+        "subscribed": "Subscribed",
+        "pending": "Waiting for confirmation",
+        "unsubscribed": "Unsubscribed",
+        "suppressed": "Suppressed"
+      },
+      "help": {
+        "pending": "Signed up, not confirmed yet. Removed after 30 days.",
+        "suppressed": "A bounce, a spam complaint, or a block that stands now."
+      },
+      "phoneCounts": "{subscribed} subscribed · {pending} waiting · {unsubscribed} unsubscribed · {suppressed} suppressed",
+      "empty": "No lists yet",
+      "emptyDescription": "A plugin's list appears here once someone signs up to it.",
+      "sends": "List mail in the last 24 hours",
+      "cap": "of at most {cap} in 24 hours",
+      "objections": "No erased person's objection to list mail is kept. | 1 erased person's objection to list mail is kept, as a keyed hash of the address only. | {shown} erased people's objections to list mail are kept, as keyed hashes of the addresses only.",
+      "back": "All lists",
+      "allStatuses": "Every status",
+      "statusHeader": "Status",
+      "status": {
+        "subscribed": "Subscribed",
+        "pending": "Waiting",
+        "unsubscribed": "Unsubscribed",
+        "suppressed": "Suppressed"
+      },
+      "address": "Address",
+      "signedUp": "Signed up",
+      "confirmed": "Confirmed",
+      "ended": "Left",
+      "source": "Where",
+      "endedOn": "{date} {how}",
+      "endedBy": {
+        "one-click": "(one click)",
+        "link": "(link)",
+        "bounce": "(bounce)",
+        "complaint": "(complaint)"
+      },
+      "subscribers": "Subscribers of {list}",
+      "noSubscribers": "Nobody with this status"
     }
   }
 }

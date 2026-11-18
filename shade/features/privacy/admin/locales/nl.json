@@ -29,6 +29,7 @@
       "auditLog": "Auditlog: wat deze persoon in SHADE deed",
       "auditLogKept": "De auditlog legt vast wie wat veranderde; hij wordt bewaard voor zijn termijn (zie Bewaartermijnen). Regels van een verwijderd account houden de naam, niet het account.",
       "errorLog": "Foutenlog",
+      "emailObjectionKept": "Wie zich van een maillijst afmeldde, maakte bezwaar tegen lijstmail (AVG art. 21 lid 3): dat bezwaar blijft bewaard, alleen als hash van het adres met een geheime sleutel, zodat geen lijst deze persoon weer mailt tenzij die zelf een nieuwe aanmelding bevestigt.",
       "errorLogKept": "De foutenlog bewaart geen persoonsgegevens: geen inhoud van verzoeken, headers, cookies, adressen of querystrings, en e-mailadressen worden uit meldingen gehaald.",
       "securityRecords": "Beveiligingsgegevens: geweigerde acties en meldingen",
       "securityRecordsKept": "Geweigerde acties per uur en de meldingen over het account (wat het deed, of wat ermee gedaan is) zijn beveiligingsgegevens, bewaard zo lang als de foutenlog (zie Bewaartermijnen).",

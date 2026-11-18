@@ -713,11 +713,34 @@ them services), and a plugin calls one small interface.
     - **31.5 Against sign-up abuse.** One confirmation mail per subscription an hour (`cooldown`) and 200 an hour per
       plugin (`limited`): sign-ups can neither fill one inbox nor make the instance send mail at will. The statuses are for
       the plugin; its public route answers the visitor the same whatever happened, so it never says whether an address is known.
-    - **31.6 Privacy.** The subscriptions are personal data (found, exported and erased with the address; erasing also
-      erases the proof and a person's unsubscribe, so a plugin that must remember who left keeps its own suppression
-      or asks the person again); a sign-up never confirmed is purged after 30 days (retention kind `email-bulk-pending`).
-    - **31.7 Not covered.** An admin screen for lists (a plugin shows its own), per-person open and click tracking (the newsletter
-      plan, NW4), a provider's own contact lists (NW2), and a separate sending address or IP for bulk mail.
+    - **31.6 Privacy.** The subscriptions are personal data (found, exported and erased with the address); a sign-up never
+      confirmed is purged after 30 days (retention kind `email-bulk-pending`). Erasing a person who had unsubscribed from a
+      list or complained (point 29) still honours that objection (GDPR Art. 21(3)): it keeps one row in `email_objections`,
+      an HMAC-SHA256 of the normalised address and when, and nothing else (no readable address, list or plugin). The
+      person's lookup reports it as kept (`privacy.kinds.emailObjectionKept`), without the hash. It is checked before every
+      bulk send (`sendBulkEmail` answers `suppressed`), again on a retry from the queue, and on every import
+      (`importBulkSubscribers` counts it as `objected`), across every plugin and list, since the hash names neither. Only
+      the person's own confirmation of a new sign-up lifts it: that is fresh consent. A bounce alone keeps nothing.
+      - **The key.** 32 bytes derived from APP_SECRET through the vault's HKDF hash key under the purpose label
+        `shade:email-objections` the first time an objection is kept, then stored sealed in core's state
+        (`provider_settings`, row `email-objections`) like a provider's secret. A one-way hash cannot be computed again under a
+        new key without the address, so a key that followed APP_SECRET would lose every objection once APP_SECRET_PREVIOUS
+        goes; sealed, it is resealed by `rotate-secrets` with the providers' secrets ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+        point 12), and the hashes stay valid. A key no secret of the instance opens stops a bulk send and an import with
+        an error rather than mailing past an objection. An instance export carries no secrets, so it carries no key either.
+    - **31.7 Imports.** `importBulkSubscribers` adds people who agreed elsewhere (a list moved from another tool) as
+      `confirmed` with the proof the plugin gives (the consent text, where, and when), up to 1000 a call and with no
+      confirmation mail. It never adds a blocked address, an erased person's objection, or anyone who left the list (only
+      a new confirmation joins them again), and answers counts only (`imported`, `already`, `left`, `blocked`, `objected`),
+      never which addresses.
+    - **31.8 The Lists screen.** The Email screen's Lists tab shows every plugin's lists with how many people are
+      subscribed, waiting for their confirmation, unsubscribed and suppressed (a bounce, a complaint, or a block that stands
+      now), each plugin's bulk mail of the last 24 hours against its cap of 5000, and how many erased people's objections are
+      kept; opening a list shows who is on it, by status. It is read only: people join and leave through the plugin's own
+      routes, an admin blocks an address on the Settings tab. It shows addresses, so it needs `private.read` (admins), as
+      the email log does; no new action.
+    - **31.9 Not covered.** Per-person open and click tracking (the newsletter plan, NW4), a provider's own contact lists
+      (NW2), and a separate sending address or IP for bulk mail.
 
 32. **Editable emails and address watchers for plugins** (built 17 November 2026, batch C8 of [0049](0049-what-belongs-in-core.md)
     point 9.9; experimental in the SDK, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6, until a second,
@@ -900,6 +923,10 @@ them services), and a plugin calls one small interface.
 | Bulk mail using up the room of transactional mail (point 31) | Bulk is logged as `bulk`, left out of the day's limit and capped per plugin on its own | `bulk.test.ts`: "keeps bulk mail out of the day's limit, so a confirmation of an order still goes", "has its own cap per plugin, which another plugin's mail and transactional mail never feel" |
 | A plugin adding headers or its own unsubscribe link, or a header injected through a link (point 31) | Headers are set by core on the bulk door only; links are validated URLs (https), the subject is one line | `bulk.test.ts`: "cannot be reached through sendEmail: a plugin cannot add headers or call a mail bulk itself", "is for plugins with the email capability only, with https links, and a placeholder in the confirmation text" |
 | Mail to someone who left while a failed bulk mail waited on the queue (point 31) | The queue checks the list again on every try | `bulk.test.ts`: "checks again when a failed bulk mail is tried again: someone who left meanwhile gets nothing" |
+| An erased person mailed again after an import, or a readable address kept to stop it (point 31.6) | Erasing keeps only an HMAC of the address with a sealed key; sends, retries and imports check it; only the person's own confirmation lifts it | `shade/test/features/email/server/objections.test.ts`: "keeps only a keyed hash when a person who unsubscribed is erased, and refuses to import them again", "refuses a send even if a confirmed row came back for an objected address", "lifts the objection only when the person confirms a new sign-up themselves" |
+| An erased person's objection lost when APP_SECRET is rotated (point 31.6) | The key is sealed, resealed by `rotate-secrets`; one no secret opens stops the send with an error | `objections.test.ts`: "keeps every objection valid across a rotation of APP_SECRET, once the old secret is gone", "fails loudly rather than mail an objected address when the key cannot be opened" |
+| An import used to subscribe people who left or are blocked (point 31.7) | Blocked, objected and left addresses are skipped and only counted | `objections.test.ts`: "imports people who agreed elsewhere as confirmed, with the proof, but never anyone blocked or who left" |
+| Subscribers' addresses shown to someone who may not read personal data (point 31.8) | The Lists reads need `private.read`; the tab and route are hidden and refused without it | `shade/test/features/email/server/lists.test.ts`: "is for admins only, and answers NOT_FOUND for a list nobody is on"; the access sweep (`apps/api/test/sweep/access-table.ts`) |
 | A value or an edit injecting placeholders, markup or header lines into a plugin's email (point 32) | Plain text only; values are filled once and never read as placeholders; the subject is one line of at most 200 characters; an edit may name only declared placeholders | `shade/test/features/email/server/plugin-templates.test.ts`: "fills the placeholders as plain text: a value is never read as a placeholder or as a new header line", "sends the admin's edited wording, refuses an edit that loses a required placeholder or names an unknown one, and goes back to the default" |
 | A plugin reading or writing another plugin's, or core's, email wording (point 32) | `composePluginEmail` reads the declaration of the context's own plugin; an id that is one of core's is refused at load; editing needs `settings.update` | `plugin-templates.test.ts`: "is for the plugin that declared it, and every placeholder needs a value", "refuses a plugin whose declaration does not hold together", "shows them on the Messages screen in a group of their own, named by the plugin, and only while the plugin is on" |
 | A plugin's own records left on an address that changed, or a plugin learning addresses it should not (point 32) | The change is an event heard with `subscribe`, in the full view for trusted plugins only; no external view | `shade/test/features/team/server/password-links.test.ts`: "announces a changed address as an event, for the plugins whose records follow it (decision 0010 point 32)" |
@@ -1032,3 +1059,4 @@ them services), and a plugin calls one small interface.
 - 17 November 2026: point 25 amended with batch C3 ([0049](0049-what-belongs-in-core.md) point 9.6): channels named by their provider, email the first; each person's channel choice and opt-in, routed when a message goes, falling back to email or failing visibly; the appointments plugin's reminders through the visitor's channel; three threat rows with their tests.
 - 17 November 2026: point 31, bulk mail rules (double opt-in with proof, `List-Unsubscribe` with one click, suppression per list, bulk apart from transactional mail; batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9); experimental in the SDK.
 - 17 November 2026: point 32, editable emails for plugins (the manifest part `emailTemplates`, `composePluginEmail`, the Plugins group on the Messages screen) and address watchers as an event (`team.member.email-changed`); batch C8 of [0049](0049-what-belongs-in-core.md) point 9.9; experimental in the SDK.
+- 18 November 2026: point 31.6, an erased person's unsubscribe or complaint is kept as a keyed hash of the address only and checked before every bulk send and import (GDPR Art. 21(3)); point 31.7, `importBulkSubscribers`; point 31.8, the Lists screen (`private.read`); the old 31.7 is 31.9 (a follow-up to batch C4).
