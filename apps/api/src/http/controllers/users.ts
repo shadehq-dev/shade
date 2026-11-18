@@ -1,28 +1,31 @@
 import {
-  assertUserAuthRequest,
   confirmUserAddress,
+  deleteOwnUserAccount,
   deleteUser,
   forbidden,
   notFound,
-  validation,
   getUserAccountSettings,
   giveUserRole,
-  handleUserAuth,
   isUserAccountsOn,
   listUserRoleOptions,
   listUserMemberships,
   listUsers,
+  readUserSession,
+  requestUserPasswordReset,
   resendUserConfirmation,
+  resetUserPassword,
+  sendUserConfirmation,
   sendUserPasswordLink,
+  signInUser,
   signOutUser,
+  signOutUserSession,
+  signUpUser,
   takeUserRole,
   updateUser,
-  updateUserAccountSettings,
-  USER_AUTH_PATH
+  updateUserAccountSettings
 } from '@shadestack/core/services'
 import { LIMITS } from '../limits.ts'
-import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery } from '@shadestack/core/schema'
-import * as z from 'zod'
+import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery, UserNewPasswordInput, UserPasswordInput, UserPasswordResetInput, UserSignInInput, UserSignUpInput, type UserSessionView } from '@shadestack/core/schema'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -39,18 +42,18 @@ export const update = async (c: Ctx) => c.json(await updateUser(c.var.ctx, param
 
 export async function resendConfirmation(c: Ctx) {
   const { runtime } = c.var
-  // Better Auth signs the link; it leads back to the site's account page.
+  // The link leads back to the site's account page.
   await resendUserConfirmation(c.var.ctx, param(c, 'id'), async (email) => {
-    await (await runtime.userAuth).api.sendVerificationEmail({ body: { email, callbackURL: `${await runtime.siteOrigin()}/account` } })
+    await sendUserConfirmation(await runtime.userAuth, email, await runtime.siteOrigin())
   })
   return c.body(null, 204)
 }
 
 export async function sendPasswordLink(c: Ctx) {
   const { runtime } = c.var
-  // Better Auth's reset email; its link leads to the site's account page, and once used confirms the address.
+  // The reset email; its link leads to the site's account page, and once used confirms the address.
   await sendUserPasswordLink(c.var.ctx, param(c, 'id'), async (email) => {
-    await (await runtime.userAuth).api.requestPasswordReset({ body: { email, redirectTo: `${await runtime.siteOrigin()}/account` } })
+    await requestUserPasswordReset(await runtime.userAuth, { email }, await runtime.siteOrigin())
   })
   return c.body(null, 204)
 }
@@ -69,51 +72,98 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * User accounts (routes/user.ts; decision 0006): Better Auth's own endpoints, those the users feature serves
- * (`assertUserAuthRequest`: while an admin has switched accounts on, never `verify-email` or a reset by link or with
- * its token in the query string). Rate-limited here, in Redis for every container, before Better Auth sees the request (decision 0006): each
- * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
- * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
- * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
- * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
+ * Users signing up, in and out (routes/user.ts; decision 0006): SHADE's own routes on a fixed list, each calling the
+ * users part's sign-in (`signInUser` …), which answers with SHADE's errors. 404 while accounts are off; 403 from another
+ * site's page (`siteRule`, in the route). Rate-limited here, in Redis for every container, before anything is read
+ * (decision 0006): each action 10 times a minute per IP (an IPv6 address by its /64), reading the session 120 times.
+ * On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up emails an
+ * hour, and 3 reset links an hour of their own.
  */
-export async function auth(c: Ctx) {
-  const { runtime } = c.var
-  const segment = userAuthAction(c.req.path)
-  const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
-  await assertUserAuthRequest(runtime.db, { action, method: c.req.method, url: c.req.url })
-  await applyRateLimit(c, c.req.method === 'GET'
-    ? LIMITS.userAuthRead
-    : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
-  const perAccount = c.req.method === 'POST' ? ACCOUNT_LIMITS[action] : undefined
-  if (perAccount) {
-    // Read from a copy: Better Auth reads the request itself.
-    const email = AccountEmail.safeParse(await c.req.raw.clone().json().catch(() => null)).data?.email
-    if (!email) throw validation({ key: 'api.errors.sendEmailAddress' }, 'Send an email address')
-    await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
-  }
-  return handleUserAuth(await runtime.userAuth, c.req.raw)
+async function userAccounts(c: Ctx, action: UserAuthAction): Promise<void> {
+  if (!await isUserAccountsOn(c.var.runtime.db)) throw notFound()
+  await applyRateLimit(c, action === 'session' ? LIMITS.userAuthRead : { ...LIMITS.userAuthWrite, name: `user.auth.${action}` })
 }
+
+/** The user API's sign-in actions, as their rate limits name them (`user.auth.<action>`). */
+type UserAuthAction = 'session' | 'sign-in' | 'sign-up' | 'sign-out' | 'password-reset' | 'password-reset-confirm' | 'delete'
 
 /**
  * Budgets per account (decision 0006), on top of the per-IP ones: guessing one user's password from many networks
  * (a /48 holds 65,536 /64s), and flooding one inbox. Higher than one person needs, so their own typos never lock them
- * out. Sign-up and the confirmation again share one email budget; a reset link has its own, so sign-up and resend
- * requests (which anyone can send for any address) never keep the owner from choosing a password.
+ * out. A reset link has a budget of its own, so sign-up requests (which anyone can send for any address) never keep
+ * the owner from choosing a password.
  */
-const ACCOUNT_LIMITS: Record<string, { name: string, limit: number, windowMs: number }> = {
+const ACCOUNT_LIMITS = {
   'sign-in': LIMITS.userSignInAccount,
   'sign-up': LIMITS.userEmailAccount,
-  'send-verification-email': LIMITS.userEmailAccount,
-  'request-password-reset': LIMITS.userResetAccount
+  'password-reset': LIMITS.userResetAccount
+} as const
+
+/** The per-account budget of `action` for `email` (already lowercase). */
+const perAccount = (c: Ctx, action: keyof typeof ACCOUNT_LIMITS, email: string) =>
+  applyRateLimit(c, { key: { account: email }, audit: 'api', ...ACCOUNT_LIMITS[action] })
+
+/** Who is signed in (`GET /api/v1/user/session`): a confirmed account's name and address, or `{ user: null }`. */
+export async function session(c: Ctx) {
+  await userAccounts(c, 'session')
+  const result = await readUserSession(await c.var.runtime.userAuth, c.req.raw.headers)
+  forwardAuthHeaders(c, result.headers)
+  c.header('cache-control', 'no-store')
+  return c.json({ user: result.user ? { name: result.user.name, email: result.user.email } : null } satisfies UserSessionView)
 }
 
-/** The address a sign-in, sign-up or email request is for, as Better Auth reads it (it lowercases it too). */
-const AccountEmail = z.object({ email: z.string().trim().toLowerCase().max(320).pipe(z.email()) })
+/** Signs in (`POST /api/v1/user/sign-in`): answers who, with the session cookie. */
+export async function signIn(c: Ctx) {
+  await userAccounts(c, 'sign-in')
+  const input = await body(c, UserSignInInput)
+  await perAccount(c, 'sign-in', input.email)
+  const result = await signInUser(await c.var.runtime.userAuth, input, c.req.raw.headers)
+  forwardAuthHeaders(c, result.headers)
+  c.header('cache-control', 'no-store')
+  return c.json({ user: { name: result.user.name, email: result.user.email } } satisfies UserSessionView)
+}
 
-/** The first segment after the user auth path, with repeated slashes taken as one and in lower case. */
-export function userAuthAction(path: string): string {
-  return path.slice(USER_AUTH_PATH.length).replace(/\/{2,}/g, '/').split('/')[1]?.toLowerCase() ?? ''
+/** Signs up (`POST /api/v1/user/sign-up`): the same answer whether the address has an account or not. */
+export async function signUp(c: Ctx) {
+  const { runtime } = c.var
+  await userAccounts(c, 'sign-up')
+  const input = await body(c, UserSignUpInput)
+  await perAccount(c, 'sign-up', input.email)
+  await signUpUser(await runtime.userAuth, input, c.req.raw.headers, await runtime.siteOrigin())
+  return c.json({ ok: true as const })
+}
+
+/** Signs out (`POST /api/v1/user/sign-out`); without a session nothing happens. */
+export async function signOutOwn(c: Ctx) {
+  await userAccounts(c, 'sign-out')
+  const result = await signOutUserSession(await c.var.runtime.userAuth, c.req.raw.headers)
+  forwardAuthHeaders(c, result.headers)
+  return c.json({ ok: true as const })
+}
+
+/** Asks for a link to choose a password (`POST /api/v1/user/password-reset`): the same answer for any address. */
+export async function passwordReset(c: Ctx) {
+  const { runtime } = c.var
+  await userAccounts(c, 'password-reset')
+  const input = await body(c, UserPasswordResetInput)
+  await perAccount(c, 'password-reset', input.email)
+  await requestUserPasswordReset(await runtime.userAuth, input, await runtime.siteOrigin())
+  return c.json({ ok: true as const })
+}
+
+/** Chooses a new password with the reset email's token (`POST /api/v1/user/password-reset/confirm`). */
+export async function confirmPasswordReset(c: Ctx) {
+  await userAccounts(c, 'password-reset-confirm')
+  await resetUserPassword(await c.var.runtime.userAuth, await body(c, UserNewPasswordInput))
+  return c.json({ ok: true as const })
+}
+
+/** Deletes the signed-in user's own account, with the password (`POST /api/v1/user/account/delete`). */
+export async function deleteOwn(c: Ctx) {
+  await userAccounts(c, 'delete')
+  const result = await deleteOwnUserAccount(await c.var.runtime.userAuth, await body(c, UserPasswordInput), c.req.raw.headers)
+  forwardAuthHeaders(c, result.headers)
+  return c.json({ ok: true as const })
 }
 
 /**

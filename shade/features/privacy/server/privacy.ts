@@ -242,13 +242,13 @@ async function collect(ctx: ServiceContext, email: string) {
 
 /**
  * A user's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
- * finds for their address. No permission of SHADE's: the caller passes the user's account, and only a
- * confirmed address is accepted (UNAUTHORIZED otherwise). Confirming takes the link from the email and the account's
+ * finds for their address. No permission of SHADE's: the caller passes the signed-in user's account, which is always one
+ * with a confirmed address (`readUserSession`), or null (UNAUTHORIZED). Confirming takes the link from the email and the account's
  * password (decision 0006), and a password reset confirms by replacing the password and ending every session, so
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
-export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
-  if (!user?.emailVerified) throw unauthorized({ key: 'privacy.errors.signInToDownload' }, 'Sign in to download your data')
+export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: string } | null): Promise<PersonalData> {
+  if (!user) throw unauthorized({ key: 'privacy.errors.signInToDownload' }, 'Sign in to download your data')
   const { email } = parseInput(PersonQuery, { email: user.email })
   const kinds = await collect(ctx, email)
   await recordAudit(ctx.db, ctx, {

@@ -1,4 +1,4 @@
-import { eraseConsentReceipts, findConsentReceipts, isUserAccountsOn, listConsentConfigurations, storeConsentReceipt } from '@shadestack/core/services'
+import { eraseConsentReceipts, findConsentReceipts, isUserAccountsOn, listConsentConfigurations, resolveUserSession, storeConsentReceipt } from '@shadestack/core/services'
 import { ConsentReceiptLookup } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
@@ -11,8 +11,8 @@ import { body } from '../input.ts'
 /** A choice's receipt from the site's banner; with the user's account when they are signed in. Answers 204. */
 export async function receipt(c: Ctx) {
   const { runtime } = c.var
-  const session = await isUserAccountsOn(runtime.db) ? await (await runtime.userAuth).api.getSession({ headers: c.req.raw.headers }) : null
-  await storeConsentReceipt(runtime.db, await c.req.json().catch(() => null), session?.user.id ?? null)
+  const session = await isUserAccountsOn(runtime.db) ? await resolveUserSession(await runtime.userAuth, c.req.raw.headers) : null
+  await storeConsentReceipt(runtime.db, await c.req.json().catch(() => null), session?.user?.id ?? null)
   c.header('cache-control', 'no-store')
   return c.body(null, 204)
 }

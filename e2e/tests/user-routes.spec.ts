@@ -37,14 +37,14 @@ test('a user keeps their own notes through a plugin, signed in, from the site on
   try {
     const email = `notes-${Date.now()}@voorbeeld.test`
     const password = 'een-lang-wachtwoord'
-    expect((await visitor.post('/api/v1/user/auth/sign-up/email', { data: { name: 'Nora Notities', email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/sign-up', { data: { name: 'Nora Notities', email, password } })).ok()).toBe(true)
     expect((await visitor.get('/api/v1/user/user-probe/notes')).status()).toBe(401)
 
     // Not confirmed yet: no sign-in. Then the user confirms their address.
-    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(false)
+    expect((await visitor.post('/api/v1/user/sign-in', { data: { email, password } })).ok()).toBe(false)
     await confirmLikeTheOwner(email)
     const found = await (await page.request.get(`/api/users?search=${encodeURIComponent(email)}`)).json() as { items: { id: string }[] }
-    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/sign-in', { data: { email, password } })).ok()).toBe(true)
 
     const added = await visitor.post('/api/v1/user/user-probe/notes', { data: { text: 'Fiets poetsen' } })
     expect(added.status()).toBe(200)

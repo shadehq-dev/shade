@@ -64,10 +64,10 @@ function userOf(session: unknown): AccountUser | null {
   return { name: typeof name === 'string' ? name : '', email: typeof email === 'string' ? email : '' }
 }
 
-/** Better Auth's error code (`EMAIL_NOT_VERIFIED`). */
-async function codeOf(response: Response): Promise<string> {
-  const body = await response.json().catch(() => null) as { code?: unknown } | null
-  return typeof body?.code === 'string' ? body.code : ''
+/** The key of SHADE's error in an answer (`users.errors.notConfirmed`), or ''. */
+async function keyOf(response: Response): Promise<string> {
+  const body = await response.json().catch(() => null) as { error?: { key?: unknown } } | null
+  return typeof body?.error?.key === 'string' ? body.error.key : ''
 }
 
 /** Accounts switched off (404), too many tries (429). */
@@ -99,7 +99,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
   })
   const here = globalThis.location ? `${globalThis.location.origin}${globalThis.location.pathname.replace(/\/$/, '')}` : ''
   const session = async (): Promise<AccountAnswer> => {
-    const response = await call('/auth/get-session')
+    const response = await call('/session')
     if (response.status === 404) return { status: 'unavailable', user: null }
     if (!response.ok) return { status: 'failed' }
     const user = userOf(await response.json().catch(() => null))
@@ -114,29 +114,29 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         return await session()
       }
       case 'signIn': {
-        const response = await call('/auth/sign-in/email', { email: fields.email ?? '', password: fields.password ?? '' })
+        const response = await call('/sign-in', { email: fields.email ?? '', password: fields.password ?? '' })
         if (response.ok) return await session()
-        return shared(response) ?? { status: await codeOf(response) === 'EMAIL_NOT_VERIFIED' ? 'notConfirmed' : 'wrong' }
+        return shared(response) ?? { status: await keyOf(response) === 'users.errors.notConfirmed' ? 'notConfirmed' : 'wrong' }
       }
       case 'signUp': {
-        const response = await call('/auth/sign-up/email', { name: fields.fullName ?? '', email: fields.email ?? '', password: fields.password ?? '', callbackURL: here })
+        // The same answer whether the address has an account or not: its owner gets a link to choose a password.
+        const response = await call('/sign-up', { name: fields.fullName ?? '', email: fields.email ?? '', password: fields.password ?? '', back: here })
         if (response.ok) return { status: 'checkEmail' }
-        const code = await codeOf(response)
-        return shared(response) ?? { status: code.includes('ALREADY_EXISTS') ? 'exists' : code.includes('PASSWORD_TOO_SHORT') ? 'tooShort' : 'failed' }
+        return shared(response) ?? { status: await keyOf(response) === 'users.errors.passwordLength' ? 'tooShort' : 'failed' }
       }
       case 'signOut': {
-        const response = await call('/auth/sign-out', {})
+        const response = await call('/sign-out', {})
         return response.ok ? { status: 'signedOut', user: null } : shared(response) ?? { status: 'failed' }
       }
       case 'forgotPassword': {
         // The same answer whether the address has an account or not.
-        const response = await call('/auth/request-password-reset', { email: fields.email ?? '', redirectTo: here })
+        const response = await call('/password-reset', { email: fields.email ?? '', back: here })
         return shared(response) ?? { status: 'linkSent' }
       }
       case 'resetPassword': {
         const opened = accountLink()
         if (opened?.kind !== 'reset') return { status: 'linkExpired' }
-        const response = await call('/auth/reset-password', { token: opened.token, newPassword: fields.password ?? '' })
+        const response = await call('/password-reset/confirm', { token: opened.token, password: fields.password ?? '' })
         if (response.ok) {
           link = null
           return { status: 'passwordChanged' }
@@ -157,7 +157,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         return shared(response) ?? { status: 'linkExpired' }
       }
       case 'deleteAccount': {
-        const response = await call('/auth/delete-user', { password: fields.password ?? '' })
+        const response = await call('/account/delete', { password: fields.password ?? '' })
         if (response.ok) return { status: 'deleted', user: null }
         return shared(response) ?? { status: 'wrong' }
       }

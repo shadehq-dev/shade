@@ -13,6 +13,38 @@ import { createRedisPorts, type RedisPorts } from '../../../src/redis/driver.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
 import { postJson } from '../../testing/http.ts'
 
+/** What reached the sign-in behind SHADE's limits (the stand-ins below). */
+const reached = vi.hoisted((): string[] => [])
+
+// The sign-in behind the limits, replaced by stand-ins that let every attempt through, as if its own limiter had been
+// bypassed (GHSA-p6v2-xcpg-h6xw): SHADE alone must still refuse.
+vi.mock('@shadestack/core/services', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@shadestack/core/services')>()
+  const through = (what: string) => async () => void reached.push(what)
+  return {
+    ...core,
+    // A password that always needs a code next: a success as far as the limit is concerned.
+    signIn: vi.fn(async (_ctx: unknown, _auth: unknown, input: { email?: string }) => {
+      reached.push(`login ${input.email ?? ''}`)
+      return { value: { twoFactorRequired: true }, headers: new Headers() }
+    }),
+    handleTeamAuth: vi.fn(async (_auth: unknown, request: Request) => {
+      reached.push(new URL(request.url).pathname)
+      return Response.json({ ok: true })
+    }),
+    readUserSession: vi.fn(async () => {
+      reached.push('/session')
+      return { user: null, headers: new Headers() }
+    }),
+    signInUser: vi.fn(async () => {
+      reached.push('/sign-in')
+      return { user: { id: '00000000-0000-4000-8000-000000000000', name: 'Nobody', email: 'nobody@example.test' }, headers: new Headers() }
+    }),
+    signUpUser: vi.fn(through('/sign-up')),
+    requestUserPasswordReset: vi.fn(through('/password-reset'))
+  }
+})
+
 /*
  * Rate limits count in Redis (decision 0003 point 3; plugin platform design §7.1 item 13): every limit on the counters
  * port, under REDIS_PREFIX, so one instance's containers share each budget. Two runtimes on one Valkey (the test
@@ -28,13 +60,11 @@ const SITE = 'https://www.example.test'
 describe('rate limits on Valkey, shared by the containers of an instance', () => {
   let test: TestDatabase
   let redis: TestRedis
-  /** Requests that got past the limits to Better Auth. */
-  let reached: string[]
 
   beforeEach(async () => {
     test = await createTestDatabase()
     redis = testRedis()
-    reached = []
+    reached.length = 0
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
@@ -44,24 +74,12 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     await test.drop()
   })
 
-  /** A container: the real app on the test database, with the given Redis; Better Auth lets every attempt through. */
+  /** A container: the real app on the test database, with the given Redis; the sign-in's stand-ins let every attempt through. */
   function container(ports: RedisPorts = redis.connect()) {
     const runtime = testRuntime({}, { redis: ports })
-    // Made on first use, as the runtime's are (core's auth-loader.ts).
-    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' }).then((auth) => {
-      vi.spyOn(auth.api, 'signInEmail').mockImplementation((async () => {
-        reached.push('login')
-        return { response: { twoFactorRedirect: true }, headers: new Headers() }
-      }) as never)
-      return auth
-    })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} }).then((userAuth) => {
-      vi.spyOn(userAuth, 'handler').mockImplementation(async (request: Request) => {
-        reached.push(new URL(request.url).pathname)
-        return Response.json({ ok: true })
-      })
-      return userAuth
-    })
+    // Made on first use, as the runtime's are (core's auth-loader.ts); the calls above stand in for them.
+    const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
+    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
@@ -75,7 +93,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       name: 'user.auth.read',
       limit: 120,
       windowMs: 60_000,
-      send: (api, ip) => api.request('/api/v1/user/auth/get-session', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/user/session', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
       name: 'user.account.confirm',
@@ -250,7 +268,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       expect(team.status).toBe(503)
       expect(await team.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Requests cannot be counted just now. Try again shortly.' } })
       expect(team.headers.get('retry-after')).toBe('5')
-      const user = await postJson(api, '/api/v1/user/auth/sign-in/email', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
+      const user = await postJson(api, '/api/v1/user/sign-in', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
       expect(user.status).toBe(503)
       expect(reached).toEqual([])
       // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0019).

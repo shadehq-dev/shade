@@ -35,9 +35,9 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
   try {
     const email = `helper-${Date.now()}@voorbeeld.test`
     const password = 'een-lang-wachtwoord'
-    expect((await visitor.post('/api/v1/user/auth/sign-up/email', { data: { name: 'Hanna Helper', email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/sign-up', { data: { name: 'Hanna Helper', email, password } })).ok()).toBe(true)
     await onDatabase(sql => sql.unsafe('update users set email_verified = true where email = $1', [email]))
-    expect((await visitor.post('/api/v1/user/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
+    expect((await visitor.post('/api/v1/user/sign-in', { data: { email, password } })).ok()).toBe(true)
     // No role yet: core refuses before the plugin's code runs.
     expect((await visitor.get('/api/v1/user/user-probe/tasks')).status()).toBe(403)
 

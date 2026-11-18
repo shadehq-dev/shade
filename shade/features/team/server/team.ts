@@ -2,7 +2,7 @@ import { actorOf } from './actor.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What counts toward the team members limit (decision 0002 point 17).
 import './limit-counts.ts'
-import { programActor, TeamRole } from '../../../kernel/actor.ts'
+import { programActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
@@ -10,7 +10,7 @@ import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
+import { changeOwnTeamPassword, checkTeamCode, checkTeamPassword, isAuthRefusal, readTeamSession, signInTeamMember, signOutTeamSession, startTeamTwoFactor, stopTeamTwoFactor, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, dataTokenActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
@@ -144,7 +144,7 @@ export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginIn
   const { email, password } = parseInput(LoginInput, input)
   let result
   try {
-    result = await auth.api.signInEmail({ body: { email, password, rememberMe: true }, headers, returnHeaders: true })
+    result = await signInTeamMember(auth, { email, password }, headers)
   } catch (error) {
     if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email, method: 'password', ip: request.ip })
@@ -152,9 +152,8 @@ export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginIn
     }
     throw error
   }
-  const response = result.response as { twoFactorRedirect?: boolean, user?: { id: string } }
-  if (response.twoFactorRedirect) return { value: { twoFactorRequired: true }, headers: result.headers }
-  return { value: { twoFactorRequired: false, user: await loadTeamMember(ctx, response.user!.id) }, headers: result.headers }
+  if (!result.memberId) return { value: { twoFactorRequired: true }, headers: result.headers }
+  return { value: { twoFactorRequired: false, user: await loadTeamMember(ctx, result.memberId) }, headers: result.headers }
 }
 
 /**
@@ -167,9 +166,7 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
   const { code, backup, trustDevice } = parseInput(TwoFactorCodeInput, input)
   let result
   try {
-    result = backup
-      ? await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers, returnHeaders: true })
-      : await auth.api.verifyTOTP({ body: { code, trustDevice }, headers, returnHeaders: true })
+    result = await checkTeamCode(auth, { code, backup, trustDevice }, headers, true)
   } catch (error) {
     if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email: null, method: backup ? 'backup-code' : 'two-factor', ip: request.ip })
@@ -177,9 +174,8 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
     }
     throw error
   }
-  const userId = (result.response as { user?: { id: string } }).user?.id
-  if (!userId) throw unauthorized({ key: 'team.errors.invalidCode' }, 'Invalid code')
-  return { value: await loadTeamMember(ctx, userId), headers: result.headers }
+  if (!result.memberId) throw unauthorized({ key: 'team.errors.invalidCode' }, 'Invalid code')
+  return { value: await loadTeamMember(ctx, result.memberId), headers: result.headers }
 }
 
 /**
@@ -200,8 +196,8 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
   })
 }
 
-/** Better Auth's answer to a wrong password. */
-const isWrongPassword = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
+/** The sign-in's answer to a wrong password. */
+const isWrongPassword = (error: AuthRefusal) => error.code === 'INVALID_PASSWORD'
 
 /**
  * A wrong password is a field error, audited as a failed sign-in (`passwordCheckFailed`); anything else (no or stale
@@ -225,7 +221,7 @@ export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, 
   const sessionId = await currentSessionId(ctx, auth, headers)
   await countPasswordCheck(ctx, ctx.actor.id)
   try {
-    await auth.api.verifyPassword({ body: { password }, headers })
+    await checkTeamPassword(auth, password, headers)
   } catch (error) {
     if (isAuthRefusal(error)) throw await passwordError(ctx, ctx.actor.id, error)
     throw error
@@ -242,11 +238,11 @@ export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, 
  * `allowPasskeyAddition` gave this session (FORBIDDEN). Without a session Better Auth refuses on its own.
  */
 export async function assertPasskeyAdditionAllowed(db: DbOrTx, auth: TeamAuth, headers: Headers): Promise<void> {
-  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  const { session } = await readTeamSession(auth, headers)
   if (!session) return
   const [ticket] = await db.select({ id: authVerifications.id }).from(authVerifications).where(and(
-    eq(authVerifications.identifier, passkeyAdditionOf(session.session.id)),
-    eq(authVerifications.value, session.user.id),
+    eq(authVerifications.identifier, passkeyAdditionOf(session.id)),
+    eq(authVerifications.value, session.memberId),
     gt(authVerifications.expiresAt, new Date())
   ))
   if (!ticket) throw forbidden({ key: 'team.errors.passkeyNeedsPassword' }, 'Confirm your password before adding a passkey')
@@ -262,9 +258,7 @@ export async function startTwoFactor(ctx: ServiceContext, auth: TeamAuth, input:
   const { password } = parseInput(PasswordConfirmInput, input)
   await countPasswordCheck(ctx, ctx.actor.id)
   try {
-    const setup = await auth.api.enableTwoFactor({ body: { password }, headers })
-    if (setup.method !== 'totp') throw new Error('Expected an authenticator app setup')
-    return { totpURI: setup.totpURI, backupCodes: setup.backupCodes }
+    return await startTeamTwoFactor(auth, password, headers)
   } catch (error) {
     if (isAuthRefusal(error)) throw await passwordError(ctx, ctx.actor.id, error)
     throw error
@@ -278,7 +272,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
   const { code } = parseInput(TwoFactorCodeInput, input)
   let result
   try {
-    result = await auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
+    result = await checkTeamCode(auth, { code, backup: false }, headers, false)
   } catch (error) {
     if (isAuthRefusal(error)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'code', message: 'Invalid code', key: 'team.errors.invalidCode' }])
     throw error
@@ -294,7 +288,7 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
   const { password } = parseInput(PasswordConfirmInput, input)
   await countPasswordCheck(ctx, actor.id)
   try {
-    await auth.api.disableTwoFactor({ body: { password }, headers })
+    await stopTeamTwoFactor(auth, password, headers)
   } catch (error) {
     if (isAuthRefusal(error)) throw await passwordError(ctx, actor.id, error)
     throw error
@@ -327,18 +321,19 @@ export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<T
  * `team.logout` when a session ended. Returns the headers that clear the cookie.
  */
 export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<Headers> {
-  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  const { session } = await readTeamSession(auth, headers)
   if (!session) return new Headers()
-  const result = await auth.api.signOut({ headers, returnHeaders: true })
-  const user = session.user
-  // Better Auth types the role column as text; it is the `role` enum, so this parse always holds.
-  await recordAudit(ctx.db, { actor: actorOf({ ...user, role: TeamRole.parse(user.role) }), via: ctx.via }, {
-    action: 'team.logout',
-    targetType: 'team-member',
-    targetId: user.id,
-    summary: 'Signed out'
-  })
-  return result.headers
+  const cleared = await signOutTeamSession(auth, headers)
+  const [member] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, session.memberId))
+  if (member) {
+    await recordAudit(ctx.db, { actor: actorOf(member), via: ctx.via }, {
+      action: 'team.logout',
+      targetType: 'team-member',
+      targetId: member.id,
+      summary: 'Signed out'
+    })
+  }
+  return cleared
 }
 
 /**
@@ -347,8 +342,7 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
  * started it. Never extends the session; no audit entry.
  */
 export async function teamSessionId(auth: TeamAuth, headers: Headers): Promise<string | null> {
-  const result = await auth.api.getSession({ headers, query: { disableRefresh: true } })
-  return result?.session.id ?? null
+  return (await readTeamSession(auth, headers)).session?.id ?? null
 }
 
 /**
@@ -358,10 +352,9 @@ export async function teamSessionId(auth: TeamAuth, headers: Headers): Promise<s
  * never extended, so an idle open tab ends at the idle limit. No audit entry (this runs on every request).
  */
 export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, headers: Headers, options: { refresh?: boolean } = {}): Promise<AuthResult<Actor | null>> {
-  const result = await auth.api.getSession({ headers, returnHeaders: true, ...(options.refresh === false ? { query: { disableRefresh: true } } : {}) })
-  const user = result.response?.user
-  // Better Auth types the role column as text; it is the `role` enum, so this parse always holds.
-  const actor = user && user.active && user.role !== 'ai' ? actorOf({ ...user, role: TeamRole.parse(user.role) }) : null
+  const result = await readTeamSession(auth, headers, options.refresh !== false)
+  const [member] = result.session ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, result.session.memberId)) : []
+  const actor = member && member.active && member.role !== 'ai' ? actorOf(member) : null
   return { value: actor, headers: result.headers }
 }
 
@@ -757,8 +750,7 @@ export async function changePassword(
     if (!currentPassword) throw wrongCurrent()
     await countPasswordCheck(ctx, actor.id)
     try {
-      const result = await auth.api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers, returnHeaders: true })
-      issued = result.headers
+      issued = await changeOwnTeamPassword(auth, { currentPassword, newPassword }, headers)
     } catch (error) {
       if (!isAuthRefusal(error)) throw error
       if (isWrongPassword(error)) await passwordCheckFailed(ctx, actor.id)

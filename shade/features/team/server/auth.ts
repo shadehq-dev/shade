@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { symmetricDecrypt, symmetricEncrypt, type SecretConfig } from 'better-auth/crypto'
 import { twoFactor } from 'better-auth/plugins'
 import { eq, sql } from 'drizzle-orm'
+import * as z from 'zod'
 import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from './crypto.ts'
@@ -13,7 +14,7 @@ import { endPasskeyAddition } from './passkey-addition.ts'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
-import { SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
+import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
 
 /**
  * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
@@ -54,7 +55,7 @@ export async function confirmWithPasskey(userId: string, verify: () => Promise<u
  *   are limited by the API's sign-in rate limit (`auth.two-factor`).
  * - No telemetry: nothing leaves the client's server.
  * - Only the passkey endpoints are reachable over HTTP (PUBLIC_AUTH_PATHS); everything else goes through the API's
- *   own routes, which call `auth.api` and add SHADE's rules.
+ *   own routes, which call the functions below (through auth-loader.ts) and add SHADE's rules.
  * - Made through `createTeamAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes a second to
  *   load, and most of what imports core never signs anyone in.
  * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
@@ -220,14 +221,113 @@ function signInMethod(path: string | undefined): string {
   return 'password'
 }
 
-export type TeamAuth = ReturnType<typeof teamBetterAuth>
+/** The team's Better Auth instance: only this file and auth-loader.ts (which keeps it out of sight) know its type. */
+export type TeamBetterAuth = ReturnType<typeof teamBetterAuth>
+
+/** The code in a Better Auth refusal's body (`INVALID_PASSWORD`), read as data. */
+const RefusalBody = z.looseObject({ code: z.string().optional() })
 
 /**
- * Better Auth's own refusal (a wrong password or code, a stale session), as opposed to a failure. Only the users and
- * users parts' auth files import Better Auth (decision 0006), so the team service asks here.
+ * Runs one Better Auth call, its refusals (a wrong password or code, a stale session) as SHADE's `AuthRefusal`, with
+ * Better Auth's code; anything else is a failure and goes on as it is.
  */
-export type AuthRefusal = APIError
-export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof APIError
+async function refusing<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    if (!(error instanceof APIError) || error.statusCode >= 500) throw error
+    throw new AuthRefusal(RefusalBody.safeParse(error.body).data?.code ?? '', error.message, { cause: error })
+  }
+}
+
+/** A session as the team part reads it: its id and its team member's. */
+export interface TeamSession {
+  id: string
+  memberId: string
+}
+
+/**
+ * The session `headers`' cookie names, or null. With `refresh` it may be extended (at most once a day); the answer
+ * headers then carry the renewed cookie.
+ */
+export async function readTeamSession(auth: TeamBetterAuth, headers: Headers, refresh: boolean): Promise<{ session: TeamSession | null, headers: Headers }> {
+  const result = await auth.api.getSession({ headers, returnHeaders: true, ...(refresh ? {} : { query: { disableRefresh: true } }) })
+  const found = result.response
+  return { session: found ? { id: found.session.id, memberId: found.user.id } : null, headers: result.headers }
+}
+
+/** Signs in with a password: the member, or that a code is needed next (with its short-lived cookie). */
+export async function signInTeamMember(auth: TeamBetterAuth, input: { email: string, password: string }, headers: Headers): Promise<{ memberId: string | null, headers: Headers }> {
+  const result = await refusing(() => auth.api.signInEmail({ body: { email: input.email, password: input.password, rememberMe: true }, headers, returnHeaders: true }))
+  const response: { twoFactorRedirect?: boolean, user?: { id: string } } = result.response
+  return { memberId: response.twoFactorRedirect ? null : response.user?.id ?? null, headers: result.headers }
+}
+
+/**
+ * Checks a two-factor code (or a backup code) for the cookie `headers` carry. `signIn`: the code step of signing in,
+ * which makes the session (`trustDevice`: remember this browser); otherwise only the check (confirming one's identity,
+ * turning two-factor on), with no new session for a backup code.
+ */
+export async function checkTeamCode(auth: TeamBetterAuth, input: { code: string, backup: boolean, trustDevice?: boolean }, headers: Headers, signIn: boolean): Promise<{ memberId: string | null, headers: Headers }> {
+  const body = { code: input.code, ...(input.trustDevice !== undefined ? { trustDevice: input.trustDevice } : {}) }
+  const result = input.backup
+    ? await refusing(() => auth.api.verifyBackupCode({ body: { ...body, ...(signIn ? {} : { disableSession: true }) }, headers, returnHeaders: true }))
+    : await refusing(() => auth.api.verifyTOTP({ body, headers, returnHeaders: true }))
+  const response: { user?: { id: string } } = result.response
+  return { memberId: response.user?.id ?? null, headers: result.headers }
+}
+
+/** Checks the signed-in member's password (an `AuthRefusal` with `INVALID_PASSWORD` when it is wrong). */
+export async function checkTeamPassword(auth: TeamBetterAuth, password: string, headers: Headers): Promise<void> {
+  await refusing(() => auth.api.verifyPassword({ body: { password }, headers }))
+}
+
+/** Starts two-factor with the password: the `otpauth://` link and the backup codes. */
+export async function startTeamTwoFactor(auth: TeamBetterAuth, password: string, headers: Headers): Promise<{ totpURI: string, backupCodes: string[] }> {
+  const setup = await refusing(() => auth.api.enableTwoFactor({ body: { password }, headers }))
+  if (setup.method !== 'totp') throw new Error('Expected an authenticator app setup')
+  return { totpURI: setup.totpURI, backupCodes: setup.backupCodes }
+}
+
+/** Turns two-factor off with the password. */
+export async function stopTeamTwoFactor(auth: TeamBetterAuth, password: string, headers: Headers): Promise<void> {
+  await refusing(() => auth.api.disableTwoFactor({ body: { password }, headers }))
+}
+
+/** Ends the session of `headers`' cookie: the answer headers clear the cookie. */
+export async function signOutTeamSession(auth: TeamBetterAuth, headers: Headers): Promise<Headers> {
+  return (await refusing(() => auth.api.signOut({ headers, returnHeaders: true }))).headers
+}
+
+/** Changes the signed-in member's own password, ending their other sessions: the answer headers carry the new cookie. */
+export async function changeOwnTeamPassword(auth: TeamBetterAuth, input: { currentPassword: string, newPassword: string }, headers: Headers): Promise<Headers> {
+  return (await refusing(() => auth.api.changePassword({ body: { ...input, revokeOtherSessions: true }, headers, returnHeaders: true }))).headers
+}
+
+/** The options for a passkey assertion (WebAuthn `navigator.credentials.get`), with the challenge cookie. */
+export async function teamPasskeyOptions(auth: TeamBetterAuth, headers: Headers): Promise<{ value: unknown, headers: Headers }> {
+  const result = await refusing(() => auth.api.generatePasskeyAuthenticationOptions({ headers, returnHeaders: true }))
+  return { value: result.response, headers: result.headers }
+}
+
+/** WebAuthn's JSON of an assertion, as Better Auth's passkey plugin takes it. */
+type PasskeyAssertion = NonNullable<Parameters<TeamBetterAuth['api']['verifyPasskeyAuthentication']>[0]>['body']['response']
+
+/**
+ * Whether a passkey assertion confirms `memberId`, who is signed in already (`confirmWithPasskey`): no session is made.
+ * Better Auth checks the assertion's shape (`verifyAuthenticationResponse`); anything else is no assertion.
+ */
+export async function confirmTeamPasskey(auth: TeamBetterAuth, memberId: string, assertion: Record<string, unknown>, headers: Headers): Promise<boolean> {
+  // Kept as it came: its type is WebAuthn's JSON from a package core doesn't depend on, and parsing it here again would
+  // duplicate Better Auth's own check.
+  const response = assertion as unknown as PasskeyAssertion
+  return confirmWithPasskey(memberId, () => auth.api.verifyPasskeyAuthentication({ body: { response }, headers }))
+}
+
+/** Answers one of the passkey endpoints the browser calls (`PUBLIC_AUTH_PATHS`) with Better Auth. */
+export function handleTeamAuth(auth: TeamBetterAuth, request: Request): Promise<Response> {
+  return auth.handler(request)
+}
 
 /** Better Auth's secret configuration for `keys`, as the team's Better Auth builds it from its `secrets`. */
 export function secretConfig(keys: TeamAuthKeys): SecretConfig {

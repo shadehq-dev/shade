@@ -56,9 +56,9 @@ describe('api app', () => {
 
   it('sends visitors email links on the address they use, the site in a real deployment', async () => {
     const runtime = (env: Record<string, string>) => testRuntime({ SHADE_API_URL: 'https://admin.example.test', ...env })
-    expect((await runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth).options.baseURL).toBe('https://www.example.test')
+    expect((await runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth).address).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
-    expect((await runtime({}).userAuth).options.baseURL).toBe('https://admin.example.test')
+    expect((await runtime({}).userAuth).address).toBe('https://admin.example.test')
   })
 
   it('sends a policy that loads nothing with API answers', async () => {

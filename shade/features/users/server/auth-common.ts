@@ -6,8 +6,15 @@ import type { Database } from '../../../kernel/db/index.ts'
 /** How long a user stays signed in without activity. */
 export const USER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
-/** Where the user auth endpoints live (public role). */
+/**
+ * Better Auth's own base path for users: its links are built on it (SHADE reads only their token and `callbackURL`),
+ * but nothing is served there: the user API's sign-in routes are SHADE's (routes/user.ts).
+ */
 export const USER_AUTH_PATH = '/api/v1/user/auth'
+
+/** How long a user's password may be. */
+export const USER_PASSWORD_MIN = 10
+export const USER_PASSWORD_MAX = 256
 
 export interface UserMail {
   /**
@@ -88,7 +95,7 @@ export function confirmationLink(betterAuthLink: string, token: string, siteOrig
  * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
  * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
  * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to
- * `POST /api/v1/user/auth/reset-password` (the token in the body).
+ * `POST /api/v1/user/password-reset/confirm` (the token in the body).
  */
 export function resetLink(betterAuthLink: string, token: string, siteOrigin: string): string {
   return accountPageWith(betterAuthLink, 'reset', token, siteOrigin)

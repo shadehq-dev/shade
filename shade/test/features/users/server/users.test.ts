@@ -7,12 +7,13 @@ import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
+import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
 // kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
 import '../../../../features/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0053 point 6.3), as the API loads them.
 import '../../../../business/contacts/server/contacts.ts'
-import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
+import { accountPage, confirmationLink, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
+import { confirmUserAddress, signUpUser, userBetterAuth } from '../../../../features/users/server/auth.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserMail, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { registerAccountData } from '../../../../features/privacy/server/privacy.ts'
@@ -50,7 +51,9 @@ describe('user accounts', () => {
     rebuild: { request: () => {}, flush: async () => {} }
   })
 
-  const auth = () => createUserAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+  // Better Auth's instance itself (auth.ts): these tests hold its options to what decision 0006 relies on, through its
+  // own endpoints, which SHADE never serves; the user API's routes over it are tested in apps/api.
+  const auth = async () => userBetterAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
   const post = async (path: string, body: unknown, headers: Record<string, string> = {}) =>
     (await auth()).handler(new Request(`${API}/api/v1/user/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
   const get = async (path: string, headers: Record<string, string> = {}) =>
@@ -172,7 +175,7 @@ describe('user accounts', () => {
 
   it('refuses a token it did not sign, or no token at all', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    const other = await createUserAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+    const other = userBetterAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
     await other.api.sendVerificationEmail({ body: { email: 'ann@example.org', callbackURL: `${SITE}/account` } })
     await expect(confirm(tokenOf(mails.at(-1)!), 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(confirm('not.a.token', 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -280,10 +283,10 @@ describe('user accounts', () => {
     await expect(confirm(token, 'anns-gok-naar-het-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
 
-    // Signing up herself gets Better Auth's generic answer, and a link in her inbox to choose a password.
+    // Signing up herself (SHADE's sign-up, `signUpUser`) gets the generic answer, and a link in her inbox to choose a
+    // password.
     mails = []
-    const again = await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'anns-eigen-wachtwoord', callbackURL: `${SITE}/en/account` })
-    expect(again.status).toBe(200)
+    await signUpUser(await auth(), { name: 'Ann', email: 'ann@example.org', password: 'anns-eigen-wachtwoord', back: `${SITE}/en/account` }, new Headers({ origin: SITE }), SITE)
     expect(mails).toMatchObject([{ kind: 'exists', to: 'ann@example.org' }])
     // To the page she signed up on, in its language, the token in the fragment.
     expect(mails[0]!.url).toBe(`${SITE}/en/account#reset=${resetTokenOf(mails[0]!)}`)
@@ -321,7 +324,7 @@ describe('user accounts', () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await test.db.update(tables.users).set({ emailVerified: true })
     const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
-    const editors = await createTeamAuth({ db: test.db, secret: SECRET, baseURL: API })
+    const editors = teamBetterAuth({ db: test.db, secret: SECRET, baseURL: API })
     expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
     // Even a user token under the editors' cookie name does not verify (other key, other table).
     const forged = visitor.replace('shade_user.session_token', 'shade.session_token')

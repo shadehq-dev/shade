@@ -525,7 +525,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   isPaymentsConfigured: internal('whether payments are set up: a yes or no, no data'),
   isSitePath: internal(SETTLED),
   isUserAccountsOn: internal('whether user accounts are on: a yes or no, no data'),
-  assertUserAuthRequest: internal('which user auth endpoints are served: refuses, reads nothing else'),
   itemPathsOf: internal(SETTLED),
   settleDelivery: internal('a delivery try settling its own row, only while the try still holds its claim: the feature that made the claim checked first'),
   siteUrl: open('a page on the site: public information, built from the settings'),

@@ -17,10 +17,13 @@ const ADMIN = 'https://admin.example.test'
 const runtime = (env: Record<string, string> = {}) => testRuntime(env)
 const app = (env: Record<string, string> = {}) => createApp(Object.assign(runtime(env), { siteOrigin: async () => 'https://www.example.test' }))
 
-/** Where Better Auth binds passkeys: the passkey plugin's relying party. */
+/**
+ * Where the team's sign-in binds passkeys: its address's host is the relying party (auth.ts; the passkey options are
+ * held to it in core's auth.test.ts).
+ */
 const passkeyParty = async (env: Record<string, string>) => {
-  const plugin = (await runtime(env).auth).options.plugins?.find(each => each.id === 'passkey') as { options?: { rpID?: string, origin?: string } } | undefined
-  return { rpID: plugin?.options?.rpID, origin: plugin?.options?.origin }
+  const address = new URL((await runtime(env).auth).address)
+  return { rpID: address.hostname, origin: address.origin }
 }
 
 // Better Auth is imported when its first instance is made (core's auth-loader.ts): about two seconds alone, past the
@@ -43,7 +46,7 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
   it('binds the team\'s sign-in and passkeys to the admin\'s own address, and keeps files and visitors on the API\'s', async () => {
     const config = loadConfig({ ...TEST_ENV, SHADE_API_URL: API, SHADE_ADMIN_URL: `${ADMIN}/` })
     expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, ADMIN, API, `${API}/uploads`])
-    expect((await runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth).options.baseURL).toBe(ADMIN)
+    expect((await runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth).address).toBe(ADMIN)
     expect(await passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
   })
 

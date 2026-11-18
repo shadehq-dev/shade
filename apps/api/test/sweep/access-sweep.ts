@@ -32,7 +32,7 @@ import { apiDocument } from '../../src/http/openapi.ts'
 import { ACCESS, ACTORS, type Actor } from './access-table.ts'
 import { accessPart, accessParts } from './access-parts.ts'
 import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
-import { signInTeam, signUpUser, systemContext } from '../testing/auth.ts'
+import { signInTeam, signInUser, signUpUser, systemContext } from '../testing/auth.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
@@ -164,6 +164,7 @@ export function accessSweep(file: string): void {
     const nextAddress = () => `2001:db8:${(++address).toString(16)}::1`
     const signIn = (email: string) => signInTeam(request, email, { 'origin': ADMIN, 'x-forwarded-for': nextAddress() })
     const userSignIn = async (email: string) => (await signUpUser(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
+    const userSignInAgain = async (email: string) => signInUser(request, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() })
 
     let seeded = 0
     /** A post of its own, saved by the system, for a row made for one call. */
@@ -240,6 +241,7 @@ export function accessSweep(file: string): void {
       if (response.status >= 400) reasons.set(`${route} ${actor}`, (await response.text()).slice(0, 160))
       // Signing out ends the session: sign in again for the routes after it.
       if (base === 'POST /api/auth/logout' && (actor === 'admin' || actor === 'editor' || actor === 'custom')) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
+      if (base === 'POST /api/v1/user/sign-out' && actor === 'user') credentials.set(actor, { cookie: await userSignInAgain('vera@example.test') })
       return response.status
     }
 

@@ -276,6 +276,8 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin', 'dashboard',
+  // The user API's sign-in routes (decision 0006), beside the plugins' user routes under `/api/v1/user/<name>`.
+  'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2

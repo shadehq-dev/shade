@@ -1,4 +1,4 @@
-import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, LinkInput, RedeemLinkInput, SiteErrorInput } from '@shadestack/core/schema'
+import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, LinkInput, RedeemLinkInput, SiteErrorInput, UserNewPasswordInput, UserPasswordInput, UserPasswordResetInput, UserSessionView, UserSignInInput, UserSignUpInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
 import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
@@ -26,6 +26,9 @@ import { doc, routes, type DescribedRoute } from '../http/router.ts'
 /** The user API's one prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7). */
 const PREFIX = '/api/v1/user'
 
+/** The first segments of the routes of a user's account (decision 0006): their cookies go to the Site URL's origin only. */
+const ACCOUNT_SEGMENTS = new Set(['session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'account'])
+
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
  * Browsers on the site call them cross-origin: CORS allows the site's origin only. User accounts and the plugins'
@@ -35,8 +38,8 @@ const PREFIX = '/api/v1/user'
  * it; other frontends call them without (decision 0011 point 8). Every other route here works without credentials. Each route has its
  * own rate limit.
  *
- * Served at `/api/v1/user` (described in the OpenAPI document, decision 0004). Users' sign-in (Better Auth's
- * endpoints) is at `/api/v1/user/auth`, left out of the document: its paths are Better Auth's protocol, not SHADE's API.
+ * Served at `/api/v1/user` (described in the OpenAPI document, decision 0004), users' sign-in too: SHADE's own routes on
+ * a fixed list (`ACCOUNT_SEGMENTS`), whatever signs users in behind them (decision 0006).
  */
 export function userRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   // The site's own origin, and those of the other frontends (decision 0017), kept by the runtime until a container
@@ -59,7 +62,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
    */
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
-    // Core's own segments (auth, account, forms, errors, payments) are reserved names no plugin can take.
+    // Core's own segments (sign-in, account, forms, errors, payments …) are reserved names no plugin can take.
     if (!name || RESERVED_NAMES.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
@@ -71,7 +74,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.
   // Typed as a context on any path: Hono's own type for it leaves the request's input as `any`.
   app.use(`${PREFIX}/*`, async (c: Context<AppEnv, string>, next) => {
-    if (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`)) return account(c, next)
+    if (ACCOUNT_SEGMENTS.has(c.req.path.slice(PREFIX.length + 1).split('/')[0] ?? '')) return account(c, next)
     const kind = await pluginRouteKind(c)
     if (kind === 'user') return pluginRoutes(c, next)
     // A public route: with credentials for the site's own origin, without for the other frontends.
@@ -82,8 +85,14 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   const calls = pluginDispatcher(['public', 'user'], PREFIX)
   // In maintenance every route here answers 503 (decision 0002 point 16), after CORS so the page can read why.
   routes(app, { prefix: PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
-    // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
-    .on(['GET', 'POST'], '/auth/*', users.auth)
+    // User accounts (decision 0006): the site's own pages only (`siteRule`), limited per action inside (users.ts).
+    .get('/session', doc({ summary: 'Who is signed in: a confirmed account\'s name and address, or null', answer: UserSessionView, auth: 'userSession' }), originGuard(siteRule), users.session)
+    .post('/sign-in', doc({ summary: 'Signs a user in with their address and password, and sets the session cookie', body: UserSignInInput, answer: UserSessionView }), originGuard(siteRule), users.signIn)
+    .post('/sign-up', doc({ summary: 'Signs a user up and sends the confirmation email; the same answer whether the address has an account or not', body: UserSignUpInput }), originGuard(siteRule), users.signUp)
+    .post('/sign-out', doc({ summary: 'Ends the user\'s session', auth: 'userSession' }), originGuard(siteRule), users.signOutOwn)
+    .post('/password-reset', doc({ summary: 'Sends a link to choose a password; the same answer whether the address has an account or not', body: UserPasswordResetInput }), originGuard(siteRule), users.passwordReset)
+    .post('/password-reset/confirm', doc({ summary: 'Chooses a new password with the token from the reset email; confirms the address and ends every session', body: UserNewPasswordInput }), originGuard(siteRule), users.confirmPasswordReset)
+    .post('/account/delete', doc({ summary: 'Deletes the signed-in user\'s own account, with the password', body: UserPasswordInput, auth: 'userSession' }), originGuard(siteRule), users.deleteOwn)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), featureOn('forms'), rateLimit(LIMITS.formSubmit), forms.submit)
     // Bounces and complaints from Brevo (decision 0010 point 29): the token in the address, its own limit, only a hint.

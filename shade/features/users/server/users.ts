@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { conflict, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -21,7 +21,7 @@ import { log } from '../../../kernel/log.ts'
 
 /*
  * User accounts as the admin manages them (decisions 0006, 0011): switching them on, the list of users,
- * and deleting an account (a user's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
+ * and deleting an account (a user's request under the GDPR). Signing up and in is auth.ts's (on Better Auth).
  */
 
 const PROVIDER = 'user-accounts'
@@ -29,21 +29,6 @@ const PROVIDER = 'user-accounts'
 /** True when users can sign up and sign in. */
 export async function isUserAccountsOn(db: DbOrTx): Promise<boolean> {
   return UserAccountSettings.safeParse((await readProviderSettings(db, PROVIDER)).settings).data?.enabled ?? false
-}
-
-/**
- * Which of Better Auth's user endpoints are served (decision 0006, review API 4), whatever serves them: none while
- * accounts are off (NOT_FOUND). `verify-email` never: confirming an address takes the password too (the API's own
- * confirm route). Nor the reset link's `GET /reset-password/:token`: the reset email links to the site's account page
- * with the token in the fragment, and Better Auth's redirect would put it in the site's query string; for the same
- * reason a reset that carries its token in the query string, which Better Auth would accept, is refused (VALIDATION).
- * `action` is the first segment after the auth path, in lower case.
- */
-export async function assertUserAuthRequest(db: DbOrTx, request: { action: string, method: string, url: string }): Promise<void> {
-  if (!await isUserAccountsOn(db)) throw notFound()
-  const { action, method } = request
-  if (action === 'verify-email' || (action === 'reset-password' && method !== 'POST')) throw notFound()
-  if (action === 'reset-password' && new URL(request.url).searchParams.has('token')) throw validation({ key: 'users.errors.resetTokenInBody' }, 'The reset token belongs in the request body')
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
