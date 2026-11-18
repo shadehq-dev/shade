@@ -23,8 +23,8 @@ import { countRequests } from '../http/middleware/usage.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute } from '../http/router.ts'
 
-/** The user API's one prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7). */
-const PREFIX = '/api/v1/user'
+/** The user API's one prefix (decision 0004; the unversioned `/api/visitor` went in cleanup step 7); the proxy sends it to the public role (deploy/routes.ts). */
+export const USER_API_PREFIX = '/api/v1/user'
 
 /** The first segments of the routes of a user's account (decision 0006): their cookies go to the Site URL's origin only. */
 const ACCOUNT_SEGMENTS = new Set(['session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'account'])
@@ -61,7 +61,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
    * Plugins that could not be read get no credentials (the dispatcher reports the error).
    */
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'user' | 'public' | null> => {
-    const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
+    const [name, ...rest] = c.req.path.slice(USER_API_PREFIX.length + 1).split('/')
     // Core's own segments (sign-in, account, forms, errors, payments …) are reserved names no plugin can take.
     if (!name || RESERVED_NAMES.has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
@@ -73,8 +73,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.
   // Typed as a context on any path: Hono's own type for it leaves the request's input as `any`.
-  app.use(`${PREFIX}/*`, async (c: Context<AppEnv, string>, next) => {
-    if (ACCOUNT_SEGMENTS.has(c.req.path.slice(PREFIX.length + 1).split('/')[0] ?? '')) return account(c, next)
+  app.use(`${USER_API_PREFIX}/*`, async (c: Context<AppEnv, string>, next) => {
+    if (ACCOUNT_SEGMENTS.has(c.req.path.slice(USER_API_PREFIX.length + 1).split('/')[0] ?? '')) return account(c, next)
     const kind = await pluginRouteKind(c)
     if (kind === 'user') return pluginRoutes(c, next)
     // A public route: with credentials for the site's own origin, without for the other frontends.
@@ -82,9 +82,9 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     return visitor(c, next)
   })
 
-  const calls = pluginDispatcher(['public', 'user'], PREFIX)
+  const calls = pluginDispatcher(['public', 'user'], USER_API_PREFIX)
   // In maintenance every route here answers 503 (decision 0002 point 16), after CORS so the page can read why.
-  routes(app, { prefix: PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
+  routes(app, { prefix: USER_API_PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
     // User accounts (decision 0006): the site's own pages only (`siteRule`), limited per action inside (users.ts).
     .get('/session', doc({ summary: 'Who is signed in: a confirmed account\'s name and address, or null', answer: UserSessionView, auth: 'userSession' }), originGuard(siteRule), users.session)
     .post('/sign-in', doc({ summary: 'Signs a user in with their address and password, and sets the session cookie', body: UserSignInInput, answer: UserSessionView }), originGuard(siteRule), users.signIn)
@@ -116,5 +116,5 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
     // A WebSocket upgrade (http/sockets.ts, decision 0011 point 21) is checked as a call and answers whether to admit it.
-    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, PREFIX) : calls(c))
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, USER_API_PREFIX) : calls(c))
 }

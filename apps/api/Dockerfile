@@ -68,6 +68,8 @@ ENV NODE_ENV=production \
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
 COPY --from=build /repo/shade/locales ./locales
+# The server's compose files and the `shade` script (plan OS1): `shade install` and `shade update` take them from the image.
+COPY --from=build /repo/deploy/server ./deploy
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

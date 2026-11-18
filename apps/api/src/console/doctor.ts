@@ -5,7 +5,10 @@
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/doctor.mjs`), with the API's
  * own environment, in each container whose environment you want checked:
- *   node console/doctor.mjs [--json]
+ *   node console/doctor.mjs [--json] [--proxy <host:port>] [--host-clock synced|unsynced|unknown]
+ *
+ * `--proxy` adds the proxy's checks (deploy/proxy-checks.ts): certificates, each domain and /health through it, its API
+ * out of reach. `--host-clock` reports the server's clock as the host found it. `shade doctor` passes both.
  *
  * One line per check: `ok`, `warning` or `failed`, with the reason. `--json` prints `{ ok, checks: [{ name, status,
  * message }] }` instead (Shade Desk). No secret is printed, not even in part.
@@ -22,8 +25,9 @@ import { ENV_NAMES, readAppSecret, readAppSecretPrevious, readBackupKey, readCon
 import { loadEnvFiles } from '../env-file.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { createRedisPorts } from '../redis/driver.ts'
+import { clockCheck, networkProbes, parseProxy, proxyChecks, type ProxyProbes } from '../deploy/proxy-checks.ts'
 
-const USAGE = 'usage: doctor [--json]'
+const USAGE = 'usage: doctor [--json] [--proxy <host:port>] [--host-clock synced|unsynced|unknown]'
 
 /** How long Redis has to answer. */
 const REDIS_TIMEOUT_MS = 3000
@@ -46,6 +50,8 @@ export interface DoctorDeps {
   pingRedis: (url: string) => Promise<void>
   /** A bounded sample of the stored sealed values, from the database at `url`; throws with why, never with the password. */
   sampleSealed: (url: string) => Promise<string[]>
+  /** What the proxy's checks reach it with (`--proxy`). */
+  proxyProbes?: ProxyProbes
   out: (line: string) => void
 }
 
@@ -188,8 +194,14 @@ function secretsOf(env: NodeJS.ProcessEnv): string[] {
 /** Runs every check; prints the report; returns the exit code. */
 export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<number> {
   let json: boolean
+  let proxy: { host: string, port: number } | undefined
+  let hostClock: string | undefined
   try {
-    json = parseArgs({ args: argv, options: { json: { type: 'boolean' } }, allowPositionals: false, strict: true }).values.json ?? false
+    const { values } = parseArgs({ args: argv, options: { 'json': { type: 'boolean' }, 'proxy': { type: 'string' }, 'host-clock': { type: 'string' } }, allowPositionals: false, strict: true })
+    json = values.json ?? false
+    proxy = values.proxy === undefined ? undefined : parseProxy(values.proxy)
+    hostClock = values['host-clock']
+    if (hostClock !== undefined && !['synced', 'unsynced', 'unknown'].includes(hostClock)) throw new Error('--host-clock: synced, unsynced or unknown')
   } catch {
     deps.out(USAGE)
     return 1
@@ -201,7 +213,9 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     urlPasswordsCheck(env),
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
-    backupKeyCheck(env)
+    backupKeyCheck(env),
+    ...hostClock ? [clockCheck(hostClock)] : [],
+    ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]
   const secrets = secretsOf(env)
   for (const each of checks) each.message = secrets.reduce((message, secret) => message.replaceAll(secret, '***'), each.message)

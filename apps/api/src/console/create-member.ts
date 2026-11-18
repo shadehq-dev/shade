@@ -21,7 +21,7 @@ import { TeamRole, type CreateTeamMemberInput } from '@shadestack/core/schema'
 import { readDatabaseUrl } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { consoleContext } from './context.ts'
-import { describeDatabase, promptPassword, readFirstLine } from './create-admin.ts'
+import { describeDatabase, promptPassword, readFirstLine } from './terminal.ts'
 
 const USAGE = 'usage: create-member --email <email> --name <name> --role admin|editor|ai [--custom-role <key>] [--password-stdin]'
 
