@@ -66,7 +66,7 @@ const sharedOf = (plugin: string) => (props.consent?.sharedUses ?? []).filter(us
 const placeKinds = computed(() => ADMIN_PLACE_KINDS.filter(kind => props.consent?.adminPlaces?.[kind]?.length))
 const isNewPlace = (kind: AdminPlaceKind, name: string) => update.value && !!props.consent?.newAdminPlaces[kind]?.includes(name)
 /** A panel's collection by its name when known; widgets and sections by their ids. */
-const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? (name === '*' ? t('plugins.install.everyCollection') : collections.bySlug.get(name)?.labels.plural ?? name) : name
+const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? (name === '*' ? t('pluginManager.install.everyCollection') : collections.bySlug.get(name)?.labels.plural ?? name) : name
 
 function confirm() {
   if (props.consent && canConfirm.value) emit('confirm', acceptedCapabilities(props.consent, optionalOn.value))
