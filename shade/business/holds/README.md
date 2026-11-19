@@ -51,7 +51,9 @@ services](https://docs.shadehq.dev/developers/plugins/background-and-services) p
     `groupClaims(ctx, group)`;
   - the sweep lapses offers whose hold is no longer held (their room was told free by the hold) and waiting claims
     whose range has started, and deletes ended claims a week after; an ended claim keeps nobody's key.
-- SDK (`shade/plugin-sdk/server.ts`, experimental): `hold`, `confirmHold`, `releaseHold`, `releaseGroup`,
+- `extendGroup(ctx, group, expiresAt)` (M4d): moves the expiry of a group's holds that still run (an order approved
+  after it waited gets its payment window); one past its expiry stays expired. Tested in `holds.test.ts`.
+- SDK (`shade/plugin-sdk/server.ts`, experimental): `hold`, `confirmHold`, `releaseHold`, `releaseGroup`, `extendGroup`,
   `groupHolds`, `heldCount`, `heldCounts`, `heldRanges`, `holdsTopic`, `claim`, `offerNext`, `acceptOffer`,
   `withdrawClaim`, `groupClaims` and their types.
 - First accounts: commerce's stock reservations (`sku:<SKU>`, the order's group) and its cap on unpaid orders (resource

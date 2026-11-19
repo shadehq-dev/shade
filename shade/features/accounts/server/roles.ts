@@ -6,7 +6,7 @@ import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
 import { requestAccountOf, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
-import { isConfirmed } from './auth-store.ts'
+import { confirmedAmong, isConfirmed } from './auth-store.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
 import { snakeName } from '../../../kernel/plugins/names.ts'
@@ -492,4 +492,27 @@ export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId 
     const scope = await checkedScope(tx, role, organisationId, target.id)
     return { changed: await writeChange(tx, ctx, { accountId: target.id, role, scope, take: !!change.take, by: { account: by } }) }
   })
+}
+
+/**
+ * The confirmed accounts that hold `plugin`'s role `role` (by its short name), in `scope` when given, as the role is
+ * declared now (a membership that no longer fits counts not); for a role per organisation only its members (the SDK's
+ * `accountsWithRole`).
+ */
+export async function accountsHoldingRole(db: DbOrTx, plugin: string, role: string, scope: string | null): Promise<{ id: string, email: string, name: string }[]> {
+  const registered = roles.get(storedAccountRole(plugin, role))
+  if (!registered || registered.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role } }, `The ${plugin} plugin has no account role "${role}"`)
+  const rows = await db.select({ id: accounts.id, email: accounts.email, name: accounts.name, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable })
+    .from(accountRoles).innerJoin(accounts, eq(accounts.id, accountRoles.accountId))
+    .where(and(eq(accountRoles.role, registered.stored), scope === null ? undefined : eq(accountRoles.scope, scope)))
+    .orderBy(asc(accounts.email))
+  const fitting = rows.filter(row => membershipFits(registered, row))
+  const members = registered.scope?.name === ORGANISATION_SCOPE && fitting.length
+    ? new Set((await db.select({ accountId: organisationMembers.accountId, organisationId: organisationMembers.organisationId }).from(organisationMembers)
+        .where(inArray(organisationMembers.accountId, fitting.map(row => row.id)))).map(row => `${row.accountId}|${row.organisationId}`))
+    : null
+  const confirmed = await confirmedAmong(db, fitting.map(row => row.id))
+  return [...new Map(fitting
+    .filter(row => confirmed.has(row.id) && (!members || members.has(`${row.id}|${row.scope}`)))
+    .map(row => [row.id, { id: row.id, email: row.email, name: row.name }])).values()]
 }
