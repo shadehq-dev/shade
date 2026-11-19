@@ -88,13 +88,12 @@ Most changes don't need a fork. If SHADE doesn't do what you need,
 a plugin can usually add it. If it can't, open an issue: that's
 something we want to know.
 
-If you do fork SHADE, please give it a different name and mention
-where it came from. See TRADEMARKS.md.
+The licence allows it, but please don't rebrand SHADE and sell it
+as your own product. See TRADEMARKS.md.
 
 ## Licence
 
 SHADE is under the Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). You may use, change and host it,
 also commercially.
 
-The name SHADE and its logo belong to RG Digital and are not covered by the licence. See
-[TRADEMARKS.md](TRADEMARKS.md).
+RG Digital made the name SHADE and its logo. See [TRADEMARKS.md](TRADEMARKS.md).
