@@ -19,6 +19,11 @@ const { data: organisation, error, refresh } = await useFetch<Organisation>(() =
 useSeoMeta({ title: () => organisation.value?.name ?? t('accounts.organisations.title') })
 const manages = computed(() => can('accounts.organisations.manage'))
 
+// What each plugin keeps for the organisation (decision 0054 point 8), a panel per plugin, each shown only to whom may
+// perform its `requires` and in its own error boundary. Read-only all the way down.
+const { organisationPanels } = usePluginParts()
+const shown = computed(() => organisation.value ? readonly({ id: organisation.value.id, name: organisation.value.name }) : null)
+
 const RANKS: OrganisationRank[] = ['owner', 'manager', 'member']
 const rankItems = computed(() => RANKS.map(rank => ({ label: t(`accounts.organisations.ranks.${rank}`), value: rank })))
 
@@ -219,6 +224,18 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
               />
             </form>
           </UPageCard>
+
+          <template v-if="shown">
+            <UPageCard
+              v-for="panel in organisationPanels"
+              :key="`${panel.plugin}/${panel.id}`"
+              :title="te(panel.label) ? t(panel.label) : panel.label"
+              variant="subtle"
+              :data-testid="`organisation-panel-${panel.plugin}-${panel.id}`"
+            >
+              <PluginPart :part="panel" :attrs="{ organisation: shown }" />
+            </UPageCard>
+          </template>
 
           <UModal v-model:open="renaming" :title="t('accounts.organisations.rename')">
             <template #body>

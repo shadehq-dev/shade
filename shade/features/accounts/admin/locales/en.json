@@ -91,7 +91,8 @@
       "accountNotFound": "Account not found",
       "signedInOnly": "Only a signed-in account gives roles",
       "notConfirmed": "Confirm your address first, with the link in the email",
-      "passwordLength": "Choose a password of {min} to {max} characters"
+      "passwordLength": "Choose a password of {min} to {max} characters",
+      "notInOrganisation": "The account does not belong to this organisation"
     },
     "organisations": {
       "title": "Organisations",
@@ -173,7 +174,9 @@
         "inviteNotFound": "Invitation not found",
         "memberNotFound": "Organisation member not found",
         "lastOwner": "An organisation keeps an owner: make someone else owner first",
-        "mayNotRemove": "You may not remove this organisation member"
+        "mayNotRemove": "You may not remove this organisation member",
+        "mayNotGiveRole": "Your Membership does not give this role",
+        "mayNotGiveRoles": "Only owners and managers give roles in an organisation"
       }
     }
   }

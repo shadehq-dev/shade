@@ -1,6 +1,6 @@
 # 0054 — Organisations group accounts: a small core part, one scope kind, never tenancy
 
-**Status: Accepted** (17 November 2026). To be built, as batch M4 after phase C, its own batch; the first release
+**Status: Accepted** (17 November 2026). Built as batch M4 (M4a and M4b, 19 November 2026), its own batch; the first release
 doesn't need it. Decided as option (a) of shade-workspace: plans/mvp-readiness-2026-11-15.md ("Decision needed:
 organisations (M4)"). It amends [0050](0050-one-permission-model.md) point 9 (the account side gets the `organisation`
 condition) and [0011](0011-visitors-routes-and-groups.md) points 5, 6 and 13 (data owned by an organisation, and the
@@ -49,16 +49,23 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 5. **One scope kind of core's own: `organisation`.** Beside a plugin's own scope tables (0011 point 13), an account role
    may declare `scope: 'organisation'`. A membership of such a role names an organisation the account belongs to;
    leaving the organisation ends it. `inScope` matches it as any scope. The rules of 0011 stay: one ability, one scope
-   kind, no nesting, no roles across plugins. Owners may give a plugin's organisation-scoped roles in their own
-   organisation only where the plugin grants that (`accounts.roles.give`).
+   kind, no nesting, no roles across plugins. Places give no plugin's abilities: they govern membership only. A plugin's
+   role per organisation is given there by its owners, or its owners and managers, only where the plugin says so
+   (`givenByRank: 'owner' | 'manager'`), to the organisation's members, never to themselves; the team gives it too, to a
+   member. (`accounts.roles.give` stays the way a role's own members give lower roles.)
 6. **Data owned by an organisation.** The SDK gets `organisationReference(name)`, a column referring to an
-   organisation (on delete cascade), and `ownedBy` grows its twin: rows owned by the account or by an organisation where
-   the account has the ability, returned by `conditionsOf` as a filter for queries. This is the account side of 0050's
-   `entries` condition; the two stay apart.
-7. **Erasure.** A plugin table with an `organisationReference` must be in an erasing personal data source, or the
-   plugin does not load, as for `accountReference` (0011 point 5). Deleting an organisation erases what it owns through
-   those sources, then its memberships and invites. Erasing a person erases their memberships and what they own
-   themselves, never what their organisation owns.
+   organisation (on delete cascade), and `ownedBy` grows its twin, `ownedByOrganisation(column, account, ability)`: the
+   rows of the organisations the account belongs to where its role per organisation gives the ability (with `{ email }`,
+   those of every organisation of that address, for a person's export). It is its own function, not `conditionsOf`,
+   which stays the team's `entries` condition of 0050: the two sides stay apart. A row the law keeps (an order) uses
+   `organisationReference(name, { keep: true })`: the column becomes null when the organisation is deleted, and the row
+   copies what it must still say (the organisation's name).
+7. **Erasure.** A plugin table with a cascading `organisationReference` must be in a personal data source's tables, or
+   the plugin does not load, as for `accountReference` (0011 point 5): the source finds the rows for a person and says
+   they are the organisation's (`keepReason`), or erases them. Deleting an organisation first says what goes (its
+   members, invitations and each plugin's rows), then every member leaves (ending their roles there), and its rows go
+   with it on delete cascade. Erasing a person erases their memberships and what they own themselves, never what their
+   organisation owns.
 8. **The admin.** The Accounts screen gets Organisations: members, invites and what each plugin keeps for an
    organisation, as panels ([0053](0053-plugins-stay-apart-and-connect.md) point 5). The team's actions are
    `accounts.organisations.read` and `accounts.organisations.manage`, with classes as 0050 gives them.
@@ -87,13 +94,13 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 ## Threat model
 | Threat | Answer | Test |
 | --- | --- | --- |
-| A member of one organisation reads another's data | `ownedBy` and `conditionsOf` filter by the account's memberships; without an account they throw, as `ownedBy` does today | To be built |
-| An invite takes over an account or reveals who has one | Accepting needs a confirmed address; the invite's answer is the same either way; invites expire and are rate limited | To be built |
-| An owner widens their own rights | Owners give only roles a plugin lets them give, in their own organisation, never above their own (0011's `accounts.roles.give` rules) | To be built |
-| A manager removes an owner or another manager, or makes themselves owner | A manager acts on members only and gives no place above member (point 3.2) | To be built |
-| An organisation is left without an owner while it has members | The last owner can't leave or be removed; when their account is deleted or erased, the longest-standing manager, else member, becomes owner in the same transaction; with no one left the organisation is deleted (point 3.5) | To be built |
-| An organisation's data outlives its deletion | Tables with an `organisationReference` must be in an erasing source or the plugin does not load | To be built |
-| Erasing one person removes their company's records | Erasure of a person reaches their memberships and own rows only | To be built |
+| A member of one organisation reads another's data | `ownedBy` and `conditionsOf` filter by the account's memberships; without an account they throw, as `ownedBy` does today | `organisation-roles.test.ts` (a forged scope matches nothing) |
+| An invite takes over an account or reveals who has one | Accepting needs a confirmed address; the invite's answer is the same either way; invites expire and are rate limited | `organisations.test.ts` (links with and without a confirmed account, limits) |
+| An owner widens their own rights | Owners give only roles a plugin lets them give, in their own organisation, never above their own (0011's `accounts.roles.give` rules) | `organisation-roles.test.ts` (never their own, a manager not the owners' roles) |
+| A manager removes an owner or another manager, or makes themselves owner | A manager acts on members only and gives no place above member (point 3.2) | `organisations.test.ts` (each Membership's rights) |
+| An organisation is left without an owner while it has members | The last owner can't leave or be removed; when their account is deleted or erased, the longest-standing manager, else member, becomes owner in the same transaction; with no one left the organisation is deleted (point 3.5) | `organisations.test.ts` (the next in rank, deleted with its last member) |
+| An organisation's data outlives its deletion | Tables with an `organisationReference` must be in an erasing source or the plugin does not load | `organisation-roles.test.ts` (refused without a source; deleted with it) |
+| Erasing one person removes their company's records | Erasure of a person reaches their memberships and own rows only | `organisation-roles.test.ts` (the documents stay, `keepReason`) |
 | An organisation drifts into a tenant | Point 2: no admin, settings, content or plugins per organisation; the review of each batch checks it | To be built |
 
 ## Consequences
@@ -111,3 +118,9 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 - 17 November 2026: accepted by Dimitri as option (a) of the MVP readiness plan's M4, to be built after phase C. On
   review the same day he added the `manager` place, kept invites at 7 days, and chose that the next in rank becomes
   owner when the last owner's account goes (point 3).
+- 19 November 2026: points 5 to 7 made exact before building M4 (Dimitri's answers through the batch's coordination):
+  places govern membership only and a plugin's role per organisation names the lowest place that gives it
+  (`givenByRank`); the owned-by twin is its own `ownedByOrganisation`, not `conditionsOf`; a row the law keeps uses
+  `organisationReference(name, { keep: true })`; a cascading reference needs a personal data source that lists the
+  table (erasing it, or saying it is the organisation's), since a person's erasure never takes an organisation's rows.
+  Built in batches M4a (organisations, places, invitations, the screen) and M4b (the scope kind and references).

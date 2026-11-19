@@ -48,6 +48,7 @@ export interface ClientPluginParts {
   widgets: Omit<PluginWidgetView, 'module'>[]
   panels: { id: string, label: string, requires: string, collections: string[] }[]
   contactPanels: { id: string, label: string, requires: string }[]
+  organisationPanels: { id: string, label: string, requires: string }[]
   settings: { id: string, label: string }[]
   /** Buttons on every collection's list, each a link to a page of the plugin (experimental). */
   listActions: { label: string, icon: string, to: string }[]
@@ -185,13 +186,14 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevPlugins): ClientPluginParts[] {
-  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length).map((plugin) => {
+  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length).map((plugin) => {
     const view = adminPartsView(plugin.admin, file => file, true)
     return {
       plugin: plugin.name,
       widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
       panels: view.panels.map(({ module: _module, ...panel }) => panel),
       contactPanels: view.contactPanels.map(({ module: _module, ...panel }) => panel),
+      organisationPanels: view.organisationPanels.map(({ module: _module, ...panel }) => panel),
       settings: view.settings.map(({ module: _module, ...section }) => section),
       listActions: view.listActions
     }
@@ -199,8 +201,8 @@ function mountParts(plugins: DevPlugins): ClientPluginParts[] {
   addTemplate({
     filename: 'shade-dev-plugin-parts.mjs',
     getContents: () => {
-      const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'settings'] as const).flatMap((kind) => {
-        const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : kind === 'contact-panel' ? plugin.admin?.contactPanels : plugin.admin?.settings
+      const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings'] as const).flatMap((kind) => {
+        const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : kind === 'contact-panel' ? plugin.admin?.contactPanels : kind === 'organisation-panel' ? plugin.admin?.organisationPanels : plugin.admin?.settings
         return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(plugins.pageFile(plugin.name, part.file))}).then(m => m.default),`)
       }))
       return ['export const parts = {', ...entries, '}', ''].join('\n')

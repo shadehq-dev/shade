@@ -243,6 +243,8 @@ GET /api/v1/account/organisations/:id                              401       404
 PATCH /api/v1/account/organisations/:id                            401       404  401    401    401  401   401  401       401         401 401       401        401
 DELETE /api/v1/account/organisations/:id                           401       404  401    401    401  401   401  401       401         401 401       401        401
 GET /api/v1/account/organisations/:id/kept                         401       404  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/organisations/:id/roles                        401       404  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/organisations/:id/roles                       401       404  401    401    401  401   401  401       401         401 401       401        401
 POST /api/v1/account/organisations/:id/invites                     401       404  401    401    401  401   401  401       401         401 401       401        401
 DELETE /api/v1/account/organisations/:id/invites/:invite           401       404  401    401    401  401   401  401       401         401 401       401        401
 PATCH /api/v1/account/organisations/:id/members/:account           401       404  401    401    401  401   401  401       401         401 401       401        401

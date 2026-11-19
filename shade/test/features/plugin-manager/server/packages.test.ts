@@ -122,6 +122,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       widgets: [],
       panels: [],
       contactPanels: [],
+      organisationPanels: [],
       listActions: [],
       settings: [],
       permissions: { actions: { 'dev-probe.read': [] }, grants: {} },

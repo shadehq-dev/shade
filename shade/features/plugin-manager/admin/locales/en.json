@@ -529,6 +529,7 @@
         "widgets": "Cards on the dashboard, for the team members who may see them",
         "panels": "Panels beside the editor of these collections",
         "contactPanels": "Panels on a contact of the People screen, for the team members who may see them",
+        "organisationPanels": "Panels on an organisation of the Organisations screen, for the team members who may see them",
         "settings": "Sections of the Settings screen, for admins only",
         "none": "Only on its own pages."
       },

@@ -3,12 +3,12 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { assignAccountRoleAs } from '../features/accounts/server/roles.ts'
-import { contacts, fiscalRecords, media, teamMembers, accounts } from '../exports/tables.ts'
+import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
@@ -189,6 +189,16 @@ export const teamMemberReference = (name: string) => uuid(name).references(() =>
  */
 export const accountReference = (name: string) => uuid(name).references(() => accounts.id, { onDelete: 'cascade' })
 /**
+ * A column referring to an organisation (decision 0054 point 6): a row the organisation owns, such as a client portal's
+ * document. It goes with the organisation (on delete cascade), never with one person, so the table must be in the
+ * `tables` of one of the plugin's `personalData` sources (one that finds it for a person, and says it is the
+ * organisation's), or the plugin does not load. `{ keep: true }` is for a row the law keeps (an order): the column
+ * becomes null when the organisation is deleted, so the row copies what it must still say, such as the name.
+ * Experimental.
+ */
+export const organisationReference = (name: string, options: { keep?: boolean } = {}) =>
+  uuid(name).references(() => organisations.id, { onDelete: options.keep ? 'set null' : 'cascade' })
+/**
  * The where-clause for "only this account's rows" on a `accountReference` column (decision 0011):
  * - with an account route's `request.account`, the rows of that account;
  * - with `{ email }` (a `personalData` source's `find` and `erase`), the rows of the account with that address.
@@ -267,6 +277,39 @@ export function ownedByContact(column: PgColumn, account: Pick<PluginAccount, 'i
     throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   }
   return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${account.id} or ${contacts.email} = ${account.email.trim().toLowerCase()})`
+}
+/**
+ * The organisations the signed-in account belongs to (decision 0054), by name: what a page offers to order or act for,
+ * and the name a row copies when the law keeps it (`organisationReference(name, { keep: true })`). Their places are
+ * core's; what the account may do in each is its roles per organisation (`request.account.roles`). Without an account
+ * it throws UNAUTHORIZED. Experimental.
+ */
+export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: Pick<PluginAccount, 'id'> | null | undefined): Promise<{ id: string, name: string }[]> {
+  if (!account || typeof account.id !== 'string' || !account.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  return ctx.db.select({ id: organisations.id, name: organisations.name }).from(organisationMembers)
+    .innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
+    .where(eq(organisationMembers.accountId, account.id)).orderBy(organisations.name)
+}
+
+/**
+ * The where-clause for "rows of the account's organisations" on an `organisationReference` column (decision 0054
+ * point 6), the organisation's twin of `ownedBy`:
+ * - with an account route's `request.account` and an `ability`, the rows of the organisations the account belongs to
+ *   where one of its roles per organisation gives that ability (`inScope`, and the membership checked now);
+ * - with `{ email }` (a `personalData` source's `find`), the rows of every organisation the account with that address
+ *   belongs to.
+ * Without an account it throws UNAUTHORIZED instead of matching every row. Experimental.
+ */
+export function ownedByOrganisation(column: PgColumn, account: Pick<PluginAccount, 'id' | 'roles'> | Pick<PluginAccount, 'email'> | null | undefined, ability?: string): SQL {
+  if (account && 'id' in account && typeof account.id === 'string' && account.id) {
+    if (!ability) throw new Error('ownedByOrganisation needs the ability on an account route: the rows where a role per organisation gives it')
+    const member = sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} where ${organisationMembers.accountId} = ${account.id})`
+    return and(inScope(column, account, ability), member)!
+  }
+  if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
+    return sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} inner join ${accounts} on ${accounts.id} = ${organisationMembers.accountId} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
+  }
+  throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
 /**
  * The where-clause for "rows in a scope where this account has this ability" (decision 0011), on a column holding a

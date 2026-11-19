@@ -17,21 +17,28 @@ export async function ownersOf(db: DbOrTx, organisationId: OrganisationId): Prom
 }
 
 /** What else goes when accounts leave an organisation (decision 0054 point 5: the roles scoped to it). */
-export type LeaveListener = (db: DbOrTx, organisationId: OrganisationId, accountIds: readonly AccountId[]) => Promise<void>
+export type LeaveListener = (db: DbOrTx, organisationId: OrganisationId, accountIds: readonly string[]) => Promise<void>
 const leaveListeners: LeaveListener[] = []
 export function onOrganisationLeave(listener: LeaveListener): void {
   if (!leaveListeners.includes(listener)) leaveListeners.push(listener)
 }
 
 /** Ends the memberships of `accountIds` in one organisation, and what came with them. */
-export async function leave(tx: DbOrTx, organisationId: OrganisationId, accountIds: readonly AccountId[]): Promise<void> {
+export async function leave(tx: DbOrTx, organisationId: OrganisationId, accountIds: readonly string[]): Promise<void> {
   await tx.delete(organisationMembers).where(and(eq(organisationMembers.organisationId, organisationId), inArray(organisationMembers.accountId, [...accountIds])))
   for (const listener of leaveListeners) await listener(tx, organisationId, accountIds)
 }
 
-/** Deletes organisations with everything that refers to them (members, invitations, and plugins' rows, on delete cascade). */
+/**
+ * Deletes organisations with everything that refers to them: every member leaves first (so what came with a membership
+ * ends, the roles held there), then the invitations and plugins' rows go with it (on delete cascade).
+ */
 export async function removeOrganisations(tx: DbOrTx, ids: readonly OrganisationId[]): Promise<number> {
   if (!ids.length) return 0
+  for (const id of ids) {
+    const members = await tx.select({ accountId: organisationMembers.accountId }).from(organisationMembers).where(eq(organisationMembers.organisationId, id))
+    if (members.length) await leave(tx, id, members.map(member => member.accountId))
+  }
   return (await tx.delete(organisations).where(inArray(organisations.id, [...ids])).returning({ id: organisations.id })).length
 }
 

@@ -4,7 +4,7 @@ import type { Action, AdminPartKind } from '@shadestack/core/schema'
  * The plugins' places in the admin (decision 0009): their dashboard widgets, entry panels, contact panels and settings
  * sections, from server packages and development plugins (usePluginContributions). Only what the signed-in editor may
  * see, of plugins that are on:
- * - widgets, panels and contact panels: the editor may perform their `requires`;
+ * - widgets, panels, contact and organisation panels: the editor may perform their `requires`;
  * - settings sections: plugin configuration, for admins only (`plugins.manage`), whatever the plugin's own actions.
  * Hiding is a convenience: what a part reads or changes goes through the API, with the editor's own rights.
  */
@@ -20,6 +20,7 @@ export function usePluginParts() {
   const widgets = shown('widget')
   const panels = shown('panel')
   const contactPanels = shown('contact-panel')
+  const organisationPanels = shown('organisation-panel')
   const settings = shown('settings')
   /** The buttons on every collection's list (experimental): of plugins that are on; their pages check the rest. */
   const listActions = computed(() => allListActions.value.filter(action => enabled.value?.includes(action.plugin) ?? false))
@@ -29,6 +30,8 @@ export function usePluginParts() {
     settings,
     /** The panels on a contact of the People screen (decision 0053 point 6.5). */
     contactPanels,
+    /** The panels on an organisation of the Organisations screen (decision 0054 point 8). */
+    organisationPanels,
     /** The panels of one collection's entry editor. */
     panelsFor: (collection: () => string | undefined) => computed(() => panels.value.filter(panel => panel.collections.includes(collection() ?? '')))
   }

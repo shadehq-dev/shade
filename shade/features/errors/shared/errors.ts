@@ -101,7 +101,7 @@ export const SiteErrorInput = z.object({
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
 /** The places of the admin a plugin's screen parts fill (decision 0009), each in an error boundary of its own. */
-export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'settings'] as const
+export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings'] as const
 export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**

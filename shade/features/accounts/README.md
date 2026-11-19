@@ -208,6 +208,19 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   which lends the issuer through `useInviteLinks`: the business layer may use accounts, not the other way round).
   Following it proves the address; pressing its button joins the account with that address, confirmed; without one
   the page says to sign up first and the link keeps working.
+- Roles per organisation (decision 0054 point 5, batch M4b): a plugin's role with `scope: 'organisation'` (core's own
+  scope kind, `ORGANISATION_SCOPE` in `kernel/plugins/account-roles.ts`; its scope table is `organisations`) is given
+  only to a member of that organisation (`checkedScope`). `givenByRank: 'owner' | 'manager'` lets the organisation's
+  owners, or owners and managers, give and take it there (`organisationRoles`, `changeOrganisationRole` in
+  `server/roles.ts`; never their own). Leaving ends the roles held there (`onOrganisationLeave`), and deleting an
+  organisation has every member leave first (`removeOrganisations`).
+- What plugins keep for an organisation: `server/organisation-tables.ts` finds, as plugins load, their tables with a
+  cascading `organisationReference`, and `organisationKept` counts their rows (labelled by the personal data source
+  that lists the table). Privacy refuses a plugin whose such table no source lists (`registerOrganisationTable`).
+- The SDK (`plugin-sdk/server.ts`, experimental): `organisationReference(name, { keep })` and
+  `ownedByOrganisation(column, account, ability)` (with `{ email }` for a person's export). The fixture
+  `shade/test/testing/fixtures/plugins/organisation-probe`: a client portal of documents per organisation, roles
+  `client` (given by managers) and `editor` (given by owners).
 - The setting: `AccountSettings.createOrganisations` (off by default) in the accounts provider settings,
   `mayAccountsCreateOrganisations(db)`.
 - API: the team's `/api/organisations` (`routes/api.ts`, session only) and `/api/accounts/:id/organisations`; the
@@ -222,7 +235,9 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
 - Organisations (decision 0054): `shade/test/features/accounts/server/organisations.test.ts` (Postgres: the team and
   accounts starting one, the setting and its limit, each Membership's rights, the last owner, invitations through the
   link with and without a confirmed account, withdrawn, replaced and expired links, the invitation limits, the next in
-  rank when the owner's account is deleted or erased, the organisation deleted with its last member, personal data) and
+  rank when the owner's account is deleted or erased, the organisation deleted with its last member, personal data),
+  `organisation-roles.test.ts` (Postgres, with the organisation-probe: giving by Membership, the team giving only to
+  members, `ownedByOrganisation` and a forged scope, leaving, what deleting takes with it, the personal data rule) and
   the browser test `e2e/tests/organisations.spec.ts` (the screens, the account API, the setting).
 - Account roles (decision 0011): `shade/test/features/accounts/server/manifest.test.ts` (the manifest's checks and consent
   lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each plugin
