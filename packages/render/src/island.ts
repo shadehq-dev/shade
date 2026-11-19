@@ -480,7 +480,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             try {
               if (action.challenge) {
                 if (!options.solveChallenge) throw new ExpressionError('context', 'This page can\'t solve challenges')
-                const challenge = await options.callRoute(action.plugin, '/challenge', { method: 'GET', baseUrl: userApiBase() })
+                const challenge = await options.callRoute(action.plugin, '/challenge', { method: 'GET', baseUrl: accountApiBase() })
                 body.altcha = await options.solveChallenge(challenge)
                 if (gone()) return
               }
