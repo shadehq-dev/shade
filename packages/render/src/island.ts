@@ -18,6 +18,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `submitForm` submits a form of the island, by its id;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or account route through the caller's `callRoute` (`callAccountRoute`, decision 0011),
+ *   with `challenge` after fetching and solving the plugin's proof of work (`solveChallenge`),
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
  *   to the route's realtime updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
@@ -43,6 +44,11 @@ export interface IslandOptions {
    * that is not 2xx throws an error with its HTTP `status`.
    */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
+  /**
+   * Solves a proof-of-work challenge (ALTCHA) a plugin's `GET /challenge` route gave, for a `callRoute` with `challenge`,
+   * and gives the answer to send as `altcha`: `solveChallenge` of `@shadestack/client/challenge`, loaded when first needed.
+   */
+  solveChallenge?: (challenge: unknown) => Promise<string>
   /** Waits before a repeating route call (`repeat`). Default: `setTimeout`. */
   schedule?: (run: () => void, ms: number) => void
   /**
@@ -472,6 +478,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             let answer: unknown
             if (sentForm) sending.add(sentForm)
             try {
+              if (action.challenge) {
+                if (!options.solveChallenge) throw new ExpressionError('context', 'This page can\'t solve challenges')
+                const challenge = await options.callRoute(action.plugin, '/challenge', { method: 'GET', baseUrl: accountApiBase() })
+                body.altcha = await options.solveChallenge(challenge)
+                if (gone()) return
+              }
               if (action.idempotent && !idempotencyKeys.has(action)) idempotencyKeys.set(action, globalThis.crypto.randomUUID())
               answer = await options.callRoute(action.plugin, action.route, {
                 method: action.method,

@@ -44,7 +44,7 @@ function importsOf(source: string): string[] {
  * Loaded on their own, only on a page that needs them (as Astro loads the interactions in a script of their own): a
  * framework's `import()` of one starts a chunk that is checked as an entry of its own below, not counted in the islands' budget.
  */
-const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime', '@shadestack/render/server-islands', '@shadestack/client/account', './account', './socket.ts'])
+const OWN_CHUNKS = new Set(['@shadestack/interactions/runtime', '@shadestack/render/server-islands', '@shadestack/client/account', '@shadestack/client/challenge', './account', './socket.ts'])
 
 /** Every module a browser loads from `entries`, and the packages outside SHADE they import. */
 function graph(entries: readonly string[]): { files: Map<string, number>, external: Set<string> } {
@@ -103,6 +103,7 @@ describe('the client islands\' browser bundle (decision 0017)', () => {
     'the deferred server islands\' loader': ['render/src/dom/server-islands.ts'],
     // Their own chunks, loaded only when an island calls a route, has an account step or listens to a socket.
     'the route calls\' client': ['client/src/account.ts'],
+    'the proof-of-work solver': ['client/src/challenge.ts'],
     'the account action': ['render/src/account.ts'],
     // Its own chunk, loaded only when an island listens to a socket (decision 0011 point 21.6).
     'the sockets chunk': ['render/src/socket.ts']

@@ -125,6 +125,7 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
           body,
           ...(action.form !== undefined ? { form: action.form } : {}),
           ...(action.idempotent ? { idempotent: true as const } : {}),
+          ...(action.challenge ? { challenge: true as const } : {}),
           ...(repeat ? { repeat } : {}),
           ...(action.result !== undefined ? { result: action.result } : {}),
           ...(action.status !== undefined ? { status: action.status } : {})
