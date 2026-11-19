@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { visitorProjection } from '../src/visitor.ts'
 
 describe('visitorProjection', () => {
-  const session = (user: unknown) => vi.fn(async () => new Response(JSON.stringify({ user })))
+  const session = (user: unknown) => vi.fn(async () => new Response(JSON.stringify({ account: user })))
 
   it('gives a deferred server island only the allowed fields it reads', async () => {
     const fetcher = session({ id: 'v1', name: 'Ada', email: 'ada@example.com', phone: '06' })

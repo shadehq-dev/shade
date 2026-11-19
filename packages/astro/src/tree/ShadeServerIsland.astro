@@ -2,7 +2,7 @@
 /**
  * A deferred server island (decision 0017), rendered per request with `server:defer`: Astro encrypts its
  * props, so the payload (which holds what only some visitors may see) never reaches the browser readable. Who the
- * visitor is comes from the API's user session (`accountApi`), with their cookie; the projection holds only the
+ * visitor is comes from the API's account session (`accountApi`), with their cookie; the projection holds only the
  * fields the island reads, of `name` and `email`. Never cached.
  */
 import { renderServerIsland, type ServerIslandPayload } from '@shadestack/render'

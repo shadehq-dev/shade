@@ -58,7 +58,7 @@ export function forgetAccountLink(): void {
 
 /** Who a session says is signed in: name and email only, or nobody. */
 function accountOf(session: unknown): AccountAccount | null {
-  const user = session && typeof session === 'object' ? (session as { user?: unknown }).user : null
+  const user = session && typeof session === 'object' ? (session as { account?: unknown }).account : null
   if (!user || typeof user !== 'object') return null
   const { name, email } = user as { name?: unknown, email?: unknown }
   return { name: typeof name === 'string' ? name : '', email: typeof email === 'string' ? email : '' }

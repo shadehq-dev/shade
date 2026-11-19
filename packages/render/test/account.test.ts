@@ -38,10 +38,10 @@ afterEach(() => {
 describe('the account action in the browser', () => {
   it('reads who is signed in, their name and email only, with the visitor\'s cookie', async () => {
     openPage('https://site.example/account')
-    const asked = stubFetch({ '/session': [200, { user: { name: 'Ann', email: 'ann@example.org', role: 'x' } }] })
+    const asked = stubFetch({ '/session': [200, { account: { name: 'Ann', email: 'ann@example.org', role: 'x' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked).toEqual([{ url: `${API}/api/v1/account/session`, method: 'GET', body: undefined, credentials: 'include' }])
-    stubFetch({ '/session': [200, { user: null }] })
+    stubFetch({ '/session': [200, { account: null }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedOut', user: null })
     // Accounts switched off: the user API answers 404.
     stubFetch({ '/session': [404] })
@@ -50,7 +50,7 @@ describe('the account action in the browser', () => {
 
   it('takes an email link\'s token off the address bar at once, and gives it only to its own step', async () => {
     const replaced = openPage('https://site.example/en/account?ref=mail#confirm=abc123')
-    const asked = stubFetch({ '/confirm': [200, {}], '/session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
+    const asked = stubFetch({ '/confirm': [200, {}], '/session': [200, { account: { name: 'Ann', email: 'ann@example.org' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'confirmLink' })
     expect(replaced).toEqual(['/en/account?ref=mail'])
     // The reset step can't use a confirmation's token.
@@ -64,7 +64,7 @@ describe('the account action in the browser', () => {
 
   it('leaves the query alone: a `?token=` or `?error=` is the page\'s own, not an email link (a preview)', async () => {
     const replaced = openPage('https://site.example/preview?token=abc&error=x')
-    const asked = stubFetch({ '/session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
+    const asked = stubFetch({ '/session': [200, { account: { name: 'Ann', email: 'ann@example.org' } }] })
     expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked.map(call => call.url)).toEqual([`${API}/api/v1/account/session`])
     expect(replaced).toEqual([])

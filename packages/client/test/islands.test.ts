@@ -18,9 +18,9 @@ describe('the island route (decision 0017)', () => {
     expect(await deferredAnswers(fixture, await sealed(), serverIslandRoute(DEFERRED_ENV))).toEqual(fixture.answers)
   })
 
-  it('asks the user API for the session with the visitor\'s cookie, projected to the fields the island reads', async () => {
+  it('asks the account API for the session with the visitor\'s cookie, projected to the fields the island reads', async () => {
     const [token] = deferredIslands((await sealed()).nodes)
-    const fetcher = vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } }))
+    const fetcher = vi.fn(async () => Response.json({ account: { id: 'u1', name: 'Sam', email: 'sam@example.com' } }))
     const request = new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_account.session_token=s; other=1' } })
     const response = await answerServerIsland(request, { ...options, accountApi: { SHADE_API_URL: 'https://api.example', SHADE_ACCOUNT_URL: 'https://accounts.example' }, fetcher: fetcher as unknown as typeof fetch })
     expect(await response.text()).toBe('<p>Welcome back, Sam</p>')
@@ -50,7 +50,7 @@ describe('the island route (decision 0017)', () => {
 
   it('answers the site\'s own origin at another address of the same site with CORS and credentials, and no other (plan FK1)', async () => {
     const [token] = deferredIslands((await sealed()).nodes)
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } })))
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ account: { id: 'u1', name: 'Sam', email: 'sam@example.com' } })))
     const ask = (site: string, origin: string) => new Request(`https://islands.api.example.com/shade-island?island=${token}`, { headers: { 'sec-fetch-site': site, origin, 'cookie': 'shade_account.session_token=s' } })
     const route = serverIslandRoute(DEFERRED_ENV, { siteOrigin: 'https://www.example.com' })
     const answered = await route(ask('same-site', 'https://www.example.com'))

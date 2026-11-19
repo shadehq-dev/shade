@@ -38,8 +38,8 @@ export async function visitorProjection(api: AccountApi, cookie: string, fields:
   if (!own) return null
   try {
     const response = await fetcher(accountSessionUrl(api), { headers: { cookie: own }, signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) })
-    const session = response.ok ? await response.json() as { user?: Record<string, unknown> } | null : null
-    const user = session?.user
+    const session = response.ok ? await response.json() as { account?: Record<string, unknown> } | null : null
+    const user = session?.account
     if (!user || typeof user !== 'object') return null
     const wanted = fields.includes('*') ? VISITOR_FIELDS : VISITOR_FIELDS.filter(field => fields.includes(field))
     return Object.fromEntries(wanted.flatMap(field => (typeof user[field] === 'string' ? [[field, user[field] as string]] : [])))
