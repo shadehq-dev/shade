@@ -69,6 +69,15 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
+  it('takes panels on the Organisations screen\'s organisations, each with an action the plugin has, once each (decision 0054 point 8)', () => {
+    const panel = { id: 'orders', label: 'Orders', file: 'admin/OrganisationOrders.vue', requires: 'slot-test.read' }
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [panel] }))).not.toThrow()
+    expect(adminPlacesOf({ organisationPanels: [panel] } as PluginAdmin)).toEqual({ organisationPanels: ['orders'] })
+    expect(adminFilesOf({ organisationPanels: [panel] } as PluginAdmin)).toEqual(['admin/OrganisationOrders.vue'])
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [{ ...panel, requires: 'other-plugin.read' }] }))).toThrow(/organisation panel "orders"/)
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [panel, panel] }))).toThrow(/organisation panel "orders" is declared twice/)
+  })
+
   it('takes buttons on every collection’s list, each a link to one of the plugin’s own pages (batch E5)', () => {
     const action = { label: 'Import', icon: 'i-lucide-file-up', to: '/plugins/slot-test/import' }
     expect(() => validatePlugin(withAdmin({ listActions: [action] }))).not.toThrow()
@@ -246,6 +255,7 @@ describe('the admin parts the server knows of', () => {
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       contactPanels: [],
+      organisationPanels: [],
       settings: [],
       listActions: []
     })

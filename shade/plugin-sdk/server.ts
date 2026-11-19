@@ -279,6 +279,19 @@ export function ownedByContact(column: PgColumn, account: Pick<PluginAccount, 'i
   return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${account.id} or ${contacts.email} = ${account.email.trim().toLowerCase()})`
 }
 /**
+ * The organisations the signed-in account belongs to (decision 0054), by name: what a page offers to order or act for,
+ * and the name a row copies when the law keeps it (`organisationReference(name, { keep: true })`). Their places are
+ * core's; what the account may do in each is its roles per organisation (`request.account.roles`). Without an account
+ * it throws UNAUTHORIZED. Experimental.
+ */
+export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: Pick<PluginAccount, 'id'> | null | undefined): Promise<{ id: string, name: string }[]> {
+  if (!account || typeof account.id !== 'string' || !account.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  return ctx.db.select({ id: organisations.id, name: organisations.name }).from(organisationMembers)
+    .innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
+    .where(eq(organisationMembers.accountId, account.id)).orderBy(organisations.name)
+}
+
+/**
  * The where-clause for "rows of the account's organisations" on an `organisationReference` column (decision 0054
  * point 6), the organisation's twin of `ownedBy`:
  * - with an account route's `request.account` and an `ability`, the rows of the organisations the account belongs to

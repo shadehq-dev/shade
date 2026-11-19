@@ -153,9 +153,14 @@ registerManifestPart({
       const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)
       if (problem) problems.push(problem)
     }
+    for (const panel of admin.organisationPanels ?? []) {
+      const problem = requiresProblem(plugin, `organisation panel "${panel.id}"`, panel.requires, collections)
+      if (problem) problems.push(problem)
+    }
     problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
     problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))
+    problems.push(...repeatProblems('organisation panel', (admin.organisationPanels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
   },
   // Where it shows besides its pages (decision 0009), under the adminPlaces entry: for information only.

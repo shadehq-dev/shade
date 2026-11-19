@@ -363,6 +363,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   createMyOrganisation: refuses('UNAUTHORIZED', undefined, 'an account starts an organisation: refused unless one is signed in', [null, { name: 'Swept' }]),
   myOrganisation: refuses('UNAUTHORIZED', undefined, 'one organisation of the account: refused unless one is signed in', [null, '00000000-0000-4000-8000-000000000001']),
   organisationRoles: refuses('UNAUTHORIZED', undefined, 'the roles an owner or manager gives in their organisation: refused unless an account is signed in', [null, '00000000-0000-4000-8000-000000000001']),
+  organisationsOf: refuses('UNAUTHORIZED', undefined, 'the organisations of the signed-in account: refused unless one is given', [null]),
   myOrganisations: refuses('UNAUTHORIZED', undefined, 'the organisations of the account: refused unless one is signed in', [null]),
   getPluginSettings: refuses('FORBIDDEN', 'FORBIDDEN', 'a plugin\'s settings, for that plugin\'s own code only (decision 0009)'),
 

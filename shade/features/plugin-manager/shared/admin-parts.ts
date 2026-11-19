@@ -109,6 +109,19 @@ export interface PluginContactPanel<N extends string = string> {
 }
 
 /**
+ * A panel on an organisation of the Organisations screen (decision 0054 point 8): what the plugin keeps for that
+ * organisation (its orders, its addresses). It gets the organisation to read (`PluginOrganisationPanelProps`) and reads
+ * its own data through the plugin's own routes, with the team member's rights; shown only to whom may perform
+ * `requires`, the plugin's read action. Experimental.
+ */
+export interface PluginOrganisationPanel<N extends string = string> {
+  id: string
+  label: string
+  file: string
+  requires: PluginAction<N> | Action
+}
+
+/**
  * A section of the Settings screen, as a tab of its own (decision 0009). Plugin configuration: shown to admins only,
  * whatever the plugin's own actions (only admins do anything plugin-related), so it has no `requires`.
  */
@@ -144,6 +157,7 @@ export interface PluginAdmin<N extends string = string> {
   widgets?: PluginWidget<N>[]
   panels?: PluginPanel<N>[]
   contactPanels?: PluginContactPanel<N>[]
+  organisationPanels?: PluginOrganisationPanel<N>[]
   settings?: PluginSettingsSection[]
   listActions?: PluginListAction[]
 }
@@ -164,6 +178,14 @@ export interface PluginContactPanelProps {
     readonly confirmedAt: string | null
     readonly language: string | null
     readonly accountId: string | null
+  }
+}
+
+/** What an organisation panel gets: the organisation it is shown on, read-only (decision 0054 point 8). */
+export interface PluginOrganisationPanelProps {
+  organisation: {
+    readonly id: string
+    readonly name: string
   }
 }
 
@@ -210,6 +232,7 @@ export const PluginAdminPart = z.strictObject({
   })).max(20).optional(),
   panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
   contactPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
+  organisationPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional(),
   // Their paths are checked with the plugin's name, as sidebar entries' are.
   listActions: z.array(z.strictObject({ label: Label, icon: Icon, to: z.string().max(300) })).max(5).optional()
@@ -247,13 +270,14 @@ export function sidebarGroupOf(admin: PluginAdmin | undefined): { label: string,
   return { label: sidebar.group.label, icon: sidebar.group.icon ?? 'i-lucide-blocks' }
 }
 
-/** Every .vue file the admin loads of a plugin (pages, widgets, panels, contact panels, settings sections), once each: what is compiled. */
+/** Every .vue file the admin loads of a plugin (pages, widgets, panels, contact and organisation panels, settings sections), once each: what is compiled. */
 export function adminFilesOf(admin: PluginAdmin | undefined): string[] {
   return [...new Set([
     ...(admin?.pages ?? []).map(page => page.file),
     ...(admin?.widgets ?? []).map(widget => widget.file),
     ...(admin?.panels ?? []).map(panel => panel.file),
     ...(admin?.contactPanels ?? []).map(panel => panel.file),
+    ...(admin?.organisationPanels ?? []).map(panel => panel.file),
     ...(admin?.settings ?? []).map(section => section.file)
   ])]
 }
@@ -287,6 +311,13 @@ export interface PluginContactPanelView {
   module: string
 }
 
+export interface PluginOrganisationPanelView {
+  id: string
+  label: string
+  requires: string
+  module: string
+}
+
 export interface PluginSettingsView {
   id: string
   label: string
@@ -299,6 +330,7 @@ export interface PluginAdminPartsView {
   widgets: PluginWidgetView[]
   panels: PluginPanelView[]
   contactPanels: PluginContactPanelView[]
+  organisationPanels: PluginOrganisationPanelView[]
   /** Admins only (`plugins.manage`): empty for everyone else. */
   settings: PluginSettingsView[]
   /** Buttons on every collection's list, each a link to a page of the plugin. */
@@ -325,6 +357,7 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
     })),
     panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
     contactPanels: (part?.contactPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
+    organisationPanels: (part?.organisationPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : [],
     listActions: (part?.listActions ?? []).map(action => ({ label: action.label, icon: action.icon, to: action.to }))
   }
@@ -334,7 +367,7 @@ const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
  * Where a package's code shows in the admin besides its own pages (decision 0009): its dashboard widgets (by id), the
- * collections its entry panels sit beside, its panels on the People screen's contacts and its settings sections (by id). `shade-plugin build` writes it into the
+ * collections its entry panels sit beside, its panels on the People screen's contacts and on organisations, and its settings sections (by id). `shade-plugin build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the
  * editor's own rights, as the plugin's pages do, so they reach no new data and nothing is asked again when an update
  * adds one. Unlike its pages they run without being opened: a widget whenever an editor who may see it opens the
@@ -345,11 +378,12 @@ export const PluginAdminPlaces = z.strictObject({
   widgets: PlaceNames.optional(),
   panels: PlaceNames.optional(),
   contactPanels: PlaceNames.optional(),
+  organisationPanels: PlaceNames.optional(),
   settings: PlaceNames.optional()
 })
 export type PluginAdminPlaces = z.infer<typeof PluginAdminPlaces>
 
-export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'settings'] as const
+export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'organisationPanels', 'settings'] as const
 export type AdminPlaceKind = (typeof ADMIN_PLACE_KINDS)[number]
 
 const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>): PluginAdminPlaces => {
@@ -367,6 +401,7 @@ export function adminPlacesOf(admin: PluginAdmin | undefined): PluginAdminPlaces
     widgets: (admin?.widgets ?? []).map(widget => widget.id),
     panels: (admin?.panels ?? []).flatMap(panel => [...panel.collections]),
     contactPanels: (admin?.contactPanels ?? []).map(panel => panel.id),
+    organisationPanels: (admin?.organisationPanels ?? []).map(panel => panel.id),
     settings: (admin?.settings ?? []).map(section => section.id)
   })
 }

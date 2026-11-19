@@ -57,18 +57,20 @@ export function usePluginContributions() {
     ...(packages.value ?? []).flatMap(pkg => pkg.collections as CollectionConfig[])
   ])
 
-  /** Dashboard widgets, entry panels, contact panels and settings sections. */
+  /** Dashboard widgets, entry panels, contact and organisation panels and settings sections. */
   const parts = computed<PluginPartItem[]>(() => [
     ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => [
       ...plugin.widgets.map(widget => ({ plugin: plugin.plugin, kind: 'widget' as const, ...widget, collections: [], load: devPart(plugin.plugin, 'widget', widget.id) })),
       ...plugin.panels.map(panel => ({ plugin: plugin.plugin, kind: 'panel' as const, ...panel, size: 'small' as const, load: devPart(plugin.plugin, 'panel', panel.id) })),
       ...plugin.contactPanels.map(panel => ({ plugin: plugin.plugin, kind: 'contact-panel' as const, ...panel, size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'contact-panel', panel.id) })),
+      ...plugin.organisationPanels.map(panel => ({ plugin: plugin.plugin, kind: 'organisation-panel' as const, ...panel, size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'organisation-panel', panel.id) })),
       ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) }))
     ]),
     ...(packages.value ?? []).flatMap(pkg => [
       ...pkg.widgets.map(({ module, ...widget }) => ({ plugin: pkg.name, kind: 'widget' as const, ...widget, collections: [], load: importModule(module) })),
       ...pkg.panels.map(panel => ({ plugin: pkg.name, kind: 'panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'small' as const, collections: panel.collections, load: importModule(panel.module) })),
       ...pkg.contactPanels.map(panel => ({ plugin: pkg.name, kind: 'contact-panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'wide' as const, collections: [], load: importModule(panel.module) })),
+      ...pkg.organisationPanels.map(panel => ({ plugin: pkg.name, kind: 'organisation-panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'wide' as const, collections: [], load: importModule(panel.module) })),
       ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: importModule(section.module) }))
     ])
   ])
