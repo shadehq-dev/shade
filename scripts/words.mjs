@@ -33,8 +33,11 @@ const USER_OK = [
 /** Files where Better Auth's `user` model is the topic: only these may use the `USER_OK` shapes above. */
 const BETTER_AUTH_FILES = [/^shade\/features\/team\/server\/auth(-store)?\.ts$/, /^shade\/test\/features\/team\/server\/auth\.test\.ts$/, /^shade\/features\/team\/README\.md$/]
 
-/** A JSON line's text without its key (keys are names, not words people read) and without {placeholders}. */
-const strip = line => line.replace(/^\s*"[^"]*":/, '').replace(/\{[^}]*\}/g, '')
+// The places in an organisation (decision 0054) are owner, manager and member: the place's own name ("member": "Member",
+// a "membership" value) and the three named together are no bare "member".
+const PLACES = /^\s*"(member|membership)":\s*"(Member|member)"|\bowner, manager (and|or) member\b/gi
+/** A JSON line's text without its key (keys are names, not words people read), the places and {placeholders}. */
+const strip = line => line.replace(PLACES, '').replace(/^\s*"[^"]*":/, '').replace(/\{[^}]*\}/g, '')
 
 /** One file's findings: `path:line: word`, from its lines. */
 export function wordsIn(path, text) {

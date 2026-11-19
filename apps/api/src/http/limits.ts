@@ -37,6 +37,10 @@ export const LIMITS = {
   accountConfirmLink: { name: 'account.confirm-link', limit: 10, windowMs: QUARTER_HOUR, audit: 'api' },
   /** A user's own data as JSON, per IP. */
   accountData: { limit: 10, windowMs: HOUR, key: 'ip', name: 'account.data' },
+  /** Reading the signed-in account's organisations (decision 0054), per IP. */
+  accountOrganisationsRead: { limit: 120, windowMs: MINUTE, key: 'ip', name: 'account.organisations.read' },
+  /** Changing them (starting, inviting, members), per IP; invitations have their own limits per organisation and inviter. */
+  accountOrganisationsWrite: { limit: 30, windowMs: MINUTE, key: 'ip', name: 'account.organisations.write', audit: 'api' },
 
   // ── Visitors and providers (routes/account.ts) ──
   /** Browser errors from the site's own pages, per IP. */

@@ -63,6 +63,16 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
+    "accounts.organisation-invite": {
+      "subject": "Je bent uitgenodigd voor {organisation} bij {siteName}",
+      "body": "Hallo,\n\nJe bent uitgenodigd om lid te worden van {organisation} bij {siteName}, als {membership}. Open de link om de uitnodiging aan te nemen:\n\n{link}\n\nJe hebt een account bij {siteName} met dit e-mailadres nodig; heb je er nog geen, maak er dan eerst een aan met dit adres. De link werkt 7 dagen. Verwachtte je dit niet? Dan kun je deze e-mail negeren.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "organisation": "Voorbeeld Holding",
+        "membership": "lid",
+        "link": "https://www.example.org/api/v1/account/links?owner=core&purpose=organisation-invite&token=voorbeeld"
+      }
+    },
     "alerts.security": {
       "subject": "{siteName}: {title}",
       "body": "{title}\n\n{items}\n\nJe krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-beheer; zet ze aan of uit onder Instellingen.",
@@ -156,5 +166,16 @@
       "load": "Alleen deze laden",
       "always": "Altijd toestaan: {label}"
     }
+  },
+  "organisationInvite": {
+    "title": "Word lid van {organisation}",
+    "text": "Je bent uitgenodigd voor {organisation} als {membership}, met het adres {email}.",
+    "account": "Aannemen voegt het account met dit adres toe aan de organisatie. Je hebt een account met dit adres nodig, bevestigd.",
+    "accept": "Uitnodiging aannemen",
+    "noAccountTitle": "Eerst een account met {email}",
+    "noAccount": "Er is nog geen bevestigd account met het adres {email}. Maak op de site een account aan met dit adres en bevestig het, en open daarna deze link opnieuw om lid te worden van {organisation}.",
+    "joinedTitle": "Je bent lid van {organisation}",
+    "joined": "Je bent nu {membership} van {organisation}. Log in op de site om het te zien.",
+    "memberAlready": "Je hoort al bij {organisation}."
   }
 }

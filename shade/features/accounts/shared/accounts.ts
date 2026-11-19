@@ -18,9 +18,12 @@ export const Account = z.object({
 export type Account = z.infer<typeof Account>
 
 export const AccountSettings = z.object({
-  enabled: z.boolean()
+  enabled: z.boolean(),
+  /** Accounts may start organisations of their own from the site (decision 0054); off: only the team starts them. */
+  createOrganisations: z.boolean().default(false)
 })
 export type AccountSettings = z.infer<typeof AccountSettings>
+export type AccountSettingsInput = z.input<typeof AccountSettings>
 
 /** What the admin sees: whether accounts are on, and whether email is ready for them. */
 export interface AccountSettingsView extends AccountSettings {

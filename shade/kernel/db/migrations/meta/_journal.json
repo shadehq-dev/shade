@@ -218,6 +218,13 @@
       "when": 1795061996829,
       "tag": "0030_team_login_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795085817719,
+      "tag": "0031_organisations",
+      "breakpoints": true
     }
   ]
 }

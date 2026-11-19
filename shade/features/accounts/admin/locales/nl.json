@@ -92,6 +92,89 @@
       "signedInOnly": "Alleen een ingelogde account geeft rollen",
       "notConfirmed": "Bevestig eerst je adres, met de link in de e-mail",
       "passwordLength": "Kies een wachtwoord van {min} tot {max} tekens"
+    },
+    "organisations": {
+      "title": "Organisaties",
+      "menu": "Organisaties",
+      "of": "Organisaties van {name}",
+      "none": "Hoort bij geen organisatie.",
+      "intro": "Bedrijven, verenigingen of scholen waar accounts bij horen, elk met een eigenaar. Een organisatie is geen aparte site: ze heeft geen eigen beheer, instellingen of inhoud.",
+      "notATenant": "Accounts op de site, gebundeld. Ze heeft geen eigen beheer, instellingen of inhoud.",
+      "search": "Zoek op naam…",
+      "empty": "Nog geen organisaties.",
+      "memberCount": "Geen accounts | 1 account | {count} accounts",
+      "start": "Organisatie starten",
+      "startIntro": "Geef haar een naam en een eerste eigenaar. Een account met dat adres, bevestigd, wordt meteen eigenaar; anders krijgt het adres een uitnodiging.",
+      "started": "Organisatie gestart",
+      "startFailed": "Kon de organisatie niet starten",
+      "owner": "E-mailadres van de eerste eigenaar",
+      "ownerHelp": "De eigenaar nodigt leden uit en verwijdert ze, en mag de organisatie hernoemen of verwijderen.",
+      "back": "Terug naar organisaties",
+      "members": "Leden",
+      "noMembers": "Nog geen leden: de uitnodiging aan de eigenaar wacht nog.",
+      "rename": "Hernoemen",
+      "renamed": "Organisatie hernoemd",
+      "rankChanged": "Lidmaatschap gewijzigd",
+      "rankOf": "Lidmaatschap van {name}",
+      "failed": "Dat lukte niet",
+      "setting": "Accounts mogen organisaties starten",
+      "settingHelp": "Uit: alleen het team start organisaties. Aan: elk account met een bevestigd adres kan er op de site een starten en wordt eigenaar (hoogstens 5 per dag).",
+      "settingSaved": "Instelling opgeslagen",
+      "columns": {
+        "name": "Naam",
+        "members": "Accounts",
+        "since": "Sinds",
+        "member": "Account",
+        "membership": "Lidmaatschap",
+        "joined": "Lid sinds",
+        "email": "E-mail",
+        "expires": "Werkt tot"
+      },
+      "ranks": {
+        "owner": "Eigenaar",
+        "manager": "Beheerder",
+        "member": "Lid"
+      },
+      "remove": {
+        "label": "{name} verwijderen",
+        "title": "{name} uit de organisatie verwijderen?",
+        "description": "Het account blijft bestaan; de rollen in deze organisatie vervallen.",
+        "confirm": "Verwijderen",
+        "done": "Uit de organisatie verwijderd"
+      },
+      "invites": {
+        "title": "Uitnodigingen",
+        "intro": "Een uitnodiging is een link per e-mail die 7 dagen werkt, voor een account met dat adres.",
+        "send": "Uitnodigen",
+        "sent": "Uitnodiging verstuurd",
+        "withdrawn": "Uitnodiging ingetrokken",
+        "expired": "Verlopen",
+        "resend": "De uitnodiging aan {email} opnieuw sturen",
+        "withdraw": "De uitnodiging aan {email} intrekken"
+      },
+      "delete": {
+        "label": "Verwijderen",
+        "title": "{name} verwijderen?",
+        "description": "De organisatie verdwijnt voorgoed, met het lidmaatschap van elk account en de uitnodigingen; de accounts zelf blijven.",
+        "goes": "Dit verwijdert: {list}.",
+        "confirm": "Organisatie verwijderen",
+        "done": "Organisatie verwijderd"
+      },
+      "kept": {
+        "members": "Leden",
+        "invites": "Uitnodigingen"
+      },
+      "errors": {
+        "notFound": "Organisatie niet gevonden",
+        "teamCreates": "Organisaties worden door het team gestart",
+        "ownersOnly": "Alleen een eigenaar mag dit",
+        "mayNotInvite": "Je mag niet uitnodigen voor dit lidmaatschap",
+        "alreadyMember": "Dit adres hoort al bij de organisatie",
+        "inviteNotFound": "Uitnodiging niet gevonden",
+        "memberNotFound": "Lid niet gevonden",
+        "lastOwner": "Een organisatie houdt een eigenaar: maak eerst iemand anders eigenaar",
+        "mayNotRemove": "Je mag dit lid niet verwijderen"
+      }
     }
   }
 }

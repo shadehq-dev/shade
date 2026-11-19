@@ -177,8 +177,53 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   `keeper` per place (`account_probe_places`), routes that need their abilities.
 - Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts accounts; a sign-up past the limit is refused in Better Auth's `account.create.before` with 409, `LIMIT_USERS` and `limits.errors.accounts` (a 403 there turns into Better Auth's made-up success). Tested in `accounts.test.ts`.
 
+### Organisations (decision 0054)
+
+Accounts bundled together: a customer company, club or school: never a tenant (no admin, settings or content of its own).
+
+- `server/organisations.sql.ts`: `organisations` (name), `organisation_members` (`rank`: `owner`, `manager` or
+  `member`, shown as the Membership; `created_at` is when they joined), `organisation_invites` (address, rank, who
+  invited, `expires_at`; one per address and organisation).
+- `shared/organisations.ts`: `ORGANISATION_RANKS`, `OrganisationRank`, `ORGANISATION_INVITE_DAYS` (7), the answers
+  (`Organisation`, `OrganisationSummary`, `MyOrganisation`, `MyOrganisationView`, `OrganisationKept`) and the inputs.
+- `server/organisations.ts`: one rule for the team (`{ team: true }`, actions `accounts.organisations.read` and
+  `.manage`) and for a signed-in account (`{ account }`, as far as its Membership goes): `listOrganisations`,
+  `getOrganisation`, `organisationsOfAccount`, `createOrganisation` (the team names the first owner: an account with
+  that address, confirmed, becomes owner at once, else it is invited as owner), `myOrganisations`, `myOrganisation`
+  (NOT_FOUND for one the account is not in; emails and invitations only for owners and managers),
+  `createMyOrganisation` (the setting `createOrganisations`, 5 a day per account), `renameOrganisation`,
+  `inviteToOrganisation` (owners any place, managers members; 20 a day per organisation, 10 an hour per inviter),
+  `withdrawInvite`, `changeMembership` (owners), `removeMember` (owners anyone, managers members, anyone leaves),
+  `organisationKept` and `deleteOrganisation` (owners; for good, not to the trash). The last owner can't leave, be
+  removed or be given another place (CONFLICT). Each change locks the organisation's row and is audited as
+  `accounts.organisations` (target type `organisation`, without addresses).
+- `server/organisation-members.ts`: `leave` (with `onOrganisationLeave` listeners), `leaveAllOrganisations`: an
+  account that goes (deleted by the team, by itself, or erased) leaves first; an organisation left without an owner
+  gets the longest-standing manager, else member, as owner in the same transaction, and one left with nobody is
+  deleted. Registered as the personal data `organisation-memberships` (by account id) in `kept-data.ts`, which also
+  registers `organisation-invites` (by address). `deleteAccount` erases by the account's id before deleting it.
+- `server/organisation-invites.ts`: `createInvite`, `sendInvite` (the email `accounts.organisation-invite`, in the site's
+  default language), `inviteForLink`, `acceptInvite`. The link is a signed link of core's own purpose
+  `organisation-invite` (7 days, one use), issued and served by codes (`business/codes/server/organisation-invites.ts`,
+  which lends the issuer through `useInviteLinks`: the business layer may use accounts, not the other way round).
+  Following it proves the address; pressing its button joins the account with that address, confirmed; without one
+  the page says to sign up first and the link keeps working.
+- The setting: `AccountSettings.createOrganisations` (off by default) in the accounts provider settings,
+  `mayAccountsCreateOrganisations(db)`.
+- API: the team's `/api/organisations` (`routes/api.ts`, session only) and `/api/accounts/:id/organisations`; the
+  account API's `/api/v1/account/organisations` (`routes/account.ts`, the site's origin only, limits
+  `account.organisations.read` and `.write`), both in `http/controllers/organisations.ts`.
+- Admin: `admin/pages/organisations/index.vue` (the list, starting one) and `[id].vue` (members with their Membership,
+  invitations, renaming, deleting after a confirm that names what goes); the Accounts screen's setting and an account's
+  Organisations dialog.
+
 ## Tests
 
+- Organisations (decision 0054): `shade/test/features/accounts/server/organisations.test.ts` (Postgres: the team and
+  accounts starting one, the setting and its limit, each Membership's rights, the last owner, invitations through the
+  link with and without a confirmed account, withdrawn, replaced and expired links, the invitation limits, the next in
+  rank when the owner's account is deleted or erased, the organisation deleted with its last member, personal data) and
+  the browser test `e2e/tests/organisations.spec.ts` (the screens, the account API, the setting).
 - Account roles (decision 0011): `shade/test/features/accounts/server/manifest.test.ts` (the manifest's checks and consent
   lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each plugin
   sees, `inScope`, the alert, personal data, uninstalling, another plugin's hook in an account's request),

@@ -12,7 +12,7 @@ import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/i
 import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { settingsIn } from '../../settings/shared/index.ts'
-import { UpdateAccountInput, AccountSettings, AccountListQuery, type Account, type AccountSettingsView } from '../shared/accounts.ts'
+import { UpdateAccountInput, AccountSettings, AccountListQuery, type Account, type AccountSettingsInput, type AccountSettingsView } from '../shared/accounts.ts'
 import type { AccountMail } from './auth-loader.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
@@ -29,33 +29,50 @@ const PROVIDER = 'accounts'
 
 /** True when accounts can sign up and sign in. */
 export async function isAccountsOn(db: DbOrTx): Promise<boolean> {
-  return AccountSettings.safeParse((await readProviderSettings(db, PROVIDER)).settings).data?.enabled ?? false
+  return (await storedSettings(db)).enabled
+}
+
+/** The accounts' settings as stored; off, without organisations of their own, when nothing is stored yet. */
+async function storedSettings(db: DbOrTx): Promise<AccountSettings> {
+  return AccountSettings.safeParse((await readProviderSettings(db, PROVIDER)).settings).data ?? { enabled: false, createOrganisations: false }
+}
+
+/** True when accounts are on and may start organisations of their own from the site (decision 0054). */
+export async function mayAccountsCreateOrganisations(db: DbOrTx): Promise<boolean> {
+  const settings = await storedSettings(db)
+  return settings.enabled && settings.createOrganisations
 }
 
 // Accounts confirm their address by email: accounts need email, and email stays while they are on.
-registerProviderSetup({ name: PROVIDER, enabled: isAccountsOn, dependsOn: ['email'], importSettings: (ctx, settings) => updateAccountSettings(ctx, settings as z.input<typeof AccountSettings>) })
+registerProviderSetup({ name: PROVIDER, enabled: isAccountsOn, dependsOn: ['email'], importSettings: (ctx, settings) => updateAccountSettings(ctx, settings as AccountSettingsInput) })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getAccountSettings(ctx: ServiceContext): Promise<AccountSettingsView> {
   assertCan(ctx.actor, 'settings.read')
-  return { enabled: await isAccountsOn(ctx.db), emailReady: await isEmailConfigured(ctx.db) }
+  return { ...await storedSettings(ctx.db), emailReady: await isEmailConfigured(ctx.db) }
 }
 
 /**
- * Switches accounts on or off. Permission `settings.update`. CONFLICT when switching on without email
+ * Switches accounts on or off, and whether they may start organisations of their own (`createOrganisations`, decision
+ * 0054; what is left out stays as it was). Permission `settings.update`. CONFLICT when switching on without email
  * (accounts confirm their address by email). Switching off keeps the accounts; nobody can sign in meanwhile. Checked and
  * written under the provider lock, so email cannot be unconfigured at the same time (decision 0010).
  */
-export async function updateAccountSettings(ctx: ServiceContext, input: z.input<typeof AccountSettings>): Promise<AccountSettingsView> {
+export async function updateAccountSettings(ctx: ServiceContext, input: AccountSettingsInput | Partial<AccountSettings>): Promise<AccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
-  const settings = parseInput(AccountSettings, input)
+  const changes = parseInput(AccountSettings.partial(), input)
   await ctx.db.transaction(async (tx) => {
     await withProviderLock(tx)
+    const before = await storedSettings(tx)
+    const settings: AccountSettings = { ...before, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) }
     if (settings.enabled && (await missingDependencies(tx, PROVIDER)).includes('email')) throw conflict({ key: 'accounts.errors.setUpEmail' }, 'Set up email first: accounts confirm their address by email')
     // A plugin that is on and requires the accounts capability needs accounts (provider settings, decision 0008 point 1).
     if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'accounts.errors.stillNeeded' }, 'Accounts are still needed by a plugin with account roles or routes: switch it off first')
     await writeProviderSettings(tx, ctx, PROVIDER, settings, {})
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Switched accounts ${settings.enabled ? 'on' : 'off'}` })
+    const summary = settings.enabled !== before.enabled
+      ? `Switched accounts ${settings.enabled ? 'on' : 'off'}`
+      : `${settings.createOrganisations ? 'Let' : 'Stopped'} accounts start${settings.createOrganisations ? '' : 'ing'} organisations`
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary, meta: { enabled: settings.enabled, createOrganisations: settings.createOrganisations } })
   })
   return getAccountSettings(ctx)
 }
@@ -151,10 +168,13 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
   assertCan(ctx.actor, 'settings.update')
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
-    const [deleted] = key ? await tx.delete(accounts).where(eq(accounts.id, key)).returning({ id: accounts.id }) : []
+    const [found] = key ? await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, key)).for('update') : []
+    if (!found) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
+    // What is kept by the account's id goes first, while it can still be found: plugins' kv for the account (decision
+    // 0018), and its organisations' memberships, whose next in rank becomes owner (decision 0054 point 3.5).
+    await eraseAccountData(tx, [found.id])
+    const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })
     if (!deleted) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
-    // What is kept by the account's id goes with it: plugins' kv for the account (decision 0018).
-    await eraseAccountData(tx, [deleted.id])
     // No name or address in the audit log: the account is gone, its personal data should be too.
     await recordAudit(tx, ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
   })

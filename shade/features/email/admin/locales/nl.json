@@ -162,6 +162,10 @@
           "password-reset": {
             "title": "Nieuw wachtwoord",
             "description": "Een account vroeg om een nieuw wachtwoord."
+          },
+          "organisation-invite": {
+            "title": "Uitnodiging voor een organisatie",
+            "description": "Een eigenaar, een beheerder of het team nodigt een adres uit voor een organisatie."
           }
         },
         "alerts": {
@@ -221,7 +225,9 @@
         "to": "De laatste dag",
         "sha256": "De SHA-256 van het bestand",
         "plugin": "De naam van de plug-in",
-        "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is"
+        "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is",
+        "organisation": "De naam van de organisatie",
+        "membership": "Het Lidmaatschap dat het geeft (eigenaar, beheerder of lid)"
       },
       "fixFirst": "Pas eerst de tekst aan: {languages}",
       "sendTest": "Stuur mij een test",

@@ -109,6 +109,19 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   purgeMedia: checks(ID),
   restoreEntry: checks(PROBE_COLLECTION, ID),
   restoreMedia: checks(ID),
+  // Organisations (decision 0054): the team's actions, or for an account its Membership; called here as the team.
+  changeMembership: checks({ team: true }, '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', { rank: 'member' }),
+  createOrganisation: checks({ name: 'Swept', owner: 'nobody@example.test' }),
+  deleteOrganisation: checks({ team: true }, '00000000-0000-4000-8000-000000000001'),
+  getOrganisation: checks('00000000-0000-4000-8000-000000000001'),
+  inviteToOrganisation: checks({ team: true }, '00000000-0000-4000-8000-000000000001', { email: 'nobody@example.test' }),
+  listOrganisations: checks({}),
+  organisationKept: checks({ team: true }, '00000000-0000-4000-8000-000000000001'),
+  organisationsOfAccount: checks('00000000-0000-4000-8000-000000000001'),
+  removeMember: checks({ team: true }, '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001'),
+  renameOrganisation: checks({ team: true }, '00000000-0000-4000-8000-000000000001', { name: 'Swept' }),
+  withdrawInvite: checks({ team: true }, '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001'),
+
   // Who else has an entry open (decision 0010 point 24): the collection's read action, for team members in person.
   entryPresence: checks(PROBE_COLLECTION, ID),
   entrySavedBy: checks(PROBE_COLLECTION, ID),
@@ -345,6 +358,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
 
   // Refused for their own reasons.
   exportOwnPersonalData: refuses('UNAUTHORIZED', undefined, 'a user\'s own data: refused unless they are signed in with a confirmed address', [null]),
+  // The signed-in account's organisations (decision 0054): refused unless an account is signed in.
+  createMyOrganisation: refuses('UNAUTHORIZED', undefined, 'an account starts an organisation: refused unless one is signed in', [null, { name: 'Swept' }]),
+  myOrganisation: refuses('UNAUTHORIZED', undefined, 'one organisation of the account: refused unless one is signed in', [null, '00000000-0000-4000-8000-000000000001']),
+  myOrganisations: refuses('UNAUTHORIZED', undefined, 'the organisations of the account: refused unless one is signed in', [null]),
   getPluginSettings: refuses('FORBIDDEN', 'FORBIDDEN', 'a plugin\'s settings, for that plugin\'s own code only (decision 0009)'),
 
   // The target decides the permission.
@@ -526,6 +543,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   exportedEmailTemplates: internal('the edited wording of core\'s emails, read by the instance export after its `instance.export` check (decision 0010 point 30)'),
   isEmailConfigured: internal('whether email is set up: a yes or no, no data'),
   isSitePath: internal(SETTLED),
+  mayAccountsCreateOrganisations: internal('whether accounts may start organisations: a yes or no, no data'),
   isAccountsOn: internal('whether accounts are on: a yes or no, no data'),
   itemPathsOf: internal(SETTLED),
   settleDelivery: internal('a delivery try settling its own row, only while the try still holds its claim: the feature that made the claim checked first'),

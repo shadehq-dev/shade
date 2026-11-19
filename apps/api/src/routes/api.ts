@@ -48,6 +48,7 @@ import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
 import * as trash from '../http/controllers/trash.ts'
 import * as accounts from '../http/controllers/accounts.ts'
+import * as organisations from '../http/controllers/organisations.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
 import { withSession, withToken } from '../http/middleware/auth.ts'
@@ -412,7 +413,21 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/resend-confirmation', accounts.resendConfirmation)
     .post('/:id/password-link', accounts.sendPasswordLink)
     .post('/:id/sign-out', accounts.signOut)
+    .get('/:id/organisations', organisations.ofAccount)
     .delete('/:id', accounts.destroy))
+
+  // Organisations (decision 0054 point 8): session only, as the accounts are.
+  personal.group({ prefix: '/organisations' }, group => group
+    .get('', organisations.index)
+    .post('', organisations.create)
+    .get('/:id', organisations.show)
+    .patch('/:id', organisations.rename)
+    .get('/:id/kept', organisations.kept)
+    .delete('/:id', organisations.destroy)
+    .post('/:id/invites', organisations.invite)
+    .delete('/:id/invites/:invite', organisations.withdraw)
+    .patch('/:id/members/:account', organisations.changeMember)
+    .delete('/:id/members/:account', organisations.removeMemberOf))
 
   // Contacts, the People screen (decision 0053 point 6): session only, as the accounts are.
   personal.group({ prefix: '/contacts' }, group => group
