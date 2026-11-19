@@ -40,7 +40,7 @@ export const ValueChanges = z.object({
 export type ValueChanges = z.infer<typeof ValueChanges>
 
 /**
- * One difference between two versions of an entry (version history, reviews, AI changes; the server's
+ * One difference between two versions of an entry (version history, AI changes; the server's
  * `compareEntryVersions`). `labels` are the field labels from the collection root (a group's fields:
  * `['SEO', 'SEO title']`). A json field whose check describes its changes lists them (`value`, decision 0005); any other
  * field (a repeater, a relation, a link…) is changed as a whole.

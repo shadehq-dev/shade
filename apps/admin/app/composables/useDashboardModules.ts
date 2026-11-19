@@ -2,8 +2,6 @@ import type { Component } from 'vue'
 import type { DashboardModule, FieldDescriptor, PluginWidgetSize } from '@shadestack/core/schema'
 import DashboardEditedLately from '~/components/dashboard/DashboardEditedLately.vue'
 import DashboardGreeting from '~/components/dashboard/DashboardGreeting.vue'
-import DashboardReviews from '~/components/dashboard/DashboardReviews.vue'
-import DashboardWaiting from '~/components/dashboard/DashboardWaiting.vue'
 
 /** A module the dashboard can show (decision 0009 point 22): core's own or a plugin's widget. */
 export interface DashboardModuleDefinition {
@@ -30,16 +28,9 @@ export interface DashboardModuleDefinition {
  */
 export function useDashboardModules() {
   const { widgets } = usePluginParts()
-  const can = useCan()
-  // Core's own, each only for an editor who may open what it shows (step D3).
+  // Core's own.
   const core: DashboardModuleDefinition[] = [
     { id: 'core:greeting', label: 'app.dashboard.modules.greeting.label', description: 'app.dashboard.modules.greeting.description', size: 'wide', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardGreeting, bare: true },
-    ...(can('content.read')
-      ? [{ id: 'core:waiting', label: 'app.dashboard.modules.waiting.label', description: 'app.dashboard.modules.waiting.description', size: 'small' as const, sizes: ['small' as const, 'medium' as const], inDefault: true, settings: [], component: DashboardWaiting }]
-      : []),
-    ...(can('content.read')
-      ? [{ id: 'core:reviews', label: 'app.dashboard.modules.reviews.label', description: 'app.dashboard.modules.reviews.description', size: 'medium' as const, sizes: ['small' as const, 'medium' as const, 'wide' as const], inDefault: false, settings: [], component: DashboardReviews }]
-      : []),
     // Every team member may open some entries; the server lists only those they may read.
     { id: 'core:edited-lately', label: 'app.dashboard.modules.editedLately.label', description: 'app.dashboard.modules.editedLately.description', size: 'medium', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardEditedLately }
   ]

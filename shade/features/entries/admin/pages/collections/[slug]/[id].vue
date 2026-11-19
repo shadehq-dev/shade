@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildEntrySchema, plainText, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
+import { buildEntrySchema, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
 import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
@@ -15,9 +15,7 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   or Published (nothing to publish); a publish or unpublish under way is `busy`, so a second click does nothing.
  * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
- *   language with a warning; a save sends only that language's text (`locale`), the rest is locked. Translated text
- *   whose default-language text changed since is out of date (`meta.outdated`, decision 0005 point 7.1): it shows that
- *   text and Mark as done; saving the field's translation changed clears it too.
+ *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
  * - Who else has it open (decision 0010 point 24): their initials in the header, and a notice with Reload as soon as
  *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
  * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
@@ -54,14 +52,12 @@ const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 /** A publish or unpublish under way: its button shows it, and the bar's buttons wait. */
 const busy = ref<'publishing' | 'unpublishing' | null>(null)
-/** Bumped when the status row's parts (schedule, release) should read again: after a publish or unpublish. */
+/** Bumped when the status row's parts (plugins' chips and actions) should read again: after a publish or unpublish. */
 const refreshes = ref(0)
 const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
 const loaded = ref<Record<string, unknown>>({})
 const missing = ref<ReadonlySet<string>>(new Set())
-/** Translated text that is out of date (decision 0005 point 7.1). */
-const outdated = ref<ReadonlySet<string>>(new Set())
 const { others: present, savedBy: savedElsewhere, dismissSaved } = useEntryPresence(slug, computed(() => (isNew.value ? null : entry.value?.id ?? null)))
 
 // Languages are optional here: without them (or without translatable fields) the editor works in the default language.
@@ -87,23 +83,9 @@ const translating = computed(() => language.value && languages.value
       language: nameOf(language.value),
       defaultLanguage: nameOf(languages.value.default),
       missing: missing.value,
-      defaultAt: (path: string) => valueAt(defaults.value, path),
-      outdated: outdated.value,
-      sourceTextAt: (path: string) => plainText(valueAt(defaults.value, path)),
-      markDone: verb('update') ? markDone : undefined
+      defaultAt: (path: string) => valueAt(defaults.value, path)
     }
   : null)
-
-/** Marks an out-of-date translated field as done: its translation stays, and it is up to date again. */
-async function markDone(path: string) {
-  try {
-    const answer = await $fetch<{ outdated: string[] }>(`${entryPath.value}/translations/done`, { method: 'POST', body: { locale: language.value, path } })
-    outdated.value = new Set(answer.outdated)
-    toast.add({ title: t('entries.edit.markedDone'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('entries.edit.markDoneFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
 
 async function switchLanguage(code: string) {
   const next = code === languages.value?.default ? undefined : code
@@ -158,7 +140,6 @@ function show(fetched: Entry) {
   data.value = structuredClone(fetched.data)
   loaded.value = structuredClone(fetched.data)
   missing.value = new Set(fetched.meta.missing ?? [])
-  outdated.value = new Set(fetched.meta.outdated ?? [])
   entry.value = fetched
   // What another member saved is in this one now, or this one was saved on top of it.
   dismissSaved()
@@ -231,7 +212,7 @@ async function handleSaveError(error: unknown, action: 'save' | 'publish'): Prom
   toast.add({ title: failed, description: apiErrorMessage(error), color: 'error' })
 }
 
-/** Pending changes are saved before a review request (decision 0012); false when saving failed. */
+/** Pending changes are saved before a preview; false when saving failed. */
 const saveFirst = async () => !dirty.value || await save()
 
 /** The save under way, if any. */
@@ -508,13 +489,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
       data-testid="entry-issues"
       @click="showFirstIssue"
     />
-    <ReleaseChip
-      v-if="drafts && !isNew && entry && can('releases.read')"
-      :id="entry.id"
-      :key="`release-${refreshes}`"
-      :collection="slug"
-    />
-    <!-- Plugins' chips (E4; experimental): read again after a publish or unpublish, as the release's. -->
+    <!-- Plugins' chips (E4; experimental): read again after a publish or unpublish. -->
     <PluginEntrySlots
       v-if="!isNew && entry"
       :key="`chips-${refreshes}`"
@@ -557,8 +532,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
               :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
               @click="save"
             />
-            <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :key="`schedule-${refreshes}`" :target="{ type: 'entry', collection: slug, id: entry.id }" />
-            <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
             <!-- Plugins' actions next to Publish (E4; experimental), such as scheduling or adding to a release. -->
             <PluginEntrySlots
               v-if="!isNew && entry"
@@ -584,13 +557,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
               data-testid="entry-publish"
               @click="publish"
             />
-            <!-- Writers who may not publish submit for review instead (decision 0012). -->
-            <ReviewSubmit
-              v-else-if="drafts && !isNew && entry && verb('update')"
-              :id="entry.id"
-              :collection="slug"
-              :save="saveFirst"
-            />
             <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
               <UButton
                 icon="i-lucide-ellipsis-vertical"
@@ -612,7 +578,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
       <!-- With plugins' panels for this collection (decision 0009), they go beside the form on a wide editor. -->
       <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-          <!-- The latest review request, for the writer (decision 0012). -->
           <ChangedMeanwhileAlert
             v-if="savedElsewhere !== undefined"
             test-id="entry-saved-elsewhere"
@@ -620,7 +585,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
             :description="t('presence.savedDescription')"
             @reload="reloadSaved"
           />
-          <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
           <UAlert
             v-if="entry?.meta.limited"
             color="neutral"
@@ -636,15 +600,6 @@ watch([headerWidth, buttonsWidth, title], async () => {
             icon="i-lucide-languages"
             :title="t('entries.edit.missingTitle', { language: translating.language }, missing.size)"
             :description="t('entries.edit.missingDescription', { language: translating.defaultLanguage })"
-          />
-          <UAlert
-            v-if="translating && outdated.size"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-clock-alert"
-            :title="t('entries.edit.outdatedTitle', { language: translating.language }, outdated.size)"
-            :description="t('entries.edit.outdatedDescription', { language: translating.defaultLanguage })"
-            data-testid="entry-outdated"
           />
           <EntryForm
             v-if="collection"

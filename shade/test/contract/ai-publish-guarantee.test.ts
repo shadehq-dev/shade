@@ -1,7 +1,6 @@
-// Decision 0049 point 3 (batch E0): what the AI writes is a draft, and a person publishes it. Every way to "published" is
-// tried by the AI and by tokens, and by a person after: direct publish, a review's approval, a release, a schedule.
-// The ai role registers its pending changes with the review queue when it loads, as it does in the API.
-import '../../features/ai/server/ai-changes.ts'
+// Decision 0049 point 3 (batch E0): what the AI writes is a draft, and a person publishes it. Every way to "published" in
+// core is tried by the AI and by tokens, and by a person after: a direct publish and `publishMany`, which a plugin's
+// releases, schedules and review approvals publish through (their own refusals are tested in the editorial plugin).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createPage, getPage, loadEntryProbe, PAGES, publishPage, resetEntryProbe } from '../testing/fixtures/plugins/entry-probe/testing.ts'
 import type { ServiceContext } from '../../kernel/context.ts'
@@ -10,14 +9,11 @@ import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.t
 import { dataTokenActions, decide } from '../../kernel/permissions.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
-import { localParts } from '../../kernel/time.ts'
 import { SYSTEM_ACTOR_ID } from '../../features/audit/server/audit.ts'
-import { createTeamMember, updateTeamMember } from '../../features/team/server/team.ts'
+import { createTeamMember } from '../../features/team/server/team.ts'
 import type { TeamMember } from '../../features/team/shared/auth.ts'
 import { precheckPublish, publishEntryPrechecked } from '../../features/entries/server/collections.ts'
-import { approveReview, submitForReview } from '../../features/publishing/server/reviews.ts'
-import { addToRelease, createRelease, publishRelease } from '../../features/publishing/server/releases.ts'
-import { createSchedule, listSchedules, runDueSchedules } from '../../features/publishing/server/scheduled-publications.ts'
+import { publishMany } from '../../features/entries/server/publish-many.ts'
 import { runQueuedJobs } from '../../features/queue/server/index.ts'
 
 describe('the AI never publishes, and no token does for it (decision 0049 point 3)', () => {
@@ -57,12 +53,10 @@ describe('the AI never publishes, and no token does for it (decision 0049 point 
     return context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   }
   const as = (member: TeamMember, token?: Actor['token']) => context({ id: member.id, role: member.role, name: member.name, ...(token ? { token } : {}) })
-  const at = (minutes: number) => localParts(new Date(Date.now() + minutes * 60_000), 'Europe/Amsterdam')
-  const target = () => ({ type: 'entry' as const, collection: PAGES, id: draftId })
   const stillDraft = async () => expect(await getPage(system(), draftId)).toMatchObject({ status: 'draft', publishedVersionId: null })
 
   /** Every holder that is the AI or a token that holds no publishing of its own, with what it would need to publish. */
-  const publishable = [`collections.${PAGES}.publish`, 'releases.manage']
+  const publishable = [`collections.${PAGES}.publish`]
   const aiHolders = (): [string, ServiceContext][] => [
     ['the ai role', as(bot)],
     ['its MCP token', as(bot, { kind: 'mcp', actions: [] })],
@@ -92,50 +86,14 @@ describe('the AI never publishes, and no token does for it (decision 0049 point 
     await stillDraft()
   })
 
-  it('refuses a review\'s approval to the AI and to every token it has', async () => {
-    const request = await submitForReview(as(rita), { collection: PAGES, id: draftId })
+  it('refuses a batch publish to the AI and to every token it has', async () => {
     for (const [, ctx] of [...aiHolders(), ...tokenHolders()]) {
-      await expect(approveReview(ctx, request.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(publishMany(ctx, [{ key: 'draft', collection: PAGES, id: draftId, action: 'publish' }])).rejects.toMatchObject({ code: 'VALIDATION', key: 'entries.errors.nothingPublished' })
     }
     await stillDraft()
   })
 
-  it('refuses a release to the AI and to every token it has: building, adding to it, publishing it, scheduling it', async () => {
-    const release = await createRelease(as(rita), { name: 'Spring' })
-    await addToRelease(as(rita), release.id, { collection: PAGES, id: draftId })
-    for (const [, ctx] of [...aiHolders(), ...tokenHolders()]) {
-      await expect(createRelease(ctx, { name: 'By machine' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(addToRelease(ctx, release.id, { collection: PAGES, id: draftId })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(publishRelease(ctx, release.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(createSchedule(ctx, { target: { type: 'release', id: release.id }, action: 'publish', ...at(10) })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    }
-    await stillDraft()
-  })
-
-  it('refuses scheduling a publish to the AI and to every token it has', async () => {
-    for (const [, ctx] of [...aiHolders(), ...tokenHolders()]) {
-      await expect(createSchedule(ctx, { target: target(), action: 'publish', ...at(10) })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    }
-    expect(await listSchedules(as(rita), target())).toEqual([])
-  })
-
-  it('does not run a schedule or a release for a member who has become the AI', async () => {
-    // A person's schedules, then the person's role is changed to ai: the worker runs them as the member is now.
-    const entrySchedule = await createSchedule(as(rita), { target: target(), action: 'publish', ...at(10) })
-    const release = await createRelease(as(rita), { name: 'Spring' })
-    await addToRelease(as(rita), release.id, { collection: PAGES, id: draftId })
-    const releaseSchedule = await createSchedule(as(rita), { target: { type: 'release', id: release.id }, action: 'publish', ...at(11) })
-    await updateTeamMember(system(), rita.id, { role: 'ai' })
-
-    expect(await runDueSchedules(system(), new Date(Date.now() + 60 * 60_000))).toBe(2)
-    const done = await listSchedules(system(), target())
-    expect(done.find(item => item.id === entrySchedule.id)).toMatchObject({ status: 'failed' })
-    expect((await listSchedules(system(), { type: 'release', id: release.id })).find(item => item.id === releaseSchedule.id)).toMatchObject({ status: 'failed' })
-    await stillDraft()
-  })
-
-  it('lets a person publish what the AI wrote, by each way: directly, by review, by release and by schedule', async () => {
-    const eva = await createTeamMember(system(), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+  it('lets a person publish what the AI wrote, by each way: directly and in a batch', async () => {
     const way = async (publish: (draft: string) => Promise<unknown>) => {
       const draft = (await createPage(as(bot), { title: `Draft ${Math.random()}`, slug: `draft-${Math.random().toString(36).slice(2, 8)}` })).id
       expect(await getPage(system(), draft)).toMatchObject({ status: 'draft' })
@@ -144,19 +102,7 @@ describe('the AI never publishes, and no token does for it (decision 0049 point 
     }
 
     await way(draft => publishPage(as(rita), draft, {}))
-    await way(async (draft) => {
-      const request = await submitForReview(as(eva), { collection: PAGES, id: draft })
-      await approveReview(as(rita), request.id)
-    })
-    await way(async (draft) => {
-      const release = await createRelease(as(rita), { name: `Release ${draft}` })
-      await addToRelease(as(rita), release.id, { collection: PAGES, id: draft })
-      await publishRelease(as(rita), release.id)
-    })
-    await way(async (draft) => {
-      await createSchedule(as(rita), { target: { type: 'entry', collection: PAGES, id: draft }, action: 'publish', ...at(10) })
-      await runDueSchedules(system(), new Date(Date.now() + 60 * 60_000))
-    })
+    await way(draft => publishMany(as(rita), [{ key: 'draft', collection: PAGES, id: draft, action: 'publish' }]))
     // A person's own token with the right action is that person publishing: it holds what both the person and the token do.
     await way(draft => publishPage(as(rita, { kind: 'data', actions: dataTokenActions({ [PAGES]: 'write' }) }), draft, {}))
     await runQueuedJobs(system())

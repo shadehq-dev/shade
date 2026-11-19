@@ -377,9 +377,9 @@ where plugins add modules.
        `<plugin>:<id>`), a label and a description for the list it is added from, the sizes it allows, its default
        size, whether it is in the default layout, its `requires`, and optional settings (fields, as plugin settings
        are, [0007](0007-trusted-and-untrusted-plugins.md)). Core's modules are the greeting with quick actions
-       (`core:greeting`), what waits for you (`core:waiting`, in the default layout) and what waits for review
-       (`core:reviews`, added from the list), each only for a team member who may open what it shows
-       (`useDashboardModules`); they take no settings. **Edited lately** (`core:edited-lately`, in the default layout,
+       (`core:greeting`) and edited lately; what waits for review or for a schedule is the editorial plugin's widgets
+       (batch E4). Each is shown only to a team member who may open what it shows (`useDashboardModules`); core's take no
+       settings. **Edited lately** (`core:edited-lately`, in the default layout,
        medium or wide): the ten entries changed last, everyone's, each with who changed it and when, linked to its
        editor; only those of the collections the viewer may read (`collections.<slug>.read`), never one in the trash,
        and only their title, which field rules never hide (`editedLately`, `GET /api/dashboard/edited-lately`, a
@@ -605,3 +605,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (point 6; batch ES5).
 - 18 November 2026: batch E3a: `findPublishedForms` and the manifest part `forms` left the SDK with core's forms; the email templates and the spam check are stable (the forms plugin is the second user); `hasPublicAddress` and a plugin route's `personal: true` are experimental; the starter's `pick` is built (points 5, 6 and 21).
 - 19 November 2026: `PageHeader`, `SectionLabel`, `StatusBadge`, `ListDetail`, `Timeline` and `KeyValue` leave the experimental list, a second, different plugin's screen using each; `ContactPanelList` joins the admin patterns, stable (point 16; plan admin-patterns, AP4).
+- 19 November 2026: core's dashboard modules `core:waiting` and `core:reviews` left with the editorial plugin (batch E4); the plugin's widgets "Waiting for review" and "Scheduled and waiting" take their place (point 22).

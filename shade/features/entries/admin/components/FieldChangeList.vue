@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FieldChange } from '../../shared/diff'
 
-/** What changed between two versions, field by field (`compareEntryVersions`): the version history, reviews and AI changes. */
+/** What changed between two versions, field by field (`compareEntryVersions`): the version history and AI changes. */
 defineProps<{ changes: readonly FieldChange[] }>()
 const { t } = useI18n()
 const labelOf = (change: FieldChange) => change.labels.join(' › ')

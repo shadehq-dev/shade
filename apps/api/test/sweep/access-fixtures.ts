@@ -19,8 +19,6 @@ export const ID = '00000000-0000-4000-8000-00000000c0de'
 export { PASSWORD }
 export const WEBHOOK_SECRET = 'the-access-probe-signing-secret'
 export const WEBHOOK_HEADER = 'x-access-probe-signature'
-/** A day a schedule may be set for (within a year). */
-export const IN_A_MONTH = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString().slice(0, 10)
 
 /** A plugin of this test's own: an editor route that needs its permission, a token route, and a signed webhook. */
 export const accessProbe = definePlugin({
@@ -177,10 +175,6 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/consent/receipts/erase': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },
   'POST /api/consent/receipts/find': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },
   'POST /api/privacy/find': { body: { email: 'nobody@example.test' } },
-  'POST /api/releases': { body: { name: 'Sweep' } },
-  'PUT /api/releases/:id': { body: { name: 'Sweep' } },
-  'GET /api/releases/for': { query: { collection: POSTS, id: ID } },
-  'POST /api/releases/:id/items': { body: { collection: POSTS, id: ID } },
   'PUT /api/dashboard/layout': { body: { modules: [], scope: 'own' } },
   'DELETE /api/dashboard/layout': { query: { scope: 'own' } },
   'PATCH /api/retention': { body: { days: {} } },
@@ -190,19 +184,13 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/instance/data/:kind': { body: { ticket: 'none' } },
   'POST /api/instance/data/:kind/result': { body: { ticket: 'none' } },
   'POST /api/outside-services/retry': { body: { key: 'email:smtp.example.org:587' } },
-  'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
-  'POST /api/reviews': { body: { collection: POSTS, id: ID } },
-  'POST /api/reviews/:id/send-back': { body: { comment: 'Not yet' } },
   'POST /api/roles': { body: { key: 'swept-role', name: 'Swept', grants: [] } },
   'PUT /api/roles/:key': { body: { name: 'Swept', grants: [] } },
   'POST /api/team/groups': { body: { name: 'Swept' } },
   'PATCH /api/team/groups/:id': { body: { name: 'Swept' } },
   'PUT /api/collections/:slug/:id/groups': { body: { groups: [] } },
-  'POST /api/collections/:slug/:id/translations/done': { body: { locale: 'en', path: 'title' } },
   'POST /api/programs': { body: { declaration: 'not a declaration' } },
   'POST /api/programs/:name/approve': { body: { confirm: 'another-name', password: WRONG_PASSWORD, code: '123456' } },
-  'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
-  'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/accounts/:id/roles': { body: { role: 'no-such.role' } },

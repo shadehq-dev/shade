@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, toasts } from '../helpers.ts'
 import { headingOf, headingTree } from '../content.ts'
 
-test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
+test('looks at a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()
   // A page (the entry-probe fixture's, decision 0013), an AI user and its MCP token: what an AI client gets from an admin.
   const created = await page.request.post('/api/collections/entry-probe-pages', {
@@ -73,4 +73,28 @@ test('offers no revert for an AI change a person edited after it', async ({ page
   expect(reverted.status()).toBe(409)
   const draft = await (await page.request.get(`/api/collections/entry-probe-pages/${pageId}`)).json() as { data: { content: unknown } }
   expect(headingOf(draft.data.content)).toBe('Van een mens')
+})
+
+test('publishes a change an AI client made, as the person who approves it', async ({ page }) => {
+  const stamp = Date.now()
+  const created = await page.request.post('/api/collections/entry-probe-pages', {
+    data: { data: { title: `AI publish ${stamp}`, slug: `ai-publish-${stamp}`, content: headingTree('Welkom') } }
+  })
+  const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
+  const ai = await createTeamMember(page.request, { email: `bot-p-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' })
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', teamMemberId: ai.id } })).json() as { raw: string }
+  const call = await page.request.post('/api/mcp', {
+    headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_draft_entry', arguments: { collection: 'entry-probe-pages', id: pageId, data: { title: `AI publish ${stamp}`, slug: `ai-publish-${stamp}`, content: headingTree('Hallo') }, baseVersionId: meta.latestVersionId } } }
+  })
+  expect(await call.text()).not.toContain('"isError":true')
+
+  await page.goto('/ai-changes')
+  const row = page.getByRole('row', { name: new RegExp(`AI publish ${stamp}`) })
+  await row.getByRole('button', { name: `Actions for AI publish ${stamp}` }).click()
+  await page.getByRole('menuitem', { name: 'Publish' }).click()
+  await expect(toasts(page).getByText(`AI publish ${stamp} is published`)).toBeVisible()
+  await expect(row).toHaveCount(0)
+  const live = await (await page.request.get(`/api/collections/entry-probe-pages/${pageId}`)).json() as { meta: { status: string, publishedVersionId: string | null } }
+  expect(live.meta.status).toBe('published')
 })

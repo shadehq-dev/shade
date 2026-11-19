@@ -117,8 +117,7 @@
         },
         "refused": "{count} item not changed | {count} items not changed"
       },
-      "limited": "View only",
-      "outdated": "Out of date in {language}"
+      "limited": "View only"
     },
     "edit": {
       "fallbackTitle": "Entry",
@@ -151,10 +150,6 @@
       "hiddenLanguage": "{language} (hidden)",
       "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
       "missingDescription": "They show the {language} text on the site until you translate them.",
-      "outdatedTitle": "No text is out of date in {language} | 1 text is out of date in {language} | {count} texts are out of date in {language}",
-      "outdatedDescription": "The {language} text changed after it was translated. Update the translation, or mark it as done when it still fits.",
-      "markedDone": "Marked as done",
-      "markDoneFailed": "Could not mark it as done",
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
       "restoreAnyway": "Restore anyway",
       "needsAttention": "{count} field needs attention | {count} fields need attention",

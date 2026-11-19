@@ -9,8 +9,7 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/au
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createFrontend } from '../../../../features/publishing/server/frontends.ts'
-import { createEntryPreview, createReleasePreview, createSetPreview, listPreviewShares, listSetPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/publishing/server/previews.ts'
-import { addToRelease, createRelease } from '../../../../features/publishing/server/releases.ts'
+import { createEntryPreview, createSetPreview, listPreviewShares, listSetPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/publishing/server/previews.ts'
 import { createPreviewTokens, readPreviewToken } from '../../../../features/preview/server/preview.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -115,23 +114,9 @@ describe('core previews (C14)', () => {
     expect((await listAudit(system(), { action: 'content.preview.revoke' })).total).toBe(1)
   })
 
-  it('previews an open release: its drafts as it would publish them, and what it unpublishes', async () => {
+  it('previews a plugin\'s version set, read from the plugin as the link\'s maker at every read (E4 point 4)', async () => {
     const live = await createEntry(eva, POSTS, { data: { title: 'Old news', slug: 'old', date: '2026-11-01' } })
     await publishEntry(eva, POSTS, live.id, {})
-    const coming = await createEntry(eva, POSTS, { data: { title: 'New news', slug: 'new', date: '2026-12-01' } })
-    const release = await createRelease(eva, { name: 'December', description: '' })
-    await addToRelease(eva, release.id, { collection: POSTS, id: coming.id })
-    await addToRelease(eva, release.id, { collection: POSTS, id: live.id, action: 'unpublish' })
-    const link = await createReleasePreview(eva, release.id, { locale: 'nl' })
-    const shown = await readContentPreview(reader(), { token: tokenOf(link.url) })
-    expect(shown).toMatchObject({ kind: 'set', name: 'December', removed: [{ collection: POSTS, id: live.id }] })
-    expect(shown.kind === 'set' && shown.entries.map(entry => entry.data.title)).toEqual(['New news'])
-    // Listed with the release, and revoked by whoever manages releases.
-    const shared = await createReleasePreview(eva, release.id, { shareHours: 2 })
-    expect((await listPreviewShares(eva, { releaseId: release.id })).map(share => share.id)).toEqual([shared.share])
-  })
-
-  it('previews a plugin\'s version set, read from the plugin as the link\'s maker at every read (E4 point 4)', async () => {
     const coming = await createEntry(eva, POSTS, { data: { title: 'Coming soon', slug: 'coming', date: '2026-12-01' } })
     const draft = coming.meta.latestVersionId!
     await saveEntry(eva, POSTS, coming.id, { data: { title: 'Coming later', slug: 'coming', date: '2026-12-01' }, baseVersionId: draft })
@@ -141,15 +126,15 @@ describe('core previews (C14)', () => {
       extend: {
         previewSets: async (ctx, subject) => {
           asked.push({ subject, actor: ctx.actor?.id, plugin: pluginOfContext(ctx) })
-          return gone ? null : { name: 'Winter', items: [{ collection: POSTS, id: coming.id, action: 'publish', versionId: draft }] }
+          return gone ? null : { name: 'Winter', items: [{ collection: POSTS, id: coming.id, action: 'publish', versionId: draft }, { collection: POSTS, id: live.id, action: 'unpublish', versionId: null }] }
         }
       }
     })
     const probe = forPlugin(eva, 'entry-probe')
     const link = await createSetPreview(probe, { subject: 'winter', shareHours: 1 })
     const shown = await readContentPreview(reader(), { token: tokenOf(link.url) })
-    // The version the set keeps, not the latest.
-    expect(shown).toMatchObject({ kind: 'set', name: 'Winter', removed: [] })
+    // The version the set keeps, not the latest; and what it takes off.
+    expect(shown).toMatchObject({ kind: 'set', name: 'Winter', removed: [{ collection: POSTS, id: live.id }] })
     expect(shown.kind === 'set' && shown.entries.map(entry => entry.data.title)).toEqual(['Coming soon'])
     // Asked as the maker, in the plugin's context, each time.
     expect(asked.at(-1)).toEqual({ subject: 'winter', actor: evaId, plugin: 'entry-probe' })

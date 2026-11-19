@@ -21,7 +21,7 @@ export { registerEntrySearch, type EntrySearchRequest, type EntrySearcher } from
 // What an instance's export reads of each collection (decision 0003 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
 // The versions something waits to publish (E4 point 2): core's parts register theirs, plugins through `keptVersions`.
-export { registerKeptVersions, versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
+export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
 // Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.
 export { publishMany, type PublishManyItem, type PublishManyOptions } from './publish-many.ts'
 export { deferredContext } from './deferred.ts'

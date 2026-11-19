@@ -17,15 +17,16 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
     `readOnlyHint` from `readOnly`, `destructiveHint` from `destructive`); `http.ts`: `handleMcpHttpRequest`.
 - `shade/features/ai/server/ai-changes.ts`: `listAiChanges` (versions of every collection the reader may read that
   an AI account wrote, as entries recorded when saving them (`writtenByAi`, table `entry_ai_versions`); `pendingOnly`,
-  `collection`, `entryId`, `previousVersionId`), `pendingAiChanges` (every unreviewed one, oldest first, for the
-  review queue) and `revertAiChange` (restores the version before, through the collection service, based on the
+  `collection`, `entryId`, `previousVersionId`) and `revertAiChange` (restores the version before, through the collection service, based on the
   change itself; only an AI-written version that is still the latest, CONFLICT otherwise; the collection is
   required). The
   shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/publishing/shared/ai-changes.ts`,
-  shared with the review queue.
+  shared with the admin's screen.
 - Admin: `shade/features/ai/admin/pages/ai-changes.vue`, locales in `shade/features/ai/admin/locales`; its entry is in
-  `shade/features/ai/admin/nav.ts` with `inSidebar: false`: the screen is a tab of Reviews (`apps/admin/app/components/ReviewTabs.vue`)
-  and is found by search.
+  `shade/features/ai/admin/nav.ts` (the sidebar's inbox). A row's menu opens the entry in its editor, shows the changes
+  against the version before, **publishes** the AI's version (the entry's own publish route with `versionId`: it goes live
+  as the person who clicks, who needs the collection's publish action; the AI never can, decision 0049 point 3, proven by
+  `shade/test/contract/ai-publish-guarantee.test.ts`) and reverts it.
 - API routes: `GET`, `POST` and `DELETE /api/mcp` (`apps/api/src/routes/mcp.ts`, with the token middleware
   `withToken('mcp')` and a rate limit of 120 calls a minute per token; handler `mcp` in
   `apps/api/src/http/controllers/ai.ts`, which refuses a JSON-RPC batch of more than one message (the limit counts
@@ -52,8 +53,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): lists AI versions with the version before them,
   reverts as a new version; cannot revert a page the AI created; a role change neither hides an AI change nor makes a
   person's version one; a superseded change or a person's version is not reverted (CONFLICT, NOT_FOUND); a revert
-  without the collection's update action is FORBIDDEN; pages across collections in order with their total; the review
-  queue gets all of 105 pending changes, oldest first.
+  without the collection's update action is FORBIDDEN; pages across collections in order with their total.
 - `shade/test/features/retention/server/retention.test.ts`: the versions purge removes the AI marks of the versions it
   removes.
 - `apps/api/test/http/controllers/ai.test.ts`: a JSON-RPC batch of two tool calls is refused (422).
@@ -61,13 +61,13 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   `safe-for-ai` write tool with a `.read` action is refused.
 - `e2e/tests/ai-changes.spec.ts` (Playwright): an AI user and MCP token call `update_draft_entry`
   over `/api/mcp`; the change shows as Awaiting review, View changes shows the tree's changes, Revert restores the old
-  heading; a change a person edited after shows as Superseded with Revert disabled, and the API answers 409.
+  heading; a change a person approves with Publish is live; a change a person edited after shows as Superseded with Revert disabled, and the API answers 409.
 - `ai-changes.test.ts` also: changes to posts listed and reverted; a published AI change is not awaiting review.
 - `tools.test.ts` also: an entry's text and an image's alt text read and written in English.
 - `apps/api/test/http/middleware/auth.test.ts`: an mcp token of a user who is not an AI user, and a read token,
   are refused at `/api/mcp` (401).
 
-The AI change review is one case of the general review step (decision 0012): see
+What reviews and releases do for people's changes is the editorial plugin's (`shade-plugin-editorial`); see
 [Publishing and preview](../publishing/README.md).
 
 ## Behaviour in detail

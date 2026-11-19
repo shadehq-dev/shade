@@ -32,8 +32,6 @@ interface Found {
   takes: 'service' | 'handle'
   /** Its declaration, to tell apart two entry points' exports of one name. */
   declaration: ts.Declaration
-  /** Its own code, for the `readsFirst` services. */
-  body: string
 }
 
 /** Every exported function of each entry point whose first parameter is a context or a database, by entry point. */
@@ -72,8 +70,7 @@ function discover(): Record<Entry, Map<string, Found>> {
           ? 'handle'
           : null
       if (!takes) continue
-      const node = ts.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration
-      found.set(exportedSymbol.name, { takes, declaration, body: node.getText() })
+      found.set(exportedSymbol.name, { takes, declaration })
     }
     result[entry] = found
   }
@@ -164,7 +161,7 @@ describe('every service checks who calls it (decision 0019)', () => {
     const wrong = [...services].flatMap(([name, { takes }]) => {
       const kind = SERVICE_ACCESS[name]?.kind
       // With no actor there is nothing to be open to: it either refuses (tested below) or is internal.
-      if (!kind || (takes === 'handle' ? kind !== 'open' && kind !== 'readsFirst' : kind !== 'internal')) return []
+      if (!kind || (takes === 'handle' ? kind !== 'open' : kind !== 'internal')) return []
       return [`${name} takes ${takes === 'handle' ? 'a database and no actor' : 'an actor'} but is '${kind}'`]
     })
     expect(wrong).toEqual([])
@@ -175,12 +172,6 @@ describe('every service checks who calls it (decision 0019)', () => {
     const args = access.args ?? []
     expect(await outcome(name, null, args), `${name} called by nobody`).toBe(access.anonymous)
     if (access.noRights) expect(await outcome(name, NO_RIGHTS, args), `${name} called by an editor whose role grants nothing`).toBe(access.noRights)
-  })
-
-  const readingFirst = Object.entries(SERVICE_ACCESS).flatMap(([name, access]) => access.kind === 'readsFirst' ? [name] : [])
-  it.each(readingFirst)('%s refuses nobody before it reads its target, and checks a permission in its own code', async (name) => {
-    expect(await outcome(name, null, []), `${name} called by nobody`).toBe('UNAUTHORIZED')
-    expect(services.get(name)?.body).toMatch(/\b(assertCan|can)\(/)
   })
 
   it('says why each service that needs no actor needs none', () => {

@@ -83,7 +83,7 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
     expect((version as { translations?: Record<string, Record<string, unknown>> }).translations?.en).not.toHaveProperty('excerpt')
     expect((await getEntryVersion(writer(), POSTS, post.id, latest!.id, { locale: 'en' })).data).not.toHaveProperty('excerpt')
 
-    // What changed between two versions (the version history, reviews, AI changes) never names a hidden field.
+    // What changed between two versions (the version history, AI changes) never names a hidden field.
     const changes = await compareEntryVersions(writer(), POSTS, post.id, saved.meta.latestVersionId!, { since: post.meta.latestVersionId! })
     expect(changes.map(change => change.path.join('.'))).toEqual(['title'])
     expect((await compareEntryVersions(admin(), POSTS, post.id, saved.meta.latestVersionId!, { since: post.meta.latestVersionId! })).map(change => change.path.join('.')).sort()).toEqual(['excerpt', 'title'])

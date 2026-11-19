@@ -10,7 +10,7 @@ export const EVENT_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}$/
 /** Who caused an event (decision 0050 point 1): a team member, a token (of its member), a plugin, a program or the system. */
 export interface EventPrincipal {
   kind: 'member' | 'token' | 'plugin' | 'program' | 'system'
-  /** The member's id (a token's member), the plugin's or program's name, or the system's work (`publishing.schedules`). */
+  /** The member's id (a token's member), the plugin's or program's name, or the system's work (`retention`). */
   id: string
 }
 

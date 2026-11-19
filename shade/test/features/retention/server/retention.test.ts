@@ -5,7 +5,6 @@ import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
-import '../../../../features/publishing/server/kept-data.ts'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -152,29 +151,6 @@ describe('retention', () => {
     expect(await test.db.$count(tables.accountVerifications)).toBe(1)
   })
 
-  it('keeps the old versions a release, a schedule or a review waits to publish (codebase review F4)', async () => {
-    await loadEntryProbe(test.db)
-    try {
-      const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan', date: '2026-01-01' } })
-      const scheduled = entry.meta.latestVersionId!
-      const reviewed = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: scheduled })).meta.latestVersionId!
-      const released = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 3' }, baseVersionId: reviewed })).meta.latestVersionId!
-      const dropped = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 4' }, baseVersionId: released })).meta.latestVersionId!
-      const latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 5' }, baseVersionId: dropped })).meta.latestVersionId!
-      await test.db.insert(tables.scheduledPublications).values({ targetType: 'entry', collection: POSTS, targetId: entry.id, action: 'publish', versionId: scheduled.toUpperCase(), runAt: new Date(NOW.getTime() + 45 * DAY) })
-      await test.db.insert(tables.reviewRequests).values({ collection: POSTS, entryId: entry.id, versionId: reviewed })
-      const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
-      await test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: released })
-      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
-
-      expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
-      const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
-      expect(left).toEqual([scheduled, reviewed, released, latest].sort())
-    } finally {
-      resetEntryProbe()
-    }
-  })
-
   it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
     let waited = ''
     await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } })
@@ -191,22 +167,25 @@ describe('retention', () => {
     }
   })
 
-  it('keeps an old version a release took while the purge ran (concurrency pass)', async () => {
-    await loadEntryProbe(test.db)
+  it('keeps an old version a plugin took while the purge ran (concurrency pass)', async () => {
+    // The plugin keeps its versions in a table of its own (here the plugin's kv): its query runs inside the purge's DELETE.
+    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection) => sql`select lower(${tables.pluginKvData.value} #>> '{}') from ${tables.pluginKvData} where ${tables.pluginKvData.plugin} = 'entry-probe' and ${collection}::text = ${POSTS}` } })
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
       const kept = entry.meta.latestVersionId!
       await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
-      // Before the purge deletes, the version goes into a release and the entry is saved again: it is no longer the latest.
+      // Before the purge deletes, the plugin keeps the version and the entry is saved again: it is no longer the latest.
       let latest = ''
       const meanwhile = async () => {
-        const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
-        await test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: kept })
+        await test.db.insert(tables.pluginKvData).values({ plugin: 'entry-probe', key: 'kept', value: kept })
         latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: kept })).meta.latestVersionId!
       }
       const purging = contextBeforeQuery(ctx('admin', 'retention.purge'), 'delete', entryProbePostsVersions, meanwhile)
       await purgeExpired(purging, NOW)
       expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([kept, latest].sort())
+      // Not kept any more: the next purge takes it, so the other tests find the old versions as they left them.
+      await test.db.delete(tables.pluginKvData)
+      await purgeExpired(ctx('admin', 'retention.purge'), NOW)
     } finally {
       resetEntryProbe()
     }

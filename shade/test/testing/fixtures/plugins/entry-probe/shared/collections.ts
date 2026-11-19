@@ -2,7 +2,7 @@ import { defineCollection } from '@shadestack/plugin-sdk/shared'
 
 /*
  * The collections core's content tests run on (decision 0013): since the built-in collections are forms only, the
- * tests of entries, versions, translations, links, releases, reviews, schedules, media use and the AI's collection
+ * tests of entries, versions, translations, links, media use and the AI's collection
  * tools need collections with a slug, a singleton and item pages, and json fields it checks itself. These are those, with tables of their own
  * (`shade-plugin collections`, then the fixture's migrations). Test only: no instance has them.
  */

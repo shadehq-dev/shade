@@ -151,11 +151,6 @@ export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0005 point 15).
-// Per-field translation state (decision 0005 point 7.1).
-export { markTranslationDone } from '../features/entries/server/translation-state.ts'
-export * from '../features/publishing/server/scheduled-publications.ts'
-export * from '../features/publishing/server/reviews.ts'
-export * from '../features/publishing/server/releases.ts'
 export * from '../features/publishing/server/frontends.ts'
 export * from '../features/publishing/server/previews.ts'
 export * from '../features/publishing/server/purge-targets.ts'

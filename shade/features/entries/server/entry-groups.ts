@@ -91,7 +91,7 @@ export async function markLimited(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx
 }
 
 /**
- * FORBIDDEN as `assertWithinLimit`, for one entry another part acts on (a schedule, a review's decision), after its own
+ * FORBIDDEN as `assertWithinLimit`, for one entry another part acts on, after its own
  * permission check. NOT_FOUND for an entry that does not exist.
  */
 export async function assertMayChangeEntry(ctx: ServiceContext, slug: string, id: string, verb: Verb): Promise<void> {

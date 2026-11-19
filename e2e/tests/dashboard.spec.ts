@@ -67,22 +67,6 @@ test('customizes the dashboard: remove, add from the list, size, save, then rese
   expect((await (await page.request.get('/api/dashboard/layout')).json()).source).not.toBe('own')
 })
 
-test('core modules: what waits, and the review queue added from the list (D3)', async ({ page }) => {
-  await page.request.delete('/api/dashboard/layout?scope=own')
-  await page.request.delete('/api/dashboard/layout?scope=default')
-  await page.goto('/')
-  // In the built-in layout: the counts, each a link.
-  const waiting = page.getByTestId('dashboard-waiting')
-  await expect(waiting.getByRole('link', { name: /review/ })).toHaveAttribute('href', '/reviews')
-  // Not in the built-in layout, but in the list: the review queue.
-  await page.getByTestId('dashboard-customize').click()
-  await page.getByRole('button', { name: 'Add a module' }).click()
-  await page.getByTestId('dashboard-add-list').getByRole('button', { name: /Waiting for review/ }).click()
-  await expect(page.getByTestId('dashboard-reviews')).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByTestId('dashboard-reviews')).toHaveCount(0)
-})
-
 test('a layout that could not be loaded says so, and Customize waits until it has loaded', async ({ page }) => {
   await page.request.delete('/api/dashboard/layout?scope=own')
   let fail = true

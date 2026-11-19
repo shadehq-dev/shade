@@ -201,11 +201,11 @@ describe('the architecture checks', () => {
     const sources: Record<string, string> = {
       'kernel/identity/identity.sql.ts': 'export const teamMembers = pgTable(\'team_members\', {})\nexport const idempotencyKeys = pgTable(\'idempotency_keys\', {})',
       'features/team/server/team.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
-      'features/publishing/server/releases.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
+      'features/publishing/server/previews.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
       'features/retention/server/retention.ts': 'import { idempotencyKeys } from \'../../../kernel/identity/identity.sql.ts\''
     }
     expect(tableImports({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', PARTS, () => true)).toEqual([
-      'features/publishing/server/releases.ts -> teamMembers (team)',
+      'features/publishing/server/previews.ts -> teamMembers (team)',
       'features/retention/server/retention.ts -> idempotencyKeys (kernel)'
     ])
   })

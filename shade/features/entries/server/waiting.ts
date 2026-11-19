@@ -6,7 +6,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
  * The versions of an entry something waits to publish (decision 0013; E4 point 2): each goes live as it was kept,
  * whatever was saved since, so the versions' retention leaves them and what belongs to an entry beside its versions
  * (the website's local styles of its nodes) stays while one of them has it. Who waits says so here: a trusted plugin
- * through its manifest's `keptVersions`, core's own parts through `registerKeptVersions`.
+ * through its manifest's `keptVersions`.
  */
 
 /**
@@ -17,13 +17,8 @@ import { createRegistry } from '../../../kernel/registry.ts'
  */
 export type KeptVersions = (db: DbOrTx, collection: string, entryId?: string) => SQLWrapper
 
-/** By owner: a plugin's name, or `core:<part>` for core's own (plugin names have no colon). */
+/** By owner: the plugin's name. */
 const owners = createRegistry<KeptVersions>('kept versions of')
-
-/** Core's own parts register what they wait to publish (publishing's releases, schedules and reviews). */
-export function registerKeptVersions(part: string, kept: KeptVersions): void {
-  owners.register(`core:${part}`, kept)
-}
 
 /** A plugin's `keptVersions` (its manifest part), and forgetting it when the catalog loads again. */
 export function registerPluginKeptVersions(plugin: string, kept: KeptVersions): void {

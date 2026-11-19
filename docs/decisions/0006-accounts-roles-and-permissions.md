@@ -378,7 +378,7 @@ What changed against the old records:
     - 14.2. **`systemContext(ctx, name, via)`** (`kernel/context.ts`) builds it, once, from the context it is given (as
       `asPlugin` does): the schedules' and the queue's contexts on the worker, sending core's email for a person,
       reading the site's public addresses. No context is built by hand any more. The audit log shows `system: <name>`
-      (`system: publishing.schedules`, `system: retention`). Made over a plugin's context it is no plugin's
+      (`system: publishing.build-hooks.sweep`, `system: retention`). Made over a plugin's context it is no plugin's
       (`pluginOfContext` answers null): the system's actions never mix with the plugin's checks (its email, its
       capabilities).
     - 14.3. **The email service checks a permission** like every service ([0004](0004-the-code-and-the-api.md)):

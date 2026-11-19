@@ -61,9 +61,9 @@ function define(group: RouteGroup, role: 'admin' | 'public'): void {
     .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), featureOn('search'), rateLimit(LIMITS.contentSearch), read.search)
     .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), listSearchLimit, read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
-    // Core previews (C14): what a preview link shows, a draft or a release, in the published shapes. The token travels
+    // Core previews (C14): what a preview link shows, a draft or a version set, in the published shapes. The token travels
     // in the query, which no log keeps (the request log names the route's pattern only).
-    .get('/preview', doc({ summary: 'What a preview link shows: an entry\'s draft or a release, in the published shapes', query: ContentPreviewQuery }), read.preview)
+    .get('/preview', doc({ summary: 'What a preview link shows: an entry\'s draft or a version set, in the published shapes', query: ContentPreviewQuery }), read.preview)
     // Whatever else is asked: a plugin's read model under its prefix, or 404.
     .get('/*', read.pluginRead)
 }

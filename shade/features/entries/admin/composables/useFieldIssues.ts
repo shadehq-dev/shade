@@ -19,14 +19,6 @@ export interface FieldTranslating {
   missing: ReadonlySet<string>
   /** The default language's value at a path (`fields.2.options`), for fields translated line by line. */
   defaultAt?: (path: string) => unknown
-  /**
-   * Paths of translated text that is out of date: the default language's text changed after it was translated
-   * (decision 0005 point 7.1). Each shows that text, and `markDone` when the member may mark it as done.
-   */
-  outdated?: ReadonlySet<string>
-  /** The default language's text at a path as plain text, for an out-of-date field. */
-  sourceTextAt?: (path: string) => string
-  markDone?: (path: string) => Promise<void>
 }
 
 /** The value at a dotted path (`items.2.label`) in plain data. */

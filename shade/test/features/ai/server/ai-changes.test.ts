@@ -7,7 +7,7 @@ import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../featu
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
-import { listAiChanges, pendingAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
+import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -134,17 +134,8 @@ describe('AI changes', () => {
     const post = await createEntry(asAi(), POSTS, { data: { title: 'Weg', slug: 'weg' } })
     await deleteEntry(admin(), POSTS, post.id)
     expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])
-    expect(await pendingAiChanges(admin())).toEqual([])
     await restoreEntry(admin(), POSTS, post.id)
     expect((await listAiChanges(admin(), { pendingOnly: true })).items.map(change => change.entryId)).toEqual([post.id])
-  })
-
-  it('gives the review queue every pending AI change, oldest first, however many wait', async () => {
-    const ids: string[] = []
-    for (let i = 0; i < 105; i++) ids.push((await createEntry(asAi(), POSTS, { data: { title: `Bericht ${i}`, slug: `bericht-${i}` } })).id)
-    const pending = await pendingAiChanges(admin())
-    expect(pending).toHaveLength(105)
-    expect(pending.map(change => change.entryId)).toEqual(ids)
   })
 
   it('treats a published AI change as reviewed', async () => {

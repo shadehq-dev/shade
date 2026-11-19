@@ -8,14 +8,13 @@ import {
   getSingleton,
   listEntries,
   listEntryVersions,
-  markTranslationDone,
   publishEntry,
   restoreEntryVersion,
   saveEntry,
   setEntryGroups,
   unpublishEntry
 } from '@shadestack/core/services'
-import { CreateEntryInput, EntryGroupsInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput, TranslationDoneInput } from '@shadestack/core/schema'
+import { CreateEntryInput, EntryGroupsInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -59,6 +58,3 @@ export const versionChanges = async (c: Ctx) =>
 /** The team groups an entry belongs to, and setting them (decision 0006 point 17): admins only, session only. */
 export const groups = async (c: Ctx) => c.json(await getEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id')))
 export const setGroups = async (c: Ctx) => c.json(await setEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, EntryGroupsInput)))
-/** Marks an out-of-date translated field as done (decision 0005 point 7.1): the language's out-of-date paths after it. */
-export const translationDone = async (c: Ctx) =>
-  c.json(await markTranslationDone(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, TranslationDoneInput)))

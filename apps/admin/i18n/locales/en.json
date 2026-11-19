@@ -139,8 +139,6 @@
       "organisations": "Organisations",
       "channels": "Channels",
       "contacts": "Contacts",
-      "reviews": "Reviews",
-      "releases": "Releases",
       "privacy": "Personal data",
       "audit": "Audit log",
       "errors": "Errors",
@@ -158,7 +156,6 @@
         "plugins": "Plugins",
         "records": "Records"
       },
-      "reviewQueue": "Review queues",
       "trash": "Trash"
     },
     "dashboard": {
@@ -177,19 +174,6 @@
         "greeting": {
           "label": "Greeting",
           "description": "A greeting and your quick actions: the media library."
-        },
-        "waiting": {
-          "label": "Waiting for you",
-          "description": "What waits for review, as a count with a link.",
-          "reviews": "Nothing waits for review | 1 item waits for review | {count} items wait for review"
-        },
-        "reviews": {
-          "label": "Waiting for review",
-          "description": "The first five requests in the review queue, with who sent them and when.",
-          "none": "Nothing waits for review.",
-          "failed": "The review queue could not be loaded.",
-          "someone": "Someone",
-          "open": "Open the reviews"
         },
         "editedLately": {
           "label": "Edited lately",
@@ -307,9 +291,6 @@
       "sameInEveryLanguage": "The same in every language. Change it in {language}.",
       "notTranslated": "Not translated yet: shows the {language} text",
       "readOnly": "Read only: your role can see this field but not change it",
-      "outdated": "Out of date",
-      "newSourceText": "New {language} text:",
-      "markDone": "Mark as done",
       "select": {
         "clear": "Clear the choice"
       },
@@ -322,7 +303,7 @@
     },
     "backgroundWork": {
       "title": "Background work is not running: no worker container answers",
-      "description": "Scheduled publish, retention, email retries and the plugins' schedules wait until a worker runs. Ask whoever runs this instance to start one.",
+      "description": "Retention, email retries, the plugins' schedules and their jobs, scheduled publishes among them, wait until a worker runs. Ask whoever runs this instance to start one.",
       "lastSeen": "The last heartbeat came in at {at}, from {worker}.",
       "technical": "A worker is a container with the worker container role: SHADE_API_ROLE=worker."
     },
@@ -335,7 +316,6 @@
         "rebuild": "Rebuilds",
         "build": "Builds",
         "redirects": "Redirects",
-        "releases": "Releases",
         "plugins": "Plugins",
         "audit": "Audit log",
         "errors": "Error log",
@@ -350,7 +330,6 @@
         "privacy": "Privacy",
         "publishing": "Publishing",
         "retention": "Retention",
-        "reviews": "Reviews",
         "webhooks": "Webhooks",
         "channels": "Channels",
         "protection": "Protection",
@@ -403,9 +382,6 @@
         "register": "Register",
         "start": "Start",
         "stop": "Stop",
-        "schedule": "Schedule",
-        "unschedule": "Unschedule",
-        "send-back": "Send back",
         "withdraw": "Withdraw",
         "roles": "Give roles",
         "confirm": "Confirm",

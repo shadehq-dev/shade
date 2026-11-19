@@ -109,7 +109,7 @@ export const PARTS: Record<string, Part> = {
   // The trash (decision 0005 point 14): above entries and media, each of which keeps its own mark, restore and delete forever.
   'trash': { layer: 'content', uses: ['entries'], role: 'the Trash screen of entries and media, emptying it, and the trash period under Retention' },
 
-  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, schedules, reviews, releases' },
+  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, previews' },
 
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // The calendars and the user roles' memberships (decision 0011)

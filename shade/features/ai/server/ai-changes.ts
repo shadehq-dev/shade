@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../publishing/shared/index.ts'
@@ -11,7 +11,6 @@ import { columnName, listCollections } from '../../entries/shared/index.ts'
 import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
 import { column, notInTrash, resolveModel, writtenByAi, type Model } from '../../entries/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
-import { registerPendingAiChanges } from '../../publishing/server/index.ts'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
@@ -50,10 +49,10 @@ function partsOf(model: Model) {
   }
 }
 
-/** One collection's AI changes matching `conditions`, oldest or newest first, at most `limit` (none: all of them). */
-async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[], order: 'oldest' | 'newest', limit?: number): Promise<{ items: AiChange[], total: number }> {
+/** One collection's AI changes matching `conditions`, newest first, at most `limit`. */
+async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[], limit: number): Promise<{ items: AiChange[], total: number }> {
   const parts = partsOf(model)
-  // An entry in the trash has nothing to review until it is restored (decision 0005 point 14).
+  // An entry in the trash has nothing to publish or revert until it is restored (decision 0005 point 14).
   const where = and(writtenByAi(model.slug, parts.id), notInTrash(model.slug, parts.mainId), ...conditions)
   const query = ctx.db
     .select({
@@ -70,9 +69,9 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
     .from(parts.versions)
     .innerJoin(parts.main, eq(parts.mainId, parts.parent))
     .where(where)
-    .orderBy(order === 'oldest' ? asc(parts.created) : desc(parts.created))
+    .orderBy(desc(parts.created))
   const [rows, [total]] = await Promise.all([
-    limit === undefined ? query : query.limit(limit),
+    query.limit(limit),
     ctx.db.select({ value: count() }).from(parts.versions).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
   ])
   const names = await teamMemberNames(ctx.db, rows.map(row => row.authorId as string | null))
@@ -94,7 +93,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
   }
 }
 
-/** Nobody reviewed it yet: still the entry's latest version, and not published (a person publishing it counts as a review). */
+/** Nobody looked at it yet: still the entry's latest version, and not published (a person publishing it counts as a review). */
 function pending(model: Model): SQL[] {
   const parts = partsOf(model)
   return [eq(parts.latest, parts.id), or(isNull(parts.published), ne(parts.published, parts.id))!]
@@ -105,7 +104,7 @@ function pending(model: Model): SQL[] {
  * role the author has now), in every versioned collection the reader may read (pages, posts, a plugin's; decision
  * 0012 point 14).
  * - Permission: `content.read`; each collection also needs its own read action.
- * - Filters: `collection`, `entryId`, `pendingOnly` (nobody reviewed it yet: still the entry's latest version, and
+ * - Filters: `collection`, `entryId`, `pendingOnly` (nobody published it yet: still the entry's latest version, and
  *   not published — a person publishing it counts as a review).
  * - `previousVersionId`: the version just before, for the diff and revert (null: the AI made the entry).
  * Each collection is queried for the first `page × perPage` rows; merged by date, that holds the requested page.
@@ -119,30 +118,16 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
     const conditions: SQL[] = []
     if (parsed.entryId) conditions.push(eq(parts.parent, normalizeUuid(parsed.entryId) ?? parsed.entryId))
     if (parsed.pendingOnly) conditions.push(...pending(model))
-    return aiChangesIn(ctx, model, conditions, 'newest', offset + limit)
+    return aiChangesIn(ctx, model, conditions, offset + limit)
   }))
   const items = results.flatMap(result => result.items).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(offset, offset + limit)
   return { items, total: results.reduce((sum, result) => sum + result.total, 0), page: parsed.page, perPage: parsed.perPage }
 }
 
 /**
- * Every unreviewed AI change the reader may read, oldest first, for the review queue and its badge (decision 0012
- * point 14): none left out, however many wait. At most one per entry (only its latest version waits).
- * - Permission: `content.read`; each collection also needs its own read action.
- */
-export async function pendingAiChanges(ctx: ServiceContext): Promise<AiChange[]> {
-  assertCan(ctx.actor, 'content.read')
-  const results = await Promise.all(readable(ctx).map(model => aiChangesIn(ctx, model, pending(model), 'oldest')))
-  return results.flatMap(result => result.items).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-}
-
-// The review queue shows the pending AI changes (decision 0012); publishing asks for them through this hook.
-registerPendingAiChanges(pendingAiChanges)
-
-/**
  * Undoes an AI change by restoring the version before it, so the revert is itself a new, auditable version.
  * - Permission: updating the entry (`collections.<slug>.update`); an AI user may not revert
- *   (FORBIDDEN): reviewing AI changes is a human decision.
+ *   (FORBIDDEN): undoing AI changes is a human decision.
  * - NOT_FOUND for unknown versions and for versions no AI account wrote; VALIDATION when the change has no previous
  *   version (the AI made the entry: delete it instead).
  * - CONFLICT when the change is no longer the entry's latest version: reverting it would undo the later versions too,

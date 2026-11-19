@@ -124,7 +124,7 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
 /**
  * What changed from the version `since` (another of the entry's; none: an empty entry) to the version `versionId`,
  * field by field (`diffEntryData`), both read in `locale`, the words of a json field's changes in that language (the
- * default one without it): the version history, reviews and AI changes. A field the actor's role hides is never among
+ * default one without it): the version history and AI changes. A field the actor's role hides is never among
  * them (decision 0006 point 16). Permission: read. NOT_FOUND unless both belong to the entry.
  */
 export async function compareEntryVersions(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { since?: string, locale?: string } = {}): Promise<FieldChange[]> {

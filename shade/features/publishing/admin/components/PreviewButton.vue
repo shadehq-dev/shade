@@ -7,11 +7,11 @@ import type { PreviewFrontend, PreviewLinkResult, PreviewShare } from '../../sha
  * saved first, so it shows what was typed), on the one frontend with a preview route or the one chosen. *Share a
  * preview link…* makes a link of 1, 3 or 7 days for someone outside the team, lists the share links made, and revokes
  * one. Shown only while a frontend has a preview route (Settings, Other frontends).
- * - `target`: an entry (`collection`, `id`, and the language being edited) or a release (`release`).
+ * - `target`: an entry (`collection`, `id`, and the language being edited).
  * - `save`: saves pending changes first; false stops.
  */
 const props = defineProps<{
-  target: { collection: string, id: string, locale?: string | null } | { release: string }
+  target: { collection: string, id: string, locale?: string | null }
   save?: () => Promise<boolean>
 }>()
 
@@ -21,8 +21,8 @@ const confirm = useConfirm()
 
 const { data: frontends } = await useFetch<PreviewFrontend[]>('/api/previews/frontends', { key: 'preview-frontends', default: () => [] })
 
-const base = computed(() => ('release' in props.target ? `/api/releases/${props.target.release}` : `/api/collections/${props.target.collection}/${props.target.id}`))
-const locale = computed(() => ('release' in props.target ? undefined : props.target.locale ?? undefined))
+const base = computed(() => `/api/collections/${props.target.collection}/${props.target.id}`)
+const locale = computed(() => props.target.locale ?? undefined)
 
 /** Makes a link; a share's with its hours. */
 async function make(frontendId: string, shareHours?: number): Promise<PreviewLinkResult> {

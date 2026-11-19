@@ -49,8 +49,8 @@ export interface FieldCheckResult {
  * A plugin's check of a json field's value (manifest `fieldChecks`): `check` gets the value as it arrives (the check's
  * own `empty()` when there is none), where it runs, and `stored`, which reads the field's value as it is stored now
  * (undefined for a new entry, and when publishing). `empty` gives a field's value when it holds nothing. `changes`,
- * when there is one, says what changed between two stored values of the field, for a person (the version history,
- * reviews and AI changes): plain data core shows as it is (`ValueChanges`), with the value's words in `locale` where it
+ * when there is one, says what changed between two stored values of the field, for a person (the version history
+ * and AI changes): plain data core shows as it is (`ValueChanges`), with the value's words in `locale` where it
  * has them. Without it the field is compared as a whole.
  */
 export interface FieldCheck {

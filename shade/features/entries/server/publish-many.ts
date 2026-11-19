@@ -12,7 +12,7 @@ import { titleOf } from './title.ts'
 
 /*
  * Publishing several entries at once, all or nothing (`@shadestack/plugin-sdk/server`, experimental; E4 point 1, what a
- * release did, made generic). Core's releases and the editorial plugin publish through it.
+ * release did, made generic). The editorial plugin's releases and schedules publish through it.
  */
 
 /** One entry to put live or take down. `key` names it in the issues; `versionId` is the version to publish (the latest without). */

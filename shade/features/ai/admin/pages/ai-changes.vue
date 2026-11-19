@@ -7,10 +7,11 @@ import type { FieldChange } from '../../../entries/shared'
 definePageMeta({ can: 'content.read' })
 
 /**
- * Changes the AI made through MCP, to pages and to the entries of other collections (decision 0012 point 14), for review:
- * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with
- * the version before it (field by field, a json field as the plugin checking it describes its changes), or reverted, which restores the previous version as
- * a new version.
+ * Changes the AI made through MCP, to pages and to the entries of other collections (decision 0012 point 14), for a
+ * person to look at: awaiting review (still the latest version, not published) or all. Each can be opened in its editor,
+ * compared with the version before it (field by field, a json field as the plugin checking it describes its changes),
+ * published (the AI's version goes live as the person who clicks, decision 0049 point 3), or reverted, which restores
+ * the previous version as a new version.
  */
 const { t } = useI18n()
 const toast = useToast()
@@ -43,8 +44,20 @@ async function openDiff(change: AiChange) {
   diff.value = await $fetch<FieldChange[]>(`${apiOf(change)}/versions/${change.versionId}/changes`, { query: change.previousVersionId ? { since: change.previousVersionId } : {} })
 }
 
-/** Updating the entry, which a revert does. */
+/** Updating the entry, which a revert does; publishing it, which approving does. */
 const canUpdate = (change: AiChange) => can(`collections.${change.collection}.update` as never)
+const canPublish = (change: AiChange) => can(`collections.${change.collection}.publish` as never)
+
+/** Approves: publishes the AI's version as the signed-in person (the entry's publish route checks their right). */
+async function publish(change: AiChange) {
+  try {
+    await $fetch(`${apiOf(change)}/publish`, { method: 'POST', body: { versionId: change.versionId, note: 'Approved AI change' } })
+    toast.add({ title: t('ai.changes.published', { title: change.title }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('ai.changes.publishFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
 
 async function revert(change: AiChange) {
   const ok = await confirm({
@@ -67,6 +80,13 @@ function rowActions(change: AiChange): DropdownMenuItem[] {
   return [
     { label: t('ai.changes.actions.openInEditor'), icon: 'i-lucide-pencil', to: editorOf(change) },
     { label: t('ai.changes.actions.viewChanges'), icon: 'i-lucide-git-compare', onSelect: () => void openDiff(change) },
+    {
+      label: t('ai.changes.actions.publish'),
+      icon: 'i-lucide-upload',
+      // Only a version still awaiting: what is live, or was replaced by a later save, is not the AI's to publish now.
+      disabled: !change.isLatest || change.isPublished || !canPublish(change),
+      onSelect: () => void publish(change)
+    },
     { type: 'separator' },
     {
       label: t('ai.changes.actions.revert'),
@@ -117,7 +137,6 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
           <UDashboardSidebarCollapse />
         </template>
       </UDashboardNavbar>
-      <ReviewTabs />
       <UDashboardToolbar>
         <template #left>
           <USwitch v-model="pendingOnly" :label="t('ai.changes.awaitingReviewOnly')" />

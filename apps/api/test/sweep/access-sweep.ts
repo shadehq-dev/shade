@@ -9,12 +9,9 @@ import {
   createApiToken,
   createCustomRole,
   createTeamAuth,
-  createEntry,
-  createSchedule,
   createTeamMember,
   createAccountAuth,
   listAudit,
-  submitForReview,
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
@@ -31,7 +28,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { apiDocument } from '../../src/http/openapi.ts'
 import { ACCESS, ACTORS, type Actor } from './access-table.ts'
 import { accessPart, accessParts } from './access-parts.ts'
-import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
+import { ADMIN, concrete, fixtures, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
 import { signInTeam, signInAccount, signUpAccount, systemContext } from '../testing/auth.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
@@ -53,8 +50,7 @@ import { testRuntime } from '../testing/runtime.ts'
  * address of its own (so no rate limit answers instead). Ids in paths are made up: a route that checks first refuses
  * before it looks for the row. Some routes are called again in another way, each a line `METHOD /path#variant` of its
  * own (`variantsOf`): on a second collection (`#pages`, which the custom role and the data tokens were not given), on
- * a real row made for that one call (`#real`), on a user's own note or another user's, with a valid webhook
- * signature, or with a real MCP call.
+ * a user's own note or another user's, with a valid webhook signature, or with a real MCP call.
  */
 
 /** The calling test file's part of the sweep (its `import.meta.url`), as a describe block of that file. */
@@ -166,23 +162,14 @@ export function accessSweep(file: string): void {
     const accountSignIn = async (email: string) => (await signUpAccount(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
     const accountSignInAgain = async (email: string) => signInAccount(request, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() })
 
-    let seeded = 0
-    /** A post of its own, saved by the system, for a row made for one call. */
-    const seedPost = async () => (await createEntry(system, POSTS, { data: { title: `Seeded ${++seeded}`, slug: `seeded-${seeded}` } })).id
     const seedNote = async (owner: string) => (await test.db.insert(accountProbeNotes).values({ accountId: owner, text: 'Seeded' }).returning())[0]!.id
 
     /**
-   * The variants of a route, made for each call: a real review request or schedule (one each call: approving one
-   * decides it), a note of the sweep's user or another's, a signed webhook, a real MCP call.
+   * The variants of a route, made for each call: a note of the sweep's user or another's, a signed webhook, a real MCP call.
    */
     function variantsOf(route: string): Record<string, () => Promise<Variant>> {
       const variants: Record<string, () => Promise<Variant>> = {}
       if (onCollection(route)) variants.pages = async () => ({ params: { slug: PAGES }, onPages: true })
-      const review = async () => ({ params: { id: (await submitForReview(system, { collection: POSTS, id: await seedPost() })).id } })
-      if (['POST /api/reviews/:id/approve', 'POST /api/reviews/:id/send-back', 'POST /api/reviews/:id/withdraw'].includes(route)) variants.real = review
-      if (route === 'POST /api/schedules/:id/cancel') {
-        variants.real = async () => ({ params: { id: (await createSchedule(system, { target: { type: 'entry', collection: POSTS, id: await seedPost() }, action: 'publish', date: IN_A_MONTH, time: '12:00' })).id } })
-      }
       if (route === 'DELETE /api/v1/account/account-probe/notes/:id') {
         variants.own = async () => ({ params: { id: await seedNote(accountId) } })
         variants.other = async () => ({ params: { id: await seedNote(otherAccountId) } })

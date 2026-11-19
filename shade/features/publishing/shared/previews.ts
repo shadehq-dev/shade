@@ -3,7 +3,7 @@ import type { PublishedEntry } from '../../entries/shared/index.ts'
 
 /*
  * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; sets E4): a signed link to a
- * frontend's preview route that shows a draft, or a whole set (a release), as it would be published. Plain links live 10 minutes; a share
+ * frontend's preview route that shows a draft, or a whole set (a plugin's), as it would be published. Plain links live 10 minutes; a share
  * link up to 7 days, listed and revocable. Every read checks its maker's rights again.
  */
 
@@ -19,11 +19,11 @@ export const CreatePreviewInput = z.object({
 })
 export type CreatePreviewInput = z.infer<typeof CreatePreviewInput>
 
-/** An entry's preview: the version to show (its latest without one), and the rest as for a release. */
+/** An entry's preview: the version to show (its latest without one), and the rest as for a set. */
 export const CreateEntryPreviewInput = CreatePreviewInput.extend({ versionId: z.uuid().optional() })
 export type CreateEntryPreviewInput = z.infer<typeof CreateEntryPreviewInput>
 
-/** A version set's preview (E4 point 4): the plugin's own name for the set (a release's id), and the rest as for an entry. */
+/** A version set's preview (E4 point 4): the plugin's own name for the set, and the rest as for an entry. */
 export const CreateSetPreviewInput = CreatePreviewInput.extend({ subject: z.string().trim().min(1).max(200) })
 export type CreateSetPreviewInput = z.infer<typeof CreateSetPreviewInput>
 
@@ -54,7 +54,7 @@ export interface PreviewShare {
 }
 
 /**
- * What `GET /api/v1/content/preview?token=…` gives: an entry's draft, or a version set (a release) as it would be
+ * What `GET /api/v1/content/preview?token=…` gives: an entry's draft, or a version set as it would be
  * published, in the published shapes: its `entries`, and what it takes off (`removed`).
  */
 export type ContentPreview

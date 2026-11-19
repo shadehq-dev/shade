@@ -120,7 +120,7 @@ export function pluginReader(plugin: string): Actor {
 
 /**
  * The actor of core's own work that no person started (decision 0006 point 14): `system: <name>` in the audit log
- * (`system: publishing.schedules`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
+ * (`system: publishing.build-hooks.sweep`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
  * background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
  */
 export function systemActor(name: string): Actor {

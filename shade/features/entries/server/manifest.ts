@@ -44,7 +44,7 @@ declare module '../../../kernel/plugins/define' {
      * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
      * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
      * can't be saved. An optional `changes(before, after, { locale })` describes what changed between two values, for
-     * the version history, reviews and AI changes.
+     * the version history and AI changes.
      */
     fieldChecks?: FieldChecks
     /**
