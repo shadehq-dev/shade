@@ -13,7 +13,7 @@ test('shows a plugin\'s list with its counts, and who is on it by status', async
   expect((await page.request.put('/api/plugins/catalog/newsletter-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
   try {
     const address = `lists-${Date.now()}@voorbeeld.test`
-    expect((await page.request.post('/api/v1/user/newsletter-probe/subscribe', { data: { address } })).ok()).toBe(true)
+    expect((await page.request.post('/api/v1/account/newsletter-probe/subscribe', { data: { address } })).ok()).toBe(true)
 
     await page.goto('/email')
     await page.getByTestId('email-tabs').getByRole('link', { name: 'Lists' }).click()

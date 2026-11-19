@@ -51,7 +51,7 @@ describe('the worker container role (decision 0002 point 3)', () => {
   it('the worker container role serves only the health checks', async () => {
     const app = createApp(scheduledRuntime('worker', manualClock()))
     expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health/live', 'GET /health'])
-    for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/user/links', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
+    for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/account/links', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
       expect((await app.request(path)).status, path).toBe(404)
     }
     expect((await app.request('/api/auth/login', { method: 'POST', body: '{}' })).status).toBe(404)

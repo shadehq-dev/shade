@@ -15,11 +15,11 @@ import { isIconSvg, isVoidTag, isWritableTag, writableAttributes, type ResolvedN
 import type { CodeComponents } from './code'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
-import type { UserApi } from '@shadestack/client/render'
+import type { AccountApi } from '@shadestack/client/render'
 
 interface Props {
   nodes: readonly ResolvedNode[]
-  userApi?: UserApi | undefined
+  accountApi?: AccountApi | undefined
   /** A deferred server island's payload, by its key (`serverIslandPayload` of the page's result). */
   payloadOf?: ((key: string) => ServerIslandPayload | undefined) | undefined
   /** The frontend's code components, by name. */
@@ -28,7 +28,7 @@ interface Props {
   context?: unknown
 }
 
-const { nodes, userApi, payloadOf, code, context } = Astro.props
+const { nodes, accountApi, payloadOf, code, context } = Astro.props
 ---
 
 {nodes.map((node) => {
@@ -36,7 +36,7 @@ const { nodes, userApi, payloadOf, code, context } = Astro.props
   if (node.kind === 'element') {
     if (!isWritableTag(node.tag)) return null
     const Tag = node.tag
-    return isVoidTag(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
+    return isVoidTag(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} accountApi={accountApi} payloadOf={payloadOf} code={code} context={context} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
   // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is once `isIconSvg` says it is one.
@@ -47,11 +47,11 @@ const { nodes, userApi, payloadOf, code, context } = Astro.props
     return Object.keys(node.attributes).length ? <shade-code {...writableAttributes(node.attributes)}>{inner}</shade-code> : inner
   }
   const attributes = writableAttributes(node.attributes)
-  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} userApi={userApi} payloadOf={payloadOf} code={code} context={context} /></shade-island>
+  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} accountApi={accountApi} payloadOf={payloadOf} code={code} context={context} /></shade-island>
   const payload = payloadOf?.(node.key)
   if (!payload) return <shade-island {...attributes}></shade-island>
   return (
-    <ShadeServerIsland server:defer payload={payload} attributes={attributes} userApi={userApi}>
+    <ShadeServerIsland server:defer payload={payload} attributes={attributes} accountApi={accountApi}>
       <shade-island slot="fallback" {...attributes}></shade-island>
     </ShadeServerIsland>
   )

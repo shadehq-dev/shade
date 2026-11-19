@@ -6,7 +6,7 @@ import { answerServerIsland, deferServerIslands, islandSecret, serverIslandRoute
 
 const fixture = DEFERRED_FIXTURES[0]!
 const sealed = () => deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV)
-const options = { secret: DEFERRED_ENV.SHADE_ISLAND_SECRET, userApi: { SHADE_API_URL: DEFERRED_ENV.SHADE_API_URL } }
+const options = { secret: DEFERRED_ENV.SHADE_ISLAND_SECRET, accountApi: { SHADE_API_URL: DEFERRED_ENV.SHADE_API_URL } }
 
 describe('the island route (decision 0017)', () => {
   afterEach(() => {
@@ -21,10 +21,10 @@ describe('the island route (decision 0017)', () => {
   it('asks the user API for the session with the visitor\'s cookie, projected to the fields the island reads', async () => {
     const [token] = deferredIslands((await sealed()).nodes)
     const fetcher = vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } }))
-    const request = new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_user.session_token=s; other=1' } })
-    const response = await answerServerIsland(request, { ...options, userApi: { SHADE_API_URL: 'https://api.example', SHADE_USER_URL: 'https://users.example' }, fetcher: fetcher as unknown as typeof fetch })
+    const request = new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_account.session_token=s; other=1' } })
+    const response = await answerServerIsland(request, { ...options, accountApi: { SHADE_API_URL: 'https://api.example', SHADE_ACCOUNT_URL: 'https://accounts.example' }, fetcher: fetcher as unknown as typeof fetch })
     expect(await response.text()).toBe('<p>Welcome back, Sam</p>')
-    expect(fetcher).toHaveBeenCalledWith('https://users.example/api/v1/user/session', { headers: { cookie: 'shade_user.session_token=s' }, signal: expect.any(AbortSignal) })
+    expect(fetcher).toHaveBeenCalledWith('https://accounts.example/api/v1/account/session', { headers: { cookie: 'shade_account.session_token=s' }, signal: expect.any(AbortSignal) })
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
@@ -51,7 +51,7 @@ describe('the island route (decision 0017)', () => {
   it('answers the site\'s own origin at another address of the same site with CORS and credentials, and no other (plan FK1)', async () => {
     const [token] = deferredIslands((await sealed()).nodes)
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } })))
-    const ask = (site: string, origin: string) => new Request(`https://islands.api.example.com/shade-island?island=${token}`, { headers: { 'sec-fetch-site': site, origin, 'cookie': 'shade_user.session_token=s' } })
+    const ask = (site: string, origin: string) => new Request(`https://islands.api.example.com/shade-island?island=${token}`, { headers: { 'sec-fetch-site': site, origin, 'cookie': 'shade_account.session_token=s' } })
     const route = serverIslandRoute(DEFERRED_ENV, { siteOrigin: 'https://www.example.com' })
     const answered = await route(ask('same-site', 'https://www.example.com'))
     expect(answered.status).toBe(200)
@@ -83,7 +83,7 @@ describe('the island route (decision 0017)', () => {
     const down = vi.fn(async () => {
       throw new Error('down')
     })
-    const response = await answerServerIsland(new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_user.session_token=s' } }), { ...options, fetcher: down as unknown as typeof fetch })
+    const response = await answerServerIsland(new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_account.session_token=s' } }), { ...options, fetcher: down as unknown as typeof fetch })
     expect(await response.text()).toBe('<a href="/account">Sign in</a>')
   })
 })

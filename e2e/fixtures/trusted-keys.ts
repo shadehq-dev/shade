@@ -7,6 +7,6 @@
  * (`shade-plugin keys`; for the packages, fixtures/make-packages.ts does it) and put its public key here.
  */
 export const UPLOAD_TEST_KEY = 'shade-tests=Qefmrz5wtFVM6QqV1BGiREmvp6X/E974mNPY7Zq8tN8='
-export const PACKAGE_TEST_KEY = 'shade-tests-packages=oR5+9FRRR/LiMx0KOlHnrcUxIEIvfWL2FJc6LfovyuI='
+export const PACKAGE_TEST_KEY = 'shade-tests-packages=MeZ4LPjRnEQisGGe3PNkq46+0qghIqI00w9iLf5/G6w='
 /** The key of the packages of plugins that build on other plugins (decision 0009; fixtures/make-requires-packages.ts). */
 export const REQUIRES_TEST_KEY = 'shade-tests-requires=xC7LFNXFjlfelDGiJrnTXoEY/q0nA7ysMvPuh71RC0g='

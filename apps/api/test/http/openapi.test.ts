@@ -19,19 +19,19 @@ describe('the OpenAPI document (decision 0011)', () => {
     setPluginSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
     const first = apiDocument(config, plugins)
     expect(apiDocument(config, plugins)).toBe(first)
-    expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/user/pinger/ping', '/api/v1/user/ponger/ping']))
+    expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/account/pinger/ping', '/api/v1/account/ponger/ping']))
 
     // Every tag an operation uses is declared in the document's tags (the user routes use `User`, which was never declared).
     const declared = new Set((first.tags as { name: string }[]).map(tag => tag.name))
     const used = Object.values(first.paths as Record<string, Record<string, { tags: string[] }>>).flatMap(operations => Object.values(operations).flatMap(operation => operation.tags))
-    expect(used).toContain('User')
+    expect(used).toContain('Account')
     expect(used.filter(tag => !declared.has(tag))).toEqual([])
 
     // Switched off: its routes leave the document at once.
     setPluginSwitch(['pinger', 'ponger'], ['pinger'])
     const off = apiDocument(config, plugins)
     expect(off).not.toBe(first)
-    expect(Object.keys(off.paths as object)).not.toContain('/api/v1/user/ponger/ping')
+    expect(Object.keys(off.paths as object)).not.toContain('/api/v1/account/ponger/ping')
     expect(apiDocument(config, plugins)).toBe(off)
 
     // Another load of the plugins (a test, a reload) is another document.

@@ -109,7 +109,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} }, vault, mail,
-    cache: ports.cache, messages: ports.messages, userUrl: 'https://www.example.org'
+    cache: ports.cache, messages: ports.messages, accountUrl: 'https://www.example.org'
   })
   let token = ''
 
@@ -131,7 +131,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
     expect(JSON.stringify(row)).not.toContain(token)
     expect((await getEmailSettings(context())).webhook).toEqual({ set: true, address: null, eventLately: false })
     const renewed = await renewEmailWebhook(context())
-    expect(renewed.webhook!.address).toMatch(/^https:\/\/www\.example\.org\/api\/v1\/user\/email\/events\/[\w-]+$/)
+    expect(renewed.webhook!.address).toMatch(/^https:\/\/www\.example\.org\/api\/v1\/account\/email\/events\/[\w-]+$/)
     await expect(handleEmailWebhook(context(), token, { event: 'hard_bounce', email: 'a@example.org' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 

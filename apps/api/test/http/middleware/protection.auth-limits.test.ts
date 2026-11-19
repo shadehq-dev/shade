@@ -1,4 +1,4 @@
-import { createTeamAuth, createUserAuth } from '@shadestack/core/services'
+import { createTeamAuth, createAccountAuth } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,16 +26,16 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
       reached.push(new URL(request.url).pathname)
       return Response.json({ ok: true })
     }),
-    readUserSession: vi.fn(async () => {
+    readAccountSession: vi.fn(async () => {
       reached.push('/session')
-      return { user: null, headers: new Headers() }
+      return { account: null, headers: new Headers() }
     }),
-    signInUser: vi.fn(async () => {
+    signInAccount: vi.fn(async () => {
       reached.push('/sign-in')
-      return { user: { id: '00000000-0000-4000-8000-000000000000', name: 'Nobody', email: 'nobody@example.test' }, headers: new Headers() }
+      return { account: { id: '00000000-0000-4000-8000-000000000000', name: 'Nobody', email: 'nobody@example.test' }, headers: new Headers() }
     }),
-    signUpUser: vi.fn(through('/sign-up')),
-    requestUserPasswordReset: vi.fn(through('/password-reset'))
+    signUpAccount: vi.fn(through('/sign-up')),
+    requestAccountPasswordReset: vi.fn(through('/password-reset'))
   }
 })
 
@@ -57,7 +57,7 @@ describe('SHADE’s limits in front of Better Auth', () => {
     test = await createTestDatabase()
     redis = testRedis()
     reached.length = 0
-    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -70,10 +70,10 @@ describe('SHADE’s limits in front of Better Auth', () => {
     const runtime = testRuntime({}, { redis: redis.connect() })
     // Made on first use, as the runtime's are (core's auth-loader.ts); the calls above stand in for them.
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+    Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })
     return createApp(runtime)
   }
   type Api = ReturnType<typeof app>
@@ -81,7 +81,7 @@ describe('SHADE’s limits in front of Better Auth', () => {
   const editorLogin = async (api: Api, ip: string, email: string) => postJson(api, '/api/auth/login', { email, password: 'a wrong password' }, { 'x-forwarded-for': ip })
   /** Another account each time, so only the per-address budget is at stake (the per-account ones are tested below). */
   let account = 0
-  const userPost = async (api: Api, path: string, ip: string) => postJson(api, `/api/v1/user${path}`, { email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }, { 'origin': SITE, 'x-forwarded-for': ip })
+  const accountPost = async (api: Api, path: string, ip: string) => postJson(api, `/api/v1/account${path}`, { email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }, { 'origin': SITE, 'x-forwarded-for': ip })
   const editorPost = async (api: Api, path: string, ip: string) => postJson(api, `/api/auth${path}`, '{}', { 'x-forwarded-for': ip })
 
   /** Ten different IPv6 addresses inside one /64. */
@@ -144,26 +144,26 @@ describe('SHADE’s limits in front of Better Auth', () => {
     describe(`a visitor ${what}`, () => {
       it('is limited per IPv4 address', async () => {
         const api = app()
-        await expectLimited(ip => userPost(api, path, ip), Array(10).fill('203.0.113.7'), '203.0.113.7', '198.51.100.7')
+        await expectLimited(ip => accountPost(api, path, ip), Array(10).fill('203.0.113.7'), '203.0.113.7', '198.51.100.7')
       })
 
       it('is limited per IPv6 /64: a fresh address in the same network gets no new budget', async () => {
         const api = app()
-        await expectLimited(ip => userPost(api, path, ip), sameNetwork('2001:db8:a:b'), '2001:db8:a:b::abcd', '2001:db8:a:c::1')
+        await expectLimited(ip => accountPost(api, path, ip), sameNetwork('2001:db8:a:b'), '2001:db8:a:b::abcd', '2001:db8:a:c::1')
       })
 
       it('counts an IPv4-mapped IPv6 address as its IPv4 address', async () => {
         const api = app()
         const addresses = [...Array(5).fill('::ffff:198.51.100.30'), ...Array(5).fill('198.51.100.30')]
-        await expectLimited(ip => userPost(api, path, ip), addresses, '::ffff:c633:641e', '198.51.100.31')
+        await expectLimited(ip => accountPost(api, path, ip), addresses, '::ffff:c633:641e', '198.51.100.31')
       })
 
       it('gets no budget of its own from another spelling of the path', async () => {
         const api = app()
-        for (let i = 0; i < 10; i++) expect((await userPost(api, path, '203.0.113.50')).status).toBe(200)
+        for (let i = 0; i < 10; i++) expect((await accountPost(api, path, '203.0.113.50')).status).toBe(200)
         const before = reached.length
         for (const spelling of [`/${path}`, path.toUpperCase(), `${path}/`, `${path}//`]) {
-          expect((await userPost(api, spelling, '203.0.113.50')).status, spelling).not.toBe(200)
+          expect((await accountPost(api, spelling, '203.0.113.50')).status, spelling).not.toBe(200)
         }
         expect(reached.length).toBe(before)
       })
@@ -174,51 +174,51 @@ describe('SHADE’s limits in front of Better Auth', () => {
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`
-    const userFor = (api: Api, path: string, email: string, ip = fresh()) => postJson(api, `/api/v1/user${path}`, { email, password: 'not-the-password', name: 'Nobody', back: `${SITE}/account` }, { 'origin': SITE, 'x-forwarded-for': ip })
+    const accountFor = (api: Api, path: string, email: string, ip = fresh()) => postJson(api, `/api/v1/account${path}`, { email, password: 'not-the-password', name: 'Nobody', back: `${SITE}/account` }, { 'origin': SITE, 'x-forwarded-for': ip })
 
     it('limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in', async () => {
       const api = app()
-      for (let i = 0; i < 20; i++) expect((await userFor(api, '/sign-in', 'ann@example.test')).status).toBe(200)
+      for (let i = 0; i < 20; i++) expect((await accountFor(api, '/sign-in', 'ann@example.test')).status).toBe(200)
       const before = reached.length
       // The same address in another spelling is the same account.
-      const refused = await userFor(api, '/sign-in', ' ANN@example.test ')
+      const refused = await accountFor(api, '/sign-in', ' ANN@example.test ')
       expect(refused.status).toBe(429)
       expect(refused.headers.get('ratelimit-limit')).toBe('20')
       expect(reached.length, 'a refused attempt never reaches Better Auth').toBe(before)
-      expect((await userFor(api, '/sign-in', 'bob@example.test')).status).toBe(200)
+      expect((await accountFor(api, '/sign-in', 'bob@example.test')).status).toBe(200)
     })
 
     it('sends one inbox 3 sign-up emails an hour; other inboxes still get theirs', async () => {
       const api = app()
-      for (let i = 0; i < 3; i++) expect((await userFor(api, '/sign-up', 'cas@example.test')).status).toBe(200)
+      for (let i = 0; i < 3; i++) expect((await accountFor(api, '/sign-up', 'cas@example.test')).status).toBe(200)
       const before = reached.length
-      const refused = await userFor(api, '/sign-up', 'cas@example.test')
+      const refused = await accountFor(api, '/sign-up', 'cas@example.test')
       expect(refused.status).toBe(429)
       expect(refused.headers.get('ratelimit-limit')).toBe('3')
       expect(reached.length).toBe(before)
-      expect((await userFor(api, '/sign-up', 'dee@example.test')).status).toBe(200)
+      expect((await accountFor(api, '/sign-up', 'dee@example.test')).status).toBe(200)
     })
 
     it('gives reset emails a budget of their own, so sign-up requests never keep the owner from a reset', async () => {
       const api = app()
       // Someone uses up the inbox's sign-up budget, without signing in.
-      for (let i = 0; i < 3; i++) expect((await userFor(api, '/sign-up', 'eva@example.test')).status).toBe(200)
-      expect((await userFor(api, '/sign-up', 'eva@example.test')).status).toBe(429)
+      for (let i = 0; i < 3; i++) expect((await accountFor(api, '/sign-up', 'eva@example.test')).status).toBe(200)
+      expect((await accountFor(api, '/sign-up', 'eva@example.test')).status).toBe(429)
       // The owner still gets a reset link: 3 an hour, then that budget is spent too.
-      for (let i = 0; i < 3; i++) expect((await userFor(api, '/password-reset', 'eva@example.test')).status).toBe(200)
+      for (let i = 0; i < 3; i++) expect((await accountFor(api, '/password-reset', 'eva@example.test')).status).toBe(200)
       const before = reached.length
-      const refused = await userFor(api, '/password-reset', 'eva@example.test')
+      const refused = await accountFor(api, '/password-reset', 'eva@example.test')
       expect(refused.status).toBe(429)
       expect(refused.headers.get('ratelimit-limit')).toBe('3')
       expect(reached.length).toBe(before)
       // Another inbox still gets its reset link.
-      expect((await userFor(api, '/password-reset', 'fay@example.test')).status).toBe(200)
+      expect((await accountFor(api, '/password-reset', 'fay@example.test')).status).toBe(200)
     })
 
     it('refuses these actions without an address, before Better Auth sees them', async () => {
       const api = app()
       for (const body of ['{}', '{"email":42}', '{"email":"not an address"}', 'not json']) {
-        const refused = await api.request('/api/v1/user/sign-in', { method: 'POST', body, headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': fresh() } })
+        const refused = await api.request('/api/v1/account/sign-in', { method: 'POST', body, headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': fresh() } })
         expect(refused.status, body).toBe(422)
       }
       expect(reached).toEqual([])
@@ -227,8 +227,8 @@ describe('SHADE’s limits in front of Better Auth', () => {
 
   it('gives signing in and signing up a budget each, so one never locks the other', async () => {
     const api = app()
-    for (let i = 0; i < 10; i++) await userPost(api, '/sign-up', '203.0.113.60')
-    expect((await userPost(api, '/sign-up', '203.0.113.60')).status).toBe(429)
-    expect((await userPost(api, '/sign-in', '203.0.113.60')).status).toBe(200)
+    for (let i = 0; i < 10; i++) await accountPost(api, '/sign-up', '203.0.113.60')
+    expect((await accountPost(api, '/sign-up', '203.0.113.60')).status).toBe(429)
+    expect((await accountPost(api, '/sign-in', '203.0.113.60')).status).toBe(200)
   })
 })

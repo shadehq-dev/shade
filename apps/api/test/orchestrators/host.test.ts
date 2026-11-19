@@ -43,7 +43,7 @@ describe('the host adapter (decision 0002 point 14)', () => {
     const answer = await host.call('model', { method: 'POST', path: '/items', headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode('hi'), timeoutMs: 5000 })
     expect(answer).toEqual({ status: 201, headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode('made') })
     expect(await host.personalData('model', 'find', { email: 'ann@example.org' })).toEqual({ records: [{ quote: 1 }] })
-    expect(await host.personalData('model', 'erase', { userIds: ['u1'] })).toEqual({ deleted: 1 })
+    expect(await host.personalData('model', 'erase', { accountIds: ['u1'] })).toEqual({ deleted: 1 })
     expect(await host.logs('model', 50)).toEqual(['2026-11-04T10:00:00.000Z host started'])
     expect(await host.metrics('model', '2026-11-04T09:00:00.000Z')).toEqual([sample])
     expect(await host.metrics('model')).toEqual([sample])

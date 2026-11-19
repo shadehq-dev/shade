@@ -109,7 +109,7 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
   // A required capability must be agreed to, on: an optional one may be left off.
   const off = consent.capabilities.filter(item => item.need === 'required' && !item.refusal && accepted[item.name]?.on === false)
   if (missing.length || off.length) {
-    // Each named with what it asks for: "users (role staff: bookings.cancel)", "http (new)".
+    // Each named with what it asks for: "accounts (role host: bookings.cancel)", "http (new)".
     const named = [...missing, ...off].map(item => `${item.name} (${item.more.length ? item.more.join(', ') : 'new'})`)
     throw validation({ key: 'pluginManager.errors.agreeMay' }, 'Agree to what this plugin may do', [{ path: 'accepted', message: `Not agreed to: ${named.join('; ')}` }])
   }
@@ -201,15 +201,15 @@ function stateOf(name: CapabilityName, entry: ResolvedCapability, trust: PluginT
   return { state: 'active', reason: null, needsSetup: false }
 }
 
-/** Whether a capability is skipped only because its settings are not set up on this instance (users' accounts off). */
-const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name === 'users' && env.usersOn === false
+/** Whether a capability is skipped only because its settings are not set up on this instance (accounts' accounts off). */
+const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name === 'accounts' && env.accountsOn === false
 
 /**
  * This instance as the capabilities see it at run time: provider settings (plugin platform design §3.4) read from
- * the services, so `users` is set up only while users' accounts (`user-accounts`) are on.
+ * the services, so `accounts` is set up only while accounts' accounts (`accounts`) are on.
  */
 export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
-  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, usersOn: (await providerStatus(db, 'user-accounts')).ready }
+  return { ...DEFAULT_CAPABILITY_ENVIRONMENT, accountsOn: (await providerStatus(db, 'accounts')).ready }
 }
 
 /** A plugin's capabilities with their states, for the Plugins page. Permission: `plugins.read`. NOT_FOUND for an unknown plugin. */
@@ -288,7 +288,7 @@ async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityNa
   const [row] = await db.select().from(pluginCapabilities).where(and(eq(pluginCapabilities.plugin, plugin), eq(pluginCapabilities.capability, capability)))
   const state = stateOf(capability, entry, declared.trust, row, env)
   if (state.state === 'active') return { entry, why: null }
-  return { entry: null, why: state.needsSetup ? 'skipped: user accounts are off' : REASON_WORDS[state.reason!] }
+  return { entry: null, why: state.needsSetup ? 'skipped: accounts are off' : REASON_WORDS[state.reason!] }
 }
 
 /** The calls a minute to each host a plugin declared in its `network` capability (decision 0008 point 3), or null. */

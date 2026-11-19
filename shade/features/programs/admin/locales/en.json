@@ -76,13 +76,13 @@
       "personalData": "Personal data it keeps",
       "personalDataValue": "{purpose} (about {kept})",
       "kept": {
-        "user": "users",
+        "account": "accounts",
         "person": "people"
       },
       "noPersonalData": "None",
       "loading": "Loading…",
       "needsSecondFactor": "Set up two-factor or a passkey on your account page before you approve a program.",
-      "accountPage": "Account page",
+      "accountPage": "My profile",
       "reauthenticate": "Sign in again",
       "reauthenticateHelp": "Your password with a code from your authenticator app, or with your passkey.",
       "password": "Password",

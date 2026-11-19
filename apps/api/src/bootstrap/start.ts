@@ -1,7 +1,7 @@
 import { hostname } from 'node:os'
 import { runMigrations, type Database } from '@shadestack/core/db'
 import { pendingMigrations, recordUpgrade, upgradeInOrder } from '@shadestack/core/upgrades'
-import { userUrlWarning } from '../config.ts'
+import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
@@ -55,7 +55,7 @@ export async function start(runtime: Runtime): Promise<void> {
   log.info('following changes from other containers')
   await runtime.follow()
   if (config.servePublic) {
-    const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin(), config.userCookieDomain)
+    const warning = accountUrlWarning(config.accountUrl, await runtime.siteOrigin(), config.accountCookieDomain)
     if (warning) log.warn(warning)
   }
 }

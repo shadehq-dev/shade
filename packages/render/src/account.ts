@@ -7,7 +7,7 @@ import type { AccountStatus, AccountStep } from '@shadestack/tree'
  */
 
 /** Who is signed in, as an `account` state holds it. */
-export interface AccountUser {
+export interface AccountAccount {
   name: string
   email: string
 }
@@ -15,7 +15,7 @@ export interface AccountUser {
 /** How a step went, and who is signed in after it (`undefined`: unchanged). */
 export interface AccountAnswer {
   status: Exclude<AccountStatus, 'sending'>
-  user?: AccountUser | null
+  user?: AccountAccount | null
 }
 
 /** The fields each step's form sends: `@shadestack/tree`'s `ACCOUNT_FIELDS` (its schemas stay out of the browser). */
@@ -57,14 +57,14 @@ export function forgetAccountLink(): void {
 }
 
 /** Who a session says is signed in: name and email only, or nobody. */
-function userOf(session: unknown): AccountUser | null {
+function accountOf(session: unknown): AccountAccount | null {
   const user = session && typeof session === 'object' ? (session as { user?: unknown }).user : null
   if (!user || typeof user !== 'object') return null
   const { name, email } = user as { name?: unknown, email?: unknown }
   return { name: typeof name === 'string' ? name : '', email: typeof email === 'string' ? email : '' }
 }
 
-/** The key of SHADE's error in an answer (`users.errors.notConfirmed`), or ''. */
+/** The key of SHADE's error in an answer (`accounts.errors.notConfirmed`), or ''. */
 async function keyOf(response: Response): Promise<string> {
   const body = await response.json().catch(() => null) as { error?: { key?: unknown } } | null
   return typeof body?.error?.key === 'string' ? body.error.key : ''
@@ -90,7 +90,7 @@ function saveFile(name: string, data: unknown): void {
  * only. Emails link back to this page: a confirmation to where they signed up, a reset to where they asked.
  */
 export async function accountStep(base: string, step: AccountStep, fields: Readonly<Record<string, string>>): Promise<AccountAnswer> {
-  const api = `${base}/api/v1/user`
+  const api = `${base}/api/v1/account`
   const call = (path: string, body?: Record<string, string>) => fetch(`${api}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'include',
@@ -102,7 +102,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
     const response = await call('/session')
     if (response.status === 404) return { status: 'unavailable', user: null }
     if (!response.ok) return { status: 'failed' }
-    const user = userOf(await response.json().catch(() => null))
+    const user = accountOf(await response.json().catch(() => null))
     return user ? { status: 'signedIn', user } : { status: 'signedOut', user: null }
   }
   try {
@@ -116,13 +116,13 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
       case 'signIn': {
         const response = await call('/sign-in', { email: fields.email ?? '', password: fields.password ?? '' })
         if (response.ok) return await session()
-        return shared(response) ?? { status: await keyOf(response) === 'users.errors.notConfirmed' ? 'notConfirmed' : 'wrong' }
+        return shared(response) ?? { status: await keyOf(response) === 'accounts.errors.notConfirmed' ? 'notConfirmed' : 'wrong' }
       }
       case 'signUp': {
         // The same answer whether the address has an account or not: its owner gets a link to choose a password.
         const response = await call('/sign-up', { name: fields.fullName ?? '', email: fields.email ?? '', password: fields.password ?? '', back: here })
         if (response.ok) return { status: 'checkEmail' }
-        return shared(response) ?? { status: await keyOf(response) === 'users.errors.passwordLength' ? 'tooShort' : 'failed' }
+        return shared(response) ?? { status: await keyOf(response) === 'accounts.errors.passwordLength' ? 'tooShort' : 'failed' }
       }
       case 'signOut': {
         const response = await call('/sign-out', {})
@@ -147,7 +147,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         // The link's token with the sign-up password: opening the link alone confirms nothing.
         const opened = accountLink()
         if (opened?.kind !== 'confirm') return { status: 'linkExpired' }
-        const response = await call('/account/confirm', { token: opened.token, password: fields.password ?? '' })
+        const response = await call('/confirm', { token: opened.token, password: fields.password ?? '' })
         if (response.ok) {
           link = null
           const after = await session()
@@ -157,13 +157,13 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         return shared(response) ?? { status: 'linkExpired' }
       }
       case 'deleteAccount': {
-        const response = await call('/account/delete', { password: fields.password ?? '' })
+        const response = await call('/delete', { password: fields.password ?? '' })
         if (response.ok) return { status: 'deleted', user: null }
         return shared(response) ?? { status: 'wrong' }
       }
       case 'downloadData': {
         // Their own data (GDPR articles 15 and 20), as a file.
-        const response = await call('/account/data')
+        const response = await call('/data')
         if (!response.ok) return shared(response) ?? { status: 'failed' }
         saveFile('my-data.json', await response.json())
         return { status: 'downloaded' }

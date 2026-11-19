@@ -129,12 +129,12 @@ export function alertRuleNames(): string[] {
 /** A rule's title in `language`; its name for an alert of a rule no part registers any more. */
 const titleOf = (rule: string, language: keyof AlertRuleText): string => RULES.get(rule)?.title[language] ?? rule
 
-// The rules about the error log, usage limits, blocked addresses and outside services; the team's, users', plugins'
+// The rules about the error log, usage limits, blocked addresses and outside services; the team's, accounts', plugins'
 // and the API's protection's register with their parts.
 
 // A usage limit at 80% or 100% (decision 0002 point 17.7): once per limit and level a day, said in plain words.
 const LIMIT_WORDS: Record<LimitName, string> = {
-  'storage': 'Storage', 'database': 'The database', 'entries': 'Entries', 'team-members': 'Team members', 'users': 'Users',
+  'storage': 'Storage', 'database': 'The database', 'entries': 'Entries', 'team-members': 'Team members', 'accounts': 'Accounts',
   'emails-per-day': 'Emails today', 'queued-jobs': 'Queued jobs', 'api-requests': 'API requests this month'
 }
 registerAlertRule({
@@ -142,8 +142,8 @@ registerAlertRule({
   mode: 'checked',
   title: { en: 'A usage limit is nearly or fully reached', nl: 'Een gebruikslimiet is bijna of helemaal bereikt' },
   help: {
-    en: 'One of the limits whoever runs your server set (storage, the database, entries, team members, users, emails a day, queued jobs, API requests) reached 80% or 100%. At 100% new ones are refused; nothing is deleted. See Settings, Usage.',
-    nl: 'Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, gebruikers, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.'
+    en: 'One of the limits whoever runs your server set (storage, the database, entries, team members, accounts, emails a day, queued jobs, API requests) reached 80% or 100%. At 100% new ones are refused; nothing is deleted. See Settings, Usage.',
+    nl: 'Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, accounts, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.'
   },
   check: async (db, _since, now) => {
     const reached = await limitsToAlert(db, now)

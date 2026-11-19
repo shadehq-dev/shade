@@ -12,6 +12,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   nuxtApp.hook('i18n:localeSwitched', ({ newLocale }) => {
     saved.value = newLocale
     // Also on the account, so emails to this editor are in their language. Signed out (sign-in page): ignored.
-    $fetch('/api/account/locale', { method: 'PUT', body: { locale: newLocale } }).catch(() => {})
+    $fetch('/api/me/locale', { method: 'PUT', body: { locale: newLocale } }).catch(() => {})
   })
 })

@@ -1,11 +1,11 @@
 // Every feature's manifest part, so plugins load with all their parts (decision 0004).
 import './manifest-parts.ts'
-// The alert rules of the team and users (review foundation 9): registered with the errors part, from here so their
+// The alert rules of the team and accounts (review foundation 9): registered with the errors part, from here so their
 // front doors don't import errors (settings leads back to the team).
 import '../features/team/server/alerts.ts'
 // Work a member starts in a trusted plugin (decision 0050 point 11): its uninstall forgets the plugin's runs.
 import '../features/team/server/member-runs.ts'
-import '../features/users/server/alerts.ts'
+import '../features/accounts/server/alerts.ts'
 import '../features/health/server/alerts.ts'
 
 export * from '../kernel/context.ts'
@@ -154,7 +154,7 @@ export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry
 // Importing entries into one collection (decision 0005 point 15).
 // Per-field translation state (decision 0005 point 7.1).
 export { markTranslationDone } from '../features/entries/server/translation-state.ts'
-export * from '../features/publishing/server/schedules.ts'
+export * from '../features/publishing/server/scheduled-publications.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'
 export * from '../features/publishing/server/frontends.ts'
@@ -217,9 +217,9 @@ export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTem
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
 export * from '../business/time-rules/server/time-rules.ts'
-export * from '../features/users/server/users.ts'
-export * from '../features/users/server/auth-loader.ts'
-export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'
+export * from '../features/accounts/server/accounts.ts'
+export * from '../features/accounts/server/auth-loader.ts'
+export { assignAccountRoleAs, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../features/accounts/server/roles.ts'
 export { confirmContact, findOrAddContact, getContact, listContacts } from '../business/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0055 point 7.3): the Locations screen's services.

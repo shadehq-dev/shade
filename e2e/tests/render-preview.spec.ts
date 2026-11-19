@@ -21,7 +21,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const SITE = 'http://preview-site.test'
 const ADMIN = 'http://preview-admin.test'
 const OTHER = 'http://preview-other.test'
-const ENV = { NODE_ENV: 'production', SHADE_API_URL: ADMIN, SHADE_USER_URL: SITE }
+const ENV = { NODE_ENV: 'production', SHADE_API_URL: ADMIN, SHADE_ACCOUNT_URL: SITE }
 
 function draft(): RenderResult {
   const island = {

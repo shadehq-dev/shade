@@ -15,11 +15,11 @@ describe('limit maxima', () => {
   afterEach(() => setLimits())
 
   it('keeps whole positive numbers, in bytes for storage and the database', () => {
-    setLimits({ storage: 2, database: 1, entries: 10, users: 0 })
+    setLimits({ storage: 2, database: 1, entries: 10, accounts: 0 })
     expect(limitMax('storage')).toBe(2 * 1024 * 1024)
     expect(limitMax('database')).toBe(1024 * 1024)
     expect(limitMax('entries')).toBe(10)
-    expect(limitMax('users')).toBeNull()
+    expect(limitMax('accounts')).toBeNull()
     expect(limitMax('queued-jobs')).toBeNull()
   })
 })

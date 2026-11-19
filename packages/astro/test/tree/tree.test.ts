@@ -63,11 +63,11 @@ describe('deferred server islands', () => {
     const result = resolvePage({ ...fixture.input, serverIslands: 'defer' })
     const island = result.nodes.find(node => node.kind === 'server-island')!
     expect(island.children).toBeNull()
-    const props = { payload: serverIslandPayload(result, island.key)!, attributes: island.attributes, userApi: { SHADE_API_URL: 'https://admin.example' } }
+    const props = { payload: serverIslandPayload(result, island.key)!, attributes: island.attributes, accountApi: { SHADE_API_URL: 'https://admin.example' } }
     expect(normalizeHtml(await container.renderToString(ShadeServerIsland, { props }))).toBe('<shade-island data-shade-island="si"><p>Hello guest</p></shade-island>')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ user: { name: 'Ada', email: 'ada@example.com' } }))))
     try {
-      const request = new Request('https://site.example/_server-islands/x', { headers: { cookie: 'shade_user.session_token=abc' } })
+      const request = new Request('https://site.example/_server-islands/x', { headers: { cookie: 'shade_account.session_token=abc' } })
       expect(normalizeHtml(await container.renderToString(ShadeServerIsland, { props, request }))).toBe('<shade-island data-shade-island="si"><p>Hello Ada</p></shade-island>')
     } finally {
       vi.unstubAllGlobals()

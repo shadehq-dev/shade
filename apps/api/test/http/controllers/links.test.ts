@@ -51,7 +51,7 @@ describe('signed links on the user API', () => {
   const query = () => `owner=bookings&purpose=booking-cancel&token=${encodeURIComponent(token)}`
 
   it('shows SHADE\'s page, whose form uses the link once', async () => {
-    const page = await api.request(`/api/v1/user/links?${query()}`)
+    const page = await api.request(`/api/v1/account/links?${query()}`)
     expect(page.status).toBe(200)
     expect(page.headers.get('content-security-policy')).toMatch(/^default-src 'none'; style-src 'sha256-/)
     expect(page.headers.get('cache-control')).toBe('no-store')
@@ -60,22 +60,22 @@ describe('signed links on the user API', () => {
     expect(html).toContain(`<input type="hidden" name="token" value="${token}">`)
 
     const form = { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: query() }
-    expect(await (await api.request('/api/v1/user/links', form)).text()).toContain('Cancelled.')
+    expect(await (await api.request('/api/v1/account/links', form)).text()).toContain('Cancelled.')
     expect(used).toBe(1)
-    await api.request('/api/v1/user/links', form)
+    await api.request('/api/v1/account/links', form)
     expect(used).toBe(1)
     // A link that does not work, or a body that is not the form: 404, the same page.
-    expect((await api.request('/api/v1/user/links?owner=bookings&purpose=booking-cancel&token=wrong')).status).toBe(404)
-    expect((await api.request('/api/v1/user/links', { method: 'POST', headers: json, body: '{}' })).status).toBe(404)
+    expect((await api.request('/api/v1/account/links?owner=bookings&purpose=booking-cancel&token=wrong')).status).toBe(404)
+    expect((await api.request('/api/v1/account/links', { method: 'POST', headers: json, body: '{}' })).status).toBe(404)
   })
 
   it('answers the same as data for a frontend\'s own page', async () => {
     const body = JSON.stringify({ owner: 'bookings', purpose: 'booking-cancel', token })
-    const peek = await api.request('/api/v1/user/links/peek', { method: 'POST', headers: json, body })
+    const peek = await api.request('/api/v1/account/links/peek', { method: 'POST', headers: json, body })
     expect(peek.headers.get('cache-control')).toBe('no-store')
     expect(await peek.json()).toMatchObject({ status: 'open', title: 'Cancel booking', action: { button: 'Cancel' } })
-    expect(await (await api.request('/api/v1/user/links/redeem', { method: 'POST', headers: json, body })).json()).toMatchObject({ status: 'closed', text: ['Cancelled.'] })
+    expect(await (await api.request('/api/v1/account/links/redeem', { method: 'POST', headers: json, body })).json()).toMatchObject({ status: 'closed', text: ['Cancelled.'] })
     expect(used).toBe(1)
-    expect(await (await api.request('/api/v1/user/links/peek', { method: 'POST', headers: json, body: JSON.stringify({ owner: 'bookings', purpose: 'booking-cancel', token: 'wrong' }) })).json()).toMatchObject({ status: 'invalid' })
+    expect(await (await api.request('/api/v1/account/links/peek', { method: 'POST', headers: json, body: JSON.stringify({ owner: 'bookings', purpose: 'booking-cancel', token: 'wrong' }) })).json()).toMatchObject({ status: 'invalid' })
   })
 })

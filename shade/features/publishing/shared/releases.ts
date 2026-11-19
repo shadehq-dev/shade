@@ -5,8 +5,8 @@ import * as z from 'zod'
 export const ReleaseStatus = z.enum(['open', 'published'])
 export type ReleaseStatus = z.infer<typeof ReleaseStatus>
 
-export const ReleaseItemAction = z.enum(['publish', 'unpublish'])
-export type ReleaseItemAction = z.infer<typeof ReleaseItemAction>
+export const ReleaseEntryAction = z.enum(['publish', 'unpublish'])
+export type ReleaseEntryAction = z.infer<typeof ReleaseEntryAction>
 
 export const CreateReleaseInput = z.object({
   name: z.string().trim().refine(value => value.length >= 1, { message: 'Required', params: { key: 'common.errors.required' } }).max(120),
@@ -27,19 +27,19 @@ export const ReleaseTarget = z.object({
 })
 export type ReleaseTarget = z.infer<typeof ReleaseTarget>
 
-export const AddToReleaseInput = ReleaseTarget.extend({ action: ReleaseItemAction.default('publish') })
+export const AddToReleaseInput = ReleaseTarget.extend({ action: ReleaseEntryAction.default('publish') })
 export type AddToReleaseInput = z.infer<typeof AddToReleaseInput>
 
 export const PublishReleaseInput = z.object({ note: z.string().trim().max(500).optional() })
 export type PublishReleaseInput = z.infer<typeof PublishReleaseInput>
 
-export interface ReleaseItem {
+export interface ReleaseEntry {
   id: string
   collection: string
   entryId: string
   /** Empty when the page or entry was deleted. */
   title: string
-  action: ReleaseItemAction
+  action: ReleaseEntryAction
   /** The item's state now: `draft`, `published`, or `missing` when it was deleted. */
   status: 'draft' | 'published' | 'missing'
   /** Whether its latest version differs from the live one (for `publish`: there is something to publish). */
@@ -70,11 +70,11 @@ export interface Release {
 }
 
 export interface ReleaseWithItems extends Release {
-  items: ReleaseItem[]
+  items: ReleaseEntry[]
 }
 
 /** The open release a page or entry is in, for its editor. */
 export interface ReleaseMembership {
   release: { id: string, name: string, scheduledAt: string | null }
-  item: { id: string, action: ReleaseItemAction }
+  item: { id: string, action: ReleaseEntryAction }
 }

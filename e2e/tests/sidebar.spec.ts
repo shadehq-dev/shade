@@ -18,7 +18,7 @@ test('the sidebar holds daily work, and the settings area its own menu', async (
   await sidebar.getByTestId('settings-link').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   const menu = page.getByTestId('settings-nav')
-  for (const group of ['Site', 'People', 'Connections', 'Plugins', 'Records']) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
+  for (const group of ['Site', 'Team', 'Accounts & contacts', 'Connections', 'Plugins', 'Records']) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
   await menu.getByRole('link', { name: 'Audit log' }).click()
   await expect(page).toHaveURL(/\/audit$/)
   await expect(page.getByTestId('settings-nav')).toBeVisible()

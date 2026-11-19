@@ -44,7 +44,7 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
 }
 
 /*
- * Signing in and the editor's own account (routes/api.ts: /api/auth, /api/account). Sessions, passwords, two-factor
+ * Signing in and the editor's own account (routes/api.ts: /api/auth, /api/me). Sessions, passwords, two-factor
  * and passkeys are Better Auth's (runtime.auth); these actions keep the admin's API and add SHADE's rules and audit
  * entries. Only the passkey ceremonies reach Better Auth's own endpoints (`/api/auth/passkey/*`), because they run
  * in the browser with its client. Inputs are parsed before counting, so malformed requests are refused without

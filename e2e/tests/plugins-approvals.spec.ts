@@ -66,7 +66,7 @@ test('approves a server package nobody signed after signing in again with a pass
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 
     // A passkey on the account page.
-    await admin.goto('/account')
+    await admin.goto('/profile')
     await admin.getByPlaceholder('Name, for example "Work laptop"').fill('Approval key')
     await admin.getByLabel('Password for the new passkey').fill(password)
     await admin.getByRole('button', { name: 'Add passkey' }).click()

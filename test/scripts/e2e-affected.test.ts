@@ -28,7 +28,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
 
   it('runs the full suite for what every spec stands on, and says why', () => {
     for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/features/team/server/auth.ts',
-      'shade/features/users/server/users.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
+      'shade/features/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
       'e2e/servers.ts', 'scripts/test-database.mjs', 'scripts/locked.mjs', 'pnpm-lock.yaml', 'apps/api/package.json', 'deploy/compose.yml',
       'docker-compose.yml', 'apps/api/Dockerfile', 'shade/plugin-sdk/contract.json', 'shade/features/media/feature.ts']) {
       const scope = e2eScope([file], SPECS)

@@ -127,20 +127,20 @@ describe('password hashing limit', () => {
     const hash = await hashPassword('correct horse battery staple')
     limitPasswordHashing(1)
     scryptControl.held = true
-    const first = hashPassword('first', { line: 'users' })
-    const visitors = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
+    const first = hashPassword('first', { line: 'accounts' })
+    const visitors = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'accounts' }))
     expect(PASSWORD_HASH_LINE.maxWaiting).toBe(50)
-    expect(passwordHashing()).toEqual({ running: 1, team: 0, users: 50 })
+    expect(passwordHashing()).toEqual({ running: 1, team: 0, accounts: 50 })
 
     // The 51st visitor is refused at once: a busy server, never a wrong password.
-    await expect(hashPassword('one too many', { line: 'users' })).rejects.toMatchObject(busy)
-    const refused = await verifyPassword('correct horse battery staple', hash, { line: 'users' }).catch((error: unknown) => error)
+    await expect(hashPassword('one too many', { line: 'accounts' })).rejects.toMatchObject(busy)
+    const refused = await verifyPassword('correct horse battery staple', hash, { line: 'accounts' }).catch((error: unknown) => error)
     expect(isShadeError(refused) && refused.code).toBe('UNAVAILABLE')
 
     // Editors wait in their own line, and the place that frees up goes to them before the visitors who came first.
     const editor = verifyPassword('correct horse battery staple', hash)
     const editorHash = hashPassword('editor', { line: 'team' })
-    expect(passwordHashing()).toEqual({ running: 1, team: 2, users: 50 })
+    expect(passwordHashing()).toEqual({ running: 1, team: 2, accounts: 50 })
     await finishFirst()
     expect(scryptControl.order.slice(-1)).toEqual(['correct horse battery staple'])
     await finishFirst()
@@ -158,7 +158,7 @@ describe('password hashing limit', () => {
     scryptControl.held = false
     for (const run of scryptControl.waiting.splice(0)) run()
     await Promise.allSettled([...visitors, ...editors])
-    expect(passwordHashing()).toEqual({ running: 0, team: 0, users: 0 })
+    expect(passwordHashing()).toEqual({ running: 0, team: 0, accounts: 0 })
   })
 
   it('refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line', async () => {
@@ -167,25 +167,25 @@ describe('password hashing limit', () => {
     scryptControl.held = true
     const first = hashPassword('first')
     const editor = hashPassword('editor')
-    const visitor = hashPassword('visitor', { line: 'users' })
+    const visitor = hashPassword('visitor', { line: 'accounts' })
     const settled = vi.fn()
     editor.then(settled, settled)
     visitor.then(settled, settled)
 
     await vi.advanceTimersByTimeAsync(PASSWORD_HASH_LINE.waitMs - 1)
     expect(settled).not.toHaveBeenCalled()
-    expect(passwordHashing()).toEqual({ running: 1, team: 1, users: 1 })
+    expect(passwordHashing()).toEqual({ running: 1, team: 1, accounts: 1 })
     await vi.advanceTimersByTimeAsync(1)
     await expect(editor).rejects.toMatchObject(busy)
     await expect(visitor).rejects.toMatchObject(busy)
     expect(PASSWORD_HASH_LINE.waitMs).toBe(10_000)
-    expect(passwordHashing()).toEqual({ running: 1, team: 0, users: 0 })
+    expect(passwordHashing()).toEqual({ running: 1, team: 0, accounts: 0 })
 
     // The one that was running is not timed out (only waiting is), and its place is free again afterwards.
     scryptControl.held = false
     scryptControl.waiting.shift()!()
     expect(await first).toMatch(/^scrypt\$/)
-    expect(passwordHashing()).toEqual({ running: 0, team: 0, users: 0 })
+    expect(passwordHashing()).toEqual({ running: 0, team: 0, accounts: 0 })
     expect(await hashPassword('next')).toMatch(/^scrypt\$/)
     expect(scryptControl.order).toEqual(['first', 'next'])
   })
@@ -195,14 +195,14 @@ describe('password hashing limit', () => {
     limitPasswordHashing(1)
     scryptControl.held = true
     const first = hashPassword('first')
-    const second = hashPassword('second', { line: 'users' })
+    const second = hashPassword('second', { line: 'accounts' })
     await vi.advanceTimersByTimeAsync(PASSWORD_HASH_LINE.waitMs - 1)
     await finishFirst()
     expect(scryptControl.order).toEqual(['first', 'second'])
     // A third joins the line just after; the second's ten seconds pass without touching it or the second.
-    const third = hashPassword('third', { line: 'users' })
+    const third = hashPassword('third', { line: 'accounts' })
     await vi.advanceTimersByTimeAsync(2)
-    expect(passwordHashing()).toEqual({ running: 1, team: 0, users: 1 })
+    expect(passwordHashing()).toEqual({ running: 1, team: 0, accounts: 1 })
     scryptControl.held = false
     scryptControl.waiting.shift()!()
     expect(await first).toMatch(/^scrypt\$/)

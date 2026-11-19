@@ -139,7 +139,7 @@ describe('custom roles', () => {
     let creating: Promise<unknown> | null = null
     await test.db.transaction(async (tx) => {
       // Another admin's create of the same key, not yet committed.
-      await tx.insert(tables.customRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
+      await tx.insert(tables.teamRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
       creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
       await new Promise(resolve => setTimeout(resolve, 150))
     })
@@ -152,8 +152,8 @@ describe('custom roles', () => {
     const saves: Promise<unknown>[] = []
     await test.db.transaction(async (tx) => {
       // The role's delete, as deleteCustomRole does it: the role held, nobody has it, gone; not yet committed.
-      await tx.select().from(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key)).for('update')
-      await tx.delete(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key))
+      await tx.select().from(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key)).for('update')
+      await tx.delete(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key))
       saves.push(
         createTeamMember(admin(), { email: 'finn@example.test', name: 'Finn', role: 'editor', customRole: blogEditor.key }).catch((error: unknown) => error),
         updateTeamMember(admin(), eva.id, { customRole: blogEditor.key }).catch((error: unknown) => error)

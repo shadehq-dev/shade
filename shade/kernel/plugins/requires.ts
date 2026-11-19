@@ -1,5 +1,5 @@
 import { isRangeWithinMajor, satisfiesVersion } from './compat.ts'
-import { sharedUserRolesOf, abilityRef, userRoleAbilities, userRolesOf } from './user-roles.ts'
+import { sharedAccountRolesOf, abilityRef, accountRoleAbilities, accountRolesOf } from './account-roles.ts'
 
 /*
  * Plugins that build on other plugins (decision 0009): a manifest's `requires` names them with the versions it works
@@ -19,10 +19,10 @@ export interface RequiringPlugin {
   /** Its own collections, by slug (the collections feature part). */
   collections?: readonly { slug: string }[] | unknown
   /** What it shares with the plugins that require it (decisions 0009, 0011). */
-  shares?: { collections?: readonly string[] | unknown, userRoles?: readonly string[] | unknown } | unknown
-  /** Its part of users, with its user roles (decision 0011, the users feature part). */
-  users?: unknown
-  /** Its routes, whose `auth: { user: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
+  shares?: { collections?: readonly string[] | unknown, accountRoles?: readonly string[] | unknown } | unknown
+  /** Its part of accounts, with its account roles (decision 0011, the accounts feature part). */
+  accounts?: unknown
+  /** Its routes, whose `auth: { account: '<plugin>:<ability>' }` may name a required plugin's ability (decision 0011). */
   server?: { routes?: readonly { method?: unknown, path?: unknown, auth?: unknown }[] | unknown } | unknown
 }
 
@@ -87,20 +87,20 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
 }
 
 /**
- * User routes that need an ability of another plugin (`auth: { user: 'appointments:bookings.read' }`, decision
+ * Account routes that need an ability of another plugin (`auth: { account: 'appointments:bookings.read' }`, decision
  * 0011), each with the plugin it is about: only one a plugin it requires gives through a role it shares
- * (`shares.userRoles`). Another plugin's roles are that plugin's to offer, as its collections are (decision
- * 0009). The users feature part refuses the whole set with these; the API's start leaves such a plugin out instead
+ * (`shares.accountRoles`). Another plugin's roles are that plugin's to offer, as its collections are (decision
+ * 0009). The accounts feature part refuses the whole set with these; the API's start leaves such a plugin out instead
  * (`withRequirementsMet`), so an update of the required plugin that shares less never stops the instance.
  */
-export function sharedUserAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
+export function sharedAccountAbilityProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
   const byName = new Map(plugins.map(plugin => [plugin.name, plugin]))
   return plugins.flatMap((plugin) => {
     const server = plugin.server as { routes?: unknown } | undefined
     const routes = Array.isArray(server?.routes) ? server.routes as { method?: unknown, path?: unknown, auth?: unknown }[] : []
     return routes.flatMap((route) => {
-      const auth = route?.auth as { user?: unknown } | undefined
-      const ref = auth && typeof auth === 'object' ? abilityRef(auth.user) : null
+      const auth = route?.auth as { account?: unknown } | undefined
+      const ref = auth && typeof auth === 'object' ? abilityRef(auth.account) : null
       if (!ref?.plugin) return []
       const key = `${String(route.method)} ${String(route.path)}`
       const owner = ref.plugin
@@ -110,9 +110,9 @@ export function sharedUserAbilityProblems(plugins: readonly RequiringPlugin[]): 
       const provider = byName.get(owner)
       // A required plugin that is missing is the requirement checks' problem.
       if (!provider) return []
-      const roles = userRolesOf(provider)
-      const shared = sharedUserRolesOf(provider).filter(role => userRoleAbilities(roles, role).includes(ref.ability))
-      return shared.length ? [] : problem(`which no user role the ${owner} plugin shares gives (shares.userRoles)`)
+      const roles = accountRolesOf(provider)
+      const shared = sharedAccountRolesOf(provider).filter(role => accountRoleAbilities(roles, role).includes(ref.ability))
+      return shared.length ? [] : problem(`which no account role the ${owner} plugin shares gives (shares.accountRoles)`)
     })
   })
 }
@@ -221,7 +221,7 @@ export function orderByRequirements<P extends RequiringPlugin>(plugins: readonly
 /**
  * The plugins of a set whose requirements are met, and those left out with why: a plugin whose required plugin is
  * missing, of another version, in a cycle, or itself left out; or one granted a collection of another plugin that it
- * does not require or that no longer shares it (an update of that plugin shares less), or whose user route needs an
+ * does not require or that no longer shares it (an update of that plugin shares less), or whose account route needs an
  * ability no shared role of that plugin gives any more (decision 0011). For the API's start, which
  * leaves such a plugin out (and says why) instead of not starting at all.
  */
@@ -229,7 +229,7 @@ export function withRequirementsMet<P extends RequiringPlugin>(plugins: readonly
   let kept = [...plugins]
   const leftOut: { plugin: P, problem: string }[] = []
   for (;;) {
-    const problems = [...requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name))), ...sharedUseProblems(kept), ...sharedUserAbilityProblems(kept)]
+    const problems = [...requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name))), ...sharedUseProblems(kept), ...sharedAccountAbilityProblems(kept)]
     if (!problems.length) return { plugins: kept, leftOut }
     const failing = new Map<string, string>()
     for (const { plugin, problem } of problems) if (!failing.has(plugin)) failing.set(plugin, problem)

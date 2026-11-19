@@ -20,7 +20,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 - `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notify_channel_choices` (user id, channel,
   when chosen: the person's opt-in), kept by account id without a foreign key, found, downloaded and erased with the
   person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotifyChannels` read and
-  write only the choice of the signed-in user of the plugin's user route (`requestUserOf`), among the channels the
+  write only the choice of the signed-in user of the plugin's user route (`requestAccountOf`), among the channels the
   plugin declares; another plugin's channels stay as chosen.
 - `shade/features/notify/server/notify.ts` (foundation): `routeFor` decides a message's channels when it goes (at
   once, or when a planned one is due): the person's chosen channels (email when none), each declared by the plugin,

@@ -70,9 +70,9 @@ export async function listConsentConfigurations(ctx: ServiceContext, limit = 100
  * Keeps a visitor's choice as a receipt, when its banner asked about a category needing proof. The choice must answer
  * exactly the configuration's categories at their versions; one that no longer is live is still taken (a page built
  * before a change). VALIDATION otherwise, and when no category needs proof. No permission: a visitor sends it (the
- * route limits how often); `userId` when they are signed in.
+ * route limits how often); `accountId` when they are signed in.
  */
-export async function storeConsentReceipt(db: DbOrTx, input: unknown, userId: string | null): Promise<void> {
+export async function storeConsentReceipt(db: DbOrTx, input: unknown, accountId: string | null): Promise<void> {
   const receipt = parseInput(ConsentReceiptInput, input)
   const [configuration] = await db.select({ id: consentConfigurations.id, categories: consentConfigurations.categories }).from(consentConfigurations).where(eq(consentConfigurations.id, receipt.configuration))
   if (!configuration) throw validation(undefined, [{ path: 'configuration', message: 'Not a banner configuration of this site', key: 'privacy.receipts.errors.configuration' }])
@@ -81,14 +81,14 @@ export async function storeConsentReceipt(db: DbOrTx, input: unknown, userId: st
   const matches = answered.size === receipt.choices.length && answered.size === asked.size && receipt.choices.every(choice => asked.get(choice.key)?.version === choice.version)
   if (!matches) throw validation(undefined, [{ path: 'choices', message: 'The choice must answer each category of the configuration at its version', key: 'privacy.receipts.errors.choices' }])
   if (!configuration.categories.some(category => category.needsProof === true)) throw validation(undefined, [{ path: 'configuration', message: 'No category of this configuration keeps proof', key: 'privacy.receipts.errors.noProof' }])
-  await db.insert(consentReceipts).values({ receiptId: receipt.receiptId, configurationId: configuration.id, choices: receipt.choices, userId })
+  await db.insert(consentReceipts).values({ receiptId: receipt.receiptId, configurationId: configuration.id, choices: receipt.choices, accountId })
 }
 
 const viewOf = (row: typeof consentReceipts.$inferSelect): ConsentReceiptView => ({
   receiptId: row.receiptId,
   configurationId: row.configurationId,
   choices: row.choices,
-  signedIn: row.userId !== null,
+  signedIn: row.accountId !== null,
   createdAt: toIso(row.createdAt)
 })
 
@@ -118,8 +118,8 @@ export async function eraseConsentReceipts(ctx: ServiceContext, receiptId: strin
 registerAccountData({
   key: 'consent-receipts',
   label: 'privacy.kinds.consentReceipts',
-  find: async (db, accountIds) => (await db.select().from(consentReceipts).where(inArray(consentReceipts.userId, [...accountIds])).orderBy(consentReceipts.createdAt)).map(viewOf),
-  erase: async (db, accountIds) => (await db.delete(consentReceipts).where(inArray(consentReceipts.userId, [...accountIds])).returning({ id: consentReceipts.id })).length
+  find: async (db, accountIds) => (await db.select().from(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).orderBy(consentReceipts.createdAt)).map(viewOf),
+  erase: async (db, accountIds) => (await db.delete(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).returning({ id: consentReceipts.id })).length
 })
 
 registerRetention({

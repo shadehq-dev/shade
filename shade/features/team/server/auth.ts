@@ -11,7 +11,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from './crypto.ts'
 import { endPasskeyAddition } from './passkey-addition.ts'
-import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
+import { teamCredentials, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
@@ -22,14 +22,14 @@ import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthS
  * then the passkey must be this team member's, and no session is made. Set only around that call.
  */
 interface PasskeyConfirmation {
-  userId: string
+  memberId: string
   confirmed: boolean
 }
 const passkeyConfirmation = new AsyncLocalStorage<PasskeyConfirmation>()
 
-/** Runs `verify` (Better Auth's passkey verification) as a confirmation for `userId`: true when it confirmed them. */
-export async function confirmWithPasskey(userId: string, verify: () => Promise<unknown>): Promise<boolean> {
-  const check: PasskeyConfirmation = { userId, confirmed: false }
+/** Runs `verify` (Better Auth's passkey verification) as a confirmation for `memberId`: true when it confirmed them. */
+export async function confirmWithPasskey(memberId: string, verify: () => Promise<unknown>): Promise<boolean> {
+  const check: PasskeyConfirmation = { memberId, confirmed: false }
   try {
     await passkeyConfirmation.run(check, verify)
   } catch (error) {
@@ -74,17 +74,17 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   const { db } = options
   const url = new URL(options.baseURL)
 
-  const audit = async (userId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
-    const [user] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, userId))
-    if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'team-member', targetId: userId, summary, meta })
+  const audit = async (memberId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
+    const [user] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
+    if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
   }
   // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
   // pattern), but the address itself is not kept (the same vault as the runtime's).
   const vault = createVault(options.secret, 'shade:plugin-settings')
-  const signedIn = async (userId: string, ip: string | null | undefined, method: string) => {
+  const signedIn = async (memberId: string, ip: string | null | undefined, method: string) => {
     // A sign-in is not a change to the member: `updatedAt` stays, so a form open on them still saves (concurrency pass CP1).
-    await db.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, userId))
-    await audit(userId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
+    await db.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, memberId))
+    await audit(memberId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
   }
 
   // APP_SECRET signs the session cookie; it and APP_SECRET_PREVIOUS open two-factor secrets (decision 0003 point 12).
@@ -98,13 +98,13 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     telemetry: { enabled: false },
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { authUsers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys }
+      schema: { authUsers, authSessions, teamCredentials, authVerifications, authTwoFactors, authPasskeys }
     }),
     // Its own copy of each member who can sign in (`auth_users`, kept in step by auth-store.ts); who they are and may
     // be (role, active) stays in `team_members`, read by the hooks below and by the team service.
     user: { modelName: 'authUsers' },
-    session: { modelName: 'authSessions', expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
-    account: { modelName: 'authAccounts' },
+    session: { modelName: 'authSessions', fields: { userId: 'memberId' }, expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
+    account: { modelName: 'teamCredentials', fields: { userId: 'memberId', accountId: 'providerAccountId' } },
     verification: { modelName: 'authVerifications' },
     emailAndPassword: {
       enabled: true,
@@ -121,21 +121,21 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         issuer: 'SHADE',
         twoFactorCookieMaxAge: TWO_FACTOR_PENDING_SECONDS,
         trustDeviceMaxAge: TRUST_BROWSER_SECONDS,
-        schema: { twoFactor: { modelName: 'authTwoFactors' } }
+        schema: { twoFactor: { modelName: 'authTwoFactors', fields: { userId: 'memberId' } } }
       }),
       passkey({
         rpID: url.hostname,
         rpName: 'SHADE',
         origin: url.origin,
-        schema: { passkey: { modelName: 'authPasskeys' } },
+        schema: { passkey: { modelName: 'authPasskeys', fields: { userId: 'memberId' } } },
         authentication: {
           // A confirmation (`confirmWithPasskey`), not a sign-in: the passkey must be the signed-in team member's; its
           // counter moves on as a sign-in's would, and stopping here makes no session.
           afterVerification: async ({ verification, clientData }) => {
             const check = passkeyConfirmation.getStore()
             if (!check) return
-            const [row] = await db.select({ id: authPasskeys.id, userId: authPasskeys.userId }).from(authPasskeys).where(eq(authPasskeys.credentialID, clientData.id))
-            if (row?.userId === check.userId) {
+            const [row] = await db.select({ id: authPasskeys.id, memberId: authPasskeys.memberId }).from(authPasskeys).where(eq(authPasskeys.credentialID, clientData.id))
+            if (row?.memberId === check.memberId) {
               await db.update(authPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(authPasskeys.id, row.id))
               check.confirmed = true
             }
@@ -186,17 +186,17 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
-        const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
-        if (ctx.path === '/passkey/verify-registration' && userId && !(ctx.context.returned instanceof Error)) {
+        const memberId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
+        if (ctx.path === '/passkey/verify-registration' && memberId && !(ctx.context.returned instanceof Error)) {
           // The password's leave is for one passkey (review F2).
           if (ctx.context.session) await endPasskeyAddition(db, ctx.context.session.session.id)
-          await audit(userId, 'team.security', 'Added a passkey')
+          await audit(memberId, 'team.security', 'Added a passkey')
         }
-        if (ctx.path === '/passkey/update-passkey' && userId && !(ctx.context.returned instanceof Error)) {
-          await audit(userId, 'team.security', 'Renamed a passkey')
+        if (ctx.path === '/passkey/update-passkey' && memberId && !(ctx.context.returned instanceof Error)) {
+          await audit(memberId, 'team.security', 'Renamed a passkey')
         }
-        if (ctx.path === '/passkey/delete-passkey' && userId && !(ctx.context.returned instanceof Error)) {
-          await audit(userId, 'team.security', 'Removed a passkey')
+        if (ctx.path === '/passkey/delete-passkey' && memberId && !(ctx.context.returned instanceof Error)) {
+          await audit(memberId, 'team.security', 'Removed a passkey')
         }
       })
     }

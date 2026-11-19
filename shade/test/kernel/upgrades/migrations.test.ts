@@ -34,7 +34,7 @@ describe('the counts of pending migrations', () => {
 
 describe('appliedStamps', () => {
   it('reads only a history table of the drizzle schema', async () => {
-    await expect(appliedStamps({} as never, 'users; drop table users')).rejects.toThrow('Not a migrations history table')
+    await expect(appliedStamps({} as never, 'accounts; drop table accounts')).rejects.toThrow('Not a migrations history table')
   })
 })
 

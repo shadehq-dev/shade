@@ -14,17 +14,17 @@ import { programs } from './programs.sql.ts'
  * program that declares `personalData` answers find and erase through the host (its fixed paths, shade-programs'
  * README), so an admin's lookup, export and erase and a user's own download reach it like any other source:
  * - `kept: 'person'`: by the person's email address;
- * - `kept: 'user'`: by the ids of the person's user accounts, read before anything is erased.
+ * - `kept: 'account'`: by the ids of the person's accounts, read before anything is erased.
  * Only approved programs with personal data are asked. One that cannot answer (no host, not running, failing) fails the
  * lookup or the erase with its reason, rather than leaving its data out unseen. An erase asks the programs first,
  * outside any transaction (`outsideDatabase`), before SHADE deletes anything of its own: one that fails stops it there,
  * and asking again erases the rest (a program erases nothing the second time). Deleting a user account, by an admin
- * or by the user, erases what `kept: 'user'` programs keep for it through a job in the same transaction
+ * or by the user, erases what `kept: 'account'` programs keep for it through a job in the same transaction
  * (`programAccountErasures`), so it happens once the host can be reached.
  */
 
 /** The approved programs that keep personal data, by name, and how they keep it. */
-async function keepingPrograms(db: DbOrTx, kept?: 'user' | 'person'): Promise<{ name: string, kept: 'user' | 'person' }[]> {
+async function keepingPrograms(db: DbOrTx, kept?: 'account' | 'person'): Promise<{ name: string, kept: 'account' | 'person' }[]> {
   const rows = await db.select({ name: programs.name, declaration: programs.declaration }).from(programs).where(eq(programs.status, 'approved')).orderBy(programs.name)
   return rows.flatMap(({ name, declaration }) => {
     const how = declaration.capabilities.personalData?.kept
@@ -33,9 +33,9 @@ async function keepingPrograms(db: DbOrTx, kept?: 'user' | 'person'): Promise<{ 
 }
 
 /** How a program knows the person, or null when it can know nothing of them (no accounts, for one keeping by account). */
-function subjectFor(kept: 'user' | 'person', email: string, accountIds: readonly string[]): PersonalDataSubject | null {
+function subjectFor(kept: 'account' | 'person', email: string, accountIds: readonly string[]): PersonalDataSubject | null {
   if (kept === 'person') return { email }
-  return accountIds.length ? { userIds: [...accountIds] } : null
+  return accountIds.length ? { accountIds: [...accountIds] } : null
 }
 
 /** The host, or CONFLICT naming the program whose personal data no host can reach. */
@@ -81,20 +81,20 @@ registerPersonalData({
 })
 
 /**
- * Erasing what `kept: 'user'` programs keep for deleted user accounts: one job per deletion, on the worker, tried
+ * Erasing what `kept: 'account'` programs keep for deleted accounts: one job per deletion, on the worker, tried
  * again with backoff while the host or a program cannot be reached; past its tries it is in the error log. A job run
  * twice erases nothing the second time.
  */
-export const programAccountErasures = defineQueue<{ userIds: string[] }>({
+export const programAccountErasures = defineQueue<{ accountIds: string[] }>({
   name: 'programs.erase-accounts',
   concurrency: 1,
   retries: 8,
   backoffMs: 60_000,
   timeoutMs: 55_000,
-  handle: async (ctx, { userIds }) => {
-    for (const { name } of await keepingPrograms(ctx.db, 'user')) {
+  handle: async (ctx, { accountIds }) => {
+    for (const { name } of await keepingPrograms(ctx.db, 'account')) {
       try {
-        await hostFor(ctx, name).personalData(name, 'erase', { userIds })
+        await hostFor(ctx, name).personalData(name, 'erase', { accountIds })
       } catch (error) {
         throw hostRefusal(error, name)
       }
@@ -111,7 +111,7 @@ registerAccountData({
   label: 'privacy.kinds.programs',
   find: async () => [],
   erase: async (db, accountIds) => {
-    if ((await keepingPrograms(db, 'user')).length) await enqueue(db, programAccountErasures, { userIds: [...accountIds] })
+    if ((await keepingPrograms(db, 'account')).length) await enqueue(db, programAccountErasures, { accountIds: [...accountIds] })
     return 0
   }
 })

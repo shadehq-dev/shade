@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Personal data per person](https://docs.shadehq.dev/guide/users-and-security/privacy) in the docs is made of in the code, and its tests.
+What [Personal data per person](https://docs.shadehq.dev/guide/people-and-security/privacy) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -12,16 +12,16 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
   5), so privacy reads no other part's table: email (`email-log`; `email-suppressions` in `suppressions.ts`), errors
   (`error-log`, `security-records`), notify (`notifications`), team (`editor-account`,
-  `audit-log`), users (`user-roles`, `user-account`), the plugin manager (`plugin-backups`), webhooks
+  `audit-log`), accounts (`account-roles`, `account-account`), the plugin manager (`plugin-backups`), webhooks
   (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
   through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
-  the accounts with the address (`registerAccountDirectory`, the users part's, in `shade/features/users/server/account-table.ts`:
+  the accounts with the address (`registerAccountDirectory`, the accounts part's, in `shade/features/accounts/server/account-table.ts`:
   `idsOf(db, email)`, `existing(db, ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
-  `eraseAccountData(db, ids)` first (`deleteUser`, and Better Auth's `user.deleteUser.beforeDelete` when a user
+  `eraseAccountData(db, ids)` first (`deleteAccount`, and Better Auth's `user.deleteAccount.beforeDelete` when a user
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
-  whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, users' `user-account`)
+  whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, accounts' `account-account`)
   after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
   cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`). The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
 - Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
@@ -35,8 +35,8 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   erases, or the plugin does not load (`server/manifest.ts`). The contacts are erased after every other source and
   before the accounts (`contacts: true`; `shade/business/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
-  (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/user/account/data` for the visitor
-  (`apps/api/src/routes/user.ts`, `http/controllers/privacy.ts`), with the button on the account page (`packages/render/src/account.ts`, `downloadData`).
+  (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
+  (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (`packages/render/src/account.ts`, `downloadData`).
 - Admin: `shade/features/privacy/admin/pages/privacy.vue`.
 
 ## Tests
@@ -47,7 +47,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   visitor's own download only with a confirmed address, audited without it.
 - `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
-  `shade/test/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys, and keeps
+  `shade/test/features/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
   the account when that erase fails; `privacy.test.ts`: a plugin's erase still finds the account, and a failing source
   is recorded.
 - `site/e2e/site.spec.ts`: a user downloads their data from the account page.
@@ -61,5 +61,5 @@ Facts the guide used to give, kept here for developers.
 
 - The admin's look-up and erase send the address in the request body (`POST`), never in a URL, so it doesn't end up in
   server logs. Each kind is deleted in its own transaction. The download file is made in the browser. A visitor's own
-  download (`GET /api/v1/user/account/data`, public API, visitor's cookie) needs an address Better Auth has confirmed;
+  download (`GET /api/v1/account/data`, public API, visitor's cookie) needs an address Better Auth has confirmed;
   rate-limited to 10 per hour per IP, never cached (`no-store`), audited `privacy.export-own` without the address.

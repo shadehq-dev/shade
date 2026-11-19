@@ -76,9 +76,9 @@ describe('proof of consent', () => {
     const choices = [{ key: 'videos.player', version: video.version, granted: false }, { key: 'maps.embed', version: maps.version, granted: true }]
     await storeConsentReceipt(test.db, { receiptId, configuration, choices }, null)
     const [row] = await test.db.select().from(tables.consentReceipts)
-    expect(row).toMatchObject({ receiptId, configurationId: configuration, choices, userId: null })
+    expect(row).toMatchObject({ receiptId, configurationId: configuration, choices, accountId: null })
     // Nothing else is kept: these are its columns.
-    expect(Object.keys(row!).sort()).toEqual(['choices', 'configurationId', 'createdAt', 'id', 'receiptId', 'userId'])
+    expect(Object.keys(row!).sort()).toEqual(['accountId', 'choices', 'configurationId', 'createdAt', 'id', 'receiptId'])
 
     for (const bad of [
       { receiptId, configuration, choices: choices.slice(0, 1) },
@@ -114,12 +114,12 @@ describe('proof of consent', () => {
 
   it('keeps a signed-in user\'s receipts as their account\'s data, erased with it', async () => {
     const configuration = (await recordConsentConfiguration(test.db, [maps]))!
-    const [user] = await test.db.insert(tables.users).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.users.id })
+    const [user] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.accounts.id })
     await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
     await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
     expect(await eraseAccountData(test.db, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
     expect(await test.db.select().from(tables.consentReceipts)).toHaveLength(1)
-    await test.db.delete(tables.users)
+    await test.db.delete(tables.accounts)
   })
 
   it('keeps receipts 3 years, a period nobody changes', () => {

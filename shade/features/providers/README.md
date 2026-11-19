@@ -13,8 +13,8 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
   provider registers itself when its part loads (`registerProviderSetup`:
   its `name`, whether it is `configured` and `enabled`, the providers it `dependsOn`, and `importSettings`, its own
   update service for a content export's import, decision 0003 point 11.12): `email`
-  (`features/email/server/email.ts`) and `user-accounts`, which
-  depends on email (`features/users/server/users.ts`).
+  (`features/email/server/email.ts`) and `accounts`, which
+  depends on email (`features/accounts/server/accounts.ts`).
 - **What others ask**: `providerStatus` (configured, on, ready; an unknown name is none of these), `readyProviders` (the
   plugin manager's check of a plugin's required capabilities, `features/plugin-manager/server/plugins.ts`),
   `missingDependencies` (before a provider is switched on) and `neededBy` (before one stops working: providers that
@@ -46,6 +46,6 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
 - `shade/test/features/providers/server/settings.test.ts` (Postgres): sealing, replacing, removing and keeping secrets,
   a blank secret and one without a vault refused, two saves at once keeping each other's secret, core's rows read
   through their schema.
-- The settings store through its users: `shade/test/features/email/server/email.test.ts`,
-  `shade/test/features/users/server/users.test.ts`,
+- The settings store through its accounts: `shade/test/features/email/server/email.test.ts`,
+  `shade/test/features/accounts/server/accounts.test.ts`,
   `shade/test/features/retention/server/retention.test.ts`.

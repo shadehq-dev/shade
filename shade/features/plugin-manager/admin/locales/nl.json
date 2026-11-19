@@ -60,7 +60,7 @@
     "missingCapabilities": "Eerst instellen:",
     "capabilitySettings": {
       "email": "E-mail",
-      "user-accounts": "Gebruikersaccounts"
+      "accounts": "Accounts"
     },
     "untrusted": {
       "title": "Niet-vertrouwde plugins",
@@ -208,7 +208,7 @@
         "trust": "Alleen voor een vertrouwde plugin",
         "unavailable": "Deze SHADE biedt dit nog niet",
         "invalid": "De parameters kloppen niet",
-        "needsSetup": "Heeft gebruikersaccounts nodig (scherm Gebruikers)"
+        "needsSetup": "Heeft accounts nodig (scherm Accounts)"
       },
       "keeps": "Bewaart: {data}",
       "switchLabel": "{name} aan",
@@ -224,7 +224,7 @@
       },
       "personal": {
         "none": "niets over een persoon",
-        "user": "gegevens van gebruikersaccounts, gevonden, geëxporteerd en gewist met het account",
+        "account": "gegevens van accounts, gevonden, geëxporteerd en gewist met het account",
         "person": "persoonsgegevens, die mensen kunnen opvragen en laten wissen"
       },
       "retention": "bewaard zolang {kind} zegt",
@@ -234,7 +234,7 @@
       "switchedOff": "De mogelijkheid {name} staat uit",
       "switchFailed": "De mogelijkheid kon niet worden omgezet",
       "describe": {
-        "http": "Routes op eigen adressen: voor iedereen op internet, voor ingelogde gebruikers of in het beheer",
+        "http": "Routes op eigen adressen: voor iedereen op internet, voor ingelogde accounts of in het beheer",
         "schedule": "Doet zelfstandig werk op de achtergrond, volgens een planning",
         "kv": "Eigen gegevens bewaren",
         "cache": "Bewaart snelle kopieën van wat het leest in de cache van deze site, gewist zodra de inhoud waar ze van komen verandert",
@@ -249,7 +249,7 @@
         "realtimeSockets": "Houdt tweerichtingsverbindingen met bezoekers (sockets), die berichten sturen en ontvangen zolang een pagina openstaat",
         "notify": "Stuurt meldingen",
         "email": "Mailt via de e-mailprovider van deze site; een niet-vertrouwde plugin alleen de beheerders van deze site",
-        "users": "Gebruikers: hij ziet welke gebruiker is ingelogd op zijn routes voor gebruikers, geeft gebruikersrollen en bewaart gegevens die bij gebruikersaccounts horen (verwijderd met het account)",
+        "accounts": "Accounts: hij ziet welke account is ingelogd op zijn routes voor accounts, geeft accountrollen en bewaart gegevens die bij accounts horen (verwijderd met het account)",
         "content": "Leest de gepubliceerde inhoud van de site; met adressen erbij voegt hij toe aan wat de site en andere frontends lezen als ze bouwen",
         "rebuild": "Doet mee aan elke nieuwe build van de site en de andere frontends",
         "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
@@ -413,7 +413,7 @@
       "usePasskey": "Liever een passkey",
       "passkeyFailed": "De passkey werd niet geaccepteerd",
       "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je een plugin goedkeurt.",
-      "accountPage": "Accountpagina",
+      "accountPage": "Mijn profiel",
       "approvedToast": "{name} is goedgekeurd. Het draait na een herstart.",
       "approveFailed": "Het pakket kon niet worden goedgekeurd"
     },
@@ -512,10 +512,10 @@
       "replacesDevelopment": "Het vervangt de plugin met dezelfde naam die uit zijn eigen map is geladen (ontwikkeling).",
       "trusted": {
         "title": "Deze plugin wordt vertrouwd",
-        "help": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, het team, gebruikers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt."
+        "help": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, het team, accounts, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt."
       },
-      "never": "Hij ziet nooit concepten, het team, gebruikers of bestellingen, en kan geen inhoud wijzigen.",
-      "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
+      "never": "Hij ziet nooit concepten, het team, accounts of bestellingen, en kan geen inhoud wijzigen.",
+      "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor accounts en voor iedereen, en mag dan",
       "requires": {
         "title": "Bouwt voort op andere plugins",
         "item": "{name} {range} (geïnstalleerd: {installed})",

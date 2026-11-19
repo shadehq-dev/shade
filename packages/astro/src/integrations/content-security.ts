@@ -25,8 +25,8 @@ import { fileURLToPath } from 'node:url'
  */
 
 export interface ContentSecurityOptions {
-  /** Where the browser calls SHADE (forms, analytics, user accounts, shop): SHADE_USER_URL or SHADE_API_URL. */
-  userApiUrl: string
+  /** Where the browser calls SHADE (forms, analytics, accounts, shop): SHADE_ACCOUNT_URL or SHADE_API_URL. */
+  accountApiUrl: string
   /** Where SHADE serves media: images of live data blocks (decision 0017) come from there. */
   mediaBaseUrl?: string
   /** The island route's own address, when it isn't the site's (`SHADE_ISLAND_URL`, plan FK1): the pages fetch from it. */
@@ -188,7 +188,7 @@ export function pageContentSources(html: string): ContentSources {
 export function sitePolicy(html: string, options: ContentSecurityOptions): string {
   const attributes = styleAttributeHashes(html)
   const directives = policyDirectives({
-    userApiUrl: options.userApiUrl,
+    accountApiUrl: options.accountApiUrl,
     mediaBaseUrl: options.mediaBaseUrl,
     scripts: inlineScriptHashes(html),
     styles: [...inlineStyleHashes(html), ...(attributes.length ? ['\'unsafe-hashes\'', ...attributes] : [])]

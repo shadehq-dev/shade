@@ -45,7 +45,7 @@ describe('the proxy\'s routes (plan OS1)', () => {
   })
 
   it('sends the user API to the public role, which serves it, and never to the admin, which does not', async () => {
-    const user = PROXY_ROUTES.find(route => route.name === 'user-api')!
+    const user = PROXY_ROUTES.find(route => route.name === 'account-api')!
     expect(user.to).toBe('public')
     const signIn = `${user.pathPrefix}sign-in`
     expect(upstreamOf(signIn)).toBe('public')
@@ -53,7 +53,7 @@ describe('the proxy\'s routes (plan OS1)', () => {
     expect(notFound(await app('public').request(signIn, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))).toBe(false)
     expect(notFound(await app('admin').request(signIn, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))).toBe(true)
     // The site's own domain sends the same path to the same place.
-    expect(PROXY_ROUTES.find(route => route.name === 'site-user-api')).toMatchObject({ pathPrefix: user.pathPrefix, to: 'public' })
+    expect(PROXY_ROUTES.find(route => route.name === 'site-account-api')).toMatchObject({ pathPrefix: user.pathPrefix, to: 'public' })
   })
 
   it.each(['admin', 'public'] as const)('checks the %s container on its readiness answer, which it serves', async (role) => {
@@ -62,7 +62,7 @@ describe('the proxy\'s routes (plan OS1)', () => {
   })
 
   it('leaves out the routes of a domain the instance does not have, and sends the small profile to its one container', () => {
-    expect(routesFor({ api: 'api.example.com' }).map(({ route }) => route.name)).toEqual(['user-api', 'api'])
+    expect(routesFor({ api: 'api.example.com' }).map(({ route }) => route.name)).toEqual(['account-api', 'api'])
     const small = traefikRoutes({ api: 'api.example.com' }, 'small')
     expect(small).toContain(`url: ${upstreamUrls('small').admin}`)
     expect(small).not.toContain('http://admin:4000')

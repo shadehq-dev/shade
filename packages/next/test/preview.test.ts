@@ -6,7 +6,7 @@ vi.mock('next/cache.js', () => ({ revalidatePath: (...args: unknown[]) => revali
 const requestHeaders = new Headers()
 vi.mock('next/headers.js', () => ({ headers: async () => requestHeaders }))
 
-const ENV = { NODE_ENV: 'production', SHADE_API_URL: 'https://admin.example', SHADE_USER_URL: 'https://example.org' }
+const ENV = { NODE_ENV: 'production', SHADE_API_URL: 'https://admin.example', SHADE_ACCOUNT_URL: 'https://example.org' }
 
 describe('the preview route\'s proxy (decision 0017)', () => {
   it('answers 400 without a token, as SHADE\'s own site does, never cached', async () => {

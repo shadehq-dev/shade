@@ -43,7 +43,7 @@ export const ProgramDeclaration = z.strictObject({
   capabilities: z.strictObject({
     network: z.strictObject({ hosts: z.array(PublicHost).max(50) }).optional(),
     uses: z.array(Action).max(200).optional(),
-    personalData: z.strictObject({ purpose: z.string().min(1).max(200), kept: z.enum(['user', 'person']) }).optional()
+    personalData: z.strictObject({ purpose: z.string().min(1).max(200), kept: z.enum(['account', 'person']) }).optional()
   }).default({})
 })
 export type ProgramDeclaration = z.infer<typeof ProgramDeclaration>

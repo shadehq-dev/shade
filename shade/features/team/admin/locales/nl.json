@@ -31,7 +31,7 @@
       "forgot": "Wachtwoord vergeten?"
     },
     "account": {
-      "title": "Account",
+      "title": "Mijn profiel",
       "profile": "Profiel",
       "passwordHelp": "Minimaal 12 tekens.",
       "changePassword": "Wachtwoord wijzigen",
@@ -411,7 +411,7 @@
       "seen": "Elke kopie staat in de auditlog en gaat per e-mail naar elke beheerder. Er loopt er één tegelijk, en hoogstens {count} per dag.",
       "loading": "Laden…",
       "needsSecondFactor": "Dit vraagt om tweestapsverificatie of een passkey. Stel die eerst in op je accountpagina.",
-      "accountPage": "Accountpagina",
+      "accountPage": "Mijn profiel",
       "needsEmail": "Stel eerst e-mail in: elke beheerder krijgt een e-mail over elke kopie van de gegevens van de omgeving.",
       "emailPage": "E-mail openen",
       "reauthenticate": "Opnieuw aanmelden",

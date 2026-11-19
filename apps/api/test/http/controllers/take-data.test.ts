@@ -45,9 +45,9 @@ describe('the routes that take a copy of the instance data', () => {
     cookies.editor = await signInTeam(request, 'editor@example.test')
     // Anna sets up two-factor, then signs in with it.
     const first = await signInTeam(request, 'admin@example.test')
-    const setup = await (await request('/api/account/two-factor/start', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ password: PASSWORD }) })).json() as { totpURI: string }
+    const setup = await (await request('/api/me/two-factor/start', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ password: PASSWORD }) })).json() as { totpURI: string }
     totpURI = setup.totpURI
-    const confirmed = await request('/api/account/two-factor/confirm', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ code: code() }) })
+    const confirmed = await request('/api/me/two-factor/confirm', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ code: code() }) })
     expect(confirmed.status).toBe(200)
     cookies.admin = cookieOf(confirmed) || first
     // Email set up (to a host that does not exist): every admin is emailed about it, so it is refused without.

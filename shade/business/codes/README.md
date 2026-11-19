@@ -28,8 +28,8 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
 - `server/landing.ts`: SHADE's own page for a `LinkView` (no script; one stylesheet on the site's theme variables, the
   plugin's `links.theme`, allowed by its hash in the page's policy; a form that POSTs the link back in hidden fields;
   no-store, noindex, no referrer).
-- API (`apps/api/src/routes/user.ts`, `http/controllers/links.ts`): `GET /api/v1/user/links?owner=&purpose=&token=`
-  (the page), `POST /api/v1/user/links` (its form), `POST /api/v1/user/links/peek` and `/redeem` (JSON, for a
+- API (`apps/api/src/routes/account.ts`, `http/controllers/links.ts`): `GET /api/v1/account/links?owner=&purpose=&token=`
+  (the page), `POST /api/v1/account/links` (its form), `POST /api/v1/account/links/peek` and `/redeem` (JSON, for a
   frontend's own page); rate limits `links.view` and `links.use`. The page keeps its own policy over the API's
   (`pagePolicy`).
 - `@shadestack/client/links`: `linkFromAddress`, `peekLink`, `redeemLink` for a frontend's own page.

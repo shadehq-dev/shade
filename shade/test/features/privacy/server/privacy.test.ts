@@ -1,7 +1,7 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
-import '../../../../features/users/server/kept-data.ts'
+import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
@@ -24,7 +24,7 @@ describe('personal data per person', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.users, tables.emailLog, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.accounts, tables.emailLog, tables.auditLog]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
@@ -40,9 +40,9 @@ describe('personal data per person', () => {
   })
 
   async function seed() {
-    await test.db.insert(tables.users).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
+    await test.db.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
     await test.db.insert(tables.emailLog).values([
-      { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'user-accounts', status: 'sent' },
+      { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'accounts', status: 'sent' },
       { to: ['info@example.org'], subject: 'Nieuw bericht', source: 'test', status: 'sent' }
     ])
   }
@@ -51,18 +51,18 @@ describe('personal data per person', () => {
     await seed()
     const found = await findPersonalData(ctx(), { email: ' ANN@example.org ' })
     expect(found.email).toBe('ann@example.org')
-    expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'user-account': 1, 'email-log': 1 })
+    expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'account-account': 1, 'email-log': 1 })
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.find' })).items
-    expect(entry).toMatchObject({ targetType: 'person', meta: { found: { 'user-account': 1, 'email-log': 1 } } })
+    expect(entry).toMatchObject({ targetType: 'person', meta: { found: { 'account-account': 1, 'email-log': 1 } } })
     expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 
   it('deletes everything about the person and nothing about anyone else', async () => {
     await seed()
-    expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'user-account': 1, 'email-log': 1 }, kept: {} })
+    expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'account-account': 1, 'email-log': 1 }, kept: {} })
     expect((await findPersonalData(ctx(), { email: 'ann@example.org' })).kinds).toEqual([])
-    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['user-account'])
+    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['account-account'])
     expect(await test.db.$count(tables.emailLog)).toBe(1)
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
@@ -73,13 +73,13 @@ describe('personal data per person', () => {
   it('erases a plugin’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
     // As a plugin's erase does with `ownedBy`: its rows are found through the account, which must still be there.
     registerPersonalData({ key: 'probe.notes', label: 'x', find: async () => [], erase: async (ctx, email) => {
-      const accounts = await ctx.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
+      const accounts = await ctx.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
       return accounts.length
     } })
     try {
       await seed()
       const erased = await erasePersonalData(ctx(), { email: 'ann@example.org' })
-      expect(erased.deleted).toMatchObject({ 'probe.notes': 1, 'user-account': 1 })
+      expect(erased.deleted).toMatchObject({ 'probe.notes': 1, 'account-account': 1 })
     } finally {
       unregisterPersonalData('probe.notes')
     }
@@ -142,7 +142,7 @@ describe('personal data per person', () => {
     await expect(exportOwnPersonalData(ctx(), null)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     const own = await exportOwnPersonalData(Object.create(ctx(), { actor: { value: null } }) as ServiceContext, { email: 'Ann@example.org' })
     expect(own.email).toBe('ann@example.org')
-    expect(own.kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['user-account', 'email-log']))
+    expect(own.kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['account-account', 'email-log']))
     expect(JSON.stringify(own)).not.toContain('bob@')
     const [entry] = (await listAudit(ctx(), { action: 'privacy.export-own' })).items
     expect(entry).toMatchObject({ actorId: null, summary: 'A user downloaded their own data' })

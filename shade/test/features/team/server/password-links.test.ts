@@ -33,7 +33,7 @@ describe('password links', () => {
   beforeEach(async () => {
     sent = []
     ports = memoryCoordination()
-    for (const table of [tables.teamLinks, tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
+    for (const table of [tables.teamLinks, tables.authVerifications, tables.authSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
   })
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
@@ -54,12 +54,12 @@ describe('password links', () => {
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const emailOn = () => updateEmailSettings(system(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
   const tokenIn = (text: string) => /\/reset-password\?token=([\w-]+)/.exec(text)?.[1] ?? ''
-  const passwordOf = async (userId: string) => (await test.db.select().from(tables.authAccounts)).find(row => row.userId === userId)?.password ?? ''
+  const passwordOf = async (memberId: string) => (await test.db.select().from(tables.teamCredentials)).find(row => row.memberId === memberId)?.password ?? ''
 
   it('sends a reset link to an active editor, and lets it set a new password once', async () => {
     await emailOn()
     const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
-    await test.db.insert(tables.authSessions).values({ userId: bea.id, token: 'session-1', expiresAt: new Date(Date.now() + 60_000) })
+    await test.db.insert(tables.authSessions).values({ memberId: bea.id, token: 'session-1', expiresAt: new Date(Date.now() + 60_000) })
 
     expect(await requestPasswordReset(ctx(), { email: 'Bea@Example.org' })).toEqual({ ok: true })
     expect(sent).toHaveLength(1)
@@ -103,7 +103,7 @@ describe('password links', () => {
     // An admin sets the password: links sent before stop working too.
     await requestPasswordReset(ctx(), { email: 'bea.new@example.org' })
     const before = linkSent()
-    await changePassword(asAnn, undefined as unknown as TeamAuth, { userId: bea.id, newPassword: 'een-gezet-wachtwoord' }, new Headers())
+    await changePassword(asAnn, undefined as unknown as TeamAuth, { memberId: bea.id, newPassword: 'een-gezet-wachtwoord' }, new Headers())
     await refused(before)
   })
 
@@ -129,8 +129,8 @@ describe('password links', () => {
   })
 
   /** The password links stored for a member. */
-  const linksOf = (userId: string) => test.db.select().from(tables.teamLinks)
-    .where(and(eq(tables.teamLinks.kind, 'password'), eq(tables.teamLinks.memberId, userId)))
+  const linksOf = (memberId: string) => test.db.select().from(tables.teamLinks)
+    .where(and(eq(tables.teamLinks.kind, 'password'), eq(tables.teamLinks.memberId, memberId)))
 
   it('sends no link to an address that changed between the request and the link (concurrency pass CP1)', async () => {
     await emailOn()
@@ -181,12 +181,12 @@ describe('password links', () => {
     expect(await passwordOf(bea.id)).toBe('')
 
     const cas = await createTeamMember(system(), { email: 'cas@example.org', name: 'Cas', role: 'editor', password: 'een-oud-wachtwoord' })
-    await expect(changePassword(meanwhile(asAnn(), () => updateTeamMember(asAnn(), cas.id, { role: 'ai' })), undefined as unknown as TeamAuth, { userId: cas.id, newPassword: 'een-gezet-wachtwoord' }, new Headers()))
+    await expect(changePassword(meanwhile(asAnn(), () => updateTeamMember(asAnn(), cas.id, { role: 'ai' })), undefined as unknown as TeamAuth, { memberId: cas.id, newPassword: 'een-gezet-wachtwoord' }, new Headers()))
       .rejects.toMatchObject({ code: 'VALIDATION', key: 'team.errors.aiNoPassword' })
     expect(await passwordOf(cas.id)).toBe('')
   })
 
-  it('never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts', async () => {
+  it('never tells whether an account exists, and sends nothing to unknown, inactive or AI team members', async () => {
     await emailOn()
     await createTeamMember(system(), { email: 'old@example.org', name: 'Old', role: 'editor', password: 'een-oud-wachtwoord' })
     await test.db.update(tables.teamMembers).set({ active: false })

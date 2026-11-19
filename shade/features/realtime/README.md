@@ -51,8 +51,8 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   schema per type, 20 a second, one handler at a time, pings, 30 minutes, a check every 15 seconds that the plugin, the
   feature, the user's session and ability still allow it) and `endSockets` (on shutdown). Wired in `apps/api/src/server.ts`
   for the roles that serve visitors.
-- `apps/api/src/routes/user.ts` sends an upgrade to `socketUpgrade`; `plugins.ts` shares `signedInUser` and
-  `requireUserAbility` with it.
+- `apps/api/src/routes/account.ts` sends an upgrade to `socketUpgrade`; `plugins.ts` shares `signedInAccount` and
+  `requireAccountAbility` with it.
 - The switch: off, the realtime feature refuses upgrades (404) and closes open connections within 15 seconds (4404).
 
 ## The switch

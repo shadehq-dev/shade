@@ -34,23 +34,23 @@ export const authUsers = pgTable('auth_users', {
 export const authSessions = pgTable('auth_sessions', {
   id: id(),
   token: text('token').notNull().unique(),
-  userId: uuid('user_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_sessions_user_id_idx').on(t.userId),
+  index('auth_sessions_member_id_idx').on(t.memberId),
   index('auth_sessions_expires_at_idx').on(t.expiresAt)
 ])
 
 /** Ways to sign in: `providerId = 'credential'` holds the password hash (scrypt, see crypto.ts). */
-export const authAccounts = pgTable('auth_accounts', {
+export const teamCredentials = pgTable('team_credentials', {
   id: id(),
-  accountId: text('account_id').notNull(),
+  providerAccountId: text('provider_account_id').notNull(),
   providerId: text('provider_id').notNull(),
-  userId: uuid('user_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
   accessToken: text('access_token'),
   refreshToken: text('refresh_token'),
   idToken: text('id_token'),
@@ -61,7 +61,7 @@ export const authAccounts = pgTable('auth_accounts', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_accounts_user_id_idx').on(t.userId)
+  index('team_credentials_member_id_idx').on(t.memberId)
 ])
 
 /** Better Auth's one-time values (its own; SHADE's links are in `team_links`). */
@@ -81,12 +81,12 @@ export const authTwoFactors = pgTable('auth_two_factors', {
   id: id(),
   secret: text('secret').notNull(),
   backupCodes: text('backup_codes').notNull(),
-  userId: uuid('user_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
   verified: boolean('verified').notNull().default(true),
   failedVerificationCount: integer('failed_verification_count').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true })
 }, t => [
-  index('auth_two_factors_user_id_idx').on(t.userId),
+  index('auth_two_factors_member_id_idx').on(t.memberId),
   index('auth_two_factors_secret_idx').on(t.secret)
 ])
 
@@ -95,7 +95,7 @@ export const authPasskeys = pgTable('auth_passkeys', {
   id: id(),
   name: text('name'),
   publicKey: text('public_key').notNull(),
-  userId: uuid('user_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
   credentialID: text('credential_id').notNull(),
   counter: integer('counter').notNull(),
   deviceType: text('device_type').notNull(),
@@ -104,7 +104,7 @@ export const authPasskeys = pgTable('auth_passkeys', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   aaguid: text('aaguid')
 }, t => [
-  index('auth_passkeys_user_id_idx').on(t.userId),
+  index('auth_passkeys_member_id_idx').on(t.memberId),
   index('auth_passkeys_credential_id_idx').on(t.credentialID)
 ])
 

@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, lt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { hashPassword } from './crypto.ts'
-import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
+import { teamCredentials, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
 
 /*
  * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0006): auth.ts lets Better Auth
@@ -11,7 +11,7 @@ import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, au
  */
 
 /** A member's password sign-in: Better Auth's `credential` account. */
-const credential = (memberId: string) => and(eq(authAccounts.userId, memberId), eq(authAccounts.providerId, 'credential'))
+const credential = (memberId: string) => and(eq(teamCredentials.memberId, memberId), eq(teamCredentials.providerId, 'credential'))
 
 /**
  * Better Auth's copy of a member (`auth_users`), made or brought in step with their row: the address and name it signs
@@ -40,8 +40,8 @@ export async function followTeamMember(tx: DbOrTx, memberId: string, options: { 
 /** Stores a password hash as the member's credential (made or replaced), with Better Auth's copy of them. */
 export async function storePasswordHash(tx: DbOrTx, memberId: string, passwordHash: string): Promise<void> {
   await keepAuthUser(tx, memberId)
-  const updated = await tx.update(authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(memberId)).returning({ id: authAccounts.id })
-  if (!updated.length) await tx.insert(authAccounts).values({ accountId: memberId, providerId: 'credential', userId: memberId, password: passwordHash })
+  const updated = await tx.update(teamCredentials).set({ password: passwordHash, updatedAt: new Date() }).where(credential(memberId)).returning({ id: teamCredentials.id })
+  if (!updated.length) await tx.insert(teamCredentials).values({ providerAccountId: memberId, providerId: 'credential', memberId, password: passwordHash })
 }
 
 /**
@@ -55,24 +55,24 @@ export async function setPasswordOf(tx: DbOrTx, memberId: string, newPassword: s
 
 /** The member's password hash, or null when they have none (an AI account, an invitation not used yet). */
 export async function passwordHashOf(db: DbOrTx, memberId: string): Promise<string | null> {
-  const [account] = await db.select({ password: authAccounts.password }).from(authAccounts).where(credential(memberId))
+  const [account] = await db.select({ password: teamCredentials.password }).from(teamCredentials).where(credential(memberId))
   return account?.password ?? null
 }
 
 /** Takes a member's password away (made an AI account): they can no longer sign in with one. */
 export async function removePassword(tx: DbOrTx, memberId: string): Promise<void> {
-  await tx.delete(authAccounts).where(credential(memberId))
+  await tx.delete(teamCredentials).where(credential(memberId))
 }
 
 /** Ends every session of these members. */
 export async function endTeamSessions(tx: DbOrTx, memberIds: readonly string[]): Promise<void> {
-  if (memberIds.length) await tx.delete(authSessions).where(inArray(authSessions.userId, [...memberIds]))
+  if (memberIds.length) await tx.delete(authSessions).where(inArray(authSessions.memberId, [...memberIds]))
 }
 
 /** Removes a member's two-factor (secret and backup codes): they sign in with their password next time. */
 export async function removeTwoFactor(tx: DbOrTx, memberId: string): Promise<void> {
   await tx.update(authUsers).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(authUsers.id, memberId))
-  await tx.delete(authTwoFactors).where(eq(authTwoFactors.userId, memberId))
+  await tx.delete(authTwoFactors).where(eq(authTwoFactors.memberId, memberId))
 }
 
 /** Which of these members have two-factor on (confirmed in an app). */
@@ -85,8 +85,8 @@ export async function withTwoFactor(db: DbOrTx, memberIds: readonly string[]): P
 /** The second factors a team member has set up: two-factor confirmed in an app, and passkeys. */
 export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
   const twoFactorOn = (await withTwoFactor(db, [memberId])).has(memberId)
-  const [app] = await db.select({ id: authTwoFactors.id }).from(authTwoFactors).where(and(eq(authTwoFactors.userId, memberId), eq(authTwoFactors.verified, true))).limit(1)
-  const [key] = await db.select({ id: authPasskeys.id }).from(authPasskeys).where(eq(authPasskeys.userId, memberId)).limit(1)
+  const [app] = await db.select({ id: authTwoFactors.id }).from(authTwoFactors).where(and(eq(authTwoFactors.memberId, memberId), eq(authTwoFactors.verified, true))).limit(1)
+  const [key] = await db.select({ id: authPasskeys.id }).from(authPasskeys).where(eq(authPasskeys.memberId, memberId)).limit(1)
   return { twoFactor: twoFactorOn && !!app, passkey: !!key }
 }
 

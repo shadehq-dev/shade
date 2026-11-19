@@ -13,7 +13,7 @@ import { localParts } from '../../../../kernel/time.ts'
 import { createCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '../../../../features/publishing/server/releases.ts'
-import { createSchedule, listSchedules, runDueSchedules } from '../../../../features/publishing/server/schedules.ts'
+import { createSchedule, listSchedules, runDueSchedules } from '../../../../features/publishing/server/scheduled-publications.ts'
 import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -247,7 +247,7 @@ describe('releases', () => {
     const page = await createPage(eva, { title: 'Race', slug: 'race' })
     const first = await createRelease(eva, { name: 'First' })
     const second = await createRelease(eva, { name: 'Second' })
-    const racing = meanwhile(eva, () => test.db.insert(tables.releaseItems).values({ releaseId: first.id, collection: PAGES, entryId: page.id, action: 'unpublish' }))
+    const racing = meanwhile(eva, () => test.db.insert(tables.releaseEntries).values({ releaseId: first.id, collection: PAGES, entryId: page.id, action: 'unpublish' }))
     await expect(addToRelease(racing, second.id, { collection: PAGES, id: page.id, action: 'unpublish' })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await getRelease(eva, second.id)).items).toEqual([])
     // An id that is no uuid finds nothing, as an unknown one: NOT_FOUND, never a database error.

@@ -15,10 +15,10 @@ import { pluginKvData } from './kv.sql.ts'
  */
 export const ADMIN_KV_PREFIX = 'admin:'
 
-/** The value kept under `key` for the plugin, as a plain value of its own (not a user's), with when it was written; null when there is none. */
+/** The value kept under `key` for the plugin, as a plain value of its own (not an account's), with when it was written; null when there is none. */
 export async function readAdminKvValue(db: DbOrTx, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {
   const d = pluginKvData
-  const [stored] = await db.select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key), isNull(d.userId)))
+  const [stored] = await db.select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key), isNull(d.accountId)))
   return stored ?? null
 }
 
@@ -39,5 +39,5 @@ export async function writeAdminKvValue(tx: DbOrTx, plugin: string, key: string,
     return
   }
   await tx.insert(d).values({ plugin, key, value })
-    .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, counter: null, userId: null, expiresAt: null, updatedAt: new Date() } })
+    .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, counter: null, accountId: null, expiresAt: null, updatedAt: new Date() } })
 }

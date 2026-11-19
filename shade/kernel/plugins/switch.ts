@@ -72,7 +72,7 @@ export function isAvailable(id: string): boolean {
   return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }
 
-/** Sets which provider settings (`email`, `user-accounts`) each plugin needs; the plugin loader calls it with the catalog. */
+/** Sets which provider settings (`email`, `accounts`) each plugin needs; the plugin loader calls it with the catalog. */
 export function setPluginCapabilityNeeds(plugins: Iterable<readonly [string, readonly string[]]>): void {
   needs = new Map(plugins)
 }

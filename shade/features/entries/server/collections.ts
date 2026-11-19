@@ -24,7 +24,7 @@ import { altTextIssues } from './alt-text.ts'
 import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
-import { userIdOf } from './announce.ts'
+import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
@@ -58,7 +58,7 @@ export { deleteEntry } from './trash.ts'
  *   (decision 0051: subscribers and plugins' `on` hear it; publishing asks for the rebuild when published content
  *   changed, on the worker).
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
- *   database's `restrict` foreign keys are the backstop, never the user-facing error.
+ *   database's `restrict` foreign keys are the backstop, never the account-facing error.
  */
 
 /*
@@ -142,17 +142,17 @@ async function writeEntry(
   /** Replace every language's text with these (language saves, restores); otherwise it stays as it is. */
   translations?: Translations
 ): Promise<{ key: Key, versionId: string | null, ids: ItemIds }> {
-  const userId = userIdOf(ctx)
+  const accountId = accountIdOf(ctx)
   const columns = toColumns(model.fields, data)
   const fresh = key === null || (model.singleton && !(await lockRow(tx, model, key)))
   try {
     // In a savepoint: after a unique violation the transaction can still ask whether the trash holds the value.
     key = await tx.transaction(async (savepoint) => {
       if (!fresh) {
-        await savepoint.update(model.main.table).set({ ...columns, updatedBy: userId } as never).where(eq(idColumn(model), key!))
+        await savepoint.update(model.main.table).set({ ...columns, updatedBy: accountId } as never).where(eq(idColumn(model), key!))
         return key!
       }
-      const values = { ...columns, createdBy: userId, updatedBy: userId, ...(model.singleton ? { id: SINGLETON_ID } : {}) }
+      const values = { ...columns, createdBy: accountId, updatedBy: accountId, ...(model.singleton ? { id: SINGLETON_ID } : {}) }
       const [row] = await savepoint.insert(model.main.table).values(values as never).returning({ id: idColumn(model) }) as { id: Key }[]
       return row!.id
     })
@@ -166,7 +166,7 @@ async function writeEntry(
   const current = hasTranslatable(model.fields)
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
     : {}
-  const versionId = await insertSnapshot(tx, model, key, data, current, note, userId)
+  const versionId = await insertSnapshot(tx, model, key, data, current, note, accountId)
   // What counts as an AI change is decided now, by who writes it, not later by the author's role (decision 0012 point 14).
   if (ctx.actor?.role === 'ai') await tx.insert(entryAiVersions).values({ collection: model.slug, versionId })
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
@@ -659,7 +659,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     if (issues.length) throw validation({ key: 'entries.errors.cannotPublishYet' }, 'This version cannot be published yet', issues)
 
     await tx.update(model.main.table)
-      .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: userIdOf(ctx) } as never)
+      .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
     title = titleOf(model, data)
     await recordAudit(tx, ctx, {
@@ -696,7 +696,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
     const wasLive = (row.publishedVersionId as string | null) ?? null
     if (wasLive) {
       await tx.update(model.main.table)
-        .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
+        .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: accountIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
       changed = true
     }

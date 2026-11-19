@@ -21,7 +21,7 @@ describe('the data API', () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
     const runtime = testRuntime()
-    // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
+    // No plugins: the document adds the public and user routes of those that are on (plugin-account-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext

@@ -6,14 +6,14 @@
  * The browser sends it straight to SHADE, so SHADE's spam check and rate limit see the visitor, and the submission lands
  * in the forms inbox in the admin, which emails the form's addresses.
  */
-import { callUserRoute } from '@shadestack/client/user'
+import { callAccountRoute } from '@shadestack/client/account'
 import { LEAD_FORM_KEY, SHADE_API_URL, SITE_LANGUAGE } from 'astro:env/server'
 import { INPUT_TYPES, type LeadForm } from '../lib/lead'
 import { wordsIn } from '../lib/words'
 
 const words = wordsIn(SITE_LANGUAGE)
 // The forms plugin's public route; nothing to show when it is off or the form isn't published.
-const form = await callUserRoute<LeadForm>('forms', `/published/${encodeURIComponent(LEAD_FORM_KEY)}`, { baseUrl: SHADE_API_URL, query: { language: SITE_LANGUAGE } }).catch(() => null)
+const form = await callAccountRoute<LeadForm>('forms', `/published/${encodeURIComponent(LEAD_FORM_KEY)}`, { baseUrl: SHADE_API_URL, query: { language: SITE_LANGUAGE } }).catch(() => null)
 ---
 
 <!doctype html>
@@ -86,9 +86,9 @@ const form = await callUserRoute<LeadForm>('forms', `/published/${encodeURICompo
     </main>
 
     <script>
-      import { callUserRoute } from '@shadestack/client/user'
+      import { callAccountRoute } from '@shadestack/client/account'
       import { ShadeApiError } from '@shadestack/client'
-      import { SHADE_USER_URL } from 'astro:env/client'
+      import { SHADE_ACCOUNT_URL } from 'astro:env/client'
       import { outcomeOf, submission, type FormValues, type LeadForm } from '../lib/lead'
       import type { Words } from '../lib/words'
 
@@ -116,7 +116,7 @@ const form = await callUserRoute<LeadForm>('forms', `/published/${encodeURICompo
           status.textContent = words.sending
           let outcome
           try {
-            await callUserRoute('forms', '/submit', { method: 'POST', baseUrl: SHADE_USER_URL, body: submission(form, values, { openedAt, now: Date.now(), language: element.dataset.language ?? 'en' }) })
+            await callAccountRoute('forms', '/submit', { method: 'POST', baseUrl: SHADE_ACCOUNT_URL, body: submission(form, values, { openedAt, now: Date.now(), language: element.dataset.language ?? 'en' }) })
             outcome = 'sent' as const
           } catch (error) {
             outcome = outcomeOf(error instanceof ShadeApiError ? error.status : 0)

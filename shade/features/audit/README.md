@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the docs is made of in the code, and its tests.
+What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -138,7 +138,7 @@ Facts the guide used to give, kept here for developers.
   `meta.changed` = changed setting paths; `rebuild.trigger` and `build.report` target `rebuild` (build meta `ok`,
   `startedAt`, `rebuilds`); team actions target `user` (`team.login` meta `ipHash`, `method`; `team.login-failed` meta
   `email` lowercase or null for a code, `ipHash`, `method` `password`/`two-factor`/`backup-code`); `tokens.manage`
-  target `api_token`; user accounts on/off `settings.update` target `service`, `users.*` target `user`; email and
+  target `api_token`; accounts on/off `settings.update` target `service`, `accounts.*` target `user`; email and
   payments settings `settings.update` target `service` (`email`); `payments.refund` target `payment`;
   `calendars.hours.update` target `calendar`; plugins target `plugin` with `target_id` the plugin name
   (`plugins.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;

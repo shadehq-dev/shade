@@ -1,7 +1,7 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
-import '../../../../features/users/server/kept-data.ts'
+import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import '../../../../features/publishing/server/kept-data.ts'
@@ -138,17 +138,17 @@ describe('retention', () => {
 
   it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
-    const [visitor] = await test.db.insert(tables.users).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
-    await test.db.insert(tables.authSessions).values([{ token: 'old', userId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: user!.id, expiresAt: NOW }])
-    await test.db.insert(tables.userSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
+    const [visitor] = await test.db.insert(tables.accounts).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
+    await test.db.insert(tables.authSessions).values([{ token: 'old', memberId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', memberId: user!.id, expiresAt: NOW }])
+    await test.db.insert(tables.accountSessions).values([{ token: 'old', accountId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', accountId: visitor!.id, expiresAt: NOW }])
     await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
     await test.db.insert(tables.teamLinks).values({ kind: 'password', key: 'old', memberId: user!.id, expiresAt: daysAgo(2) })
-    await test.db.insert(tables.userVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
-    // Editors' sign-ins are users' kind, visitors' their own (cleanup step 5).
-    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3, 'expired-user-sessions': 1 })
+    await test.db.insert(tables.accountVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
+    // Editors' sign-ins are accounts' kind, visitors' their own (cleanup step 5).
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3, 'expired-account-sessions': 1 })
     expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
-    expect((await test.db.select().from(tables.userSessions)).map(row => row.token)).toEqual(['live'])
-    expect(await test.db.$count(tables.userVerifications)).toBe(1)
+    expect((await test.db.select().from(tables.accountSessions)).map(row => row.token)).toEqual(['live'])
+    expect(await test.db.$count(tables.accountVerifications)).toBe(1)
   })
 
   it('keeps the old versions a release, a schedule or a review waits to publish (codebase review F4)', async () => {
@@ -163,7 +163,7 @@ describe('retention', () => {
       await test.db.insert(tables.scheduledPublications).values({ targetType: 'entry', collection: POSTS, targetId: entry.id, action: 'publish', versionId: scheduled.toUpperCase(), runAt: new Date(NOW.getTime() + 45 * DAY) })
       await test.db.insert(tables.reviewRequests).values({ collection: POSTS, entryId: entry.id, versionId: reviewed })
       const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
-      await test.db.insert(tables.releaseItems).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: released })
+      await test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: released })
       await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
 
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
@@ -184,7 +184,7 @@ describe('retention', () => {
       let latest = ''
       const meanwhile = async () => {
         const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
-        await test.db.insert(tables.releaseItems).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: kept })
+        await test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: kept })
         latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: kept })).meta.latestVersionId!
       }
       const purging = contextBeforeQuery(ctx('admin', 'retention.purge'), 'delete', entryProbePostsVersions, meanwhile)

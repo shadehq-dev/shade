@@ -70,7 +70,7 @@ const SYSTEM_COLLECTION_VERBS = new Set(['read'])
 /**
  * Who may hold an action, as the ceilings see it (decision 0050 point 1): the admin role, any other team role (the
  * editor defaults, a custom role, a plugin's team role), the AI role, a token of a team member (which also counts as its
- * member's role), a plugin's own actor, a program, and core's own work. Users hold abilities, never actions (0011).
+ * member's role), a plugin's own actor, a program, and core's own work. Accounts hold abilities, never actions (0011).
  */
 export type Holder = 'admin' | 'member' | 'ai' | 'token' | 'plugin' | 'program' | 'system'
 

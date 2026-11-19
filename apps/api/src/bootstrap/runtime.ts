@@ -5,8 +5,8 @@ import {
   createPreviewTokens,
   createTeamAuth,
   frontendOrigins,
-  createUserAuth,
-  sendUserMail,
+  createAccountAuth,
+  sendAccountMail,
   createVault,
   loadCustomRoles,
   syncPluginRoles,
@@ -29,7 +29,7 @@ import {
   type FilesDriver,
   systemContext,
   type Vault,
-  type UserAuth
+  type AccountAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, pluginMigrationSources, type LoadedPlugins, type PluginTrust } from '@shadestack/core/plugins'
@@ -69,8 +69,8 @@ export interface Runtime {
    * the API starts (core's auth-loader.ts).
    */
   readonly auth: Promise<TeamAuth>
-  /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
-  readonly userAuth: Promise<UserAuth>
+  /** Better Auth for accounts (decision 0006): a separate instance, served on the public role. Created on first use. */
+  readonly accountAuth: Promise<AccountAuth>
   readonly rebuild: RebuildTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET; opens with APP_SECRET_PREVIOUS too (decision 0003 point 12). */
   readonly vault: Vault
@@ -191,7 +191,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
   let files: FilesDriver | undefined
   let auth: Promise<TeamAuth> | undefined
-  let userAuth: Promise<UserAuth> | undefined
+  let accountAuth: Promise<AccountAuth> | undefined
   let rebuild: RebuildTrigger | undefined
   let tokenRequests: TokenRequestLog | undefined
   let redis: RedisPorts | undefined
@@ -241,16 +241,16 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.adminUrl })
       return auth
     },
-    get userAuth() {
-      userAuth ??= createUserAuth({
+    get accountAuth() {
+      accountAuth ??= createAccountAuth({
         db,
         secret: config.APP_SECRET,
-        baseURL: config.userUrl,
-        ...(config.userCookieDomain ? { cookieDomain: config.userCookieDomain } : {}),
+        baseURL: config.accountUrl,
+        ...(config.accountCookieDomain ? { cookieDomain: config.accountCookieDomain } : {}),
         siteOrigin: () => runtime.siteOrigin(),
-        sendMail: mail => sendUserMail(baseContext(runtime, 'api'), mail)
+        sendMail: mail => sendAccountMail(baseContext(runtime, 'api'), mail)
       })
-      return userAuth
+      return accountAuth
     },
     get files() {
       files ??= createFilesFor(config)

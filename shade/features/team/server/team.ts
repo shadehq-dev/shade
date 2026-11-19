@@ -28,7 +28,7 @@ import './events.ts'
 import { apiTokens, teamLinks } from './team.sql.ts'
 import { currentSessionId } from './confirm-identity.ts'
 import { endPasskeyAddition, PASSKEY_ADDITION_MS } from './passkey-addition.ts'
-import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 
 /** API tokens record `last_used_at` at most this often. */
@@ -116,15 +116,15 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
  */
 async function checkCustomRole(tx: DbOrTx, role: string, key: string): Promise<void> {
   if (role !== 'editor') throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role', key: 'team.errors.customRoleEditorsOnly' }])
-  const [found] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key)).for('share')
+  const [found] = await tx.select({ key: teamRoles.key }).from(teamRoles).where(eq(teamRoles.key, key)).for('share')
   if (!found) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'This role does not exist', key: 'team.errors.roleMissing' }])
 }
 
 /** The password sign-in account of a user (Better Auth's `credential` provider). */
 
 /** The API shape of a user, read again after Better Auth changed it. */
-async function loadTeamMember(ctx: ServiceContext, userId: string): Promise<TeamMember> {
-  const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId))
+async function loadTeamMember(ctx: ServiceContext, memberId: string): Promise<TeamMember> {
+  const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, memberId))
   if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   return toTeamMember(row, (await withTwoFactor(ctx.db, [row.id])).has(row.id))
 }
@@ -306,14 +306,14 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
  */
 export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<TeamMember> {
   assertCan(ctx.actor, 'team.manage')
-  const userId = normalizeUuid(id)
-  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  if (userId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
+  const memberId = normalizeUuid(id)
+  if (!memberId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (memberId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
-    const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
     if (!member) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    await removeTwoFactor(tx, userId)
-    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: userId, summary: `Reset two-factor of ${member.email}` })
+    await removeTwoFactor(tx, memberId)
+    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: memberId, summary: `Reset two-factor of ${member.email}` })
     return toTeamMember(member, false)
   })
 }
@@ -527,7 +527,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   if (!scope.all && password !== undefined) throw permissionRefused('team.manage', 'Only an admin sets another team member\'s password: invite them instead')
   if (customRole && role !== 'editor') await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password', key: 'team.errors.aiNoPassword' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI team members cannot have a password', key: 'team.errors.aiNoPassword' }])
   }
   if (invite && (role === 'ai' || password !== undefined)) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'Only a team member without a password can be invited', key: 'team.errors.inviteHasPassword' }])
@@ -591,8 +591,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
   const scope = teamScopeOf(ctx.actor)
   const actor = ctx.actor!
   const changes = parseInput(UpdateTeamMemberInput, input)
-  const userId = normalizeUuid(id)
-  if (!userId) {
+  const memberId = normalizeUuid(id)
+  if (!memberId) {
     assertManages(scope, undefined)
     throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   }
@@ -606,7 +606,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
             .orderBy(asc(teamMembers.id))
             .for('update')
         : []
-      const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+      const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
       assertManages(scope, before)
       if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
       assertUnchangedSince(changes.baseUpdatedAt, before.updatedAt)
@@ -639,44 +639,44 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
       }
       if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
-      if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [userId])).has(userId))
+      if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [memberId])).has(memberId))
 
       const deactivated = before.active && !after.active
-      if (actor.id === userId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
+      if (actor.id === memberId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
         throw conflict({ key: 'team.errors.ownAccountChange' }, 'You cannot deactivate or change the role of your own account')
       }
       const wasActiveAdmin = before.role === 'admin' && before.active
       const isActiveAdmin = after.role === 'admin' && after.active
-      if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== userId)) {
+      if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== memberId)) {
         throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
       }
 
       // A link sent to the old address no longer sets the password (review F2).
-      if (diff.email) await forgetPasswordLinks(tx, userId)
+      if (diff.email) await forgetPasswordLinks(tx, memberId)
       const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await endTeamSessions(tx, [userId])
-      if (becameAi) await removePassword(tx, userId)
+      if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
+      if (becameAi) await removePassword(tx, memberId)
       if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, userId), eq(apiTokens.kind, 'mcp')))
+        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
       }
 
       const [updated] = await tx.update(teamMembers)
         // Always later than the version read, even within its millisecond: a form read before this save must not match it.
         .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
-        .where(eq(teamMembers.id, userId))
+        .where(eq(teamMembers.id, memberId))
         .returning(publicTeamMemberColumns)
       // Better Auth's copy follows the address and name it signs in by.
-      if (diff.email || diff.name) await followTeamMember(tx, userId)
+      if (diff.email || diff.name) await followTeamMember(tx, memberId)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
-        targetId: userId,
+        targetId: memberId,
         summary: `Updated user ${updated!.email}`,
         meta: { changes: diff, ...scopeMeta(scope) }
       })
       // A plugin's own records follow the address (decision 0010 point 32).
-      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: userId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
-      return toTeamMember(updated!, (await withTwoFactor(tx, [userId])).has(userId))
+      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
+      return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()
@@ -698,31 +698,31 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
  */
 export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise<void> {
   const scope = teamScopeOf(ctx.actor)
-  const userId = normalizeUuid(id)
-  if (!userId) {
+  const memberId = normalizeUuid(id)
+  if (!memberId) {
     assertManages(scope, undefined)
     throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   }
-  if (ctx.actor!.id === userId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
+  if (ctx.actor!.id === memberId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
   await ctx.db.transaction(async (tx) => {
     const activeAdmins = await tx.select({ id: teamMembers.id }).from(teamMembers)
       .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       .orderBy(asc(teamMembers.id))
       .for('update')
-    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
     assertManages(scope, before)
     if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
+    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== memberId)) {
       throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
-    await tx.delete(teamMembers).where(eq(teamMembers.id, userId))
-    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: userId, summary: `Deleted a user account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
+    await tx.delete(teamMembers).where(eq(teamMembers.id, memberId))
+    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: memberId, summary: `Deleted a user account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   })
 }
 
 /**
  * Changes a password.
- * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
+ * - Own password (`memberId` omitted or equal to the actor): requires a correct `currentPassword`
  *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's
  *   other sessions and issues a fresh one for this browser; the returned headers carry its cookie. RATE_LIMITED past
  *   `PASSWORD_CHECKS` (security review S1); a wrong one is audited as a failed sign-in.
@@ -738,15 +738,15 @@ export async function changePassword(
 ): Promise<Headers | null> {
   assertInPerson(ctx.actor)
   const actor = ctx.actor
-  const { currentPassword, newPassword, userId } = parseInput(ChangePasswordInput, input)
+  const { currentPassword, newPassword, memberId } = parseInput(ChangePasswordInput, input)
   // A differently-cased own id must still count as "self".
-  const targetId = userId ? userId.toLowerCase() : actor.id
+  const targetId = memberId ? memberId.toLowerCase() : actor.id
   const self = targetId === actor.id
   if (!self) assertCan(actor, 'team.manage')
 
   const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, targetId))
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  if (user.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
+  if (user.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
 
   const wrongCurrent = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   let issued: Headers | null = null
@@ -765,7 +765,7 @@ export async function changePassword(
       // Checked again with their row held: made an AI account meanwhile, they get no password (concurrency pass CP1).
       const [held] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, targetId)).for('share')
       if (!held) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-      if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
+      if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
       await setPasswordOf(tx, targetId, newPassword)
       await forgetPasswordLinks(tx, targetId)
     })

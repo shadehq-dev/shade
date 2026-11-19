@@ -39,11 +39,11 @@ export { trace } from '../kernel/trace.ts'
  */
 export { forPlugin as pluginContext } from '../kernel/context.ts'
 /**
- * The context a plugin's user route gets when `user` calls it (decision 0011), for testing services that give
- * user roles: `assignUserRole` gives only as the user of the request its context was made for.
- * `userRouteContext(pluginContext(ctx, 'shop'), request.user)`.
+ * The context a plugin's account route gets when `account` calls it (decision 0011), for testing services that give
+ * account roles: `assignAccountRole` gives only as the account of the request its context was made for.
+ * `accountRouteContext(pluginContext(ctx, 'shop'), request.account)`.
  */
-export { userRouteContext } from '../kernel/context.ts'
+export { accountRouteContext } from '../kernel/context.ts'
 /**
  * A context for a plugin's session route, as the plugin dispatcher hands it for a team member signed in with the cookie
  * (decision 0050 point 11): `sessionRouteContext(pluginContext(memberCtx, 'import'))`, so `startMemberRun` can start a run.

@@ -52,9 +52,9 @@ async function issueLink(ctx: ServiceContext, user: { id: string, email: string 
 }
 
 /** The member's row, held (FOR SHARE) until the transaction ends, while they are active and not an AI account. */
-async function holdActiveMember(tx: DbOrTx, userId: string): Promise<boolean> {
+async function holdActiveMember(tx: DbOrTx, memberId: string): Promise<boolean> {
   const [held] = await tx.select({ id: teamMembers.id }).from(teamMembers)
-    .where(and(eq(teamMembers.id, userId), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
+    .where(and(eq(teamMembers.id, memberId), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
     .for('share')
   return !!held
 }
@@ -96,8 +96,8 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
  */
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
   const scope = teamScopeOf(ctx.actor)
-  const userId = normalizeUuid(id)
-  const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
+  const memberId = normalizeUuid(id)
+  const [user] = memberId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
   assertManages(scope, user)
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (user.role === 'ai' || !user.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
@@ -117,8 +117,8 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
  * Forgets a member's password links (invitations and resets), in the caller's transaction: once their address changed,
  * a link sent to the old mailbox must not set the password (review F2), nor once an admin set it.
  */
-export async function forgetPasswordLinks(tx: DbOrTx, userId: string): Promise<void> {
-  await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, userId)))
+export async function forgetPasswordLinks(tx: DbOrTx, memberId: string): Promise<void> {
+  await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, memberId)))
 }
 
 /**
@@ -155,8 +155,8 @@ export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPas
 export async function requestEmailChange(ctx: ServiceContext, input: RequestEmailChangeInput): Promise<{ ok: true }> {
   assertInPerson(ctx.actor)
   const { email, currentPassword } = parseInput(RequestEmailChangeInput, input)
-  const userId = normalizeUuid(ctx.actor.id)
-  const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
+  const memberId = normalizeUuid(ctx.actor.id)
+  const [user] = memberId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
   if (!user || !user.active || user.role === 'ai') throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   await countPasswordCheck(ctx, user.id)
   const hash = await passwordHashOf(ctx.db, user.id)

@@ -11,10 +11,10 @@ export { STATIC_HOSTS, type StaticHostName } from './files.ts'
 export interface StaticHostOptions {
   host: StaticHostName
   /**
-   * Netlify only: SHADE's user API, which `/api/v1/user/*` goes to; default `USER_API_URL`. On Cloudflare the Worker
+   * Netlify only: SHADE's user API, which `/api/v1/account/*` goes to; default `ACCOUNT_API_URL`. On Cloudflare the Worker
    * reads it when a request comes in (`wrangler.jsonc`), never the build.
    */
-  userApiUrl?: string
+  accountApiUrl?: string
   /** Netlify only: the site's Node server, which `/_server-islands/*` goes to; default `SITE_SERVER_URL`. */
   siteServerUrl?: string
 }
@@ -40,9 +40,9 @@ export function staticHostOptions(option: StaticHostName | StaticHostOptions | f
   const given = typeof option === 'string' ? { host: option } : option ?? (env.SHADE_STATIC_HOST ? { host: env.SHADE_STATIC_HOST as StaticHostName } : null)
   if (!given) return null
   if (!STATIC_HOSTS.includes(given.host)) throw new Error(`Not a static host SHADE writes files for: ${given.host} (one of ${STATIC_HOSTS.join(', ')})`)
-  const userApiUrl = given.userApiUrl ?? env.USER_API_URL
+  const accountApiUrl = given.accountApiUrl ?? env.ACCOUNT_API_URL
   const siteServerUrl = given.siteServerUrl ?? env.SITE_SERVER_URL
-  return { host: given.host, ...(userApiUrl ? { userApiUrl } : {}), ...(siteServerUrl ? { siteServerUrl } : {}) }
+  return { host: given.host, ...(accountApiUrl ? { accountApiUrl } : {}), ...(siteServerUrl ? { siteServerUrl } : {}) }
 }
 
 /** The language folders of the build that have a not-found page (`en/404/index.html` or `en/404.html`). */
@@ -73,9 +73,9 @@ async function notFoundLanguages(outDir: string): Promise<string[]> {
  */
 export async function writeStaticHostFiles(outDir: string, input: StaticHostInput, log: { info: (message: string) => void, warn: (message: string) => void }): Promise<void> {
   const targets: ForwardTargets = {}
-  const userApiUrl = targetOrigin(input.userApiUrl, 'USER_API_URL')
+  const accountApiUrl = targetOrigin(input.accountApiUrl, 'ACCOUNT_API_URL')
   const siteServerUrl = targetOrigin(input.siteServerUrl, 'SITE_SERVER_URL')
-  if (userApiUrl) targets.userApiUrl = userApiUrl
+  if (accountApiUrl) targets.accountApiUrl = accountApiUrl
   if (siteServerUrl) targets.siteServerUrl = siteServerUrl
 
   const shade = createSiteClient({ baseUrl: input.apiUrl, token: input.token ?? '', ...(input.fetch ? { fetch: input.fetch } : {}) })
@@ -109,7 +109,7 @@ export async function writeStaticHostFiles(outDir: string, input: StaticHostInpu
   } else {
     await rm(edgeFunction, { force: true })
   }
-  if (!targets.userApiUrl) log.warn('[static host] USER_API_URL is not set: /api/v1/user/* (forms, accounts) is not forwarded')
+  if (!targets.accountApiUrl) log.warn('[static host] ACCOUNT_API_URL is not set: /api/v1/account/* (forms, accounts) is not forwarded')
   if (!targets.siteServerUrl) log.warn('[static host] SITE_SERVER_URL is not set: personal blocks keep their placeholder')
   const extra = forwarding ? `, ${EDGE_FUNCTION_PATH} (in the site's root)` : ''
   log.info(`[static host] wrote netlify files: _headers, _redirects${extra}; not-found pages for ${languages.length ? languages.join(', ') : 'the default language only'}`)

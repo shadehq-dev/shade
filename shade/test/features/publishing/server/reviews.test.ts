@@ -35,7 +35,7 @@ describe('review workflows', () => {
     await loadEntryProbe(test.db)
     // A writer role: may edit pages, not publish them (decision 0006).
     setCustomRoles([{ key: 'writer', actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }])
-    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', grants: roleGrants({ actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }) })
+    await test.db.insert(tables.teamRoles).values({ key: 'writer', name: 'Writer', grants: roleGrants({ actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }) })
     writer = await createTeamMember(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
     reviewer = await createTeamMember(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor' })
     bot = await createTeamMember(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })

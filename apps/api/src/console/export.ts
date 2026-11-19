@@ -8,7 +8,7 @@
  *
  * The .tar is SHADE's export format (`shade-export/1`, its manifest's `scope` is `content`): collections and their entries
  * with drafts, the media library with each original, the site's and the
- * providers' settings, and each plugin's settings. Never the team, users, form submissions, plugins' own data, tokens,
+ * providers' settings, and each plugin's settings. Never the team, accounts, form submissions, plugins' own data, tokens,
  * passwords, two-factor data, sessions, secret settings, visitor IP hashes or the audit and error logs. The whole
  * instance, with its people, is exported from the admin only, after signing in again.
  *

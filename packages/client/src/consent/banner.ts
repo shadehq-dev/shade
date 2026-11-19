@@ -24,7 +24,7 @@ export interface ConsentBannerData {
 /** What the banner needs for receipts: the site data's `consentConfiguration` and the user API's address. */
 export interface ConsentBannerOptions {
   configuration?: string | null
-  userApiUrl?: string
+  accountApiUrl?: string
 }
 
 /** The banner's words: the site data's `words.consent`, in the page's language (core's language files, batch ES2b). */
@@ -39,10 +39,10 @@ const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;
 
 /** The data the runtime reads from the banner's `data-shade-consent-data` attribute. */
 export function consentBannerData(categories: readonly PublishedConsentCategory[], options: ConsentBannerOptions = {}): ConsentBannerData {
-  const proof = categories.some(category => category.needsProof) && options.configuration && options.userApiUrl
+  const proof = categories.some(category => category.needsProof) && options.configuration && options.accountApiUrl
   return {
     categories: categories.map(category => ({ key: category.key, version: category.version, cookies: category.cookies.map(cookie => ({ name: cookie.name, firstParty: cookie.firstParty })), hosts: category.hosts })),
-    receipts: proof ? { url: `${options.userApiUrl!.replace(/\/+$/, '')}/api/v1/user/account/consent-receipt`, configuration: options.configuration! } : null
+    receipts: proof ? { url: `${options.accountApiUrl!.replace(/\/+$/, '')}/api/v1/account/consent-receipt`, configuration: options.configuration! } : null
   }
 }
 

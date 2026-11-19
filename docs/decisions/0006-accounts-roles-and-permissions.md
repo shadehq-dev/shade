@@ -63,7 +63,7 @@ What changed against the old records:
 2. **The team** (`shade/features/team/server/auth.ts`).
    - Better Auth 1.7 on its own tables: `auth_users` (its user model: its copy of each member who has a password, by
      the member's id, with the address and name it signs in by and what only it needs, `email_verified`, `image` and
-     two-factor's `two_factor_enabled`), `auth_sessions`, `auth_accounts` (the `credential` account holds the
+     two-factor's `two_factor_enabled`), `auth_sessions`, `team_credentials` (the `credential` account holds the
      password), `auth_verifications`, `auth_two_factors` and `auth_passkeys`. Who a member is and may be (`role`,
      `active`, `last_login_at`) stays in `team_members`. SHADE's own one-time values (invitation, password and
      email-change links, a session's leave to add a passkey) are in `team_links`, never in Better Auth's tables. Ids
@@ -80,7 +80,7 @@ What changed against the old records:
      reset someone's two-factor, never their own. Passkeys are bound to the host of `SHADE_ADMIN_URL`, which must be the
      address the team uses. Adding one needs the password first, as turning two-factor on does, since a passkey then
      signs in without the password or a code (a session alone, a stolen cookie, must not add one):
-     `POST /api/account/passkeys/allow` (`allowPasskeyAddition`) gives the session five minutes, and
+     `POST /api/me/passkeys/allow` (`allowPasskeyAddition`) gives the session five minutes, and
      `/api/auth/passkey/generate-register-options` is refused (FORBIDDEN) without it (`assertPasskeyAdditionAllowed`,
      in the API's handler before Better Auth); the leave is used up by the passkey it added.
    - The rules carried from the first hand-written sign-in, and from the Go attempt that was reverted
@@ -102,7 +102,7 @@ What changed against the old records:
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10), exporting the instance
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11) and exporting the audit log
      ([0019](0019-errors-alerts-and-security-testing.md) point 12).
-3. **Users** (`shade/features/users/server/auth.ts`): a second Better Auth instance, separate in every way.
+3. **Users** (`shade/features/accounts/server/auth.ts`): a second Better Auth instance, separate in every way.
    - Its own tables (`user_logins`, its copy of each account by the id of SHADE's `users` row, made with it at sign-up
      and holding `email_verified`; `user_sessions`, `user_accounts`, `user_verifications`), its own cookie
      (`shade_user.*`), its own signing key (derived from `APP_SECRET` with the label `shade:user-auth:`). It is never
@@ -166,7 +166,7 @@ What changed against the old records:
    | File | Imports |
    | --- | --- |
    | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's instance inside this file only: everything else gets an opaque handle), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt` and the type `SecretConfig`, to encrypt two-factor secrets again when `APP_SECRET` is rotated, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 12), `@better-auth/passkey` |
-   | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
+   | `shade/features/accounts/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
    | `shade/features/team/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
    | `shade/test/features/team/server/secrets-rotation.test.ts` | `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt`): a test, writing two-factor values as Better Auth did before versioned secrets and reading them back |
 
@@ -648,7 +648,7 @@ used).
 | An old invitation or password link used after the address changed hands | Links go when the address is no longer the member's, or an admin sets the password | `shade/test/features/team/server/password-links.test.ts`: "forgets every password link once the address it went to no longer belongs to the member, or an admin sets the password" |
 | A rate-limit counter reset by a Redis restart letting a burst through, or sign-in let through while Redis is down | Per-account limits and audited refusals still hold; counting stays atomic per attempt; while Redis is down sign-in is refused with 503, never uncounted | `protection.auth-limits.test.ts`, on Valkey; `apps/api/test/http/middleware/protection.rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log"; `approvals.test.ts`: "refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked" |
 | Keeping the owner from a reset by spending the inbox's budget | Reset links have a budget of their own | `protection.auth-limits.test.ts`: "gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset", "sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs" |
-| Pre-account hijacking with open user sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/test/features/users/server/users.test.ts`: "never confirms through Better Auth’s own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/test/flows/user-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |
+| Pre-account hijacking with open user sign-up | Confirming takes the token and the password; Better Auth's link is off; a reset confirms and ends every session; a second sign-up sends the owner a link | `shade/test/features/accounts/server/users.test.ts`: "never confirms through Better Auth’s own link, however it is reached (decision 0006)", "gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)", "ends every session when the password is reset, so nobody keeps a way in (decision 0006)", "sends the password link as a reset email that confirms the address once used"; `apps/api/test/flows/user-confirm.test.ts`: "gives a stranger who signed up with someone else’s address nothing, even when the link is opened", "runs the whole flow from the email as sent: sign-up, the link in it, the account page with a wrong and the right password", "refuses another site’s page, malformed input, and works only while accounts are on", "limits guessing the password with one link to ten a quarter hour, however many addresses ask" |
 | A reset token in a log, analytics or browser history | The token travels in the fragment; Better Auth's redirect answers 404; a reset with the token in the query string is refused (400) | `users.test.ts`: "leads to the account page the user came from, on the site only, with the token in the fragment (decision 0006)"; `apps/api/test/flows/user-reset.test.ts`: "runs the whole reset from the email as sent: the token only in the fragment, Better Auth’s redirect refused" (which also posts the token in the query string and expects 400), "sends the user the site’s account page with the token in the fragment, and the reset works", "refuses an editor without the permission (403), an unknown user (404), and no session (401)" |
 | A user's session reaching the admin, or a team member's the user routes | Two instances with their own cookies and keys | `users.test.ts`: "keeps users out of the admin: an editor session is not a user session, and the other way round" |
 | Telling accounts apart by timing or by the answer | Every bad sign-in fails the same way; reset links never say whether an account exists | `shade/test/features/team/server/team.test.ts`: "fails every bad sign-in identically, without revealing accounts by timing"; `password-links.test.ts`: "never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts" |
@@ -694,7 +694,7 @@ check it.
   "Against `<version>`" line is the version checked) and every GHSA id it names.
 - The way out stays open. SHADE owns its team, roles, custom roles, API tokens, user tables, links and user API, and
   its own password hashes (scrypt). Replacing Better Auth means swapping each part's `auth.ts` and `auth-store.ts` and
-  Better Auth's tables (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`,
+  Better Auth's tables (`auth_users`, `auth_sessions`, `team_credentials`, `auth_verifications`, `auth_two_factors`,
   `auth_passkeys`, `user_logins` and the users' session, account and verification tables) in one migration, not the
   accounts, the frontends or the API.
 - Every frontend with user accounts needs the confirm and reset steps, with the token read from the fragment

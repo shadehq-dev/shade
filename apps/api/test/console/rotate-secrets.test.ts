@@ -32,7 +32,7 @@ describe('the rotate-secrets command', () => {
     expect(run.out).toEqual([
       'Current key: a1b2c3d4.',
       'Plugins\' secret settings: 3 sealed again.',
-      'Providers\' secrets (email, user accounts…): 1 sealed again.',
+      'Providers\' secrets (email, accounts…): 1 sealed again.',
       'Webhook signing secrets: 0 sealed again.',
       'Team members\' two-factor secrets: 2 sealed again.',
       'Plugins\' OAuth2 tokens: 0 sealed again.',
@@ -45,7 +45,7 @@ describe('the rotate-secrets command', () => {
     const run = deps({ ...done, stores: { ...done.stores, providers: { resealed: 0, unreadable: 1, skipped: 0 } }, plugins: [{ plugin: 'fleet', resealed: null, error: 'its table is gone' }], complete: false })
     expect(await runRotateSecrets(['--batch-size', '20'], run.real)).toBe(2)
     expect(run.sizes).toEqual([20])
-    expect(run.out).toContain('Providers\' secrets (email, user accounts…): 0 sealed again, 1 no key opens (to be entered again).')
+    expect(run.out).toContain('Providers\' secrets (email, accounts…): 0 sealed again, 1 no key opens (to be entered again).')
     expect(run.out).toContain('The fleet plugin failed: its table is gone')
     expect(run.out.at(-1)).toMatch(/^Not everything is sealed with APP_SECRET yet: keep APP_SECRET_PREVIOUS/)
   })

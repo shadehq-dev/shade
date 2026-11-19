@@ -33,7 +33,7 @@ export function maintenancePass(request: { method: string, path: string, token: 
   if (ALWAYS_OPEN.has(path)) return 'open'
   if (!under(path, '/api')) return read ? 'open' : 'closed'
   if (forced) return 'closed'
-  if (under(path, '/api/v1/user')) return 'visitor'
+  if (under(path, '/api/v1/account')) return 'visitor'
   if (under(path, '/api/v1/content')) return read ? 'open' : 'closed'
   if (token || under(path, '/api/v1') || under(path, '/api/mcp')) return 'closed'
   return 'team'
@@ -49,7 +49,7 @@ export function maintenanceGate(): MiddlewareHandler<AppEnv> {
   }
 }
 
-/** The user API's gate (routes/user.ts), after CORS: every route refused, the browser's preflight answered. */
+/** The user API's gate (routes/account.ts), after CORS: every route refused, the browser's preflight answered. */
 export function refuseVisitors(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (isMaintenanceOn() && c.req.method !== 'OPTIONS') throw maintenanceRefusal()

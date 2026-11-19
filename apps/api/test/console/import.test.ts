@@ -5,7 +5,7 @@ import { runImport, type ImportDeps } from '../../src/console/import.ts'
 
 /* `node console/import.mjs --content <file>` (decision 0003 point 11.12): a content export into an empty instance. */
 describe('the import command', () => {
-  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, settingsLeft: ['user-accounts: Set up email first'], pluginsOn: ['website'] }
+  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, settingsLeft: ['accounts: Set up email first'], pluginsOn: ['website'] }
 
   function deps(options: { leftOut?: string[], error?: Error, redisAnswers?: boolean } = {}) {
     const out: string[] = []
@@ -34,7 +34,7 @@ describe('the import command', () => {
     expect(run.out).toEqual([
       'Loaded 12 entries in 3 collections and 2 media items, with the settings.',
       CACHES_CLEARED,
-      'Left as it was: user-accounts: Set up email first',
+      'Left as it was: accounts: Set up email first',
       'On in the export, off here until you switch them on: website.',
       'Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.'
     ])

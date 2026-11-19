@@ -28,13 +28,13 @@ export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabiliti
 
 /**
  * What is wider in a data declaration (§3.4): keeping something about a person where nothing was kept, other personal
- * data where only users' rows were, or another retention kind. Each data-keeping capability's `wider` adds it.
+ * data where only accounts' rows were, or another retention kind. Each data-keeping capability's `wider` adds it.
  */
 export function widerCapabilityData(prev: CapabilityData | undefined, next: CapabilityData | undefined): string[] {
   if (!prev || !next) return []
   const more: string[] = []
   if (prev.personal === 'none' && next.personal !== 'none') more.push(`keeps data about a person (${next.personal})`)
-  if (prev.personal === 'user' && next.personal === 'person') more.push('keeps other personal data')
+  if (prev.personal === 'account' && next.personal === 'person') more.push('keeps other personal data')
   if (next.retention !== prev.retention) more.push(`kept under the retention kind ${next.retention ?? 'none'}`)
   return more
 }
@@ -45,7 +45,7 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
     case 'trusted-only': return `${plugin} requires the ${capability} capability, which needs a trusted plugin`
     case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted plugins have`
     case 'unavailable': return `${plugin} requires ${capability}, which this SHADE does not offer yet`
-    case 'not-set-up': return `${plugin} requires the ${capability} capability, which needs setting up first: switch user accounts on`
+    case 'not-set-up': return `${plugin} requires the ${capability} capability, which needs setting up first: switch accounts on`
   }
 }
 

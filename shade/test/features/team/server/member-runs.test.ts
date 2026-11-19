@@ -57,7 +57,7 @@ describe('member runs (decision 0050 point 11)', () => {
   it('reads the member\'s role as it is at each step: a role changed mid-run counts at once', async () => {
     const run = await startMemberRun(session())
     expect((await actAsTeamMember(job(), run)).actor).toMatchObject({ role: 'editor' })
-    await test.db.insert(tables.customRoles).values({ key: 'clerk', name: 'Clerk' })
+    await test.db.insert(tables.teamRoles).values({ key: 'clerk', name: 'Clerk' })
     await test.db.update(tables.teamMembers).set({ customRole: 'clerk' }).where(eq(tables.teamMembers.id, member.id))
     expect((await actAsTeamMember(job(), run)).actor).toEqual({ id: member.id, role: 'editor', name: 'Eva', customRole: 'clerk' })
   })

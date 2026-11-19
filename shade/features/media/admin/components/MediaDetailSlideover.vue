@@ -21,7 +21,7 @@ const can = useCan()
 const replaceAccept = (mime: string) => uploadAccept([/^(image|video|audio)\//.test(mime) ? `${mime.split('/')[0]}/*` : mime])
 const toast = useToast()
 const { user } = useSession()
-/** AI accounts may only change alt text. */
+/** AI team members may only change alt text. */
 const altOnly = computed(() => user.value?.role === 'ai')
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 void loadLanguages().catch(() => null)

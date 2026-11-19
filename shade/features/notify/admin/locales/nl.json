@@ -6,8 +6,8 @@
       "notLater": "Niet met een later tijdstip",
       "notOffered": "Geen kanaal dat deze plugin aanbiedt: {channels}",
       "pluginsOwn": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-      "requestUserOnly": "Alleen de ingelogde gebruiker van dit verzoek kiest hun kanalen",
-      "signedInOnly": "Alleen een ingelogde gebruiker kiest hun kanalen"
+      "requestAccountOnly": "Alleen de ingelogde account van dit verzoek kiest hun kanalen",
+      "signedInOnly": "Alleen een ingelogde account kiest hun kanalen"
     }
   }
 }

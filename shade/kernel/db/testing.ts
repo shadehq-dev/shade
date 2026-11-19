@@ -17,7 +17,7 @@ import { runMigrations } from './migrate.ts'
  * Each database is named `shade_test_<random>`, so tests never see each other's rows; `drop()` removes it.
  *
  * ```ts
- * describe('users', () => {
+ * describe('accounts', () => {
  *   let test: TestDatabase
  *   beforeEach(async () => { test = await createTestDatabase() })
  *   afterEach(() => test.drop())

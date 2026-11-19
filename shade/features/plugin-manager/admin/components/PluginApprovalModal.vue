@@ -127,7 +127,7 @@ async function approve(capabilities: Record<string, { on: boolean }>) {
       >
         <template #actions>
           <UButton
-            to="/account"
+            to="/profile"
             color="neutral"
             variant="outline"
             size="sm"

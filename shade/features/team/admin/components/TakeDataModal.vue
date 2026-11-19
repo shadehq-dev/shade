@@ -183,7 +183,7 @@ async function take() {
         >
           <template #actions>
             <UButton
-              to="/account"
+              to="/profile"
               color="neutral"
               variant="outline"
               size="sm"

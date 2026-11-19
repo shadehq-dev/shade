@@ -5,14 +5,14 @@ vi.mock('../../../../features/settings/server/index.ts', () => ({
   readSiteSettings: async () => ({ siteUrl: 'https://shop.example.org/', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] } })
 }))
 
-const { siteUrl, userApiUrl } = await import('../../../../features/paths/server/urls.ts')
+const { siteUrl, accountApiUrl } = await import('../../../../features/paths/server/urls.ts')
 
-describe('userApiUrl', () => {
+describe('accountApiUrl', () => {
   it('builds a route\'s address on the user address, else the API\'s, with the query', () => {
     const ctx = (urls: object) => urls as ServiceContext
-    expect(userApiUrl(ctx({ userUrl: 'https://u.example.org/', apiUrl: 'https://a.example.org' }), 'shop', 'cancel', { id: '1', token: 'a b' })).toBe('https://u.example.org/api/v1/user/shop/cancel?id=1&token=a+b')
-    expect(userApiUrl(ctx({ apiUrl: 'https://a.example.org' }), 'shop', '/script.js')).toBe('https://a.example.org/api/v1/user/shop/script.js')
-    expect(userApiUrl(ctx({}), 'shop', 'cancel')).toBeNull()
+    expect(accountApiUrl(ctx({ accountUrl: 'https://u.example.org/', apiUrl: 'https://a.example.org' }), 'shop', 'cancel', { id: '1', token: 'a b' })).toBe('https://u.example.org/api/v1/account/shop/cancel?id=1&token=a+b')
+    expect(accountApiUrl(ctx({ apiUrl: 'https://a.example.org' }), 'shop', '/script.js')).toBe('https://a.example.org/api/v1/account/shop/script.js')
+    expect(accountApiUrl(ctx({}), 'shop', 'cancel')).toBeNull()
   })
 })
 

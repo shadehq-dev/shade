@@ -18,11 +18,11 @@ export interface CapabilityData {
   purpose: string
   /**
    * - 'none': nothing about a person.
-   * - 'user': rows tied to a user account through the capability's user scope (kv.forUser, files.forUser): core finds,
+   * - 'account': rows tied to an account through the capability's user scope (kv.forAccount, files.forAccount): core finds,
    *   exports and erases them with the account.
    * - 'person': other personal data; the plugin's `personalData` manifest part must name a source covering it.
    */
-  personal: 'none' | 'user' | 'person'
+  personal: 'none' | 'account' | 'person'
   /**
    * A retention kind of the plugin's own `retention` part, by its short key (prefixed with the plugin's name when
    * registered). Required unless personal is 'none'. The purge deletes what is older than the kind's period.
@@ -36,7 +36,7 @@ export interface CapabilityData {
  */
 export const CapabilityDataSchema = z.strictObject({
   purpose: z.string().min(1).max(200),
-  personal: z.enum(['none', 'user', 'person']),
+  personal: z.enum(['none', 'account', 'person']),
   retention: z.string().min(1).max(100).optional()
 })
 
@@ -111,8 +111,8 @@ export interface PluginCapabilities {
   notify?: CapabilityEntry & { channels: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
-  /** Lines from the `users` part and user routes: roles, scopes, can, users.roles.give, default, profile, tables, shared roles. */
-  users?: CapabilityEntry
+  /** Lines from the `accounts` part and user routes: roles, scopes, can, accounts.roles.give, default, profile, tables, shared roles. */
+  accounts?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry
   rebuild?: CapabilityEntry
@@ -139,7 +139,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email',
-  'users', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
+  'accounts', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
@@ -158,10 +158,10 @@ export type ResolvedCapabilities = Partial<Record<CapabilityName, ResolvedCapabi
 /** What this instance offers, for `CapabilityDefinition.available` and `validateCapabilities`. */
 export interface CapabilityEnvironment {
   /**
-   * Whether user accounts are on (provider settings, plugin platform design §3.4): the `users` capability is set
+   * Whether accounts are on (provider settings, plugin platform design §3.4): the `accounts` capability is set
    * up only then. Unknown (left out) where nothing is read from the instance: at load and when a package is checked.
    */
-  usersOn?: boolean
+  accountsOn?: boolean
 }
 
 /** How SHADE knows a capability. Each feature registers its own (from its feature part, its `manifest.ts`). */
@@ -187,7 +187,7 @@ export interface CapabilityDefinition<P = unknown> {
   data?: (params: P) => CapabilityData | undefined
   /**
    * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
-   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `user-accounts`.
+   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `accounts`.
    */
   settings?: string
   /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */

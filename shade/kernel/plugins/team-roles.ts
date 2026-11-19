@@ -1,6 +1,6 @@
 /*
  * Plugin roles: the team roles a plugin declares in `permissions.roles`, kept by the team part as custom roles of that
- * plugin (`custom_roles.plugin`). Browser-safe, no imports beyond the names: a manifest is read here before it is
+ * plugin (`team_roles.plugin`). Browser-safe, no imports beyond the names: a manifest is read here before it is
  * checked, so everything takes malformed input without throwing and finds only a role's own entries.
  *
  * A role names only the plugin's own actions and the plugin's own roles: a core action, another plugin's action or

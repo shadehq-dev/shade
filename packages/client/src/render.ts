@@ -8,7 +8,7 @@ export { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteClie
 // The site's page shapes (the website plugin's read models) and the theme as CSS, as `@shadestack/render` gives them.
 export { fontFacesCss, hasMainHeading, themeToCss, type FontFace, type PageMedia, type PublishedComponent, type PublishedLayout, type PublishedPage, type PublishedPart, type PublishedSeo, type PublishedTheme } from '@shadestack/render'
 
-export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor.ts'
+export { accountSessionUrl, visitorProjection, VISITOR_FIELDS, type AccountApi } from './visitor.ts'
 export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions, type ServerIslandRouteSettings } from './islands.ts'
 /** A site with dark colours (`theme.darkColors`) puts it first in its `<head>`, as an inline script: the visitor's chosen mode before the page draws. */
 export { MODE_SCRIPT, startingMode } from '@shadestack/render'

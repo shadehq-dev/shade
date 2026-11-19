@@ -1,8 +1,8 @@
-// Users tells email which language an editor chose (registered at load, as in the API).
+// Accounts tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
-// The rules of the team, users, plugins, programs and health, registered by their parts as the API loads them (the
+// The rules of the team, accounts, plugins, programs and health, registered by their parts as the API loads them (the
 // team's and the plugin manager's through their thresholds, imported below).
-import '../../../../features/users/server/alerts.ts'
+import '../../../../features/accounts/server/alerts.ts'
 import '../../../../features/programs/server/alerts.ts'
 import '../../../../features/health/server/alerts.ts'
 import { eq, sql } from 'drizzle-orm'
@@ -99,7 +99,7 @@ describe('security alerts (decision 0019)', () => {
     expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel mislukte aanmeldingen')
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('10 failed sign-ins in the last 15 minutes, for 3 accounts')
     // No address of the accounts tried ends up in the alert or the email.
-    expect(JSON.stringify([sent, await listAlerts(context())])).not.toContain('user0@example.org')
+    expect(JSON.stringify([sent, await listAlerts(context())])).not.toContain('account0@example.org')
 
     // More of the same within the hour: counted on the same alert, no second email.
     for (let i = 0; i < 3; i++) await audit('team.login-failed', 'Failed sign-in', at(1.5), { email: 'x@example.org' })
@@ -271,7 +271,7 @@ describe('security alerts (decision 0019)', () => {
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
     'programs': minute => audit('programs.approve', `Approved the program model ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
-    'user-roles': minute => audit('users.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, givesRoles: true }),
+    'account-roles': minute => audit('accounts.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, givesRoles: true }),
     'permission-refusals': async (minute) => {
       const ed = await user('ed@example.org')
       for (let i = 0; i < REFUSAL_SURGE; i++) await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed.id, role: 'editor', name: ed.name }, action: 'team.manage' }, at(minute))
@@ -413,13 +413,13 @@ describe('security alerts (decision 0019)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from the team\'s browsers')
   })
 
-  it('raises the user-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0011)', async () => {
-    await audit('users.roles', 'Gave the user role shop:staff in locations 1', at(0.5), { change: 'give', role: 'shop:staff', scope: '1', givesRoles: false })
-    await audit('users.roles', 'Took the user role shop:manager in locations 1', at(0.5), { change: 'take', role: 'shop:manager', scope: '1', givesRoles: true })
+  it('raises the account-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0011)', async () => {
+    await audit('accounts.roles', 'Gave the user role shop:staff in locations 1', at(0.5), { change: 'give', role: 'shop:staff', scope: '1', givesRoles: false })
+    await audit('accounts.roles', 'Took the user role shop:manager in locations 1', at(0.5), { change: 'take', role: 'shop:manager', scope: '1', givesRoles: true })
     expect(await checkAlerts(context(), at(1))).toEqual([])
-    await audit('users.roles', 'Gave the user role shop:manager in locations 1, as a user whose role can give it', at(1.5), { change: 'give', role: 'shop:manager', scope: '1', givesRoles: true })
-    expect(await checkAlerts(context(), at(2))).toEqual(['user-roles'])
-    expect((await listAlerts(context()))[0]).toMatchObject({ rule: 'user-roles', count: 1, items: ['Gave the user role shop:manager in locations 1, as a user whose role can give it'] })
+    await audit('accounts.roles', 'Gave the user role shop:manager in locations 1, as a user whose role can give it', at(1.5), { change: 'give', role: 'shop:manager', scope: '1', givesRoles: true })
+    expect(await checkAlerts(context(), at(2))).toEqual(['account-roles'])
+    expect((await listAlerts(context()))[0]).toMatchObject({ rule: 'account-roles', count: 1, items: ['Gave the user role shop:manager in locations 1, as a user whose role can give it'] })
   })
 
   it('raises the admins rule for custom roles and for an admin made active again, not for an editor', async () => {
@@ -457,7 +457,7 @@ describe('security alerts (decision 0019)', () => {
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
     // A query error aborts a Postgres transaction: without a savepoint, every later rule and the mark would fail.
-    const broken = { 'user-roles': async (db: DbOrTx) => {
+    const broken = { 'account-roles': async (db: DbOrTx) => {
       await db.execute(sql`select * from no_such_table`)
       return null
     } }
@@ -470,7 +470,7 @@ describe('security alerts (decision 0019)', () => {
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
     logged.restore()
-    expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the user-roles rule failed' }])
+    expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the account-roles rule failed' }])
     expect(seen[0]).toEqual({ alerts: 2, checked: at(1).toISOString() })
     expect(sent).toHaveLength(4)
 

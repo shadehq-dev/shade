@@ -275,7 +275,7 @@ describe('custom roles (decision 0006)', () => {
 
   it('never grant an action that stays with admins, whatever the stored role lists', () => {
     // A role saved before an action became admin-only, or written past the role service, still lists it.
-    const adminOnly: Action[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
+    const adminOnly: Action[] = ['settings.update', 'private.read', 'accounts.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
     setCustomRoles([{ key: 'old', actions: [...adminOnly, 'media.read'] }])
     const editor: Actor = { ...actor('editor'), customRole: 'old' }
     for (const action of adminOnly) expect(can(editor, action), action).toBe(false)
@@ -389,10 +389,10 @@ describe('entry limits of custom roles (decision 0006 point 17)', () => {
  * `in-person` reads (`read tokens` above), and a collection never grants the ai role publishing or deleting.
  */
 const OLD = {
-  adminOnly: { actions: ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'roles.'] },
-  pluginForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'users.roles', 'media.delete', 'releases.read', 'releases.manage', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'collections.forms.'] },
-  automationForbidden: { actions: ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.'] },
-  mcpForbidden: { actions: ['email.send', 'plugins.read', 'plugins.manage', 'features.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'releases.read', 'releases.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'users.roles', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: [] as string[] }
+  adminOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'roles.'] },
+  pluginForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'media.delete', 'releases.read', 'releases.manage', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'collections.forms.'] },
+  automationForbidden: { actions: ['accounts.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.'] },
+  mcpForbidden: { actions: ['email.send', 'plugins.read', 'plugins.manage', 'features.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'releases.read', 'releases.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: [] as string[] }
 }
 const onList = (list: { actions: readonly string[], prefixes: readonly string[] }, action: string) => list.actions.includes(action) || list.prefixes.some(prefix => action.startsWith(prefix))
 const catalog = [{ slug: 'forms', classes: ['never-plugin'] }, { slug: 'notes' }] as never

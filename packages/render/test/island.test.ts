@@ -203,7 +203,7 @@ describe('client islands (decision 0017)', () => {
     })
     await island.start()
     // One listener for the route at the address its call has, while it repeats.
-    expect(addresses).toEqual(['/api/v1/user/shop/status?order=o+1'])
+    expect(addresses).toEqual(['/api/v1/account/shop/status?order=o+1'])
     changes[0]!()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(callRoute).toHaveBeenCalledTimes(2)

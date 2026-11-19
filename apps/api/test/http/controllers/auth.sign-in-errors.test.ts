@@ -1,4 +1,4 @@
-import { createTeamAuth, createTeamMember, createUserAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { createTeamAuth, createTeamMember, createAccountAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
@@ -63,21 +63,21 @@ describe('signing in when the password cannot be checked', () => {
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+    const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })
     await createTeamMember({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, { email: 'ann@example.com', name: 'Ann', role: 'editor', password: PASSWORD })
     return createApp(runtime)
   }
   const login = (api: Awaited<ReturnType<typeof app>>, password: string) => postJson(api, '/api/auth/login', { email: 'ann@example.com', password }, { 'x-forwarded-for': '203.0.113.7' })
-  /** A user with a confirmed address and PASSWORD, and user accounts on. */
+  /** A user with a confirmed address and PASSWORD, and accounts on. */
   async function visitor() {
-    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-    const [row] = await test.db.insert(tables.users).values({ email: 'vera@example.com', name: 'Vera' }).returning()
-    await test.db.insert(tables.userLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
-    await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
+    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    const [row] = await test.db.insert(tables.accounts).values({ email: 'vera@example.com', name: 'Vera' }).returning()
+    await test.db.insert(tables.accountLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
+    await test.db.insert(tables.accountCredentials).values({ providerAccountId: row!.id, providerId: 'credential', accountId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
-  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/user/sign-in', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
+  const accountLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/account/sign-in', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
   const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
 
   it('answers a server error recorded in the error log, not "wrong password"', async () => {
@@ -101,15 +101,15 @@ describe('signing in when the password cannot be checked', () => {
     const api = await app()
     await visitor()
     scryptControl.failing = true
-    const res = await userLogin(api, PASSWORD)
+    const res = await accountLogin(api, PASSWORD)
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/user/sign-in' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/account/sign-in' }]))
 
     // Once hashing works again the right password signs in, and a wrong one is a refusal, not logged.
     scryptControl.failing = false
-    expect((await userLogin(api, PASSWORD)).status).toBe(200)
-    expect((await userLogin(api, 'not the password at all')).status).toBe(401)
+    expect((await accountLogin(api, PASSWORD)).status).toBe(200)
+    expect((await accountLogin(api, 'not the password at all')).status).toBe(401)
     expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
   })
 
@@ -119,17 +119,17 @@ describe('signing in when the password cannot be checked', () => {
     limitPasswordHashing(1)
     scryptControl.held = true
     // One hash running and a full line of visitors waiting behind it.
-    const running = hashPassword('running', { line: 'users' })
-    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
+    const running = hashPassword('running', { line: 'accounts' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'accounts' }))
 
-    const res = await userLogin(api, PASSWORD)
+    const res = await accountLogin(api, PASSWORD)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.', key: 'team.errors.passwordsBusy' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/user/sign-in' }]))
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/account/sign-in' }]))
 
-    // The team's line is not full: an editor waits their turn (ahead of the users) and signs in.
+    // The team's line is not full: an editor waits their turn (ahead of the accounts) and signs in.
     const editor = login(api, PASSWORD)
-    await vi.waitFor(() => expect(passwordHashing()).toEqual({ running: 1, team: 1, users: PASSWORD_HASH_LINE.maxWaiting }))
+    await vi.waitFor(() => expect(passwordHashing()).toEqual({ running: 1, team: 1, accounts: PASSWORD_HASH_LINE.maxWaiting }))
     releaseHashes()
     expect((await editor).status).toBe(200)
     expect(await failedSignIns()).toEqual([])
@@ -143,10 +143,10 @@ describe('signing in when the password cannot be checked', () => {
     await visitor()
     limitPasswordHashing(1)
     scryptControl.held = true
-    const running = hashPassword('running', { line: 'users' })
-    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'users' }))
+    const running = hashPassword('running', { line: 'accounts' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'accounts' }))
 
-    const answers = [await userLogin(api, PASSWORD), await userLogin(api, PASSWORD), await userLogin(api, PASSWORD)]
+    const answers = [await accountLogin(api, PASSWORD), await accountLogin(api, PASSWORD), await accountLogin(api, PASSWORD)]
     expect(answers.map(res => res.status)).toEqual([503, 503, 503])
     expect(answers.map(res => res.headers.get('retry-after'))).toEqual(['5', '5', '5'])
     // One row in the error log for the burst, its count 1: the other two were not reported.

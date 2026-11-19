@@ -46,9 +46,9 @@ describe('the catalog', () => {
       'team.password-reset': ['link'],
       'team.email-change': ['link'],
       'team.email-change-notice': ['newEmail'],
-      'users.confirm': ['link'],
-      'users.account-exists': ['link'],
-      'users.password-reset': ['link'],
+      'accounts.confirm': ['link'],
+      'accounts.account-exists': ['link'],
+      'accounts.password-reset': ['link'],
       'alerts.security': [],
       'alerts.backup-downloaded': ['who'],
       'alerts.instance-exported': ['who'],
@@ -115,7 +115,7 @@ describe('email templates', () => {
     await expect(updateEmailTemplate(context(), 'team.password-reset', 'en', { subject: 'Reset', body: 'Go to the admin and ask again.' }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'body', key: 'email.errors.placeholderMissing', params: { placeholder: 'link' } }] })
     // In the subject only, the link is still missing from the body.
-    await expect(updateEmailTemplate(context(), 'users.password-reset', 'nl', { subject: '{link}', body: 'Hoi {name}' }))
+    await expect(updateEmailTemplate(context(), 'accounts.password-reset', 'nl', { subject: '{link}', body: 'Hoi {name}' }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'body', params: { placeholder: 'link' } }] })
     await expect(updateEmailTemplate(context(), 'team.invite', 'en', { subject: 'Hi {firstName}', body: '{link} {password}' }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'subject', key: 'email.errors.placeholderUnknown', params: { placeholder: 'firstName' } }, { path: 'body', params: { placeholder: 'password' } }] })

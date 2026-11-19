@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent) in the docs is made of in the code, and its tests.
+What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -40,13 +40,13 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
  . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
   version; each category with its texts in every language) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
   receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
-  `POST /api/v1/user/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
+  `POST /api/v1/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
   `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
   `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`; the newest 100) for the Privacy screen
   (`features/privacy/admin/pages/privacy.vue`; admin API `POST /api/consent/receipts/find`, `…/erase`,
   `GET /api/consent/configurations`). A signed-in user's receipts are account data (`registerAccountData`,
   `consent-receipts`); retention kind `consent-receipts`, fixed at 3 years (`RECEIPT_DAYS`). In the browser: the
-  banner's `configuration` and `userApiUrl` options (`ConsentBannerOptions`), the receipt id kept with the choice
+  banner's `configuration` and `accountApiUrl` options (`ConsentBannerOptions`), the receipt id kept with the choice
   (`ConsentChoice.receiptId`), `receiptBody`, and the reference shown in the settings (`data-consent-receipt`).
 - The banner (not in this folder): `packages/client/src/consent/` (`@shadestack/client/consent`): `banner.ts`
   (`consentBannerHtml`, `consentSettingsLinkHtml`), `runtime.ts` (`startConsent`: the buttons, the stored choice,

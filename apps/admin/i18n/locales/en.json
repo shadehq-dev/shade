@@ -113,7 +113,7 @@
   "app": {
     "skipToContent": "Skip to content",
     "userMenu": {
-      "account": "Account",
+      "account": "My profile",
       "appearance": "Appearance",
       "light": "Light",
       "dark": "Dark",
@@ -135,8 +135,8 @@
       "programs": "Programs",
       "email": "Email",
       "webhooks": "Webhooks",
-      "users": "Users",
-      "contacts": "People",
+      "accounts": "Accounts",
+      "contacts": "Contacts",
       "reviews": "Reviews",
       "releases": "Releases",
       "privacy": "Personal data",
@@ -150,7 +150,8 @@
       "backToWork": "Back to work",
       "groups": {
         "site": "Site",
-        "people": "People",
+        "team": "Team",
+        "accounts": "Accounts & contacts",
         "connections": "Connections",
         "plugins": "Plugins",
         "records": "Records"
@@ -341,7 +342,7 @@
         "team": "Team",
         "tokens": "API tokens",
         "roles": "Roles",
-        "users": "Users",
+        "accounts": "Accounts",
         "programs": "Client programs",
         "time-rules": "Opening hours",
         "privacy": "Privacy",
@@ -455,7 +456,7 @@
       "realtimeUnavailable": "Realtime updates are not available just now",
       "tooManyConnections": "Too many connections are open from this address",
       "starting": "SHADE is starting up. Try again in a moment.",
-      "mcpOnlyForAi": "MCP is only available to AI accounts",
+      "mcpOnlyForAi": "MCP is only available to AI team members",
       "mcpBatch": "Send one MCP message per request: batches are not accepted",
       "noFileReceived": "No file received (expected multipart field \"file\")",
       "bodyNotJson": "Request body is not valid JSON",
@@ -481,7 +482,7 @@
       "unknownPluginRoute": "Unknown plugin route",
       "unknownReadRoute": "Unknown read route",
       "uploadTooLarge": "Upload too large",
-      "userRolesRefuse": "Your user roles do not allow this",
+      "accountRolesRefuse": "Your user roles do not allow this",
       "tokenOrCookie": "Send an automation token or a session cookie, not both",
       "sessionOnly": "This route takes a signed-in session, never a token",
       "maintenance": "This service is closed for maintenance. Try again later."

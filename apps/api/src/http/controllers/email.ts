@@ -34,7 +34,7 @@ export const resetTemplate = async (c: Ctx) => c.json(await resetEmailTemplate(c
 export const testTemplate = async (c: Ctx) => c.json(await sendEmailTemplateTest(c.var.ctx, param(c, 'id'), await body(c, SendEmailTemplateTestInput)))
 
 /**
- * Brevo's webhook (routes/user.ts; decision 0010 point 29): a hint only, confirmed with Brevo before anything changes. A wrong
+ * Brevo's webhook (routes/account.ts; decision 0010 point 29): a hint only, confirmed with Brevo before anything changes. A wrong
  * token answers 404; anything else answers at once, so Brevo never learns what SHADE made of it. The body is not kept.
  */
 export async function webhook(c: Ctx) {

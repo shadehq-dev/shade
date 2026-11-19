@@ -69,7 +69,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
       writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
         'const name = [\'@shadestack/plugin-sdk\', \'testing\'].join(\'/\')',
         'const testing = await import(name)',
-        'export default { loaded: typeof testing.userRouteContext }'
+        'export default { loaded: typeof testing.accountRouteContext }'
       ].join('\n'))
       const helper = (...flags: string[]) => run(['test/testing/fixtures/check-test-entries.ts', inside, ...flags])
       expect(helper()).toEqual({ error: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
@@ -79,7 +79,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
       writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
         'const file = new URL(\'../../../../../shade/plugin-sdk/testing.ts\', import.meta.url).href',
         'const testing = await import(file)',
-        'export default { loaded: typeof testing.userRouteContext }'
+        'export default { loaded: typeof testing.accountRouteContext }'
       ].join('\n'))
       expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
@@ -88,7 +88,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
         'import { createRequire } from \'node:module\'',
         'const require = createRequire(import.meta.url)',
         'let loaded',
-        'try { loaded = typeof require(\'@shadestack/plugin-sdk/testing\').userRouteContext } catch (error) { loaded = error.message }',
+        'try { loaded = typeof require(\'@shadestack/plugin-sdk/testing\').accountRouteContext } catch (error) { loaded = error.message }',
         'export default { loaded }'
       ].join('\n'))
       expect(helper()).toEqual({ loaded: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })

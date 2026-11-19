@@ -14,11 +14,11 @@ interface Props {
   words: ConsentWords
   /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
   configuration?: string | null
-  userApiUrl?: string
+  accountApiUrl?: string
 }
 
-const { categories, words, configuration, userApiUrl } = Astro.props
-const html = consentBannerHtml(categories, words, { configuration, ...(userApiUrl ? { userApiUrl } : {}) })
+const { categories, words, configuration, accountApiUrl } = Astro.props
+const html = consentBannerHtml(categories, words, { configuration, ...(accountApiUrl ? { accountApiUrl } : {}) })
 ---
 {html && <div class={CONSENT_ROOT_CLASS} set:html={html} />}
 

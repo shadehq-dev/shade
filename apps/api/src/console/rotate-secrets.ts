@@ -34,7 +34,7 @@ export interface RotateSecretsDeps {
 
 const STORES: Record<keyof RotateSecretsResult['stores'], string> = {
   pluginSettings: 'Plugins\' secret settings',
-  providers: 'Providers\' secrets (email, user accounts…)',
+  providers: 'Providers\' secrets (email, accounts…)',
   webhooks: 'Webhook signing secrets',
   twoFactor: 'Team members\' two-factor secrets',
   oauthTokens: 'Plugins\' OAuth2 tokens'

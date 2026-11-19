@@ -131,7 +131,7 @@ describe('the plugin SDK’s content services (decision 0008)', () => {
   const asIdle = () => context(pluginActor(idle.name))
   const asViewer = () => context(pluginActor(viewer.name))
   const asPublisher = () => context(pluginActor(publisher.name))
-  /** The system, as core's own jobs and the CLI act: no row of `users`. */
+  /** The system, as core's own jobs and the CLI act: no row of `accounts`. */
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
 

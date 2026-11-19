@@ -1,18 +1,18 @@
 import { baseContext } from '../context.ts'
-import { bindRequestUser, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, userRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, USER_ROUTE_IP_LIMIT, type PluginUser } from '@shadestack/core/plugins'
+import { bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 import { requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
-import { requireUserAbility, signedInUser } from './plugins.ts'
+import { requireAccountAbility, signedInAccount } from './plugins.ts'
 
 /**
- * The checks before a plugin's socket opens (decision 0011 point 21.2): the same as for a call to a user route, in this
+ * The checks before a plugin's socket opens (decision 0011 point 21.2): the same as for a call to an account route, in this
  * order, so a refused upgrade is an ordinary HTTP answer the page can read: the socket exists and its plugin, the live
  * feature and capability are on; the page's origin is the site's or another frontend's; the upgrade's rate limits; the
- * signed-in user and their ability; the plugin's own `topics`; and the open connections of this address. Only then the
+ * signed-in account and their ability; the plugin's own `topics`; and the open connections of this address. Only then the
  * answer is 204 and the connection is admitted (`admissionOf`): the WebSocket library (http/sockets.ts) accepts it.
  */
 
@@ -22,9 +22,9 @@ export interface SocketAdmission {
   socket: PluginSocket
   params: Record<string, string>
   topics: string[]
-  user?: PluginUser
+  account?: PluginAccount
   ip: string
-  /** The upgrade's cookie, to ask again whether the user is still signed in. */
+  /** The upgrade's cookie, to ask again whether the account is still signed in. */
   headers: Headers
   /** Gives the address's place back: once, when the connection ends or never opened. */
   release: () => void
@@ -68,7 +68,7 @@ async function fromOurFrontend(c: Context<AppEnv>): Promise<boolean> {
   return (await runtime.frontendOrigins().catch((): string[] => [])).includes(origin)
 }
 
-/** The user API's handler for an upgrade request: 204 with the request admitted, or the refusal's ordinary answer. */
+/** The account API's handler for an upgrade request: 204 with the request admitted, or the refusal's ordinary answer. */
 export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Promise<Response> {
   const { runtime } = c.var
   c.set('pluginAnswer', { auth: null, method: null })
@@ -80,29 +80,29 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   if (!plugin || !match || !isPluginOn(name) || !isFeatureOn('realtime')) throw unknown()
   const { socket, params } = match
   const auth = routeAuthKind(socket)
-  // Sockets are the realtime capability, user ones the users capability too: while an optional one is skipped, not there.
+  // Sockets are the realtime capability, account ones the accounts capability too: while an optional one is skipped, not there.
   const declared = plugin.capabilities
   if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, name, 'realtime')) throw unknown()
-  if (auth === 'user' && declared?.users?.need === 'optional' && !await capabilityActive(runtime.db, name, 'users')) throw unknown()
+  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, name, 'accounts')) throw unknown()
   c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
 
   // Another site's page with a visitor's cookie must not open a connection (cross-site WebSocket hijacking).
   if (!await fromOurFrontend(c)) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
 
   const limitName = `${name}:socket ${socket.path}`
-  const limit = socket.rateLimit ?? (auth === 'user' ? DEFAULT_USER_RATE_LIMIT : undefined)
-  if (auth === 'user') await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
-  if (limit && limit.key !== 'user') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
+  const limit = socket.rateLimit ?? (auth === 'account' ? DEFAULT_USER_RATE_LIMIT : undefined)
+  if (auth === 'account') await applyRateLimit(c, { ...ACCOUNT_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
+  if (limit && limit.key !== 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
 
   const ctx = baseContext(runtime, 'api')
   ctx.actor = pluginActor(name)
-  let user: PluginUser | undefined
-  if (auth === 'user') {
-    user = await signedInUser(c)
-    bindRequestUser(ctx, user.id, name)
-    if (limit?.key === 'user') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
-    user = { ...user, roles: await userRolesFor(ctx.db, user.id, name) }
-    requireUserAbility(user, socket)
+  let account: PluginAccount | undefined
+  if (auth === 'account') {
+    account = await signedInAccount(c)
+    bindRequestAccount(ctx, account.id, name)
+    if (limit?.key === 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: account.id }, name: limitName })
+    account = { ...account, roles: await accountRolesFor(ctx.db, account.id, name) }
+    requireAccountAbility(account, socket)
   }
 
   const ip = requestMeta(c).ip ?? 'unknown'
@@ -112,7 +112,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
     headers: Object.fromEntries(Object.entries(c.req.header()).filter(([header]) => header !== PROXY_SECRET_HEADER)),
     ip
   }
-  if (user) request.user = user
+  if (account) request.account = account
   const topics = [...await socket.topics(forPlugin(ctx, name), request)]
   if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !REALTIME_TOPIC.test(topic))) {
     throw new Error(`The plugin socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
@@ -134,7 +134,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
     socket,
     params,
     topics,
-    ...(user ? { user } : {}),
+    ...(account ? { account } : {}),
     ip,
     headers,
     release: () => {

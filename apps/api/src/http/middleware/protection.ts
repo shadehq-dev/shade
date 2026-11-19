@@ -38,7 +38,7 @@ export interface RateLimitOptions {
    * account however many addresses ask for it (sign-in, on top of the per-IP limit), or `{ user }`: one user
    * by their account's id (plugins' user routes, decision 0011).
    */
-  key: 'ip' | 'token' | { account: string } | { user: string }
+  key: 'ip' | 'token' | { account: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
   name: string
   /**
@@ -107,7 +107,6 @@ function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
     const ip = requestMeta(c).ip
     return ip ? rateLimitSubject(ip) : 'unknown'
   }
-  if ('user' in key) return `user:${key.user}`
   return `account:${key.account.trim().toLowerCase()}`
 }
 

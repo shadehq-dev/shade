@@ -17,7 +17,7 @@ export const viaEnum = pgEnum('via', enumValues(Via))
  * Custom roles (decision 0006): a named set of grants (decision 0050 point 3), made by an admin on the Roles screen or
  * declared by a plugin. An editor with one holds exactly these grants instead of the editor defaults.
  */
-export const customRoles = pgTable('custom_roles', {
+export const teamRoles = pgTable('team_roles', {
   /** `blog-editor`. */
   key: text('key').primaryKey(),
   name: text('name').notNull(),
@@ -46,12 +46,12 @@ export const customRoles = pgTable('custom_roles', {
 
 export const teamMembers = pgTable('team_members', {
   id: id(),
-  /** Stored lowercase (normalised by the `CreateUserInput` schema). */
+  /** Stored lowercase (normalised by the `CreateAccountInput` schema). */
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: roleEnum('role').notNull(),
   /** Editors only: a custom role whose actions replace the editor defaults (decision 0006). */
-  customRole: text('custom_role').references(() => customRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
+  customRole: text('custom_role').references(() => teamRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
   /**
    * Plugin roles: deactivated because their plugin's role went with the plugin. They stay unable to sign in until an

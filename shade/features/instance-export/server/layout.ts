@@ -7,7 +7,7 @@ import { pluginOwnedRows, pluginSettingsWithoutSecrets, pluginTables, type Expor
 import { listProviders, readProviderSettings } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { exportedTeamMembers } from '../../team/server/index.ts'
-import { exportedUsers } from '../../users/server/index.ts'
+import { exportedAccounts } from '../../accounts/server/index.ts'
 import type { InstanceExportScope } from '../shared/instance-export.ts'
 import type { PluginExportBody } from './manifest.ts'
 
@@ -15,9 +15,9 @@ import type { PluginExportBody } from './manifest.ts'
  * What goes where in an instance's export (decision 0003 points 11.2 to 11.4). `writeExport` writes every file through a
  * sink, in a fixed order, reading only through `ctx.db` (the export's snapshot): run twice, it writes the same files,
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
- * that owns it (`exportedTeamMembers`, `exportedUsers`, `exportedMedia`, `exportEntriesPage`);
+ * that owns it (`exportedTeamMembers`, `exportedAccounts`, `exportedMedia`, `exportEntriesPage`);
  * settings come through their own schemas and without secrets (point 3). A content export (`scope: 'content'`, point
- * 11.12) writes no person: no team or users, and of each plugin only its settings without secrets.
+ * 11.12) writes no person: no team or accounts, and of each plugin only its settings without secrets.
  */
 
 /** Where the export's files go: written now, or (a media original) read only when streamed. */
@@ -66,7 +66,7 @@ export function mediaFileName(filename: string): string {
 
 /**
  * Writes every file of the export but its README and manifest, in their order. `scope: 'content'` leaves out every
- * file that holds people (`team.ndjson`, `users.ndjson`) and plugins' data, keeping their settings.
+ * file that holds people (`team.ndjson`, `accounts.ndjson`) and plugins' data, keeping their settings.
  */
 export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[], scope: InstanceExportScope = 'instance'): Promise<void> {
   const db = ctx.db
@@ -89,7 +89,7 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
 
   if (scope === 'instance') {
     await sink.write('team.ndjson', ndjson(exportedTeamMembers(db)))
-    await sink.write('users.ndjson', ndjson(exportedUsers(db)))
+    await sink.write('accounts.ndjson', ndjson(exportedAccounts(db)))
   }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave

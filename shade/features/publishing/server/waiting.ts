@@ -1,8 +1,8 @@
 import { and, eq, inArray, isNotNull, sql, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { releaseItems, releases } from './releases.sql.ts'
+import { releaseEntries, releases } from './releases.sql.ts'
 import { reviewRequests } from './reviews.sql.ts'
-import { scheduledPublications } from './schedules.sql.ts'
+import { scheduledPublications } from './scheduled-publications.sql.ts'
 
 /**
  * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`, decision 0013): the
@@ -31,9 +31,9 @@ async function awaiting(db: DbOrTx, collection: string, entryId: string | undefi
 /** The ids, lowercase, each once (a union). */
 function awaitingQuery(db: DbOrTx, collection: string, entryId: string | undefined) {
   const s = scheduledPublications
-  return db.select({ versionId: sql<string>`lower(${releaseItems.versionId})` }).from(releaseItems)
-    .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
-    .where(and(eq(releaseItems.collection, collection), entryId === undefined ? undefined : eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open')))
+  return db.select({ versionId: sql<string>`lower(${releaseEntries.versionId})` }).from(releaseEntries)
+    .innerJoin(releases, eq(releases.id, releaseEntries.releaseId))
+    .where(and(eq(releaseEntries.collection, collection), entryId === undefined ? undefined : eq(releaseEntries.entryId, entryId), eq(releaseEntries.action, 'publish'), isNotNull(releaseEntries.versionId), eq(releases.status, 'open')))
     .union(db.select({ versionId: sql<string>`lower(${s.versionId})` }).from(s)
       .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), entryId === undefined ? undefined : eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))))
     .union(db.select({ versionId: sql<string>`lower(${reviewRequests.versionId}::text)` }).from(reviewRequests)

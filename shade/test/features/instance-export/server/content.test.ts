@@ -22,11 +22,11 @@ import { createApiToken, createTeamMember } from '../../../../features/team/serv
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
 import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { insertUsers } from '../../../testing/users.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
  * A content export (decision 0003 point 11.12): the console's `export --content`. Content and settings in the export's
- * format, and no person or secret: the team, users, tokens, passwords, provider and plugin secrets
+ * format, and no person or secret: the team, accounts, tokens, passwords, provider and plugin secrets
  * are seeded and searched for byte for byte.
  */
 
@@ -95,7 +95,7 @@ describe('a content export (decision 0003 point 11.12)', () => {
     // People and secrets of every kind.
     const ann = await createTeamMember(cli(), { email: 'ann.voorbeeld@example.org', name: 'Ann Voorbeeld', role: 'admin', password: 'a long enough password' })
     const token = await createApiToken({ ...context('admin'), actor: { id: ann.id, role: 'admin', name: ann.name } }, { name: 'site build', kind: 'read' })
-    await insertUsers(test.db, [{ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld' }])
+    await insertAccounts(test.db, [{ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld' }])
     await test.db.transaction(tx => writeProviderSettings(tx, cli(), 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: SMTP_SECRET }))
     await test.db.insert(tables.plugins).values({ name: 'shop', enabled: true, settings: { currency: 'EUR', apiKey: PLUGIN_SECRET }, secrets: { apiKey: SEALED_PLUGIN_SECRET } })
 
@@ -133,12 +133,12 @@ describe('a content export (decision 0003 point 11.12)', () => {
     expect(JSON.parse(files.get('plugins/shop/settings.json')!.toString('utf8'))).toEqual({ currency: 'EUR' })
 
     // No person and no secret, byte for byte.
-    const [account] = await test.db.select().from(tables.authAccounts)
+    const [account] = await test.db.select().from(tables.teamCredentials)
     const all = tar.toString('latin1')
     for (const kept of [ann.id, 'ann.voorbeeld@example.org', 'Ann Voorbeeld', 'bezoeker@example.org', 'Bezoeker Voorbeeld', account!.password!, token.raw, SMTP_SECRET, PLUGIN_SECRET, SEALED_PLUGIN_SECRET]) {
       expect(all).not.toContain(kept)
     }
-    for (const name of ['password', 'secret', 'token', 'storageKey', 'team.ndjson', 'users.ndjson']) expect(all).not.toContain(`"${name}`)
+    for (const name of ['password', 'secret', 'token', 'storageKey', 'team.ndjson', 'accounts.ndjson']) expect(all).not.toContain(`"${name}`)
   })
 
   it('is the console\'s only', async () => {

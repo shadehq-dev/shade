@@ -55,7 +55,7 @@ test('shows Brevo\'s webhook address once, and the webhook refuses a wrong token
     await page.getByLabel('API key').fill('xkeysib-e2e-not-a-real-key')
     await page.getByRole('button', { name: 'Save' }).click()
     const shown = page.getByTestId('email-webhook-address')
-    await expect(shown).toHaveValue(/\/api\/v1\/user\/email\/events\/[\w-]+$/)
+    await expect(shown).toHaveValue(/\/api\/v1\/account\/email\/events\/[\w-]+$/)
     await expect(page.getByTestId('email-webhook')).toContainText('It is shown only now')
     await expectAccessible(page)
 
@@ -65,7 +65,7 @@ test('shows Brevo\'s webhook address once, and the webhook refuses a wrong token
     await expect(page.getByTestId('email-webhook')).toContainText('The webhook is set up')
 
     // A wrong token: as if the route did not exist.
-    expect((await page.request.post('/api/v1/user/email/events/not-the-token', { data: { event: 'hard_bounce', email: 'x@voorbeeld.test' } })).status()).toBe(404)
+    expect((await page.request.post('/api/v1/account/email/events/not-the-token', { data: { event: 'hard_bounce', email: 'x@voorbeeld.test' } })).status()).toBe(404)
   } finally {
     if (before.settings) await page.request.put('/api/email/settings', { data: { ...before.settings as object, driver: 'smtp' } })
     else await setUpEmail(page.request)

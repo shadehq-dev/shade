@@ -15,13 +15,13 @@
     // the site's Caddy serves them (Cloudflare's default adds the slash).
     "html_handling": "drop-trailing-slash",
     // Only the user API runs the Worker; every other request is a static file without it.
-    "run_worker_first": ["/api/v1/user/*"]
+    "run_worker_first": ["/api/v1/account/*"]
   },
   "vars": {
     // Off by default: forms, sign-in and accounts go from the browser to SHADE's own address. Set it to forward
-    // /api/v1/user/* on the site's own domain to SHADE's public role instead; personal data then passes through
+    // /api/v1/account/* on the site's own domain to SHADE's public role instead; personal data then passes through
     // Cloudflare, a US company (docs: Hosting the site on a static host):
-    // "USER_API_URL": "https://api.example.org"
+    // "ACCOUNT_API_URL": "https://api.example.org"
   }
   // Secrets: SHADE_PROXY_SECRET, only when forwarding.
 }

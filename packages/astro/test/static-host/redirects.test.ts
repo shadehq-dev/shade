@@ -33,7 +33,7 @@ describe('caddyRedirects', () => {
     const out = caddyRedirects([
       { from: '/*', to: '/elsewhere', status: 301 },
       { from: '/a*', to: '/b', status: 301 },
-      { from: '/api/v1/user/sign-in', to: '/b', status: 301 },
+      { from: '/api/v1/account/sign-in', to: '/b', status: 301 },
       { from: '/api', to: '/b', status: 301 },
       { from: '/_server-islands/Account', to: '/b', status: 301 },
       { from: '/shade-island', to: '/b', status: 301 },

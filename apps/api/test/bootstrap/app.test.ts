@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
-import { loadConfig, readConfig, userUrlWarning } from '../../src/config.ts'
+import { loadConfig, readConfig, accountUrlWarning } from '../../src/config.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 // postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
@@ -11,28 +11,28 @@ function app(env: Record<string, string> = {}) {
 
 describe('api app', () => {
   it('warns when visitor links would not go to the site', () => {
-    expect(userUrlWarning('https://admin.example.org', 'https://example.org')).toBe('User accounts: links and the sign-in cookie go to admin.example.org, not the site (example.org). Set SHADE_USER_URL to the site\'s address when the site has user accounts.')
-    expect(userUrlWarning('https://example.org', 'https://example.org')).toBeNull()
+    expect(accountUrlWarning('https://admin.example.org', 'https://example.org')).toBe('Accounts: links and the sign-in cookie go to admin.example.org, not the site (example.org). Set SHADE_ACCOUNT_URL to the site\'s address when the site has accounts.')
+    expect(accountUrlWarning('https://example.org', 'https://example.org')).toBeNull()
     // Locally the ports differ, the host does not.
-    expect(userUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
+    expect(accountUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
     const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org' }
-    expect(loadConfig({ ...base, SHADE_USER_URL: 'https://example.org/' }).userUrl).toBe('https://example.org')
+    expect(loadConfig({ ...base, SHADE_ACCOUNT_URL: 'https://example.org/' }).accountUrl).toBe('https://example.org')
   })
 
-  it('sets the user cookie for a parent domain only when SHADE_USER_COOKIE_DOMAIN says so, and only one the user address is under', () => {
-    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org', SHADE_USER_URL: 'https://api.example.org' }
-    expect(readConfig(base)).toMatchObject({ config: { userCookieDomain: undefined } })
-    expect(readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: ' Example.org ' })).toMatchObject({ config: { userCookieDomain: 'example.org' } })
-    expect(readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: 'api.example.org' })).toMatchObject({ config: { userCookieDomain: 'api.example.org' } })
+  it('sets the user cookie for a parent domain only when SHADE_ACCOUNT_COOKIE_DOMAIN says so, and only one the user address is under', () => {
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:test@127.0.0.1:1', SHADE_API_URL: 'https://admin.example.org', SHADE_ACCOUNT_URL: 'https://api.example.org' }
+    expect(readConfig(base)).toMatchObject({ config: { accountCookieDomain: undefined } })
+    expect(readConfig({ ...base, SHADE_ACCOUNT_COOKIE_DOMAIN: ' Example.org ' })).toMatchObject({ config: { accountCookieDomain: 'example.org' } })
+    expect(readConfig({ ...base, SHADE_ACCOUNT_COOKIE_DOMAIN: 'api.example.org' })).toMatchObject({ config: { accountCookieDomain: 'api.example.org' } })
     for (const [domain, why] of [['example.com', /must be the user address's domain or a parent of it \(api\.example\.org/], ['ample.org', /parent of it/], ['https://example.org', /domain name/], ['example.org:443', /domain name/], ['org', /domain name/]] as const) {
-      const read = readConfig({ ...base, SHADE_USER_COOKIE_DOMAIN: domain })
+      const read = readConfig({ ...base, SHADE_ACCOUNT_COOKIE_DOMAIN: domain })
       expect('problems' in read ? read.problems : [], domain).toEqual([expect.stringMatching(why)])
     }
     // A cookie domain says the site is on a static host, its islands rendered under the user address: no warning,
     // unless the domain takes in the site, whose host would then get the cookie.
-    expect(userUrlWarning('https://api.example.org', 'https://www.example.org', 'api.example.org')).toBeNull()
-    expect(userUrlWarning('https://api.example.org', 'https://www.example.org', 'example.org')).toBe('User accounts: the sign-in cookie is set for example.org (SHADE_USER_COOKIE_DOMAIN), which the site (www.example.org) is part of: whatever serves the site gets every signed-in visitor\'s cookie. Set it to api.example.org\'s own domain instead.')
-    expect(userUrlWarning('https://api.example.org', 'https://www.example.org')).toMatch(/not the site/)
+    expect(accountUrlWarning('https://api.example.org', 'https://www.example.org', 'api.example.org')).toBeNull()
+    expect(accountUrlWarning('https://api.example.org', 'https://www.example.org', 'example.org')).toBe('Accounts: the sign-in cookie is set for example.org (SHADE_ACCOUNT_COOKIE_DOMAIN), which the site (www.example.org) is part of: whatever serves the site gets every signed-in visitor\'s cookie. Set it to api.example.org\'s own domain instead.')
+    expect(accountUrlWarning('https://api.example.org', 'https://www.example.org')).toMatch(/not the site/)
   })
 
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
@@ -56,9 +56,9 @@ describe('api app', () => {
 
   it('sends visitors email links on the address they use, the site in a real deployment', async () => {
     const runtime = (env: Record<string, string>) => testRuntime({ SHADE_API_URL: 'https://admin.example.test', ...env })
-    expect((await runtime({ SHADE_USER_URL: 'https://www.example.test/' }).userAuth).address).toBe('https://www.example.test')
+    expect((await runtime({ SHADE_ACCOUNT_URL: 'https://www.example.test/' }).accountAuth).address).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
-    expect((await runtime({}).userAuth).address).toBe('https://admin.example.test')
+    expect((await runtime({}).accountAuth).address).toBe('https://admin.example.test')
   })
 
   it('sends a policy that loads nothing with API answers', async () => {
@@ -123,12 +123,12 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/user/bookings/book', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/account/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 
     it('answers CORS preflight for visitor routes from the site origin only', async () => {
-      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/v1/user/bookings/book', {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/v1/account/bookings/book', {
         method: 'OPTIONS',
         headers: { 'origin': origin, 'access-control-request-method': 'POST' }
       })

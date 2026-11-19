@@ -6,7 +6,7 @@
       "notLater": "Not with a later time",
       "notOffered": "Not a channel this plugin offers: {channels}",
       "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code",
-      "requestUserOnly": "Only the signed-in user of this request chooses their channels",
+      "requestAccountOnly": "Only the signed-in user of this request chooses their channels",
       "signedInOnly": "Only a signed-in user chooses their channels"
     }
   }

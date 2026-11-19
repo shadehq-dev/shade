@@ -175,13 +175,13 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   [Trust: the approval flow](https://docs.shadehq.dev/developers/trust#the-approval-flow).
 
   The plugins' own routes are dispatched by `apps/api/src/http/controllers/plugins.ts` under `/api/plugins/<name>/*`
-  (session or token, acting as the editor or token) and `/api/v1/user/<name>/*` (public and visitor, acting as
+  (session or token, acting as the editor or token) and `/api/v1/account/<name>/*` (public and visitor, acting as
   the plugin's own actor, decision 0008).
 - **Audit actions:** `plugins.enable`, `plugins.disable` (with the turn-off choices), `plugins.settings`,
   `plugins.export`, `plugins.uninstall` (with the backup id), for approvals `plugins.approval-requested`,
   `plugins.approve-reauthenticated`, `plugins.approve-failed`, `plugins.approve`, `plugins.approval-discarded` and
   `plugins.revoke` (decision 0007 point 6), `plugins.backup.download`, `plugins.backup.delete`, and
-  `redirects.manage` for the item-page redirects. See [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit).
+  `redirects.manage` for the item-page redirects. See [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit).
 
 - **Admin places** (decision 0009): the manifest's `admin` part is the plugin manager's feature part
   (`shade/features/plugin-manager/server/manifest.ts`), checked with `PluginAdminPart`
@@ -427,7 +427,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - `e2e/tests/plugins-packages.spec.ts`: a package seeded before start runs from the production build, and its admin
   page loads at runtime from its sidebar entry and from a direct link: its texts, its own component, a Nuxt UI button
   and toast, its Tailwind class and scoped style; a version that adds a user route and two grants (0.0.3) says it asks for more and
-  marks the route (its `http` and `users` lines) and the grants *New*, each grant in plain words with its name; uploading an update shows the trusted consent with its capabilities, then
+  marks the route (its `http` and `accounts` lines) and the grants *New*, each grant in plain words with its name; uploading an update shows the trusted consent with its capabilities, then
   *After a restart*, the restart notice, and removal; a package changed after signing (`tampered-probe`, seeded by
   `e2e/server.ts`) is *Not running* with the reason, in English and in Dutch. The packages are made from
   `shade/test/testing/fixtures/plugins/package-probe` by `e2e/fixtures/make-packages.ts`, signed with a key that is not
@@ -656,7 +656,7 @@ Facts the guide used to give, kept here for developers.
   VALIDATION unless the name is typed; saving settings while the plugin is on must leave them complete (VALIDATION
   otherwise).
 - What "off" means, enforced by the plugin switch (`shade/kernel/plugins/switch.ts`): routes under
-  `/api/plugins/<name>` and `/api/v1/user/<name>` answer 404 like unknown routes; schedules skip their ticks, its subscriptions'
+  `/api/plugins/<name>` and `/api/v1/account/<name>` answer 404 like unknown routes; schedules skip their ticks, its subscriptions'
   deliveries wait, MCP tools are left out of the tool list; its permissions are refused (`can` returns false), admins too;
   sidebar entries and collections disappear (following from the refused permissions); its admin pages answer "This
   plugin is switched off." (a 404 in the admin's route middleware, `meta.plugin` set by `modules/shade-plugins.ts`);

@@ -113,13 +113,13 @@ export const WRONG_PASSWORD = 'not-the-password'
  * own check answers. It stays harmless where an actor is allowed: wrong passwords, made-up ids, nobody's address.
  */
 export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), query?: Record<string, string>, file?: true }> = {
-  'PUT /api/account/profile': { body: { name: 'Swept' } },
-  'POST /api/account/email': { body: { email: 'changed@example.test', currentPassword: WRONG_PASSWORD } },
-  'POST /api/account/password': { body: { currentPassword: WRONG_PASSWORD, newPassword: 'another-long-password' } },
-  'POST /api/account/two-factor/confirm': { body: { code: '000000' } },
-  'POST /api/account/two-factor/disable': { body: { password: WRONG_PASSWORD } },
-  'POST /api/account/passkeys/allow': { body: { password: WRONG_PASSWORD } },
-  'POST /api/account/two-factor/start': { body: { password: WRONG_PASSWORD } },
+  'PUT /api/me/profile': { body: { name: 'Swept' } },
+  'POST /api/me/email': { body: { email: 'changed@example.test', currentPassword: WRONG_PASSWORD } },
+  'POST /api/me/password': { body: { currentPassword: WRONG_PASSWORD, newPassword: 'another-long-password' } },
+  'POST /api/me/two-factor/confirm': { body: { code: '000000' } },
+  'POST /api/me/two-factor/disable': { body: { password: WRONG_PASSWORD } },
+  'POST /api/me/passkeys/allow': { body: { password: WRONG_PASSWORD } },
+  'POST /api/me/two-factor/start': { body: { password: WRONG_PASSWORD } },
   'POST /api/ai-changes/:versionId/revert': { query: { collection: POSTS } },
   'POST /api/auth/confirm-email': { body: { token: 'x'.repeat(32) } },
   // An address per actor: three links an hour per address.
@@ -133,7 +133,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/collections/:slug/:id/versions/:versionId/restore': { body: { baseVersionId: null } },
   'POST /api/email/test': { body: { to: 'nobody@example.test' } },
   'POST /api/email/suppressions': { body: { address: 'sweep-blocked@example.test' } },
-  'POST /api/v1/user/email/events/:token': { body: { event: 'hard_bounce', email: 'nobody@example.test' } },
+  'POST /api/v1/account/email/events/:token': { body: { event: 'hard_bounce', email: 'nobody@example.test' } },
   'POST /api/email/templates/:id/test': { body: { language: 'en', subject: 'Sweep', body: 'Sweep' } },
   'PUT /api/email/templates/:id/:language': { body: { subject: 'Sweep', body: 'Sweep' } },
   'PUT /api/email/settings': { body: { driver: 'smtp', fromName: 'Sweep', fromAddress: 'sweep@example.test', smtp: { host: '', port: 587, secure: false, username: '' } } },
@@ -204,32 +204,32 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/schedules': { body: { target: { type: 'entry', collection: POSTS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' } },
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
-  'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
+  'POST /api/accounts/:id/roles': { body: { role: 'no-such.role' } },
   // An event no plugin sends: refused after the permission check.
   'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
   'PUT /api/webhooks/:id': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
-  // User accounts stay on: the user actor needs them.
-  'PUT /api/users/settings': { body: { enabled: true } },
-  'PUT /api/account/locale': { body: { locale: 'en' } },
+  // Accounts stay on: the user actor needs them.
+  'PUT /api/accounts/settings': { body: { enabled: true } },
+  'PUT /api/me/locale': { body: { locale: 'en' } },
   'GET /api/v1/content/media': { query: { ids: ID } },
   'GET /api/v1/content/preview': { query: { token: 'swept' } },
   'GET /api/v1/content/search': { query: { q: 'swept' } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
   'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
-  'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },
-  'POST /api/v1/user/content-probe/posts': { body: { title: 'From the sweep' } },
-  'POST /api/v1/user/errors': { body: { message: 'Swept', path: '/' } },
-  'POST /api/v1/user/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
-  'POST /api/v1/user/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
-  'POST /api/v1/user/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
-  // Users signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
+  'POST /api/v1/account/access-probe/hook': { body: { event: 'swept' } },
+  'POST /api/v1/account/content-probe/posts': { body: { title: 'From the sweep' } },
+  'POST /api/v1/account/errors': { body: { message: 'Swept', path: '/' } },
+  'POST /api/v1/account/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
+  'POST /api/v1/account/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
+  'POST /api/v1/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
+  // Accounts signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
   // address makes an account no test signs in with; an address per actor keeps the per-account budgets out of the way.
-  'POST /api/v1/user/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },
-  'POST /api/v1/user/sign-up': { body: (actor: string) => ({ name: 'Swept', email: `swept-${actor}@example.test`, password: 'another-long-password' }) },
-  'POST /api/v1/user/password-reset': { body: (actor: string) => ({ email: `nobody-${actor}@example.test` }) },
-  'POST /api/v1/user/password-reset/confirm': { body: { token: 'x'.repeat(32), password: 'another-long-password' } },
-  'POST /api/v1/user/account/delete': { body: { password: WRONG_PASSWORD } },
-  'POST /api/v1/user/user-probe/notes': { body: { text: 'From the sweep' } }
+  'POST /api/v1/account/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },
+  'POST /api/v1/account/sign-up': { body: (actor: string) => ({ name: 'Swept', email: `swept-${actor}@example.test`, password: 'another-long-password' }) },
+  'POST /api/v1/account/password-reset': { body: (actor: string) => ({ email: `nobody-${actor}@example.test` }) },
+  'POST /api/v1/account/password-reset/confirm': { body: { token: 'x'.repeat(32), password: 'another-long-password' } },
+  'POST /api/v1/account/delete': { body: { password: WRONG_PASSWORD } },
+  'POST /api/v1/account/account-probe/notes': { body: { text: 'From the sweep' } }
 }
 
 /**
@@ -237,7 +237,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
  * handler registered with `.all()` is not among them: it is listed as `ALL /path` and fails the sweep as a route with no
  * line, until it is registered for the methods it serves (each then swept), or shown to be middleware and added here.
  */
-export const MIDDLEWARE = new Set(['/*', '/api/v1/user/*'])
+export const MIDDLEWARE = new Set(['/*', '/api/v1/account/*'])
 
 /** The routes that read a collection from their path (`:slug`) or their input: called again on the pages. */
 export const onCollection = (route: string) =>

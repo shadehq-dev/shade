@@ -79,7 +79,7 @@ export interface CollectionConfig<
   /** Exposed through the read API to the site build: published entries only, optionally only some fields. */
   publicApi?: false | { fields?: readonly F[number]['name'][] }
 
-  /** MCP exposure for ai users: reads and/or draft writes. Never publish or delete. Default off. */
+  /** MCP exposure for ai team members: reads and/or draft writes. Never publish or delete. Default off. */
   ai?: false | { read: boolean, write: boolean }
 
   /**

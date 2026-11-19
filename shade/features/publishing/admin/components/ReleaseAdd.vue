@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Release, ReleaseItemAction, ReleaseMembership, ReleaseWithItems } from '../../shared/releases'
+import type { Release, ReleaseEntryAction, ReleaseMembership, ReleaseWithItems } from '../../shared/releases'
 
 /**
  * Releases from the editor (decision 0012): *Add to release* (an open one, or a new one by name; to publish or to
@@ -22,7 +22,7 @@ const releases = ref<Release[]>([])
 const NEW = '__new__'
 const choice = ref<string>(NEW)
 const newName = ref('')
-const action = ref<ReleaseItemAction>('publish')
+const action = ref<ReleaseEntryAction>('publish')
 const choices = computed(() => [
   ...releases.value.map(release => ({ label: release.name, value: release.id })),
   { label: t('publishing.releases.newOne'), value: NEW }

@@ -10,7 +10,7 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { existingGroupIds, groupIdsOf } from '../../team/server/index.ts'
 import { EntryGroupsInput, type Entry } from '../shared/entries.ts'
-import { userIdOf } from './announce.ts'
+import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockRow, notTrashed, type Key, type Verb } from './entry-rows.ts'
 import { entryGroups } from './entry-groups.sql.ts'
 import { loadData, type Row } from './mapping.ts'
@@ -41,7 +41,7 @@ export async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly st
  * own work, a plugin acting as itself and a service have no team member, so their entries start in no group.
  */
 export async function copyCreatorGroups(tx: DbOrTx, ctx: ServiceContext, model: Model, key: Key): Promise<void> {
-  const creator = userIdOf(ctx)
+  const creator = accountIdOf(ctx)
   if (!creator || model.singleton) return
   const groups = await groupIdsOf(tx, creator)
   if (groups.length) await tx.insert(entryGroups).values(groups.map(groupId => ({ collection: model.slug, entryId: String(key), groupId })))

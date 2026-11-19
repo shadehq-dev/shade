@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ScheduleTarget } from '../../shared/schedules'
+import type { ScheduleTarget } from '../../shared/scheduled-publications'
 
 /**
  * Scheduled publishing for one page or entry (decision 0012).

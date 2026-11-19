@@ -45,10 +45,10 @@ export const consentReceipts = pgTable('consent_receipts', {
   receiptId: uuid('receipt_id').notNull(),
   configurationId: uuid('configuration_id').notNull().references(() => consentConfigurations.id),
   choices: jsonb('choices').$type<ReceiptChoice[]>().notNull(),
-  userId: uuid('user_id'),
+  accountId: uuid('account_id'),
   createdAt: createdAt()
 }, t => [
   index('consent_receipts_receipt_idx').on(t.receiptId),
-  index('consent_receipts_user_idx').on(t.userId),
+  index('consent_receipts_account_idx').on(t.accountId),
   index('consent_receipts_created_idx').on(t.createdAt)
 ])

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Schedule, ScheduleAction } from '../../shared/schedules'
+import type { Schedule, ScheduleAction } from '../../shared/scheduled-publications'
 import type { Schedules } from '../composables/useSchedules'
 
 /**
