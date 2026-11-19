@@ -242,7 +242,7 @@ const Env = z.object({
   QUEUE_RETRY_WAIT_MS: z.coerce.number().int().min(1).optional(),
   /**
    * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0019): mailto:,
-   * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
+   * https: or tel: addresses (or plain email addresses), comma-separated. Empty: the SHADE project's.
    */
   SHADE_SECURITY_CONTACT: z.string().max(1000).default(''),
   /**
@@ -468,7 +468,7 @@ export interface Config extends Env {
    */
   restartOnRequest: boolean
   storageBaseUrl: string
-  /** `SHADE_SECURITY_CONTACT` as URIs, RG Digital's when it is empty (`/.well-known/security.txt`). */
+  /** `SHADE_SECURITY_CONTACT` as URIs, the SHADE project's when it is empty (`/.well-known/security.txt`). */
   securityContacts: string[]
   /** `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` (decision 0002 point 14), or null without a host. */
   programHost: { url: string, token: string } | null
