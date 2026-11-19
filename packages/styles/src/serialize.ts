@@ -12,11 +12,8 @@ import {
  * image address (checked again here).
  */
 
-/**
- * The attribute a renderer puts on a node with local styles (`data-shade-style="<tree id>:<node id>"`, from
- * `localStyleKey`). The tree refuses every `data-shade-*` attribute, so only renderers write it.
- */
-export const LOCAL_STYLE_ATTRIBUTE = 'data-shade-style'
+/** The attribute a renderer puts on a node with local styles (`localStyleKey`); the tree refuses it. */
+export const LOCAL_STYLE_ATTRIBUTE = 'data-s'
 /**
  * The attribute that picks a variable mode explicitly: on `<html>` for the page (`<html data-shade-mode="dark">`), or
  * on any element for the part of the page inside it (the editor previewing one section in light inside a dark page).
@@ -45,9 +42,22 @@ export function cssIdentifier(ident: string): string {
 
 /** The selector of a class: `.card`. Elements carry the class id itself in their `class` attribute. */
 export const classSelector = (id: string): string => `.${cssIdentifier(id)}`
-/** What a renderer writes in `data-shade-style` for a node with local styles: `page-1:hero01`. */
-export const localStyleKey = (treeId: string, nodeId: string): string => `${treeId}:${nodeId}`
-/** The selector of a node's local styles: `[data-shade-style="page-1:hero01"]`. */
+/**
+ * A tree id's short hook (32-bit FNV-1a, base 36): the same for a tree every publish, so the HTML and CSS agree.
+ * `validateStyles` refuses two trees with one hook.
+ */
+export function treeHook(treeId: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < treeId.length; index++) {
+    hash ^= treeId.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+/** What a renderer writes in `data-s` for a node with local styles: `3k9x0q:hero01` (`treeHook`, then the node id). */
+export const localStyleKey = (treeId: string, nodeId: string): string => `${treeHook(treeId)}:${nodeId}`
+/** The selector of a node's local styles: `[data-s="3k9x0q:hero01"]`. */
 export const localSelector = (treeId: string, nodeId: string): string => `[${LOCAL_STYLE_ATTRIBUTE}="${localStyleKey(treeId, nodeId)}"]`
 /** The name a container class's elements get as a query container: `c-card`. Always a valid identifier. */
 export const containerName = (classId: string): string => `c-${classId}`

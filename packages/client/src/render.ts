@@ -142,7 +142,7 @@ export function renderInputFor(page: PublishedPage, data: { site: PublishedSiteD
     treeId,
     components,
     ...(page.component ? { component: { name: page.component.name, props: page.component.props as Record<string, PlainValue> } } : {}),
-    // The nodes with local styles get their `data-shade-style` key for the compiled CSS (decision 0015), the
+    // The nodes with local styles get their `data-s` key for the compiled CSS (decision 0015), the
     // components' by their own tree ids.
     localStyles: {
       [treeId]: Object.fromEntries(page.localStyles.map(nodeId => [nodeId, true])),

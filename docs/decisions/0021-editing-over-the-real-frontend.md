@@ -70,7 +70,7 @@ the canvas, which stay code.
      no `'unsafe-inline'` styles ([0017](0017-frontends-and-the-rendering-core.md)). The first paint keeps the server's
      `<style data-shade-styles>` (allowed by its hash); the first `styles` message removes it once the adopted sheet
      holds the styles. An adopted sheet comes after the page's own, so the editor's styles and the Theme screen's
-     unsaved tokens come after the saved theme. In edit mode every element carries its `data-shade-style` key, so
+     unsaved tokens come after the saved theme. In edit mode every element carries its `data-s` key, so
      local styles apply before they are saved.
    - The canvas plays `play`'s interactions on the elements edit mode marks, and stops them before the next render
      swaps the page.

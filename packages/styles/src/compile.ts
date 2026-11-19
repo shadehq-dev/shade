@@ -1,5 +1,5 @@
 import { cascadeOrder, type PlacedRule } from './cascade.ts'
-import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATE_SELECTORS, type Mode, type StyleSheet, type Variable } from './model.ts'
+import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATE_SELECTORS, type Mode, type StyleSheet, type Variable, type VariableCollection } from './model.ts'
 import { isReserved, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES } from './names.ts'
 import { PROPERTY_ORDER, propertySpec } from './properties.ts'
 import {
@@ -27,6 +27,11 @@ import { variableValue } from './variables.ts'
 export interface CompileOptions {
   /** A media library image's address, for background images. An image it can't resolve is left out with a warning. */
   resolveMedia?: ResolveMedia
+  /**
+   * The ids of variable collections a frontend writes itself (the theme's, which `themeToCss` writes from the current
+   * theme): their variables are checked and referred to as any others, but not written, so they are in a page once.
+   */
+  omitCollections?: readonly string[]
 }
 
 /** Something left out of the CSS that the styles asked for. */
@@ -50,7 +55,7 @@ export function compileStyles(input: unknown, options: CompileOptions = {}): Com
   const result = validateStyles(input)
   if (!result.ok) return result
   const warnings: CompileWarning[] = []
-  const css = variablesCss(result.styles) + rulesCss(result.styles, options, warnings)
+  const css = variablesCss(result.styles, options.omitCollections) + rulesCss(result.styles, options, warnings)
   const problem = cssProblem(css)
   if (problem) throw new Error(`The compiled CSS failed its last check: ${problem}`)
   return { ok: true, css, warnings }
@@ -66,12 +71,13 @@ const block = (selector: string, declarations: readonly string[]) => declaration
  * others (`modeBlockVariables`): a custom property holding `var()` is resolved on the element that declares it, so an
  * alias declared only on `:root` would keep the root's mode inside a section of another.
  */
-export function variablesCss(styles: StyleSheet): string {
+export function variablesCss(styles: StyleSheet, omitCollections: readonly string[] = []): string {
+  const written = (collection: VariableCollection) => !omitCollections.includes(collection.id)
   const defaults: string[] = []
   const scheme = new Map<Mode, string[]>(MODES.map(mode => [mode, []]))
   const context = valueContext(styles, {})
   const declaration = (variable: Variable, value: StyleValue) => `--${variable.name}:${valueCss(value, '', context)}`
-  for (const collection of styles.variables) {
+  for (const collection of styles.variables.filter(written)) {
     const [defaultMode, ...others] = collection.modes
     for (const variable of collection.variables) {
       defaults.push(declaration(variable, variable.values[defaultMode!]!))
@@ -88,7 +94,7 @@ export function variablesCss(styles: StyleSheet): string {
   const picked = modeBlockVariables(styles, declaration)
   for (const mode of MODES) {
     const declarations: string[] = []
-    for (const collection of styles.variables) {
+    for (const collection of styles.variables.filter(written)) {
       for (const variable of collection.variables) {
         if (picked.get(mode)!.has(variable.name)) declarations.push(declaration(variable, variableValue({ variable, collection }, mode)))
       }
@@ -210,7 +216,7 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
  */
 const IDENT_CHARS = '[A-Za-z0-9_-]'
 const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\2d |-[A-Za-z_-]${IDENT_CHARS}*|[A-Za-z_]${IDENT_CHARS}*)`
-const LOCAL_HEAD = String.raw`\[data-shade-style="${IDENT_CHARS}{1,64}:${IDENT_CHARS}{1,64}"\]`
+const LOCAL_HEAD = String.raw`\[data-s="[0-9a-z]{1,7}:${IDENT_CHARS}{1,64}"\]`
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const STATE_HEAD = Object.values(STATE_SELECTORS).map(escaped).join('|')
 const RULE_HEAD = new RegExp(String.raw`^(?:${CLASS_HEAD}|${LOCAL_HEAD})(?::where\((?:${STATE_HEAD})\))?(?:::(?:${PSEUDO_ELEMENTS.join('|')}))?$`)

@@ -200,7 +200,7 @@ export const FIXTURES: readonly Fixture[] = [
     input: page([
       el('s', 'section', {}, [el('h', 'h2', {}, [text('t', 'Title')]), { id: 'i1', type: 'component', component: 'card', props: { title: lit({ en: 'In edit mode' }) } } as TreeNode, { id: 'e', type: 'embed', html: '<p>Embedded</p>' } as TreeNode])
     ], { components: { card }, edit: true }),
-    html: '<section data-shade-style="page:s" data-shade-interaction="page:s" data-shade-node="s"><h2 data-shade-style="page:h" data-shade-interaction="page:h" data-shade-node="h">Title</h2><article class="card" data-shade-style="component:card:c-root" data-shade-interaction="component:card:c-root" data-shade-node="c-root" data-shade-instance="i1"><h3 data-shade-style="component:card:c-h" data-shade-interaction="component:card:c-h" data-shade-node="c-h" data-shade-instance="i1">In edit mode</h3><p data-shade-style="component:card:c-fb" data-shade-interaction="component:card:c-fb" data-shade-node="c-fb" data-shade-instance="i1">Nothing here</p></article><p data-shade-node="e">Embedded</p></section>'
+    html: '<section data-s="zw7mnq:s" data-shade-interaction="page:s" data-shade-node="s"><h2 data-s="zw7mnq:h" data-shade-interaction="page:h" data-shade-node="h">Title</h2><article class="card" data-s="1owj8l8:c-root" data-shade-interaction="component:card:c-root" data-shade-node="c-root" data-shade-instance="i1"><h3 data-s="1owj8l8:c-h" data-shade-interaction="component:card:c-h" data-shade-node="c-h" data-shade-instance="i1">In edit mode</h3><p data-s="1owj8l8:c-fb" data-shade-interaction="component:card:c-fb" data-shade-node="c-fb" data-shade-instance="i1">Nothing here</p></article><p data-shade-node="e">Embedded</p></section>'
   },
   {
     name: 'interaction markers',
@@ -227,7 +227,7 @@ export const FIXTURES: readonly Fixture[] = [
     input: page([
       el('s', 'section', {}, [{ id: 'b', type: 'component', component: 'badge', props: { label: lit('New'), tone: lit('info') }, slots: { children: [el('p', 'p', {}, [text('pt', 'Inside')])] } } as TreeNode])
     ], { codeComponents: ['badge'], edit: true }),
-    html: '<section data-shade-style="page:s" data-shade-interaction="page:s" data-shade-node="s"><shade-code data-shade-node="b"><div class="badge" data-tone="info"><strong>New</strong><p data-shade-style="page:p" data-shade-interaction="page:p" data-shade-node="p">Inside</p></div></shade-code></section>'
+    html: '<section data-s="zw7mnq:s" data-shade-interaction="page:s" data-shade-node="s"><shade-code data-shade-node="b"><div class="badge" data-tone="info"><strong>New</strong><p data-s="zw7mnq:p" data-shade-interaction="page:p" data-shade-node="p">Inside</p></div></shade-code></section>'
   },
   {
     name: 'languages',

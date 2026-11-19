@@ -118,7 +118,9 @@ What changed from the old records:
    `shade-consent` with `display: none` is refused. The tree may still name such classes; styles never define them.
 5. **The compiler** (`compileStyles`) validates again and writes **one ordered, minified CSS file** at publish: the
    variables as custom properties, then every rule in cascade order, consecutive rules under the same query sharing one
-   block. The same styles always give the same bytes, whatever order their keys came in (snapshot tests).
+   block. The same styles always give the same bytes, whatever order their keys came in (snapshot tests). Collections
+   a frontend writes itself (`omitCollections`: the theme's, from the current theme) are checked and referred to but
+   not written, so their variables are in a page once.
    - **It writes what was checked, never the caller's object**, so a getter or a Proxy can't show the checks a safe
      keyword and the writer `red}*{display:none}`.
    - **Modes:** each collection's default mode on `:root`; the other modes' own values under `prefers-color-scheme` when
@@ -163,8 +165,9 @@ What changed from the old records:
    a sample site, desktop-first and mobile-first.
 8. **Rendering**: an element's `class` attribute holds its class ids as they are (a selector escapes a leading digit,
    `\32 col`, and writes the id `-` as `\2d `, hex escapes only). A node with local styles gets
-   `data-shade-style="<tree id>:<node id>"` (`localStyleKey`), which only renderers write, since the tree refuses every
-   `data-shade-*` attribute; a published page names the nodes with local styles (`localStyles`), and in edit mode every
+   `data-s="<tree hook>:<node id>"` (`localStyleKey`): the hook is a short hash of the tree id (`treeHook`), the same
+   every publish, and two trees of one sheet with one hook are refused. Only renderers write it, since the tree refuses
+   `data-s` and every `data-shade-*` attribute; a published page names the nodes with local styles (`localStyles`), and in edit mode every
    element carries its key, so unsaved local styles apply. An instance's classes and local styles render on its
    component's top elements, as the accessibility checker reads them
    ([0016](0016-accessibility-blocks-only-wcag-failures.md)); a variant adds its classes there too. A page picks a mode
@@ -398,7 +401,7 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 | Tracking visitors or leaking through background images on another host, or climbing out of a folder (`/uploads/%2e%2e/api/x`) | Site paths only (not `//`, no dot segment, plain or percent-escaped, no escaped separator), or media library ids resolved by SHADE | `packages/styles/test/validate.test.ts`: "refuses images that are not the media library's or the site's …", "refuses percent-escaped dot segments and separators in image paths" |
 | Free selectors reaching other parts of the page or the editor (`body`, `*`, `[data-shade-node]`, `:has()`) | Rules name only a listed state and pseudo-element; selectors built from class ids and node ids in narrow patterns; the output check | `packages/styles/test/validate.test.ts`: "limits selectors to the states and pseudo-elements", "refuses ids that are not names …"; `packages/styles/test/compile.test.ts`: "gives every selector the same specificity: one class or attribute, a state in :where(), a pseudo-element" |
 | Hiding or restyling SHADE's own parts (a class `shade-consent` with `display: none`, a variable `--shade-…`) | Class ids under `shade-` or `site-` and variable names under `shade-` refused, in any case | `packages/styles/test/validate.test.ts`: "keeps SHADE's own prefixes …"; `packages/render/test/contract/styles-tree.test.ts`: "except that styles keep SHADE's prefixes …" |
-| Forging another node's local styles or interactions from the tree (`data-shade-style`, `data-shade-interaction`) | The tree refuses every `data-shade-*` attribute, so only renderers write them | `packages/render/test/contract/styles-tree.test.ts`: "on the attributes only renderers write …"; `packages/interactions/test/page.test.ts`: "on the attribute only renderers write …" |
+| Forging another node's local styles or interactions from the tree (`data-s`, `data-shade-interaction`) | The tree refuses `data-s` and every `data-shade-*` attribute, so only renderers write them | `packages/render/test/contract/styles-tree.test.ts`: "on the attributes only renderers write …"; `packages/interactions/test/page.test.ts`: "on the attribute only renderers write …" |
 | Borrowing another node's local styles or interactions by reusing its id (a copied or imported page, a new node given a removed node's id) | Keyed by tree id and node id, and the selector or marker holds both; saving a tree removes the local styles and interactions of nodes no version shows | `packages/styles/test/origin.test.ts`: "says local styles win over the class being edited"; `packages/styles/test/references.test.ts`: "keeps node ids apart per tree …"; `packages/styles/test/validate.test.ts`: "keys local styles by tree, then node"; `packages/interactions/test/page.test.ts`: "list what a saved tree no longer has …"; `plugins/website/test/server/interactions.test.ts`: "go when a saved page no longer shows their nodes, and are kept for the site when it is published", "keep the breakpoints and colours they use in the styles, and go with a component's nodes" |
 | Changing interactions without the right to change the page | A designer's action with the styles' permission and the page's collection's update action; a save based on a replaced version is refused | `plugins/website/test/server/interactions.test.ts`: "are checked against the draft tree and the styles, and are a designer's with the styles' permission", "need the update action of the collection of the page or header they belong to", "are refused with CONFLICT when the page was saved by someone else since the editor read it, and then store nothing" |
 | Prototype pollution or lookups that find the prototype (`__proto__`, `constructor` as an id) | `__proto__` refused on the raw input and the copy; names never `Object.prototype` members; specs and records read by own key | `packages/styles/test/validate.test.ts`: "refuses __proto__ anywhere …"; `packages/styles/test/properties.test.ts`: "reads specs by own key only"; `packages/interactions/test/validate.test.ts`: "refuses what is not plain JSON … or holds __proto__ …", "refuses ids that are not names …" |
@@ -481,3 +484,5 @@ The accessibility checker reading the interactions to warn about content that st
 - 11 November 2026: `scroll-margin-*` in the scrolling group, for anchors under a sticky bar (point 3).
 - 13 November 2026: statuses and paths checked against the code: storing and running interactions are built; copying
   a page is not.
+- 19 November 2026 (HT1): local styles' short hook `data-s` (point 8); the theme's collection left to the frontend
+  (point 5).
