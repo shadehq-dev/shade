@@ -10,7 +10,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../../../../features/search/server/index.ts'
-import { queryOf } from '../../../../features/search/server/query.ts'
+import { queryOf, RANKED_MATCHES } from '../../../../features/search/server/query.ts'
 import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/indexer.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
@@ -78,8 +78,9 @@ describe('search (decision 0005 point 12)', () => {
     await indexEntry(admin(), POSTS, bike.id)
     await indexEntry(admin(), POSTS, body.id)
 
-    // "fiets" is the stem of "fietsen" (Dutch is the default language); the title weighs more than the text.
-    const found = await searchPublished(reader(), { q: 'fietsen' })
+    // "fiets" is the stem of "fietsen" (Dutch is the default language); the title weighs more than the text. Quoted, the
+    // word is whole, not one being typed, so it is ranked.
+    const found = await searchPublished(reader(), { q: '"fietsen"' })
     expect(found.items.map(item => item.title)).toEqual(['Fietsen in de stad', 'Wandelen'])
     expect(found.items[0]).toMatchObject({ collection: POSTS, id: bike.id, slug: 'fietsen-in-de-stad' })
     const hit = found.items[1]!.highlights[0]!
@@ -124,6 +125,33 @@ describe('search (decision 0005 point 12)', () => {
     // Text that does not end in a word is searched as it is, without a prefix.
     expect(await titlesOf('fie\'')).toEqual([])
     expect(await documents()).not.toHaveLength(0)
+  })
+
+  it('gives one word being typed newest first, and ranks anything else among the newest matches (point 12.6)', async () => {
+    /** Index rows written as the indexer would, published in Dutch: `title` weighs most, `body` least. */
+    const indexed = (rows: { id: string, title: string, body: string, at: string }[]) => test.db.execute(sql`
+      insert into search_documents (collection, entry_id, language, kind, title, parts, vector, fingerprint, entry_at)
+      select ${POSTS}, r.id, 'nl', 'published', r.title, '[]'::jsonb,
+        setweight(to_tsvector('dutch', r.title), 'A') || setweight(to_tsvector('dutch', r.body), 'D'), 'test', r.at::timestamptz
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as r(id text, title text, body text, at text)`)
+    const titlesOf = async (q: string) => (await searchPublished(reader(), { q, limit: 3 })).items.map(item => item.title)
+
+    await indexed([
+      { id: 'best', title: 'Fietsen in de stad', body: 'fietsen stad fietsen stad', at: '2026-01-01' },
+      { id: 'newer', title: 'Weekend', body: 'Een dag fietsen door de stad', at: '2026-02-01' }
+    ])
+    // Every match of one word being typed ranks about alike, so the newest comes first.
+    expect(await titlesOf('fie')).toEqual(['Weekend', 'Fietsen in de stad'])
+    expect(await titlesOf('fietsen')).toEqual(['Weekend', 'Fietsen in de stad'])
+    // More than that is ranked: the title weighs more than the text.
+    expect(await titlesOf('fietsen stad')).toEqual(['Fietsen in de stad', 'Weekend'])
+
+    // Only the newest RANKED_MATCHES are ranked: the best match, older than all of them, falls outside.
+    await indexed(Array.from({ length: RANKED_MATCHES }, (_, n) => ({ id: `n${n}`, title: `Dag ${n}`, body: 'fietsen in de stad', at: `2026-03-01T00:00:${String(n % 60).padStart(2, '0')}Z` })))
+    const ranked = await titlesOf('fietsen stad')
+    expect(ranked).toHaveLength(3)
+    expect(ranked).not.toContain('Fietsen in de stad')
+    expect(ranked).not.toContain('Weekend')
   })
 
   it('shortens a prefix in the language of the search', async () => {
