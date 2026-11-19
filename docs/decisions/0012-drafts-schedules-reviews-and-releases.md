@@ -36,8 +36,9 @@ code keeps some old names: the table `scheduled_publications`, the routes `/api/
    website plugin lists a page's node tree node by node (`summarizeChanges` of `@shadestack/tree`, on `diffTrees`,
    [0014](0014-pages-are-a-typed-node-tree.md)): added, removed (a subtree once, by its top node), moved and changed
    with the fields, each with the node's first words; at most 200, the rest counted. Versions hold the tree and the
-   fields only: a site's styles and animations are kept beside them and go live with the next publish, which the
-   website plugin's comparison says. The website editor publishes (or submits for review) from its own header and shows
+   fields only: a site's styles and animations are kept beside them, and the website plugin's comparison says what
+   changed. A page's own styles and animations go live with that page's publish; a change of them is a new version
+   of it carrying their mark ([0013](0013-website-editing-is-an-official-plugin.md) point 6). The website editor publishes (or submits for review) from its own header and shows
    a page's versions there ([0021](0021-editing-over-the-real-frontend.md)).
 3. **What waits to be published is named.** `versionsAwaitingPublish` (in the SDK) gives the versions of an entry that
    an open release, a pending schedule or a pending review keeps. Each keeps its version only after reading it again
@@ -185,3 +186,4 @@ code keeps some old names: the table `scheduled_publications`, the routes `/api/
   system and publishes as the person (point 9); cache purging points to 0017 point 11 (point 10); notify is not used
   for reviews (Not now).
 - 17 November 2026: point 10's cache purging is built (0017 point 11), no longer "still to be built" (batch K2, mess review 7b).
+- 19 November 2026: a page's own styles and animations go live with that page's publish, not the next publish of anything (point 2; 0013 point 6, batch WS-AI).
