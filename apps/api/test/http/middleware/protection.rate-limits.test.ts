@@ -87,7 +87,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
   }
   type Api = ReturnType<typeof container>
 
-  /** Every limited route of the user API that answers without an account, with its limit and window. */
+  /** Every limited route of the account API that answers without an account, with its limit and window. */
   const LIMITS: { name: string, limit: number, windowMs: number, send: (api: Api, ip: string, i: number) => Response | Promise<Response> }[] = [
     {
       name: 'account.auth.read',

@@ -46,8 +46,8 @@ export interface CustomRole {
    * `team.roles.give` with the roles its holders give (fixed by the plugin).
    */
   grants: Grant[]
-  /** How many users have it. */
-  users: number
+  /** How many team members have it. */
+  teamMembers: number
   updatedAt: string
 }
 

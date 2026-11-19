@@ -17,7 +17,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
- * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callAccountRoute`, decision 0011),
+ * - `callRoute` calls a plugin's public or account route through the caller's `callRoute` (`callAccountRoute`, decision 0011),
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
  *   to the route's realtime updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
@@ -38,8 +38,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
 
 export interface IslandOptions {
   /**
-   * Calls a plugin's public or user route and gives its JSON answer: `callAccountRoute(plugin, route, { method, query,
-   * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's user API is (`accountApiBase`). An answer
+   * Calls a plugin's public or account route and gives its JSON answer: `callAccountRoute(plugin, route, { method, query,
+   * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's account API is (`accountApiBase`). An answer
    * that is not 2xx throws an error with its HTTP `status`.
    */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
@@ -98,7 +98,7 @@ export function reportIslandError(error: IslandError): void {
 }
 
 /**
- * Where SHADE's user API is: the address the page names in its `shade-account-api` meta tag, without a trailing slash,
+ * Where SHADE's account API is: the address the page names in its `shade-account-api` meta tag, without a trailing slash,
  * else the frontend's own origin (`''`, a proxy sending `/api/v1/account/*` to SHADE). Forms and route calls go there.
  */
 export function accountApiBase(): string {
@@ -557,7 +557,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             }
             if (gone()) return
             for (const control of form?.querySelectorAll('input[type="password"]') ?? []) (control as HTMLInputElement).value = ''
-            if (action.user !== undefined && answer.user !== undefined) setState(action.user, answer.user)
+            if (action.account !== undefined && answer.account !== undefined) setState(action.account, answer.account)
             setState(action.status, answer.status)
             // The actions after it run only when it went as asked; its status says why not.
             if (!ACCOUNT_DONE.has(answer.status)) return

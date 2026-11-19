@@ -15,7 +15,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
  * Registered by the team part itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// Editors' accounts: removed under Users (which keeps an admin), never from here.
+// Editors' accounts: removed under Team members (which keeps an admin), never from here.
 registerPersonalData({
   key: 'editor-account',
   label: 'privacy.kinds.editorAccount',
@@ -81,7 +81,7 @@ const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? 
 setEditorLanguages({
   byEmail: async (db, emails) => new Map(emails.length
     ? (await db.select({ email: teamMembers.email, locale: teamMembers.locale }).from(teamMembers).where(inArray(teamMembers.email, [...emails])))
-        .flatMap(user => (chosen(user.locale) ? [[user.email, chosen(user.locale)!] as const] : []))
+        .flatMap(teamMember => (chosen(teamMember.locale) ? [[teamMember.email, chosen(teamMember.locale)!] as const] : []))
     : []),
   byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null),
   addressOf: async (db, id) => (await db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.id, id), eq(teamMembers.active, true))))[0]?.email ?? null

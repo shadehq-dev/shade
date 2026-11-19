@@ -32,7 +32,7 @@ export function clearCollections(): void {
 }
 
 /** Tables owned by core (shade/db): no collection or child table may take these names. */
-const CORE_TABLES = new Set(['team_members', 'accounts', 'auth_sessions', 'team_credentials', 'auth_verifications', 'auth_two_factors', 'auth_passkeys', 'rate_limits', 'idempotency_keys', 'api_tokens', 'audit_log', 'theme', 'settings', 'deploys', 'media'])
+const CORE_TABLES = new Set(['team_members', 'accounts', 'team_sessions', 'team_credentials', 'team_verifications', 'team_two_factors', 'team_passkeys', 'rate_limits', 'idempotency_keys', 'api_tokens', 'audit_log', 'theme', 'settings', 'deploys', 'media'])
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/

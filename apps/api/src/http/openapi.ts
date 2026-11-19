@@ -102,7 +102,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
     info: {
       title: 'SHADE API',
       version: '1',
-      description: 'The content API (for sites and other frontends, with a read token) and the user API (for browsers on the site). Breaking changes come as /api/v2.'
+      description: 'The content API (for sites and other frontends, with a read token) and the account API (for browsers on the site). Breaking changes come as /api/v2.'
     },
     tags: [
       { name: 'Content', description: 'Read published content. Needs a read token: `Authorization: Bearer <token>`.' },

@@ -6,6 +6,6 @@ import { roleView } from '../../../../kernel/permissions.ts'
  * convenience for the screens: the API decides.
  */
 export function useManagesTeam() {
-  const { user } = useSession()
-  return computed(() => user.value?.role === 'editor' && roleView(user.value.customRole?.grants ?? []).gives.length > 0)
+  const { teamMember } = useSession()
+  return computed(() => teamMember.value?.role === 'editor' && roleView(teamMember.value.customRole?.grants ?? []).gives.length > 0)
 }

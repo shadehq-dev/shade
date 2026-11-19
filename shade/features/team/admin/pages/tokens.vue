@@ -4,7 +4,7 @@ import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type TeamMemb
 import type { Paginated } from '../../../../kernel/common'
 
 /**
- * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user), `data` tokens for
+ * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI team member), `data` tokens for
  * other systems, with the collections they may read or write (decision 0017), and `automation` tokens for the admin's
  * own trusted scripts, acting as them with the actions they choose and always expiring (decision 0006 point 12). A new
  * token's value is shown once; revoking stops whatever uses it at once. Each token's recent calls open in a slideover
@@ -25,8 +25,8 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const { data: tokens, error, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
-/** Every user, page by page (the API pages by 100), for the owner names and the **Acts as** list. */
-const { data: users } = await useAsyncData('token-users', async () => {
+/** Every team member, page by page (the API pages by 100), for the owner names and the **Acts as** list. */
+const { data: teamMembers } = await useAsyncData('token-team-members', async () => {
   const all: TeamMember[] = []
   for (let page = 1; ; page++) {
     const result = await $fetch<Paginated<TeamMember>>('/api/team', { query: { page, perPage: 100 } })
@@ -34,7 +34,7 @@ const { data: users } = await useAsyncData('token-users', async () => {
     if (all.length >= result.total || !result.items.length) return all
   }
 }, { default: () => [] })
-const ownerOf = (id: string) => users.value.find(user => user.id === id)
+const ownerOf = (id: string) => teamMembers.value.find(teamMember => teamMember.id === id)
 /** What the signed-in admin may give an automation token: their own actions, without those that stay with people. */
 const { data: automationActions } = await useFetch<string[]>('/api/tokens/actions', { default: () => [] })
 
@@ -61,13 +61,13 @@ function setAccess(slug: string, access: string) {
 /** The raw token, shown once after creation. Cleared when the modal closes. */
 const created = ref<CreatedApiToken | null>(null)
 
-/** MCP tokens act as an AI user; read tokens as anyone with read access. Deactivated users are not offered. */
-const owners = computed(() => users.value.filter(user => user.active && (state.kind !== 'mcp' || user.role === 'ai')))
+/** MCP tokens act as an AI team member; read tokens as anyone with read access. Deactivated team members are not offered. */
+const owners = computed(() => teamMembers.value.filter(teamMember => teamMember.active && (state.kind !== 'mcp' || teamMember.role === 'ai')))
 const automation = computed(() => state.kind === 'automation')
 const expiry = ref<'never' | '30' | '90' | '365'>('never')
 // An automation token acts as whoever makes it, and always expires.
 watch(() => state.kind, () => {
-  if (state.teamMemberId && (automation.value || !owners.value.some(user => user.id === state.teamMemberId))) state.teamMemberId = undefined
+  if (state.teamMemberId && (automation.value || !owners.value.some(teamMember => teamMember.id === state.teamMemberId))) state.teamMemberId = undefined
   if (automation.value && expiry.value === 'never') expiry.value = '90'
 })
 const expiries = computed(() => [
@@ -129,7 +129,7 @@ const kinds = computed(() => [
 function actsAs(token: ApiToken) {
   if (token.kind === 'program') return h('span', t('team.tokens.actsAsProgram', { name: token.name }))
   const owner = ownerOf(token.teamMemberId)
-  // A deactivated user's tokens are refused: say so where the token is listed.
+  // A deactivated team member's tokens are refused: say so where the token is listed.
   return h('div', { class: 'flex items-center gap-2' }, [
     h('span', owner?.name ?? '—'),
     owner && !owner.active ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => t('team.tokens.userInactive')) : null

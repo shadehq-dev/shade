@@ -39,7 +39,7 @@ const { list, page, error, refresh } = useApiList<AuditEntry>('/api/audit', {
 // The people (editors, admins, AI team members) and the actions recorded so far, for the filters.
 const { data: people } = await useFetch<Paginated<TeamMemberSummary>>('/api/team', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
 const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
-const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
+const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(teamMember => ({ label: teamMember.name, value: teamMember.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: nameOf(value).label, value })).sort((a, b) => a.label.localeCompare(b.label))])
 const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
 /** The filters that are on, each a chip that takes it off (ListFilters). */

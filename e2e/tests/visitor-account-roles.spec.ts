@@ -50,11 +50,11 @@ test('an admin gives and takes an account’s role on the account’s screen; th
     await expect(dialog.getByText('No roles.')).toBeVisible()
     await dialog.getByTestId('account-role-select').click()
     await page.getByRole('option', { name: 'Account probe: Keeper' }).click()
-    // A role whose members give roles says so: giving it raises a security alert.
-    await expect(dialog.getByText('Members of this role may give others these roles themselves: Account probe: Helper')).toBeVisible()
+    // A role whose accounts give roles says so: giving it raises a security alert.
+    await expect(dialog.getByText('Accounts with this role may give others these roles themselves: Account probe: Helper')).toBeVisible()
     await dialog.getByTestId('account-role-select').click()
     await page.getByRole('option', { name: 'Account probe: Helper' }).click()
-    await expect(dialog.getByText('Members may: Tasks read')).toBeVisible()
+    await expect(dialog.getByText('Accounts with this role may: Tasks read')).toBeVisible()
     await dialog.getByTestId('account-role-scope').click()
     await page.getByRole('option', { name: place }).click()
     await dialog.getByRole('button', { name: 'Give role' }).click()

@@ -10,7 +10,7 @@ definePageMeta({ can: 'team.manage' })
 /**
  * Roles (decision 0006, decision 0050 point 3): every role in one place and one editor. The built-in roles (Admin,
  * Editor, AI) show what they hold, read only; custom roles, named sets of grants for editors ("Blog editor: only
- * posts"), are made and changed here. Admins only (`team.manage`). What stays with admins (users, tokens, the audit
+ * posts"), are made and changed here. Admins only (`team.manage`). What stays with admins (team members, tokens, the audit
  * log, settings, plugins) is never offered.
  *
  * Plugin roles: a plugin's own roles show as "<Plugin>: <Role>". Their required actions are locked, only the plugin's
@@ -291,7 +291,7 @@ const answerText = computed(() => {
                 {{ t('team.customRoles.gives', { roles: givenNames(role) }) }}
               </p>
               <p class="mt-1 text-xs text-dimmed">
-                {{ t('team.customRoles.summary', { actions: actionCount(role), users: role.users }) }}
+                {{ t('team.customRoles.summary', { actions: actionCount(role), teamMembers: role.teamMembers }) }}
               </p>
             </div>
             <UButton

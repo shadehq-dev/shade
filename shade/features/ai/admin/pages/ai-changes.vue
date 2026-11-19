@@ -88,7 +88,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
       h('span', { class: 'text-xs text-muted' }, bySlug.get(row.original.collection)?.labels.singular ?? row.original.collection)
     ])
   },
-  { accessorKey: 'authorName', header: t('ai.changes.columns.aiUser') },
+  { accessorKey: 'authorName', header: t('ai.changes.columns.aiTeamMember') },
   { accessorKey: 'note', header: t('ai.changes.columns.note'), cell: ({ row }) => row.original.note ?? '—' },
   { accessorKey: 'createdAt', header: t('ai.changes.columns.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   {

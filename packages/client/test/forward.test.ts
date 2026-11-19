@@ -22,7 +22,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     expect(calls).toEqual([])
   })
 
-  it('forwards the user API with its own Host, the visitor\'s address and cookies, and streams the body', async () => {
+  it('forwards the account API with its own Host, the visitor\'s address and cookies, and streams the body', async () => {
     const { calls, fetch } = upstream()
     const request = new Request('https://site.example/api/v1/account/forms/contact?x=1', {
       method: 'POST',
@@ -59,7 +59,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     })
   })
 
-  it('sends SHADE_PROXY_SECRET and the visitor\'s address to the user API only, never what the visitor wrote', async () => {
+  it('sends SHADE_PROXY_SECRET and the visitor\'s address to the account API only, never what the visitor wrote', async () => {
     const secret = 'test-proxy-secret-0123456789abcdef'
     const spoofed = { 'x-shade-proxy-secret': 'guess', 'x-shade-client-ip': '198.51.100.1' }
     const options = { proxySecret: secret, clientIp: '203.0.113.7' }

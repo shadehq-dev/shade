@@ -78,7 +78,7 @@ describe('the island route (decision 0017)', () => {
     expect(log).toHaveBeenCalledWith('[shade] server island:', expect.stringMatching(/SHADE_ISLAND_SECRET|SHADE_API_URL/))
   })
 
-  it('renders for nobody when the user API is away, rather than not at all', async () => {
+  it('renders for nobody when the account API is away, rather than not at all', async () => {
     const [token] = deferredIslands((await sealed()).nodes)
     const down = vi.fn(async () => {
       throw new Error('down')

@@ -13,7 +13,7 @@
     "dev:check": "node scripts/dev-check.mjs",
     "build": "pnpm --recursive --filter \"./apps/*\" build",
     "typecheck": "node scripts/locked.mjs pnpm --recursive --no-bail typecheck",
-    "lint": "node scripts/locked.mjs \"eslint . && pnpm --filter @shadestack/admin lint && node scripts/plugin-names.mjs\"",
+    "lint": "node scripts/locked.mjs \"eslint . && pnpm --filter @shadestack/admin lint && node scripts/plugin-names.mjs && node scripts/words.mjs\"",
     "test": "node scripts/locked.mjs vitest run",
     "test:unit": "vitest run --project unit --project sveltekit",
     "test:db": "vitest run --project db",

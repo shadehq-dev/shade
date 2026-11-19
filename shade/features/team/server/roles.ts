@@ -117,17 +117,17 @@ export async function listAssignableActions(ctx: ServiceContext): Promise<string
   return assignable()
 }
 
-/** Every custom role with how many users have it. Permission: `team.manage`. */
+/** Every custom role with how many team members have it. Permission: `team.manage`. */
 export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   assertCan(ctx.actor, 'team.manage')
   const rows = await ctx.db.select().from(teamRoles).orderBy(asc(teamRoles.name))
-  const counts = await ctx.db.select({ key: teamMembers.customRole, users: count() }).from(teamMembers).groupBy(teamMembers.customRole)
-  const usersOf = new Map(counts.map(row => [row.key, row.users]))
+  const counts = await ctx.db.select({ key: teamMembers.customRole, teamMembers: count() }).from(teamMembers).groupBy(teamMembers.customRole)
+  const usersOf = new Map(counts.map(row => [row.key, row.teamMembers]))
   return rows.map(row => toCustomRole(row, usersOf.get(row.key) ?? 0))
 }
 
-function toCustomRole(row: CustomRoleRow, users: number): CustomRole {
-  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, users, updatedAt: row.updatedAt.toISOString() }
+function toCustomRole(row: CustomRoleRow, teamMembers: number): CustomRole {
+  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
@@ -176,7 +176,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 }
 
 /**
- * Changes a custom role's name, description and grants; its users get them on their next request. Permission:
+ * Changes a custom role's name, description and grants; its team members get them on their next request. Permission:
  * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
  * own or a required action left out (its `team.roles.give` stays as the plugin declared it). With `baseUpdatedAt` (the role as
  * the form read it), CONFLICT `common.errors.changedMeanwhile` when someone else saved it since, so a stale form never puts back an action
@@ -210,7 +210,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
 }
 
 /**
- * Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while users have it, and for a plugin's role
+ * Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while team members have it, and for a plugin's role
  * while the plugin is installed. Audit `roles.delete`.
  */
 export async function deleteCustomRole(ctx: ServiceContext, key: string): Promise<void> {
@@ -221,8 +221,8 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     if (role.plugin && installedPlugins().some(plugin => plugin.name === role.plugin)) {
       throw conflict({ key: 'team.errors.pluginRoleInstalled', params: { plugin: role.plugin } }, `This role belongs to the ${role.plugin} plugin: it goes when the plugin is removed`)
     }
-    const [used] = await tx.select({ users: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
-    if (used!.users > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.users } }, `${used!.users} team member(s) have this role: give them another role first`)
+    const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
+    if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
     await tx.delete(teamRoles).where(eq(teamRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })

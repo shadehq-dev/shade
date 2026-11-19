@@ -1,6 +1,5 @@
 // The team part's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
 export { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-export { hashPassword, verifyPassword } from './crypto.ts'
 export { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type ConfirmedBy, type ConfirmIdentityInput } from './confirm-identity.ts'
 export type { TeamAuth } from './auth-loader.ts'
 // The one way a copy of the instance's data leaves it (decision 0003 point 10): its producers register through the API.

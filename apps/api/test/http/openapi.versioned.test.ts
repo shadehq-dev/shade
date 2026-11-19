@@ -61,7 +61,7 @@ describe('the versioned API and its OpenAPI document (decision 0004)', () => {
   it('answers on /api/v1, and the old paths are 404', async () => {
     const api = app()
     expect((await api.request('/api/v1/content/site')).status).toBe(401)
-    // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the user API.
+    // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the account API.
     for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/links/peek', '/api/v1/visitor/links/peek']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
   })
 })

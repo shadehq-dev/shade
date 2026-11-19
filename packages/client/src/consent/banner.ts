@@ -10,7 +10,7 @@ import type { ConsentCategoryVersion } from './store.ts'
  * - Each category has its label and description, and below them (a disclosure) why it is asked, where it loads from,
  *   the cookies it sets and for how long, and the outside party's privacy statement.
  * - Nothing is ticked; the banner starts hidden and the runtime opens it while no choice holds.
- * - Where a category needs proof (and the site gave its configuration and the user API's address), each choice is sent
+ * - Where a category needs proof (and the site gave its configuration and the account API's address), each choice is sent
  *   as a receipt and the banner shows the choice's reference, the receipt id, for the visitor to ask about it.
  */
 
@@ -21,7 +21,7 @@ export interface ConsentBannerData {
   receipts: { url: string, configuration: string } | null
 }
 
-/** What the banner needs for receipts: the site data's `consentConfiguration` and the user API's address. */
+/** What the banner needs for receipts: the site data's `consentConfiguration` and the account API's address. */
 export interface ConsentBannerOptions {
   configuration?: string | null
   accountApiUrl?: string

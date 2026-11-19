@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm'
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import * as z from 'zod'
-import { hashPassword, verifyPassword } from '../../team/server/index.ts'
+import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { accountCredentials, accountLogins, accounts, accountSessions, accountVerifications } from './accounts.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -288,7 +288,7 @@ const linkExpired = () => validation({ key: 'accounts.errors.linkExpired' }, 'Th
 const RefusalBody = z.looseObject({ code: z.string().optional() })
 
 /**
- * Better Auth's refusal as SHADE's error (decision 0006): the user API answers with SHADE's codes and keys, never Better
+ * Better Auth's refusal as SHADE's error (decision 0006): the account API answers with SHADE's codes and keys, never Better
  * Auth's. Anything that is not a refusal, Better Auth's own 5xx answers included, is a failure on the server's side: it
  * goes on to the API's error handler, which answers 500 or 503 and records it in the error log (decision 0019).
  */

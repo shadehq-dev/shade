@@ -42,7 +42,7 @@ describe('two-factor', () => {
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
+  const as = (teamMember: TeamMember) => context({ id: teamMember.id, role: teamMember.role, name: teamMember.name })
 
   it('is set up with the password and a first code, then asked for at every sign-in', async () => {
     const ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
@@ -87,11 +87,11 @@ describe('two-factor', () => {
   it('can be turned off with the password, or reset by an admin', async () => {
     const ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const ed = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
-    const enable = async (email: string, user: TeamMember) => {
+    const enable = async (email: string, teamMember: TeamMember) => {
       const cookie = cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
-      const setup = await startTwoFactor(as(user), auth, { password: PASSWORD }, cookie)
+      const setup = await startTwoFactor(as(teamMember), auth, { password: PASSWORD }, cookie)
       // Confirming starts a fresh session; keep using its cookie, like the browser does.
-      const confirmed = await confirmTwoFactor(as(user), auth, { code: totp(setup.totpURI) }, cookie)
+      const confirmed = await confirmTwoFactor(as(teamMember), auth, { code: totp(setup.totpURI) }, cookie)
       return confirmed.headers.getSetCookie().length ? cookiesOf(confirmed.headers) : cookie
     }
 

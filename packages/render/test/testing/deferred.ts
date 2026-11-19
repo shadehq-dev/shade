@@ -10,7 +10,7 @@ const ask = (token: string, headers: Record<string, string> = {}) => new Request
 
 /**
  * What a renderer's island route answers for a deferred fixture (`DEFERRED_FIXTURES`): for each of the fixture's
- * visitors (the user API's session faked for them), each placeholder's answer, in page order, as `answers` holds them.
+ * visitors (the account API's session faked for them), each placeholder's answer, in page order, as `answers` holds them.
  * Each answer is checked to be HTML that is never cached; a payload with one character changed is checked to be refused.
  */
 export async function deferredAnswers(fixture: DeferredFixture, result: Pick<RenderResult, 'nodes'>, route: (request: Request) => Promise<Response>): Promise<DeferredFixture['answers']> {

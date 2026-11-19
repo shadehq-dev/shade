@@ -39,13 +39,13 @@ describe('the account action in the browser', () => {
   it('reads who is signed in, their name and email only, with the visitor\'s cookie', async () => {
     openPage('https://site.example/account')
     const asked = stubFetch({ '/session': [200, { account: { name: 'Ann', email: 'ann@example.org', role: 'x' } }] })
-    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
+    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', account: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked).toEqual([{ url: `${API}/api/v1/account/session`, method: 'GET', body: undefined, credentials: 'include' }])
     stubFetch({ '/session': [200, { account: null }] })
-    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedOut', user: null })
-    // Accounts switched off: the user API answers 404.
+    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedOut', account: null })
+    // Accounts switched off: the account API answers 404.
     stubFetch({ '/session': [404] })
-    expect(await accountStep(API, 'session', {})).toEqual({ status: 'unavailable', user: null })
+    expect(await accountStep(API, 'session', {})).toEqual({ status: 'unavailable', account: null })
   })
 
   it('takes an email link\'s token off the address bar at once, and gives it only to its own step', async () => {
@@ -57,7 +57,7 @@ describe('the account action in the browser', () => {
     expect(await accountStep(API, 'resetPassword', { password: 'a-new-password' })).toEqual({ status: 'linkExpired' })
     expect(asked).toEqual([])
     // Confirming sends the token with the sign-up password, then reads who is signed in; the token is gone after.
-    expect(await accountStep(API, 'confirm', { password: 'my-password' })).toEqual({ status: 'confirmed', user: { name: 'Ann', email: 'ann@example.org' } })
+    expect(await accountStep(API, 'confirm', { password: 'my-password' })).toEqual({ status: 'confirmed', account: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked[0]).toMatchObject({ url: `${API}/api/v1/account/confirm`, method: 'POST', body: { token: 'abc123', password: 'my-password' } })
     expect(accountLink()).toBeNull()
   })
@@ -65,7 +65,7 @@ describe('the account action in the browser', () => {
   it('leaves the query alone: a `?token=` or `?error=` is the page\'s own, not an email link (a preview)', async () => {
     const replaced = openPage('https://site.example/preview?token=abc&error=x')
     const asked = stubFetch({ '/session': [200, { account: { name: 'Ann', email: 'ann@example.org' } }] })
-    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
+    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', account: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked.map(call => call.url)).toEqual([`${API}/api/v1/account/session`])
     expect(replaced).toEqual([])
     expect(accountLink()).toBeNull()

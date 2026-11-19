@@ -2,7 +2,7 @@
 # roles in one `all` container, beside Postgres and Redis, and no scratch database for the restore rehearsal. Supported
 # for an instance whose traffic one process carries: a brochure site, a small shop. What it gives up, against
 # compose.yml:
-# - visitor traffic shares the admin's process: a spike on the user API or the content API slows the team down, and
+# - visitor traffic shares the admin's process: a spike on the account API or the content API slows the team down, and
 #   the reverse;
 # - one restart takes everything down at once (the admin, the visitor routes, the background work): no update without
 #   a gap, and `public` cannot be scaled on its own;

@@ -174,7 +174,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     await insertAccounts(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     const [account] = await test.db.select().from(tables.teamCredentials)
-    const [twoFactor] = await test.db.select().from(tables.authTwoFactors)
+    const [twoFactor] = await test.db.select().from(tables.teamTwoFactors)
     // The wording an admin gave one of core's emails (decision 0010 point 30).
     await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 

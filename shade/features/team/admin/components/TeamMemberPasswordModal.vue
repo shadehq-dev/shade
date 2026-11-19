@@ -3,8 +3,8 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { Password, type TeamMember } from '../../shared/auth'
 import * as z from 'zod'
 
-/** Sets another user's password (admins). Their sessions are signed out by the API. */
-const props = defineProps<{ user: TeamMember | null }>()
+/** Sets another team member's password (admins). Their sessions are signed out by the API. */
+const props = defineProps<{ teamMember: TeamMember | null }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -23,11 +23,11 @@ watch(open, (isOpen) => {
 })
 
 async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
-  if (!props.user) return
+  if (!props.teamMember) return
   saving.value = true
   errorMessage.value = undefined
   try {
-    await $fetch('/api/me/password', { method: 'POST', body: { memberId: props.user.id, newPassword: event.data.newPassword } })
+    await $fetch('/api/me/password', { method: 'POST', body: { memberId: props.teamMember.id, newPassword: event.data.newPassword } })
     emit('saved')
     open.value = false
   } catch (error) {
@@ -41,7 +41,7 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('team.passwordModal.title', { name: user?.name ?? '' })">
+  <UModal v-model:open="open" :title="t('team.passwordModal.title', { name: teamMember?.name ?? '' })">
     <template #body>
       <UForm
         ref="form"

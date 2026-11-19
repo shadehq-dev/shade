@@ -75,7 +75,7 @@ export interface PreviewEnv {
 /**
  * The preview's Content-Security-Policy: the site's policy (`policyDirectives`) with the page's own scripts and
  * styles as the framework marks them (`scripts`, `styles`: its nonce, or hashes of what it wrote), and
- * `frame-ancestors` so only the admin (`SHADE_API_URL`'s origin) may show it in a frame. The user API is
+ * `frame-ancestors` so only the admin (`SHADE_API_URL`'s origin) may show it in a frame. The account API is
  * `SHADE_ACCOUNT_URL`, else `SHADE_API_URL`; media `SHADE_MEDIA_BASE_URL`, else `<SHADE_API_URL>/uploads`. Throws without
  * `SHADE_API_URL`.
  */

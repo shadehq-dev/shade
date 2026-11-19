@@ -52,7 +52,7 @@ put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
   AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
-  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's user API routes (no actor), the plugin's own actor
+  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the plugin's own actor
   (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their
   payment handlers and the events they hear (`asPlugin`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
@@ -107,7 +107,7 @@ Facts the guide used to give, kept here for developers.
   dashes, `AuditAction`, checked by `recordAudit`, which throws on anything else; not a fixed list: events such as
   `team.login` are not permissions); `target_type` (`pages`, `media`, `user`, `api_token`, `plugin`, …); `target_id`
   (text, so slugs and SKUs fit); `summary`; `meta` (extra JSON: version ids, changed fields, before/after; "Never
-  secrets."); `via` (`admin` session, `api` read-API token or user API route, `mcp`, `cli` scripts and background
+  secrets."); `via` (`admin` session, `api` read-API token or account API route, `mcp`, `cli` scripts and background
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.

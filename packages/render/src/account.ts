@@ -7,7 +7,7 @@ import type { AccountStatus, AccountStep } from '@shadestack/tree'
  */
 
 /** Who is signed in, as an `account` state holds it. */
-export interface AccountAccount {
+export interface SignedInAccount {
   name: string
   email: string
 }
@@ -15,7 +15,7 @@ export interface AccountAccount {
 /** How a step went, and who is signed in after it (`undefined`: unchanged). */
 export interface AccountAnswer {
   status: Exclude<AccountStatus, 'sending'>
-  user?: AccountAccount | null
+  account?: SignedInAccount | null
 }
 
 /** The fields each step's form sends: `@shadestack/tree`'s `ACCOUNT_FIELDS` (its schemas stay out of the browser). */
@@ -57,10 +57,10 @@ export function forgetAccountLink(): void {
 }
 
 /** Who a session says is signed in: name and email only, or nobody. */
-function accountOf(session: unknown): AccountAccount | null {
-  const user = session && typeof session === 'object' ? (session as { account?: unknown }).account : null
-  if (!user || typeof user !== 'object') return null
-  const { name, email } = user as { name?: unknown, email?: unknown }
+function accountOf(session: unknown): SignedInAccount | null {
+  const account = session && typeof session === 'object' ? (session as { account?: unknown }).account : null
+  if (!account || typeof account !== 'object') return null
+  const { name, email } = account as { name?: unknown, email?: unknown }
   return { name: typeof name === 'string' ? name : '', email: typeof email === 'string' ? email : '' }
 }
 
@@ -86,7 +86,7 @@ function saveFile(name: string, data: unknown): void {
 }
 
 /**
- * Runs one step against SHADE's user API at `base`, with the visitor's cookie. `fields` are the step's form fields
+ * Runs one step against SHADE's account API at `base`, with the visitor's cookie. `fields` are the step's form fields
  * only. Emails link back to this page: a confirmation to where they signed up, a reset to where they asked.
  */
 export async function accountStep(base: string, step: AccountStep, fields: Readonly<Record<string, string>>): Promise<AccountAnswer> {
@@ -100,10 +100,10 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
   const here = globalThis.location ? `${globalThis.location.origin}${globalThis.location.pathname.replace(/\/$/, '')}` : ''
   const session = async (): Promise<AccountAnswer> => {
     const response = await call('/session')
-    if (response.status === 404) return { status: 'unavailable', user: null }
+    if (response.status === 404) return { status: 'unavailable', account: null }
     if (!response.ok) return { status: 'failed' }
-    const user = accountOf(await response.json().catch(() => null))
-    return user ? { status: 'signedIn', user } : { status: 'signedOut', user: null }
+    const account = accountOf(await response.json().catch(() => null))
+    return account ? { status: 'signedIn', account } : { status: 'signedOut', account: null }
   }
   try {
     switch (step) {
@@ -126,7 +126,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
       }
       case 'signOut': {
         const response = await call('/sign-out', {})
-        return response.ok ? { status: 'signedOut', user: null } : shared(response) ?? { status: 'failed' }
+        return response.ok ? { status: 'signedOut', account: null } : shared(response) ?? { status: 'failed' }
       }
       case 'forgotPassword': {
         // The same answer whether the address has an account or not.
@@ -151,14 +151,14 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
         if (response.ok) {
           link = null
           const after = await session()
-          return { status: 'confirmed', ...(after.user !== undefined ? { user: after.user } : {}) }
+          return { status: 'confirmed', ...(after.account !== undefined ? { account: after.account } : {}) }
         }
         if (response.status === 401) return { status: 'wrong' }
         return shared(response) ?? { status: 'linkExpired' }
       }
       case 'deleteAccount': {
         const response = await call('/delete', { password: fields.password ?? '' })
-        if (response.ok) return { status: 'deleted', user: null }
+        if (response.ok) return { status: 'deleted', account: null }
         return shared(response) ?? { status: 'wrong' }
       }
       case 'downloadData': {

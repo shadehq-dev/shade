@@ -14,7 +14,7 @@
     // `/over-ons` serves over-ons/index.html as it is, and `/over-ons/` redirects to it: the pages' own addresses, as
     // the site's Caddy serves them (Cloudflare's default adds the slash).
     "html_handling": "drop-trailing-slash",
-    // Only the user API runs the Worker; every other request is a static file without it.
+    // Only the account API runs the Worker; every other request is a static file without it.
     "run_worker_first": ["/api/v1/account/*"]
   },
   "vars": {

@@ -4,7 +4,7 @@ import { CreateTeamMemberInput, UpdateTeamMemberInput, type TeamRole, type TeamM
 import type { CustomRole } from '../../shared/roles'
 
 /**
- * Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. A new user without
+ * Creates a team member (starting with `defaultRole`), or edits name, email and role of `team member` when given. A new team member without
  * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
  * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0006).
  * `managed`: an editor whose plugin role manages others (plugin roles) invites editors into the roles it manages and
@@ -13,11 +13,11 @@ import type { CustomRole } from '../../shared/roles'
  * An edit sends only the fields changed here, against the member as the form read them: when someone else changed them
  * meanwhile, the form says so and offers to reload (`stale`: the page reads the member again and passes them back).
  */
-const props = defineProps<{ user?: TeamMember | null, defaultRole?: TeamRole, self?: boolean, managed?: boolean, reactivate?: boolean }>()
-const emit = defineEmits<{ saved: [user: TeamMember], stale: [] }>()
+const props = defineProps<{ teamMember?: TeamMember | null, defaultRole?: TeamRole, self?: boolean, managed?: boolean, reactivate?: boolean }>()
+const emit = defineEmits<{ saved: [teamMember: TeamMember], stale: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const editing = computed(() => !!props.user)
+const editing = computed(() => !!props.teamMember)
 const schema = computed(() => (editing.value ? UpdateTeamMemberInput : CreateTeamMemberInput))
 const state = reactive<{ email?: string, name?: string, role?: TeamRole, password?: string, invite?: boolean, customRole?: string }>({})
 /** The select needs a value for "none": the editor defaults. */
@@ -52,11 +52,11 @@ const roles = computed<{ label: string, value: TeamRole, description: string }[]
 function fill() {
   errorMessage.value = undefined
   conflict.value = false
-  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.managed ? 'editor' : props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.user?.customRole?.key ?? DEFAULTS })
+  Object.assign(state, { email: props.teamMember?.email, name: props.teamMember?.name, role: props.managed ? 'editor' : props.teamMember?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.teamMember?.customRole?.key ?? DEFAULTS })
 }
 
 // The member read again after a conflict: the form starts over from them.
-watch(() => props.user, () => {
+watch(() => props.teamMember, () => {
   if (open.value && conflict.value) fill()
 })
 
@@ -76,7 +76,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
   errorMessage.value = undefined
   try {
     const body: Record<string, unknown> = { ...event.data }
-    // AI users authenticate with tokens only; never send a password for them.
+    // AI team members authenticate with tokens only; never send a password for them.
     if (body.role === 'ai' && 'password' in body) delete body.password
     // Editors only: the chosen custom role, or none (the editor defaults).
     if (body.role === 'editor' && !props.self) body.customRole = state.customRole && state.customRole !== DEFAULTS ? state.customRole : null
@@ -95,8 +95,8 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
       }
     }
     // An edit sends only what changed here (a stale role never goes back), against the member as read (concurrency pass CP1).
-    if (props.user) {
-      const before = props.user
+    if (props.teamMember) {
+      const before = props.teamMember
       if (body.email === before.email) delete body.email
       if (body.name === before.name) delete body.name
       // Reactivating sends the role chosen, changed or not: it is what brings them back.
@@ -107,12 +107,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
       }
       body.baseUpdatedAt = before.updatedAt
     }
-    const user = props.user
-      ? await $fetch<TeamMember>(`/api/team/${props.user.id}`, { method: 'PATCH', body })
+    const teamMember = props.teamMember
+      ? await $fetch<TeamMember>(`/api/team/${props.teamMember.id}`, { method: 'PATCH', body })
       : await $fetch<TeamMember & { invitationSent?: false }>('/api/team', { method: 'POST', body })
     // Created, but the invitation did not go: say so, and where to send it again (review F2).
-    if ('invitationSent' in user && user.invitationSent === false) toast.add({ title: t('team.form.inviteNotSent', { email: user.email }), color: 'warning' })
-    emit('saved', user)
+    if ('invitationSent' in teamMember && teamMember.invitationSent === false) toast.add({ title: t('team.form.inviteNotSent', { email: teamMember.email }), color: 'warning' })
+    emit('saved', teamMember)
     open.value = false
   } catch (error) {
     const fieldErrors = apiFormErrors(error)

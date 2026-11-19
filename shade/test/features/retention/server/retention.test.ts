@@ -139,14 +139,14 @@ describe('retention', () => {
   it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
     const [visitor] = await test.db.insert(tables.accounts).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
-    await test.db.insert(tables.authSessions).values([{ token: 'old', memberId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', memberId: user!.id, expiresAt: NOW }])
+    await test.db.insert(tables.teamSessions).values([{ token: 'old', memberId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', memberId: user!.id, expiresAt: NOW }])
     await test.db.insert(tables.accountSessions).values([{ token: 'old', accountId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', accountId: visitor!.id, expiresAt: NOW }])
-    await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
+    await test.db.insert(tables.teamVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
     await test.db.insert(tables.teamLinks).values({ kind: 'password', key: 'old', memberId: user!.id, expiresAt: daysAgo(2) })
     await test.db.insert(tables.accountVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
     // Editors' sign-ins are accounts' kind, visitors' their own (cleanup step 5).
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3, 'expired-account-sessions': 1 })
-    expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
+    expect((await test.db.select().from(tables.teamSessions)).map(row => row.token)).toEqual(['live'])
     expect((await test.db.select().from(tables.accountSessions)).map(row => row.token)).toEqual(['live'])
     expect(await test.db.$count(tables.accountVerifications)).toBe(1)
   })

@@ -2,12 +2,12 @@
 /** Core's first dashboard module (decision 0009 point 22): a greeting by the time of day and the editor's quick actions. */
 const { t } = useI18n()
 const can = useCan()
-const { user } = useSession()
+const { teamMember } = useSession()
 
 const greeting = computed(() => {
   const hour = new Date().getHours()
   const part = hour < 12 ? t('app.dashboard.greeting.morning') : hour < 18 ? t('app.dashboard.greeting.afternoon') : t('app.dashboard.greeting.evening')
-  const first = user.value?.name.split(' ')[0]
+  const first = teamMember.value?.name.split(' ')[0]
   return first ? t('app.dashboard.greeting.withName', { greeting: part, name: first }) : part
 })
 

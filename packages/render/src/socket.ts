@@ -1,7 +1,7 @@
 import type { SocketStatus } from '@shadestack/tree'
 
 /*
- * The islands' sockets in the browser (decision 0011 point 21.6): a plugin's WebSocket route of the user API
+ * The islands' sockets in the browser (decision 0011 point 21.6): a plugin's WebSocket route of the account API
  * (`/api/v1/account/<plugin><path>`, decision 0011 point 21), opened with the visitor's cookies by `listenSocket`. A chunk
  * of its own, loaded only on a page whose islands listen to a socket (`island.ts`, `loadSocket`).
  *
@@ -37,7 +37,7 @@ export function backoff(attempt: number, random: () => number = Math.random): nu
   return Math.round(Math.min(MAX_WAIT_MS, FIRST_WAIT_MS * 2 ** (attempt - 1)) * (0.5 + random() / 2))
 }
 
-/** A plugin socket's address: `ws://` or `wss://` as the user API's, the path's `:params` filled in. */
+/** A plugin socket's address: `ws://` or `wss://` as the account API's, the path's `:params` filled in. */
 export function socketAddress(base: string, plugin: string, path: string, params: Readonly<Record<string, unknown>>): string {
   const filled = path.replace(/\/:([A-Za-z][A-Za-z0-9]*)/g, (_, name: string) => `/${encodeURIComponent(String(params[name] ?? ''))}`)
   const url = new URL(`${base}/api/v1/account/${plugin}${filled}`, globalThis.location?.href)

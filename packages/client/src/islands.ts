@@ -11,7 +11,7 @@ import { visitorProjection, type AccountApi } from './visitor.ts'
 /** Where a site keeps its island secret, the same at build time and on its server. */
 export const ISLAND_SECRET_ENV = 'SHADE_ISLAND_SECRET'
 
-/** The environment the islands read: the secret, and where the user API is (`SHADE_API_URL`, `SHADE_ACCOUNT_URL`). */
+/** The environment the islands read: the secret, and where the account API is (`SHADE_API_URL`, `SHADE_ACCOUNT_URL`). */
 export type IslandEnv = Readonly<Record<string, string | undefined>>
 
 /** The site's island secret (`SHADE_ISLAND_SECRET`); throws when it is missing or shorter than 32 characters. */
@@ -65,7 +65,7 @@ function siteCors(request: Request, siteOrigin: string | undefined): Record<stri
  * Deny by default: GET only (405), never for another site (`Sec-Fetch-Site` other than `same-origin`: 403; with
  * `siteOrigin`, also `same-site` from exactly that origin, answered with CORS and credentials), a token
  * missing, too long, changed or sealed with another secret refused (400), all with an empty body. The visitor is the
- * user API's session for the request's cookie, projected to the fields the island reads; nobody without one. Never
+ * account API's session for the request's cookie, projected to the fields the island reads; nobody without one. Never
  * cached. A render that fails answers 500 with an empty body, its reason only in the server's log.
  */
 export async function answerServerIsland(request: Request, options: ServerIslandRouteOptions): Promise<Response> {
@@ -93,7 +93,7 @@ export async function answerServerIsland(request: Request, options: ServerIsland
 
 /**
  * The island route as a handler, `(request) => Response`, reading `env` on each request: the secret
- * (`SHADE_ISLAND_SECRET`) and the user API (`SHADE_API_URL`, `SHADE_ACCOUNT_URL`). Without them it answers 500 and logs why.
+ * (`SHADE_ISLAND_SECRET`) and the account API (`SHADE_API_URL`, `SHADE_ACCOUNT_URL`). Without them it answers 500 and logs why.
  * `settings.siteOrigin`: as `ServerIslandRouteOptions`'s.
  */
 export function serverIslandRoute(env: IslandEnv, settings: ServerIslandRouteSettings = {}): (request: Request) => Promise<Response> {

@@ -11,10 +11,10 @@ import { JSON_HEADERS as json } from '../../testing/http.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
 
 /*
- * Signed links on the user API (decision 0055 point 7.8): SHADE's page (GET shows, its form POSTs) and the same data for
+ * Signed links on the account API (decision 0055 point 7.8): SHADE's page (GET shows, its form POSTs) and the same data for
  * a frontend's own page (`/links/peek`, `/links/redeem`).
  */
-describe('signed links on the user API', () => {
+describe('signed links on the account API', () => {
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let token: string

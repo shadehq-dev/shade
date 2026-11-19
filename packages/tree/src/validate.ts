@@ -69,7 +69,7 @@ export interface ValidateTreeOptions extends TreeRules {
    * A plugin's visitor route (decision 0011), for `callRoute` actions and `answer` states: undefined when the plugin
    * has no such route, otherwise what it declares it answers (`answer`, for bindings into its answer state; none when
    * it declares nothing, and then no state keeps its answer). The API passes the installed plugins' routes with
-   * `auth: 'user'` or `'public'`. Without it, every route call is refused (deny by default).
+   * `auth: 'account'` or `'public'`. Without it, every route call is refused (deny by default).
    */
   visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => VisitorRouteInfo | undefined
   /**
@@ -383,10 +383,10 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         const status = state(action.status)
         if (!status) report('action', `${path}.status`, nodeId, `The island has no state ${action.status}`)
         else if (status.type !== 'text') report('action', `${path}.status`, nodeId, `How an account step went is text; ${action.status} is a ${status.type}`)
-        if (action.user !== undefined) {
-          const user = state(action.user)
-          if (!user) report('action', `${path}.user`, nodeId, `The island has no state ${action.user}`)
-          else if (user.type !== 'account') report('action', `${path}.user`, nodeId, `Who is signed in goes in an account state; ${action.user} is a ${user.type}`)
+        if (action.account !== undefined) {
+          const account = state(action.account)
+          if (!account) report('action', `${path}.account`, nodeId, `The island has no state ${action.account}`)
+          else if (account.type !== 'account') report('action', `${path}.account`, nodeId, `Who is signed in goes in an account state; ${action.account} is a ${account.type}`)
         }
         const fields = ACCOUNT_FIELDS[action.step]
         if (!fields) {

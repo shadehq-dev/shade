@@ -1,3 +1,4 @@
+import { toAccountId } from '@shadestack/core/schema'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
@@ -114,7 +115,7 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
   async function member(app: Awaited<ReturnType<typeof start>>, email: string, role = true) {
     const { cookie } = await signUpAccount(app.request.bind(app), test.db, email, { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' })
     const [row] = await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
-    const memberships = role ? await giveAccountRole(admin(), row!.id, { role: 'socket-chat:member' }) : []
+    const memberships = role ? await giveAccountRole(admin(), toAccountId(row!.id)!, { role: 'socket-chat:member' }) : []
     return { id: row!.id, cookie, membership: memberships[0] }
   }
 
@@ -286,7 +287,7 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     await quiet(300)
     const kept = listen_(await open('/rooms/a', { cookie: ann.cookie }))
     expect((await app.request('/api/v1/account/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, 'cookie': ann.cookie, 'x-forwarded-for': '203.0.113.9' }, body: '{}' })).ok).toBe(true)
-    await takeAccountRole(admin(), bob.id, bob.membership!.id)
+    await takeAccountRole(admin(), toAccountId(bob.id)!, bob.membership!.id)
     expect(await signedOut).toBe(4403)
     expect(await demoted).toBe(4403)
     expect(await kept.closed).toBe(4403)

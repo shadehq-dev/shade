@@ -42,7 +42,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.apiUrl), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**
-   * What the user API's routes take, the plugins' included, for clients in any framework. Public, like the
+   * What the account API's routes take, the plugins' included, for clients in any framework. Public, like the
    * routes it describes. Kept until a plugin is switched (apiDocument). Served only once start-up is done, so the
    * plugins have loaded: a load that fails stops start-up, and `runtime.plugins()` keeps its first answer.
    */

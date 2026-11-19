@@ -1,4 +1,5 @@
 // The alert rule it raises, registered by its part as the API loads it (review foundation 9).
+import { toAccountId, toTeamMemberId } from '../../../../kernel/identity/ids.ts'
 import '../../../../features/accounts/server/alerts.ts'
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
@@ -99,16 +100,16 @@ describe('account roles (decision 0011)', () => {
 
   it('lets admins only give and take roles: a permission no custom role and no plugin can hold', async () => {
     const ann = await account('ann@example.test')
-    await expect(giveAccountRole(ctx('editor'), ann.id, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(giveAccountRole(ctx('editor'), toAccountId(ann.id)!, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(isAssignable('accounts.roles')).toBe(false)
     expect(!mayHold('plugin', 'accounts.roles')).toBe(true)
     expect(can({ role: 'admin' }, 'accounts.roles')).toBe(true)
 
-    const given = await giveAccountRole(ctx(), ann.id, { role: 'account-probe:keeper', scope: places.a })
-    expect(given).toMatchObject([{ role: 'account-probe:keeper', known: true, scope: places.a, scopeLabel: 'Zuid', givenBy: { kind: 'admin', name: 'Anna' } }])
-    await expect(takeAccountRole(ctx('editor'), ann.id, given[0]!.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await takeAccountRole(ctx(), ann.id, given[0]!.id)).toEqual([])
-    await expect(takeAccountRole(ctx(), ann.id, given[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const given = await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
+    expect(given).toMatchObject([{ role: 'account-probe:keeper', known: true, scope: places.a, scopeLabel: 'Zuid', givenBy: { kind: 'admin', teamMemberId: toTeamMemberId(ctx().actor!.id), name: null } }])
+    await expect(takeAccountRole(ctx('editor'), toAccountId(ann.id)!, given[0]!.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await takeAccountRole(ctx(), toAccountId(ann.id)!, given[0]!.id)).toEqual([])
+    await expect(takeAccountRole(ctx(), toAccountId(ann.id)!, given[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // Each change is audited: who, which account, which role and scope.
     const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
@@ -119,16 +120,16 @@ describe('account roles (decision 0011)', () => {
   it('gives a scoped role only for a row of its scope table, an unscoped one without, to a confirmed account, once', async () => {
     const ann = await account('ann@example.test')
     const unconfirmed = await account('una@example.test', false)
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper', scope: '00000000-0000-4000-8000-000000000000' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'account-probe:member', scope: places.a })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'account-probe:nobody' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(giveAccountRole(ctx(), unconfirmed.id, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(giveAccountRole(ctx(), '00000000-0000-4000-8000-000000000000', { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:member' })
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper', scope: places.a })
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper', scope: places.b })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: '00000000-0000-4000-8000-000000000000' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member', scope: places.a })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:nobody' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(giveAccountRole(ctx(), toAccountId(unconfirmed.id)!, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(giveAccountRole(ctx(), toAccountId('00000000-0000-4000-8000-000000000000')!, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.b })
     expect(await rolesOf(ann.id)).toEqual(['account-probe:helper@a', 'account-probe:helper@b', 'account-probe:member'])
   })
 
@@ -151,10 +152,10 @@ describe('account roles (decision 0011)', () => {
 
   it('raises a security alert when a role that can give others is given, never for one that can give none', async () => {
     const ann = await account('ann@example.test')
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.a })
     expect(await checkAlerts(ctx(), new Date(Date.now() + 1))).toEqual([])
     await new Promise(resolve => setTimeout(resolve, 5))
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
     expect(await checkAlerts(ctx(), new Date(Date.now() + 1))).toEqual(['account-roles'])
   })
 
@@ -162,7 +163,7 @@ describe('account roles (decision 0011)', () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
     const una = await account('una@example.test', false)
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const as = (change: Parameters<typeof assignAccountRoleAs>[3], by = kim.id, plugin = 'account-probe') => assignAccountRoleAs(accountCtx(plugin, by), plugin, by, change)
 
     expect(await as({ account: { email: 'BOB@example.test' }, role: 'helper', scope: places.a })).toEqual({ changed: true })
@@ -196,7 +197,7 @@ describe('account roles (decision 0011)', () => {
   it('refuses giving roles through the SDK for a plugin without accounts.roles.give, without an account, or with a context SHADE did not make', async () => {
     const fan = await account('fan@example.test')
     const bob = await account('bob@example.test')
-    await giveAccountRole(ctx(), fan.id, { role: 'flat-roles:fan' })
+    await giveAccountRole(ctx(), toAccountId(fan.id)!, { role: 'flat-roles:fan' })
     await expect(assignAccountRole(accountCtx('flat-roles', fan.id), { id: fan.id }, { account: { id: bob.id }, role: 'fan' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(assignAccountRole(accountCtx('account-probe', fan.id), undefined, { account: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // A plugin's job, acting with no account, cannot give a role either; nor a context it made itself.
@@ -209,7 +210,7 @@ describe('account roles (decision 0011)', () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
     const cy = await account('cy@example.test')
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const change = { account: { id: cy.id }, role: 'helper', scope: places.a }
     // A job's context (or a public or session route's): SHADE made it for the plugin, but for no account.
     await expect(assignAccountRole(pluginCtx('account-probe'), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -224,7 +225,7 @@ describe('account roles (decision 0011)', () => {
   it('never lets another plugin\'s code, run inside a plugin\'s account request, give roles as that request\'s account', async () => {
     const kim = await account('kim@example.test')
     const cy = await account('cy@example.test')
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const change = { account: { id: cy.id }, role: 'helper', scope: places.a }
     const outcomes: unknown[] = []
     // The probe's code, run for it inside a request (`forPlugin`), tries to give as whichever account that request is bound to.
@@ -254,23 +255,23 @@ describe('account roles (decision 0011)', () => {
     await expect(assignAccountRoleAs(accountCtx('account-probe', kim.id), 'account-probe', kim.id, { account: { id: bob.id }, role: 'helper', scope: places.b })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await rolesOf(bob.id)).toEqual([])
     // The admin sees them marked, and can take them; given again, they count.
-    const listed = await listAccountRoleGrants(ctx(), kim.id)
+    const listed = await listAccountRoleGrants(ctx(), toAccountId(kim.id)!)
     expect(listed.map(row => [row.role, row.known, row.outdated])).toEqual([['account-probe:helper', true, true], ['account-probe:keeper', true, true], ['account-probe:member', true, true]])
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:member' })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
     expect(await accountRolesFor(test.db, kim.id, 'account-probe')).toEqual([
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] },
       { role: 'member', scope: null, abilities: ['ping'] }
     ])
-    const outdated = (await listAccountRoleGrants(ctx(), kim.id)).filter(row => row.outdated)
-    for (const row of outdated) await takeAccountRole(ctx(), kim.id, row.id)
-    expect((await listAccountRoleGrants(ctx(), kim.id)).map(row => [row.role, row.outdated])).toEqual([['account-probe:keeper', false], ['account-probe:member', false]])
+    const outdated = (await listAccountRoleGrants(ctx(), toAccountId(kim.id)!)).filter(row => row.outdated)
+    for (const row of outdated) await takeAccountRole(ctx(), toAccountId(kim.id)!, row.id)
+    expect((await listAccountRoleGrants(ctx(), toAccountId(kim.id)!)).map(row => [row.role, row.outdated])).toEqual([['account-probe:keeper', false], ['account-probe:member', false]])
   })
 
   it('makes a giver\'s role taken away while they give count: the give waits for it and is refused', async () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     let release!: () => void
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -309,9 +310,9 @@ describe('account roles (decision 0011)', () => {
 
   it('shows each plugin its own roles and the shared roles of the plugins it requires, never any other', async () => {
     const ann = await account('ann@example.test')
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:keeper', scope: places.a })
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:helper', scope: places.b })
-    await giveAccountRole(ctx(), ann.id, { role: 'flat-roles:fan' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.b })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
     expect(await accountRolesFor(test.db, ann.id, 'account-probe')).toEqual([
       { role: 'helper', scope: places.b, abilities: ['tasks.read'] },
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] }
@@ -329,12 +330,12 @@ describe('account roles (decision 0011)', () => {
     expect(await accountRolesFor(test.db, kim.id, 'everyone-roles')).toEqual([])
     expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
     // A role above it is given as any other, and has the default role's abilities too.
-    await giveAccountRole(ctx(), ann.id, { role: 'everyone-roles:vip' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:vip' })
     expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([
       { role: 'regular', scope: null, abilities: ['visit'] },
       { role: 'vip', scope: null, abilities: ['skip', 'visit'] }
     ])
-    await expect(giveAccountRole(ctx(), ann.id, { role: 'everyone-roles:regular' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ key: 'accounts.errors.defaultRole' }] })
+    await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:regular' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ key: 'accounts.errors.defaultRole' }] })
     // A membership given before the role became the default is not counted twice.
     await test.db.insert(tables.accountRoles).values({ accountId: ann.id, role: 'everyone-roles:regular' })
     expect((await accountRolesFor(test.db, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
@@ -356,7 +357,7 @@ describe('account roles (decision 0011)', () => {
 
   it('is personal data: found, exported to the account, erased, and gone with the account', async () => {
     const ann = await account('ann@example.test')
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
     const found = await findPersonalData(ctx(), { email: 'ann@example.test' })
     expect(found.kinds.find(kind => kind.key === 'account-roles')?.records).toMatchObject([{ role: 'account-probe:keeper', scope: places.a }])
     const own = await exportOwnPersonalData(ctx(), { email: 'ann@example.test' })
@@ -366,7 +367,7 @@ describe('account roles (decision 0011)', () => {
     expect(await test.db.select().from(tables.accountRoles)).toEqual([])
 
     const bob = await account('bob@example.test')
-    await giveAccountRole(ctx(), bob.id, { role: 'account-probe:member' })
+    await giveAccountRole(ctx(), toAccountId(bob.id)!, { role: 'account-probe:member' })
     await test.db.delete(tables.accounts).where(eq(tables.accounts.id, bob.id))
     expect(await test.db.select().from(tables.accountRoles)).toEqual([])
   })
@@ -389,8 +390,8 @@ describe('account roles (decision 0011)', () => {
 
   it('keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0011)', async () => {
     const kim = await account('kim@example.test')
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:keeper', scope: places.a })
-    await giveAccountRole(ctx(), kim.id, { role: 'account-probe:member' })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
     const abilities = (await accountRolesFor(test.db, kim.id, 'account-probe')).flatMap(role => role.abilities)
     expect(abilities).toEqual(['tasks.manage', 'tasks.read', 'ping'])
     // An ability, in any spelling, never passes can(): not for an admin, an editor or the plugin acting as itself.
@@ -406,7 +407,7 @@ describe('account roles (decision 0011)', () => {
     const lookalike: ShadePlugin = { name: 'lookalike', version: '1.0.0', description: 'Test only', accounts: { roles: { boss: { can: ['team.manage'] } } } }
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
     await loadPlugins([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
-    await giveAccountRole(ctx(), kim.id, { role: 'lookalike:boss' })
+    await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'lookalike:boss' })
     expect(await accountRolesFor(test.db, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
     expect(can(pluginActor('lookalike'), 'team.manage')).toBe(false)
     expect(can(pluginActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
@@ -415,11 +416,11 @@ describe('account roles (decision 0011)', () => {
 
   it('forgets a plugin\'s memberships when it is uninstalled, and only that plugin\'s', async () => {
     const ann = await account('ann@example.test')
-    await giveAccountRole(ctx(), ann.id, { role: 'account-probe:member' })
-    await giveAccountRole(ctx(), ann.id, { role: 'flat-roles:fan' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })
+    await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
     expect(await forgetAccountRolesOf(test.db, 'account-probe')).toBe(1)
     expect(await rolesOf(ann.id)).toEqual(['flat-roles:fan'])
-    const memberships = await listAccountRoleGrants(ctx(), ann.id)
+    const memberships = await listAccountRoleGrants(ctx(), toAccountId(ann.id)!)
     expect(memberships).toMatchObject([{ role: 'flat-roles:fan', known: true }])
   })
 })

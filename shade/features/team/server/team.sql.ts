@@ -13,11 +13,11 @@ export const teamLinkKindEnum = pgEnum('team_link_kind', ['password', 'email', '
  */
 
 /**
- * Better Auth's own copy of a team member who can sign in (its "user"), by the member's id: the address and name it
+ * Better Auth's own copy of a team member who can sign in (its "team member"), by the member's id: the address and name it
  * signs in by, kept in step with `team_members` by auth-store.ts, and what only Better Auth needs (`email_verified`,
  * `image`, two-factor's `two_factor_enabled`). Made when the member gets a password.
  */
-export const authUsers = pgTable('auth_users', {
+export const teamLogins = pgTable('team_logins', {
   id: uuid('id').primaryKey().references(() => teamMembers.id, { onDelete: 'cascade' }),
   /** Lowercase, as the member's. */
   email: text('email').notNull().unique(),
@@ -31,7 +31,7 @@ export const authUsers = pgTable('auth_users', {
 })
 
 /** Signed-in editors. The cookie carries the token, signed with APP_SECRET. */
-export const authSessions = pgTable('auth_sessions', {
+export const teamSessions = pgTable('team_sessions', {
   id: id(),
   token: text('token').notNull().unique(),
   memberId: uuid('member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
@@ -41,8 +41,8 @@ export const authSessions = pgTable('auth_sessions', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_sessions_member_id_idx').on(t.memberId),
-  index('auth_sessions_expires_at_idx').on(t.expiresAt)
+  index('team_sessions_member_id_idx').on(t.memberId),
+  index('team_sessions_expires_at_idx').on(t.expiresAt)
 ])
 
 /** Ways to sign in: `providerId = 'credential'` holds the password hash (scrypt, see crypto.ts). */
@@ -65,7 +65,7 @@ export const teamCredentials = pgTable('team_credentials', {
 ])
 
 /** Better Auth's one-time values (its own; SHADE's links are in `team_links`). */
-export const authVerifications = pgTable('auth_verifications', {
+export const teamVerifications = pgTable('team_verifications', {
   id: id(),
   identifier: text('identifier').notNull(),
   value: text('value').notNull(),
@@ -73,11 +73,11 @@ export const authVerifications = pgTable('auth_verifications', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  index('auth_verifications_identifier_idx').on(t.identifier)
+  index('team_verifications_identifier_idx').on(t.identifier)
 ])
 
 /** Two-factor secrets (TOTP, encrypted with APP_SECRET) and backup codes, one row per editor who set it up. */
-export const authTwoFactors = pgTable('auth_two_factors', {
+export const teamTwoFactors = pgTable('team_two_factors', {
   id: id(),
   secret: text('secret').notNull(),
   backupCodes: text('backup_codes').notNull(),
@@ -86,12 +86,12 @@ export const authTwoFactors = pgTable('auth_two_factors', {
   failedVerificationCount: integer('failed_verification_count').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true })
 }, t => [
-  index('auth_two_factors_member_id_idx').on(t.memberId),
-  index('auth_two_factors_secret_idx').on(t.secret)
+  index('team_two_factors_member_id_idx').on(t.memberId),
+  index('team_two_factors_secret_idx').on(t.secret)
 ])
 
 /** Passkeys (WebAuthn credentials) editors registered to sign in without a password. */
-export const authPasskeys = pgTable('auth_passkeys', {
+export const teamPasskeys = pgTable('team_passkeys', {
   id: id(),
   name: text('name'),
   publicKey: text('public_key').notNull(),
@@ -104,8 +104,8 @@ export const authPasskeys = pgTable('auth_passkeys', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   aaguid: text('aaguid')
 }, t => [
-  index('auth_passkeys_member_id_idx').on(t.memberId),
-  index('auth_passkeys_credential_id_idx').on(t.credentialID)
+  index('team_passkeys_member_id_idx').on(t.memberId),
+  index('team_passkeys_credential_id_idx').on(t.credentialID)
 ])
 
 /**

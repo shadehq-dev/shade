@@ -6,22 +6,22 @@ defineProps<{
 }>()
 
 const colorMode = useColorMode()
-const { user, logout } = useSession()
+const { teamMember, logout } = useSession()
 const { t, locale, locales, setLocale } = useI18n()
 
 const items = computed<DropdownMenuItem[][]>(() => ([[{
   type: 'label',
-  label: user.value?.name ?? '',
-  description: user.value?.email
+  label: teamMember.value?.name ?? '',
+  description: teamMember.value?.email
 }], [{
-  label: t('app.userMenu.account'),
+  label: t('app.teamMemberMenu.account'),
   icon: 'i-lucide-circle-user',
   to: '/profile'
 }, {
-  label: t('app.userMenu.appearance'),
+  label: t('app.teamMemberMenu.appearance'),
   icon: 'i-lucide-sun-moon',
   children: [{
-    label: t('app.userMenu.light'),
+    label: t('app.teamMemberMenu.light'),
     icon: 'i-lucide-sun',
     type: 'checkbox',
     checked: colorMode.value === 'light',
@@ -31,7 +31,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       colorMode.preference = 'light'
     }
   }, {
-    label: t('app.userMenu.dark'),
+    label: t('app.teamMemberMenu.dark'),
     icon: 'i-lucide-moon',
     type: 'checkbox',
     checked: colorMode.value === 'dark',
@@ -45,7 +45,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     }
   }]
 }, {
-  label: t('app.userMenu.language'),
+  label: t('app.teamMemberMenu.language'),
   icon: 'i-lucide-languages',
   children: locales.value.map(option => ({
     label: option.name ?? option.code,
@@ -54,11 +54,11 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     onSelect: () => setLocale(option.code)
   }))
 }, {
-  label: t('app.userMenu.about'),
+  label: t('app.teamMemberMenu.about'),
   icon: 'i-lucide-info',
   to: '/about'
 }], [{
-  label: t('app.userMenu.logout'),
+  label: t('app.teamMemberMenu.logout'),
   icon: 'i-lucide-log-out',
   onSelect: () => logout()
 }]]))
@@ -72,10 +72,10 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
   >
     <UButton
       v-bind="{
-        label: collapsed ? undefined : user?.name,
+        label: collapsed ? undefined : teamMember?.name,
         trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down',
         // Collapsed, the button is only an icon: its name says whose menu it is.
-        ariaLabel: collapsed ? user?.name : undefined
+        ariaLabel: collapsed ? teamMember?.name : undefined
       }"
       icon="i-lucide-circle-user"
       color="neutral"

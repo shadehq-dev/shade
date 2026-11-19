@@ -44,7 +44,7 @@ describe('the proxy\'s routes (plan OS1)', () => {
     expect(unserved).toEqual([])
   })
 
-  it('sends the user API to the public role, which serves it, and never to the admin, which does not', async () => {
+  it('sends the account API to the public role, which serves it, and never to the admin, which does not', async () => {
     const user = PROXY_ROUTES.find(route => route.name === 'account-api')!
     expect(user.to).toBe('public')
     const signIn = `${user.pathPrefix}sign-in`

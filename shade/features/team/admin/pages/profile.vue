@@ -7,16 +7,16 @@ const toast = useToast()
 useSeoMeta({ title: () => t('team.account.title') })
 
 const session = useSession()
-const { user } = session
+const { teamMember } = session
 
 /** Own name (decision 17): saved at once. */
-const profile = reactive<Partial<UpdateOwnProfileInput>>({ name: user.value?.name })
-watch(() => user.value?.name, (name) => {
+const profile = reactive<Partial<UpdateOwnProfileInput>>({ name: teamMember.value?.name })
+watch(() => teamMember.value?.name, (name) => {
   profile.name = name
 })
 const { busy: savingName, run: onSaveName } = useApiAction(async (event: FormSubmitEvent<UpdateOwnProfileInput>) => {
   await $fetch('/api/me/profile', { method: 'PUT', body: event.data })
-  // Loaded again, not the copy already there: the user menu shows the new name.
+  // Loaded again, not the copy already there: the team member menu shows the new name.
   await session.fetch({ force: true })
   toast.add({ title: t('team.account.nameSaved'), color: 'success' })
 }, { failed: 'team.account.saveFailed' })
@@ -88,19 +88,19 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
               :label="t('team.account.saveName')"
               class="w-fit"
               :loading="savingName"
-              :disabled="profile.name === user?.name"
+              :disabled="profile.name === teamMember?.name"
             />
           </UForm>
           <dl class="mt-4 grid grid-cols-[8rem_1fr] gap-2 text-sm">
             <dt class="text-muted">
               {{ t('team.fields.email') }}
             </dt>
-            <dd>{{ user?.email }}</dd>
+            <dd>{{ teamMember?.email }}</dd>
             <dt class="text-muted">
               {{ t('team.fields.role') }}
             </dt>
             <dd class="capitalize">
-              {{ user?.role ? t(`team.roles.${user.role}`) : '' }}
+              {{ teamMember?.role ? t(`team.roles.${teamMember.role}`) : '' }}
             </dd>
           </dl>
         </UPageCard>

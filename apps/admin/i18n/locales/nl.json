@@ -112,7 +112,7 @@
   },
   "app": {
     "skipToContent": "Naar de inhoud",
-    "userMenu": {
+    "teamMemberMenu": {
       "account": "Mijn profiel",
       "appearance": "Weergave",
       "light": "Licht",

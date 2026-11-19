@@ -15,18 +15,18 @@ declare module '#app' {
 
 /**
  * Loads the session once, then:
- * - redirects signed-out users to `/login?redirect=<path>` on non-public pages;
- * - sends signed-in users away from `/login`;
+ * - redirects signed-out team members to `/login?redirect=<path>` on non-public pages;
+ * - sends signed-in team members away from `/login`;
  * - mounts the server packages' pages once signed in, and tries a path again that only they know;
  * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too), and for a
  *   core feature's page while the feature is switched off (decision 0004 point 20.5);
- * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway);
+ * - answers "not allowed" for a page whose `meta.can` action the team member does not have (the API refuses it anyway);
  * - after a session ended mid-use (`useSession().ended`), asks the API once more and sends the person to `/login`;
  * - shows the "back soon" screen (`/maintenance`) to a team member the API refused in maintenance mode (decision 0002 point 16).
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSession()
-  if (session.user.value === undefined) await session.fetch()
+  if (session.teamMember.value === undefined) await session.fetch()
 
   // Signing out goes to /login first, while the session still is (useSession().logout).
   if (session.signingOut.value && to.path === '/login') return

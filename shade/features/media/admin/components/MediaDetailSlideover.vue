@@ -4,7 +4,7 @@ import { isImageMime, uploadAccept } from '../../shared/media'
 
 /**
  * Media details: preview with focal point, alt text (also in the site's other languages), display name, usage, delete.
- * Saves only changed fields (AI users can only change alt text; the server enforces it). Deleting an item
+ * Saves only changed fields (AI team members can only change alt text; the server enforces it). Deleting an item
  * that is still used shows where, from the server's 409.
  */
 const props = defineProps<{ media: Media | null }>()
@@ -20,9 +20,9 @@ const can = useCan()
 /** What a replacement may be: a file of the same kind (an image for an image, a video for a video, a PDF for a PDF). */
 const replaceAccept = (mime: string) => uploadAccept([/^(image|video|audio)\//.test(mime) ? `${mime.split('/')[0]}/*` : mime])
 const toast = useToast()
-const { user } = useSession()
+const { teamMember } = useSession()
 /** AI team members may only change alt text. */
-const altOnly = computed(() => user.value?.role === 'ai')
+const altOnly = computed(() => teamMember.value?.role === 'ai')
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 void loadLanguages().catch(() => null)
 

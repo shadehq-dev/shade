@@ -287,7 +287,7 @@
       "description": "Omschrijving",
       "actions": "Wat deze rol mag",
       "adminOnly": "Het team, rollen, API-tokens, het auditlog, site-instellingen en plugins blijven bij beheerders.",
-      "summary": "{actions} acties · {users} teamleden",
+      "summary": "{actions} acties · {teamMembers} teamleden",
       "saved": "{name} is opgeslagen",
       "saveFailed": "Kon de rol niet opslaan",
       "deleteTitle": "{name} verwijderen?",

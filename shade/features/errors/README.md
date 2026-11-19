@@ -136,7 +136,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     once per part and message while the admin is open.
   - `POST /api/v1/account/errors` in `routes/account.ts` (public role, in the OpenAPI document): `siteOrigin` (the
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
-    ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the user API's (the site and the
+    ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the account API's (the site and the
     listed frontends, no credentials).
 - **Client:** `reportErrors({ accountUrl, enabled?, maxPerPage?, release? })` in `packages/client/src/errors.ts`. A
   report may name the site build it came from (`release`, letters, digits and `._@+-`): kept as the group's `release`
