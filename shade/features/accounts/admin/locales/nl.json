@@ -91,7 +91,8 @@
       "accountNotFound": "Account niet gevonden",
       "signedInOnly": "Alleen een ingelogde account geeft rollen",
       "notConfirmed": "Bevestig eerst je adres, met de link in de e-mail",
-      "passwordLength": "Kies een wachtwoord van {min} tot {max} tekens"
+      "passwordLength": "Kies een wachtwoord van {min} tot {max} tekens",
+      "notInOrganisation": "Dit account hoort niet bij deze organisatie"
     },
     "organisations": {
       "title": "Organisaties",
@@ -173,7 +174,9 @@
         "inviteNotFound": "Uitnodiging niet gevonden",
         "memberNotFound": "Lid niet gevonden",
         "lastOwner": "Een organisatie houdt een eigenaar: maak eerst iemand anders eigenaar",
-        "mayNotRemove": "Je mag dit lid niet verwijderen"
+        "mayNotRemove": "Je mag dit lid niet verwijderen",
+        "mayNotGiveRole": "Je lidmaatschap geeft deze rol niet",
+        "mayNotGiveRoles": "Alleen eigenaren en beheerders geven rollen in een organisatie"
       }
     }
   }

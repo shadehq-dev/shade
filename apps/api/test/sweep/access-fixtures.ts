@@ -214,6 +214,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PATCH /api/v1/account/organisations/:id': { body: { name: 'Swept' } },
   'POST /api/v1/account/organisations/:id/invites': { body: { email: 'nobody@example.test' } },
   'PATCH /api/v1/account/organisations/:id/members/:account': { body: { rank: 'member' } },
+  'POST /api/v1/account/organisations/:id/roles': { body: { account: ID, role: 'nobody:role' } },
   // A kind of message, or an event, no plugin sends: refused after the permission check.
   'POST /api/channels': { body: { transport: 'slack', name: 'Sweep', url: 'https://hooks.example.test/in', kinds: ['nobody.sends'] } },
   'PUT /api/channels/:id': { body: { transport: 'slack', name: 'Sweep', kinds: ['nobody.sends'] } },
