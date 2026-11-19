@@ -12,7 +12,7 @@ import {
   createEntry,
   createSchedule,
   createTeamMember,
-  createUserAuth,
+  createAccountAuth,
   listAudit,
   submitForReview,
   type ServiceContext
@@ -24,7 +24,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
-import { userProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/user-probe/server/notes.sql.ts'
+import { accountProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/account-probe/server/notes.sql.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { memoryRedis } from '../testing/redis.ts'
@@ -32,7 +32,7 @@ import { apiDocument } from '../../src/http/openapi.ts'
 import { ACCESS, ACTORS, type Actor } from './access-table.ts'
 import { accessPart, accessParts } from './access-parts.ts'
 import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
-import { signInTeam, signInUser, signUpUser, systemContext } from '../testing/auth.ts'
+import { signInTeam, signInAccount, signUpAccount, systemContext } from '../testing/auth.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
@@ -76,15 +76,15 @@ export function accessSweep(file: string): void {
     const credentials = new Map<Actor, Record<string, string>>()
     let system: ServiceContext
     /** The sweep's user and another one, for the notes one may and may not delete. */
-    let userId: string
-    let otherUserId: string
+    let accountId: string
+    let otherAccountId: string
 
     beforeAll(async () => {
       test = await createTestDatabase()
       scratch = mkdtempSync(join(tmpdir(), 'shade-access-'))
       writeFileSync(join(scratch, 'index.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
       writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
-      const plugins = await loadDevPlugins(['content-probe', 'user-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
+      const plugins = await loadDevPlugins(['content-probe', 'account-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
       loaded = await loadEntryProbe(test.db, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
       // The untrusted plugin joins as the runtime adds untrusted plugins, and is switched on with the others.
       setUntrustedPlugins([sandboxProbe])
@@ -101,7 +101,7 @@ export function accessSweep(file: string): void {
       }, { redis: memoryRedis() })
       Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
       Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
-      Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
+      Object.defineProperty(runtime, 'accountAuth', { value: createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.accountUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
       api = createApp(runtime)
       origin = await new Promise<string>((resolve) => {
         server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve(`http://127.0.0.1:${info.port}`))
@@ -116,8 +116,8 @@ export function accessSweep(file: string): void {
       await createTeamMember(system, { email: 'sign-in@example.test', name: 'Signs in', role: 'editor', password: PASSWORD })
       const ai = await createTeamMember(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
       const formerAi = await createTeamMember(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
-      const token = async (kind: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
-        ({ authorization: `Bearer ${(await createApiToken(system, { name: kind, kind, teamMemberId: userId, grants })).raw}` })
+      const token = async (kind: 'read' | 'build' | 'data' | 'mcp', accountId: string, grants: Record<string, 'read' | 'write'> = {}) =>
+        ({ authorization: `Bearer ${(await createApiToken(system, { name: kind, kind, teamMemberId: accountId, grants })).raw}` })
       // The tokens of an admin, who holds the most a token can be given.
       credentials.set('read', await token('read', admin.id))
       credentials.set('build', await token('build', admin.id))
@@ -140,12 +140,12 @@ export function accessSweep(file: string): void {
       expect(automation.status, await automation.clone().text()).toBe(201)
       credentials.set('automation', { authorization: `Bearer ${(await automation.json() as { raw: string }).raw}` })
       credentials.set('anonymous', {})
-      await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-      credentials.set('user', { cookie: await userSignIn('vera@example.test') })
-      await userSignIn('olga@example.test')
-      const idOf = async (email: string) => (await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email)))[0]!.id
-      userId = await idOf('vera@example.test')
-      otherUserId = await idOf('olga@example.test')
+      await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+      credentials.set('account', { cookie: await accountSignIn('vera@example.test') })
+      await accountSignIn('olga@example.test')
+      const idOf = async (email: string) => (await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email)))[0]!.id
+      accountId = await idOf('vera@example.test')
+      otherAccountId = await idOf('olga@example.test')
       // The webhook's signing secret, set as an admin sets it (stored sealed).
       const settings = await request('/api/plugins/catalog/access-probe/settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') }, body: JSON.stringify({ values: { signing: WEBHOOK_SECRET } }) })
       expect(settings.status, await settings.clone().text()).toBe(200)
@@ -163,13 +163,13 @@ export function accessSweep(file: string): void {
     /** An address of its own for every request: 2001:db8:<n>::1, each in a /64 of its own. */
     const nextAddress = () => `2001:db8:${(++address).toString(16)}::1`
     const signIn = (email: string) => signInTeam(request, email, { 'origin': ADMIN, 'x-forwarded-for': nextAddress() })
-    const userSignIn = async (email: string) => (await signUpUser(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
-    const userSignInAgain = async (email: string) => signInUser(request, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() })
+    const accountSignIn = async (email: string) => (await signUpAccount(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
+    const accountSignInAgain = async (email: string) => signInAccount(request, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() })
 
     let seeded = 0
     /** A post of its own, saved by the system, for a row made for one call. */
     const seedPost = async () => (await createEntry(system, POSTS, { data: { title: `Seeded ${++seeded}`, slug: `seeded-${seeded}` } })).id
-    const seedNote = async (owner: string) => (await test.db.insert(userProbeNotes).values({ userId: owner, text: 'Seeded' }).returning())[0]!.id
+    const seedNote = async (owner: string) => (await test.db.insert(accountProbeNotes).values({ accountId: owner, text: 'Seeded' }).returning())[0]!.id
 
     /**
    * The variants of a route, made for each call: a real review request or schedule (one each call: approving one
@@ -183,11 +183,11 @@ export function accessSweep(file: string): void {
       if (route === 'POST /api/schedules/:id/cancel') {
         variants.real = async () => ({ params: { id: (await createSchedule(system, { target: { type: 'entry', collection: POSTS, id: await seedPost() }, action: 'publish', date: IN_A_MONTH, time: '12:00' })).id } })
       }
-      if (route === 'DELETE /api/v1/user/user-probe/notes/:id') {
-        variants.own = async () => ({ params: { id: await seedNote(userId) } })
-        variants.other = async () => ({ params: { id: await seedNote(otherUserId) } })
+      if (route === 'DELETE /api/v1/account/account-probe/notes/:id') {
+        variants.own = async () => ({ params: { id: await seedNote(accountId) } })
+        variants.other = async () => ({ params: { id: await seedNote(otherAccountId) } })
       }
-      if (route === 'POST /api/v1/user/access-probe/hook') {
+      if (route === 'POST /api/v1/account/access-probe/hook') {
         const body = JSON.stringify(INPUT[route]!.body)
         variants.signed = async () => ({ headers: { [WEBHOOK_HEADER]: `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex')}` } })
       }
@@ -201,7 +201,7 @@ export function accessSweep(file: string): void {
       for (const { method, path } of app.routes) {
       // Middleware; any other route for every method stays `ALL /path`, a route with no line.
         if (method === 'ALL' && MIDDLEWARE.has(path)) continue
-        const dispatcher = /^(\/api\/plugins|\/api\/v1\/user)\/:name\/\*$/.exec(path)
+        const dispatcher = /^(\/api\/plugins|\/api\/v1\/account)\/:name\/\*$/.exec(path)
         if (dispatcher) {
           for (const { plugin, route } of loaded.routes.values()) {
             if (route.method === method) served.add(`${method} ${dispatcher[1]}/${plugin}${route.path}`)
@@ -226,7 +226,7 @@ export function accessSweep(file: string): void {
       if (variant.onPages) input = JSON.parse(JSON.stringify(input).replaceAll(POSTS, PAGES)) as typeof input
       const path = concrete(pattern, variant.params) + (input.query ? `?${new URLSearchParams(input.query)}` : '')
       const headers: Record<string, string> = { 'x-forwarded-for': nextAddress(), ...credentials.get(actor), ...variant.headers }
-      headers.origin = path.startsWith('/api/v1/user') ? SITE : ADMIN
+      headers.origin = path.startsWith('/api/v1/account') ? SITE : ADMIN
       // What an MCP client accepts (Streamable HTTP): without it the transport refuses before any tool is reached.
       if (path === '/api/mcp') headers.accept = 'application/json, text/event-stream'
       let body: string | FormData | undefined
@@ -241,7 +241,7 @@ export function accessSweep(file: string): void {
       if (response.status >= 400) reasons.set(`${route} ${actor}`, (await response.text()).slice(0, 160))
       // Signing out ends the session: sign in again for the routes after it.
       if (base === 'POST /api/auth/logout' && (actor === 'admin' || actor === 'editor' || actor === 'custom')) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
-      if (base === 'POST /api/v1/user/sign-out' && actor === 'user') credentials.set(actor, { cookie: await userSignInAgain('vera@example.test') })
+      if (base === 'POST /api/v1/account/sign-out' && actor === 'account') credentials.set(actor, { cookie: await accountSignInAgain('vera@example.test') })
       return response.status
     }
 
@@ -274,7 +274,7 @@ export function accessSweep(file: string): void {
     it.runIf(part === 0)('passes the caller to an uploaded plugin on its session routes only (decision 0007)', async () => {
       passed.length = 0
       const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
-      expect((await request('/api/v1/user/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
+      expect((await request('/api/v1/account/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
       expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
       expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
     })
@@ -323,7 +323,7 @@ export function accessSweep(file: string): void {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
-      expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/(user|content)(\/|$))/.test(route))).toEqual([])
+      expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/(account|content)(\/|$))/.test(route))).toEqual([])
     })
 
     it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0002 point 3)', async () => {

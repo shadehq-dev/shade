@@ -8,7 +8,7 @@ const sha = (text: string) => `'sha256-${createHash('sha256').update(text).diges
 const container = await AstroContainer.create()
 const id = '00000000-0000-4000-8000-000000000001'
 const media = { [id]: { id, url: 'https://admin.example/uploads/a.jpg', mime: 'image/jpeg', width: 800, height: 600, alt: 'A bike shop', focal: { x: 0.5, y: 0.25 }, variants: [] } }
-const options = { userApiUrl: 'https://admin.example/' }
+const options = { accountApiUrl: 'https://admin.example/' }
 
 describe('Image', () => {
   it('crops to its focal point with a style attribute the page\'s policy allows by its hash', async () => {

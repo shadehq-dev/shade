@@ -44,9 +44,9 @@ export function parseProxy(value: string): { host: string, port: number } {
   return { host: match[1]!, port }
 }
 
-/** The domains SHADE answers on, from its addresses: the API's, the admin's and the user API's (the site's), over https. */
+/** The domains SHADE answers on, from its addresses: the API's, the admin's and the account API's (the site's), over https. */
 export function proxyDomains(env: NodeJS.ProcessEnv): string[] {
-  const hosts = ['SHADE_API_URL', 'SHADE_ADMIN_URL', 'SHADE_USER_URL'].flatMap((name) => {
+  const hosts = ['SHADE_API_URL', 'SHADE_ADMIN_URL', 'SHADE_ACCOUNT_URL'].flatMap((name) => {
     try {
       const url = new URL(env[name] ?? '')
       return url.protocol === 'https:' ? [url.hostname] : []
@@ -63,7 +63,7 @@ const reason = (error: unknown) => error instanceof Error ? error.message : Stri
 export async function proxyChecks(env: NodeJS.ProcessEnv, proxy: { host: string, port: number }, probes: ProxyProbes): Promise<ProxyCheck[]> {
   const domains = proxyDomains(env)
   if (!domains.length) {
-    return [check('proxy', 'failed', 'Not tried: none of SHADE_API_URL, SHADE_ADMIN_URL and SHADE_USER_URL is an https address, so no domain goes through a proxy.')]
+    return [check('proxy', 'failed', 'Not tried: none of SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL is an https address, so no domain goes through a proxy.')]
   }
   const api = new URL(env.SHADE_API_URL ?? '').hostname || domains[0]!
   return [

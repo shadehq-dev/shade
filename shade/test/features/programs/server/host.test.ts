@@ -1,4 +1,4 @@
-import '../../../../features/users/server/kept-data.ts'
+import '../../../../features/accounts/server/kept-data.ts'
 import { tmpdir } from 'node:os'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,8 +16,8 @@ import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { createTeamMember, resolveApiToken } from '../../../../features/team/server/team.ts'
 import { apiTokens } from '../../../../features/team/server/index.ts'
 import { issueProgramToken } from '../../../../features/team/server/program-tokens.ts'
-import { deleteUser } from '../../../../features/users/server/users.ts'
-import { users } from '../../../../features/users/server/users.sql.ts'
+import { deleteAccount } from '../../../../features/accounts/server/accounts.ts'
+import { accounts } from '../../../../features/accounts/server/accounts.sql.ts'
 import { callProgram } from '../../../../features/programs/server/calls.ts'
 import { programHostState, programLogs, programMetrics, startProgram, stopProgram } from '../../../../features/programs/server/host.ts'
 import { programAccountErasures } from '../../../../features/programs/server/kept-data.ts'
@@ -26,7 +26,7 @@ import { registerProgram, revokeProgram } from '../../../../features/programs/se
 import { programs } from '../../../../features/programs/server/programs.sql.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { insertUsers } from '../../../testing/users.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
  * The client's programs on the host (decision 0002 point 14; programs host plan step H5): an approved program is registered
@@ -341,16 +341,16 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     })
 
     it('asks a program that keeps data by account with the ids of the person\'s accounts, read before the account goes', async () => {
-      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
+      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'account' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
+      const [user] = await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       const own = await exportOwnPersonalData(Object.create(system(), { actor: { value: null } }) as ServiceContext, { email: 'ann@example.org' })
       expect(own.kinds.find(kind => kind.key === 'programs')!.records).toEqual([{ program: 'model', records: [{ quote: 12 }] }])
       // Erasing deletes the account too: the program is still asked by its id.
       const erased = await erasePersonalData(asAnn(), { email: 'ann@example.org' })
-      expect(erased.deleted).toMatchObject({ 'programs': 1, 'user-account': 1 })
-      expect(memory.personal.filter(request => request.operation === 'erase')).toEqual([{ name: 'model', operation: 'erase', subject: { userIds: [user!.id] } }])
+      expect(erased.deleted).toMatchObject({ 'programs': 1, 'account-account': 1 })
+      expect(memory.personal.filter(request => request.operation === 'erase')).toEqual([{ name: 'model', operation: 'erase', subject: { accountIds: [user!.id] } }])
       // Someone without an account: the program is not asked.
       memory.personal.length = 0
       await findPersonalData(asAnn(), { email: 'nobody@example.org' })
@@ -358,16 +358,16 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     })
 
     it('erases the programs first, outside a transaction: one that fails stops the erase before SHADE deletes anything', async () => {
-      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
+      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'account' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
+      const [user] = await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       // When the program is asked to erase, nothing of SHADE's went yet.
       const accountsWhenAsked: number[] = []
       const personalData = memory.programHost.personalData
       memory.programHost.personalData = (async (name: string, operation: 'find' | 'erase', subject: { email: string }) => {
         if (operation === 'erase') {
-          accountsWhenAsked.push((await test.db.select({ id: users.id }).from(users)).length)
+          accountsWhenAsked.push((await test.db.select({ id: accounts.id }).from(accounts)).length)
         }
         return (personalData as (n: string, o: 'find' | 'erase', s: { email: string }) => Promise<unknown>)(name, operation, subject)
       }) as typeof memory.programHost.personalData
@@ -375,16 +375,16 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
       // The program fails: the erase stops, and the account and its data stay.
       memory.failNext(new ProgramHostError('BAD_GATEWAY', 'model answered 500'))
       await expect(erasePersonalData(asAnn(), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.programFailed' })
-      expect(await test.db.select({ id: users.id }).from(users)).toHaveLength(1)
+      expect(await test.db.select({ id: accounts.id }).from(accounts)).toHaveLength(1)
       expect(memory.kept.get('model')!.has(user!.id)).toBe(true)
       // The audit log says the erase stopped there, with nothing deleted (review F2).
       expect((await listAudit(system(), { action: 'privacy.erase' })).items).toMatchObject([{ meta: { failed: 'programs', deleted: {} } }])
 
       // Asked again: the program first, then SHADE's own.
       const erased = await erasePersonalData(asAnn(), { email: 'ann@example.org' })
-      expect(erased.deleted).toMatchObject({ 'programs': 1, 'user-account': 1 })
+      expect(erased.deleted).toMatchObject({ 'programs': 1, 'account-account': 1 })
       expect(accountsWhenAsked).toEqual([1, 1])
-      expect(await test.db.select({ id: users.id }).from(users)).toHaveLength(0)
+      expect(await test.db.select({ id: accounts.id }).from(accounts)).toHaveLength(0)
     })
 
     it('fails the lookup rather than leaving a program\'s data out unseen', async () => {
@@ -398,16 +398,16 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     })
 
     it('erases what a program keeps for a deleted account through a job, once the host can be reached', async () => {
-      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'user' } } })
+      await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'account' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await test.db.insert(users).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+      const [user] = await test.db.insert(accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
-      await deleteUser(asAnn(), user!.id)
+      await deleteAccount(asAnn(), user!.id)
       const jobs = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
-      expect(jobs.map(job => job.payload)).toEqual([{ userIds: [user!.id] }])
+      expect(jobs.map(job => job.payload)).toEqual([{ accountIds: [user!.id] }])
       // The worker runs it: the host is down the first time (tried again), then it erases.
       memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
-      const run = () => programAccountErasures.handle(system(), { userIds: [user!.id] }, { attempt: 1, last: false, signal: new AbortController().signal })
+      const run = () => programAccountErasures.handle(system(), { accountIds: [user!.id] }, { attempt: 1, last: false, signal: new AbortController().signal })
       await expect(run()).rejects.toMatchObject({ code: 'UNAVAILABLE' })
       await run()
       expect(memory.kept.get('model')!.has(user!.id)).toBe(false)

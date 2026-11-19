@@ -76,13 +76,13 @@
       "personalData": "Persoonsgegevens die hij bewaart",
       "personalDataValue": "{purpose} (over {kept})",
       "kept": {
-        "user": "gebruikers",
+        "account": "gebruikers",
         "person": "personen"
       },
       "noPersonalData": "Geen",
       "loading": "Laden…",
       "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je een programma goedkeurt.",
-      "accountPage": "Accountpagina",
+      "accountPage": "Mijn profiel",
       "reauthenticate": "Opnieuw inloggen",
       "reauthenticateHelp": "Je wachtwoord met een code uit je authenticator-app, of met je passkey.",
       "password": "Wachtwoord",

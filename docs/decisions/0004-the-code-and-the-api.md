@@ -192,6 +192,33 @@ What changed against the old records:
     host's network); `SHADE_USER_URL` (where visitors' browsers reach the user API) and `USER_API_URL` (where the
     site's Caddy forwards them) stay the frontend's settings. The site's own address is the Site URL setting
     ([0017](0017-frontends-and-the-rendering-core.md)).
+
+    The names-for-people pull requests (batch AC1, 19 November 2026) then renamed who signs in where. A site sign-in is an
+    **account**, no longer a user: table `users` is `accounts` (with `account_logins`, `account_sessions`,
+    `account_credentials`, `account_verifications`; `user_memberships` is `account_roles`), the part and folder
+    `features/users` is `features/accounts`, the manifest part `users` is `accounts`, `/api/v1/user/*` is
+    `/api/v1/account/*`, `auth: 'user'` is `auth: 'account'`, `request.user` is `request.account`, `PluginUser` is
+    `PluginAccount`, `userReference` is `accountReference`, `assignUserRole` is `assignAccountRole`, the ability
+    `users.roles.give` is `accounts.roles.give`, `@shadestack/client/user` is `@shadestack/client/account`,
+    `callUserRoute` is `callAccountRoute`, `SHADE_USER_URL` is `SHADE_ACCOUNT_URL`, `USER_API_URL` is `ACCOUNT_API_URL`,
+    the cookie `shade_user.*` is `shade_account.*`, and the admin's Users screen is Accounts. Better Auth's login
+    tables are credentials (`auth_accounts` is `team_credentials`, `user_accounts` is `account_credentials`), the team
+    auth tables' `user_id` is `member_id`, the team member's own Account page is **My profile** (`/profile`) and
+    `/api/account/*` is `/api/me/*`. `custom_roles` is `team_roles`, `release_items` is `release_entries`,
+    `publishing/server/schedules.ts` is `scheduled-publications.ts`, appointments' account roles `staff` and `manager`
+    are `host` and `booking-manager`, the Settings group People is split into Team and Accounts & contacts (the
+    contacts screen is Contacts, at `/contacts`), and the docs folder `users-and-security` is `people-and-security`.
+    "Member" is never used bare.
+
+    The structure pull request (batch AC1b, 19 November 2026) then kept the two sides apart. Better Auth's team tables are
+    `team_logins`, `team_sessions`, `team_verifications`, `team_two_factors` and `team_passkeys` (were `auth_users`,
+    `auth_sessions`, `auth_verifications`, `auth_two_factors` and `auth_passkeys`); the team's own "user" in code is
+    "team member" (`useSession().teamMember`, `TeamMemberMenu.vue`, the admin's locals), Better Auth's own `user` apart;
+    the account action's state key in a page tree is `account` (was `user`). The team and accounts parts never import each
+    other (`SEPARATE_PARTS`; the password hashing is `kernel/passwords.ts`, and the names of the admins who gave an
+    account its roles are put in by the API's controller), ids carry their side (`TeamMemberId`, `AccountId`, `GroupId`,
+    `OrganisationId` in `kernel/identity/ids.ts`; the accounts' role services take an `AccountId`), and `pnpm lint` runs
+    the word check (`scripts/words.mjs`).
 13. **The admin is a static single-page app** (`apps/admin`, Nuxt, `nuxt generate`), served by the API with the admin's
     security headers on one address by default. Better Auth and passkeys need the admin and the team's API on one
     origin: the session cookie is httpOnly and SameSite=Lax, and passkeys are bound to `SHADE_ADMIN_URL`'s host. So
@@ -294,13 +321,13 @@ What changed against the old records:
     | `uploadedPluginOf`, `stopUploadedPlugin`, `removeUploadedPlugin`, `reloadUploadedPlugins` and the other `*Uploaded*` services; `UploadedPluginInfo` and `PluginInfo.uploaded` | `untrustedPluginOf`, `stopUntrustedPlugin`, `removeUntrustedPlugin`, `reloadUntrustedPlugins`, `*Untrusted*`; `UntrustedPluginInfo`, `PluginInfo.untrusted` | 4 (done) |
     | `PluginFile` (format 1), `checkPluginFile`, `installPluginFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
     | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedPluginSettings`, `UntrustedPluginSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
-    | `shade/features/users/` (the team), `server/users.ts`, `users.sql.ts`, `admin/pages/users.vue`, `UserFormModal.vue`, `UserPasswordModal.vue`; `apps/api/src/http/controllers/users.ts`; e2e `users.spec.ts`, `users-account.spec.ts` | `shade/features/team/`, `server/team.ts`, `team.sql.ts`, `admin/pages/team.vue`, `TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`; `controllers/team.ts`; `team.spec.ts`, `team-account.spec.ts` | 6 (done) |
+    | `shade/features/accounts/` (the team), `server/users.ts`, `users.sql.ts`, `admin/pages/users.vue`, `UserFormModal.vue`, `UserPasswordModal.vue`; `apps/api/src/http/controllers/users.ts`; e2e `users.spec.ts`, `users-account.spec.ts` | `shade/features/team/`, `server/team.ts`, `team.sql.ts`, `admin/pages/team.vue`, `TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`; `controllers/team.ts`; `team.spec.ts`, `team-account.spec.ts` | 6 (done) |
     | the team's table `users` (`users` in Drizzle; its constraints and every foreign key to it) | `team_members` (`teamMembers`); `auth_*` keep their `user_id` columns (Better Auth's `userId`) | 6 (done) |
     | the team's actions and audit actions `users.*` (`users.read`, `users.manage`, `users.login`…); audit target `user` | `team.*`; `team-member` | 6 (done) |
     | the admin API `/api/users/…` and the admin's `/users` screen (Users, NL Gebruikers) | `/api/team/…` and `/team` (Team, NL Team) | 6 (done) |
     | `UserRole`, `User`, `UserSummary`, `UserName`, `CreateUserInput`, `UpdateUserInput`, `UserListQuery`; `createUser`, `listUsers`, `updateUser`, `deleteUser`, `getCurrentUser`; `createEditorAuth`, `EditorAuth`, `editorAuthPath`; the hash lines `editors` and `visitors` | `TeamRole`, `TeamMember`, `TeamMemberSummary`, `TeamMemberName`, `CreateTeamMemberInput`, `UpdateTeamMemberInput`, `TeamListQuery`; `createTeamMember`, `listTeamMembers`, `updateTeamMember`, `deleteTeamMember`, `getCurrentTeamMember`; `createTeamAuth`, `TeamAuth`, `teamAuthPath`; `team` and `users` | 6 (done) |
     | the SDK's `userReference` (a team member's column) | `teamMemberReference` | 6 (done) |
-    | `shade/features/visitors/` (`server/visitors.ts`, `visitors.sql.ts`, `groups.ts`, `shared/visitors.ts`, `shared/groups.ts`, `admin/pages/visitors.vue`, `VisitorGroupsModal.vue`), `kernel/plugins/visitor-groups.ts`, `controllers/visitors.ts` | `shade/features/users/` (`users.ts`, `users.sql.ts`, `roles.ts`, `shared/users.ts`, `shared/roles.ts`, `admin/pages/users.vue`, `UserRolesModal.vue`), `kernel/plugins/user-roles.ts`, `controllers/users.ts` | 7 (done) |
+    | `shade/features/visitors/` (`server/visitors.ts`, `visitors.sql.ts`, `groups.ts`, `shared/visitors.ts`, `shared/groups.ts`, `admin/pages/visitors.vue`, `VisitorGroupsModal.vue`), `kernel/plugins/visitor-groups.ts`, `controllers/visitors.ts` | `shade/features/accounts/` (`users.ts`, `users.sql.ts`, `roles.ts`, `shared/users.ts`, `shared/roles.ts`, `admin/pages/users.vue`, `UserRolesModal.vue`), `kernel/plugins/user-roles.ts`, `controllers/users.ts` | 7 (done) |
     | the tables `visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`, `visitor_memberships`; columns `visitor_id`, `group_name`, `given_by_user`, `given_by_visitor` | `users`, `user_sessions`, `user_accounts`, `user_verifications`, `user_memberships`; `user_id`, `role`, `given_by_team_member`, `given_by_user` | 7 (done) |
     | actions and audit actions `visitors.groups`, `visitors.*`; audit target `visitor` | `users.roles`, `users.*`; `user` | 7 (done) |
     | the admin API `/api/visitors/…` (`/groups`, `/:id/groups`, `/:id/groups/:membership`) and the admin's `/visitors` screen | `/api/users/…` (`/roles`, `/:id/roles`, `/:id/roles/:membership`) and `/users` | 7 (done) |

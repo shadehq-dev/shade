@@ -11,7 +11,8 @@ import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'd
 import type * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { changeOwnTeamPassword, checkTeamCode, checkTeamPassword, isAuthRefusal, readTeamSession, signInTeamMember, signOutTeamSession, startTeamTwoFactor, stopTeamTwoFactor, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
-import { generateToken, hashPassword, hashToken } from './crypto.ts'
+import { generateToken, hashToken } from './crypto.ts'
+import { hashPassword } from '../../../kernel/passwords.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, dataTokenActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
@@ -28,7 +29,7 @@ import './events.ts'
 import { apiTokens, teamLinks } from './team.sql.ts'
 import { currentSessionId } from './confirm-identity.ts'
 import { endPasskeyAddition, PASSKEY_ADDITION_MS } from './passkey-addition.ts'
-import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 
 /** API tokens record `last_used_at` at most this often. */
@@ -46,7 +47,7 @@ const duplicateEmail = () => conflict({ key: 'team.errors.emailTaken' }, 'A team
 
 type TeamMemberRow = typeof teamMembers.$inferSelect
 
-/** The columns of a user the API returns. */
+/** The columns of a team member the API returns. */
 const publicTeamMemberColumns = {
   id: teamMembers.id,
   email: teamMembers.email,
@@ -116,15 +117,15 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
  */
 async function checkCustomRole(tx: DbOrTx, role: string, key: string): Promise<void> {
   if (role !== 'editor') throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role', key: 'team.errors.customRoleEditorsOnly' }])
-  const [found] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key)).for('share')
+  const [found] = await tx.select({ key: teamRoles.key }).from(teamRoles).where(eq(teamRoles.key, key)).for('share')
   if (!found) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'This role does not exist', key: 'team.errors.roleMissing' }])
 }
 
-/** The password sign-in account of a user (Better Auth's `credential` provider). */
+/** The password sign-in account of a team member (Better Auth's `credential` provider). */
 
-/** The API shape of a user, read again after Better Auth changed it. */
-async function loadTeamMember(ctx: ServiceContext, userId: string): Promise<TeamMember> {
-  const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId))
+/** The API shape of a team member, read again after Better Auth changed it. */
+async function loadTeamMember(ctx: ServiceContext, memberId: string): Promise<TeamMember> {
+  const [row] = await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, memberId))
   if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   return toTeamMember(row, (await withTwoFactor(ctx.db, [row.id])).has(row.id))
 }
@@ -133,13 +134,13 @@ async function loadTeamMember(ctx: ServiceContext, userId: string): Promise<Team
  * Signs an editor in with email + password (Better Auth).
  *
  * - No permission check (anonymous by definition); `ctx.actor` is ignored.
- * - Missing user, wrong password, inactive user, ai user, no password: UNAUTHORIZED "Invalid email or password",
+ * - Missing team member, wrong password, inactive team member, ai team member, no password: UNAUTHORIZED "Invalid email or password",
  *   identical in every case. Better Auth hashes the password even for unknown emails, so timing does not reveal
- *   which emails have accounts; inactive and ai users are refused only after the password check (auth.ts).
+ *   which emails have accounts; inactive and ai team members are refused only after the password check (auth.ts).
  * - Editors with two-factor get `twoFactorRequired` and a short-lived cookie for `verifyTwoFactor`; no session yet.
  * - New sessions set `last_login_at` and are audited as `team.login` (auth.ts); every refusal is audited as
  *   `team.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0019).
- * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the cookies to set.
+ * - `headers`: the request's headers (IP and team member agent are stored with the session). Returns the cookies to set.
  */
 export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<LoginResponse>> {
   const { email, password } = parseInput(LoginInput, input)
@@ -154,14 +155,14 @@ export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginIn
     throw error
   }
   if (!result.memberId) return { value: { twoFactorRequired: true }, headers: result.headers }
-  return { value: { twoFactorRequired: false, user: await loadTeamMember(ctx, result.memberId) }, headers: result.headers }
+  return { value: { twoFactorRequired: false, teamMember: await loadTeamMember(ctx, result.memberId) }, headers: result.headers }
 }
 
 /**
  * Second sign-in step for editors with two-factor: a code from their app (or a backup code, each usable once).
  * Needs the cookie `signIn` set. A wrong or expired code: UNAUTHORIZED "Invalid code" (repeated failures lock the
  * step for a while, Better Auth). A wrong code is audited as `team.login-failed` (without an email address: the
- * step does not know it). Returns the user and the session cookie.
+ * step does not know it). Returns the team member and the session cookie.
  */
 export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: TwoFactorCodeInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<TeamMember>> {
   const { code, backup, trustDevice } = parseInput(TwoFactorCodeInput, input)
@@ -306,14 +307,14 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
  */
 export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<TeamMember> {
   assertCan(ctx.actor, 'team.manage')
-  const userId = normalizeUuid(id)
-  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  if (userId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
+  const memberId = normalizeUuid(id)
+  if (!memberId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (memberId === ctx.actor!.id.toLowerCase()) throw conflict({ key: 'team.errors.ownTwoFactor' }, 'Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
-    const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
     if (!member) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    await removeTwoFactor(tx, userId)
-    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: userId, summary: `Reset two-factor of ${member.email}` })
+    await removeTwoFactor(tx, memberId)
+    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: memberId, summary: `Reset two-factor of ${member.email}` })
     return toTeamMember(member, false)
   })
 }
@@ -349,7 +350,7 @@ export async function teamSessionId(auth: TeamAuth, headers: Headers): Promise<s
 
 /**
  * The actor of the session cookie in `headers`, or `null` (never throws for a bad cookie): no or unknown session,
- * expired, or the user is inactive or an ai user. Better Auth extends a used session at most once a day (sliding
+ * expired, or the team member is inactive or an ai team member. Better Auth extends a used session at most once a day (sliding
  * expiry); the returned headers then carry the renewed cookie. With `refresh: false` (the admin's background polls) it is
  * never extended, so an idle open tab ends at the idle limit. No audit entry (this runs on every request).
  */
@@ -364,14 +365,14 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
  * Turns a `Authorization: Bearer <token>` value into an actor, for the API `surface` it was sent to (decision 0050
  * point 5).
  *
- * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind does not serve `surface`
+ * - Returns `null` when the token is unknown, expired, its team member is inactive, or its kind does not serve `surface`
  *   (`TOKEN_PRESETS`): read and build tokens the content API, data tokens the data API, automation tokens the admin
  *   API by bearer, MCP tokens MCP, and a program's token the content and data APIs.
- * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
+ * - `mcp` tokens only resolve when the owning team member has role `ai` (defence in depth; `createApiToken` enforces it too).
  * - A `program` token (decision 0002 point 14) acts as its program (`programActor`, named by the token), its own
  *   principal, with exactly its actions; its owner, the admin who approved it, must still be active.
  * - Every other token acts as its member, with the member's role as it is now **and** the token's own set
- *   (`TOKEN_PRESETS`): what the member loses, the token loses at once. An automation token is never an ai user's.
+ *   (`TOKEN_PRESETS`): what the member loses, the token loses at once. An automation token is never an ai team member's.
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
  * - No audit entry.
  */
@@ -399,16 +400,16 @@ export async function resolveApiTokenUse(
       actions: apiTokens.actions,
       expiresAt: apiTokens.expiresAt,
       lastUsedAt: apiTokens.lastUsedAt,
-      user: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
+      teamMember: { id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole }
     })
     .from(apiTokens)
     .innerJoin(teamMembers, eq(teamMembers.id, apiTokens.teamMemberId))
     .where(eq(apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
-  if (!row.user.active || !TOKEN_PRESETS[row.kind].surfaces.includes(surface)) return null
-  if (row.kind === 'mcp' && row.user.role !== 'ai') return null
-  if (row.kind === 'automation' && row.user.role === 'ai') return null
+  if (!row.teamMember.active || !TOKEN_PRESETS[row.kind].surfaces.includes(surface)) return null
+  if (row.kind === 'mcp' && row.teamMember.role !== 'ai') return null
+  if (row.kind === 'automation' && row.teamMember.role === 'ai') return null
 
   // The last use is written at most once an interval, and only sent when the one read is older (read and publish speed
   // RP4): before, an UPDATE that matched no row went with every request. Two requests at once may both send it; the
@@ -423,24 +424,24 @@ export async function resolveApiTokenUse(
   if (row.kind === 'program') return { actor: programActor(row.name, row.actions ?? []), tokenId: row.id }
   // Every other token acts as its member, within its own set (decision 0050 point 5).
   const actions = row.kind === 'data' ? dataTokenActions(row.grants ?? {}) : row.kind === 'automation' ? [...row.actions ?? []] : []
-  return { actor: { ...actorOf(row.user), token: { kind: row.kind, actions } }, tokenId: row.id }
+  return { actor: { ...actorOf(row.teamMember), token: { kind: row.kind, actions } }, tokenId: row.id }
 }
 
 /**
- * Returns the signed-in user's own record (for `/api/auth/me` and the account page).
+ * Returns the signed-in team member's own record (for `/api/auth/me` and the account page).
  * - Requires an actor (UNAUTHORIZED otherwise); no action permission needed — everyone may read themselves.
- * - NOT_FOUND if the user row disappeared.
+ * - NOT_FOUND if the team member row disappeared.
  */
 export async function getCurrentTeamMember(ctx: ServiceContext): Promise<CurrentTeamMember> {
   assertSignedIn(ctx.actor)
   const id = normalizeUuid(ctx.actor.id)
-  const [user] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
-  if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  return { ...toTeamMember(user, (await withTwoFactor(ctx.db, [user.id])).has(user.id)), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
+  const [teamMember] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
+  if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  return { ...toTeamMember(teamMember, (await withTwoFactor(ctx.db, [teamMember.id])).has(teamMember.id)), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
 }
 
 /**
- * Saves the signed-in user's admin language (any role; it is their own preference). Emails to them use it
+ * Saves the signed-in team member's admin language (any role; it is their own preference). Emails to them use it
  * (`languageGroups` in the email service). Nothing happens when it did not change; otherwise audited as
  * `team.update` on themselves.
  */
@@ -460,7 +461,7 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
 }
 
 /**
- * Changes the signed-in user's own name (decision 17; any role with an account). Nothing happens when it did not
+ * Changes the signed-in team member's own name (decision 17; any role with an account). Nothing happens when it did not
  * change; otherwise audited as `team.update` on themselves. Their email changes with `requestEmailChange`.
  */
 export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<CurrentTeamMember> {
@@ -480,7 +481,7 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
 }
 
 /**
- * Lists users.
+ * Lists team members.
  * - Permission: `team.read`; or a plugin role that manages others (plugin roles), which lists only the editors whose
  *   role it manages.
  * - `search` matches name or email (ILIKE, wildcards escaped); `role` keeps one role. Order: name asc. Paginated.
@@ -507,14 +508,14 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
 }
 
 /**
- * Creates a user.
+ * Creates a team member.
  * - Permission: `team.manage`.
  * - Validated with `CreateUserInput` (email trimmed and lowercased). CONFLICT when the email exists.
- * - `ai` users must not have a password (VALIDATION); others without a password cannot log in until an admin
+ * - `ai` team members must not have a password (VALIDATION); others without a password cannot log in until an admin
  *   sets one via `changePassword`.
- * - Audits `team.manage` "Created user <email> (<role>)". Never puts the password in meta.
- * - `invite` (decision 16): emails the invitation right after creating (`sendInvitation`). Only for a user without a
- *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up. The
+ * - Audits `team.manage` "Created team member <email> (<role>)". Never puts the password in meta.
+ * - `invite` (decision 16): emails the invitation right after creating (`sendInvitation`). Only for a team member without a
+ *   password who is not an AI team member (VALIDATION); CONFLICT before anything is created when email is not set up. The
  *   member is created either way: an invitation that could not be sent answers `invitationSent: false` (review F2), to
  *   be sent again from the team list, never an error for a member that exists.
  * - A plugin role that manages others (plugin roles) creates only editors with a role it manages, without a password
@@ -527,7 +528,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   if (!scope.all && password !== undefined) throw permissionRefused('team.manage', 'Only an admin sets another team member\'s password: invite them instead')
   if (customRole && role !== 'editor') await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password', key: 'team.errors.aiNoPassword' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI team members cannot have a password', key: 'team.errors.aiNoPassword' }])
   }
   if (invite && (role === 'ai' || password !== undefined)) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'Only a team member without a password can be invited', key: 'team.errors.inviteHasPassword' }])
@@ -535,9 +536,9 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   if (invite && !await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
-  let user: TeamMember
+  let teamMember: TeamMember
   try {
-    user = await ctx.db.transaction(async (tx) => {
+    teamMember = await ctx.db.transaction(async (tx) => {
       if (customRole) await checkCustomRole(tx, role, customRole)
       // The instance's limits (decision 0002 point 17): one more active team member, and the database.
       await assertRoom(tx, 'team-members')
@@ -548,7 +549,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
         action: 'team.manage',
         targetType: 'team-member',
         targetId: created!.id,
-        summary: `Created user ${email} (${customRole ?? role})`,
+        summary: `Created teamMember ${email} (${customRole ?? role})`,
         meta: { email, role, ...(customRole ? { customRole } : {}), hasPassword: passwordHash !== null, ...scopeMeta(scope) }
       })
       return toTeamMember(created!, false)
@@ -559,23 +560,23 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   }
   if (invite) {
     try {
-      await sendInvitation(ctx, user.id)
+      await sendInvitation(ctx, teamMember.id)
     } catch (error) {
-      ctx.log.warn(`the invitation of team member ${user.id} could not be sent`, { error })
-      return { ...user, invitationSent: false }
+      ctx.log.warn(`the invitation of team member ${teamMember.id} could not be sent`, { error })
+      return { ...teamMember, invitationSent: false }
     }
   }
-  return user
+  return teamMember
 }
 
 /**
- * Updates a user's email, name, role or active flag.
+ * Updates a team member's email, name, role or active flag.
  * - Permission: `team.manage`. NOT_FOUND for unknown id. CONFLICT on duplicate email.
  * - **Never removes the last admin**: when the change demotes or deactivates an active admin, every active
  *   admin row is locked (SELECT … FOR UPDATE, in id order so concurrent calls cannot deadlock) and the others are
  *   counted; none left → CONFLICT "At least one active admin is required".
  * - An actor may not deactivate or change the role of their own account (CONFLICT) — prevents lockout.
- * - Deactivating deletes the user's sessions; becoming `ai` also deletes sessions and removes the password;
+ * - Deactivating deletes the team member's sessions; becoming `ai` also deletes sessions and removes the password;
  *   leaving `ai` revokes their `mcp` tokens.
  * - Audits `team.manage` with before/after of changed fields in meta. No change → no write, no audit.
  * - With `baseUpdatedAt` (the member as the form read it): CONFLICT `common.errors.changedMeanwhile` when someone else changed them since
@@ -591,8 +592,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
   const scope = teamScopeOf(ctx.actor)
   const actor = ctx.actor!
   const changes = parseInput(UpdateTeamMemberInput, input)
-  const userId = normalizeUuid(id)
-  if (!userId) {
+  const memberId = normalizeUuid(id)
+  if (!memberId) {
     assertManages(scope, undefined)
     throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   }
@@ -606,7 +607,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
             .orderBy(asc(teamMembers.id))
             .for('update')
         : []
-      const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+      const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
       assertManages(scope, before)
       if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
       assertUnchangedSince(changes.baseUpdatedAt, before.updatedAt)
@@ -639,44 +640,44 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
       }
       if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
-      if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [userId])).has(userId))
+      if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [memberId])).has(memberId))
 
       const deactivated = before.active && !after.active
-      if (actor.id === userId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
+      if (actor.id === memberId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
         throw conflict({ key: 'team.errors.ownAccountChange' }, 'You cannot deactivate or change the role of your own account')
       }
       const wasActiveAdmin = before.role === 'admin' && before.active
       const isActiveAdmin = after.role === 'admin' && after.active
-      if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== userId)) {
+      if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== memberId)) {
         throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
       }
 
       // A link sent to the old address no longer sets the password (review F2).
-      if (diff.email) await forgetPasswordLinks(tx, userId)
+      if (diff.email) await forgetPasswordLinks(tx, memberId)
       const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await endTeamSessions(tx, [userId])
-      if (becameAi) await removePassword(tx, userId)
+      if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
+      if (becameAi) await removePassword(tx, memberId)
       if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, userId), eq(apiTokens.kind, 'mcp')))
+        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
       }
 
       const [updated] = await tx.update(teamMembers)
         // Always later than the version read, even within its millisecond: a form read before this save must not match it.
         .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
-        .where(eq(teamMembers.id, userId))
+        .where(eq(teamMembers.id, memberId))
         .returning(publicTeamMemberColumns)
       // Better Auth's copy follows the address and name it signs in by.
-      if (diff.email || diff.name) await followTeamMember(tx, userId)
+      if (diff.email || diff.name) await followTeamMember(tx, memberId)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
-        targetId: userId,
-        summary: `Updated user ${updated!.email}`,
+        targetId: memberId,
+        summary: `Updated teamMember ${updated!.email}`,
         meta: { changes: diff, ...scopeMeta(scope) }
       })
       // A plugin's own records follow the address (decision 0010 point 32).
-      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: userId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
-      return toTeamMember(updated!, (await withTwoFactor(tx, [userId])).has(userId))
+      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
+      return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()
@@ -685,7 +686,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
 }
 
 /**
- * Deletes a user account for good (GDPR erasure; known issue 2.7).
+ * Deletes a team member account for good (GDPR erasure; known issue 2.7).
  * - Permission: `team.manage`. NOT_FOUND for unknown id. You cannot delete yourself (CONFLICT).
  * - **Never removes the last admin**: the active admins are locked as in `updateUser`; deleting the last one is a
  *   CONFLICT.
@@ -698,36 +699,36 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
  */
 export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise<void> {
   const scope = teamScopeOf(ctx.actor)
-  const userId = normalizeUuid(id)
-  if (!userId) {
+  const memberId = normalizeUuid(id)
+  if (!memberId) {
     assertManages(scope, undefined)
     throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   }
-  if (ctx.actor!.id === userId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
+  if (ctx.actor!.id === memberId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
   await ctx.db.transaction(async (tx) => {
     const activeAdmins = await tx.select({ id: teamMembers.id }).from(teamMembers)
       .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       .orderBy(asc(teamMembers.id))
       .for('update')
-    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
     assertManages(scope, before)
     if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
+    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== memberId)) {
       throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
-    await tx.delete(teamMembers).where(eq(teamMembers.id, userId))
-    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: userId, summary: `Deleted a user account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
+    await tx.delete(teamMembers).where(eq(teamMembers.id, memberId))
+    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: memberId, summary: `Deleted a teamMember account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   })
 }
 
 /**
  * Changes a password.
- * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
+ * - Own password (`memberId` omitted or equal to the actor): requires a correct `currentPassword`
  *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's
  *   other sessions and issues a fresh one for this browser; the returned headers carry its cookie. RATE_LIMITED past
  *   `PASSWORD_CHECKS` (security review S1); a wrong one is audited as a failed sign-in.
- * - Another user's password: permission `team.manage`; `currentPassword` not required. All of their sessions end.
- * - Target must not be an ai user (VALIDATION).
+ * - Another team member's password: permission `team.manage`; `currentPassword` not required. All of their sessions end.
+ * - Target must not be an ai team member (VALIDATION).
  * - Audits `team.password` without secrets.
  */
 export async function changePassword(
@@ -738,15 +739,15 @@ export async function changePassword(
 ): Promise<Headers | null> {
   assertInPerson(ctx.actor)
   const actor = ctx.actor
-  const { currentPassword, newPassword, userId } = parseInput(ChangePasswordInput, input)
+  const { currentPassword, newPassword, memberId } = parseInput(ChangePasswordInput, input)
   // A differently-cased own id must still count as "self".
-  const targetId = userId ? userId.toLowerCase() : actor.id
+  const targetId = memberId ? memberId.toLowerCase() : actor.id
   const self = targetId === actor.id
   if (!self) assertCan(actor, 'team.manage')
 
-  const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, targetId))
-  if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  if (user.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
+  const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, targetId))
+  if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (teamMember.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
 
   const wrongCurrent = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   let issued: Headers | null = null
@@ -765,7 +766,7 @@ export async function changePassword(
       // Checked again with their row held: made an AI account meanwhile, they get no password (concurrency pass CP1).
       const [held] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, targetId)).for('share')
       if (!held) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-      if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
+      if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
       await setPasswordOf(tx, targetId, newPassword)
       await forgetPasswordLinks(tx, targetId)
     })
@@ -774,7 +775,7 @@ export async function changePassword(
     action: 'team.password',
     targetType: 'team-member',
     targetId,
-    summary: self ? 'Changed own password' : `Set password of ${user.email}`
+    summary: self ? 'Changed own password' : `Set password of ${teamMember.email}`
   })
   return issued
 }
@@ -793,15 +794,15 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
 /**
  * Creates an API token and returns the raw value **once**.
  * - Permission: `tokens.manage`. Validated with `CreateApiTokenInput`.
- * - `teamMemberId` defaults to the actor. NOT_FOUND if the user does not exist; VALIDATION if inactive.
- * - `mcp` kind requires the target user to have role `ai` (VALIDATION otherwise) — AI never
+ * - `teamMemberId` defaults to the actor. NOT_FOUND if the team member does not exist; VALIDATION if inactive.
+ * - `mcp` kind requires the target team member to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
  * - An `automation` token (decision 0006 point 12) belongs to the caller, a team member who signed in (never the CLI),
  *   needs `expiresAt` and at least one action, each one the caller may do now (`listAutomationActions`); VALIDATION
  *   otherwise. Other kinds take no actions.
  * - raw = `generateToken('shd')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
- * - Audits `tokens.manage` "Created <kind> token <name> for <user>".
+ * - Audits `tokens.manage` "Created <kind> token <name> for <team member>".
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')

@@ -59,7 +59,7 @@ describe('a frontend\'s preview route (decision 0017)', () => {
   })
 
   it('gives the site\'s policy with the given scripts and styles, framed only by the admin', () => {
-    const policy = previewPolicyFromEnv({ SHADE_API_URL: 'https://admin.example/api', SHADE_USER_URL: 'https://example.org' }, { scripts: ['\'nonce-n\''], styles: ['\'nonce-n\''] })
+    const policy = previewPolicyFromEnv({ SHADE_API_URL: 'https://admin.example/api', SHADE_ACCOUNT_URL: 'https://example.org' }, { scripts: ['\'nonce-n\''], styles: ['\'nonce-n\''] })
     expect(policy).toContain('script-src \'self\' \'wasm-unsafe-eval\' \'nonce-n\';')
     expect(policy).toContain('style-src \'self\' \'nonce-n\';')
     expect(policy).toContain('connect-src \'self\' https://example.org;')

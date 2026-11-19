@@ -17,10 +17,10 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
   A notification method names the provider behind it in the provider registry and is usable while that provider is ready
   (`isMethodReady`); every notification method but email needs the person's opt-in (`needsOptIn`). `email-method.ts` registers
   email, the first notification method, on the email service's `sendEmail`.
-- `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notification_method_choices` (user id, method,
+- `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notification_method_choices` (account id, method,
   when chosen: the person's opt-in), kept by account id without a foreign key, found, downloaded and erased with the
   person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotificationMethods` read and
-  write only the choice of the signed-in user of the plugin's user route (`requestUserOf`), among the notification methods the
+  write only the choice of the signed-in account of the plugin's account route (`requestAccountOf`), among the notification methods the
   plugin declares; another plugin's notification methods stay as chosen.
 - `shade/features/notify/server/notify.ts` (foundation): `routeFor` decides a message's notification methods when it goes (at
   once, or when a planned one is due): the person's chosen notification methods (email when none), each declared by the plugin,
@@ -44,7 +44,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   email when a chosen notification method is not ready, a visible failure when nothing can take it, a notification method name checked in the
   capability.
 - `shade/test/features/notify/server/preferences.test.ts` (Postgres): offered notification methods and the default, another
-  plugin's choice left alone, every spoofed choice refused (another user's id, no request user, another plugin's
+  plugin's choice left alone, every spoofed choice refused (another account's id, no request account, another plugin's
   context, a notification method not offered, no notify), found, erased and deleted with the account.
 - `shade/test/features/notify/server/notify.test.ts` (Postgres): at once or kept for its time, moved by its key, sent once
   when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the plugin

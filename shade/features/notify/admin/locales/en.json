@@ -6,8 +6,8 @@
       "notLater": "Not with a later time",
       "notOffered": "Not a notification method this plugin offers: {methods}",
       "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code",
-      "requestUserOnly": "Only the signed-in user of this request chooses their notification methods",
-      "signedInOnly": "Only a signed-in user chooses their notification methods"
+      "requestAccountOnly": "Only the signed-in account of this request chooses their notification methods",
+      "signedInOnly": "Only a signed-in account chooses their notification methods"
     }
   }
 }

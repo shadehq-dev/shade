@@ -65,14 +65,14 @@ function renderNode(node: ResolvedNode, key: string | number, code?: CodeCompone
 /**
  * A client island: its state in a ref, its view rendered by Vue, its events caught on its wrapper and run by
  * `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the resolver), its plugin
- * routes called with `callUserRoute` (decision 0011, a chunk of its own loaded on the first call). New data for the same component (a refresh after a publish)
+ * routes called with `callAccountRoute` (decision 0011, a chunk of its own loaded on the first call). New data for the same component (a refresh after a publish)
  * makes a new island: the old one stops listening, the new one starts.
  */
 export const ShadeClientIsland = defineComponent({
   name: 'ShadeClientIsland',
   props: { node: { type: Object as PropType<ResolvedClientIsland>, required: true } },
   setup(props) {
-    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) })
+    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) })
     const island = shallowRef<Island>(make(props.node.island))
     const version = shallowRef(island.value.version())
     const root = ref<HTMLElement | null>(null)

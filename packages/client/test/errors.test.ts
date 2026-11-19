@@ -25,9 +25,9 @@ describe('reportErrors (decision 0019)', () => {
       return new Response(null, { status: 204 })
     }) as typeof globalThis.fetch
     // Not in a browser: no window, nothing listens.
-    expect(reportErrors({ userUrl: 'https://admin.example.org', fetch })()).toBeUndefined()
+    expect(reportErrors({ accountUrl: 'https://admin.example.org', fetch })()).toBeUndefined()
     const page = fakeWindow()
-    reportErrors({ userUrl: 'https://admin.example.org', enabled: false, fetch })
+    reportErrors({ accountUrl: 'https://admin.example.org', enabled: false, fetch })
     page.dispatchEvent(errorEvent(new Error('Kapot')))
     expect(calls).toEqual([])
   })
@@ -36,7 +36,7 @@ describe('reportErrors (decision 0019)', () => {
     const page = fakeWindow()
     const sent: { url: string, init: RequestInit }[] = []
     const stop = reportErrors({
-      userUrl: 'https://admin.example.org/',
+      accountUrl: 'https://admin.example.org/',
       maxPerPage: 2,
       fetch: (async (url: string, init: RequestInit) => {
         sent.push({ url, init })
@@ -48,7 +48,7 @@ describe('reportErrors (decision 0019)', () => {
     page.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'no answer' }))
     page.dispatchEvent(errorEvent(new Error('third different one')))
     expect(sent).toHaveLength(2)
-    expect(sent[0]!.url).toBe('https://admin.example.org/api/v1/user/errors')
+    expect(sent[0]!.url).toBe('https://admin.example.org/api/v1/account/errors')
     expect(sent[0]!.init).toMatchObject({ method: 'POST', credentials: 'omit', keepalive: true })
     const body = JSON.parse(String(sent[0]!.init.body)) as Record<string, string>
     expect(body).toMatchObject({ name: 'TypeError', message: 'x is undefined', path: '/winkel/fiets' })
@@ -69,10 +69,10 @@ describe('reportErrors (decision 0019)', () => {
       bodies.push(JSON.parse(String(init.body)) as Record<string, string>)
       return new Response(null, { status: 204 })
     }) as typeof globalThis.fetch
-    const stop = reportErrors({ userUrl: 'https://admin.example.org', release: 'site@2026-11-17.1', fetch })
+    const stop = reportErrors({ accountUrl: 'https://admin.example.org', release: 'site@2026-11-17.1', fetch })
     page.dispatchEvent(errorEvent(new Error('one')))
     stop()
-    reportErrors({ userUrl: 'https://admin.example.org', release: 'not a release', fetch })
+    reportErrors({ accountUrl: 'https://admin.example.org', release: 'not a release', fetch })
     page.dispatchEvent(errorEvent(new Error('two')))
     expect(bodies.map(body => body.release)).toEqual(['site@2026-11-17.1', undefined])
   })

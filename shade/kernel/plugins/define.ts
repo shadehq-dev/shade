@@ -32,49 +32,49 @@ export interface PluginRequest {
   headers: Record<string, string | undefined>
   ip: string | null
   /**
-   * The user, on user routes only (`auth: 'user'` or `{ user: '<ability>' }`, decision 0011): their account's id,
-   * verified email address and user roles. Not an actor: `ctx.actor` is the plugin's own and a user holds no
-   * permissions. Pass it to `ownedBy` to read only the user's own rows, and to `inScope` for the rows of the scopes
+   * The account, on account routes only (`auth: 'account'` or `{ account: '<ability>' }`, decision 0011): their account's id,
+   * verified email address and account roles. Not an actor: `ctx.actor` is the plugin's own and an account holds no
+   * permissions. Pass it to `ownedBy` to read only the account's own rows, and to `inScope` for the rows of the scopes
    * where their roles give an ability.
    */
-  user?: PluginUser
+  account?: PluginAccount
 }
 
 /**
- * A user as a plugin's user route sees them (decision 0011). The email address is verified. `roles` are read from
- * the user's memberships on every request, never kept in the session, so a role taken away counts at once.
+ * An account as a plugin's account route sees them (decision 0011). The email address is verified. `roles` are read from
+ * the account's memberships on every request, never kept in the session, so a role taken away counts at once.
  */
-export interface PluginUser {
+export interface PluginAccount {
   id: string
   email: string
   /**
-   * The user's roles this plugin can see (decision 0011): its own, by their short name (`staff`), and the shared roles
+   * The account's roles this plugin can see (decision 0011): its own, by their short name (`host`), and the shared roles
    * of the plugins it requires, as `<plugin>:<role>`. Each with its scope (the id of a row of the role's scope table,
    * or null for a role without a scope) and every ability it gives, those of the roles it includes too, named the
    * same way (`bookings.read`; `appointments:bookings.read`).
    */
-  roles: readonly PluginUserRole[]
+  roles: readonly PluginAccountRole[]
 }
 
-/** One of a user's roles, as a plugin sees it (decision 0011); see `PluginUser.roles`. */
-export interface PluginUserRole {
+/** One of an account's roles, as a plugin sees it (decision 0011); see `PluginAccount.roles`. */
+export interface PluginAccountRole {
   role: string
   scope: string | null
   abilities: readonly string[]
 }
 
 /**
- * Who may call a plugin route; see `PluginRoute.auth`. `{ user: '<ability>' }` is a user route that needs an ability
- * of the user's roles (decision 0011): one of the plugin's own (`bookings.manage`), or one a plugin it requires gives
+ * Who may call a plugin route; see `PluginRoute.auth`. `{ account: '<ability>' }` is an account route that needs an ability
+ * of the account's roles (decision 0011): one of the plugin's own (`bookings.manage`), or one a plugin it requires gives
  * through a shared role (`appointments:bookings.read`).
  */
-export type PluginRouteAuth = 'session' | 'token' | 'public' | 'user' | { user: string }
+export type PluginRouteAuth = 'session' | 'token' | 'public' | 'account' | { account: string }
 
-/** How a route authenticates, whatever ability a user route needs. */
-export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'user'
+/** How a route authenticates, whatever ability an account route needs. */
+export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'account'
 
 /** The plugin routes' auth modes, for the loader's check of a manifest written in plain JavaScript. */
-export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'user']
+export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'account']
 
 /** The actions a manifest declares (`permissions.actions`, each with its classes), by name. */
 export function declaredActionsOf(permissions: { actions: Readonly<Record<string, unknown>> } | undefined): string[] {
@@ -82,30 +82,30 @@ export function declaredActionsOf(permissions: { actions: Readonly<Record<string
 }
 
 /**
- * How a route authenticates: its `auth`, `{ user: '<ability>' }` being a user route. An auth this SHADE does not know
+ * How a route authenticates: its `auth`, `{ account: '<ability>' }` being an account route. An auth this SHADE does not know
  * comes back as it is (the loader refuses it), never read as another mode.
  */
 export function routeAuthKind(route: Pick<PluginRoute, 'auth'>): PluginRouteAuthKind {
   const auth = route.auth ?? 'session'
-  return (typeof auth === 'object' && auth !== null ? 'user' : auth) as PluginRouteAuthKind
+  return (typeof auth === 'object' && auth !== null ? 'account' : auth) as PluginRouteAuthKind
 }
 
-/** The ability a user route needs (decision 0011), as the manifest names it; null for every other route. */
-export function routeUserAbility(route: Pick<PluginRoute, 'auth'>): string | null {
+/** The ability an account route needs (decision 0011), as the manifest names it; null for every other route. */
+export function routeAccountAbility(route: Pick<PluginRoute, 'auth'>): string | null {
   const auth = route.auth as unknown
   if (!auth || typeof auth !== 'object') return null
-  const ability = (auth as { user?: unknown }).user
+  const ability = (auth as { account?: unknown }).account
   return typeof ability === 'string' ? ability : null
 }
 
-/** A user route's rate limit when it declares none (decision 0011): 60 a minute per user. */
-export const DEFAULT_USER_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'user' } as const
+/** An account route's rate limit when it declares none (decision 0011): 60 a minute per account. */
+export const DEFAULT_USER_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'account' } as const
 
 /**
- * Every user route's limit per IP, counted before the session is read and on top of the route's own limit
+ * Every account route's limit per IP, counted before the session is read and on top of the route's own limit
  * (decision 0011): 300 a minute, so callers without a session cannot make the API read sessions endlessly.
  */
-export const USER_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
+export const ACCOUNT_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
 
 /**
  * A plugin's schedule (manifest part `schedules`, capability `schedule`; decision 0010 points 14 and 17): a short name
@@ -132,7 +132,7 @@ export interface PluginRoute {
   method: HttpMethod
   /**
    * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`user` → `/api/v1/user/<name>` (public
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`account` → `/api/v1/account/<name>` (public
    * role).
    */
   path: string
@@ -142,25 +142,25 @@ export interface PluginRoute {
    * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
    *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0008).
    *   Needs a `rateLimit`.
-   * - `user`: a user, signed in with a confirmed address (decision 0011), handed over as `request.user`; anyone else
-   *   gets 401. `{ user: '<ability>' }` also needs one of the user's roles to give that ability (decision 0011): 403
-   *   otherwise, before the handler runs, read from the user's memberships on every request. The user is not an
+   * - `account`: an account, signed in with a confirmed address (decision 0011), handed over as `request.account`; anyone else
+   *   gets 401. `{ account: '<ability>' }` also needs one of the account's roles to give that ability (decision 0011): 403
+   *   otherwise, before the handler runs, read from the account's memberships on every request. The account is not an
    *   actor: `ctx.actor` is the plugin's own (decision 0008), as on public routes. Only trusted plugins (server
    *   packages); the site's browser sends the session cookie, a request that changes something must come from the
    *   site's origin, and a request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A
-   *   user `GET` route must never change anything: the user's browser sends the cookie when another site links to it.
+   *   account `GET` route must never change anything: the account's browser sends the cookie when another site links to it.
    *   Use `POST`, `PUT`, `PATCH` or `DELETE` for every change.
    */
   auth?: PluginRouteAuth
   /**
    * Per-route rate limit, applied by the dispatcher: `limit` requests (a whole number, at least 1) per `windowMs`
    * (a whole number of milliseconds, at least 1000). Public routes must declare one, counted per IP (`key: 'ip'`).
-   * User routes count per IP or per user (`key: 'user'`, for user routes only), and get 60 a minute per user
-   * (`DEFAULT_USER_RATE_LIMIT`) unless they declare their own; every user route is also limited to 300 a minute per
-   * IP before the session is read (`USER_ROUTE_IP_LIMIT`). Session and token routes count per IP or per token. The
+   * Account routes count per IP or per account (`key: 'account'`, for account routes only), and get 60 a minute per account
+   * (`DEFAULT_USER_RATE_LIMIT`) unless they declare their own; every account route is also limited to 300 a minute per
+   * IP before the session is read (`ACCOUNT_ROUTE_IP_LIMIT`). Session and token routes count per IP or per token. The
    * loader refuses any other limit.
    */
-  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'user' }
+  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'account' }
   /**
    * Session routes only, experimental (decision 0005 point 15; the import plugin's file): the largest request body in
    * bytes, a whole number up to `PLUGIN_ROUTE_MAX_BODY` (10 MB), instead of the API's default (`BODY_LIMIT_BYTES`, 1 MB).
@@ -192,19 +192,19 @@ export interface PluginRoute {
    * 22). SHADE sets `Cache-Control` on every plugin route's answer, replacing the handler's own: `public,
    * max-age=<maxAgeSeconds>` (with `, stale-while-revalidate=<staleWhileRevalidateSeconds>` when given) on a 200 answer
    * that sets no cookie, `no-store` on everything else: other statuses, answers that set a cookie, and every route
-   * without `cache`. User, session and token routes are always `no-store`; the loader refuses `cache` on them and on
+   * without `cache`. Account, session and token routes are always `no-store`; the loader refuses `cache` on them and on
    * any other method. Shown in the route's `http` line (`GET /card.svg (public, cached 300 s, stale 60 s)`), so
    * changing it asks again.
    */
   cache?: PluginRouteCache
   /**
-   * How a public or user route appears in the API's OpenAPI document (decision 0011), so frontends get types for
+   * How a public or account route appears in the API's OpenAPI document (decision 0011), so frontends get types for
    * it: a summary, and the schemas its handler parses the query and body with. Only described; the handler still
    * parses.
    */
   doc?: { summary: string, description?: string, query?: z.ZodObject, body?: z.ZodType }
   /**
-   * Public and user routes only: what the route answers, as a schema of what a page can show (objects, lists, text,
+   * Public and account routes only: what the route answers, as a schema of what a page can show (objects, lists, text,
    * URLs, numbers, on/off, each maybe nothing; `answers.ts`). A client island may then keep the answer in an answer
    * state, its bindings checked when the page is saved and offered by the website editor (decision 0014). SHADE checks
    * every answer against it before sending it, and sends what it parsed (an object's unknown keys left out); an answer
@@ -213,7 +213,7 @@ export interface PluginRoute {
    */
   answer?: z.ZodType
   /**
-   * Public and user `GET` routes with an `answer` only (decision 0010 point 24): the topic of this request's answer
+   * Public and account `GET` routes with an `answer` only (decision 0010 point 24): the topic of this request's answer
    * (`order:<id>`), or nothing when it has none. A page that keeps the answer (a client island's call with
    * `repeat.realtime`) listens at the route's own address for server-sent events, and asks again as soon as the plugin
    * says the topic changed (`sendRealtimeUpdate`). Before a stream opens the route runs as for any call (its rate limit,
@@ -262,11 +262,11 @@ export interface ShadePlugin<N extends string = string> {
   /**
    * What it offers the plugins that require it (decision 0009). `collections`: its own collections whose actions
    * another plugin's `uses` may list, when that plugin requires this one; the rest of its collections stay its own.
-   * `userRoles` (shared roles, decision 0011): its own user roles whose abilities the user routes and `inScope` of a
+   * `accountRoles` (shared roles, decision 0011): its own account roles whose abilities the account routes and `inScope` of a
    * plugin that requires it may check; giving and taking them stays with this plugin. Signed and shown on the consent
    * screen; an update that shares more asks again. Any other key is refused.
    */
-  shares?: { collections?: readonly string[], userRoles?: readonly string[] }
+  shares?: { collections?: readonly string[], accountRoles?: readonly string[] }
   /**
    * Calls it offers the plugins that require it (decision 0053 point 3, D8; experimental): typed functions by name,
    * each with a Zod input and answer (`definePluginCalls`). A caller reaches them with `callPlugin`; trusted plugins
@@ -330,7 +330,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/user/<name>` (public/user). */
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/account/<name>` (public/account). */
     routes: PluginRoute[]
   }
 
@@ -341,7 +341,7 @@ export interface ShadePlugin<N extends string = string> {
      * `ActionRegistry` (declaration merging).
      */
     actions: Readonly<Partial<Record<PluginAction<N>, readonly ActionClass[]>>>
-    /** Default grants for editors and AI accounts (admin gets all; a plugin's actor only what `uses` lists). */
+    /** Default grants for editors and AI team members (admin gets all; a plugin's actor only what `uses` lists). */
     grants?: Partial<Record<GrantableRole, readonly PluginAction<N>[]>>
     /**
      * The plugin's team roles, by short name (`shop-manager`): custom roles of the plugin, given to editors on the Team
@@ -354,10 +354,10 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its schedules, its public and user routes and the
+   * never another plugin's) and its own actions its schedules, its public and account routes and the
    * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
    * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
-   * rights; these never add to them. Admins' actions (users, tokens, roles,
+   * rights; these never add to them. Admins' actions (accounts, tokens, roles,
    * settings, theme, plugins, the audit and error logs) and everything
    * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, rebuilds) can never be
    * listed. Not for untrusted plugins.
@@ -393,10 +393,10 @@ export interface ShadePlugin<N extends string = string> {
    * parameters, such as `{ http: {}, email: {}, network: { hosts: ['api.example.com'] } }`. Strict: a capability or
    * parameter SHADE doesn't know is refused. Each capability is allowed for trusted plugins, untrusted ones or both;
    * the loader refuses a required one the plugin's trust doesn't allow. `shade-plugin build` refuses a manifest whose
-   * parts need a capability it doesn't declare (its routes `http`, its schedules `schedule`, its user roles `users`…) and
+   * parts need a capability it doesn't declare (its routes `http`, its schedules `schedule`, its account roles `accounts`…) and
    * writes the declaration into the package, where the signature covers it; the install consent and the Plugins page
-   * are generated from it, and an update that asks for more asks again. Needing email or user accounts is a
-   * capability too (`email`, `users`; the manifest's `services` key is gone).
+   * are generated from it, and an update that asks for more asks again. Needing email or accounts is a
+   * capability too (`email`, `accounts`; the manifest's `services` key is gone).
    */
   capabilities?: PluginCapabilities
   /**
@@ -475,7 +475,7 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
   const problems: string[] = []
   const auth = routeAuthKind(route as Pick<PluginRoute, 'auth'>)
   if (auth !== 'public' || route.method !== 'GET') {
-    problems.push('only public GET routes may be cached: user, session and token answers are never kept (no-store)')
+    problems.push('only public GET routes may be cached: account, session and token answers are never kept (no-store)')
   }
   const seconds = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_ROUTE_CACHE_SECONDS
   if (!cache || typeof cache !== 'object' || Array.isArray(cache)) return [...problems, 'cache must be { maxAgeSeconds, staleWhileRevalidateSeconds? }']
@@ -489,13 +489,13 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
 /** A realtime topic (`PluginRoute.realtime`, `sendRealtimeUpdate`, a socket's topics): 1 to 200 letters, digits and `:._-`. */
 export const REALTIME_TOPIC = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/
 
-/** What is wrong with a route's `realtime` (decision 0010 point 24): a function, on a public or user GET route with an answer and no cache. */
+/** What is wrong with a route's `realtime` (decision 0010 point 24): a function, on a public or account GET route with an answer and no cache. */
 export function routeRealtimeProblems(route: { method: string, auth?: unknown, answer?: unknown, cache?: unknown }, realtime: unknown): string[] {
   if (realtime === undefined) return []
   if (typeof realtime !== 'function') return ['realtime must be a function of the request that gives its topic']
   const auth = routeAuthKind(route as Pick<PluginRoute, 'auth'>)
   const problems: string[] = []
-  if ((auth !== 'public' && auth !== 'user') || route.method !== 'GET') problems.push('only public and user GET routes have realtime updates')
+  if ((auth !== 'public' && auth !== 'account') || route.method !== 'GET') problems.push('only public and account GET routes have realtime updates')
   if (route.answer === undefined) problems.push('a realtime route says what it answers (answer)')
   if (route.cache !== undefined) problems.push('a realtime route is never cached')
   return problems

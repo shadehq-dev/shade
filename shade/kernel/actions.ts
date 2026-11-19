@@ -17,15 +17,22 @@ export const CORE_ACTIONS = [
   'settings.read',
   'settings.update',
   /**
-   * Read records that hold personal data: users, the email log. Admins only, never part of a custom role
+   * Read records that hold personal data: accounts, the email log. Admins only, never part of a custom role
    * (`settings.read` is, for the settings screens).
    */
   'private.read',
   /**
-   * Give and take users' roles, which plugins declare (decision 0011), on the user's screen. Admins only, never
+   * Give and take accounts' roles, which plugins declare (decision 0011), on the user's screen. Admins only, never
    * part of a custom role, never a plugin's: a role may let its members give roles themselves.
    */
-  'users.roles',
+  'accounts.roles',
+  /**
+   * See the organisations accounts belong to (decision 0054 point 8): their members, Memberships and invitations, which
+   * are personal data. Admins only, never part of a custom role.
+   */
+  'accounts.organisations.read',
+  /** Start, rename and delete organisations, invite to them and change their members (decision 0054 point 8). */
+  'accounts.organisations.manage',
 
   'team.read',
   'team.manage',
@@ -143,7 +150,9 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
   'settings.read': ['never-plugin', 'never-ai'],
   'settings.update': ['admin'],
   'private.read': ['admin'],
-  'users.roles': ['admin', 'in-person'],
+  'accounts.roles': ['admin', 'in-person'],
+  'accounts.organisations.read': ['admin'],
+  'accounts.organisations.manage': ['admin', 'in-person'],
   'team.read': ['admin', 'in-person'],
   'team.manage': ['admin', 'in-person'],
   // Not `admin`: a plugin's team role holds it, for its own plugin's roles only (`team/server/roles.ts`).

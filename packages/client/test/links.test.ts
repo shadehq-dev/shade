@@ -25,11 +25,11 @@ describe('signed links on a frontend\'s own page (decision 0055 point 7.8)', () 
   it('asks what a link shows and uses it, with the token in a POST body and no cookie', async () => {
     const { calls, fetch } = recording(() => Response.json(view))
     expect(await peekLink(link, { fetch, baseUrl: 'https://api.example.org/' })).toEqual(view)
-    expect(calls[0]!.url).toBe('https://api.example.org/api/v1/user/links/peek')
+    expect(calls[0]!.url).toBe('https://api.example.org/api/v1/account/links/peek')
     expect(calls[0]!.init).toMatchObject({ method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer' })
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual(link)
     await redeemLink(link, '2026-11-20T09:00:00.000Z', { fetch })
-    expect(calls[1]!.url).toBe('/api/v1/user/links/redeem')
+    expect(calls[1]!.url).toBe('/api/v1/account/links/redeem')
     expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ ...link, choice: '2026-11-20T09:00:00.000Z' })
   })
 

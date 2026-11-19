@@ -39,9 +39,9 @@ export function registerMediaUsers(name: string, find: (db: DbOrTx, mediaId: str
 
 /** Every registered answer's media users, in registration order. */
 export async function findMediaUsers(db: DbOrTx, mediaId: string): Promise<MediaUser[]> {
-  const users: MediaUser[] = []
-  for (const find of mediaUsers.values()) users.push(...await find(db, mediaId))
-  return users
+  const accounts: MediaUser[] = []
+  for (const find of mediaUsers.values()) accounts.push(...await find(db, mediaId))
+  return accounts
 }
 
 const contentChecks = createRegistry<(db: DbOrTx) => Promise<boolean>>('content check')

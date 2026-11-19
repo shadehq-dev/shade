@@ -13,14 +13,14 @@ export const ConsentBanner = defineComponent({
   props: {
     categories: { type: Array as PropType<PublishedConsentCategory[]>, required: true },
     words: { type: Object as PropType<ConsentWords>, required: true },
-    /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
+    /** The site data's `consentConfiguration` and the account API's address: where a choice needing proof is sent. */
     configuration: { type: String as PropType<string | null>, default: null },
-    userApiUrl: { type: String, default: undefined }
+    accountApiUrl: { type: String, default: undefined }
   },
   setup(props) {
     onMounted(() => startConsent())
     return () => {
-      const html = consentBannerHtml(props.categories, props.words, { configuration: props.configuration, ...(props.userApiUrl ? { userApiUrl: props.userApiUrl } : {}) })
+      const html = consentBannerHtml(props.categories, props.words, { configuration: props.configuration, ...(props.accountApiUrl ? { accountApiUrl: props.accountApiUrl } : {}) })
       return html ? h('div', { class: CONSENT_ROOT_CLASS, innerHTML: html }) : null
     }
   }

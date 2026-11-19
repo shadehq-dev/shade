@@ -129,7 +129,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `e2e/tests/media.spec.ts` also: an SVG uploaded and shown as an image, filtered with *SVG images*, no *Crop*,
   served with its policy; a hostile one refused with its reason.
 - `media.test.ts` also: replacing in place (same id, alt and focal point, old files gone; no PDF for an image, not
-  for AI users), cropping (focal point reset, refused outside the image or too small), sorting; video, audio and
+  for AI team members), cropping (focal point reset, refused outside the image or too small), sorting; video, audio and
   captions kept byte for byte, by signature whatever they claim, video up to 100 MB and captions up to 20 MB, each
   replaced only by its own kind. `sniff.test.ts`: the signatures (MP4 video brands, WebM's DocType, MP3's ID3 tag or
   frame header, WebVTT's header and UTF-8). `collections.test.ts`: a tree's video, poster and captions of the wrong

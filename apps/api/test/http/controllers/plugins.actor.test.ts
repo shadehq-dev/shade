@@ -13,7 +13,7 @@ import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { baseContext } from '../../../src/http/context.ts'
 import { testRuntimeOn } from '../../testing/app.ts'
-import { signUpUser } from '../../testing/auth.ts'
+import { signUpAccount } from '../../testing/auth.ts'
 
 /*
  * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
@@ -44,14 +44,14 @@ describe('a plugin acting as itself (decision 0008)', () => {
   })
 
   function runtime() {
-    return testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, userAuth: true })
+    return testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, accountAuth: true })
   }
 
   const call = (api: ReturnType<typeof createApp>, method: string, path: string, options: { cookie?: string, body?: unknown } = {}) => {
     const headers: Record<string, string> = { 'x-forwarded-for': '203.0.113.60', 'origin': SITE }
     if (options.cookie) headers.cookie = options.cookie
     if (options.body !== undefined) headers['content-type'] = 'application/json'
-    return api.request(`/api/v1/user${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
+    return api.request(`/api/v1/account${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
   const latestAudit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
@@ -79,10 +79,10 @@ describe('a plugin acting as itself (decision 0008)', () => {
 
   it('runs a user route as the plugin’s actor too; the user is still no actor', async () => {
     const api = createApp(runtime())
-    await test.db.delete(tables.users)
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-    const { cookie } = await signUpUser(api.request.bind(api), test.db, 'vera@example.test', { 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }, 'Vera')
+    await test.db.delete(tables.accounts)
+    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    const { cookie } = await signUpAccount(api.request.bind(api), test.db, 'vera@example.test', { 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }, 'Vera')
     const res = await call(api, 'GET', '/content-probe/mine', { cookie })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ actor: pluginActor('content-probe') })

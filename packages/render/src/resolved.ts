@@ -158,8 +158,8 @@ export type TemplateAction
     | { action: 'playInteraction', interaction: string, tree: string }
     /** `status`: the text state that says `copied` or `failed`. */
     | { action: 'copyText', text: TemplateValue, status?: string }
-    /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `user` keeps who is signed in. */
-    | { action: 'account', step: AccountStep, status: string, user?: string, form?: string }
+    /** A step of SHADE's own account routes (decision 0006): `status` says how it went, `account` keeps who is signed in. */
+    | { action: 'account', step: AccountStep, status: string, account?: string, form?: string }
     | { action: 'listenSocket', plugin: string, path: string, socket: string, params: Record<string, TemplateValue>, then: TemplateAction[] }
     | { action: 'sendSocket', socket: string, type: string, data: Record<string, TemplateValue> }
 

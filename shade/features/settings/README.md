@@ -86,7 +86,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 - **Who**: the action `maintenance.manage` (`kernel/actions.ts`): the admin role only; never a custom role's
   (`features/team/shared/roles.ts`), a plugin's, a token's or MCP's (class `admin`, `CEILINGS`).
 - **The gate**: `apps/api/src/http/middleware/maintenance.ts`: `maintenanceGate` (app-wide, `bootstrap/app.ts`),
-  `refuseVisitors` (the user API, after CORS, `routes/user.ts`), `allowTeamMember` (the team's API, once the session is
+  `refuseVisitors` (the account API, after CORS, `routes/account.ts`), `allowTeamMember` (the team's API, once the session is
   read, `http/middleware/auth.ts`). `http/errors.ts` sets `Retry-After: 120` and reports nothing.
 - **Background work**: the scheduler skips due times (`kernel/schedules/scheduler.ts`), the queue consumer claims nothing
   (`kernel/queue/consumer.ts`), processes stop and start again (`apps/api/src/bootstrap/processes.ts`), rebuilds wait

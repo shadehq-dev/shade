@@ -54,8 +54,8 @@ interface PlanContext {
  * System columns:
  * - main: `id uuid pk` (singleton: `id integer pk default 1 check (id = 1)`), `status entry_status not null
  *   default 'draft'` (only with drafts), `latest_version_id`, `published_version_id` (→ versions, set null),
- *   `published_at`, `created_at`, `updated_at`, `created_by`, `updated_by` (→ users, set null).
- * - versions: `id uuid pk`, `parent_id` (→ main, cascade), `version_note`, `version_author_id` (→ users),
+ *   `published_at`, `created_at`, `updated_at`, `created_by`, `updated_by` (→ accounts, set null).
+ * - versions: `id uuid pk`, `parent_id` (→ main, cascade), `version_note`, `version_author_id` (→ accounts),
  *   `version_created_at`, then the same data columns **without unique constraints or checks** (history repeats
  *   values, and must stay readable when options change). Repeater/join tables are mirrored under the versions
  *   table (`<versions>_<name>`).

@@ -5,8 +5,8 @@ const CONSENT_TEXT = 'I want to receive the launch announcements by email. I can
 
 const rateLimit = { limit: 120, windowMs: 60_000, key: 'ip' } as const
 
-/** The address of one of this plugin's public routes, on the user API the visitors reach. */
-const routeUrl = (ctx: ServiceContext, path: string) => `${(ctx.userUrl ?? 'http://localhost').replace(/\/+$/, '')}/api/v1/user/newsletter-probe${path}`
+/** The address of one of this plugin's public routes, on the account API the visitors reach. */
+const routeUrl = (ctx: ServiceContext, path: string) => `${(ctx.accountUrl ?? 'http://localhost').replace(/\/+$/, '')}/api/v1/account/newsletter-probe${path}`
 
 const token = (request: PluginRequest): string => (typeof request.query.token === 'string' ? request.query.token : '')
 

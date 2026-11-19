@@ -11,7 +11,7 @@ import type { Passkey } from '../composables/usePasskeys'
 const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
-const { user, fetch: refreshUser } = useSession()
+const { teamMember, fetch: refreshUser } = useSession()
 const passkeys = usePasskeys()
 
 // ─── two-factor ──────────────────────────────────────────────────────────────────────────────────
@@ -25,7 +25,7 @@ const setup = ref<TwoFactorSetup>()
 const busy = ref(false)
 const fieldError = ref<string>()
 
-// The SVG comes from uqr, built from our own server's otpauth link: rectangles only, no markup from users.
+// The SVG comes from uqr, built from our own server's otpauth link: rectangles only, no markup from team members.
 const qr = computed(() => setup.value ? renderSVG(setup.value.totpURI, { border: 1 }) : '')
 const secret = computed(() => setup.value ? new URL(setup.value.totpURI).searchParams.get('secret') ?? '' : '')
 
@@ -48,10 +48,10 @@ async function submitPassword() {
   fieldError.value = undefined
   try {
     if (intent.value === 'enable') {
-      setup.value = await $fetch<TwoFactorSetup>('/api/account/two-factor/start', { method: 'POST', body: { password: password.value } })
+      setup.value = await $fetch<TwoFactorSetup>('/api/me/two-factor/start', { method: 'POST', body: { password: password.value } })
       stage.value = 'scan'
     } else {
-      await $fetch('/api/account/two-factor/disable', { method: 'POST', body: { password: password.value } })
+      await $fetch('/api/me/two-factor/disable', { method: 'POST', body: { password: password.value } })
       await refreshUser({ force: true })
       toast.add({ title: t('team.security.twoFactorOff'), color: 'success' })
       cancel()
@@ -67,7 +67,7 @@ async function submitCode() {
   busy.value = true
   fieldError.value = undefined
   try {
-    await $fetch('/api/account/two-factor/confirm', { method: 'POST', body: { code: code.value } })
+    await $fetch('/api/me/two-factor/confirm', { method: 'POST', body: { code: code.value } })
     await refreshUser({ force: true })
     toast.add({ title: t('team.security.twoFactorOn'), description: t('team.security.twoFactorOnDescription'), color: 'success' })
     cancel()
@@ -110,7 +110,7 @@ async function addKey() {
   keyPasswordError.value = undefined
   try {
     try {
-      await $fetch('/api/account/passkeys/allow', { method: 'POST', body: { password: keyPassword.value } })
+      await $fetch('/api/me/passkeys/allow', { method: 'POST', body: { password: keyPassword.value } })
     } catch (error) {
       keyPasswordError.value = apiFormErrors(error)[0]?.message ?? apiErrorMessage(error)
       return
@@ -183,15 +183,15 @@ onMounted(async () => {
             {{ t('team.security.twoFactor') }}
           </p>
           <p class="text-sm text-muted">
-            {{ user?.twoFactorEnabled ? t('team.security.twoFactorEnabled') : t('team.security.twoFactorHelp') }}
+            {{ teamMember?.twoFactorEnabled ? t('team.security.twoFactorEnabled') : t('team.security.twoFactorHelp') }}
           </p>
         </div>
         <UButton
           v-if="stage === 'idle'"
-          :label="user?.twoFactorEnabled ? t('team.security.turnOff') : t('team.security.turnOn')"
-          :color="user?.twoFactorEnabled ? 'neutral' : 'primary'"
-          :variant="user?.twoFactorEnabled ? 'outline' : 'solid'"
-          @click="begin(user?.twoFactorEnabled ? 'disable' : 'enable')"
+          :label="teamMember?.twoFactorEnabled ? t('team.security.turnOff') : t('team.security.turnOn')"
+          :color="teamMember?.twoFactorEnabled ? 'neutral' : 'primary'"
+          :variant="teamMember?.twoFactorEnabled ? 'outline' : 'solid'"
+          @click="begin(teamMember?.twoFactorEnabled ? 'disable' : 'enable')"
         />
       </div>
 

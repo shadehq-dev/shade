@@ -7,8 +7,8 @@
 export const headOf = (html: string) => /<head(?:\s[^>]*)?>([\s\S]*?)<\/head\s*>/i.exec(html)?.[1] ?? ''
 
 export interface PolicyOptions {
-  /** Where the browser calls SHADE (forms, analytics, user accounts, shop): SHADE_USER_URL or SHADE_API_URL. */
-  userApiUrl: string
+  /** Where the browser calls SHADE (forms, analytics, accounts, shop): SHADE_ACCOUNT_URL or SHADE_API_URL. */
+  accountApiUrl: string
   /** Where SHADE serves media: images of live data blocks (decision 0017) come from there. */
   mediaBaseUrl?: string | undefined
   /** The page's own inline scripts: hashes, or its framework's nonce. */
@@ -25,10 +25,10 @@ export type PolicyDirective = [string, ...string[]]
  * - Scripts: the site's own files and the page's own inline scripts. `wasm-unsafe-eval` lets the Search block's
  *   Pagefind run its WebAssembly; it does not allow `eval`.
  * - Styles: the site's own files and the page's own inline styles: CSS put in some other way doesn't apply.
- * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only (and SHADE's media).
+ * - Calls: the site and SHADE's account API. Images, fonts and everything else: the site only (and SHADE's media).
  */
 export function policyDirectives(options: PolicyOptions): PolicyDirective[] {
-  const api = new URL(options.userApiUrl).origin
+  const api = new URL(options.accountApiUrl).origin
   const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
   return [
     ['default-src', '\'self\''],

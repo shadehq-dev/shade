@@ -5,7 +5,7 @@ import { baseContext } from '../context.ts'
 import { body } from '../input.ts'
 
 /*
- * Signed links on the user API (decision 0055 point 7.8; routes/user.ts). SHADE's own page: `GET /links?owner=&purpose=&token=`
+ * Signed links on the account API (decision 0055 point 7.8; routes/account.ts). SHADE's own page: `GET /links?owner=&purpose=&token=`
  * shows the link, its form POSTs the same fields back. A frontend's own page: `POST /links/peek` and `POST /links/redeem`
  * with the link in a JSON body, answering the same `LinkView` as data. The token is the permission (no cookie is read,
  * so a forged request needs the token itself); it travels in a POST body to be used, and the request log keeps the route,

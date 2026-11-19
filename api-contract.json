@@ -3,10 +3,16 @@
   "notes": {
     "0.1.0": [
       "The form builder's route POST /api/v1/user/forms/{id}/submit is gone: forms are the forms plugin's (decision 0049 point 3, batch E3a)",
-      "Payments moved to the official payments plugin (batch E2, 18 November 2026): core no longer serves POST /api/v1/user/payments/webhook; with the plugin installed, the same address is its public route."
+      "Payments moved to the official payments plugin (batch E2, 18 November 2026): core no longer serves POST /api/v1/user/payments/webhook; with the plugin installed, the same address is its public route.",
+      "Names for people (batch AC1, 19 November 2026): the site's sign-in API is /api/v1/account/* (was /api/v1/user/*), its own-account routes /delete, /confirm, /data and /consent-receipt sit directly under it, the session answer says account (was user) and the auth scheme is accountSession (was userSession); the team member's own routes /api/account/* are /api/me/*; the admin's /api/users/* are /api/accounts/*; no deprecation before 0.1.0 (decision 0009)"
     ]
   },
   "schemes": {
+    "accountSession": {
+      "in": "cookie",
+      "name": "shade_account.session_token",
+      "type": "apiKey"
+    },
     "dataToken": {
       "scheme": "bearer",
       "type": "http"
@@ -14,14 +20,1627 @@
     "readToken": {
       "scheme": "bearer",
       "type": "http"
-    },
-    "userSession": {
-      "in": "cookie",
-      "name": "shade_user.session_token",
-      "type": "apiKey"
     }
   },
   "operations": {
+    "POST /api/v1/account/confirm": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "token": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "password",
+            "token"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "POST /api/v1/account/consent-receipt": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "choices": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "granted": {
+                    "type": "boolean"
+                  },
+                  "key": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "pattern": "^[0-9a-f]{16}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "granted",
+                  "key",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            },
+            "configuration": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "receiptId": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choices",
+            "configuration",
+            "receiptId"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "GET /api/v1/account/data": {
+      "auth": "accountSession"
+    },
+    "POST /api/v1/account/delete": {
+      "auth": "accountSession",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "password"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "POST /api/v1/account/email/events/{token}": {
+      "auth": "none",
+      "parameters": {
+        "path token": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {}
+      }
+    },
+    "POST /api/v1/account/errors": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "message": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "path": {
+              "maxLength": 500,
+              "pattern": "^\\/",
+              "type": "string"
+            },
+            "release": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$",
+              "type": "string"
+            },
+            "stack": {
+              "maxLength": 8000,
+              "type": "string"
+            }
+          },
+          "required": [
+            "message",
+            "path"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "GET /api/v1/account/links": {
+      "auth": "none"
+    },
+    "POST /api/v1/account/links": {
+      "auth": "none",
+      "body": {
+        "type": "application/x-www-form-urlencoded",
+        "required": true,
+        "schema": {}
+      }
+    },
+    "POST /api/v1/account/links/peek": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "owner": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            },
+            "purpose": {
+              "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
+              "type": "string"
+            },
+            "token": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "owner",
+            "purpose",
+            "token"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "POST /api/v1/account/links/redeem": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "choice": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "owner": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            },
+            "purpose": {
+              "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
+              "type": "string"
+            },
+            "token": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "owner",
+            "purpose",
+            "token"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "GET /api/v1/account/organisations": {
+      "auth": "accountSession",
+      "answer": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "rank": {
+              "enum": [
+                "owner",
+                "manager",
+                "member"
+              ],
+              "type": "string"
+            },
+            "since": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "rank",
+            "since"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "POST /api/v1/account/organisations": {
+      "auth": "accountSession",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "GET /api/v1/account/organisations/{id}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "DELETE /api/v1/account/organisations/{id}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PATCH /api/v1/account/organisations/{id}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/organisations/{id}/invites": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            },
+            "rank": {
+              "default": "member",
+              "enum": [
+                "owner",
+                "manager",
+                "member"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "email"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "DELETE /api/v1/account/organisations/{id}/invites/{invite}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        "path invite": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "GET /api/v1/account/organisations/{id}/kept": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "kinds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "count",
+                "key",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "type": "object"
+      }
+    },
+    "DELETE /api/v1/account/organisations/{id}/members/{account}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path account": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PATCH /api/v1/account/organisations/{id}/members/{account}": {
+      "auth": "accountSession",
+      "parameters": {
+        "path account": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "rank": {
+              "enum": [
+                "owner",
+                "manager",
+                "member"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "rank"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "invites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "email",
+                "expired",
+                "expiresAt",
+                "id",
+                "rank"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rank": {
+                  "enum": [
+                    "owner",
+                    "manager",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "email",
+                "name",
+                "rank",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "enum": [
+              "owner",
+              "manager",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "invites",
+          "members",
+          "name",
+          "rank"
+        ],
+        "type": "object"
+      }
+    },
+    "GET /api/v1/account/organisations/{id}/roles": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "roles": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "accountId",
+                "roles"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "givenByRank": {
+                  "enum": [
+                    "owner",
+                    "manager"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "abilities",
+                "givenByRank",
+                "name",
+                "plugin",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/organisations/{id}/roles": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "role": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "take": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "account",
+            "role"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "roles": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "accountId",
+                "roles"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "givenByRank": {
+                  "enum": [
+                    "owner",
+                    "manager"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "abilities",
+                "givenByRank",
+                "name",
+                "plugin",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/password-reset": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "back": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "POST /api/v1/account/password-reset/confirm": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "token": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "password",
+            "token"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "GET /api/v1/account/session": {
+      "auth": "accountSession",
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "name"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/sign-in": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            },
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email",
+            "password"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "name"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/sign-out": {
+      "auth": "accountSession"
+    },
+    "POST /api/v1/account/sign-up": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "properties": {
+            "back": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "email": {
+              "maxLength": 320,
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "password": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "email",
+            "name",
+            "password"
+          ],
+          "type": "object"
+        }
+      }
+    },
     "GET /api/v1/content/collections/{slug}": {
       "auth": "readToken",
       "parameters": {
@@ -492,422 +2111,6 @@
           "schema": {
             "type": "string"
           }
-        }
-      }
-    },
-    "POST /api/v1/user/account/confirm": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "password": {
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            },
-            "token": {
-              "maxLength": 4096,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "password",
-            "token"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "POST /api/v1/user/account/consent-receipt": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "additionalProperties": false,
-          "properties": {
-            "choices": {
-              "items": {
-                "additionalProperties": false,
-                "properties": {
-                  "granted": {
-                    "type": "boolean"
-                  },
-                  "key": {
-                    "maxLength": 120,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "version": {
-                    "pattern": "^[0-9a-f]{16}$",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "granted",
-                  "key",
-                  "version"
-                ],
-                "type": "object"
-              },
-              "maxItems": 100,
-              "minItems": 1,
-              "type": "array"
-            },
-            "configuration": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            },
-            "receiptId": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "choices",
-            "configuration",
-            "receiptId"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "GET /api/v1/user/account/data": {
-      "auth": "userSession"
-    },
-    "POST /api/v1/user/account/delete": {
-      "auth": "userSession",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "password": {
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "password"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "POST /api/v1/user/email/events/{token}": {
-      "auth": "none",
-      "parameters": {
-        "path token": {
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      },
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {}
-      }
-    },
-    "POST /api/v1/user/errors": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "message": {
-              "maxLength": 1000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "name": {
-              "maxLength": 100,
-              "type": "string"
-            },
-            "path": {
-              "maxLength": 500,
-              "pattern": "^\\/",
-              "type": "string"
-            },
-            "release": {
-              "maxLength": 100,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$",
-              "type": "string"
-            },
-            "stack": {
-              "maxLength": 8000,
-              "type": "string"
-            }
-          },
-          "required": [
-            "message",
-            "path"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "GET /api/v1/user/links": {
-      "auth": "none"
-    },
-    "POST /api/v1/user/links": {
-      "auth": "none",
-      "body": {
-        "type": "application/x-www-form-urlencoded",
-        "required": true,
-        "schema": {}
-      }
-    },
-    "POST /api/v1/user/links/peek": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "additionalProperties": false,
-          "properties": {
-            "owner": {
-              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-              "type": "string"
-            },
-            "purpose": {
-              "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
-              "type": "string"
-            },
-            "token": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "owner",
-            "purpose",
-            "token"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "POST /api/v1/user/links/redeem": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "additionalProperties": false,
-          "properties": {
-            "choice": {
-              "maxLength": 200,
-              "type": "string"
-            },
-            "owner": {
-              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-              "type": "string"
-            },
-            "purpose": {
-              "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
-              "type": "string"
-            },
-            "token": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "owner",
-            "purpose",
-            "token"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "POST /api/v1/user/password-reset": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "back": {
-              "maxLength": 2048,
-              "type": "string"
-            },
-            "email": {
-              "maxLength": 320,
-              "type": "string"
-            }
-          },
-          "required": [
-            "email"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "POST /api/v1/user/password-reset/confirm": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "password": {
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            },
-            "token": {
-              "maxLength": 4096,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "password",
-            "token"
-          ],
-          "type": "object"
-        }
-      }
-    },
-    "GET /api/v1/user/session": {
-      "auth": "userSession",
-      "answer": {
-        "additionalProperties": false,
-        "properties": {
-          "user": {
-            "anyOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "email": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "email",
-                  "name"
-                ],
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "user"
-        ],
-        "type": "object"
-      }
-    },
-    "POST /api/v1/user/sign-in": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "email": {
-              "maxLength": 320,
-              "type": "string"
-            },
-            "password": {
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "email",
-            "password"
-          ],
-          "type": "object"
-        }
-      },
-      "answer": {
-        "additionalProperties": false,
-        "properties": {
-          "user": {
-            "anyOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "email": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "email",
-                  "name"
-                ],
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "user"
-        ],
-        "type": "object"
-      }
-    },
-    "POST /api/v1/user/sign-out": {
-      "auth": "userSession"
-    },
-    "POST /api/v1/user/sign-up": {
-      "auth": "none",
-      "body": {
-        "type": "application/json",
-        "required": true,
-        "schema": {
-          "properties": {
-            "back": {
-              "maxLength": 2048,
-              "type": "string"
-            },
-            "email": {
-              "maxLength": 320,
-              "type": "string"
-            },
-            "name": {
-              "maxLength": 120,
-              "minLength": 1,
-              "type": "string"
-            },
-            "password": {
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "email",
-            "name",
-            "password"
-          ],
-          "type": "object"
         }
       }
     }

@@ -16,7 +16,7 @@ import { valueOf, type Value } from './values.ts'
  * | `navigate`        | goes to a URL, through the same scheme allow-list as links             |
  * | `submitForm`      | submits a form of the island, by its id                                |
  * | `searchSite`      | searches the site's index (the build's), its results in state          |
- * | `callRoute`       | calls a plugin's public or user route (decision 0011, `callUserRoute`)     |
+ * | `callRoute`       | calls a plugin's public or account route (decision 0011, `callAccountRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
  * | `copyText`        | copies what an expression gives to the clipboard, how it went in state |
  * | `listenSocket`    | opens a plugin's socket (decision 0011 point 21.6), its messages in a socket state |
@@ -167,7 +167,7 @@ export type Action
     | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, challenge?: true | undefined, repeat?: { every: number, while: Expression, realtime?: true | undefined } | undefined }
     | { action: 'playInteraction', interaction: string }
     | { action: 'copyText', text: Expression, status?: Name | undefined }
-    | { action: 'account', step: AccountStep, status: Name, user?: Name | undefined, form?: string | undefined }
+    | { action: 'account', step: AccountStep, status: Name, account?: Name | undefined, form?: string | undefined }
     | { action: 'listenSocket', plugin: string, path: string, socket: Name, params?: Record<Name, Expression> | undefined, then?: Action[] | undefined }
     | { action: 'sendSocket', socket: Name, type: string, data?: Record<Name, Expression> | undefined }
 
@@ -184,11 +184,11 @@ export const MAX_ACTIONS = 16
 /** The most fields one route call sends, in its body and in its address each. */
 export const MAX_BODY_FIELDS = 16
 
-/** A plugin's name, as `callUserRoute` takes it (`@shadestack/client`). */
+/** A plugin's name, as `callAccountRoute` takes it (`@shadestack/client`). */
 export const PluginName = z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A plugin name such as wishlist or opening-hours')
 
 /**
- * A route of a plugin, as `callUserRoute` takes it: from `/`, segments of letters, digits, `-` and `_`, never `.`
+ * A route of a plugin, as `callAccountRoute` takes it: from `/`, segments of letters, digits, `-` and `_`, never `.`
  * or `..`, no query, no backslash or escape, so the call can't leave the plugin's routes.
  */
 export const RoutePath = z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+)+$|^\/$/, 'A route such as /items or /items/featured')
@@ -243,7 +243,7 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
   // What `text` gives, on the visitor's clipboard: a code to share, an address. `status` (text) says `copied` or
   // `failed`. Only on a visitor's gesture: never on `load`.
   z.strictObject({ action: z.literal('copyText'), text: Expression, status: Name.optional() }),
-  z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, user: Name.optional(), form: FormId.optional() }),
+  z.strictObject({ action: z.literal('account'), step: z.enum(ACCOUNT_STEPS), status: Name, account: Name.optional(), form: FormId.optional() }),
   z.strictObject({
     action: z.literal('listenSocket'),
     plugin: PluginName,

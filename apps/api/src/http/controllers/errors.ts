@@ -31,7 +31,7 @@ export const reportLimit = limitBody(SITE_ERROR_BODY_LIMIT, 'api.errors.errorRep
  */
 export const siteOrigin: MiddlewareHandler<AppEnv> = originGuard(siteRule, () => forbidden({ key: 'api.errors.errorReportsFromSiteOnly' }, 'Error reports are taken from the site only'))
 
-/** A browser error from the site (routes/user.ts: POST /api/v1/user/errors; no session). Answers 204. */
+/** A browser error from the site (routes/account.ts: POST /api/v1/account/errors; no session). Answers 204. */
 export async function report(c: Ctx) {
   await reportSiteError(baseContext(c.var.runtime, 'api'), await body(c, SiteErrorInput))
   return c.body(null, 204)

@@ -76,7 +76,7 @@ export default definePlugin({
         method: 'GET',
         path: '/google/calendars',
         auth: 'session',
-        handler: (ctx, request) => read(ctx, 'google', 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=10', request)
+        handler: (ctx, request) => read(ctx, 'google', 'https://www.googleapis.com/calendar/v3/accounts/me/calendarList?maxResults=10', request)
       }
     ]
   }

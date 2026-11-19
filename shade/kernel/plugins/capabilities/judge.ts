@@ -2,7 +2,7 @@ import type { ShadePlugin } from '../define.ts'
 import { manifestParts } from '../manifest-parts.ts'
 import { derivedCapabilities } from './lines.ts'
 import type { PluginTrustLevel } from '../trust.ts'
-import { isPlainObject } from '../user-roles.ts'
+import { isPlainObject } from '../account-roles.ts'
 import { resolveCapabilities, capabilityDeclarationProblems } from './resolve.ts'
 import { capabilityDefinition, capabilityNames, isCapabilityName } from './registry.ts'
 import type { CapabilityEnvironment, CapabilitySkipReason, CapabilityName, CapabilityValidation, ResolvedCapabilities, ResolvedCapability } from './types.ts'
@@ -49,8 +49,8 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
   if (!definition.available(env)) {
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable')])
   }
-  // Provider settings (§3.4): users needs user accounts on, as email needs email set up.
-  if (name === 'users' && env.usersOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up')])
+  // Provider settings (§3.4): accounts needs accounts on, as email needs email set up.
+  if (name === 'accounts' && env.accountsOn === false) return verdict('unavailable', [capabilityRefusal(plugin, name, 'not-set-up')])
   return { state: 'active' }
 }
 

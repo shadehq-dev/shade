@@ -8,11 +8,11 @@
     "nothing": "Er wordt niets bewaard over {email}.",
     "download": "Downloaden (JSON)",
     "kinds": {
-      "userAccount": "Account op de website",
+      "accountAccount": "Account op de website",
       "contacts": "Contact: hun e-mailadres, zoals je plugins het kennen",
       "contactsKept": "Een contact blijft zolang gegevens die de wet bewaart (zoals bestellingen) ernaar verwijzen.",
-      "userRoles": "Rollen op de website (van plugins)",
-      "userProfiles": "Wat plugins in het profiel van het account bewaren",
+      "accountRoles": "Rollen op de website (van plugins)",
+      "accountProfiles": "Wat plugins in het profiel van het account bewaren",
       "pluginKv": "Wat plugins voor hun account bewaren (kv)",
       "emailLog": "E-mails aan deze persoon",
       "mailingLists": "Mailinglijsten waarop de persoon staat, met het bewijs van toestemming",
@@ -39,7 +39,9 @@
       "fiscalRecords": "Fiscale stukken: facturen en creditfacturen op hun naam",
       "fiscalRecordsKept": "Wettelijk bewaard tot de datum bij elk stuk (zeven jaar vanaf het einde van het jaar van uitgifte).",
       "termsAcceptances": "Voorwaarden die ze accepteerden (van een winkel, de toestemming bij een afspraak)",
-      "termsAcceptancesKept": "Bewaard als bewijs van de overeenkomst of toestemming, voor de termijn onder Bewaartermijnen."
+      "termsAcceptancesKept": "Bewaard als bewijs van de overeenkomst of toestemming, voor de termijn onder Bewaartermijnen.",
+      "organisationMemberships": "Organisaties waar ze bij horen",
+      "organisationInvites": "Uitnodigingen voor een organisatie"
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

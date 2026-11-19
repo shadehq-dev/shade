@@ -279,7 +279,7 @@ describe('media service', () => {
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
   })
 
-  it('lets AI users change alt text only', async () => {
+  it('lets AI team members change alt text only', async () => {
     const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const media = await uploadMedia(admin(), { filename: 'a.jpg', data: await photo(20, 20) })
     expect((await updateMedia(as(ai), media.id, { alt: 'A green square' })).alt).toBe('A green square')
@@ -316,7 +316,7 @@ describe('media service', () => {
       .toEqual({ en: { alt: 'Our team' }, de: { alt: 'Unser Team' } })
     expect((await listMedia(admin(), {})).items[0]!.translations).toEqual({ en: { alt: 'Our team' }, de: { alt: 'Unser Team' } })
 
-    // An empty alt removes that language; AI users may translate too; unknown languages are refused.
+    // An empty alt removes that language; AI team members may translate too; unknown languages are refused.
     const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     expect((await updateMedia(as(ai), media.id, { translations: { en: { alt: '' }, de: { alt: 'Unser Team!' } } })).translations)
       .toEqual({ de: { alt: 'Unser Team!' } })

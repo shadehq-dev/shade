@@ -13,7 +13,7 @@ import { BaseUpdatedAt, type ValidationIssue } from '../../../kernel/common.ts'
 export const EmailTemplateLanguageTag = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
 
 /** How the Messages list groups the emails. */
-export const EMAIL_TEMPLATE_GROUPS = ['team', 'users', 'alerts', 'plugins'] as const
+export const EMAIL_TEMPLATE_GROUPS = ['team', 'accounts', 'alerts', 'plugins'] as const
 export type EmailTemplateGroup = (typeof EMAIL_TEMPLATE_GROUPS)[number]
 
 /**
@@ -51,14 +51,15 @@ export const EMAIL_TEMPLATES = {
   'team.password-reset': { group: 'team', placeholders: [NAME, SITE, LINK] },
   'team.email-change': { group: 'team', placeholders: [NAME, SITE, LINK] },
   'team.email-change-notice': { group: 'team', placeholders: [NAME, SITE, { name: 'newEmail', required: true }] },
-  'users.confirm': { group: 'users', placeholders: [NAME, SITE, LINK] },
-  'users.account-exists': { group: 'users', placeholders: [NAME, SITE, LINK] },
-  'users.password-reset': { group: 'users', placeholders: [NAME, SITE, LINK] },
+  'accounts.confirm': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
+  'accounts.account-exists': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
+  'accounts.password-reset': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
+  'accounts.organisation-invite': { group: 'accounts', placeholders: [SITE, { name: 'organisation' }, { name: 'membership' }, LINK] },
   'alerts.security': { group: 'alerts', placeholders: [SITE, { name: 'title' }, { name: 'items' }] },
   'alerts.backup-downloaded': { group: 'alerts', placeholders: [SITE, WHO, { name: 'backup' }, { name: 'takenAt' }] },
   'alerts.instance-exported': {
     group: 'alerts',
-    placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'teamMembers' }, { name: 'users' }]
+    placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'teamMembers' }, { name: 'accounts' }]
   },
   'alerts.audit-exported': { group: 'alerts', placeholders: [SITE, WHO, { name: 'format' }, { name: 'entries' }, { name: 'from' }, { name: 'to' }, { name: 'sha256' }] },
   'alerts.plugin-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'plugin', required: true }, { name: 'redirects' }] }

@@ -3,14 +3,14 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retention) in the docs is made of in the code, and its tests.
+What [Data retention](https://docs.shadehq.dev/guide/people-and-security/retention) in the docs is made of in the code, and its tests.
 
 ## Code
 
 - Service: `shade/features/retention/server/retention.ts`: `registerRetention`, `getRetention`, `updateRetention`,
   `previewPurge`, `purgeExpired`, `RETENTION_SCHEDULE`, and the kinds of the audit log and the kernel's request
   protection. Every other part registers its kinds in its own `server/kept-data.ts` (cleanup step 5): email,
-  users (tokens and their calls, `token-requests`; team members' sign-ins), visitors (their sign-ins), payments, entries (old versions), the trash (`trash`, 30 days, in `trash/server/trash.ts`, which deletes expired
+  accounts (tokens and their calls, `token-requests`; team members' sign-ins), visitors (their sign-ins), payments, entries (old versions), the trash (`trash`, 30 days, in `trash/server/trash.ts`, which deletes expired
   entries and then media), the plugin
   manager (backups); plugins through their manifest's `retention`. Stored in its own table `retention_periods`
   (`server/retention.sql.ts`, one row per kind with its days), saved under the `retention-periods` lock and audited on the target `retention`.

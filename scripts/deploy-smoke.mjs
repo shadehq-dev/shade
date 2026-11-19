@@ -235,7 +235,7 @@ try {
   check('worker: answers its health check as the worker container role, reaching Redis and Postgres', workerHealth.status === 200 && workerHealth.body.role === 'worker' && workerHealth.body.checks.redis === 'up' && workerHealth.body.checks.database === 'up', JSON.stringify(workerHealth))
   const workerRoutes = inside('worker', `
     const out = {}
-    for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/user/links', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status
+    for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/account/links', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status
     console.log(JSON.stringify(out))
   `)
   check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))
@@ -282,7 +282,7 @@ try {
   const created = compose(['exec', '-T', 'shade', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
   check('small: create-admin makes the first admin', created.status === 0, created.stderr || created.stdout)
   // The admin's page, signing in, an upload into the data volume, the file served, the content API with a read token,
-  // and the visitor routes (security.txt, the user API), all from the one container.
+  // and the visitor routes (security.txt, the account API), all from the one container.
   const flow = inside('shade', `
     const base = 'http://127.0.0.1:4000'
     const origin = ${JSON.stringify(SHADE_API_URL)}
@@ -305,7 +305,7 @@ try {
     out.content = (await fetch(base + '/api/v1/content/site', { headers: { authorization: 'Bearer ' + read } })).status
     out.security = (await fetch(base + '/.well-known/security.txt')).status
     // The site's error reports (always on the visitor routes): refused without the site's origin, never 404.
-    out.user = (await fetch(base + '/api/v1/user/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status
+    out.user = (await fetch(base + '/api/v1/account/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status
     console.log(JSON.stringify(out))
   `, `${password}\n`)
   check('small: serves the admin\'s page and signs the admin in', flow.page === 200 && flow.login === 200, JSON.stringify(flow))

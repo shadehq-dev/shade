@@ -5,25 +5,25 @@
  * (advanced mode), and `_routes.json` sends only these paths to it; on Netlify it is an Edge Function in
  * `.netlify/v1/edge-functions/` declared for only these paths. Every other request is a static file served without
  * it. What it does, as the site's Caddyfile:
- * - `/api/v1/user/*` to SHADE's user API, so the user's session cookie belongs to the site's domain;
+ * - `/api/v1/account/*` to SHADE's account API, so the user's session cookie belongs to the site's domain;
  * - `/_server-islands/*` to the site's Node server (personal blocks), answered `private, no-store`.
  * With `SHADE_PROXY_SECRET` set on the host (its runtime environment, never in this file or the build), the user
  * API's requests carry it in `X-Shade-Proxy-Secret` with the visitor's address as the host saw it (Cloudflare's
  * `CF-Connecting-IP`, Netlify's `context.ip`) in `X-Shade-Client-Ip`, so SHADE counts per-visitor limits per visitor,
- * not per host address. Only the user API gets it; the site's Node server never does.
+ * not per host address. Only the account API gets it; the site's Node server never does.
  * Plain Web APIs only, no imports: the file is copied into the build as it is (`staticHost`, `files.ts`).
  */
 
 /**
  * @typedef {object} ForwardTargets
- * @property {string} [userApiUrl] SHADE's user API (`USER_API_URL`), e.g. `https://api.example.com`.
+ * @property {string} [accountApiUrl] SHADE's account API (`ACCOUNT_API_URL`), e.g. `https://api.example.com`.
  * @property {string} [siteServerUrl] The site's Node server (`SITE_SERVER_URL`), e.g. `https://preview.example.com`.
  */
 
 /**
  * @typedef {object} ForwardRoute
  * @property {string} prefix
- * @property {'userApiUrl' | 'siteServerUrl'} target
+ * @property {'accountApiUrl' | 'siteServerUrl'} target
  * @property {readonly string[]} methods
  * @property {number} maxBody Bytes a request body may have.
  * @property {string | null} cacheControl Set on every answer (`null`: the upstream's own, else `no-store`).
@@ -31,9 +31,9 @@
 
 /** @type {readonly ForwardRoute[]} */
 export const FORWARD_ROUTES = [
-  // Every route of the user API (decision 0004): forms, sign-in, accounts, plugins' user and public routes. 10 MB is
+  // Every route of the account API (decision 0004): forms, sign-in, accounts, plugins' user and public routes. 10 MB is
   // above the API's own default limit (1 MB, BODY_LIMIT_BYTES), which stays the one that answers.
-  { prefix: '/api/v1/user/', target: 'userApiUrl', methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], maxBody: 10 * 1024 * 1024, cacheControl: null },
+  { prefix: '/api/v1/account/', target: 'accountApiUrl', methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], maxBody: 10 * 1024 * 1024, cacheControl: null },
   // Astro asks for an island with GET, or POST when its props are large.
   { prefix: '/_server-islands/', target: 'siteServerUrl', methods: ['GET', 'HEAD', 'POST'], maxBody: 1024 * 1024, cacheControl: 'private, no-store' }
 ]
@@ -115,7 +115,7 @@ export async function forward(request, targets, options = {}) {
     if (!DROPPED.has(name) && !HOST_HEADER.test(name)) headers.append(name, value)
   }
   if (clientIp) headers.set('x-forwarded-for', clientIp)
-  if (proxySecret && route.target === 'userApiUrl') {
+  if (proxySecret && route.target === 'accountApiUrl') {
     headers.set(PROXY_SECRET_HEADER, proxySecret)
     if (clientIp) headers.set(PROXY_CLIENT_HEADER, clientIp)
   }

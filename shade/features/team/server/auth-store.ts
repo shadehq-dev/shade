@@ -1,8 +1,8 @@
 import { and, eq, gt, inArray, lt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { hashPassword } from './crypto.ts'
-import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
+import { hashPassword } from '../../../kernel/passwords.ts'
+import { teamCredentials, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
 
 /*
  * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0006): auth.ts lets Better Auth
@@ -11,17 +11,17 @@ import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, au
  */
 
 /** A member's password sign-in: Better Auth's `credential` account. */
-const credential = (memberId: string) => and(eq(authAccounts.userId, memberId), eq(authAccounts.providerId, 'credential'))
+const credential = (memberId: string) => and(eq(teamCredentials.memberId, memberId), eq(teamCredentials.providerId, 'credential'))
 
 /**
- * Better Auth's copy of a member (`auth_users`), made or brought in step with their row: the address and name it signs
+ * Better Auth's copy of a member (`team_logins`), made or brought in step with their row: the address and name it signs
  * in by. Made when the member gets a password.
  */
-async function keepAuthUser(tx: DbOrTx, memberId: string): Promise<void> {
+async function keepTeamLogin(tx: DbOrTx, memberId: string): Promise<void> {
   const [member] = await tx.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
   if (!member) return
-  await tx.insert(authUsers).values({ id: memberId, email: member.email, name: member.name })
-    .onConflictDoUpdate({ target: authUsers.id, set: { email: member.email, name: member.name, updatedAt: new Date() } })
+  await tx.insert(teamLogins).values({ id: memberId, email: member.email, name: member.name })
+    .onConflictDoUpdate({ target: teamLogins.id, set: { email: member.email, name: member.name, updatedAt: new Date() } })
 }
 
 /**
@@ -32,16 +32,16 @@ async function keepAuthUser(tx: DbOrTx, memberId: string): Promise<void> {
 export async function followTeamMember(tx: DbOrTx, memberId: string, options: { confirmed?: boolean } = {}): Promise<void> {
   const [member] = await tx.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
   if (!member) return
-  await tx.update(authUsers)
+  await tx.update(teamLogins)
     .set({ email: member.email, name: member.name, ...(options.confirmed ? { emailVerified: true } : {}), updatedAt: new Date() })
-    .where(eq(authUsers.id, memberId))
+    .where(eq(teamLogins.id, memberId))
 }
 
 /** Stores a password hash as the member's credential (made or replaced), with Better Auth's copy of them. */
 export async function storePasswordHash(tx: DbOrTx, memberId: string, passwordHash: string): Promise<void> {
-  await keepAuthUser(tx, memberId)
-  const updated = await tx.update(authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(memberId)).returning({ id: authAccounts.id })
-  if (!updated.length) await tx.insert(authAccounts).values({ accountId: memberId, providerId: 'credential', userId: memberId, password: passwordHash })
+  await keepTeamLogin(tx, memberId)
+  const updated = await tx.update(teamCredentials).set({ password: passwordHash, updatedAt: new Date() }).where(credential(memberId)).returning({ id: teamCredentials.id })
+  if (!updated.length) await tx.insert(teamCredentials).values({ providerAccountId: memberId, providerId: 'credential', memberId, password: passwordHash })
 }
 
 /**
@@ -55,45 +55,45 @@ export async function setPasswordOf(tx: DbOrTx, memberId: string, newPassword: s
 
 /** The member's password hash, or null when they have none (an AI account, an invitation not used yet). */
 export async function passwordHashOf(db: DbOrTx, memberId: string): Promise<string | null> {
-  const [account] = await db.select({ password: authAccounts.password }).from(authAccounts).where(credential(memberId))
+  const [account] = await db.select({ password: teamCredentials.password }).from(teamCredentials).where(credential(memberId))
   return account?.password ?? null
 }
 
 /** Takes a member's password away (made an AI account): they can no longer sign in with one. */
 export async function removePassword(tx: DbOrTx, memberId: string): Promise<void> {
-  await tx.delete(authAccounts).where(credential(memberId))
+  await tx.delete(teamCredentials).where(credential(memberId))
 }
 
 /** Ends every session of these members. */
 export async function endTeamSessions(tx: DbOrTx, memberIds: readonly string[]): Promise<void> {
-  if (memberIds.length) await tx.delete(authSessions).where(inArray(authSessions.userId, [...memberIds]))
+  if (memberIds.length) await tx.delete(teamSessions).where(inArray(teamSessions.memberId, [...memberIds]))
 }
 
 /** Removes a member's two-factor (secret and backup codes): they sign in with their password next time. */
 export async function removeTwoFactor(tx: DbOrTx, memberId: string): Promise<void> {
-  await tx.update(authUsers).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(authUsers.id, memberId))
-  await tx.delete(authTwoFactors).where(eq(authTwoFactors.userId, memberId))
+  await tx.update(teamLogins).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(teamLogins.id, memberId))
+  await tx.delete(teamTwoFactors).where(eq(teamTwoFactors.memberId, memberId))
 }
 
 /** Which of these members have two-factor on (confirmed in an app). */
 export async function withTwoFactor(db: DbOrTx, memberIds: readonly string[]): Promise<Set<string>> {
   if (!memberIds.length) return new Set()
-  const rows = await db.select({ id: authUsers.id }).from(authUsers).where(and(inArray(authUsers.id, [...memberIds]), eq(authUsers.twoFactorEnabled, true)))
+  const rows = await db.select({ id: teamLogins.id }).from(teamLogins).where(and(inArray(teamLogins.id, [...memberIds]), eq(teamLogins.twoFactorEnabled, true)))
   return new Set(rows.map(row => row.id))
 }
 
 /** The second factors a team member has set up: two-factor confirmed in an app, and passkeys. */
 export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
   const twoFactorOn = (await withTwoFactor(db, [memberId])).has(memberId)
-  const [app] = await db.select({ id: authTwoFactors.id }).from(authTwoFactors).where(and(eq(authTwoFactors.userId, memberId), eq(authTwoFactors.verified, true))).limit(1)
-  const [key] = await db.select({ id: authPasskeys.id }).from(authPasskeys).where(eq(authPasskeys.userId, memberId)).limit(1)
+  const [app] = await db.select({ id: teamTwoFactors.id }).from(teamTwoFactors).where(and(eq(teamTwoFactors.memberId, memberId), eq(teamTwoFactors.verified, true))).limit(1)
+  const [key] = await db.select({ id: teamPasskeys.id }).from(teamPasskeys).where(eq(teamPasskeys.memberId, memberId)).limit(1)
   return { twoFactor: twoFactorOn && !!app, passkey: !!key }
 }
 
 /** Deletes expired sessions and Better Auth's expired one-time values: how many. */
 export async function purgeExpiredSignIns(db: DbOrTx, before: Date): Promise<number> {
-  const sessions = await db.delete(authSessions).where(lt(authSessions.expiresAt, before)).returning({ id: authSessions.id })
-  const codes = await db.delete(authVerifications).where(lt(authVerifications.expiresAt, before)).returning({ id: authVerifications.id })
+  const sessions = await db.delete(teamSessions).where(lt(teamSessions.expiresAt, before)).returning({ id: teamSessions.id })
+  const codes = await db.delete(teamVerifications).where(lt(teamVerifications.expiresAt, before)).returning({ id: teamVerifications.id })
   return sessions.length + codes.length
 }
 
@@ -107,23 +107,23 @@ export interface TwoFactorValues {
 /** Up to `limit` two-factor rows after `after` (by id) whose values do not start with `prefix` (the current key's). */
 export async function twoFactorValuesToReseal(db: DbOrTx, prefix: string, after: string, limit: number): Promise<TwoFactorValues[]> {
   const like = `${prefix}%`
-  return db.select({ id: authTwoFactors.id, secret: authTwoFactors.secret, backupCodes: authTwoFactors.backupCodes }).from(authTwoFactors)
-    .where(and(after ? gt(authTwoFactors.id, after) : undefined, or(sql`${authTwoFactors.secret} not like ${like}`, sql`${authTwoFactors.backupCodes} not like ${like}`)))
-    .orderBy(authTwoFactors.id).limit(limit)
+  return db.select({ id: teamTwoFactors.id, secret: teamTwoFactors.secret, backupCodes: teamTwoFactors.backupCodes }).from(teamTwoFactors)
+    .where(and(after ? gt(teamTwoFactors.id, after) : undefined, or(sql`${teamTwoFactors.secret} not like ${like}`, sql`${teamTwoFactors.backupCodes} not like ${like}`)))
+    .orderBy(teamTwoFactors.id).limit(limit)
 }
 
 /** How many two-factor rows have a value that does not start with `prefix` (the current key's). */
 export async function countTwoFactorValuesToReseal(db: DbOrTx, prefix: string): Promise<number> {
   const like = `${prefix}%`
-  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(authTwoFactors)
-    .where(sql`not (${authTwoFactors.secret} like ${like} and ${authTwoFactors.backupCodes} like ${like})`)
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(teamTwoFactors)
+    .where(sql`not (${teamTwoFactors.secret} like ${like} and ${teamTwoFactors.backupCodes} like ${like})`)
   return row?.count ?? 0
 }
 
 /** Replaces a two-factor row's values, only while they are still `read`'s: true when it did. */
 export async function replaceTwoFactorValues(db: DbOrTx, read: TwoFactorValues, next: { secret: string, backupCodes: string }): Promise<boolean> {
-  const updated = await db.update(authTwoFactors).set(next)
-    .where(and(eq(authTwoFactors.id, read.id), eq(authTwoFactors.secret, read.secret), eq(authTwoFactors.backupCodes, read.backupCodes)))
-    .returning({ id: authTwoFactors.id })
+  const updated = await db.update(teamTwoFactors).set(next)
+    .where(and(eq(teamTwoFactors.id, read.id), eq(teamTwoFactors.secret, read.secret), eq(teamTwoFactors.backupCodes, read.backupCodes)))
+    .returning({ id: teamTwoFactors.id })
   return updated.length > 0
 }

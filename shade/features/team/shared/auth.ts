@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Actor, ApiTokenKind, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
 import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
-// Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
+// Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where team members and tokens are made.
 export { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via }
 
 const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
@@ -45,7 +45,7 @@ export type AdminLocale = z.infer<typeof AdminLocale>
 export const SetOwnLocaleInput = z.object({ locale: AdminLocale })
 export type SetOwnLocaleInput = z.infer<typeof SetOwnLocaleInput>
 
-/** A user as returned by the API. Never includes the password hash. */
+/** A team member as returned by the API. Never includes the password hash. */
 export const TeamMember = z.object({
   id: Id,
   email: z.string(),
@@ -53,7 +53,7 @@ export const TeamMember = z.object({
   role: TeamRole,
   /**
    * Editors only: their custom role (decision 0006), whose grants replace the editor defaults (decision 0050 point 3).
-   * `grants` lets the admin check permissions for the signed-in user (`useCan`), hide and lock fields by their field
+   * `grants` lets the admin check permissions for the signed-in team member (`useCan`), hide and lock fields by their field
    * rules (`fields`) and show the Team screen to a holder of `team.roles.give`.
    */
   customRole: z.object({
@@ -94,9 +94,9 @@ export const CreateTeamMemberInput = z.object({
   email: Email,
   name: TeamMemberName,
   role: TeamRole,
-  /** Optional: ai users and invite-style accounts have no password (API tokens only). */
+  /** Optional: ai team members and invite-style accounts have no password (API tokens only). */
   password: Password.optional(),
-  /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
+  /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI team members. */
   invite: z.boolean().optional(),
   /** Editors only: a custom role (decision 0006). */
   customRole: CustomRoleKey.nullable().optional()
@@ -134,14 +134,14 @@ export const ChangePasswordInput = z.object({
   /** Required when changing your own password. */
   currentPassword: z.string().max(256).optional(),
   newPassword: Password,
-  /** Admins may set another user's password; omit for your own. */
-  userId: Id.optional()
+  /** Admins may set another team member's password; omit for your own. */
+  memberId: Id.optional()
 })
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
- * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
+ * `mcp`: MCP endpoint (ai-role team members only). `data`: the data API for its collections (decision 0017).
  * `program`: one of the client's programs (decision 0002 point 14): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
  * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
@@ -172,7 +172,7 @@ export const CreateApiTokenInput = z.object({
   /** Never `program`: a program's token is made when an admin approves the program (decision 0002 point 14). */
   kind: ApiTokenKind.exclude(['program']),
   /**
-   * Team member the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token
+   * Team member the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role team member; an `automation` token
    * always belongs to the caller.
    */
   teamMemberId: Id.optional(),
@@ -217,11 +217,11 @@ export interface TokenRequest {
 }
 
 /**
- * Answer of `POST /api/auth/login`: the signed-in user, or — for editors with two-factor — a request for the code
+ * Answer of `POST /api/auth/login`: the signed-in team member, or — for editors with two-factor — a request for the code
  * (`POST /api/auth/two-factor`), with a short-lived cookie that remembers the password step.
  */
 export const LoginResponse = z.union([
-  z.object({ twoFactorRequired: z.literal(false), user: TeamMember }),
+  z.object({ twoFactorRequired: z.literal(false), teamMember: TeamMember }),
   z.object({ twoFactorRequired: z.literal(true) })
 ])
 export type LoginResponse = z.infer<typeof LoginResponse>

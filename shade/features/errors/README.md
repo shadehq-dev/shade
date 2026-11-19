@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-security/errors) in the docs is made of in the code, and its tests.
+What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-security/errors) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -48,9 +48,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     switch, throttle, audit and email; it refuses a rule not registered as `raised`). Errors registers `limits`,
     `email-suppressed`, `outside-service` and `new-error` (what browsers reported, site errors and plugins' admin parts,
     only counted; server errors quoted scrubbed in 120 characters). The others: `failed-sign-ins`, `new-token`, `admins`
-    (users created as admins, role and custom role changes, admins made active again, `roles.create` and
-    `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `user-roles` in
-    `features/users/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one plugin acting as
+    (accounts created as admins, role and custom role changes, admins made active again, `roles.create` and
+    `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `account-roles` in
+    `features/accounts/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one plugin acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0008) in
     `features/plugin-manager/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `feature-health`
     (raised) in `features/health/server/alerts.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
@@ -100,8 +100,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 - **Capture points (API):**
   - `apps/api/src/http/errors.ts` — `onError` records every 500 and every `UNAVAILABLE` (503) `ShadeError`
     (`source: 'api'`, request id, method, path; a report without a request takes the id of the request or queued job that is running, `kernel/log-context.ts`, a browser's report none) and counts a refusal for `c.var.ctx.actor`, or for the plugin when a
-    plugin acting as itself was refused, neither waited for. The users' sign-in throws errors that are not Better
-    Auth's own refusals on to it (`refusalOf`, `shade/features/users/server/auth.ts`).
+    plugin acting as itself was refused, neither waited for. The accounts' sign-in throws errors that are not Better
+    Auth's own refusals on to it (`refusalOf`, `shade/features/accounts/server/auth.ts`).
   - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
     not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
   - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
@@ -134,11 +134,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     overflow group.
     Answers 204. The admin's side: `PluginPart` and `reportPluginPartError` (`apps/admin/app/utils/plugin-parts.ts`),
     once per part and message while the admin is open.
-  - `POST /api/v1/user/errors` in `routes/user.ts` (public role, in the OpenAPI document): `siteOrigin` (the
+  - `POST /api/v1/account/errors` in `routes/account.ts` (public role, in the OpenAPI document): `siteOrigin` (the
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
-    ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the user API's (the site and the
+    ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the account API's (the site and the
     listed frontends, no credentials).
-- **Client:** `reportErrors({ userUrl, enabled?, maxPerPage?, release? })` in `packages/client/src/errors.ts`. A
+- **Client:** `reportErrors({ accountUrl, enabled?, maxPerPage?, release? })` in `packages/client/src/errors.ts`. A
   report may name the site build it came from (`release`, letters, digits and `._@+-`): kept as the group's `release`
   and sent on as the error's release (`ReportedError.release`), where SHADE's own errors carry SHADE's version.
 
@@ -156,7 +156,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Lines and accounts on an alert | 10 and 100 | `alerts.ts` |
 | A server error's message in an alert | 120 characters | `alerts.ts` |
 | New site groups per hour, then overflow | 100 | `SITE_GROUPS_PER_HOUR` |
-| Site report size and rate | 16 KB; 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/user.ts` |
+| Site report size and rate | 16 KB; 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/account.ts` |
 | Reports per page load | 5 | `reportErrors`' `maxPerPage` |
 | Plugins' admin parts: report size and rate | 16 KB; 30 per account per ten minutes | `routes/api.ts`, `partLimit` |
 | New groups of plugins' admin parts per hour, then overflow | 50 | `PLUGIN_PART_GROUPS_PER_HOUR` |
@@ -164,7 +164,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
 | Fingerprint frames | 5 | `FINGERPRINT_FRAMES` |
-| Passwords waiting to be checked | 50 per line (the team's and users' apart), 10 seconds each, then 503 in the log | `PASSWORD_HASH_LINE` (`crypto.ts`) |
+| Passwords waiting to be checked | 50 per line (the team's and accounts' apart), 10 seconds each, then 503 in the log | `PASSWORD_HASH_LINE` (`crypto.ts`) |
 | An untrusted plugin's calls and outgoing requests | 600 a minute per plugin, across every container | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
 | A rate-limited request while Redis does not answer | 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
 | An error sent outside | 5 seconds, a warning at most once a minute | `ERROR_SEND_TIMEOUT_MS` (`forwarding.ts`) |

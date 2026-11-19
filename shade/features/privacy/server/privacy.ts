@@ -40,7 +40,7 @@ export interface PersonalDataSource {
    */
   outsideDatabase?: boolean
   /**
-   * The source deletes the accounts themselves (core's user accounts): erased after every other source, so a plugin's
+   * The source deletes the accounts themselves (core's accounts): erased after every other source, so a plugin's
    * rows that refer to an account, which go with it on delete cascade, are still found and counted by its own erase.
    */
   accounts?: boolean
@@ -51,7 +51,7 @@ export interface PersonalDataSource {
   contacts?: boolean
   /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
-   * (`userReference`, decision 0011) or to a contact (`contactReference`, decision 0053 point 6) must be listed in a
+   * (`accountReference`, decision 0011) or to a contact (`contactReference`, decision 0053 point 6) must be listed in a
    * source that erases, or the plugin does not load.
    */
   tables?: readonly PgTable[]
@@ -60,13 +60,13 @@ export interface PersonalDataSource {
 const sources = new Map<string, PersonalDataSource>()
 
 /**
- * Tables whose rows are people's own accounts (users, decision 0011), by name, registered by the part that owns
+ * Tables whose rows are people's own accounts (accounts, decision 0011), by name, registered by the part that owns
  * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
  * By name, not by object: a server package's copy of a table still counts.
  */
 const accountTables = new Set<string>()
 
-/** Adds a table of people's accounts (the users part's `users`). */
+/** Adds a table of people's accounts (the accounts part's `accounts`). */
 export function registerAccountTable(table: PgTable): void {
   accountTables.add(getTableName(table))
 }
@@ -83,7 +83,7 @@ export function isAccountTable(table: PgTable): boolean {
  */
 const coveredTableReaders: ((plugin: object) => readonly string[])[] = []
 
-/** Adds a reader of the account tables a part covers for a plugin (users: its profile table). */
+/** Adds a reader of the account tables a part covers for a plugin (accounts: its profile table). */
 export function registerCoveredAccountTables(reader: (plugin: object) => readonly string[]): void {
   coveredTableReaders.push(reader)
 }
@@ -94,8 +94,8 @@ export function coveredAccountTables(plugin: object): Set<string> {
 }
 
 /**
- * Where people's accounts are found by email address (users, decision 0011), registered by the part that owns them,
- * so data kept by account id (kv's `forUser`) is found and erased with the person without privacy reading that table.
+ * Where people's accounts are found by email address (accounts, decision 0011), registered by the part that owns them,
+ * so data kept by account id (kv's `forAccount`) is found and erased with the person without privacy reading that table.
  */
 export interface AccountDirectory {
   /** The ids of the accounts with this address (lowercase). */
@@ -106,7 +106,7 @@ export interface AccountDirectory {
 
 let accountDirectory: AccountDirectory | null = null
 
-/** Sets where people's accounts are found (the users part's). */
+/** Sets where people's accounts are found (the accounts part's). */
 export function registerAccountDirectory(directory: AccountDirectory): void {
   accountDirectory = directory
 }
@@ -125,6 +125,23 @@ export function registerContactTable(table: PgTable): void {
 /** True for a table of contacts. */
 export function isContactTable(table: PgTable): boolean {
   return contactTables.has(getTableName(table))
+}
+
+/**
+ * Tables of organisations (decision 0054 point 7), by name, registered by the part that owns them (accounts): a plugin
+ * table whose rows go with an organisation (`organisationReference`) holds people's data too, so a personal data source
+ * must list it.
+ */
+const organisationTables = new Set<string>()
+
+/** Adds a table of organisations (the accounts part's `organisations`). */
+export function registerOrganisationTable(table: PgTable): void {
+  organisationTables.add(getTableName(table))
+}
+
+/** True for a table of organisations. */
+export function isOrganisationTable(table: PgTable): boolean {
+  return organisationTables.has(getTableName(table))
 }
 
 /** Where a person's contacts are found (the contacts part's), so privacy reads no table of its own. */
@@ -156,7 +173,7 @@ export async function isAccount(db: DbOrTx, id: string): Promise<boolean> {
 }
 
 /**
- * Data a part keeps by account id rather than by address (kv's `forUser`, decision 0018): found, exported and erased
+ * Data a part keeps by account id rather than by address (kv's `forAccount`, decision 0018): found, exported and erased
  * with the person (by the accounts with their address), and erased when the account itself is deleted
  * (`eraseAccountData`).
  */
@@ -243,7 +260,7 @@ async function collect(ctx: ServiceContext, email: string) {
 /**
  * A user's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
  * finds for their address. No permission of SHADE's: the caller passes the signed-in user's account, which is always one
- * with a confirmed address (`readUserSession`), or null (UNAUTHORIZED). Confirming takes the link from the email and the account's
+ * with a confirmed address (`readAccountSession`), or null (UNAUTHORIZED). Confirming takes the link from the email and the account's
  * password (decision 0006), and a password reset confirms by replacing the password and ending every session, so
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */

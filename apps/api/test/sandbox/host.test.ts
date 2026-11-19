@@ -203,7 +203,7 @@ describe('the sandbox', () => {
     // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
     const [stored] = await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'hits')))
-    expect(stored).toMatchObject({ counter: 20, value: null, userId: null })
+    expect(stored).toMatchObject({ counter: 20, value: null, accountId: null })
     // A package that declares capabilities without kv gets no kv: refused, counted for the plugin, nothing written.
     await test.db.insert(tables.untrustedPlugins).values({
       name: 'nokv',

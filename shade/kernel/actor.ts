@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id } from './common.ts'
 
 /*
- * Who performs a call (decision 0004: the kernel's own types). Users (editors, tokens) and the API build actors;
+ * Who performs a call (decision 0004: the kernel's own types). Accounts (editors, tokens) and the API build actors;
  * permissions check them. Browser-safe: the admin uses these too.
  */
 

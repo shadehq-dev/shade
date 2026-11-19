@@ -1,4 +1,4 @@
-import { USER_API_PREFIX } from '../routes/user.ts'
+import { ACCOUNT_API_PREFIX } from '../routes/account.ts'
 import { HEALTH_PATH } from '../routes/web.ts'
 
 /**
@@ -9,11 +9,11 @@ import { HEALTH_PATH } from '../routes/web.ts'
  *
  * The domains:
  * - `api`: SHADE_API_URL's host. The team's API, the content API, MCP, uploads and the admin screens go to the admin
- *   container; the user API (`/api/v1/user/*`) to the public one. Never `/api/v1/content` to public here: build tokens
+ *   container; the account API (`/api/v1/account/*`) to the public one. Never `/api/v1/content` to public here: build tokens
  *   are refused there (deploy/compose.yml's notes).
  * - `admin`: SHADE_ADMIN_URL's host, when the admin has an address of its own: the same admin container.
- * - `site`: the site's domain, when SHADE serves one: the site's container, and its user API to public, so visitors'
- *   sign-in cookies stay on the site's own domain (SHADE_USER_URL).
+ * - `site`: the site's domain, when SHADE serves one: the site's container, and its account API to public, so visitors'
+ *   sign-in cookies stay on the site's own domain (SHADE_ACCOUNT_URL).
  * The worker gets no route: it serves only its health check.
  */
 
@@ -30,10 +30,10 @@ export interface ProxyRoute {
 }
 
 export const PROXY_ROUTES: readonly ProxyRoute[] = [
-  { name: 'user-api', domain: 'api', pathPrefix: `${USER_API_PREFIX}/`, to: 'public' },
+  { name: 'account-api', domain: 'api', pathPrefix: `${ACCOUNT_API_PREFIX}/`, to: 'public' },
   { name: 'api', domain: 'api', to: 'admin' },
   { name: 'admin', domain: 'admin', to: 'admin' },
-  { name: 'site-user-api', domain: 'site', pathPrefix: `${USER_API_PREFIX}/`, to: 'public' },
+  { name: 'site-account-api', domain: 'site', pathPrefix: `${ACCOUNT_API_PREFIX}/`, to: 'public' },
   { name: 'site', domain: 'site', to: 'site' }
 ]
 

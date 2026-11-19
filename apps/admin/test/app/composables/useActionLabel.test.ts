@@ -9,7 +9,7 @@ const dictionary: Record<string, string> = {
   'app.permissions.areas.time-rules': 'Opening hours',
   'shop.plugin.title': 'Shop',
   'shop.actions.orders.read': 'View orders',
-  'userProbe.plugin.title': 'User probe'
+  'accountProbe.plugin.title': 'TeamMember probe'
 }
 const texts: ActionTexts = {
   has: key => key in dictionary,
@@ -31,7 +31,7 @@ describe('naming an action (UI review 5c)', () => {
 
   it('names a plugin’s actions by its title and its own texts', () => {
     expect(label('shop.orders.read')).toBe('Shop: View orders')
-    expect(label('user-probe.read')).toBe('User probe: View')
+    expect(label('account-probe.read')).toBe('TeamMember probe: View')
   })
 
   it('never shows a raw id: what no text names reads as words', () => {

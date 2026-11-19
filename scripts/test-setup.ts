@@ -12,7 +12,7 @@ import { beforeAll } from 'vitest'
  * crypto.ts itself, with its replacement.
  */
 beforeAll(async () => {
-  const { setPasswordHashCostForTests } = await import('../shade/features/team/server/crypto.ts')
+  const { setPasswordHashCostForTests } = await import('../shade/kernel/passwords.ts')
   setPasswordHashCostForTests(2 ** 12)
   const { configureLog } = await import('../shade/kernel/log.ts')
   configureLog({ write: () => {} })

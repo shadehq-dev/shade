@@ -25,7 +25,7 @@
  *   for the plugin that gives them: `@shadestack/render/published`), and the theme as CSS (`themeToCss`, `fontFacesCss`).
  */
 export * from './resolved.ts'
-export { accountLink, accountStep, forgetAccountLink, type AccountAnswer, type AccountUser } from './account.ts'
+export { accountLink, accountStep, forgetAccountLink, type AccountAnswer, type SignedInAccount } from './account.ts'
 export * from './limits.ts'
 export * from './attributes.ts'
 export * from './html.ts'

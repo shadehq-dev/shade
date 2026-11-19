@@ -54,8 +54,8 @@ export interface ServiceContext {
   apiUrl?: string
   /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */
   adminUrl?: string
-  /** Where visitors reach `/api/v1/user` (SHADE_USER_URL, else SHADE_API_URL), for links in visitor emails. */
-  userUrl?: string
+  /** Where visitors reach `/api/v1/account` (SHADE_ACCOUNT_URL, else SHADE_API_URL), for links in visitor emails. */
+  accountUrl?: string
   /**
    * Where a plugin's outside provider answers instead of its own address, by `<plugin>.<provider>`
    * (`SHADE_PROVIDER_URLS`, the operator's only, decision 0010 point 6): a local stand-in in tests, or a proxy. The
@@ -244,7 +244,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 /**
  * The context for a plugin's own work that nobody signed in started (decision 0008): `forPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
- * user routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
+ * account routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
  */
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
@@ -257,45 +257,45 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 }
 
 /**
- * The user of the request each context was made for, with the plugin whose user route it is: the plugin
- * dispatcher records both on the context of a user route before the handler runs (decision 0011). What acts for a
- * user (`assignUserRole`) asks `requestUserOf`, so a schedule, a public route, a session route or a context a
- * plugin made up never acts as a user whose id it merely knows, and another plugin's code in that request (its
- * checks, called through `forPlugin`) never acts as the user of a route that isn't its own.
+ * The account of the request each context was made for, with the plugin whose account route it is: the plugin
+ * dispatcher records both on the context of an account route before the handler runs (decision 0011). What acts for a
+ * account (`assignAccountRole`) asks `requestAccountOf`, so a schedule, a public route, a session route or a context a
+ * plugin made up never acts as an account whose id it merely knows, and another plugin's code in that request (its
+ * checks, called through `forPlugin`) never acts as the account of a route that isn't its own.
  */
-const userContexts = new WeakMap<object, { user: string, plugin: string }>()
+const accountContexts = new WeakMap<object, { account: string, plugin: string }>()
 
 /**
- * Records `userId` as the user of the request `ctx` was made for, on a user route of `plugin` (the
+ * Records `accountId` as the account of the request `ctx` was made for, on an account route of `plugin` (the
  * plugin dispatcher only).
  */
-export function bindRequestUser<C extends object>(ctx: C, userId: string, plugin: string): C {
-  userContexts.set(ctx, { user: userId, plugin })
+export function bindRequestAccount<C extends object>(ctx: C, accountId: string, plugin: string): C {
+  accountContexts.set(ctx, { account: accountId, plugin })
   return ctx
 }
 
 /**
- * The user of the request `ctx` was made for, or null: the nearest recorded context along the
+ * The account of the request `ctx` was made for, or null: the nearest recorded context along the
  * prototypes decides (`forPlugin` and transactions derive from it), never a property a plugin can set. Only for the
- * plugin whose user route it is (`pluginOfContext`): another plugin's check running in that request gets null.
+ * plugin whose account route it is (`pluginOfContext`): another plugin's check running in that request gets null.
  */
-export function requestUserOf(ctx: object): string | null {
+export function requestAccountOf(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
-    const bound = userContexts.get(current)
-    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.user : null
+    const bound = accountContexts.get(current)
+    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.account : null
   }
   return null
 }
 
 /**
- * A context derived from `ctx` for the request of `user` (decision 0011): what the plugin dispatcher hands a user
+ * A context derived from `ctx` for the request of `account` (decision 0011): what the plugin dispatcher hands an account
  * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for the plugin
- * (`pluginContext(ctx, 'shop')`), whose user route it stands for; it stays unbound itself.
+ * (`pluginContext(ctx, 'shop')`), whose account route it stands for; it stays unbound itself.
  */
-export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: string }): C {
+export function accountRouteContext<C extends ServiceContext>(ctx: C, account: { id: string }): C {
   const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('userRouteContext needs a context made for a plugin: userRouteContext(pluginContext(ctx, name), user)')
-  return bindRequestUser(Object.create(ctx) as C, user.id, plugin)
+  if (!plugin) throw new Error('accountRouteContext needs a context made for a plugin: accountRouteContext(pluginContext(ctx, name), account)')
+  return bindRequestAccount(Object.create(ctx) as C, account.id, plugin)
 }
 
 /**

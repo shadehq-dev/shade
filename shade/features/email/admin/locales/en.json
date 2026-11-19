@@ -53,7 +53,7 @@
         "password-reset": "Password reset",
         "email-change": "Email change",
         "plugins": "Plugins",
-        "user-accounts": "User accounts"
+        "accounts": "Accounts"
       },
       "suppressed": "Blocked",
       "bounced": "Bounced",
@@ -68,8 +68,8 @@
       "notSetUp": "Email is not set up",
       "noBrevoKey": "Email is not set up: the Brevo API key is missing",
       "neededByPlugin": "Email is still needed by a plugin that sends email: switch it off first",
-      "neededByAccountsAndPlugin": "Email is still needed by user accounts and a plugin that sends email: switch them off first",
-      "neededByAccounts": "Email is still needed by user accounts: switch them off first",
+      "neededByAccountsAndPlugin": "Email is still needed by accounts and a plugin that sends email: switch them off first",
+      "neededByAccounts": "Email is still needed by accounts: switch them off first",
       "noSuppression": "That address is not blocked",
       "webhookBrevoOnly": "Only Brevo reports bounces to a webhook",
       "testBlocked": "That address is blocked: unblock it under Blocked addresses to send to it",
@@ -127,7 +127,7 @@
       "intro": "The wording of the emails SHADE sends, per language. Plain text only. Placeholders are filled in when an email goes out; an email you did not edit uses the default text.",
       "groups": {
         "team": "Team",
-        "users": "Users",
+        "accounts": "Accounts",
         "alerts": "Alerts",
         "plugins": "Plugins"
       },
@@ -150,10 +150,10 @@
             "description": "Sent to the old address when a team member changes theirs."
           }
         },
-        "users": {
+        "accounts": {
           "confirm": {
             "title": "Confirm the email address",
-            "description": "A user who signed up confirms their address."
+            "description": "An account that signed up confirms its address."
           },
           "account-exists": {
             "title": "Account already exists",
@@ -161,7 +161,11 @@
           },
           "password-reset": {
             "title": "Password reset",
-            "description": "A user asked for a new password."
+            "description": "An account asked for a new password."
+          },
+          "organisation-invite": {
+            "title": "Invitation to an organisation",
+            "description": "An owner, a manager or the team invites an address to join an organisation."
           }
         },
         "alerts": {
@@ -215,13 +219,15 @@
         "entries": "The number of entries",
         "media": "The number of media items",
         "teamMembers": "The number of team members",
-        "users": "The number of users",
+        "accounts": "The number of accounts",
         "format": "The file's format",
         "from": "The first day",
         "to": "The last day",
         "sha256": "The file's SHA-256",
         "plugin": "The plugin's name",
-        "redirects": "Where its item pages redirect, if anywhere"
+        "redirects": "Where its item pages redirect, if anywhere",
+        "organisation": "The organisation's name",
+        "membership": "The Membership it gives (owner, manager or member)"
       },
       "fixFirst": "Fix the text first: {languages}",
       "sendTest": "Send test to me",

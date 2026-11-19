@@ -4,13 +4,13 @@ import * as z from 'zod'
 import type { Config } from '../config.ts'
 import { dataRoutes } from '../routes/data.ts'
 import { contentRoutes } from '../routes/content.ts'
-import { userRoutes } from '../routes/user.ts'
+import { accountRoutes } from '../routes/account.ts'
 import type { AppEnv } from './env.ts'
 import type { DescribedRoute } from './router.ts'
 
 /*
  * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in
- * routes/content.ts and routes/user.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
+ * routes/content.ts and routes/account.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
  * export), plus the public and user routes of the plugins that are on (decision 0011), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
@@ -40,7 +40,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
     required: !optional(field as z.ZodType),
     schema: schemaOf(field as z.ZodType)
   }))
-  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'dataToken' ? [{ dataToken: [] }] : route.auth === 'userSession' ? [{ userSession: [] }] : []
+  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'dataToken' ? [{ dataToken: [] }] : route.auth === 'accountSession' ? [{ accountSession: [] }] : []
   return {
     summary: doc.summary,
     ...(doc.description ? { description: doc.description } : {}),
@@ -66,7 +66,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
 
 /**
  * The public and user routes of the plugins loaded at start that are on (decision 0011), under
- * `/api/v1/user/<plugin>`: public routes open to anyone, user routes under the `userSession` scheme. Untrusted plugins' routes stay out.
+ * `/api/v1/account/<plugin>`: public routes open to anyone, user routes under the `accountSession` scheme. Untrusted plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
   const described: DescribedRoute[] = []
@@ -74,12 +74,12 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
     if (plugin.sandbox || !isPluginOn(plugin.name)) continue
     for (const route of plugin.server?.routes ?? []) {
       const auth = routeAuthKind(route)
-      if (auth !== 'public' && auth !== 'user') continue
+      if (auth !== 'public' && auth !== 'account') continue
       described.push({
         method: route.method,
-        path: `/api/v1/user/${plugin.name}${route.path}`,
+        path: `/api/v1/account/${plugin.name}${route.path}`,
         tag: pluginTag(plugin.name),
-        auth: auth === 'user' ? 'userSession' : 'none',
+        auth: auth === 'account' ? 'accountSession' : 'none',
         doc: { summary: `${route.method} ${route.path}`, ...route.doc, ...(route.answer ? { answer: route.answer } : {}) }
       })
     }
@@ -102,16 +102,16 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
     info: {
       title: 'SHADE API',
       version: '1',
-      description: 'The content API (for sites and other frontends, with a read token) and the user API (for browsers on the site). Breaking changes come as /api/v2.'
+      description: 'The content API (for sites and other frontends, with a read token) and the account API (for browsers on the site). Breaking changes come as /api/v2.'
     },
     tags: [
       { name: 'Content', description: 'Read published content. Needs a read token: `Authorization: Bearer <token>`.' },
-      { name: 'User', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
+      { name: 'Account', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
       { name: 'Data', description: 'Manage collections from other systems (decision 0017). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
       // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0011).
       ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
         name: pluginTag(plugin.name),
-        description: `${plugin.description} Routes under \`userSession\` need a signed-in user; a request that changes something must come from the site's origin.`
+        description: `${plugin.description} Routes under \`accountSession\` need a signed-in user; a request that changes something must come from the site's origin.`
       }))
     ],
     paths,
@@ -119,7 +119,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
-        userSession: { type: 'apiKey', in: 'cookie', name: 'shade_user.session_token', description: 'A user\'s session (decision 0006).' }
+        accountSession: { type: 'apiKey', in: 'cookie', name: 'shade_account.session_token', description: 'A user\'s session (decision 0006).' }
       }
     }
   }
@@ -139,7 +139,7 @@ export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []
     const described: DescribedRoute[] = []
     const scratch = new Hono<AppEnv>()
     contentRoutes(scratch, config, described)
-    userRoutes(scratch, config, described)
+    accountRoutes(scratch, config, described)
     dataRoutes(scratch, config, described)
     cached = described
   }

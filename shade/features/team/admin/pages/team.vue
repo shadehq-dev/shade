@@ -6,7 +6,7 @@ import type { Paginated } from '../../../../kernel/common'
 definePageMeta({ can: 'team.read', orManagesTeam: true })
 const { t } = useI18n()
 /**
- * Adding, changing and removing users needs `team.manage`; `team.read` only lists them. An editor whose plugin role
+ * Adding, changing and removing team members needs `team.manage`; `team.read` only lists them. An editor whose plugin role
  * manages others (plugin roles) sees and manages only those members: editors, invited, never given a password here.
  */
 const admin = useCan()('team.manage')
@@ -21,7 +21,7 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
 const RelativeTime = resolveComponent('RelativeTime')
 
 /**
- * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
+ * People who run the site (admins), people who edit content (editors) and AI team members (MCP, no password) are
  * listed apart, and for admins the team's groups (decision 0006 point 17). The tab is kept in the URL (`?role=`).
  */
 type Tab = TeamRole | 'groups'
@@ -55,7 +55,7 @@ const { data, status, error, refresh } = useFetch<Paginated<TeamMember>>('/api/t
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
-const { user: me } = useSession()
+const { teamMember: me } = useSession()
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -74,33 +74,33 @@ function openCreate() {
 /** Someone else changed the member being edited: the list and the form read them again (gone from this tab: it closes). */
 async function reloadSelected() {
   await refresh()
-  const fresh = data.value.items.find(user => user.id === selected.value?.id)
+  const fresh = data.value.items.find(teamMember => teamMember.id === selected.value?.id)
   if (fresh) selected.value = fresh
   else formOpen.value = false
 }
 
-async function setActive(user: TeamMember, active: boolean) {
+async function setActive(teamMember: TeamMember, active: boolean) {
   try {
-    // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
-    await $fetch(`/api/team/${user.id}`, { method: 'PATCH', body: { active } })
-    toast.add({ title: active ? t('team.list.reactivated', { name: user.name }) : t('team.list.deactivated', { name: user.name }), color: 'success' })
+    // The API refuses to deactivate the last admin or yourself, and ends the team member's sessions.
+    await $fetch(`/api/team/${teamMember.id}`, { method: 'PATCH', body: { active } })
+    toast.add({ title: active ? t('team.list.reactivated', { name: teamMember.name }) : t('team.list.deactivated', { name: teamMember.name }), color: 'success' })
     await refresh()
   } catch (error) {
     toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-async function resetTwoFactor(user: TeamMember) {
+async function resetTwoFactor(teamMember: TeamMember) {
   const ok = await confirm({
-    title: t('team.list.resetTwoFactorTitle', { name: user.name }),
+    title: t('team.list.resetTwoFactorTitle', { name: teamMember.name }),
     description: t('team.list.resetTwoFactorDescription'),
     confirmLabel: t('team.list.actions.resetTwoFactor'),
     danger: true
   })
   if (!ok) return
   try {
-    await $fetch(`/api/team/${user.id}/reset-two-factor`, { method: 'POST' })
-    toast.add({ title: t('team.list.twoFactorReset', { name: user.name }), color: 'success' })
+    await $fetch(`/api/team/${teamMember.id}/reset-two-factor`, { method: 'POST' })
+    toast.add({ title: t('team.list.twoFactorReset', { name: teamMember.name }), color: 'success' })
     await refresh()
   } catch (error) {
     toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -108,48 +108,48 @@ async function resetTwoFactor(user: TeamMember) {
 }
 
 /** Emails a link to choose a password, valid for seven days (known issue 3.5). */
-async function invite(user: TeamMember) {
+async function invite(teamMember: TeamMember) {
   try {
-    await $fetch(`/api/team/${user.id}/invite`, { method: 'POST' })
-    toast.add({ title: t('team.list.invited', { email: user.email }), color: 'success' })
+    await $fetch(`/api/team/${teamMember.id}/invite`, { method: 'POST' })
+    toast.add({ title: t('team.list.invited', { email: teamMember.email }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('team.list.inviteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
 /** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
-async function remove(user: TeamMember) {
+async function remove(teamMember: TeamMember) {
   const ok = await confirm({
-    title: t('team.list.deleteTitle', { name: user.name }),
+    title: t('team.list.deleteTitle', { name: teamMember.name }),
     description: t('team.list.deleteDescription'),
     confirmLabel: t('team.list.actions.delete'),
     danger: true
   })
   if (!ok) return
   try {
-    await $fetch(`/api/team/${user.id}`, { method: 'DELETE' })
-    toast.add({ title: t('team.list.deleted', { name: user.name }), color: 'success' })
+    await $fetch(`/api/team/${teamMember.id}`, { method: 'DELETE' })
+    toast.add({ title: t('team.list.deleted', { name: teamMember.name }), color: 'success' })
     await refresh()
   } catch (error) {
     toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-function rowActions(user: TeamMember): DropdownMenuItem[] {
-  const isMe = user.id === me.value?.id
+function rowActions(teamMember: TeamMember): DropdownMenuItem[] {
+  const isMe = teamMember.id === me.value?.id
   // Passwords and two-factor stay with admins.
   if (managed) {
     return [
       { label: t('common.actions.edit'), icon: 'i-lucide-pencil', disabled: isMe, onSelect: () => {
-        selected.value = user
+        selected.value = teamMember
         formOpen.value = true
       } },
-      ...(user.active && !isMe ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }] : []),
+      ...(teamMember.active && !isMe ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(teamMember) }] : []),
       { type: 'separator' },
-      user.active
-        ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
-      { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
+      teamMember.active
+        ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(teamMember, false) }
+        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(teamMember, true) },
+      { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(teamMember) }
     ]
   }
   return [
@@ -157,7 +157,7 @@ function rowActions(user: TeamMember): DropdownMenuItem[] {
       label: t('common.actions.edit'),
       icon: 'i-lucide-pencil',
       onSelect: () => {
-        selected.value = user
+        selected.value = teamMember
         reactivating.value = false
         formOpen.value = true
       }
@@ -165,31 +165,31 @@ function rowActions(user: TeamMember): DropdownMenuItem[] {
     {
       label: t('team.list.actions.setPassword'),
       icon: 'i-lucide-key-round',
-      // AI users have no password; your own is changed on the account page (it needs the current one).
-      disabled: user.role === 'ai' || isMe,
+      // AI team members have no password; your own is changed on the account page (it needs the current one).
+      disabled: teamMember.role === 'ai' || isMe,
       onSelect: () => {
-        selected.value = user
+        selected.value = teamMember
         passwordOpen.value = true
       }
     },
-    ...(user.role !== 'ai' && user.active && !isMe
-      ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }]
+    ...(teamMember.role !== 'ai' && teamMember.active && !isMe
+      ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(teamMember) }]
       : []),
-    ...(user.twoFactorEnabled && !isMe
-      ? [{ label: t('team.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
+    ...(teamMember.twoFactorEnabled && !isMe
+      ? [{ label: t('team.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(teamMember) }]
       : []),
     { type: 'separator' },
-    user.active
-      ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-      : user.needsRole
+    teamMember.active
+      ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(teamMember, false) }
+      : teamMember.needsRole
         // Their plugin role went: they come back only with a role chosen now.
         ? { label: t('team.list.actions.giveRole'), icon: 'i-lucide-user-check', onSelect: () => {
-            selected.value = user
+            selected.value = teamMember
             reactivating.value = true
             formOpen.value = true
           } }
-        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
-    { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
+        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(teamMember, true) },
+    { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(teamMember) }
   ]
 }
 
@@ -234,7 +234,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
 </script>
 
 <template>
-  <UDashboardPanel id="users">
+  <UDashboardPanel id="teamMembers">
     <template #header>
       <UDashboardNavbar :title="t('team.list.title')">
         <template #leading>
@@ -310,7 +310,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
 
         <TeamMemberFormModal
           v-model:open="formOpen"
-          :user="selected"
+          :team-member="selected"
           :default-role="role"
           :self="!!selected && selected.id === me?.id"
           :managed="managed"
@@ -320,7 +320,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         />
         <TeamMemberPasswordModal
           v-model:open="passwordOpen"
-          :user="selected"
+          :team-member="selected"
           @saved="toast.add({ title: t('team.list.passwordSet', { name: selected?.name }), color: 'success' })"
         />
 

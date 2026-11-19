@@ -142,7 +142,7 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
         databaseUrl: `postgres://shade:${db}@postgres:5432/shade`,
         redisUrl: `redis://:${redis}@redis:6379`,
         ...domains.admin ? { adminUrl: `https://${domains.admin}` } : {},
-        ...domains.site ? { userUrl: `https://${domains.site}` } : {},
+        ...domains.site ? { accountUrl: `https://${domains.site}` } : {},
         server: profile === 'split' ? { rehearsalDatabaseUrl: `postgres://rehearsal:${rehearsal}@postgres-rehearsal:5432/rehearsal` } : {}
       }),
       mode: 0o600,
@@ -211,7 +211,7 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
     else put(dir, file, deps)
   }
   deps.out(`Wrote the server's files in ${dir}${kept.length ? `, keeping ${kept.join(', ')} as they were` : ''}.`)
-  if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_ADMIN_URL and SHADE_USER_URL in it too.')
+  if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL in it too.')
 }
 
 /** `shade update`: the compose file, the proxy's files and the image, from the new image; no secret is touched. */

@@ -24,7 +24,7 @@ const PASSWORD = 'a-long-enough-password'
 const unusedDb = {} as never
 
 describe('what a custom role may hold', () => {
-  it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
+  it('keeps teamMembers, tokens, the audit log, settings and plugins with admins', () => {
     for (const action of ['team.manage', 'team.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read', 'private.read']) expect(isAssignable(action)).toBe(false)
     for (const action of ['collections.entry-probe-pages.update', 'collections.entry-probe-posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
@@ -139,7 +139,7 @@ describe('custom roles', () => {
     let creating: Promise<unknown> | null = null
     await test.db.transaction(async (tx) => {
       // Another admin's create of the same key, not yet committed.
-      await tx.insert(tables.customRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
+      await tx.insert(tables.teamRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
       creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
       await new Promise(resolve => setTimeout(resolve, 150))
     })
@@ -152,8 +152,8 @@ describe('custom roles', () => {
     const saves: Promise<unknown>[] = []
     await test.db.transaction(async (tx) => {
       // The role's delete, as deleteCustomRole does it: the role held, nobody has it, gone; not yet committed.
-      await tx.select().from(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key)).for('update')
-      await tx.delete(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key))
+      await tx.select().from(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key)).for('update')
+      await tx.delete(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key))
       saves.push(
         createTeamMember(admin(), { email: 'finn@example.test', name: 'Finn', role: 'editor', customRole: blogEditor.key }).catch((error: unknown) => error),
         updateTeamMember(admin(), eva.id, { customRole: blogEditor.key }).catch((error: unknown) => error)
@@ -165,7 +165,7 @@ describe('custom roles', () => {
 
   it('gives an editor exactly the role\'s actions instead of the editor defaults', async () => {
     const role = await createCustomRole(admin(), blogEditor)
-    expect(role).toMatchObject({ key: 'blog-editor', users: 0 })
+    expect(role).toMatchObject({ key: 'blog-editor', teamMembers: 0 })
     expect(roleView(role.grants).actions).toEqual([...blogActions].sort())
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
     // The member carries the role's grants (decision 0050 point 3), one per action.
@@ -177,7 +177,7 @@ describe('custom roles', () => {
     expect(can(actor, 'collections.entry-probe-pages.update' as Action)).toBe(false)
     // A plain editor keeps the defaults.
     expect(can({ role: 'editor' }, 'collections.entry-probe-pages.update' as Action)).toBe(true)
-    expect((await listCustomRoles(admin()))[0]!.users).toBe(1)
+    expect((await listCustomRoles(admin()))[0]!.teamMembers).toBe(1)
   })
 
   it('reaches the session: a signed-in editor carries the role', async () => {
@@ -418,7 +418,7 @@ describe('plugin roles', () => {
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     setPluginSwitch(['my-shop'], [])
     await start(shop())
-    expect((await roleOf('my-shop.manager'))?.users).toBe(1)
+    expect((await roleOf('my-shop.manager'))?.teamMembers).toBe(1)
     expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
   })
 

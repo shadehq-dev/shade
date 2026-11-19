@@ -16,7 +16,7 @@ import { mediaBriefsOf } from '../../media/server/index.ts'
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
  * on publish, and "who refers to this entry" before a delete. The database's foreign keys are the backstop;
- * these checks produce the user-facing errors (VALIDATION / CONFLICT with paths and titles).
+ * these checks produce the account-facing errors (VALIDATION / CONFLICT with paths and titles).
  */
 
 /** References found in entry data: media, other entries and pages, each with its dotted path. */
@@ -209,7 +209,7 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string, 
  * (image/file fields, `mediaId` inside trees). Older history does not count.
  */
 async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
-  const users: MediaUser[] = []
+  const accounts: MediaUser[] = []
   for (const config of listCollections()) {
     const model = resolveModel(config.slug)
     const hits = new Map<string, { in: Set<'latest' | 'published'>, locations: Set<string> }>()
@@ -242,7 +242,7 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
       for (const row of rows) titles.set(String(row.id), row.title || 'Untitled')
     }
     for (const [entryId, hit] of hits) {
-      users.push({
+      accounts.push({
         collection: config.slug,
         id: entryId,
         title: model.singleton ? config.labels.singular : titles.get(entryId) ?? 'Untitled',
@@ -252,7 +252,7 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
       })
     }
   }
-  return users
+  return accounts
 }
 
 // Media asks which entries use an item (decision 0004).

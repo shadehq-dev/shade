@@ -5,7 +5,7 @@ import { ContentSource } from '@shadestack/core/schema'
 import { CONTENT_SOURCE, contentSecurity, inlineAsset, inlineScriptHashes, inlineStyleHashes, pageContentSources, previewPolicy, sitePolicy, styleAttributeHashes, withContentSecurity } from '../../src/integrations/content-security.ts'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
-const options = { userApiUrl: 'https://admin.example/' }
+const options = { accountApiUrl: 'https://admin.example/' }
 /** A page whose head holds `head` and whose body holds `body`, as the layout writes it. */
 const page = (head: string, body = '') => `<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
 

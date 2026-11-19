@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { forward } from '../src/forward.js'
 
-const targets = { userApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
+const targets = { accountApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
 
 /** A fetch that records what it was asked and answers `answer`. */
 function upstream(answer: () => Response = () => new Response('ok')) {
@@ -22,14 +22,14 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     expect(calls).toEqual([])
   })
 
-  it('forwards the user API with its own Host, the visitor\'s address and cookies, and streams the body', async () => {
+  it('forwards the account API with its own Host, the visitor\'s address and cookies, and streams the body', async () => {
     const { calls, fetch } = upstream()
-    const request = new Request('https://site.example/api/v1/user/forms/contact?x=1', {
+    const request = new Request('https://site.example/api/v1/account/forms/contact?x=1', {
       method: 'POST',
       body: '{"name":"Voorbeeld"}',
       headers: {
         'content-type': 'application/json',
-        'cookie': 'shade_user.session=abc',
+        'cookie': 'shade_account.session=abc',
         'origin': 'https://site.example',
         'cf-connecting-ip': '203.0.113.7',
         'cf-ray': '1',
@@ -43,7 +43,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     const response = await forward(request, targets, { fetch, clientIp: '203.0.113.7' })
     expect(response!.status).toBe(200)
     const [call] = calls
-    expect(call!.url).toBe('https://api.example.com/api/v1/user/forms/contact?x=1')
+    expect(call!.url).toBe('https://api.example.com/api/v1/account/forms/contact?x=1')
     expect(call!.init.method).toBe('POST')
     expect(call!.init.redirect).toBe('manual')
     expect(call!.init.duplex).toBe('half')
@@ -51,7 +51,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     const sent = Object.fromEntries(new Headers(call!.init.headers))
     expect(sent).toEqual({
       'content-type': 'application/json',
-      'cookie': 'shade_user.session=abc',
+      'cookie': 'shade_account.session=abc',
       'origin': 'https://site.example',
       'x-forwarded-for': '203.0.113.7',
       'x-forwarded-host': 'site.example',
@@ -59,19 +59,19 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     })
   })
 
-  it('sends SHADE_PROXY_SECRET and the visitor\'s address to the user API only, never what the visitor wrote', async () => {
+  it('sends SHADE_PROXY_SECRET and the visitor\'s address to the account API only, never what the visitor wrote', async () => {
     const secret = 'test-proxy-secret-0123456789abcdef'
     const spoofed = { 'x-shade-proxy-secret': 'guess', 'x-shade-client-ip': '198.51.100.1' }
     const options = { proxySecret: secret, clientIp: '203.0.113.7' }
     const { calls, fetch } = upstream()
-    await forward(new Request('https://site.example/api/v1/user/sign-in', { method: 'POST', body: '{}', headers: spoofed }), targets, { fetch, ...options })
+    await forward(new Request('https://site.example/api/v1/account/sign-in', { method: 'POST', body: '{}', headers: spoofed }), targets, { fetch, ...options })
     const toApi = new Headers(calls[0]!.init.headers)
     expect(toApi.get('x-shade-proxy-secret')).toBe(secret)
     expect(toApi.get('x-shade-client-ip')).toBe('203.0.113.7')
 
     // The site's Node server never gets the secret; without one nothing of the visitor's own passes either.
     await forward(new Request('https://site.example/_server-islands/Account', { headers: spoofed }), targets, { fetch, ...options })
-    await forward(new Request('https://site.example/api/v1/user/account', { headers: spoofed }), targets, { fetch, clientIp: '203.0.113.7' })
+    await forward(new Request('https://site.example/api/v1/account/account', { headers: spoofed }), targets, { fetch, clientIp: '203.0.113.7' })
     for (const call of calls.slice(1)) {
       const sent = new Headers(call.init.headers)
       expect(sent.get('x-shade-proxy-secret')).toBeNull()
@@ -79,7 +79,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     }
 
     // A header the visitor wrote is never their address: only what the host saw (clientIp).
-    await forward(new Request('https://site.example/api/v1/user/account', { headers: { 'cf-connecting-ip': '198.51.100.9' } }), targets, { fetch, proxySecret: secret })
+    await forward(new Request('https://site.example/api/v1/account/account', { headers: { 'cf-connecting-ip': '198.51.100.9' } }), targets, { fetch, proxySecret: secret })
     const unseen = new Headers(calls.at(-1)!.init.headers)
     expect([unseen.get('x-forwarded-for'), unseen.get('x-shade-client-ip'), unseen.get('cf-connecting-ip')]).toEqual([null, null, null])
   })
@@ -87,18 +87,18 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
   it('passes every Set-Cookie, the status and redirects back; the API\'s cache rule kept, else no-store', async () => {
     const answer = () => {
       const headers = new Headers({ 'location': '/account/', 'cache-control': 'no-store' })
-      headers.append('set-cookie', 'shade_user.session=new; Path=/; HttpOnly; Secure')
-      headers.append('set-cookie', 'shade_user.state=x; Path=/')
+      headers.append('set-cookie', 'shade_account.session=new; Path=/; HttpOnly; Secure')
+      headers.append('set-cookie', 'shade_account.state=x; Path=/')
       return new Response(null, { status: 302, headers })
     }
-    const response = (await forward(new Request('https://site.example/api/v1/user/sign-in', { method: 'POST', body: '{}' }), targets, { fetch: upstream(answer).fetch }))!
+    const response = (await forward(new Request('https://site.example/api/v1/account/sign-in', { method: 'POST', body: '{}' }), targets, { fetch: upstream(answer).fetch }))!
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/account/')
-    expect(response.headers.getSetCookie()).toEqual(['shade_user.session=new; Path=/; HttpOnly; Secure', 'shade_user.state=x; Path=/'])
+    expect(response.headers.getSetCookie()).toEqual(['shade_account.session=new; Path=/; HttpOnly; Secure', 'shade_account.state=x; Path=/'])
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
 
-    const bare = (await forward(new Request('https://site.example/api/v1/user/account'), targets, { fetch: upstream().fetch }))!
+    const bare = (await forward(new Request('https://site.example/api/v1/account/account'), targets, { fetch: upstream().fetch }))!
     expect(bare.headers.get('cache-control')).toBe('no-store')
   })
 
@@ -116,7 +116,7 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     const put = (await forward(new Request('https://site.example/_server-islands/Account', { method: 'PUT', body: 'x' }), targets, { fetch }))!
     expect(put.status).toBe(405)
     expect(put.headers.get('allow')).toBe('GET, HEAD, POST')
-    expect((await forward(new Request('https://site.example/api/v1/user/x', { method: 'OPTIONS' }), targets, { fetch }))!.status).toBe(405)
+    expect((await forward(new Request('https://site.example/api/v1/account/x', { method: 'OPTIONS' }), targets, { fetch }))!.status).toBe(405)
 
     const big = new Request('https://site.example/_server-islands/Account', { method: 'POST', body: 'x', headers: { 'content-length': String(2 * 1024 * 1024) } })
     expect((await forward(big, targets, { fetch }))!.status).toBe(413)
@@ -133,10 +133,10 @@ describe('the forwarding handler (Cloudflare Pages\' worker, Netlify\'s Edge Fun
     const sizeOf = async (input: URL | RequestInfo, init: RequestInit = {}) => new Response(await new Response(init.body).arrayBuffer())
     expect((await forward(streaming, targets, { fetch: sizeOf as typeof fetch }))!.status).toBe(413)
 
-    expect((await forward(new Request('https://site.example/_server-islands/Account'), { userApiUrl: targets.userApiUrl }, { fetch }))!.status).toBe(404)
+    expect((await forward(new Request('https://site.example/_server-islands/Account'), { accountApiUrl: targets.accountApiUrl }, { fetch }))!.status).toBe(404)
     expect(calls).toEqual([])
 
-    const down = (await forward(new Request('https://site.example/api/v1/user/account'), targets, { fetch: (() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch }))!
+    const down = (await forward(new Request('https://site.example/api/v1/account/account'), targets, { fetch: (() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch }))!
     expect(down.status).toBe(502)
     expect(down.headers.get('cache-control')).toBe('no-store')
   })

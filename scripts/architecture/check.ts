@@ -1,6 +1,6 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { tableImports } from './tables.ts'
-import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, type Part } from './map.ts'
+import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
  * The architecture rules (decision 0004) as checks on an import graph. Each finding has a stable key, so the
@@ -114,6 +114,22 @@ export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS)
   const found = new Set<string>()
   for (const file of graph.files) if (parts.includes(partOf(file))) found.add(file)
   for (const edge of graph.imports) if (parts.includes(partOf(edge.to)) && partOf(edge.from) !== partOf(edge.to)) found.add(`${edge.from} -> ${edge.to}`)
+  return [...found].sort()
+}
+
+/**
+ * Imports between two parts that stand on opposite sides of the wall (`SEPARATE_PARTS`: the team and the accounts), in
+ * either direction, and a `uses` line in the map joining them: `from -> to`. Never accepted, never in the baseline.
+ */
+export function crossedSides(graph: Graph, pairs: readonly (readonly [string, string])[] = SEPARATE_PARTS, parts: Readonly<Record<string, Part>> = PARTS): string[] {
+  const found = new Set<string>()
+  for (const [a, b] of pairs) {
+    for (const edge of graph.imports) {
+      const from = partOf(edge.from), to = partOf(edge.to)
+      if ((from === a && to === b) || (from === b && to === a)) found.add(`${edge.from} -> ${edge.to}`)
+    }
+    for (const [x, y] of [[a, b], [b, a]] as const) if (parts[x]?.uses?.includes(y)) found.add(`map: ${x} uses ${y}`)
+  }
   return [...found].sort()
 }
 

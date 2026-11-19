@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ReleaseItem, ReleaseWithItems } from '../../../shared/releases'
+import type { ReleaseEntry, ReleaseWithItems } from '../../../shared/releases'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'releases.read' })
@@ -25,10 +25,10 @@ useSeoMeta({ title: () => release.value?.name ?? t('publishing.releases.title') 
 
 const manage = computed(() => can('releases.manage') && release.value?.status === 'open')
 const editorUrl = useEditorUrl()
-const editorOf = (item: ReleaseItem) => editorUrl(item.collection, item.entryId)
+const editorOf = (item: ReleaseEntry) => editorUrl(item.collection, item.entryId)
 const kindOf = (collection: string) => bySlug.get(collection)?.labels.singular ?? collection
 /** Nothing to do for this item now: already in the state the release wants. */
-const settled = (item: ReleaseItem) => (item.action === 'publish' ? item.status === 'published' && !item.hasUnpublishedChanges : item.status !== 'published')
+const settled = (item: ReleaseEntry) => (item.action === 'publish' ? item.status === 'published' && !item.hasUnpublishedChanges : item.status !== 'published')
 
 // ── Publishing ──────────────────────────────────────────────────────────────────────────────────────────────
 const publishing = ref(false)
@@ -54,7 +54,7 @@ async function publishNow() {
 
 // ── Items ───────────────────────────────────────────────────────────────────────────────────────────────────
 const undoToast = useUndoToast()
-async function remove(item: ReleaseItem) {
+async function remove(item: ReleaseEntry) {
   try {
     release.value = await $fetch<ReleaseWithItems>(`/api/releases/${id.value}/items/${item.id}`, { method: 'DELETE' })
     // Undo adds it again, as Add to release would: with its current version.

@@ -78,11 +78,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   at most its max wait), so a build never starts before the website's redirects of that publish
   (`test/features/publishing/server/rebuild-events.test.ts`).
 - **Scheduled publish** (decision 0012):
-  - shared: `shade/features/publishing/shared/schedules.ts` (`CreateScheduleInput`, `ScheduleQuery`, `Schedule`);
+  - shared: `shade/features/publishing/shared/scheduled-publications.ts` (`CreateScheduleInput`, `ScheduleQuery`, `Schedule`);
     a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
     `{ type: 'release', id }`;
-  - table: `server/schedules.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
-  - service: `server/schedules.ts`. `createSchedule` (a release's schedule is written with the release locked and
+  - table: `server/scheduled-publications.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
+  - service: `server/scheduled-publications.ts`. `createSchedule` (a release's schedule is written with the release locked and
     open, `lockOpen`: one deleted or published meanwhile gets none), `listSchedules`, `cancelSchedule`
     (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which claims each due
     schedule (`pending` → `running`, `claimed_at`; one left `running` for `RUNNING_GIVES_UP_MS`, 10 minutes, is due again), runs it as the scheduling
@@ -123,7 +123,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
   `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook; a
   database that fails there goes to its `onError` (never "no frontends"), and the plugins' rebuild targets still run. The
-  user API's CORS rules (`apps/api/src/routes/user.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
+  account API's CORS rules (`apps/api/src/routes/account.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
   channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
   ([Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Routes `/api/frontends` (`controllers/frontends.ts`); admin
@@ -170,7 +170,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - shared: `shared/releases.ts` (`CreateReleaseInput`, `AddToReleaseInput`, `PublishReleaseInput`, `Release`,
     `ReleaseWithItems`, `ReleaseMembership`); actions `releases.read` and `releases.manage` in
     `shade/kernel/actions.ts` (editors by default; on MCP's forbidden list);
-  - tables: `server/releases.sql.ts` (`releases`, `release_items` with the `version_id` kept when an item is added);
+  - tables: `server/releases.sql.ts` (`releases`, `release_entries` with the `version_id` kept when an item is added);
   - service: `server/releases.ts`. `publishRelease` runs every item's publish service (`publishPage`,
     `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
     (their own transactions become savepoints), and whose `rebuild` collects what to replay after the commit; the
@@ -229,7 +229,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   malformed tokens are refused; short secrets throw.
 - The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
   a Preview address; its `test/server/items.test.ts`: an item template previews with the newest item.
-- `shade/test/features/publishing/server/schedules.test.ts` (Postgres):
+- `shade/test/features/publishing/server/scheduled-publications.test.ts` (Postgres):
   - a page published at its time, as the editor, with the rebuild and the audit;
   - an entry unpublished, with one pending schedule per action;
   - past times, more than a year ahead, the ai role and unknown pages refused;
@@ -287,7 +287,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 
 - **App**: SHADE's own site, `shadehq-dev/shade-site` (`site/` in the workspace; decision 0017) — `astro.config.mjs` (static output, Node adapter in standalone mode, no `site`: the
   `shade()` integration takes it from the Site URL setting, `GET /api/v1/content/site`, in
-  `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_USER_URL`;
+  `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_ACCOUNT_URL`;
   `@shadestack/core` compiled by Vite).
 - **Pages**: `src/pages/[...slug].astro`, `404.astro`, `account.astro`, `preview.astro`, `preview/canvas.astro`,
   `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
@@ -360,7 +360,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   database, reachable from containers as `host.docker.internal`) and starts both. For each image: the security
   headers and no `Server` header; HTML revalidated and `/_astro` and `/media` cached for a year; pages without
   `.html`; old addresses answered with a real 301; `redirects.caddy` not served; not-found pages per language with
-  status 404; `/api/v1/user/*` passed to SHADE. `/preview` is 404 on the static image and goes to the Node server
+  status 404; `/api/v1/account/*` passed to SHADE. `/preview` is 404 on the static image and goes to the Node server
   on the runner. Without `SITE_IMAGES` the spec is skipped. Locally it needs Docker:
   `SITE_IMAGES=1 pnpm test:e2e` in `site/`. Only the `shade-e2e-site-*` containers are removed
   afterwards; the images stay, as a build cache.
@@ -425,8 +425,8 @@ Facts the guide used to give, kept here for developers.
   `aria-hidden` and out of the tab order; icons `aria-hidden` unless labelled.
 - The website: Scripts visitors load: the islands' runtime; the plugins' head parts (the analytics plugin's beacon, not
   in previews); Astro's server-island loader fetching `/_server-islands/*`; the canvas script `src/scripts/canvas.ts`
-  only on `/preview/canvas`. Browsers post to the address in the `shade-user-api` meta tag (`SHADE_USER_URL`, default
-  `SHADE_API_URL`) under `/api/v1/user/*`.
+  only on `/preview/canvas`. Browsers post to the address in the `shade-account-api` meta tag (`SHADE_ACCOUNT_URL`, default
+  `SHADE_API_URL`) under `/api/v1/account/*`.
 - The website: Preview routes: `/preview?token=...` and `/preview/canvas?token=...` are the only server-rendered routes
   (`prerender = false`); they send `cache-control: no-store` and `x-robots-tag: noindex, nofollow` and may only be
   framed by the admin (`frame-ancestors`); server islands render at once as for a signed-out visitor.

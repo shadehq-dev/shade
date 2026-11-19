@@ -119,7 +119,7 @@ describe('tax (decision 0055 point 7.6)', () => {
       expect(await checkVatNumber(ctx(), 'GR', 'el 123 456 789')).toEqual({ valid: true, checkedBy: 'vies' })
       // Greece's numbers go as EL; the number without its prefix.
       expect(calls).toEqual([{ url: 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number', body: { countryCode: 'EL', vatNumber: '123456789' } }])
-      answer = () => Response.json({ valid: false, userError: 'INVALID' })
+      answer = () => Response.json({ valid: false, accountError: 'INVALID' })
       expect(await checkVatNumber(ctx(), 'DE', 'DE123456789')).toEqual({ valid: false, checkedBy: 'vies' })
       // A number without its country's format is invalid without asking.
       expect(await checkVatNumber(ctx(), 'DE', 'DE12')).toEqual({ valid: false, checkedBy: 'format' })
@@ -129,7 +129,7 @@ describe('tax (decision 0055 point 7.6)', () => {
 
     it('lets the format decide when VIES does not answer, and says so', async () => {
       await setVatNumberCheck(ctx(), { vies: true })
-      answer = () => Response.json({ valid: false, userError: 'MS_UNAVAILABLE' })
+      answer = () => Response.json({ valid: false, accountError: 'MS_UNAVAILABLE' })
       expect(await checkVatNumber(ctx(), 'DE', 'DE123456789')).toEqual({ valid: true, checkedBy: 'format-vies-unanswered' })
       answer = () => new Response('busy', { status: 503 })
       expect(await checkVatNumber(ctx(), 'DE', 'DE123456789')).toEqual({ valid: true, checkedBy: 'format-vies-unanswered' })

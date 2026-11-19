@@ -30,7 +30,7 @@ function trustedPlugin(ctx: ServiceContext, use: string): string {
 /**
  * Starts a run for the team member signed in on this session request of the plugin (`ctx` as its session route got
  * it), and answers its id for the plugin to keep. FORBIDDEN on any other context: a token's call, a job, a schedule, a
- * public or user route, or an untrusted plugin.
+ * public or team member route, or an untrusted plugin.
  */
 export async function startMemberRun(ctx: ServiceContext): Promise<string> {
   const plugin = trustedPlugin(ctx, 'startMemberRun')

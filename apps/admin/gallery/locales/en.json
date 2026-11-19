@@ -77,6 +77,12 @@
         "payment": "Payment",
         "address": "Address"
       },
+      "contactPanelList": {
+        "title": "Contact panel",
+        "empty": "No orders.",
+        "more": "and {n} older order | and {n} older orders",
+        "open": "To the orders"
+      },
       "timeline": {
         "title": "Timelines",
         "placed": "Order placed",

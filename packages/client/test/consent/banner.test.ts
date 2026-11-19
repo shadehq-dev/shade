@@ -45,13 +45,13 @@ describe('the consent banner\'s markup (decision 0018 point 6)', () => {
   })
 
   it('sends receipts and shows the choice\'s reference only where a category needs proof and the site gave where to (decision 0018 point 6)', () => {
-    const options = { configuration: '00000000-0000-4000-8000-0000000000c1', userApiUrl: 'https://api.example.org/' }
-    expect(consentBannerData(CONSENT_FIXTURE_CATEGORIES, options).receipts).toEqual({ url: 'https://api.example.org/api/v1/user/account/consent-receipt', configuration: options.configuration })
+    const options = { configuration: '00000000-0000-4000-8000-0000000000c1', accountApiUrl: 'https://api.example.org/' }
+    expect(consentBannerData(CONSENT_FIXTURE_CATEGORIES, options).receipts).toEqual({ url: 'https://api.example.org/api/v1/account/consent-receipt', configuration: options.configuration })
     expect(consentBannerHtml(CONSENT_FIXTURE_CATEGORIES, words, options)).toContain('<p class="shade-consent__receipt" data-consent-receipt hidden>Kennung Ihrer Wahl: <code></code></p>')
     // No category needs proof, or no configuration or address: no receipts, no reference.
     const plain = CONSENT_FIXTURE_CATEGORIES.map(category => ({ ...category, needsProof: false }))
     expect(consentBannerData(plain, options).receipts).toBeNull()
-    expect(consentBannerData(CONSENT_FIXTURE_CATEGORIES, { userApiUrl: options.userApiUrl }).receipts).toBeNull()
+    expect(consentBannerData(CONSENT_FIXTURE_CATEGORIES, { accountApiUrl: options.accountApiUrl }).receipts).toBeNull()
     expect(consentBannerHtml(plain, words, options)).not.toContain('data-consent-receipt')
   })
 

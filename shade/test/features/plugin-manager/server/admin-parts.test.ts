@@ -69,6 +69,15 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
+  it('takes panels on the Organisations screen\'s organisations, each with an action the plugin has, once each (decision 0054 point 8)', () => {
+    const panel = { id: 'orders', label: 'Orders', file: 'admin/OrganisationOrders.vue', requires: 'slot-test.read' }
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [panel] }))).not.toThrow()
+    expect(adminPlacesOf({ organisationPanels: [panel] } as PluginAdmin)).toEqual({ organisationPanels: ['orders'] })
+    expect(adminFilesOf({ organisationPanels: [panel] } as PluginAdmin)).toEqual(['admin/OrganisationOrders.vue'])
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [{ ...panel, requires: 'other-plugin.read' }] }))).toThrow(/organisation panel "orders"/)
+    expect(() => validatePlugin(withAdmin({ organisationPanels: [panel, panel] }))).toThrow(/organisation panel "orders" is declared twice/)
+  })
+
   it('takes buttons on every collection’s list, each a link to one of the plugin’s own pages (batch E5)', () => {
     const action = { label: 'Import', icon: 'i-lucide-file-up', to: '/plugins/slot-test/import' }
     expect(() => validatePlugin(withAdmin({ listActions: [action] }))).not.toThrow()
@@ -133,20 +142,20 @@ describe('the admin slot (decision 0009)', () => {
       .toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\//)
     // Nor a path a browser resolves somewhere else: `..`, `.`, `//`, a backslash or an escape.
     const link = (to: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to, requires: 'slot-test.read' }] })
-    for (const to of ['/plugins/slot-test/../../users', '/plugins/slot-test/./home', '/plugins/slot-test//home', '/plugins/slot-test/%2e%2e/users', '/plugins/slot-test/..\\users', '/plugins/slot-test/', '/plugins/slot-test/a b']) {
+    for (const to of ['/plugins/slot-test/../../accounts', '/plugins/slot-test/./home', '/plugins/slot-test//home', '/plugins/slot-test/%2e%2e/accounts', '/plugins/slot-test/..\\accounts', '/plugins/slot-test/', '/plugins/slot-test/a b']) {
       expect(() => validatePlugin(link(to)), to).toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\/ without "\." or "\.\." segments/)
     }
     for (const to of ['/plugins/slot-test/home', '/plugins/slot-test/orders/open/', '/plugins/slot-test/orders?status=open', '/plugins/slot-test/orders#new']) {
       expect(() => validatePlugin(link(to)), to).not.toThrow()
     }
     const page = (path: string) => withAdmin({ pages: [{ path, file: 'admin/Home.vue' }] })
-    expect(() => validatePlugin(page('/plugins/slot-test/../../users'))).toThrow(/admin page "\/plugins\/slot-test\/\.\.\/\.\.\/users" must be under/)
+    expect(() => validatePlugin(page('/plugins/slot-test/../../accounts'))).toThrow(/admin page "\/plugins\/slot-test\/\.\.\/\.\.\/accounts" must be under/)
     expect(() => validatePlugin(page('/plugins/slot-test/orders/:id?'))).not.toThrow()
     // A page may take the whole window (the website editor), and says so with a boolean only.
     expect(() => validatePlugin(withAdmin({ pages: [{ path: '/plugins/slot-test/edit', file: 'admin/Edit.vue', fullScreen: true }] }))).not.toThrow()
     expect(() => validatePlugin(withAdmin({ pages: [{ path: '/plugins/slot-test/edit', file: 'admin/Edit.vue', fullScreen: 'yes' as never }] }))).toThrow()
     const badge = (path: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read', badge: path }] })
-    expect(() => validatePlugin(badge('/../../users/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
+    expect(() => validatePlugin(badge('/../../accounts/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
     expect(() => validatePlugin(badge('unread-count'))).toThrow(/the badge of sidebar entry "Home"/)
     expect(() => validatePlugin(badge('/messages/unread-count'))).not.toThrow()
   })
@@ -246,6 +255,7 @@ describe('the admin parts the server knows of', () => {
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       contactPanels: [],
+      organisationPanels: [],
       settings: [],
       listActions: []
     })

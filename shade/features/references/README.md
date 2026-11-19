@@ -26,5 +26,5 @@ part reads them all without importing the answering one. This part owns no table
 
 - `shade/test/features/references/server/references.test.ts`: every answer gathered, a name registered again replacing its answer,
   content found when any check finds it, and the entries' answers present once SHADE has loaded.
-- Through their users: `shade/test/features/media/server/media.test.ts` and
+- Through their accounts: `shade/test/features/media/server/media.test.ts` and
   `shade/test/features/settings/server/settings.languages.test.ts`.

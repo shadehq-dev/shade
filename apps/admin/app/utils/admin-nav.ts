@@ -42,7 +42,7 @@ export interface AdminNavEntry {
 
 export type WorkGroup = 'inbox' | 'content'
 /** The settings area's groups, in the order its menu shows them. */
-export const SETTINGS_GROUPS = ['site', 'people', 'connections', 'plugins', 'records'] as const
+export const SETTINGS_GROUPS = ['site', 'team', 'accounts', 'connections', 'plugins', 'records'] as const
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** A feature's sidebar entries, typed. */

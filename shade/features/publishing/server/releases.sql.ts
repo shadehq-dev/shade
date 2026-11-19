@@ -20,7 +20,7 @@ export const releases = pgTable('releases', {
 }, t => [index('releases_status_idx').on(t.status, t.createdAt)])
 
 /** What a release publishes or unpublishes: a page (`collection` = `pages`) or an entry. Once per release. */
-export const releaseItems = pgTable('release_items', {
+export const releaseEntries = pgTable('release_entries', {
   id: id(),
   releaseId: uuid('release_id').notNull().references(() => releases.id, { onDelete: 'cascade' }),
   collection: text('collection').notNull(),
@@ -32,6 +32,6 @@ export const releaseItems = pgTable('release_items', {
   addedBy: uuid('added_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
-  uniqueIndex('release_items_item_idx').on(t.releaseId, t.collection, t.entryId),
-  index('release_items_entry_idx').on(t.collection, t.entryId)
+  uniqueIndex('release_entries_item_idx').on(t.releaseId, t.collection, t.entryId),
+  index('release_entries_entry_idx').on(t.collection, t.entryId)
 ])

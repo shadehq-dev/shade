@@ -16,7 +16,7 @@ export interface OriginRule {
   requireOrigin: boolean
   /**
    * Reads (GET) from another site are refused too (`Sec-Fetch-Site: cross-site`): a cookie that rides along when
-   * another site links or redirects to the route must not let it read or do anything. True for the user API.
+   * another site links or redirects to the route must not let it read or do anything. True for the account API.
    */
   refuseCrossSiteReads: boolean
 }
@@ -55,7 +55,7 @@ export async function siteRule(c: Context<AppEnv>): Promise<OriginRule> {
  * - Refused (403): an `Origin` header that is not the admin's own origin, or `Sec-Fetch-Site: cross-site`.
  * - Allowed: same-origin requests, and requests without either header (scripts and CLI tools, which have no
  *   visitor's cookies to abuse). Safe methods (GET, HEAD, OPTIONS) are never checked.
- * Applied by the route groups that take a browser session (routes/api.ts); token routes and the user API have their own
+ * Applied by the route groups that take a browser session (routes/api.ts); token routes and the account API have their own
  * rules (`siteRule`).
  */
 export function sameOrigin(options: { origin: string }): MiddlewareHandler<AppEnv> {

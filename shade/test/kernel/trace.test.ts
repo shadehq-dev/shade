@@ -85,7 +85,7 @@ describe('spans through the port', () => {
       note: 'sent to eva@example.org from 192.168.1.20 via https://x.test/a?token=abc',
       email: 'eva@example.org',
       authorization: 'Bearer abc',
-      userId: 'u-123',
+      accountId: 'u-123',
       plugin: 'forged'
     })
     expect(result).toBe(7)

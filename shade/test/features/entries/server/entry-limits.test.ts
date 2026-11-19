@@ -23,7 +23,7 @@ import { getEntryGroups, setEntryGroups } from '../../../../features/entries/ser
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
 import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
-import { createSchedule } from '../../../../features/publishing/server/schedules.ts'
+import { createSchedule } from '../../../../features/publishing/server/scheduled-publications.ts'
 import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
@@ -47,7 +47,7 @@ describe('entry limits and entry groups (decision 0006 point 17)', () => {
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
     // The role's row, for the members' foreign key; what it allows is set in memory (`limit`).
-    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer' })
+    await test.db.insert(tables.teamRoles).values({ key: 'writer', name: 'Writer' })
     limit(null)
   })
   afterEach(async () => {

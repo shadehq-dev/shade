@@ -73,10 +73,10 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     // At most 100 000 keys of at most 1 MB each.
     expect(capabilityDeclarationProblems({ kv: { data: none, maxKeys: 100_001 } })[0]).toMatch(/^capabilities\.kv\.maxKeys/)
     expect(capabilityDeclarationProblems({ kv: { data: none, maxValueBytes: 1024 * 1024 + 1 } })[0]).toMatch(/^capabilities\.kv\.maxValueBytes/)
-    // A user's keys or other personal data: trusted plugins only (no user routes, retention or personal data parts in the sandbox).
-    const user = { purpose: 'labels.carts', personal: 'user', retention: 'carts' }
-    expect(validateCapabilities(kv(user), 'trusted').active).toEqual(['kv'])
-    expect(validateCapabilities(kv(user), 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'])
+    // An account's keys or other personal data: trusted plugins only (no account routes, retention or personal data parts in the sandbox).
+    const account = { purpose: 'labels.carts', personal: 'account', retention: 'carts' }
+    expect(validateCapabilities(kv(account), 'trusted').active).toEqual(['kv'])
+    expect(validateCapabilities(kv(account), 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'])
     expect(capabilityWords('kv', { data: none, maxKeys: 500 })).toEqual(['at most 500 keys', 'values of at most 256 KB'])
   })
 
@@ -103,16 +103,16 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(() => validatePlugin(plugin({ capabilities: { telepathy: {} } as never }))).toThrow(/capabilities\.telepathy is not a capability this SHADE knows/)
   })
 
-  it('refuses user or token routes in http for an untrusted plugin, and keeps public and session routes', () => {
+  it('refuses account or token routes in http for an untrusted plugin, and keeps public and session routes', () => {
     const lines = ['GET /card.svg (public)', 'POST /refresh (session)']
     expect(validateCapabilities({ http: required({}, lines) }, 'untrusted').active).toEqual(['http'])
-    for (const route of ['GET /mine (user)', 'GET /tasks (user: tasks.read)', 'GET /export (token)']) {
-      expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'untrusted', {}, 'readme-cards').refused, route).toEqual([`readme-cards: user and token routes need a trusted plugin: ${route}`])
+    for (const route of ['GET /mine (account)', 'GET /tasks (account: tasks.read)', 'GET /export (token)']) {
+      expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'untrusted', {}, 'readme-cards').refused, route).toEqual([`readme-cards: account and token routes need a trusted plugin: ${route}`])
       expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'trusted').active).toEqual(['http'])
     }
   })
 
-  it('refuses process, queue, files, webhooks, users and rebuild in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
+  it('refuses process, queue, files, webhooks, accounts and rebuild in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -120,7 +120,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       files: { maxBytes: 1024, data },
       notify: { methods: ['email'] }
     }
-    for (const name of ['process', 'queue', 'files', 'webhooks', 'users', 'rebuild'] as const) {
+    for (const name of ['process', 'queue', 'files', 'webhooks', 'accounts', 'rebuild'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', {}, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
     }
     for (const name of ['schedule', 'realtime', 'notify'] as const) {
@@ -172,11 +172,11 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
 
 describe('trust as one property of a capability (decision 0008 point 1, batch B4a of decision 0049)', () => {
   it('gives every capability one untrusted property: false, true, only, or the limits of what an untrusted plugin may have', () => {
-    const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'users'] as const)
+    const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'accounts'] as const)
       .map(name => [name, typeof capabilityDefinition(name)?.untrusted === 'function' ? 'limits' : capabilityDefinition(name)?.untrusted]))
-    expect(kinds).toEqual({ http: 'limits', schedule: 'limits', kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', users: false })
-    // The limits apply to untrusted plugins only: a trusted plugin's user route and socket are its own.
-    expect(validateCapabilities({ http: required({}, ['GET /mine (user)']), realtime: required({}, ['socket /rooms/:room (public)']) }, 'trusted').refused).toEqual([])
+    expect(kinds).toEqual({ http: 'limits', schedule: 'limits', kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', accounts: false })
+    // The limits apply to untrusted plugins only: a trusted plugin's account route and socket are its own.
+    expect(validateCapabilities({ http: required({}, ['GET /mine (account)']), realtime: required({}, ['socket /rooms/:room (public)']) }, 'trusted').refused).toEqual([])
     expect(validateCapabilities({ realtime: required({}, ['GET /board', 'socket /rooms/:room (public)']) }, 'untrusted', {}, 'readme-cards').refused)
       .toEqual(['readme-cards: sockets need a trusted plugin: socket /rooms/:room (public)'])
     expect(validateCapabilities({ realtime: required({}, ['GET /board']) }, 'untrusted').refused).toEqual([])
@@ -190,9 +190,9 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
     // A plugin without routes keeps an empty server; an empty list elsewhere is refused, deny by default.
     expect(untrusted({ server: { routes: [] } })).toEqual([])
     expect(untrusted({ shares: { collections: [] } })).toEqual(['an untrusted plugin may not have shares: it needs no capability an untrusted plugin may have'])
-    expect(untrusted({ server: { routes: [{ ...route, path: '/mine', auth: 'user' }] } })).toEqual([
-      'server: user and token routes need a trusted plugin: GET /mine (user)',
-      'server needs the users capability, which needs a trusted plugin'
+    expect(untrusted({ server: { routes: [{ ...route, path: '/mine', auth: 'account' }] } })).toEqual([
+      'server: account and token routes need a trusted plugin: GET /mine (account)',
+      'server needs the accounts capability, which needs a trusted plugin'
     ])
     // Schedules run in the sandbox (decision 0008 point 11), at most 5.
     const tidy = (name: string) => ({ name, intervalMs: 3_600_000, run: async () => {} })
@@ -203,14 +203,14 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
 })
 
 describe('provider settings (plugin platform design §3.4)', () => {
-  it('refuses a required users capability while user accounts are off and skips an optional one, both active once they are on', () => {
-    const off = { usersOn: false }
-    expect(validateCapabilities({ users: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the users capability, which needs setting up first: switch user accounts on'])
-    expect(validateCapabilities({ users: optional() }, 'trusted', off)).toEqual({ refused: [], skipped: [{ name: 'users', reason: 'unavailable' }], active: [] })
-    for (const need of [required(), optional()]) expect(validateCapabilities({ users: need }, 'trusted', { usersOn: true }).active).toEqual(['users'])
+  it('refuses a required accounts capability while accounts are off and skips an optional one, both active once they are on', () => {
+    const off = { accountsOn: false }
+    expect(validateCapabilities({ accounts: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the accounts capability, which needs setting up first: switch accounts on'])
+    expect(validateCapabilities({ accounts: optional() }, 'trusted', off)).toEqual({ refused: [], skipped: [{ name: 'accounts', reason: 'unavailable' }], active: [] })
+    for (const need of [required(), optional()]) expect(validateCapabilities({ accounts: need }, 'trusted', { accountsOn: true }).active).toEqual(['accounts'])
     // At load nothing is read from the instance: a plugin with either loads.
-    expect(() => validatePlugin(plugin({ capabilities: { users: {} } }))).not.toThrow()
-    expect(() => validatePlugin(plugin({ capabilities: { users: { need: 'optional' } } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ capabilities: { accounts: {} } }))).not.toThrow()
+    expect(() => validatePlugin(plugin({ capabilities: { accounts: { need: 'optional' } } }))).not.toThrow()
   })
 })
 
@@ -234,7 +234,7 @@ describe('asksForMore: what an update asks again (decision 0008)', () => {
     expect(asksForMore(before, { ...before, process: optional({ processes: { presence: { mode: 'singleton', memoryMb: 64 }, sync: { mode: 'singleton' } } }, ['presence', 'sync']) })).toEqual(['process: sync'])
     expect(asksForMore(before, { ...before, process: required(before.process!.params, before.process!.lines) })).toEqual(['process: now required'])
     // Keeping data about a person where it kept none asks again too (decision 0018).
-    expect(asksForMore(before, { ...before, kv: required({ maxKeys: 1000, data: { purpose: 'labels.cards', personal: 'user', retention: 'cards' } }) })).toEqual(['kv: keeps data about a person (user)', 'kv: kept under the retention kind cards'])
+    expect(asksForMore(before, { ...before, kv: required({ maxKeys: 1000, data: { purpose: 'labels.cards', personal: 'account', retention: 'cards' } }) })).toEqual(['kv: keeps data about a person (account)', 'kv: kept under the retention kind cards'])
   })
 
   it('asks nothing when an update takes something away, or adds admin places', () => {
@@ -314,9 +314,9 @@ describe('data declarations (decision 0018)', () => {
       return dataProblems(declared, resolveCapabilities(declared))
     }
     expect(keeping({ purpose: 'labels.cards', personal: 'none' })).toEqual([])
-    expect(keeping({ purpose: 'labels.cards', personal: 'user' })).toEqual(['capabilities.kv.data keeps something about a person: name one of the plugin\'s own retention kinds'])
-    expect(keeping({ purpose: 'labels.cards', personal: 'user', retention: 'cards' })).toEqual(['capabilities.kv.data.retention "cards" is not one of the plugin\'s own retention kinds'])
-    expect(keeping({ purpose: 'labels.cards', personal: 'user', retention: 'cards' }, { retention } as never)).toEqual([])
+    expect(keeping({ purpose: 'labels.cards', personal: 'account' })).toEqual(['capabilities.kv.data keeps something about a person: name one of the plugin\'s own retention kinds'])
+    expect(keeping({ purpose: 'labels.cards', personal: 'account', retention: 'cards' })).toEqual(['capabilities.kv.data.retention "cards" is not one of the plugin\'s own retention kinds'])
+    expect(keeping({ purpose: 'labels.cards', personal: 'account', retention: 'cards' }, { retention } as never)).toEqual([])
     // Other personal data needs a personal data source named after the capability.
     expect(keeping({ purpose: 'labels.cards', personal: 'person', retention: 'cards' }, { retention } as never)).toEqual(['capabilities.kv.data keeps personal data: the plugin\'s personalData needs a source named "kv"'])
     expect(keeping({ purpose: 'labels.cards', personal: 'person', retention: 'cards' }, { retention, personalData: [{ key: 'kv' }] } as never)).toEqual([])
@@ -324,9 +324,9 @@ describe('data declarations (decision 0018)', () => {
 })
 
 describe('old manifests', () => {
-  it('refuses a manifest with services, naming the email or users capability instead', () => {
-    for (const services of [['email'], ['user-accounts']]) {
-      expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email or users capability instead/)
+  it('refuses a manifest with services, naming the email or accounts capability instead', () => {
+    for (const services of [['email'], ['accounts']]) {
+      expect(() => validatePlugin(plugin({ services } as never))).toThrow(/services is gone: declare the email or accounts capability instead/)
     }
     // Declared as capabilities, they load.
     expect(() => validatePlugin(plugin({ capabilities: { email: {}, webhooks: {} } }))).not.toThrow()

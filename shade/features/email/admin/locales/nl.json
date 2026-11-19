@@ -53,7 +53,7 @@
         "password-reset": "Wachtwoordherstel",
         "email-change": "E-mailwijziging",
         "plugins": "Plug-ins",
-        "user-accounts": "Gebruikersaccounts"
+        "accounts": "Accounts"
       },
       "suppressed": "Geblokkeerd",
       "bounced": "Gebounced",
@@ -68,8 +68,8 @@
       "notSetUp": "E-mail is niet ingesteld",
       "noBrevoKey": "E-mail is niet ingesteld: de Brevo-API-sleutel ontbreekt",
       "neededByPlugin": "E-mail is nog nodig voor een plug-in die e-mail stuurt: zet die eerst uit",
-      "neededByAccountsAndPlugin": "E-mail is nog nodig voor gebruikersaccounts en een plug-in die e-mail stuurt: zet die eerst uit",
-      "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit",
+      "neededByAccountsAndPlugin": "E-mail is nog nodig voor accounts en een plug-in die e-mail stuurt: zet die eerst uit",
+      "neededByAccounts": "E-mail is nog nodig voor accounts: zet die eerst uit",
       "noSuppression": "Dat adres is niet geblokkeerd",
       "webhookBrevoOnly": "Alleen Brevo meldt bounces aan een webhook",
       "testBlocked": "Dat adres is geblokkeerd: deblokkeer het onder Geblokkeerde adressen om ernaar te sturen",
@@ -127,7 +127,7 @@
       "intro": "De tekst van de e-mails die SHADE stuurt, per taal. Alleen platte tekst. Invulplekken worden ingevuld als een e-mail verstuurd wordt; een e-mail die je niet aanpaste gebruikt de standaardtekst.",
       "groups": {
         "team": "Team",
-        "users": "Gebruikers",
+        "accounts": "Accounts",
         "alerts": "Meldingen",
         "plugins": "Plugins"
       },
@@ -150,10 +150,10 @@
             "description": "Naar het oude adres als een teamlid het zijne wijzigt."
           }
         },
-        "users": {
+        "accounts": {
           "confirm": {
             "title": "E-mailadres bevestigen",
-            "description": "Een gebruiker die zich aanmeldde bevestigt zijn adres."
+            "description": "Een account die zich aanmeldde bevestigt zijn adres."
           },
           "account-exists": {
             "title": "Account bestaat al",
@@ -161,7 +161,11 @@
           },
           "password-reset": {
             "title": "Nieuw wachtwoord",
-            "description": "Een gebruiker vroeg om een nieuw wachtwoord."
+            "description": "Een account vroeg om een nieuw wachtwoord."
+          },
+          "organisation-invite": {
+            "title": "Uitnodiging voor een organisatie",
+            "description": "Een eigenaar, een beheerder of het team nodigt een adres uit voor een organisatie."
           }
         },
         "alerts": {
@@ -215,13 +219,15 @@
         "entries": "Het aantal items",
         "media": "Het aantal media",
         "teamMembers": "Het aantal teamleden",
-        "users": "Het aantal gebruikers",
+        "accounts": "Het aantal accounts",
         "format": "Het formaat van het bestand",
         "from": "De eerste dag",
         "to": "De laatste dag",
         "sha256": "De SHA-256 van het bestand",
         "plugin": "De naam van de plug-in",
-        "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is"
+        "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is",
+        "organisation": "De naam van de organisatie",
+        "membership": "Het Lidmaatschap dat het geeft (eigenaar, beheerder of lid)"
       },
       "fixFirst": "Pas eerst de tekst aan: {languages}",
       "sendTest": "Stuur mij een test",

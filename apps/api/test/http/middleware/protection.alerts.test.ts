@@ -32,7 +32,7 @@ describe('the rate-limited alert rule', () => {
     await checkAlerts(context(), before)
     for (let i = 0; i < RATE_LIMITED_REPEAT.count - 1; i++) await refused('auth.login', new Date(before.getTime() + 1000))
     expect(await checkAlerts(context(), new Date(before.getTime() + 2000))).toEqual([])
-    await refused('user.auth.sign-in', new Date(before.getTime() + 3000))
+    await refused('account.auth.sign-in', new Date(before.getTime() + 3000))
     expect(await checkAlerts(context(), now)).toEqual(['rate-limited'])
     const [alert] = await listAlerts(context())
     expect(alert).toMatchObject({ rule: 'rate-limited', title: { en: 'Repeated refusals for too many requests' }, items: ['3 clients refused for too many requests in the last hour, on 2 routes'] })

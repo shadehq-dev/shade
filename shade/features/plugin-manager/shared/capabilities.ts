@@ -102,7 +102,7 @@ export interface PluginCapabilityView {
   need: 'required' | 'optional'
   state: CapabilityState
   reason: CapabilitySkipReason | null
-  /** Skipped only because its settings are not set up here (users' accounts off): it becomes active once they are. */
+  /** Skipped only because its settings are not set up here (accounts' accounts off): it becomes active once they are. */
   needsSetup: boolean
   /** What the consent showed: its lines. */
   lines: string[]
@@ -153,7 +153,7 @@ export interface CapabilityConsentItem {
   data: CapabilityData | null
   /** New since the installed version, or wider than what was agreed: asks again (`asksForMore`). */
   asksAgain: boolean
-  /** What asks again, in words (`asksForMore`: "users: role staff", "kv: maxKeys 10000 → 20000"). */
+  /** What asks again, in words (`asksForMore`: "accounts: role host", "kv: maxKeys 10000 → 20000"). */
   more: string[]
   /** Refused before asking (its trust, not offered by this SHADE): the sentence why. Any refusal refuses the install. */
   refusal: string | null

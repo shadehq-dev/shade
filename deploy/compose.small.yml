@@ -2,7 +2,7 @@
 # roles in one `all` container, beside Postgres and Redis, and no scratch database for the restore rehearsal. Supported
 # for an instance whose traffic one process carries: a brochure site, a small shop. What it gives up, against
 # compose.yml:
-# - visitor traffic shares the admin's process: a spike on the user API or the content API slows the team down, and
+# - visitor traffic shares the admin's process: a spike on the account API or the content API slows the team down, and
 #   the reverse;
 # - one restart takes everything down at once (the admin, the visitor routes, the background work): no update without
 #   a gap, and `public` cannot be scaled on its own;
@@ -12,7 +12,7 @@
 #
 # Everything else is as in compose.yml, held by scripts/deploy-template.test.ts and started exactly like this before a
 # release (scripts/deploy-smoke.mjs --small): no published ports (the proxy gives `shade` the admin's domain, and
-# `/api/v1/user` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
+# `/api/v1/account` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
 # limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check.
 # Read compose.yml's notes on the passwords (letters and digits only) and on Postgres's init script.
 
@@ -94,8 +94,8 @@ services:
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
-      SHADE_USER_URL: ${SHADE_USER_URL:-}
-      SHADE_USER_COOKIE_DOMAIN: ${SHADE_USER_COOKIE_DOMAIN:-}
+      SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
+      SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
       SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}

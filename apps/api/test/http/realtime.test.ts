@@ -35,7 +35,7 @@ const live = definePlugin({
           return { status }
         }
       },
-      { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), realtime: () => 'mine', handler: async () => ({ status: 'mine' }) },
+      { method: 'GET', path: '/mine', auth: 'account', answer: z.object({ status: z.string() }), realtime: () => 'mine', handler: async () => ({ status: 'mine' }) },
       // As an untrusted plugin's route answers (decision 0008 point 12): a whole Response of its own.
       {
         method: 'GET',
@@ -84,7 +84,7 @@ describe('realtime updates of plugins’ route answers (decision 0010 point 24)'
   }
 
   const stream = (api: ReturnType<typeof app>['api'], path: string, ip = '203.0.113.80') =>
-    api.request(`/api/v1/user/live-echo${path}`, { headers: { 'accept': 'text/event-stream', 'x-forwarded-for': ip, 'origin': SITE } })
+    api.request(`/api/v1/account/live-echo${path}`, { headers: { 'accept': 'text/event-stream', 'x-forwarded-for': ip, 'origin': SITE } })
 
   /** The events read until `name` comes (or the stream ends). */
   async function until(reader: ReadableStreamDefaultReader<Uint8Array>, name: string): Promise<string> {
@@ -114,7 +114,7 @@ describe('realtime updates of plugins’ route answers (decision 0010 point 24)'
     expect(text.match(/event: changed/g)).toHaveLength(1)
     await reader.cancel()
     // The same address without asking for a stream gets the answer, as before.
-    const plain = await api.request('/api/v1/user/live-echo/note?id=n1', { headers: { 'x-forwarded-for': '203.0.113.80' } })
+    const plain = await api.request('/api/v1/account/live-echo/note?id=n1', { headers: { 'x-forwarded-for': '203.0.113.80' } })
     expect(await plain.json()).toEqual({ status: 'draft' })
   })
 
@@ -127,11 +127,11 @@ describe('realtime updates of plugins’ route answers (decision 0010 point 24)'
     await sendRealtimeUpdate(ctx, 'raw')
     expect(await until(reader, 'changed')).toContain('event: changed')
     await reader.cancel()
-    const plain = await api.request('/api/v1/user/live-echo/raw', { headers: { 'x-forwarded-for': '203.0.113.80' } })
+    const plain = await api.request('/api/v1/account/live-echo/raw', { headers: { 'x-forwarded-for': '203.0.113.80' } })
     expect(await plain.json()).toEqual({ status: 'raw' })
   })
 
-  it('opens no stream for a call the route refuses, nor for one a user route doesn\'t let in', async () => {
+  it('opens no stream for a call the route refuses, nor for one an account route doesn\'t let in', async () => {
     const { api } = app()
     expect((await stream(api, '/note?id=gone')).status).toBe(404)
     expect((await stream(api, '/mine')).status).toBe(401)

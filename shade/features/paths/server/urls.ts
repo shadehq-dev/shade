@@ -4,18 +4,18 @@ import { languagesOf, pathOf } from './addresses.ts'
 
 /*
  * Absolute addresses a plugin puts in what leaves the instance (emails, payment redirects, scripts): one place that
- * knows where the user API and the site are, so no plugin builds them by hand.
+ * knows where the account API and the site are, so no plugin builds them by hand.
  */
 
 /**
- * An address on the user API for a plugin's route (`/api/v1/user/<plugin>/<path>`), on the address visitors reach it at
- * (`ctx.userUrl`, else `ctx.apiUrl`), with `query` as the query string. Null when neither address is set.
+ * An address on the account API for a plugin's route (`/api/v1/account/<plugin>/<path>`), on the address visitors reach it at
+ * (`ctx.accountUrl`, else `ctx.apiUrl`), with `query` as the query string. Null when neither address is set.
  */
-export function userApiUrl(ctx: ServiceContext, plugin: string, path: string, query?: Record<string, string>): string | null {
-  const base = ctx.userUrl ?? ctx.apiUrl
+export function accountApiUrl(ctx: ServiceContext, plugin: string, path: string, query?: Record<string, string>): string | null {
+  const base = ctx.accountUrl ?? ctx.apiUrl
   if (!base) return null
   const search = query && Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''
-  return `${base.replace(/\/+$/, '')}/api/v1/user/${plugin}/${path.replace(/^\/+/, '')}${search}`
+  return `${base.replace(/\/+$/, '')}/api/v1/account/${plugin}/${path.replace(/^\/+/, '')}${search}`
 }
 
 /**

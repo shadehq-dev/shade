@@ -26,7 +26,7 @@ describe('the versioned API and its OpenAPI document (decision 0004)', () => {
   })
 
   function app() {
-    // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
+    // No plugins: the document adds the public and user routes of those that are on (plugin-account-routes.test.ts).
     return testApp(test.db, { plugins: 'none' })
   }
 
@@ -48,20 +48,20 @@ describe('the versioned API and its OpenAPI document (decision 0004)', () => {
     const entry = doc.paths['/api/v1/content/collections/{slug}/{idOrSlug}']!.get!
     expect(entry.parameters?.filter(parameter => parameter.in === 'path').map(parameter => [parameter.name, parameter.required])).toEqual([['slug', true], ['idOrSlug', true]])
 
-    const submit = doc.paths['/api/v1/user/links/peek']!.post!
-    expect(submit.tags).toEqual(['User'])
+    const submit = doc.paths['/api/v1/account/links/peek']!.post!
+    expect(submit.tags).toEqual(['Account'])
     expect(submit.security).toEqual([])
     expect(submit.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object' })
 
     // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
-    expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/user/{name}'))).toBe(false)
+    expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/account/{name}'))).toBe(false)
   })
 
   it('answers on /api/v1, and the old paths are 404', async () => {
     const api = app()
     expect((await api.request('/api/v1/content/site')).status).toBe(401)
-    // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the user API.
+    // The unversioned prefixes are gone (cleanup step 7), and the visitor API's prefix since the account API.
     for (const path of ['/api/public/site', '/api/v1/public/site', '/api/visitor/links/peek', '/api/v1/visitor/links/peek']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
   })
 })

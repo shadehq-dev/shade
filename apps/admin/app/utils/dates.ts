@@ -47,7 +47,7 @@ export function relativeTo(value: string | Date, now: number, locale: string): s
 
 /** The site's time zone, which `/api/auth/me` sends with the signed-in team member; the browser's until then. */
 function siteTimeZone(): string | undefined {
-  return useState<CurrentTeamMember | null | undefined>('session:user').value?.siteTimeZone
+  return useState<CurrentTeamMember | null | undefined>('session:teamMember').value?.siteTimeZone
 }
 
 /** A date, or a date and time, in the admin's language and the site's time zone ("17 okt 2026, 14:05"). */

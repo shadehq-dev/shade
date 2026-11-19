@@ -6,7 +6,7 @@
       "notLater": "Niet met een later tijdstip",
       "notOffered": "Geen meldingsmethode die deze plugin aanbiedt: {methods}",
       "pluginsOwn": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-      "requestUserOnly": "Alleen de ingelogde gebruiker van dit verzoek kiest hun meldingsmethoden",
+      "requestAccountOnly": "Alleen de ingelogde gebruiker van dit verzoek kiest hun meldingsmethoden",
       "signedInOnly": "Alleen een ingelogde gebruiker kiest hun meldingsmethoden"
     }
   }

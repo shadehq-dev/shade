@@ -92,7 +92,7 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
   // Loaded at start from the production build, switched on: its public route answers.
-  const hello = await page.request.get('/api/v1/user/dev-probe/hello')
+  const hello = await page.request.get('/api/v1/account/dev-probe/hello')
   expect(hello.status()).toBe(200)
   expect(await hello.json()).toEqual({ hello: 'from a folder' })
 
@@ -114,18 +114,18 @@ test('a package installed with full access runs on the instance, and an update w
   })
   await expect(toasts(page).getByText('This is not a SHADE server package', { exact: true })).toBeVisible()
 
-  // A version that can do more (a route for users): the consent says so and marks what is new.
+  // A version that can do more (a route for accounts): the consent says so and marks what is new.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
   const more = page.getByTestId('plugin-install')
   // Generated from its signed capabilities declaration (decision 0008).
   await expect(more.getByTestId('plugin-install-asks-more')).toContainText('This version asks for more than 0.0.1')
-  const users = more.getByTestId('plugin-install-capability-users')
-  await expect(users).toContainText('Users: it sees which user is signed in on its routes for users')
-  await expect(users).toContainText('route GET /mine')
-  await expect(users).toContainText('New')
+  const accounts = more.getByTestId('plugin-install-capability-accounts')
+  await expect(accounts).toContainText('Accounts: it sees which account is signed in on its routes for accounts')
+  await expect(accounts).toContainText('route GET /mine')
+  await expect(accounts).toContainText('New')
   const http = more.getByTestId('plugin-install-capability-http')
   await expect(http).toContainText('GET /hello (public)')
-  await expect(http).toContainText('GET /mine (user)')
+  await expect(http).toContainText('GET /mine (account)')
   await expect(http.getByText('New')).toHaveCount(1)
   // And what its own actor may do (decision 0008): each grant in plain words, with its name, marked new.
   const uses = more.getByTestId('plugin-install-uses')
@@ -151,7 +151,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(capabilities.getByTestId('plugin-install-capability-http')).toContainText('Routes on its own addresses: for anyone on the internet')
   await expect(capabilities.getByTestId('plugin-install-capability-http')).toContainText('GET /hello (public)')
   await expect(capabilities.getByTestId('plugin-install-capability-http')).not.toContainText('New')
-  await expect(capabilities.getByTestId('plugin-install-capability-users')).toHaveCount(0)
+  await expect(capabilities.getByTestId('plugin-install-capability-accounts')).toHaveCount(0)
   await expect(consent.getByTestId('plugin-install-uses')).toHaveCount(0)
   await expect(capabilities.getByTestId('plugin-install-asks-more')).toHaveCount(0)
   // Where it shows in the admin besides its pages (decision 0009): nowhere, as its signed list says.
@@ -169,7 +169,7 @@ test('a package installed with full access runs on the instance, and an update w
   await restart.getByRole('button', { name: 'Restart now' }).click()
   await expect(toasts(page).getByText('Restart SHADE yourself', { exact: true })).toBeVisible()
   // Until then, 0.0.1 keeps running.
-  expect(await (await page.request.get('/api/v1/user/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
+  expect(await (await page.request.get('/api/v1/account/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
 
   // Removing it also waits for a restart.
   await panel.getByRole('button', { name: 'Remove dev-probe' }).click()

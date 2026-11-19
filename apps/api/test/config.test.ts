@@ -175,11 +175,11 @@ describe('usage limits (decision 0002 point 17)', () => {
       SHADE_LIMIT_DATABASE_MB: '',
       SHADE_LIMIT_ENTRIES: '5000',
       SHADE_LIMIT_TEAM_MEMBERS: '3',
-      SHADE_LIMIT_USERS: '100',
+      SHADE_LIMIT_ACCOUNTS: '100',
       SHADE_LIMIT_EMAILS_PER_DAY: '200',
       SHADE_LIMIT_QUEUED_JOBS: '1000',
       SHADE_LIMIT_API_REQUESTS_PER_MONTH: '1000000'
-    }).limits).toEqual({ 'storage': 2048, 'entries': 5000, 'team-members': 3, 'users': 100, 'emails-per-day': 200, 'queued-jobs': 1000, 'api-requests': 1000000 })
+    }).limits).toEqual({ 'storage': 2048, 'entries': 5000, 'team-members': 3, 'accounts': 100, 'emails-per-day': 200, 'queued-jobs': 1000, 'api-requests': 1000000 })
   })
 
   it('refuses a limit that is not a whole number from 1', () => {

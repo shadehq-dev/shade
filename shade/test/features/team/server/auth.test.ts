@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../../../kernel/db/index.ts'
 import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
-import { userBetterAuth } from '../../../../features/users/server/auth.ts'
+import { accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
 
 /*
  * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what
@@ -13,7 +13,7 @@ import { userBetterAuth } from '../../../../features/users/server/auth.ts'
  * two-factor and passkeys. These tests fail when that changes without a review:
  * - the Better Auth plugins each instance loads are listed here exactly;
  * - the OIDC provider, MCP and device authorisation plugins are never loaded nor imported;
- * - only the team and users parts' auth files import Better Auth, and only what is listed below;
+ * - only the team and team members parts' auth files import Better Auth, and only what is listed below;
  * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against;
  * - the core options the advisory check relied on stay as they were (no social sign-in, cookie cache, secondary
  *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
@@ -31,7 +31,7 @@ const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
 
 /** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
-/** The plugins the visitors' instance loads (shade/features/users/server/auth.ts): none, only Better Auth's core. */
+/** The plugins the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
  * Never loaded (decision 0006): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
@@ -47,7 +47,7 @@ interface CoreOptions {
   secondaryStorage?: unknown
   rateLimit?: { enabled?: boolean, storage?: string }
   account?: { accountLinking?: unknown }
-  user?: { changeEmail?: { enabled?: boolean } }
+  teamMember?: { changeEmail?: { enabled?: boolean } }
   disabledPaths?: string[]
   emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
   emailVerification?: { autoSignInAfterVerification?: boolean, beforeEmailVerification?: unknown }
@@ -60,7 +60,7 @@ interface CoreOptions {
 const REVIEWED_VERSION = '1.7.18'
 
 /**
- * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the team and users
+ * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the team and team members
  * parts' auth files: the editors' and visitors' server instances, and the admin's passkey client (the WebAuthn
  * ceremonies run in the browser).
  */
@@ -78,7 +78,7 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/test/features/team/server/secrets-rotation.test.ts': {
     'better-auth/crypto': ['symmetricDecrypt', 'symmetricEncrypt']
   },
-  'shade/features/users/server/auth.ts': {
+  'shade/features/accounts/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
@@ -94,10 +94,10 @@ const isBetterAuth = (specifier: string) => /^(better-auth|@better-auth\/[^/]+)(
 const neverSpecifier = (specifier: string) => NEVER.some(name => specifier.split('/').includes(name))
 const NEVER_NAMES = ['oidcProvider', 'mcp', 'deviceAuthorization']
 
-/** Better Auth's tables, the team's and the users' (its copy of each account among them). */
-const BETTER_AUTH_TABLES = ['authAccounts', 'authPasskeys', 'authSessions', 'authTwoFactors', 'authUsers', 'authVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
+/** Better Auth's tables, the team's and the team members' (its copy of each account among them). */
+const BETTER_AUTH_TABLES = ['teamCredentials', 'teamPasskeys', 'teamSessions', 'teamTwoFactors', 'teamLogins', 'teamVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
 /** The files that use them: Better Auth itself (auth.ts) and SHADE's reads and writes of them (auth-store.ts), per part. */
-const AUTH_MODULES = ['shade/features/team/server/auth.ts', 'shade/features/team/server/auth-store.ts', 'shade/features/users/server/auth.ts', 'shade/features/users/server/auth-store.ts']
+const AUTH_MODULES = ['shade/features/team/server/auth.ts', 'shade/features/team/server/auth-store.ts', 'shade/features/accounts/server/auth.ts', 'shade/features/accounts/server/auth-store.ts']
 
 /** Folders that hold SHADE's code: core, the apps, the framework packages, the browser tests and these scripts. */
 const CODE_FOLDERS = ['shade', 'apps', 'packages', 'e2e', 'scripts']
@@ -184,7 +184,7 @@ function betterAuthImports(): Record<string, Record<string, string[]>> {
 const sorted = (imports: Record<string, Record<string, string[]>>) => Object.fromEntries(Object.entries(imports).sort()
   .map(([file, modules]) => [file, Object.fromEntries(Object.entries(modules).sort().map(([module, names]) => [module, [...names].sort()]))]))
 
-// The users' instance loads none, so its options type has no `plugins` at all.
+// The team members' instance loads none, so its options type has no `plugins` at all.
 const pluginIds = (auth: { options: object }) => ((auth.options as { plugins?: { id: string }[] }).plugins ?? []).map(plugin => plugin.id)
 
 /** The passkey plugin's options the advisory check relied on (GHSA-gv75-j3v8-3crm). */
@@ -205,7 +205,7 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
   const editors = teamBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
-  const visitors = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+  const visitors = accountBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0006 (docs/decisions/0006-accounts-roles-and-permissions.md) in the same change.'
@@ -226,9 +226,9 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
     expect(offending, 'These Better Auth plugins are never used (decision 0006).').toEqual([])
   })
 
-  it('keeps Better Auth’s imports to the team and users parts’ auth files, and to what they import today', () => {
+  it('keeps Better Auth’s imports to the team and teamMembers parts’ auth files, and to what they import today', () => {
     expect(sorted(imports), [
-      'Only the team and users parts\' auth files import Better Auth (decision 0006): everything else asks them',
+      'Only the team and teamMembers parts\' auth files import Better Auth (decision 0006): everything else asks them',
       '(isAuthRefusal, resolveUserSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
       'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0006.'
     ].join(' ')).toEqual(sorted(ALLOWED_IMPORTS))
@@ -243,7 +243,7 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
         for (const name of names.filter(name => BETTER_AUTH_TABLES.includes(name))) offending.push(`${file}: ${name}`)
       }
     }
-    expect(offending, 'Only the team and users parts\' auth.ts (Better Auth itself) and auth-store.ts use Better Auth\'s tables (decision 0006): everything else asks auth-store.ts, so replacing Better Auth touches those files and one migration.').toEqual([])
+    expect(offending, 'Only the team and teamMembers parts\' auth.ts (Better Auth itself) and auth-store.ts use Better Auth\'s tables (decision 0006): everything else asks auth-store.ts, so replacing Better Auth touches those files and one migration.').toEqual([])
   })
 
   it('keeps the core options the advisory check relied on', () => {
@@ -261,13 +261,13 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       expect(options.secondaryStorage, `${who}: secondary storage. ${update}`).toBeUndefined()
       expect(options.rateLimit?.storage ?? 'memory', `${who}: rate-limit records. ${update}`).not.toBe('database')
       expect(options.account?.accountLinking, `${who}: account linking. ${update}`).toBeUndefined()
-      expect(options.user?.changeEmail?.enabled ?? false, `${who}: changing the address (GHSA-hwq2-v29r-p69r). ${update}`).toBe(false)
+      expect(options.teamMember?.changeEmail?.enabled ?? false, `${who}: changing the address (GHSA-hwq2-v29r-p69r). ${update}`).toBe(false)
     }
     // The passkey ceremonies are checked against the admin's own origin, never the request's, and the authenticator's
-    // user verification is not promised (the check up to 1.7.15 never enforced "required": GHSA-gv75-j3v8-3crm).
+    // team member verification is not promised (the check up to 1.7.15 never enforced "required": GHSA-gv75-j3v8-3crm).
     const passkeyPlugin = (editors.options.plugins ?? []).find(plugin => plugin.id === 'passkey') as { options?: PasskeyOptions } | undefined
     expect(passkeyPlugin?.options, `editors: the passkey options. ${update}`).toMatchObject({ origin: 'https://admin.example.test', rpID: 'admin.example.test' })
-    expect(passkeyPlugin?.options?.authenticatorSelection?.userVerification ?? 'preferred', `editors: passkey user verification. ${update}`).not.toBe('required')
+    expect(passkeyPlugin?.options?.authenticatorSelection?.userVerification ?? 'preferred', `editors: passkey teamMember verification. ${update}`).not.toBe('required')
     const editorOptions = editors.options as CoreOptions
     expect(editorOptions.emailAndPassword?.disableSignUp, `editors: sign-up. ${update}`).toBe(true)
     const visitorOptions = visitors.options as CoreOptions
@@ -276,10 +276,10 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       .toMatchObject({ requireEmailVerification: true, revokeSessionsOnPasswordReset: true })
     expect(typeof visitorOptions.emailAndPassword?.onPasswordReset, `visitors: a reset confirms the address. ${update}`).toBe('function')
     expect(visitorOptions.disabledPaths, `visitors: following the link alone never confirms. ${update}`).toEqual(['/verify-email'])
-    // The visitors' cookie is the user address's host only, unless the operator names a parent domain (plan FK1);
+    // The visitors' cookie is the team member address's host only, unless the operator names a parent domain (plan FK1);
     // never Better Auth's guess of a root domain.
     expect(visitorOptions.advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toBeUndefined()
-    const shared = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://api.example.test', cookieDomain: 'example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+    const shared = accountBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://api.example.test', cookieDomain: 'example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
     expect((shared.options as CoreOptions).advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toEqual({ enabled: true, domain: 'example.test' })
     expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
     expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')

@@ -84,7 +84,7 @@ export interface EnvFileValues {
   databaseUrl?: string
   redisUrl?: string
   adminUrl?: string
-  userUrl?: string
+  accountUrl?: string
   /**
    * For a server `shade install` set up (deploy/server/compose.yml): the container role and migrating are the compose
    * file's, so the file leaves them out; the restore rehearsal's database, when the profile has one.
@@ -116,9 +116,9 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
           'MIGRATE_ON_START=true'
         ],
     '',
-    '# Where visitors\' browsers reach the user API (forms, accounts): the site\'s own domain when its proxy passes',
-    '# /api/v1/user on. Empty: SHADE_API_URL.',
-    values.userUrl ? `SHADE_USER_URL=${values.userUrl}` : '# SHADE_USER_URL=https://www.example.com',
+    '# Where visitors\' browsers reach the account API (forms, accounts): the site\'s own domain when its proxy passes',
+    '# /api/v1/account on. Empty: SHADE_API_URL.',
+    values.accountUrl ? `SHADE_ACCOUNT_URL=${values.accountUrl}` : '# SHADE_ACCOUNT_URL=https://www.example.com',
     '',
     '# Media: local (a folder; mount it as a volume) or s3 (STORAGE_S3_* in .env.example).',
     'STORAGE_DRIVER=local',

@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Request protection](https://docs.shadehq.dev/guide/users-and-security/protection) in the docs is made of in the code, and its tests.
+What [Request protection](https://docs.shadehq.dev/guide/people-and-security/protection) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -31,7 +31,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
-  `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/user.ts` (signed links, errors),
+  `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/account.ts` (signed links, errors),
   `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the plugin dispatcher `controllers/plugins.ts`. It counts on
   the runtime's `redis.ports.counters`. The approval step's re-authentication (`plugins.approve:<team member>`, 5 a
   quarter hour) counts on `ctx.counters`; the sandbox bridge's call limit (`sandbox.calls:<plugin>`, 600 a minute,
@@ -43,11 +43,11 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   count per `ip` or `user`; session and token routes per `ip` or `token`; `limit` a whole number of at least 1 and
   `windowMs` of at least 1000. User routes get `DEFAULT_USER_RATE_LIMIT` (60 a minute per
   user), counted per user (`applyRateLimit`'s `{ user: id }` key) after the session is read, and always
-  `USER_ROUTE_IP_LIMIT` (300 a minute per IP, named `<plugin>:<METHOD> <path>:ip`) before it. An idempotent
+  `ACCOUNT_ROUTE_IP_LIMIT` (300 a minute per IP, named `<plugin>:<METHOD> <path>:ip`) before it. An idempotent
   user route keeps its keys per user (`withIdempotency(c, body, run, owner)`). See
   [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
 - **App setup** (`apps/api/src/bootstrap/app.ts` and the route groups in `apps/api/src/routes/`): request id, logger, secure headers, body limit, CORS for
-  `/api/v1/user/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
+  `/api/v1/account/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
   `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0017). The `public` role's 404 for admin screens is
   `apps/api/src/bootstrap/app.ts` (route groups per role). Client IP: `requestMeta` in `apps/api/src/http/middleware/auth.ts`,
   with `clientIp` and `rateLimitSubject` in `apps/api/src/http/client-ip.ts`: per-IP limits count an IPv6 address by
@@ -58,8 +58,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   dispatcher (`apps/api/src/http/controllers/plugins.ts`) leaves the secret header out of a plugin's `request.headers`.
   Sign-in and sign-up are counted before Better Auth sees them
   (decision 0006); visitors' sign-in and email actions also per account (`ACCOUNT_LIMITS` in
-  `apps/api/src/http/controllers/users.ts`, the body's `email` read from a copy of the request; sign-up and the
-  confirmation again share `user.auth.email-account`, reset links have `user.auth.reset-account`).
+  `apps/api/src/http/controllers/accounts.ts`, the body's `email` read from a copy of the request; sign-up and the
+  confirmation again share `account.auth.email-account`, reset links have `account.auth.reset-account`).
 - **Errors**: `RATE_LIMITED` maps to 429 in `apps/api/src/http/errors.ts`; Hono's own 413 passes through.
   `UNAVAILABLE` (a limit that cannot be counted) maps to 503 with `Retry-After: 5`, and the first of every five
   seconds goes to the error log.
@@ -98,12 +98,12 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   deleting every key stored before the period, whatever its route or state.
 - `shade/test/kernel/scrub.test.ts` (unit): email addresses with letters beyond ASCII (umlauts, IDNs in Unicode and as
   `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
-- `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
-  (`user.auth.read`, `user.account.confirm`, `user.data`, `links.view`, `errors.report`, `payments.webhook`), a
+- `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the account API
+  (`account.auth.read`, `account.confirm`, `account.data`, `links.view`, `errors.report`, `payments.webhook`), a
   token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
   seconds until the aligned window ends, equal to `RateLimit-Reset`); keys under the instance's prefix, hashed, each
   expiring; another prefix has its own budgets; the refusal audited once. With Redis gone (the real driver at an
-  address nothing listens on): signing in, for the team and users, gets 503 before Better Auth sees it, recorded in
+  address nothing listens on): signing in, for the team and accounts, gets 503 before Better Auth sees it, recorded in
   the error log, and every other limited route 503 at once.
 - `apps/api/test/sandbox/bridge.test.ts` (Valkey): an untrusted plugin's 600 calls a minute shared by two containers,
   its egress in the same budget; 503 while the counters do not answer.
@@ -118,7 +118,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   set; every call refused while no secret is. `e2e/tests/incoming-webhooks.spec.ts`: an admin enters the secrets on the
   plugin's settings page, deliveries are taken once, a forged one shows in the audit log.
 - `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
-  inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
+  inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and account API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
   `<meta charset>`, once; the preview's header policy with `frame-ancestors`; plugins' outside
@@ -132,7 +132,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   zeros, an IPv4 tail, a zone index); IPv4-mapped addresses, dotted and hex, as their IPv4 address; NAT64 by its /64;
   a static host's proxy trusted only with the right secret (compared whole, whatever its length), one valid address
   only, spoofed headers ignored without the setting or with a wrong secret, the warning said once.
-- `apps/api/test/http/controllers/plugins.user-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
+- `apps/api/test/http/controllers/plugins.account-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
   names counts only with that secret.
 - `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Valkey, decision 0006; its assertions unchanged since the counters
   moved from Postgres): SHADE's limits in front of Better Auth for
@@ -140,20 +140,20 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   of the path; per user account: sign-in from 21 different /64s refused at the 21st, 3 sign-up and confirmation
   emails an hour together, 3 reset links an hour of their own, still sent once the sign-up budget is spent, 422
   without an address (see [Signing in](../../features/team/README.md)).
-- `apps/api/test/flows/user-confirm.test.ts` (Postgres): `POST /api/v1/user/account/confirm` limited to 10 a
+- `apps/api/test/flows/account-confirm.test.ts` (Postgres): `POST /api/v1/account/confirm` limited to 10 a
   minute per address, the refusal audited.
 - The forms plugin's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
-  role does not serve the user API; CORS preflight allowed only for the site
+  role does not serve the account API; CORS preflight allowed only for the site
   origin.
 - shade-plugin-payments `test/server/mollie.test.ts`: the webhook is verified by fetching back, asking Mollie only
   about a whole `tr_…` id.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
-  editor, media, theme, settings, users, tokens, account, plugins, sign-in) without a single
+  editor, media, theme, settings, accounts, tokens, account, plugins, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
-  causes a violation (shop, search, user accounts, preview). No Playwright test
+  causes a violation (shop, search, accounts, preview). No Playwright test
   covers rate limits or the 429 messages on the site.
 
 ## Behaviour in detail
@@ -165,19 +165,19 @@ Facts the guide used to give, kept here for developers.
 - Full table of rate-limited routes (limit / window / key): `POST /api/auth/login` 10/15 min/IP; `POST
   /api/auth/two-factor` 10/15 min/IP (separate budget from login); `/api/auth/passkey/generate-authenticate-options`
   and `/api/auth/passkey/verify-authentication` 10/15 min/IP, a budget each; `POST/GET /api/mcp` 120/1 min/API token;
-  `POST /api/v1/user/analytics/hit` 120/1 min/IP; `GET
-  /api/v1/user/appointments/slots` 120/10 min/IP; `POST /api/v1/user/appointments/book` 5/10 min/IP; `POST
-  /api/v1/user/commerce/cart/checkout` 10/1 min/IP; `GET /api/v1/user/commerce/cart/view` 240/1 min/IP; `POST
-  /api/v1/user/commerce/cart/add` 60/1 min/IP; `POST /api/v1/user/commerce/cart/set` 120/1 min/IP; `GET
-  /api/v1/user/commerce/product` 240/1 min/IP; `GET /api/v1/user/commerce/order-status` 60/1 min/IP; users' sign-in routes (`POST
-  /api/v1/user/sign-in`, `sign-up`, `sign-out`, `password-reset`, `password-reset/confirm`, `account/delete`) 10/1
-  min/IP, a budget per action (`user.auth.sign-in`, …); `POST /api/v1/user/sign-in` on top 20/15 min per account (the
-  address signed in with); `POST /api/v1/user/sign-up` on top 3/1 h per account (the address the email goes to);
-  `POST /api/v1/user/password-reset` on top 3/1 h per account, own budget; `POST /api/v1/user/account/confirm` 10/1
-  min/IP and on top 10/15 min per confirmation link; `GET /api/v1/user/session` 120/1 min/IP; `GET
-  /api/v1/user/account/data` 10/1 h/IP; `POST /api/v1/user/payments/webhook` 300/1 min/IP; plugin user route (`auth:
+  `POST /api/v1/account/analytics/hit` 120/1 min/IP; `GET
+  /api/v1/account/appointments/slots` 120/10 min/IP; `POST /api/v1/account/appointments/book` 5/10 min/IP; `POST
+  /api/v1/account/commerce/cart/checkout` 10/1 min/IP; `GET /api/v1/account/commerce/cart/view` 240/1 min/IP; `POST
+  /api/v1/account/commerce/cart/add` 60/1 min/IP; `POST /api/v1/account/commerce/cart/set` 120/1 min/IP; `GET
+  /api/v1/account/commerce/product` 240/1 min/IP; `GET /api/v1/account/commerce/order-status` 60/1 min/IP; accounts' sign-in routes (`POST
+  /api/v1/account/sign-in`, `sign-up`, `sign-out`, `password-reset`, `password-reset/confirm`, `account/delete`) 10/1
+  min/IP, a budget per action (`account.auth.sign-in`, …); `POST /api/v1/account/sign-in` on top 20/15 min per account (the
+  address signed in with); `POST /api/v1/account/sign-up` on top 3/1 h per account (the address the email goes to);
+  `POST /api/v1/account/password-reset` on top 3/1 h per account, own budget; `POST /api/v1/account/confirm` 10/1
+  min/IP and on top 10/15 min per confirmation link; `GET /api/v1/account/session` 120/1 min/IP; `GET
+  /api/v1/account/data` 10/1 h/IP; `POST /api/v1/account/payments/webhook` 300/1 min/IP; plugin user route (`auth:
   'user'`) default 60/1 min per user; every plugin user route before the session is read 300/1 min/IP; `POST
-  /api/v1/user/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `links.view` or `commerce:POST
+  /api/v1/account/errors` 30/10 min/IP (site origin only, 16 KB). Budget names such as `links.view` or `commerce:POST
   /checkout`. A user's sign-in/email request without an email address is refused (422) before Better Auth sees it.
 - The client key is an HMAC (keyed hash) of the IP or token with `APP_SECRET`, cut to 32 characters; the IP or token is
   never stored.
@@ -192,7 +192,7 @@ Facts the guide used to give, kept here for developers.
   route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on plugin routes
   run before authentication, so floods are refused cheaply. A plugin with a public route counted per token, or a limit
   below one request or a window under a second, is refused by the loader (decision 0011).
-- User accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
+- Accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
   cannot see the visitor's address behind the proxy. SHADE counts sign-in and sign-up before Better Auth (decision
   0006), so a flaw in Better Auth's own limiter (it once counted IPv6 addresses one by one) never opens sign-in. The
   path is read as a router would match it: `//sign-in/email` or `/SIGN-IN/email` counts against the same budget as
@@ -210,7 +210,7 @@ Facts the guide used to give, kept here for developers.
   port (`refusal:rate-limit:<name>:<client>:<window>`), not the limit's sliding estimate. An audit that cannot be
   written is reported to the error log and the answer stays 429.
 - Idempotency rules: only plugin routes marked `idempotent` require a key (today only `POST
-  /api/v1/user/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
+  /api/v1/account/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
   belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is
   fingerprinted (SHA-256) to spot reuse; successful and 4xx answers are stored and replayed with header
   `Idempotent-Replayed: true`; a 5xx or an exception frees the key; a request that never ended (its container crashed
@@ -248,7 +248,7 @@ Facts the guide used to give, kept here for developers.
   { field, pattern, fetch })`. The body's form field or JSON key must hold an id that is the provider's `pattern`
   whole (at most 128 characters), or nothing is asked (`no-id`); the resource's state is what the provider's API
   answers with SHADE's own credentials, never what the request says (`unknown` when SHADE doesn't know it). The
-  Mollie webhook `POST /api/v1/user/payments/webhook` works so (`webhookId` on the payment provider port), and is
+  Mollie webhook `POST /api/v1/account/payments/webhook` works so (`webhookId` on the payment provider port), and is
   limited to 300 a minute per IP so nobody can make the API call Mollie endlessly; its body only names a payment
   (`id=tr_…`).
 - Request size: `BODY_LIMIT_BYTES` (default 1 MiB, at least 1024) caps every request under `/api`, including the user
@@ -257,16 +257,16 @@ Facts the guide used to give, kept here for developers.
   `POST /api/media/:id/replace` one file of 100 MB, both refusing more with 422 VALIDATION "Upload too large"; the
   service refuses each file over its type's limit (`maxUploadBytes`: 100 MB for video and audio,
   `MAX_PLAYABLE_UPLOAD_BYTES`, 20 MB for everything else, `MAX_UPLOAD_BYTES`).
-- CORS: the user API (`/api/v1/user/*`) allows only the site's origin, from the Site URL setting (and the frontends');
-  methods GET and POST; preflight cached 10 minutes; no cookies except to the users' sign-in routes
-  (`/api/v1/user/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/user/account/*`, which
+- CORS: the account API (`/api/v1/account/*`) allows only the site's origin, from the Site URL setting (and the frontends');
+  methods GET and POST; preflight cached 10 minutes; no cookies except to the accounts' sign-in routes
+  (`/api/v1/account/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/account/*`, which
   allow credentials for that origin and refuse a request from another site.
   Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
   CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_ADMIN_URL`, else `SHADE_API_URL`): host and
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
   session routes (sign-in and plugin routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
   when `Origin` is not the admin's origin or `Sec-Fetch-Site: cross-site`; requests without those headers (scripts, CLI
-  tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the user API have their own rules. Page-view hits are
+  tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the account API have their own rules. Page-view hits are
   sent with `sendBeacon` as text, so no preflight.
 - Content-Security-Policy. Admin screens (served by the API from the admin's built files,
   `apps/api/src/http/controllers/admin.ts`, policy in `apps/api/src/http/csp.ts`): scripts only from the admin plus the
@@ -279,7 +279,7 @@ Facts the guide used to give, kept here for developers.
   (`packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
   http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
   scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, its `<style>` blocks by hash, calls to the site and SHADE's
-  user API (`SHADE_USER_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
+  account API (`SHADE_ACCOUNT_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
   media origin (the build copies the theme's web fonts, the preview loads them from SHADE), everything else from the
   site only; a meta policy can't limit framing, Caddy's `X-Frame-Options: SAMEORIGIN` does. The site's `/preview`
   (server-rendered): the middleware (`site/src/middleware.ts`) sends the same policy as a header with the hashes of the

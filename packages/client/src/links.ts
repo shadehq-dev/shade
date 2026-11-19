@@ -20,7 +20,7 @@ export interface LinkFields {
 }
 
 export interface LinkCallOptions {
-  /** Where SHADE's user API is: the frontend's own origin (`''`, the default) or SHADE's address. */
+  /** Where SHADE's account API is: the frontend's own origin (`''`, the default) or SHADE's address. */
   baseUrl?: string
   /** Custom fetch (tests, a server). Defaults to the global fetch. */
   fetch?: typeof fetch
@@ -36,7 +36,7 @@ export function linkFromAddress(address: string | URL): LinkFields | null {
 
 async function post(path: 'peek' | 'redeem', body: LinkFields & { choice?: string }, options: LinkCallOptions): Promise<LinkView> {
   const base = (options.baseUrl ?? '').replace(/\/+$/, '')
-  const response = await (options.fetch ?? globalThis.fetch)(`${base}/api/v1/user/links/${path}`, {
+  const response = await (options.fetch ?? globalThis.fetch)(`${base}/api/v1/account/links/${path}`, {
     method: 'POST',
     headers: { 'accept': 'application/json', 'content-type': 'application/json' },
     credentials: 'omit',

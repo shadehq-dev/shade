@@ -9,7 +9,7 @@ const slugOf = (title: string) => `${title.toLowerCase().replace(/[^a-z0-9]+/g, 
 
 /**
  * A fixture of core's tests (decision 0008): a plugin that reads and writes posts through the SDK's content services
- * as itself, in its public and user routes and its job, with exactly the grants it declares in `uses`. It may read
+ * as itself, in its public and account routes and its job, with exactly the grants it declares in `uses`. It may read
  * and add posts, never publish them. The API's tests load it; no instance ever has it.
  */
 export default definePlugin({
@@ -18,7 +18,7 @@ export default definePlugin({
   shade: '*',
   description: 'Test only: a plugin reading and adding posts as itself.',
   // What it may do (decision 0008): what its parts need, declared.
-  capabilities: { http: {}, schedule: {}, users: {} },
+  capabilities: { http: {}, schedule: {}, accounts: {} },
   requires: { 'entry-probe': '^0.1.0' },
   uses: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create'],
   server: {
@@ -37,7 +37,7 @@ export default definePlugin({
         const post = await publishEntry(ctx, POSTS, request.params.id ?? '', {})
         return { status: post.meta.status }
       } },
-      { method: 'GET', path: '/mine', auth: 'user', handler: async (ctx) => {
+      { method: 'GET', path: '/mine', auth: 'account', handler: async (ctx) => {
         const posts = await listEntries(ctx, POSTS, { perPage: 1 })
         return { total: posts.total, actor: ctx.actor }
       } }

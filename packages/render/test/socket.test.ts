@@ -47,9 +47,9 @@ afterEach(() => {
 })
 
 describe('socketAddress and backoff', () => {
-  it('turns the user API address into a ws address with the path\'s parameters filled in and encoded', () => {
-    expect(socketAddress('https://api.example.org', 'chat', '/rooms/:room/live', { room: 'a b' })).toBe('wss://api.example.org/api/v1/user/chat/rooms/a%20b/live')
-    expect(socketAddress('http://localhost:4000', 'chat', '/live', {})).toBe('ws://localhost:4000/api/v1/user/chat/live')
+  it('turns the account API address into a ws address with the path\'s parameters filled in and encoded', () => {
+    expect(socketAddress('https://api.example.org', 'chat', '/rooms/:room/live', { room: 'a b' })).toBe('wss://api.example.org/api/v1/account/chat/rooms/a%20b/live')
+    expect(socketAddress('http://localhost:4000', 'chat', '/live', {})).toBe('ws://localhost:4000/api/v1/account/chat/live')
   })
 
   it('waits twice as long each time, up to 30 seconds, with jitter below the step', () => {
@@ -149,7 +149,7 @@ describe('an island listening to a socket (decision 0011 point 21.6)', () => {
       }
     })
     await island.start()
-    expect(links[0]!.address).toBe('ws://localhost/api/v1/user/chat/rooms/a%20b')
+    expect(links[0]!.address).toBe('ws://localhost/api/v1/account/chat/rooms/a%20b')
     expect(island.state().live).toEqual({ status: 'connecting', count: 0, type: '' })
     links[0]!.events.status('open')
     links[0]!.events.message('changed')

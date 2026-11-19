@@ -5,7 +5,7 @@ import { clockCheck, parseProxy, proxyChecks, proxyDomains, type ProxyProbes } f
 
 const NOW = new Date('2026-11-18T12:00:00Z')
 const days = (count: number) => new Date(NOW.getTime() + count * 24 * 60 * 60 * 1000)
-const ENV = { SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: 'https://admin.example.com', SHADE_USER_URL: 'https://www.example.com' }
+const ENV = { SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: 'https://admin.example.com', SHADE_ACCOUNT_URL: 'https://www.example.com' }
 const PROXY = { host: 'traefik', port: 8443 }
 
 function probes(overrides: Partial<ProxyProbes> = {}): ProxyProbes {
@@ -61,7 +61,7 @@ describe('the doctor\'s proxy checks (plan OS1)', () => {
   })
 
   it('checks only https addresses, each domain once', () => {
-    expect(proxyDomains({ SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: '', SHADE_USER_URL: 'https://api.example.com' })).toEqual(['api.example.com'])
+    expect(proxyDomains({ SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: '', SHADE_ACCOUNT_URL: 'https://api.example.com' })).toEqual(['api.example.com'])
     expect(proxyDomains({ SHADE_API_URL: 'http://localhost:4000' })).toEqual([])
   })
 

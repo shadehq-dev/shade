@@ -135,8 +135,8 @@ async function deleteBackup(backup: PluginBackupSummary) {
   }
 }
 
-/** Where a capability is set up: its screen, named after it (user accounts: `/users`). */
-const settingsPath = (capability: string) => (capability === 'user-accounts' ? '/users' : `/${capability}`)
+/** Where a capability is set up: its screen, named after it (accounts: `/accounts`). */
+const settingsPath = (capability: string) => (capability === 'accounts' ? '/accounts' : `/${capability}`)
 </script>
 
 <template>

@@ -1,7 +1,7 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
 import { sharedUseProblems } from '../../../kernel/plugins/requires.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { isList } from '../../../kernel/plugins/user-roles.ts'
+import { isList } from '../../../kernel/plugins/account-roles.ts'
 import type { CollectionConfig, FieldDescriptor } from '../shared/index.ts'
 import { contentModelProblems, registerContentModel } from './content-model.ts'
 import { registerCollectionTables, unregisterCollectionTables } from './model.ts'

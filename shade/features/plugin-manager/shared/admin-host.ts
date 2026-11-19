@@ -57,11 +57,13 @@ export const ADMIN_HOST_IMPORTS = [
  *   label and one line of help; every toggle field is drawn as one), `ConnectionCard` (an outside service: connected
  *   or not, its account, the data it receives, connect and disconnect), `StatusBadge` (a state in a dot and a word),
  *   `ListDetail` (a list with its selected item beside it, or as a sheet), `Timeline` (what happened, when, by whom)
- *   and `KeyValue` (label and value rows).
+ *   and `KeyValue` (label and value rows); `ContactPanelList` (what a plugin keeps about one person on the People
+ *   screen: its records with their states, a line for the rest and the way to the plugin's screen). The contract
+ *   (plugin-sdk/contract.json) says which are still experimental.
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer', 'RelativeTime',
-  'BarChart', 'ConnectionCard', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
+  'BarChart', 'ConnectionCard', 'ContactPanelList', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'StatusBadge', 'Timeline',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'

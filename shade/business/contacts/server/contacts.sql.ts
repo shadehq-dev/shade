@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
-import { users } from '../../../features/users/server/index.ts'
+import { accounts } from '../../../features/accounts/server/index.ts'
 
 /*
  * Contacts (decision 0053 point 6): one row per email address a plugin met, with or without an account. A contact
@@ -22,7 +22,7 @@ export const contacts = pgTable('contacts', {
    * The user account this contact belongs to, linked only by a confirmed address (0053 point 6.3). The contact stays
    * when the account goes: it is the person before and beside any account.
    */
-  accountId: uuid('account_id').references(() => users.id, { onDelete: 'set null' }),
+  accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [

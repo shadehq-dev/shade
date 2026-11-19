@@ -10,6 +10,6 @@ const optional = (value: string | undefined) => value || undefined
 export const variables = defineEnvVars({
   SHADE_API_URL: {},
   SHADE_API_TOKEN: {},
-  SHADE_USER_URL: { schema: optional },
+  SHADE_ACCOUNT_URL: { schema: optional },
   SHADE_MEDIA_BASE_URL: { schema: optional }
 })

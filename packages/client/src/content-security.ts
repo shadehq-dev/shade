@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 /*
  * The Content-Security-Policy SHADE gives a site's pages (decision 0017 point 6), the same for every framework: the
- * site's own files, SHADE's user API, its media, and the inline scripts and styles the page wrote itself, by hash or
+ * site's own files, SHADE's account API, its media, and the inline scripts and styles the page wrote itself, by hash or
  * by the framework's nonce, never `'unsafe-inline'`. What counts as the page's own is the framework's to say:
  * `@shadestack/astro` hashes the `<head>` and Astro's own server island scripts, the preview helpers of Next, Nuxt
  * and SvelteKit (`@shadestack/client/preview`) take the nonce or the parts of the page their framework writes.

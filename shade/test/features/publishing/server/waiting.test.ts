@@ -9,7 +9,7 @@ import type { SaveCheck } from '../../../../features/entries/server/save-checks.
 import { localParts } from '../../../../kernel/time.ts'
 import { addToRelease, createRelease, publishRelease } from '../../../../features/publishing/server/releases.ts'
 import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'
-import { cancelSchedule, createSchedule } from '../../../../features/publishing/server/schedules.ts'
+import { cancelSchedule, createSchedule } from '../../../../features/publishing/server/scheduled-publications.ts'
 import { versionsAwaitingPublish } from '../../../../features/publishing/server/waiting.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'

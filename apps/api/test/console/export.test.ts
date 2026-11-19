@@ -31,7 +31,7 @@ describe('the export command', () => {
   })
 
   it('refuses without --content (the whole instance is the admin\'s) or --out, with the usage', async () => {
-    for (const argv of [[], ['--out', 'a.tar'], ['--content'], ['--content', '--out', 'a.tar', '--users'], ['--content', '--out', 'a.tar', 'extra']]) {
+    for (const argv of [[], ['--out', 'a.tar'], ['--content'], ['--content', '--out', 'a.tar', '--accounts'], ['--content', '--out', 'a.tar', 'extra']]) {
       const run = deps()
       expect(await runExport(argv, run.real), argv.join(' ')).toBe(1)
       expect(run.out[0]).toMatch(/^usage: export --content --out <file>/)

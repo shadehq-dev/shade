@@ -174,7 +174,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
       await importMedia(inTx, item, await source.read(path), manifest.languages.default)
     }
     await updateSettings(inTx, settings.data.site as never)
-    // A provider after those it depends on (user accounts after email).
+    // A provider after those it depends on (accounts after email).
     const providers = [...listProviders()].sort((a, b) => (a.dependsOn?.length ?? 0) - (b.dependsOn?.length ?? 0) || a.name.localeCompare(b.name))
     for (const provider of providers) {
       const values = settings.data.providers[provider.name]

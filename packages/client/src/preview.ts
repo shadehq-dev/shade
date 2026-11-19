@@ -68,21 +68,21 @@ export function previewHeaders(): Record<string, string> {
 /** The environment the preview's policy reads, as the site's own middleware does. */
 export interface PreviewEnv {
   SHADE_API_URL?: string | undefined
-  SHADE_USER_URL?: string | undefined
+  SHADE_ACCOUNT_URL?: string | undefined
   SHADE_MEDIA_BASE_URL?: string | undefined
 }
 
 /**
  * The preview's Content-Security-Policy: the site's policy (`policyDirectives`) with the page's own scripts and
  * styles as the framework marks them (`scripts`, `styles`: its nonce, or hashes of what it wrote), and
- * `frame-ancestors` so only the admin (`SHADE_API_URL`'s origin) may show it in a frame. The user API is
- * `SHADE_USER_URL`, else `SHADE_API_URL`; media `SHADE_MEDIA_BASE_URL`, else `<SHADE_API_URL>/uploads`. Throws without
+ * `frame-ancestors` so only the admin (`SHADE_API_URL`'s origin) may show it in a frame. The account API is
+ * `SHADE_ACCOUNT_URL`, else `SHADE_API_URL`; media `SHADE_MEDIA_BASE_URL`, else `<SHADE_API_URL>/uploads`. Throws without
  * `SHADE_API_URL`.
  */
 export function previewPolicyFromEnv(env: PreviewEnv, sources: { scripts: readonly string[], styles: readonly string[] }): string {
   const apiUrl = env.SHADE_API_URL
   if (!apiUrl) throw new Error('Set SHADE_API_URL: the preview\'s policy lets only the admin frame it')
-  const directives = policyDirectives({ userApiUrl: env.SHADE_USER_URL || apiUrl, mediaBaseUrl: env.SHADE_MEDIA_BASE_URL || `${apiUrl}/uploads`, ...sources })
+  const directives = policyDirectives({ accountApiUrl: env.SHADE_ACCOUNT_URL || apiUrl, mediaBaseUrl: env.SHADE_MEDIA_BASE_URL || `${apiUrl}/uploads`, ...sources })
   return policyText([...directives, ['frame-ancestors', '\'self\'', new URL(apiUrl).origin]])
 }
 

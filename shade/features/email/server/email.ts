@@ -58,8 +58,8 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable, webhook }
 }
 
-/** The webhook's address for a token: on the user API, which Brevo reaches (`ctx.userUrl`). */
-const webhookAddress = (ctx: ServiceContext, token: string) => `${(ctx.userUrl ?? '').replace(/\/+$/, '')}/api/v1/user/email/events/${token}`
+/** The webhook's address for a token: on the account API, which Brevo reaches (`ctx.accountUrl`). */
+const webhookAddress = (ctx: ServiceContext, token: string) => `${(ctx.accountUrl ?? '').replace(/\/+$/, '')}/api/v1/account/email/events/${token}`
 
 /** A new random token, sealed; the address is in this answer only. The settings are read under their lock, and kept. */
 async function newWebhookToken(tx: DbOrTx, ctx: ServiceContext): Promise<string> {
@@ -93,7 +93,7 @@ registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured, importSet
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
- * CONFLICT when the change leaves email unusable while something needs it (decision 6): user accounts, or a
+ * CONFLICT when the change leaves email unusable while something needs it (decision 6): accounts, or a
  * plugin that sends email, must be switched off first. Checked and written under the provider lock (decision 0010).
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
@@ -111,9 +111,9 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     if (isConfigured(before.settings, before.secrets) && !isConfigured(settings, after)) {
       // Fixed messages, so the admin can show them in Dutch too.
       const needed = await neededBy(tx, PROVIDER)
-      const visitors = needed.providers.includes('user-accounts'), plugins = needed.plugins
-      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndPlugin' }, 'Email is still needed by user accounts and a plugin that sends email: switch them off first')
-      if (visitors) throw conflict({ key: 'email.errors.neededByAccounts' }, 'Email is still needed by user accounts: switch them off first')
+      const visitors = needed.providers.includes('accounts'), plugins = needed.plugins
+      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndPlugin' }, 'Email is still needed by accounts and a plugin that sends email: switch them off first')
+      if (visitors) throw conflict({ key: 'email.errors.neededByAccounts' }, 'Email is still needed by accounts: switch them off first')
       if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
@@ -199,7 +199,7 @@ export interface SendEmailOptions {
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
 /** Core's own account and security mail, never held back by the emails-per-day limit (decision 0002 point 17.4). */
-const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'user-accounts', 'backups', 'plugins'])
+const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'accounts', 'backups', 'plugins'])
 
 export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
   const kind = bulk ? 'bulk' : 'transactional'

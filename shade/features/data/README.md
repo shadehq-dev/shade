@@ -55,7 +55,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   and without time, relations); the item shape for the site; plugin sources capped
   at 100 and gone while their plugin is off; one source found by name for a check (none when unknown or off) and
   what its settings refuse. The checks of a tree's loops and bindings are the website plugin's tests
-  (`test/server/bindings.test.ts` there). `apps/api/test/http/controllers/plugins.user-routes.test.ts`:
+  (`test/server/bindings.test.ts` there). `apps/api/test/http/controllers/plugins.account-routes.test.ts`:
   the visitor routes listed and matched.
 - The website plugin's (`shade-plugin-website`) `test/server/items.test.ts`: items get their page address, template pages are not in the Pages
   source.

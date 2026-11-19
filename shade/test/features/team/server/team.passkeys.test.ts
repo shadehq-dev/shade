@@ -47,7 +47,7 @@ describe('adding a passkey', () => {
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
+  const as = (teamMember: TeamMember) => context({ id: teamMember.id, role: teamMember.role, name: teamMember.name })
   const signInAs = async (email: string) => cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
 
   it('needs the password first, for this session only and for five minutes', async () => {

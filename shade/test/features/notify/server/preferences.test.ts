@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
-import { asPlugin, userRouteContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, accountRouteContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -15,10 +15,10 @@ import { registerProviderSetup } from '../../../../features/providers/server/ind
 import { registerNotificationMethod, unregisterNotificationMethod } from '../../../../features/notify/server/methods.ts'
 import { chooseNotificationMethods, notifyChoices } from '../../../../features/notify/server/preferences.ts'
 import '../../../../features/notify/server/notify.ts'
-import { insertUsers } from '../../../testing/users.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * A person's own choice of notify notification methods (decision 0049 point 9.6): only the signed-in user of a plugin's user route
+ * A person's own choice of notify notification methods (decision 0049 point 9.6): only the signed-in account of a plugin's account route
  * reads or changes their own, among the notification methods that plugin offers; kept with the account, found, downloaded and
  * erased with them (decision 0018 point 3).
  */
@@ -46,16 +46,16 @@ describe('notify method choices (decision 0049 point 9.6)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.notificationMethodChoices, tables.users]) await test.db.delete(table)
-    ann = (await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }]))[0]!.id
-    bob = (await insertUsers(test.db, [{ email: 'bob@example.org', name: 'Bob' }]))[0]!.id
+    for (const table of [tables.notificationMethodChoices, tables.accounts]) await test.db.delete(table)
+    ann = (await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }]))[0]!.id
+    bob = (await insertAccounts(test.db, [{ email: 'bob@example.org', name: 'Bob' }]))[0]!.id
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   const ctx = (actor: Actor | null = null) => ({ db: test.db, actor, via: actor ? 'admin' : 'api' }) as ServiceContext
-  /** The plugin's user route, for the signed-in `user`. */
-  const routeOf = (plugin: string, user: string) => userRouteContext(asPlugin(ctx(), plugin), { id: user })
-  const choices = async () => (await test.db.select().from(tables.notificationMethodChoices)).map(row => [row.userId, row.method]).sort()
+  /** The plugin's account route, for the signed-in `account`. */
+  const routeOf = (plugin: string, account: string) => accountRouteContext(asPlugin(ctx(), plugin), { id: account })
+  const choices = async () => (await test.db.select().from(tables.notificationMethodChoices)).map(row => [row.accountId, row.method]).sort()
 
   it('offers the plugin\'s methods, email chosen while the person chose nothing, and keeps their own choice', async () => {
     expect(await notifyChoices(routeOf('clinic', ann), { id: ann })).toEqual([
@@ -73,14 +73,14 @@ describe('notify method choices (decision 0049 point 9.6)', () => {
     expect(await choices()).toEqual([[ann, 'text']])
   })
 
-  it('refuses anyone but the signed-in user of the request, a method the plugin does not offer, and a plugin without notify (threat: spoofed choices)', async () => {
-    // Another user's id, taken from a body: refused, nothing written.
+  it('refuses anyone but the signed-in account of the request, a method the plugin does not offer, and a plugin without notify (threat: spoofed choices)', async () => {
+    // Another account's id, taken from a body: refused, nothing written.
     await expect(chooseNotificationMethods(routeOf('clinic', ann), { id: bob }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(notifyChoices(routeOf('clinic', ann), { id: bob })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // No request user: a schedule, a public route, a plugin's own actor.
+    // No request account: a schedule, a public route, a plugin's own actor.
     await expect(chooseNotificationMethods(asPlugin(ctx(), 'clinic'), { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(chooseNotificationMethods(routeOf('clinic', ann), null, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // Another plugin's user route context stands for that plugin only.
+    // Another plugin's account route context stands for that plugin only.
     await expect(chooseNotificationMethods(Object.create(routeOf('salon', ann), { plugin: { value: 'clinic' } }) as ServiceContext, { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // The salon does not offer text; nobody offers whatsapp; quiet has no notify; core's own context is no plugin.
     await expect(chooseNotificationMethods(routeOf('salon', ann), { id: ann }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })

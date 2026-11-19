@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the docs is made of in the code, and its tests.
+What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in the docs is made of in the code, and its tests.
 
 ## Code
 
@@ -52,7 +52,7 @@ put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
   AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
-  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's user API routes (no actor), the plugin's own actor
+  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the plugin's own actor
   (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their
   payment handlers and the events they hear (`asPlugin`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
@@ -107,7 +107,7 @@ Facts the guide used to give, kept here for developers.
   dashes, `AuditAction`, checked by `recordAudit`, which throws on anything else; not a fixed list: events such as
   `team.login` are not permissions); `target_type` (`pages`, `media`, `user`, `api_token`, `plugin`, …); `target_id`
   (text, so slugs and SKUs fit); `summary`; `meta` (extra JSON: version ids, changed fields, before/after; "Never
-  secrets."); `via` (`admin` session, `api` read-API token or user API route, `mcp`, `cli` scripts and background
+  secrets."); `via` (`admin` session, `api` read-API token or account API route, `mcp`, `cli` scripts and background
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.
@@ -138,7 +138,7 @@ Facts the guide used to give, kept here for developers.
   `meta.changed` = changed setting paths; `rebuild.trigger` and `build.report` target `rebuild` (build meta `ok`,
   `startedAt`, `rebuilds`); team actions target `user` (`team.login` meta `ipHash`, `method`; `team.login-failed` meta
   `email` lowercase or null for a code, `ipHash`, `method` `password`/`two-factor`/`backup-code`); `tokens.manage`
-  target `api_token`; user accounts on/off `settings.update` target `service`, `users.*` target `user`; email and
+  target `api_token`; accounts on/off `settings.update` target `service`, `accounts.*` target `user`; email and
   payments settings `settings.update` target `service` (`email`); `payments.refund` target `payment`;
   `calendars.hours.update` target `calendar`; plugins target `plugin` with `target_id` the plugin name
   (`plugins.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;

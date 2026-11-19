@@ -11,7 +11,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import '../../../../features/email/server/email.ts'
-import { getUserAccountSettings, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
+import { getAccountSettings, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
@@ -163,12 +163,12 @@ describe('importing a content export (decision 0003 point 11.12)', () => {
 
   it('leaves settings their own service refuses as they are, and says so', async () => {
     await seed()
-    // User accounts need email that works. Through Brevo it needs its API key, which stays home: here email is not set up.
+    // Accounts need email that works. Through Brevo it needs its API key, which stays home: here email is not set up.
     await source.db.transaction(tx => writeProviderSettings(tx, fromSource(), 'email', { driver: 'brevo', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: '', port: 587, secure: false, username: '' } }, { brevoApiKey: 'brevo-key-that-stays-home' }))
-    await updateUserAccountSettings(fromSource(), { enabled: true })
+    await updateAccountSettings(fromSource(), { enabled: true })
     const result = await importContent(intoTarget(), sourceOf(await exportOf(fromSource())))
-    expect(result.settingsLeft).toEqual([expect.stringMatching(/^user-accounts: /)])
-    expect((await getUserAccountSettings(intoTarget())).enabled).toBe(false)
+    expect(result.settingsLeft).toEqual([expect.stringMatching(/^accounts: /)])
+    expect((await getAccountSettings(intoTarget())).enabled).toBe(false)
   })
 
   it('refuses a file that differs from its manifest, or holds more, before anything is written', async () => {
@@ -179,8 +179,8 @@ describe('importing a content export (decision 0003 point 11.12)', () => {
     note[note.indexOf('Notitie')] = 'm'.charCodeAt(0)
     changed.set(`collections/${NOTES}.ndjson`, note)
     await expect(importContent(intoTarget(), sourceOf(changed))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/SHA-256/) })
-    const extra = new Map(exported).set('users.ndjson', Buffer.from('{"email":"x@example.org"}\n'))
-    await expect(importContent(intoTarget(), sourceOf(extra))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/does not list: users.ndjson/) })
+    const extra = new Map(exported).set('accounts.ndjson', Buffer.from('{"email":"x@example.org"}\n'))
+    await expect(importContent(intoTarget(), sourceOf(extra))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/does not list: accounts.ndjson/) })
     const instance = new Map(exported).set('manifest.json', Buffer.from(exported.get('manifest.json')!.toString('utf8').replace('"scope": "content"', '"scope": "instance"')))
     await expect(importContent(intoTarget(), sourceOf(instance))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/scope "content"/) })
     expect((await listAudit(intoTarget(), { action: 'instance.import' })).items).toEqual([])

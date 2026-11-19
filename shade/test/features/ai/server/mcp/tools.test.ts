@@ -377,7 +377,7 @@ describe('MCP tools (runtime)', () => {
 
     it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
       contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
-      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI accounts/)
+      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI team members/)
       contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'api')
       expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only be called over MCP/)
     })

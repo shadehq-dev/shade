@@ -11,8 +11,8 @@ The other starters are in `..`; the guide for every framework: [Sites in other f
 1. In SHADE, install and switch on the forms plugin. Under *Forms*, build the form (for example *Name* with the purpose
    *Full name*, *Email* with the purpose *Email address*, and *Message*), fill in *Email submissions to* and the consent
    box's text if you ask for one, give it the key `contact`, and publish it.
-2. Copy `.env.example` to `.env`. Set `SHADE_API_URL` to SHADE's address, `SHADE_USER_URL` to where browsers reach
-   SHADE's user API (the same address, or empty when this site's own domain proxies `/api/v1/user/*` to SHADE), and
+2. Copy `.env.example` to `.env`. Set `SHADE_API_URL` to SHADE's address, `SHADE_ACCOUNT_URL` to where browsers reach
+   SHADE's account API (the same address, or empty when this site's own domain proxies `/api/v1/account/*` to SHADE), and
    `LEAD_FORM_KEY` and `SITE_LANGUAGE` to the form's key and the page's language.
 3. `pnpm install`, then `pnpm dev`, and open <http://localhost:4321>.
 
@@ -27,12 +27,12 @@ its public routes for the site's origin. Inside SHADE's repository the starter u
 ## How it works
 
 - `src/pages/index.astro`: the landing text (write the client's own), and the form read on the server from the forms
-  plugin's public route `GET /api/v1/user/forms/published/<key>?language=<language>`. Each field's label stands above
+  plugin's public route `GET /api/v1/account/forms/published/<key>?language=<language>`. Each field's label stands above
   its control, its key is the control's name and its purpose its `autocomplete`; radio buttons are a fieldset named by
   its legend. A small script first works out the forms plugin's proof-of-work challenge (`GET
-  /api/v1/user/forms/challenge`, solved with `solveChallenge` of `@shadestack/client/challenge`: ALTCHA, no outside
-  service), then sends the form with its answer as `altcha` with `callUserRoute` (`@shadestack/client/user`) to `POST
-  /api/v1/user/forms/submit`, straight from the browser so SHADE's rate limit counts the visitor, and says in a live
+  /api/v1/account/forms/challenge`, solved with `solveChallenge` of `@shadestack/client/challenge`: ALTCHA, no outside
+  service), then sends the form with its answer as `altcha` with `callAccountRoute` (`@shadestack/client/account`) to
+  `POST /api/v1/account/forms/submit`, straight from the browser so SHADE's rate limit counts the visitor, and says in a live
   region how it went. Without JavaScript the page says so.
 - `src/lib/lead.ts`: the form's shape (`LeadForm`), the controls' input types, `submission` (the body: the form's id,
   every field's value by key, the hidden `website` field and how long the page was open, which SHADE's spam check

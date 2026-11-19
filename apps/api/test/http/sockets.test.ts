@@ -1,7 +1,8 @@
+import { toAccountId } from '@shadestack/core/schema'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
-import { forbidden, forPlugin, giveUserRole, inTransaction, sendRealtimeMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
+import { forbidden, forPlugin, giveAccountRole, inTransaction, sendRealtimeMessage, takeAccountRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, setFeatureSwitch, setPluginSwitch, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
@@ -15,7 +16,7 @@ import { attachSockets, endSockets, type SocketTiming } from '../../src/http/soc
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntimeOn } from '../testing/app.ts'
-import { signUpUser } from '../testing/auth.ts'
+import { signUpAccount } from '../testing/auth.ts'
 
 /*
  * Two-way connections with visitors (decision 0011 point 21), end to end: a real server on a free port, the real app, real
@@ -29,11 +30,11 @@ const chat = definePlugin({
   name: 'socket-chat',
   version: '1.0.0',
   description: 'Test only',
-  users: { roles: { member: { can: ['chat.talk'] } } },
+  accounts: { roles: { member: { can: ['chat.talk'] } } },
   realtime: { sockets: [
     {
       path: '/rooms/:room',
-      auth: { user: 'chat.talk' },
+      auth: { account: 'chat.talk' },
       messages: {
         say: z.object({ text: z.string().max(200) }),
         deny: z.object({}),
@@ -41,12 +42,12 @@ const chat = definePlugin({
       },
       topics: (_ctx, request) => {
         if (request.params.room === 'secret') throw forbidden('That room is closed')
-        return [`room:${request.params.room}`, `user:${request.user!.id}`]
+        return [`room:${request.params.room}`, `account:${request.account!.id}`]
       },
       message: async (ctx, message, connection) => {
         if (message.type === 'deny') throw forbidden('Not you')
         if (message.type === 'boom') throw new Error('The plugin broke')
-        await sendRealtimeMessage(ctx, `room:${message.params.room}`, 'said', { text: (message.data as { text: string }).text, from: message.user!.email })
+        await sendRealtimeMessage(ctx, `room:${message.params.room}`, 'said', { text: (message.data as { text: string }).text, from: message.account!.email })
         connection.send('sent')
       }
     },
@@ -80,11 +81,11 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.users)
+    await test.db.delete(tables.accounts)
     await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'socket-chat'))
-    await test.db.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'users', state: 'active' }])
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
+    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
     setPluginSwitch([], [])
     setFeatureSwitch([])
     redis = memoryRedis()
@@ -99,7 +100,7 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
 
   /** The real app and a server on a free port, with `timing` for how long a connection lives and checks again. */
   async function start(timing: SocketTiming = { lifetimeMs: 60_000, recheckMs: 100 }) {
-    runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, frontendOrigins: [FRONTEND], userAuth: true, runtime: { reportError: vi.fn(async () => {}) } })
+    runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, frontendOrigins: [FRONTEND], accountAuth: true, runtime: { reportError: vi.fn(async () => {}) } })
     const app = createApp(runtime)
     port = await new Promise<number>((resolve) => {
       server = listen(app.fetch, { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000 }, (info: AddressInfo) => resolve(info.port))
@@ -110,18 +111,18 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
 
   const admin = (): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
 
-  /** Signs a user up, confirms the address, gives them the `member` role and signs them in. */
+  /** Signs an account up, confirms the address, gives them the `member` role and signs them in. */
   async function member(app: Awaited<ReturnType<typeof start>>, email: string, role = true) {
-    const { cookie } = await signUpUser(app.request.bind(app), test.db, email, { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' })
-    const [row] = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
-    const memberships = role ? await giveUserRole(admin(), row!.id, { role: 'socket-chat:member' }) : []
+    const { cookie } = await signUpAccount(app.request.bind(app), test.db, email, { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' })
+    const [row] = await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
+    const memberships = role ? await giveAccountRole(admin(), toAccountId(row!.id)!, { role: 'socket-chat:member' }) : []
     return { id: row!.id, cookie, membership: memberships[0] }
   }
 
   interface Attempt { ws?: WebSocket, status?: number, body?: string }
   /** Opens a connection, or says how the upgrade was answered. */
   const connect = (path: string, headers: Record<string, string> = {}): Promise<Attempt> => new Promise((resolve) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1/user/socket-chat${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': '198.51.100.1', ...headers } })
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1/account/socket-chat${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': '198.51.100.1', ...headers } })
     clients.push(ws)
     ws.once('open', () => resolve({ ws }))
     ws.once('unexpected-response', (_request, response) => {
@@ -174,7 +175,7 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     expect((await connect('/rooms/a', { cookie: ann.cookie })).ws).toBeDefined()
     expect((await connect('/rooms/a', { cookie: ann.cookie, origin: FRONTEND })).ws).toBeDefined()
     // A plain request to the socket's address is no route.
-    expect((await fetch(`http://127.0.0.1:${port}/api/v1/user/socket-chat/rooms/a`, { headers: { origin: SITE } })).status).toBe(404)
+    expect((await fetch(`http://127.0.0.1:${port}/api/v1/account/socket-chat/rooms/a`, { headers: { origin: SITE } })).status).toBe(404)
   })
 
   it('passes a visitor\'s message to the plugin as the visitor, and sends to every connection of the topic only (points 3 and 4)', async () => {
@@ -191,20 +192,20 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     expect([(await a.next()).type, (await a.next()).type].sort()).toEqual(['said', 'sent'])
     await quiet()
     expect(c.inbox).toEqual([])
-    // The plugin's own sends, by topic: to one user, and refused for what is not a message.
+    // The plugin's own sends, by topic: to one account, and refused for what is not a message.
     const plugin = forPlugin(baseContext(runtime, 'api'), 'socket-chat')
-    await sendRealtimeMessage(plugin, `user:${bob.id}`, 'direct', { n: 1 })
+    await sendRealtimeMessage(plugin, `account:${bob.id}`, 'direct', { n: 1 })
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 1 } })
     await quiet()
     expect(a.inbox).toEqual([])
     // In a transaction it goes once that commits, and never when it rolls back (codebase review F6).
     await inTransaction(plugin, async (tx) => {
-      await sendRealtimeMessage(tx, `user:${bob.id}`, 'direct', { n: 2 })
+      await sendRealtimeMessage(tx, `account:${bob.id}`, 'direct', { n: 2 })
       throw new Error('rolled back')
     }).catch(() => {})
     await quiet()
     expect(b.inbox).toEqual([])
-    await inTransaction(plugin, tx => sendRealtimeMessage(tx, `user:${bob.id}`, 'direct', { n: 3 }))
+    await inTransaction(plugin, tx => sendRealtimeMessage(tx, `account:${bob.id}`, 'direct', { n: 3 }))
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 3 } })
     await expect(sendRealtimeMessage(plugin, 'not a topic!', 'direct')).rejects.toThrow(/realtime topic/)
     await expect(sendRealtimeMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/plugin's own/)
@@ -285,8 +286,8 @@ describe('two-way connections with visitors (decision 0011 point 21)', () => {
     const demoted = listen_(await open('/rooms/a', { cookie: bob.cookie })).closed
     await quiet(300)
     const kept = listen_(await open('/rooms/a', { cookie: ann.cookie }))
-    expect((await app.request('/api/v1/user/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, 'cookie': ann.cookie, 'x-forwarded-for': '203.0.113.9' }, body: '{}' })).ok).toBe(true)
-    await takeUserRole(admin(), bob.id, bob.membership!.id)
+    expect((await app.request('/api/v1/account/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, 'cookie': ann.cookie, 'x-forwarded-for': '203.0.113.9' }, body: '{}' })).ok).toBe(true)
+    await takeAccountRole(admin(), toAccountId(bob.id)!, bob.membership!.id)
     expect(await signedOut).toBe(4403)
     expect(await demoted).toBe(4403)
     expect(await kept.closed).toBe(4403)

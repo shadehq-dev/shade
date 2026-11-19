@@ -41,7 +41,7 @@ describe('shade install\'s files (plan OS1)', () => {
     expect(read('postgres-password')).toMatch(/^[0-9a-f]{64}$/)
     expect(read('postgres-password')).not.toBe(read('shade-db-password'))
     expect(env.APP_SECRET!.length).toBeGreaterThanOrEqual(32)
-    expect([env.SHADE_API_URL, env.SHADE_ADMIN_URL, env.SHADE_USER_URL]).toEqual(['https://api.example.com', 'https://admin.example.com', 'https://www.example.com'])
+    expect([env.SHADE_API_URL, env.SHADE_ADMIN_URL, env.SHADE_ACCOUNT_URL]).toEqual(['https://api.example.com', 'https://admin.example.com', 'https://www.example.com'])
     // The container role is the compose file's.
     expect(env.SHADE_API_ROLE).toBeUndefined()
     expect(new URL(env.SHADE_BACKUP_REHEARSAL_DATABASE_URL!).password).toBe(read('rehearsal-password'))

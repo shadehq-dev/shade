@@ -23,7 +23,7 @@ export interface RouteDoc {
   /** What it answers when it is done, when it says so (a plugin route's `answer`). */
   answer?: z.ZodType
   /** Who may call it: a read token, a visitor's session cookie, or anyone. Defaults to the group's. */
-  auth?: 'readToken' | 'dataToken' | 'userSession' | 'none'
+  auth?: 'readToken' | 'dataToken' | 'accountSession' | 'none'
 }
 
 /** A described route, as a group records it. */

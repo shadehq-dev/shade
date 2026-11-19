@@ -11,7 +11,7 @@
       },
       "columns": {
         "page": "Gewijzigd",
-        "aiUser": "AI-gebruiker",
+        "aiTeamMember": "AI-teamlid",
         "note": "Notitie",
         "when": "Wanneer",
         "state": "Status"

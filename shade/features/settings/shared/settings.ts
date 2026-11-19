@@ -55,7 +55,7 @@ export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /**
    * The site's address, without trailing slash: the one place for it (decision 0017). Canonical links, the sitemap,
-   * Astro's `site`, and the origin the user API's routes and users' sign-in accept.
+   * Astro's `site`, and the origin the account API's routes and accounts' sign-in accept.
    */
   siteUrl: z.url().regex(/[^/]$/, 'No trailing slash'),
   languages: Languages,

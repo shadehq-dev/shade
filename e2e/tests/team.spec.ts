@@ -1,7 +1,7 @@
 import { expect, test } from '../test.ts'
 import { createTeamMember, setUpEmail, signIn } from '../helpers.ts'
 
-test('lists admins, editors and AI accounts on separate tabs', async ({ page }) => {
+test('lists admins, editors and AI team members on separate tabs', async ({ page }) => {
   await page.goto('/team')
   await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeVisible()
 
@@ -9,7 +9,7 @@ test('lists admins, editors and AI accounts on separate tabs', async ({ page }) 
   await expect(page).toHaveURL(/role=editor/)
   await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
 
-  await page.getByRole('tab', { name: 'AI accounts' }).click()
+  await page.getByRole('tab', { name: 'AI team members' }).click()
   await expect(page).toHaveURL(/role=ai/)
   await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
 })

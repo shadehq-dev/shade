@@ -4,7 +4,7 @@
  */
 
 /** Every limit, by name. The environment's variable is `SHADE_LIMIT_<NAME>` (`STORAGE_MB`, `EMAILS_PER_DAY`…). */
-export const LIMIT_NAMES = ['storage', 'database', 'entries', 'team-members', 'users', 'emails-per-day', 'queued-jobs', 'api-requests'] as const
+export const LIMIT_NAMES = ['storage', 'database', 'entries', 'team-members', 'accounts', 'emails-per-day', 'queued-jobs', 'api-requests'] as const
 export type LimitName = typeof LIMIT_NAMES[number]
 
 /** The limits counted in megabytes; the others are counts. */

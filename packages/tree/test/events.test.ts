@@ -179,20 +179,20 @@ describe('actions', () => {
   })
 
   it('account reads who is signed in on load, and changes the account only from a form a visitor sends with its fields', () => {
-    const state: Record<string, StateDeclaration> = { ...STATE, user: { type: 'account', initial: lit(null) } }
+    const state: Record<string, StateDeclaration> = { ...STATE, account: { type: 'account', initial: lit(null) } }
     const account = (step: Extract<Action, { action: 'account' }>['step'], extra: Partial<Extract<Action, { action: 'account' }>> = {}): Action => ({ action: 'account', step, status: 'query', ...extra })
-    const signIn = (children = [el('input', { name: 'email', type: 'email' }), el('input', { name: 'password', type: 'password' }), el('button', { type: 'submit' }, [text('Sign in')])], events = [on('submit', account('signIn', { user: 'user' }))]): ElementNode => ({ ...el('form', {}, children), events })
+    const signIn = (children = [el('input', { name: 'email', type: 'email' }), el('input', { name: 'password', type: 'password' }), el('button', { type: 'submit' }, [text('Sign in')])], events = [on('submit', account('signIn', { account: 'account' }))]): ElementNode => ({ ...el('form', {}, children), events })
     // Reading the account on load, into who is signed in; signing in from its form.
-    expect(codes([client([el('div', {}, [button(on('load', account('session', { user: 'user' })))]), signIn()], state)])).toEqual([])
+    expect(codes([client([el('div', {}, [button(on('load', account('session', { account: 'account' })))]), signIn()], state)])).toEqual([])
     // The form needs its fields, by name; a step without fields takes no form.
     expect(issues([client([signIn([el('input', { name: 'email' })])], state)])[0]?.message).toBe('The account step signIn needs a control named password in its form')
     expect(issues([client([button(on('click', account('signIn')))], state)])[0]?.message).toMatch(/sends a form/)
     expect(issues([client([el('form', { id: 'f' }, []), button(on('click', account('signOut', { form: 'f' })))], state)])[0]?.message).toBe('The account step signOut sends no form')
     // Its status is text; who is signed in goes in an account state, which only the account action changes and which starts as nothing.
     expect(codes([client([button(on('click', account('signOut', { status: 'open' })))], state)])).toEqual(['action'])
-    expect(codes([client([button(on('click', account('signOut', { user: 'query' })))], state)])).toEqual(['action'])
-    expect(codes([client([button(on('click', { action: 'setState', state: 'user', value: ex('null') }))], state)])).toEqual(['action'])
-    expect(codes([client([button(on('click', account('signOut')))], { ...state, user: { type: 'account', initial: lit({ name: 'Ann' }) } })])).toEqual(['state'])
+    expect(codes([client([button(on('click', account('signOut', { account: 'query' })))], state)])).toEqual(['action'])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'account', value: ex('null') }))], state)])).toEqual(['action'])
+    expect(codes([client([button(on('click', account('signOut')))], { ...state, account: { type: 'account', initial: lit({ name: 'Ann' }) } })])).toEqual(['state'])
     // Nothing but reading runs on load: no visitor asked to sign out or delete.
     expect(codes([client([button(on('load', account('signOut')))], state)])).toEqual(['action'])
     expect(codes([client([button(on('load', account('downloadData')))], state)])).toEqual(['action'])

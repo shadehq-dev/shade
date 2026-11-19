@@ -18,7 +18,7 @@ import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './t
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires.ts'
 import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './switch.ts'
 import { ContentSources, mergeContentSources } from '../content-sources.ts'
-import { isPlainObject, abilityRef } from './user-roles.ts'
+import { isPlainObject, abilityRef } from './account-roles.ts'
 import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
 import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
@@ -96,13 +96,13 @@ export function installedPlugins(): readonly ShadePlugin[] {
   return [...startPlugins, ...untrusted]
 }
 
-/** A route visitors may call (decision 0011): a `user` or `public` route of a plugin that is on. */
+/** A route visitors may call (decision 0011): a `account` or `public` route of a plugin that is on. */
 export interface VisitorRoute {
   plugin: string
   method: PluginRoute['method']
   /** As the manifest declares it: `/items/:id`. */
   path: string
-  auth: 'user' | 'public'
+  auth: 'account' | 'public'
   /** What it declares it answers, as the expressions' type (`answers.ts`); none when it declares nothing. */
   answer?: AnswerType
 }
@@ -125,7 +125,7 @@ function answerOf(route: PluginRoute): AnswerType | undefined {
 export function visitorRouteList(): VisitorRoute[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).flatMap(plugin => (plugin.server?.routes ?? []).flatMap((route) => {
     const auth = routeAuthKind(route)
-    if (auth !== 'user' && auth !== 'public') return []
+    if (auth !== 'account' && auth !== 'public') return []
     const answer = answerOf(route)
     return [{ plugin: plugin.name, method: route.method, path: route.path, auth, ...(answer ? { answer } : {}) }]
   }))
@@ -299,15 +299,17 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
  */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin', 'dashboard',
-  // The user API's sign-in routes (decision 0006), beside the plugins' user routes under `/api/v1/user/<name>`.
-  'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset',
+  'collections', 'plugins', 'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'dashboard',
+  // The account API's sign-in routes (decision 0006), beside the plugins' account routes under `/api/v1/account/<name>`.
+  'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'delete', 'confirm', 'consent-receipt',
+  // Organisations (decision 0054): core's tables and the account API's `/organisations` routes.
+  'organisation', 'organisations',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
   // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
   // connections (decision 0049 point 9.9).
   'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
-  'backup', 'email', 'team', 'users', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'backup', 'email', 'team', 'accounts', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
   'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings', 'tax', 'terms', 'time',
@@ -340,13 +342,13 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
- *   plugins). The manifest's `services` is gone: a plugin declares the email or users capability instead.
+ *   plugins). The manifest's `services` is gone: a plugin declares the email or accounts capability instead.
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
  * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
- *   rate limit, and only user routes count per user (decision 0011).
+ *   rate limit, and only account routes count per account (decision 0011).
  * - Then each feature part's own checks (collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
@@ -368,7 +370,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).
-    if (key === 'services') problems.push('services is gone: declare the email or users capability instead (capabilities: { email: {} })')
+    if (key === 'services') problems.push('services is gone: declare the email or accounts capability instead (capabilities: { email: {} })')
     else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
   }
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
@@ -438,8 +440,8 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
     for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
     for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)
-    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...userAbilityAuthProblems(key, route.auth))
-    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { user: '<ability>' }`)
+    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...accountAbilityAuthProblems(key, route.auth))
+    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { account: '<ability>' }`)
     // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
     if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
     if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
@@ -447,13 +449,13 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
       if (auth !== 'session') problems.push(`route ${key}: bodyLimit is for session routes only`)
       if (typeof route.bodyLimit !== 'number' || !Number.isSafeInteger(route.bodyLimit) || route.bodyLimit < 1 || route.bodyLimit > PLUGIN_ROUTE_MAX_BODY) problems.push(`route ${key}: bodyLimit must be a whole number of bytes from 1 to ${PLUGIN_ROUTE_MAX_BODY} (10 MB)`)
     }
-    // A webhook is called by a provider's server, never by a user's browser.
-    if (auth === 'user' && route.webhook) problems.push(`route ${key}: a user route cannot be a webhook`)
+    // A webhook is called by a provider's server, never by an account's browser.
+    if (auth === 'account' && route.webhook) problems.push(`route ${key}: an account route cannot be a webhook`)
     if (route.webhook) problems.push(...webhookProblems(key, route.webhook))
     // A webhook is deduplicated by its delivery id, never by a key the caller picks.
     if (route.webhook && route.idempotent) problems.push(`route ${key}: a webhook route is not idempotent by Idempotency-Key: its deliveries are kept apart by their id`)
     if (route.answer !== undefined) {
-      if (auth !== 'user' && auth !== 'public') problems.push(`route ${key}: only public and user routes say what they answer (pages keep those answers)`)
+      if (auth !== 'account' && auth !== 'public') problems.push(`route ${key}: only public and account routes say what they answer (pages keep those answers)`)
       else if (!(route.answer instanceof z.ZodType)) problems.push(`route ${key}: answer must be a zod schema`)
       else {
         const found = answerType(route.answer)
@@ -472,34 +474,34 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
 }
 
 /**
- * What is wrong with a user route's `{ user: '<ability>' }` (decision 0011): only that key, naming an ability of the
+ * What is wrong with an account route's `{ account: '<ability>' }` (decision 0011): only that key, naming an ability of the
  * plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the plugin's
- * roles gives it, or a shared role of the required plugin, is the users feature part's check.
+ * roles gives it, or a shared role of the required plugin, is the accounts feature part's check.
  */
-function userAbilityAuthProblems(key: string, auth: object): string[] {
-  if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'user')) return [`route ${key}: auth must be 'user' or { user: '<ability>' }, nothing else`]
-  if (abilityRef(auth.user)) return []
-  return [`route ${key}: { user: ${JSON.stringify(String(auth.user)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
+function accountAbilityAuthProblems(key: string, auth: object): string[] {
+  if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'account')) return [`route ${key}: auth must be 'account' or { account: '<ability>' }, nothing else`]
+  if (abilityRef(auth.account)) return []
+  return [`route ${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
 }
 
 /** What a plugin may share, each a list of its own names (decisions 0009, 0011). */
-const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', userRoles: 'user role names' }
+const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', accountRoles: 'account role names' }
 
 /**
- * What is wrong with `shares` (decisions 0009, 0011): `collections` and `userRoles` (shared roles), each a list of names
- * given once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, users). Any
+ * What is wrong with `shares` (decisions 0009, 0011): `collections` and `accountRoles` (shared roles), each a list of names
+ * given once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, accounts). Any
  * other key is refused, never ignored.
  */
 function sharesProblems(plugin: ShadePlugin): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
-  if (!isPlainObject(shares)) return ['shares must be { collections: [...], userRoles: [...] }']
-  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its user roles (decisions 0009, 0011)`)
+  if (!isPlainObject(shares)) return ['shares must be { collections: [...], accountRoles: [...] }']
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its account roles (decisions 0009, 0011)`)
   for (const [kind, what] of Object.entries(SHARE_KINDS)) {
     const names = shares[kind]
     if (names === undefined) continue
     if (!Array.isArray(names) || names.length > 500 || names.some(name => typeof name !== 'string')) problems.push(`shares.${kind} must be a list of the plugin's ${what}`)
-    else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared user role', names as string[]))
+    else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared account role', names as string[]))
   }
   return problems
 }
@@ -509,9 +511,9 @@ export const PLUGIN_ROUTE_MAX_BODY = 10 * 1024 * 1024
 
 /**
  * What a route may count its rate limit by (decision 0011): a public route per IP only, since anyone can send a new
- * token or none; a user route per IP or per user; a team member's or the site build's route per IP or per token.
+ * token or none; an account route per IP or per account; a team member's or the site build's route per IP or per token.
  */
-const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], user: ['ip', 'user'], session: ['ip', 'token'], token: ['ip', 'token'] }
+const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], account: ['ip', 'account'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
 /**
  * What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too.
@@ -522,9 +524,9 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
   // An unknown auth mode is reported on its own.
   const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
   if (keys && !(typeof limit.key === 'string' && keys.includes(limit.key))) {
-    problems.push(limit.key === 'user'
-      ? `${what} ${key}: only user ${what}s can be limited per user`
-      : `${what} ${key}: a ${auth} ${what}'s rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
+    problems.push(limit.key === 'account'
+      ? `${what} ${key}: only account ${what}s can be limited per account`
+      : `${what} ${key}: ${auth === 'account' ? 'an' : 'a'} ${auth} ${what}'s rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
   }
   if (typeof limit.limit !== 'number' || !Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`${what} ${key}: rateLimit.limit must be a whole number of at least 1`)
   if (typeof limit.windowMs !== 'number' || !Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`${what} ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
@@ -563,7 +565,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
- * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
+ * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/account/<name>/*`).
  * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
  * 7. Every feature part registers itself (data sources, collection tables, publish checks, MCP tools,
  *    retention, personal data, consent, the events a plugin hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once

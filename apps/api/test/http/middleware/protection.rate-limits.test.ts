@@ -1,5 +1,5 @@
 import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
-import { createTeamAuth, createUserAuth, untrustedPluginOf } from '@shadestack/core/services'
+import { createTeamAuth, createAccountAuth, untrustedPluginOf } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
@@ -32,16 +32,16 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
       reached.push(new URL(request.url).pathname)
       return Response.json({ ok: true })
     }),
-    readUserSession: vi.fn(async () => {
+    readAccountSession: vi.fn(async () => {
       reached.push('/session')
-      return { user: null, headers: new Headers() }
+      return { account: null, headers: new Headers() }
     }),
-    signInUser: vi.fn(async () => {
+    signInAccount: vi.fn(async () => {
       reached.push('/sign-in')
-      return { user: { id: '00000000-0000-4000-8000-000000000000', name: 'Nobody', email: 'nobody@example.test' }, headers: new Headers() }
+      return { account: { id: '00000000-0000-4000-8000-000000000000', name: 'Nobody', email: 'nobody@example.test' }, headers: new Headers() }
     }),
-    signUpUser: vi.fn(through('/sign-up')),
-    requestUserPasswordReset: vi.fn(through('/password-reset'))
+    signUpAccount: vi.fn(through('/sign-up')),
+    requestAccountPasswordReset: vi.fn(through('/password-reset'))
   }
 })
 
@@ -65,7 +65,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     test = await createTestDatabase()
     redis = testRedis()
     reached.length = 0
-    await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
+    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.useRealTimers()
@@ -79,45 +79,45 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     const runtime = testRuntime({}, { redis: ports })
     // Made on first use, as the runtime's are (core's auth-loader.ts); the calls above stand in for them.
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'auth', { value: auth })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+    Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })
     return createApp(runtime)
   }
   type Api = ReturnType<typeof container>
 
-  /** Every limited route of the user API that answers without an account, with its limit and window. */
+  /** Every limited route of the account API that answers without an account, with its limit and window. */
   const LIMITS: { name: string, limit: number, windowMs: number, send: (api: Api, ip: string, i: number) => Response | Promise<Response> }[] = [
     {
-      name: 'user.auth.read',
+      name: 'account.auth.read',
       limit: 120,
       windowMs: 60_000,
-      send: (api, ip) => api.request('/api/v1/user/session', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/account/session', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
-      name: 'user.account.confirm',
+      name: 'account.confirm',
       limit: 10,
       windowMs: 60_000,
-      send: (api, ip) => api.request('/api/v1/user/account/confirm', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/account/confirm', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
-      name: 'user.data',
+      name: 'account.data',
       limit: 10,
       windowMs: 60 * 60_000,
-      send: (api, ip) => api.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
       name: 'links.view',
       limit: 30,
       windowMs: 10 * 60_000,
-      send: (api, ip) => api.request('/api/v1/user/links/peek', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip) => api.request('/api/v1/account/links/peek', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
     },
     {
       name: 'errors.report',
       limit: 30,
       windowMs: 10 * 60_000,
-      send: (api, ip, i) => api.request('/api/v1/user/errors', { method: 'POST', body: JSON.stringify({ id: `e${i}`, name: 'Error', message: 'Broken', path: '/' }), headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
+      send: (api, ip, i) => api.request('/api/v1/account/errors', { method: 'POST', body: JSON.stringify({ id: `e${i}`, name: 'Error', message: 'Broken', path: '/' }), headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip } })
     }
   ]
 
@@ -158,9 +158,9 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     try {
       const mine = container()
       const theirs = container(other.connect())
-      for (let i = 0; i < 10; i++) await mine.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })
-      expect((await mine.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })).status).toBe(429)
-      expect((await theirs.request('/api/v1/user/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })).status).not.toBe(429)
+      for (let i = 0; i < 10; i++) await mine.request('/api/v1/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })
+      expect((await mine.request('/api/v1/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })).status).toBe(429)
+      expect((await theirs.request('/api/v1/account/data', { headers: { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' } })).status).not.toBe(429)
     } finally {
       await other.close()
     }
@@ -168,11 +168,11 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
 
   it('audits a refused burst once per window, across containers, and keeps every counter expiring', async () => {
     const [one, two] = [container(), container()]
-    const confirm = (api: Api) => api.request('/api/v1/user/account/confirm', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.11' } })
+    const confirm = (api: Api) => api.request('/api/v1/account/confirm', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.11' } })
     for (let i = 0; i < 10; i++) await confirm(i % 2 ? one : two)
     for (let i = 0; i < 4; i++) expect((await confirm(i % 2 ? one : two)).status).toBe(429)
     const entries = await test.db.select().from(tables.auditLog)
-    expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'user.account.confirm', via: 'api', actorId: null }])
+    expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'account.confirm', via: 'api', actorId: null }])
     // Nothing in Redis lives forever: each window's counter expires two windows after its first hit, at most; the
     // hour's count of API requests (decision 0002 point 17.5) after 3 hours, once the worker's snapshots have read it.
     const keys = await redis.keys()
@@ -230,14 +230,14 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       return createApp(Object.assign(runtime, { db: test.db, plugins: async () => loaded as unknown as LoadedPlugins }))
     }
     const [one, two] = [withPlugins(), withPlugins()]
-    const book = (api: Api, ip = '203.0.113.30') => api.request('/api/v1/user/probe/book', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } })
+    const book = (api: Api, ip = '203.0.113.30') => api.request('/api/v1/account/probe/book', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } })
     for (let i = 0; i < 3; i++) expect((await book(i % 2 ? one : two)).status).toBe(200)
     const refused = await book(one)
     expect(refused.status).toBe(429)
     expect(refused.headers.get('retry-after')).toBeTruthy()
     expect((await book(two, '198.51.100.30')).status).toBe(200)
 
-    const count = (api: Api) => api.request('/api/v1/user/sandboxed/count', { headers: { 'x-forwarded-for': '203.0.113.31' } })
+    const count = (api: Api) => api.request('/api/v1/account/sandboxed/count', { headers: { 'x-forwarded-for': '203.0.113.31' } })
     expect((await count(one)).status).toBe(200)
     expect((await count(two)).status).toBe(200)
     expect((await count(one)).status).toBe(429)
@@ -255,14 +255,14 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       await down.close()
     })
 
-    it('refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log', async () => {
+    it('refuses signing in with 503 before Better Auth sees it, for the team and for accounts, recorded in the error log', async () => {
       resetUnavailableReports()
       const api = container(down)
       const team = await postJson(api, '/api/auth/login', { email: 'ann@example.test', password: 'a password' }, { 'x-forwarded-for': '203.0.113.20' })
       expect(team.status).toBe(503)
       expect(await team.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Requests cannot be counted just now. Try again shortly.' } })
       expect(team.headers.get('retry-after')).toBe('5')
-      const user = await postJson(api, '/api/v1/user/sign-in', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
+      const user = await postJson(api, '/api/v1/account/sign-in', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
       expect(user.status).toBe(503)
       expect(reached).toEqual([])
       // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0019).

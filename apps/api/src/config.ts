@@ -124,18 +124,18 @@ const Env = z.object({
    */
   SHADE_ADMIN_URL: z.union([z.url(), z.literal('')]).default(''),
   /**
-   * Where visitors' browsers reach `/api/v1/user` (forms, accounts), the same value the site is built with. In the
-   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/user` on), so visitor email
+   * Where visitors' browsers reach `/api/v1/account` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/account` on), so visitor email
    * links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.
    */
-  SHADE_USER_URL: z.union([z.url(), z.literal('')]).default(''),
+  SHADE_ACCOUNT_URL: z.union([z.url(), z.literal('')]).default(''),
   /**
    * The domain the user sign-in cookie is set for instead of the user address's host alone: the user address's own
    * host (`api.example.org`), so its subdomains get it too, such as the site's island route on the instance
    * (`islands.api.example.org`) for a site on a static host (plan FK1); never the site's domain, so the host never
    * gets it. Empty: the user address's host only.
    */
-  SHADE_USER_COOKIE_DOMAIN: z.string().trim().toLowerCase().default(''),
+  SHADE_ACCOUNT_COOKIE_DOMAIN: z.string().trim().toLowerCase().default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
@@ -285,7 +285,7 @@ const Env = z.object({
   SHADE_LIMIT_DATABASE_MB: limit,
   SHADE_LIMIT_ENTRIES: limit,
   SHADE_LIMIT_TEAM_MEMBERS: limit,
-  SHADE_LIMIT_USERS: limit,
+  SHADE_LIMIT_ACCOUNTS: limit,
   SHADE_LIMIT_EMAILS_PER_DAY: limit,
   SHADE_LIMIT_QUEUED_JOBS: limit,
   SHADE_LIMIT_API_REQUESTS_PER_MONTH: limit,
@@ -448,10 +448,10 @@ export interface Config extends Env {
    * packages are left out at start (reason `approval`).
    */
   pluginApprovals: boolean
-  /** Where visitors reach `/api/v1/user`, without trailing slash: SHADE_USER_URL, else SHADE_API_URL. */
-  userUrl: string
-  /** `SHADE_USER_COOKIE_DOMAIN`: the parent domain of the user cookie, or undefined for the user address's host only. */
-  userCookieDomain: string | undefined
+  /** Where visitors reach `/api/v1/account`, without trailing slash: SHADE_ACCOUNT_URL, else SHADE_API_URL. */
+  accountUrl: string
+  /** `SHADE_ACCOUNT_COOKIE_DOMAIN`: the parent domain of the user cookie, or undefined for the user address's host only. */
+  accountCookieDomain: string | undefined
   /** `SHADE_API_URL`, without trailing slash. */
   apiUrl: string
   /** `SHADE_ADMIN_URL`, else `SHADE_API_URL`, without trailing slash. */
@@ -564,33 +564,33 @@ export function addressProblem(apiUrl: string, adminUrl: string): string | null 
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`)
 
 /**
- * `SHADE_USER_COOKIE_DOMAIN` checked against the user address: a domain name (no scheme, port or path, at least two
+ * `SHADE_ACCOUNT_COOKIE_DOMAIN` checked against the user address: a domain name (no scheme, port or path, at least two
  * labels) that the user address's host is, or is under, so the cookie can be set for it. Null when it is fine or unset.
  */
-export function userCookieDomainProblem(domain: string, userUrl: string): string | null {
+export function accountCookieDomainProblem(domain: string, accountUrl: string): string | null {
   if (!domain) return null
-  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$/.test(domain)) return `SHADE_USER_COOKIE_DOMAIN must be a domain name such as example.org, without a scheme, port or path: ${domain}`
-  const host = new URL(userUrl).hostname
-  return withinDomain(host, domain) ? null : `SHADE_USER_COOKIE_DOMAIN (${domain}) must be the user address's domain or a parent of it (${host}, SHADE_USER_URL or SHADE_API_URL)`
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$/.test(domain)) return `SHADE_ACCOUNT_COOKIE_DOMAIN must be a domain name such as example.org, without a scheme, port or path: ${domain}`
+  const host = new URL(accountUrl).hostname
+  return withinDomain(host, domain) ? null : `SHADE_ACCOUNT_COOKIE_DOMAIN (${domain}) must be the user address's domain or a parent of it (${host}, SHADE_ACCOUNT_URL or SHADE_API_URL)`
 }
 
 /**
- * Visitor emails link to `userUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
- * 0006, 0017), unless a cookie domain (`SHADE_USER_COOKIE_DOMAIN`) says the site is on a static host whose island
+ * Visitor emails link to `accountUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
+ * 0006, 0017), unless a cookie domain (`SHADE_ACCOUNT_COOKIE_DOMAIN`) says the site is on a static host whose island
  * route runs under the user address (plan FK1); then the site must be outside that domain, or its host would get every
  * signed-in visitor's cookie. Ports may differ (local). Returns the warning to log at start, or null.
  */
-export function userUrlWarning(userUrl: string, siteOrigin: string, cookieDomain?: string): string | null {
-  const userHost = new URL(userUrl).host
+export function accountUrlWarning(accountUrl: string, siteOrigin: string, cookieDomain?: string): string | null {
+  const accountHost = new URL(accountUrl).host
   const siteHost = new URL(siteOrigin).hostname
   if (cookieDomain) {
     return withinDomain(siteHost, cookieDomain)
-      ? `User accounts: the sign-in cookie is set for ${cookieDomain} (SHADE_USER_COOKIE_DOMAIN), which the site (${siteHost}) is part of: whatever serves the site gets every signed-in visitor's cookie. Set it to ${userHost}'s own domain instead.`
+      ? `Accounts: the sign-in cookie is set for ${cookieDomain} (SHADE_ACCOUNT_COOKIE_DOMAIN), which the site (${siteHost}) is part of: whatever serves the site gets every signed-in visitor's cookie. Set it to ${accountHost}'s own domain instead.`
       : null
   }
-  return new URL(userUrl).hostname === siteHost
+  return new URL(accountUrl).hostname === siteHost
     ? null
-    : `User accounts: links and the sign-in cookie go to ${userHost}, not the site (${siteHost}). Set SHADE_USER_URL to the site's address when the site has user accounts.`
+    : `Accounts: links and the sign-in cookie go to ${accountHost}, not the site (${siteHost}). Set SHADE_ACCOUNT_URL to the site's address when the site has accounts.`
 }
 
 /** DATABASE_URL alone, checked as the API checks it, for console commands that need nothing else (create-admin). */
@@ -703,8 +703,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
   const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')
   const addresses = addressProblem(apiUrl, adminUrl)
   if (addresses) return { problems: [addresses] }
-  const userUrl = (value.SHADE_USER_URL || apiUrl).replace(/\/+$/, '')
-  const cookieDomain = userCookieDomainProblem(value.SHADE_USER_COOKIE_DOMAIN, userUrl)
+  const accountUrl = (value.SHADE_ACCOUNT_URL || apiUrl).replace(/\/+$/, '')
+  const cookieDomain = accountCookieDomainProblem(value.SHADE_ACCOUNT_COOKIE_DOMAIN, accountUrl)
   if (cookieDomain) return { problems: [cookieDomain] }
   return { config: {
     ...value,
@@ -723,13 +723,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
       'database': value.SHADE_LIMIT_DATABASE_MB,
       'entries': value.SHADE_LIMIT_ENTRIES,
       'team-members': value.SHADE_LIMIT_TEAM_MEMBERS,
-      'users': value.SHADE_LIMIT_USERS,
+      'accounts': value.SHADE_LIMIT_ACCOUNTS,
       'emails-per-day': value.SHADE_LIMIT_EMAILS_PER_DAY,
       'queued-jobs': value.SHADE_LIMIT_QUEUED_JOBS,
       'api-requests': value.SHADE_LIMIT_API_REQUESTS_PER_MONTH
     }).filter(([, max]) => max !== null)) as Partial<Record<LimitName, number>>,
-    userUrl,
-    userCookieDomain: value.SHADE_USER_COOKIE_DOMAIN || undefined,
+    accountUrl,
+    accountCookieDomain: value.SHADE_ACCOUNT_COOKIE_DOMAIN || undefined,
     apiUrl,
     adminUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),

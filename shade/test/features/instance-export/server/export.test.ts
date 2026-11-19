@@ -34,7 +34,7 @@ import { mediaFileName, pluginPathProblem, writeExport } from '../../../../featu
 import { measure, streamExport } from '../../../../features/instance-export/server/stream.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { insertUsers } from '../../../testing/users.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
 
 const COLLECTION_FILES = [...probeCollections].sort((a, b) => a.slug.localeCompare(b.slug)).flatMap(collection => [`collections/${collection.slug}.schema.json`, `collections/${collection.slug}.ndjson`])
 
@@ -171,10 +171,10 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     await saveEntry(as(ann), 'entry-probe-posts', post.id, { data: { title: 'Contact us', slug: 'contact', date: '2026-11-01' }, baseVersionId: published.meta.latestVersionId })
     const picture = new Uint8Array(await sharp({ create: { width: 30, height: 20, channels: 3, background: '#3a7' } }).png().toBuffer())
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
-    await insertUsers(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
+    await insertAccounts(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
-    const [account] = await test.db.select().from(tables.authAccounts)
-    const [twoFactor] = await test.db.select().from(tables.authTwoFactors)
+    const [account] = await test.db.select().from(tables.teamCredentials)
+    const [twoFactor] = await test.db.select().from(tables.teamTwoFactors)
     // The wording an admin gave one of core's emails (decision 0010 point 30).
     await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 
@@ -183,7 +183,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
 
     // Audited and leased before the first byte: a second export waits for this one.
     const [entry] = (await listAudit(as(ann), { action: 'data.taken' })).items
-    expect(entry).toMatchObject({ action: 'data.taken', targetType: 'instance', meta: { kind: 'instance', bytes: started.bytes, parts: { collections: probeCollections.length, entries: 1, media: 1, missingMedia: 0, teamMembers: 1, users: 1, plugins: ['entry-probe'] } } })
+    expect(entry).toMatchObject({ action: 'data.taken', targetType: 'instance', meta: { kind: 'instance', bytes: started.bytes, parts: { collections: probeCollections.length, entries: 1, media: 1, missingMedia: 0, teamMembers: 1, accounts: 1, plugins: ['entry-probe'] } } })
     expect((entry!.meta as { ipHash: string }).ipHash).toBe(vault.hash('203.0.113.7'))
     expect(JSON.stringify(entry)).not.toContain('203.0.113.7')
     await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -203,7 +203,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
       'media/media.ndjson',
       `media/files/${media.id}/team photo.png`,
       'team.ndjson',
-      'users.ndjson',
+      'accounts.ndjson',
       'settings.json',
       'plugins/entry-probe/settings.json'
     ])
@@ -218,7 +218,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     expect(sha256(files.get(`media/files/${media.id}/team photo.png`)!)).toBe(sha256(stored))
     expect(lines(files.get('media/media.ndjson'))).toEqual([expect.objectContaining({ id: media.id, filename: 'team photo.png', type: 'image/png', size: stored.length, alt: { nl: '' } })])
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])
-    expect(lines(files.get('users.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
+    expect(lines(files.get('accounts.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
     expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({
       site: { siteName: expect.any(String) },
       providers: { email: { smtp: { host: 'smtp.example.org' } } },
@@ -307,7 +307,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     })
 
     it('refuses a path outside the plugin\'s folder or written twice, and a file that differs the second time', async () => {
-      await expect(exportOf([shop({ export: async (_ctx, write) => write('../users.ndjson', 'x') })])).rejects.toThrow(/not a path/)
+      await expect(exportOf([shop({ export: async (_ctx, write) => write('../accounts.ndjson', 'x') })])).rejects.toThrow(/not a path/)
       await expect(exportOf([shop({ export: async (_ctx, write) => {
         await write('a.txt', 'x')
         await write('a.txt', 'x')

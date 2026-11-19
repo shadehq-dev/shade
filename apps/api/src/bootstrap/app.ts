@@ -10,7 +10,7 @@ import { apiRoutes } from '../routes/api.ts'
 import { mcpRoutes } from '../routes/mcp.ts'
 import { dataRoutes } from '../routes/data.ts'
 import { contentRoutes } from '../routes/content.ts'
-import { userRoutes } from '../routes/user.ts'
+import { accountRoutes } from '../routes/account.ts'
 import { adminRoutes, healthRoute, webRoutes } from '../routes/web.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -21,7 +21,7 @@ import type { Runtime } from './runtime.ts'
  * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/content.ts (read
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
- * public role — routes/user.ts (visitors, CORS for the site origin; plus the plugins' public and user routes), and
+ * public role — routes/account.ts (visitors, CORS for the site origin; plus the plugins' public and user routes), and
  *               routes/content.ts for read tokens only (server-rendered sites; the data API and MCP stay on admin).
  * worker role — `/health` and `/health/live` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
  * all         — admin and public (and the background work): development, and the small profile
@@ -74,7 +74,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     return app
   }
   webRoutes(app, config)
-  if (config.servePublic) userRoutes(app, config)
+  if (config.servePublic) accountRoutes(app, config)
   // The content API: all of it on admin (and all), to read tokens only on public (decision 0002 point 3).
   if (config.servePublic && !config.serveAdmin) contentRoutes(app, config, undefined, 'public')
   if (config.serveAdmin) {

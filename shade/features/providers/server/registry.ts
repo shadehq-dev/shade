@@ -5,7 +5,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 
 /*
  * The provider registry (decision 0010 point 2; was the services registry, then the capability registry): the providers whose settings must be
- * set up before a plugin that needs them is switched on (email, payments, user accounts) in one shape. Each registers
+ * set up before a plugin that needs them is switched on (email, payments, accounts) in one shape. Each registers
  * here what the rest of SHADE asks of every one alike: whether it is set up, whether it is switched on, and which
  * others it needs. The plugin manager reads it to tell whether a plugin's capabilities are ready; a provider asks it
  * what still needs it before it may stop working.
@@ -13,11 +13,11 @@ import { createRegistry } from '../../../kernel/registry.ts'
  * Checks and switches are serialised (decision 0010: a provider cannot stop working while something that is on needs
  * it): every switch of a provider, every save that can leave one unusable and every plugin switch takes
  * `withProviderLock` in its transaction, then checks (`missingDependencies`, `neededBy`) and writes in that same
- * transaction. Two admins switching user accounts on and unconfiguring email at once then cannot both pass.
+ * transaction. Two admins switching accounts on and unconfiguring email at once then cannot both pass.
  */
 
 export interface ProviderSetup {
-  /** `email`, `payments`, `user-accounts`: also its row in `provider_settings`. */
+  /** `email`, `payments`, `accounts`: also its row in `provider_settings`. */
   name: string
   /** Its settings are complete: it can work. One without settings is always configured. */
   configured?: (db: DbOrTx) => Promise<boolean>

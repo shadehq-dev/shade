@@ -7,7 +7,7 @@
       "database": "Database",
       "entries": "Entries",
       "team-members": "Team members",
-      "users": "Users",
+      "accounts": "Accounts",
       "emails-per-day": "Emails today",
       "queued-jobs": "Queued jobs",
       "api-requests": "API requests this month"
@@ -30,7 +30,7 @@
       "database": "The database limit is reached. Ask whoever runs your server to raise it.",
       "entries": "The entries limit is reached. Delete entries to make room, or ask whoever runs your server to raise it.",
       "team-members": "The team members limit is reached. Deactivate a team member, or ask whoever runs your server to raise it.",
-      "users": "This site takes no new accounts just now.",
+      "accounts": "This site takes no new accounts just now.",
       "emails-per-day": "The emails-per-day limit is reached. Ask whoever runs your server to raise it.",
       "queued-jobs": "The queued jobs limit is reached. Ask whoever runs your server to raise it."
     }

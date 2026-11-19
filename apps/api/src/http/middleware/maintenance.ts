@@ -10,7 +10,7 @@ import type { AppEnv } from '../env.ts'
  * - the admin's own files and the uploads (reads), so the admin can show the "back soon" screen;
  * - the team's API for team members whose role has `maintenance.manage` (the admin role), and the sign-in routes for
  *   everyone (`allowTeamMember`, after the session is read), so an admin can sign in and a team member can sign out.
- * Everything else is refused: the user API with the plugins' public and user routes (a payment webhook among them)
+ * Everything else is refused: the account API with the plugins' public and user routes (a payment webhook among them)
  * (`refuseVisitors`, after CORS so a page can read the answer), every token (the data API, the content API's other
  * methods, MCP, automation tokens on the team's API, a plugin's token routes). Requests in flight finish.
  *
@@ -21,7 +21,7 @@ import type { AppEnv } from '../env.ts'
 
 const ALWAYS_OPEN = new Set(['/health', '/health/live', '/.well-known/security.txt', '/api/v1/openapi.json'])
 
-/** What the app-wide gate does with a request: serve it, refuse it, or leave it to the user API or the team's API. */
+/** What the app-wide gate does with a request: serve it, refuse it, or leave it to the account API or the team's API. */
 export type MaintenancePass = 'open' | 'closed' | 'visitor' | 'team'
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
@@ -33,7 +33,7 @@ export function maintenancePass(request: { method: string, path: string, token: 
   if (ALWAYS_OPEN.has(path)) return 'open'
   if (!under(path, '/api')) return read ? 'open' : 'closed'
   if (forced) return 'closed'
-  if (under(path, '/api/v1/user')) return 'visitor'
+  if (under(path, '/api/v1/account')) return 'visitor'
   if (under(path, '/api/v1/content')) return read ? 'open' : 'closed'
   if (token || under(path, '/api/v1') || under(path, '/api/mcp')) return 'closed'
   return 'team'
@@ -49,7 +49,7 @@ export function maintenanceGate(): MiddlewareHandler<AppEnv> {
   }
 }
 
-/** The user API's gate (routes/user.ts), after CORS: every route refused, the browser's preflight answered. */
+/** The account API's gate (routes/account.ts), after CORS: every route refused, the browser's preflight answered. */
 export function refuseVisitors(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (isMaintenanceOn() && c.req.method !== 'OPTIONS') throw maintenanceRefusal()

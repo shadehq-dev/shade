@@ -39,13 +39,13 @@ afterEach(() => {
 describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
   it('uses the API\'s address for the admin when the admin has none of its own', async () => {
     const config = loadConfig({ ...TEST_ENV, SHADE_API_URL: `${API}/` })
-    expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, API, API, `${API}/uploads`])
+    expect([config.apiUrl, config.adminUrl, config.accountUrl, config.storageBaseUrl]).toEqual([API, API, API, `${API}/uploads`])
     expect(await passkeyParty({ SHADE_API_URL: API })).toEqual({ rpID: 'api.example.test', origin: API })
   })
 
   it('binds the team\'s sign-in and passkeys to the admin\'s own address, and keeps files and visitors on the API\'s', async () => {
     const config = loadConfig({ ...TEST_ENV, SHADE_API_URL: API, SHADE_ADMIN_URL: `${ADMIN}/` })
-    expect([config.apiUrl, config.adminUrl, config.userUrl, config.storageBaseUrl]).toEqual([API, ADMIN, API, `${API}/uploads`])
+    expect([config.apiUrl, config.adminUrl, config.accountUrl, config.storageBaseUrl]).toEqual([API, ADMIN, API, `${API}/uploads`])
     expect((await runtime({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }).auth).address).toBe(ADMIN)
     expect(await passkeyParty({ SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN })).toEqual({ rpID: 'admin.example.test', origin: ADMIN })
   })

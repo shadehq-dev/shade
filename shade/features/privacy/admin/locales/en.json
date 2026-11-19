@@ -8,11 +8,11 @@
     "nothing": "Nothing is kept about {email}.",
     "download": "Download (JSON)",
     "kinds": {
-      "userAccount": "Website account",
+      "accountAccount": "Website account",
       "contacts": "Contact: their email address, as your plugins know it",
       "contactsKept": "A contact stays while records the law keeps (such as orders) still refer to it.",
-      "userRoles": "Roles on the website (from plugins)",
-      "userProfiles": "What plugins keep on the account's profile",
+      "accountRoles": "Roles on the website (from plugins)",
+      "accountProfiles": "What plugins keep on the account's profile",
       "pluginKv": "What plugins keep for their account (kv)",
       "emailLog": "Emails sent to them",
       "mailingLists": "Mailing lists they joined, with the proof of consent",
@@ -39,7 +39,9 @@
       "fiscalRecords": "Fiscal records: invoices and credit invoices issued to them",
       "fiscalRecordsKept": "Kept by law until the date each says (seven years from the end of the year it was issued).",
       "termsAcceptances": "Terms they accepted (a shop’s terms, a booking’s consent)",
-      "termsAcceptancesKept": "Kept as proof of the contract or consent, for its period under retention."
+      "termsAcceptancesKept": "Kept as proof of the contract or consent, for its period under retention.",
+      "organisationMemberships": "Organisations they belong to",
+      "organisationInvites": "Invitations to an organisation"
     },
     "erase": {
       "button": "Delete everything that may go",

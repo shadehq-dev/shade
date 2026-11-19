@@ -11,12 +11,12 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-roles.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, WhyQuery, type BuiltInRole, type CustomRole, type WhyAnswer } from '../shared/roles.ts'
-import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { endTeamSessions } from './auth-store.ts'
 import { teamScopeOf } from './scope.ts'
 
 /*
- * Custom roles (decision 0006): named sets of grants for editors (decision 0050 points 2 and 3), kept in `custom_roles`.
+ * Custom roles (decision 0006): named sets of grants for editors (decision 0050 points 2 and 3), kept in `team_roles`.
  * The permission check reads them from memory (`setCustomRoles`): loaded at start and after each change here; every
  * other container re-reads them when a change is announced (the `roles` message) and every 60 seconds (decision 0003
  * point 3). The Roles screen edits a role's grants, with a collection's field rules and entry limits on its grants.
@@ -30,7 +30,7 @@ export async function customRolesChanged(ctx: Pick<ServiceContext, 'db' | 'messa
 
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(db: DbOrTx): Promise<void> {
-  const rows = await db.select().from(customRoles)
+  const rows = await db.select().from(teamRoles)
   setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, grants: row.grants, plugin: row.plugin })))
 }
 
@@ -51,7 +51,7 @@ function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'pl
   return chosen
 }
 
-type CustomRoleRow = typeof customRoles.$inferSelect
+type CustomRoleRow = typeof teamRoles.$inferSelect
 
 /**
  * A role's field rules as stored (decision 0006 point 16). VALIDATION for a collection or a top-level field that does
@@ -117,17 +117,17 @@ export async function listAssignableActions(ctx: ServiceContext): Promise<string
   return assignable()
 }
 
-/** Every custom role with how many users have it. Permission: `team.manage`. */
+/** Every custom role with how many team members have it. Permission: `team.manage`. */
 export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   assertCan(ctx.actor, 'team.manage')
-  const rows = await ctx.db.select().from(customRoles).orderBy(asc(customRoles.name))
-  const counts = await ctx.db.select({ key: teamMembers.customRole, users: count() }).from(teamMembers).groupBy(teamMembers.customRole)
-  const usersOf = new Map(counts.map(row => [row.key, row.users]))
+  const rows = await ctx.db.select().from(teamRoles).orderBy(asc(teamRoles.name))
+  const counts = await ctx.db.select({ key: teamMembers.customRole, teamMembers: count() }).from(teamMembers).groupBy(teamMembers.customRole)
+  const usersOf = new Map(counts.map(row => [row.key, row.teamMembers]))
   return rows.map(row => toCustomRole(row, usersOf.get(row.key) ?? 0))
 }
 
-function toCustomRole(row: CustomRoleRow, users: number): CustomRole {
-  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, users, updatedAt: row.updatedAt.toISOString() }
+function toCustomRole(row: CustomRoleRow, teamMembers: number): CustomRole {
+  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
@@ -166,7 +166,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
   const grants = checkGrants(chosen)
   const created = await ctx.db.transaction(async (tx) => {
     // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
-    const [row] = await tx.insert(customRoles).values({ key, name, description, grants }).onConflictDoNothing({ target: customRoles.key }).returning()
+    const [row] = await tx.insert(teamRoles).values({ key, name, description, grants }).onConflictDoNothing({ target: teamRoles.key }).returning()
     if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
     return row
@@ -176,7 +176,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 }
 
 /**
- * Changes a custom role's name, description and grants; its users get them on their next request. Permission:
+ * Changes a custom role's name, description and grants; its team members get them on their next request. Permission:
  * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
  * own or a required action left out (its `team.roles.give` stays as the plugin declared it). With `baseUpdatedAt` (the role as
  * the form read it), CONFLICT `common.errors.changedMeanwhile` when someone else saved it since, so a stale form never puts back an action
@@ -187,7 +187,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
   assertCan(ctx.actor, 'team.manage')
   const { name, description, grants: chosen, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
   await ctx.db.transaction(async (tx) => {
-    const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
+    const [before] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     assertUnchangedSince(baseUpdatedAt, before.updatedAt)
     // A plugin role's `team.roles.give` stays as the plugin declared it.
@@ -196,7 +196,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
     const actions = actionsOf(grants)
     // Always later than the version read, even within its millisecond: a form read before this save must not match it.
     const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
-    await tx.update(customRoles).set({ name, description, grants, updatedAt }).where(eq(customRoles.key, key))
+    await tx.update(teamRoles).set({ name, description, grants, updatedAt }).where(eq(teamRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
       targetType: 'role',
@@ -210,20 +210,20 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
 }
 
 /**
- * Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while users have it, and for a plugin's role
+ * Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while team members have it, and for a plugin's role
  * while the plugin is installed. Audit `roles.delete`.
  */
 export async function deleteCustomRole(ctx: ServiceContext, key: string): Promise<void> {
   assertCan(ctx.actor, 'team.manage')
   await ctx.db.transaction(async (tx) => {
-    const [role] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
+    const [role] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     if (role.plugin && installedPlugins().some(plugin => plugin.name === role.plugin)) {
       throw conflict({ key: 'team.errors.pluginRoleInstalled', params: { plugin: role.plugin } }, `This role belongs to the ${role.plugin} plugin: it goes when the plugin is removed`)
     }
-    const [used] = await tx.select({ users: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
-    if (used!.users > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.users } }, `${used!.users} team member(s) have this role: give them another role first`)
-    await tx.delete(customRoles).where(eq(customRoles.key, key))
+    const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
+    if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
+    await tx.delete(teamRoles).where(eq(teamRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
   await customRolesChanged(ctx)
@@ -249,7 +249,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
     await advisoryLock(tx, 'plugin-roles')
     for (const plugin of plugins) {
       const own = new Set<string>(declaredActionsOf(plugin.permissions))
-      const rows = await tx.select().from(customRoles).where(eq(customRoles.plugin, plugin.name)).for('update')
+      const rows = await tx.select().from(teamRoles).where(eq(teamRoles.plugin, plugin.name)).for('update')
       const keys = new Set<string>()
       for (const [name, role] of declaredTeamRoles(plugin.permissions)) {
         const key = teamRoleKey(plugin.name, name)
@@ -260,7 +260,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
         const before = rows.find(row => row.key === key)
         if (!before) {
           const actions = sorted([...required, ...defaults])
-          await tx.insert(customRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), plugin: plugin.name, required, declared: defaults })
+          await tx.insert(teamRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), plugin: plugin.name, required, declared: defaults })
           await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, grants: roleGrants({ actions, gives }), required } })
           continue
         }
@@ -269,7 +269,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
         const added = defaults.filter(action => !before.declared.includes(action))
         const actions = sorted([...was.actions.filter(action => own.has(action)), ...required, ...added])
         if (sameList(actions, was.actions) && sameList(required, before.required) && sameList(gives, sorted(was.gives)) && sameList(defaults, before.declared)) continue
-        await tx.update(customRoles).set({ grants: roleGrants({ actions, gives }), required, declared: defaults, updatedAt: new Date() }).where(eq(customRoles.key, key))
+        await tx.update(teamRoles).set({ grants: roleGrants({ actions, gives }), required, declared: defaults, updatedAt: new Date() }).where(eq(teamRoles.key, key))
         await recordAudit(tx, upkeep, {
           action: 'roles.update',
           targetType: 'role',
@@ -290,7 +290,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
  * per member, with the plugin's name.
  */
 export async function removePluginRoles(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'via'>, plugin: string): Promise<{ roles: number, deactivated: number }> {
-  const rows = await tx.select().from(customRoles).where(eq(customRoles.plugin, plugin)).for('update')
+  const rows = await tx.select().from(teamRoles).where(eq(teamRoles.plugin, plugin)).for('update')
   let deactivated = 0
   for (const row of rows) deactivated += await dropPluginRole(tx, ctx, row)
   return { roles: rows.length, deactivated }
@@ -313,7 +313,7 @@ async function dropPluginRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
       })
     }
   }
-  await tx.delete(customRoles).where(eq(customRoles.key, role.key))
+  await tx.delete(teamRoles).where(eq(teamRoles.key, role.key))
   await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.plugin ?? ''} plugin's role ${role.name}`, meta: { plugin: role.plugin, members: members.length } })
   return members.length
 }
@@ -324,6 +324,6 @@ async function dropPluginRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
  */
 export async function listGivableRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   const scope = teamScopeOf(ctx.actor)
-  const rows = await ctx.db.select().from(customRoles).where(scope.all ? undefined : inArray(customRoles.key, [...scope.gives])).orderBy(asc(customRoles.name))
+  const rows = await ctx.db.select().from(teamRoles).where(scope.all ? undefined : inArray(teamRoles.key, [...scope.gives])).orderBy(asc(teamRoles.name))
   return rows.map(row => toCustomRole(row, 0))
 }

@@ -27,7 +27,7 @@
     "./preview": "./src/preview.ts",
     "./rebuild": "./src/rebuild.ts",
     "./render": "./src/render.ts",
-    "./user": "./src/user.ts",
+    "./account": "./src/account.ts",
     "./links": "./src/links.ts"
   },
   "scripts": {
