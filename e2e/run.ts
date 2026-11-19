@@ -6,9 +6,14 @@
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { buildForE2e } from '../scripts/e2e-build.mjs'
 import { acquireE2eLock, heldByParent } from '../scripts/e2e-lock.mjs'
 import { playwrightArgs } from '../scripts/e2e-shard.mjs'
 
+// The admin and the API the specs run against are built first when their inputs changed (scripts/e2e-build.mjs, about
+// a second when nothing did, or copied from the machine's cache), so a plugin's or the site's browser tests start in a
+// fresh worktree too. Before the lock: a build needs no exclusive machine. In CI the build job's output is used as it is.
+if (!process.env.CI) buildForE2e()
 const args = playwrightArgs(process.argv.slice(2))
 const playwright = createRequire(join(process.cwd(), 'package.json')).resolve('@playwright/test/cli')
 // Under a check that holds the lock already (scripts/locked.mjs), it is not taken twice.
