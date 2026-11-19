@@ -64,16 +64,7 @@ not a claim. Help comes from the project. RG Digital built it and is one possibl
     plugin system, the roadmap), the Apache-2.0 licence, the DCO sign-off and the wording rule of 0001 point 9.
 
 ## Rejected alternatives
-- **Keep the trademark policy with its lists** (what you may say, "SHADE Cloud" forbidden, permission by email). It
-  reads as a claim no one intends to enforce, and asks people to ask RG Digital, which point 7 rules out.
-- **Keep three official plugins private as signed packages.** A host other than RG Digital could not run a full
-  SHADE, which makes RG Digital the gatekeeper and puts features behind a door.
-- **Register the name.** Costs and enforcement that a free project does not need; the request in `TRADEMARKS.md`
-  is enough.
-- **Name RG Digital as SHADE's support.** Help would depend on one company, the lock-in point 2 rules out.
-- **Codeberg as SHADE's home.** Its terms do not allow projects mostly written with AI tools (point 10).
-- **Advertise managed hosting now.** There is no company form to carry the liability yet; promising it would be a
-  promise SHADE cannot keep.
+None recorded.
 
 ## Threat model
 | Threat | Answer | Test |
