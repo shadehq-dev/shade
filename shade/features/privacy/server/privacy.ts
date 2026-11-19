@@ -127,6 +127,23 @@ export function isContactTable(table: PgTable): boolean {
   return contactTables.has(getTableName(table))
 }
 
+/**
+ * Tables of organisations (decision 0054 point 7), by name, registered by the part that owns them (accounts): a plugin
+ * table whose rows go with an organisation (`organisationReference`) holds people's data too, so a personal data source
+ * must list it.
+ */
+const organisationTables = new Set<string>()
+
+/** Adds a table of organisations (the accounts part's `organisations`). */
+export function registerOrganisationTable(table: PgTable): void {
+  organisationTables.add(getTableName(table))
+}
+
+/** True for a table of organisations. */
+export function isOrganisationTable(table: PgTable): boolean {
+  return organisationTables.has(getTableName(table))
+}
+
 /** Where a person's contacts are found (the contacts part's), so privacy reads no table of its own. */
 export interface ContactDirectory {
   /** The ids of the contact with this address (lowercase) and of those linked to these accounts. */

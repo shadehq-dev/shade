@@ -5,17 +5,20 @@ import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
 import { requestAccountOf, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { isConfirmed } from './auth-store.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
 import { snakeName } from '../../../kernel/plugins/names.ts'
 import type { PluginAccountRole } from '../../../kernel/plugins/define.ts'
-import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf } from '../../../kernel/plugins/account-roles.ts'
+import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf, ORGANISATION_SCOPE, type OrganisationGiverRank } from '../../../kernel/plugins/account-roles.ts'
+import { onOrganisationLeave } from './organisation-members.ts'
+import { organisationMembers, organisations } from './organisations.sql.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { toTeamMemberId, type AccountId } from '../../../kernel/identity/ids.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { GiveAccountRoleInput, type AccountRoleOption, type AccountRoleGrant } from '../shared/roles.ts'
+import { ChangeOrganisationRoleInput, type OrganisationRoles } from '../shared/organisations.ts'
 import { accountRoles, accounts } from './accounts.sql.ts'
 // What this part keeps about people (the memberships are personal data, decision 0011).
 import './kept-data.ts'
@@ -44,6 +47,8 @@ interface RegisteredRole {
   scope: { name: string, table: PgTable, id: PgColumn, label: PgColumn | null } | null
   /** Every account with a confirmed address has it, without a membership (`default: true`). */
   isDefault: boolean
+  /** For a role per organisation: the lowest Membership that gives it there (decision 0054 point 5), or null. */
+  givenByRank: OrganisationGiverRank | null
 }
 
 /** Every loaded plugin's roles, by stored name, and what each plugin requires and shares. */
@@ -61,7 +66,8 @@ export function registerAccountRoles(plugin: { name: string, accounts?: unknown,
   const declared = accountRolesOf(plugin)
   for (const name of Object.keys(declared)) {
     const scopeName = declared[name]!.scope
-    const table = scopeName ? tables.get(`${snakeName(plugin.name)}_${scopeName}`) : undefined
+    // Core's own scope kind (decision 0054 point 5): its organisations, not one of the plugin's tables.
+    const table = scopeName === ORGANISATION_SCOPE ? organisations : scopeName ? tables.get(`${snakeName(plugin.name)}_${scopeName}`) : undefined
     const columns = table ? Object.values(getTableColumns(table)) as PgColumn[] : []
     const id = columns.find(column => column.name === 'id')
     roles.set(storedAccountRole(plugin.name, name), {
@@ -72,7 +78,8 @@ export function registerAccountRoles(plugin: { name: string, accounts?: unknown,
       includes: includedAccountRoles(declared, name),
       gives: [...declared[name]!.gives],
       scope: scopeName && table && id ? { name: scopeName, table, id, label: columns.find(column => column.name === 'name' || column.name === 'title') ?? null } : null,
-      isDefault: declared[name]!.isDefault
+      isDefault: declared[name]!.isDefault,
+      givenByRank: declared[name]!.givenByRank
     })
   }
   plugins.set(plugin.name, { requires: Object.keys(requiredPlugins(plugin)), shares: sharedAccountRolesOf(plugin) })
@@ -147,8 +154,21 @@ async function accountOf(db: DbOrTx, who: { id: string } | { email: string }) {
   return row ?? null
 }
 
-/** The scope a change names, checked against the role: a row of its scope table for a scoped role, none otherwise. */
-async function checkedScope(db: DbOrTx, role: RegisteredRole, scope: string | null | undefined): Promise<string | null> {
+/**
+ * The scope a change names, checked against the role: a row of its scope table for a scoped role, none otherwise. A
+ * role per organisation is given only to one of that organisation's members (decision 0054 point 5).
+ */
+async function checkedScope(db: DbOrTx, role: RegisteredRole, scope: string | null | undefined, accountId: string): Promise<string | null> {
+  const checked = await scopeRow(db, role, scope)
+  if (checked !== null && role.scope?.name === ORGANISATION_SCOPE) {
+    const [member] = await db.select({ id: organisationMembers.id }).from(organisationMembers)
+      .where(and(sql`${organisationMembers.organisationId}::text = ${checked}`, eq(organisationMembers.accountId, accountId)))
+    if (!member) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'scope', message: 'The account does not belong to this organisation', key: 'accounts.errors.notInOrganisation' }])
+  }
+  return checked
+}
+
+async function scopeRow(db: DbOrTx, role: RegisteredRole, scope: string | null | undefined): Promise<string | null> {
   if (!role.scope) {
     if (scope) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'scope', message: `The role ${role.stored} has no scope` }])
     return null
@@ -252,7 +272,7 @@ export async function assignAccountRoleAs(ctx: ServiceContext, plugin: string, b
           .where(and(eq(accountRoles.accountId, by), inArray(accountRoles.role, [...givers.keys()]))).for('share'))
           .filter(row => membershipFits(givers.get(row.role)!, row))
       : []
-    const scope = await checkedScope(tx, role, change.scope)
+    const scope = await checkedScope(tx, role, change.scope, target.id)
     const allowed = held.some(row => row.scope === null || row.scope === scope)
     if (!allowed) throw forbidden({ key: `accounts.errors.mayNot${change.take ? 'Take' : 'Give'}${scope ? 'Here' : ''}`, params: { role: role.name } }, `You may not ${change.take ? 'take' : 'give'} the role ${role.name}${scope ? ' here' : ''}`)
     return { changed: await writeChange(tx, ctx, { accountId: target.id, role, scope, take: !!change.take, by: { account: by } }) }
@@ -358,7 +378,7 @@ export async function giveAccountRole(ctx: ServiceContext, accountId: AccountId,
     const account = await accountOf(tx, { id: accountId })
     if (!account) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     if (!await isConfirmed(tx, account.id)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address', key: 'accounts.errors.confirmedOnly' }])
-    const checked = await checkedScope(tx, role, scope)
+    const checked = await checkedScope(tx, role, scope, account.id)
     const changed = await writeChange(tx, ctx, { accountId: account.id, role, scope: checked, take: false, by: { teamMember: ctx.actor!.id } })
     if (!changed) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'The account has this role already', key: 'accounts.errors.hasRole' }])
   })
@@ -405,3 +425,71 @@ registerPluginOwnedData({
   backup: async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) }),
   forget: async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf(tx, plugin) })
 })
+
+// ─── roles per organisation (decision 0054 point 5) ─────────────────────────────────────────────
+
+// Leaving an organisation ends the roles held in it; deleting the organisation has every member leave first.
+onOrganisationLeave(async (db, organisationId, accountIds) => {
+  await db.delete(accountRoles).where(and(
+    inArray(accountRoles.accountId, [...accountIds]),
+    eq(accountRoles.scopeTable, ORGANISATION_SCOPE),
+    eq(accountRoles.scope, organisationId)
+  ))
+})
+
+/** The roles per organisation a Membership may give: an owner those given by owners or managers, a manager the latter. */
+const givableBy = (rank: string) => [...roles.values()].filter(role => role.scope?.name === ORGANISATION_SCOPE && role.givenByRank !== null
+  && (rank === 'owner' || (rank === 'manager' && role.givenByRank === 'manager')))
+  .sort((a, b) => a.stored.localeCompare(b.stored))
+
+/** The signed-in account's Membership of an organisation: NOT_FOUND when they are not in it, FORBIDDEN for a member. */
+async function giverRank(db: DbOrTx, organisationId: string, by: AccountId, lock = false): Promise<string> {
+  const query = db.select({ rank: organisationMembers.rank }).from(organisationMembers)
+    .where(and(sql`${organisationMembers.organisationId}::text = ${organisationId}`, eq(organisationMembers.accountId, by)))
+  const [row] = lock ? await query.for('share') : await query
+  if (!row) throw notFound({ key: 'accounts.organisations.errors.notFound' }, 'Organisation not found')
+  if (row.rank === 'member') throw forbidden({ key: 'accounts.organisations.errors.mayNotGiveRoles' }, 'Only owners and managers give roles in an organisation')
+  return row.rank
+}
+
+/**
+ * The roles an owner or manager may give in their organisation (each plugin's roles per organisation with a
+ * `givenByRank` their Membership reaches), and which of those every member has. UNAUTHORIZED without an account;
+ * NOT_FOUND outside the organisation; FORBIDDEN for a member.
+ */
+export async function organisationRoles(ctx: ServiceContext, by: AccountId | null, organisationId: string): Promise<OrganisationRoles> {
+  if (!by) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  const options = givableBy(await giverRank(ctx.db, organisationId, by))
+  const held = options.length
+    ? await ctx.db.select({ accountId: accountRoles.accountId, role: accountRoles.role }).from(accountRoles)
+        .innerJoin(organisationMembers, and(eq(organisationMembers.accountId, accountRoles.accountId), sql`${organisationMembers.organisationId}::text = ${accountRoles.scope}`))
+        .where(and(eq(accountRoles.scopeTable, ORGANISATION_SCOPE), eq(accountRoles.scope, organisationId), inArray(accountRoles.role, options.map(role => role.stored))))
+    : []
+  const members = new Map<string, string[]>()
+  for (const row of held) members.set(row.accountId, [...members.get(row.accountId) ?? [], row.role].sort())
+  return {
+    options: options.map(role => ({ role: role.stored, plugin: role.plugin, name: role.name, abilities: role.abilities.map(ability => `${role.plugin}.${ability}`), givenByRank: role.givenByRank! })),
+    members: [...members].map(([accountId, list]) => ({ accountId, roles: list }))
+  }
+}
+
+/**
+ * An owner or manager gives (or takes) a plugin's role per organisation to a member of their own organisation, as far
+ * as the role's `givenByRank` lets their Membership (decision 0054 point 5): never their own roles, never another
+ * organisation's. UNAUTHORIZED, NOT_FOUND, FORBIDDEN; VALIDATION for an account outside the organisation. Audited as
+ * `accounts.roles`; a role that can give others raises a security alert.
+ */
+export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId | null, organisationId: string, input: ChangeOrganisationRoleInput): Promise<{ changed: boolean }> {
+  if (!by) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  const change = parseInput(ChangeOrganisationRoleInput, input)
+  return ctx.db.transaction(async (tx) => {
+    const rank = await giverRank(tx, organisationId, by, true)
+    const role = givableBy(rank).find(one => one.stored === change.role)
+    if (!role) throw forbidden({ key: 'accounts.organisations.errors.mayNotGiveRole' }, 'Your Membership does not give this role')
+    if (normalizeUuid(change.account) === normalizeUuid(by)) throw forbidden({ key: 'accounts.errors.ownRoles' }, 'An account cannot change their own roles')
+    const target = await accountOf(tx, { id: change.account })
+    if (!target) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
+    const scope = await checkedScope(tx, role, organisationId, target.id)
+    return { changed: await writeChange(tx, ctx, { accountId: target.id, role, scope, take: !!change.take, by: { account: by } }) }
+  })
+}

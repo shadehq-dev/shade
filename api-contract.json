@@ -1269,6 +1269,199 @@
         "type": "object"
       }
     },
+    "GET /api/v1/account/organisations/{id}/roles": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "roles": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "accountId",
+                "roles"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "givenByRank": {
+                  "enum": [
+                    "owner",
+                    "manager"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "abilities",
+                "givenByRank",
+                "name",
+                "plugin",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
+    "POST /api/v1/account/organisations/{id}/roles": {
+      "auth": "accountSession",
+      "parameters": {
+        "path id": {
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "role": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "take": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "account",
+            "role"
+          ],
+          "type": "object"
+        }
+      },
+      "answer": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "roles": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "accountId",
+                "roles"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "givenByRank": {
+                  "enum": [
+                    "owner",
+                    "manager"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "abilities",
+                "givenByRank",
+                "name",
+                "plugin",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
     "POST /api/v1/account/password-reset": {
       "auth": "none",
       "body": {

@@ -15,7 +15,7 @@ import {
   isAccountRoleName,
   sharedAccountRolesOf,
   abilityRef,
-  CORE_SCOPE_NAMES,
+  ORGANISATION_GIVER_RANKS, ORGANISATION_SCOPE,
   accountProfileOf,
   accountRoleAbilities,
   accountRoleLines,
@@ -28,6 +28,7 @@ import {
 import { isAccountTable } from '../../privacy/server/index.ts'
 import { columnNamed, registerAccountProfile, resetAccountProfiles } from './profiles.ts'
 import { registerAccountRoles, resetAccountRoles } from './roles.ts'
+import { registerOrganisationTables, resetOrganisationTables } from './organisation-tables.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -117,8 +118,8 @@ function profileProblems(plugin: { name: string, accounts?: unknown, db?: { tabl
  * Every problem of a plugin's manifest part `accounts` and the abilities its account routes need (decision 0011): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, a profile table that is not one (`profileProblems`),
  * a default role with a scope, giving roles, including one with a scope or one that gives, or given by a role,
- * a scope named after one of core's own scope kinds, `includes` of a role it doesn't have or in a cycle, `accounts.roles.give` of a role that is not below it
- * (itself, its level or above), a scope that is not one of the plugin's own tables, roles per different tables that
+ * `givenByRank` other than 'owner' or 'manager', or on a role not given per organisation, `includes` of a role it doesn't have or in a cycle, `accounts.roles.give` of a role that is not below it
+ * (itself, its level or above), a scope that is neither one of the plugin's own tables nor 'organisation', roles per different tables that
  * include each other or give one ability, a scoped role giving one without that scope, a route ability no role gives,
  * and `shares.accountRoles` of a role it doesn't have.
  */
@@ -158,9 +159,12 @@ function accountRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof re
         problems.push(...listProblems(`account role "${name}": accounts.roles.give`, grant.roles, isAccountRoleName, ACCOUNT_ROLE_LIMITS.links))
       }
       problems.push(...listProblems(`account role "${name}": includes`, role.includes, isAccountRoleName, ACCOUNT_ROLE_LIMITS.links))
-      if (role.scope !== undefined && (typeof role.scope !== 'string' || !isAccountRoleName(role.scope))) problems.push(`account role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations)`)
-      // Core's own scope kinds are never a plugin's table (decision 0054 point 5: `organisation`, not built yet).
-      else if (typeof role.scope === 'string' && CORE_SCOPE_NAMES.includes(role.scope)) problems.push(`account role "${name}": scope "${role.scope}" is core's own scope kind (decision 0054), which this SHADE does not have yet`)
+      if (role.scope !== undefined && (typeof role.scope !== 'string' || !isAccountRoleName(role.scope))) problems.push(`account role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations), or be 'organisation'`)
+      // Who in an organisation gives it (decision 0054 point 5): only for a role per organisation.
+      if (role.givenByRank !== undefined) {
+        if (!ORGANISATION_GIVER_RANKS.some(rank => rank === role.givenByRank)) problems.push(`account role "${name}": givenByRank is 'owner' or 'manager'`)
+        else if (role.scope !== ORGANISATION_SCOPE) problems.push(`account role "${name}": givenByRank is for a role given per organisation (scope: 'organisation')`)
+      }
     }
     if (problems.length) return problems
 
@@ -172,7 +176,8 @@ function accountRoleProblems(plugin: Parameters<NonNullable<Parameters<typeof re
         if (included === name) problems.push(`account role "${name}" includes itself`)
         else if (!Object.hasOwn(roles, included)) problems.push(`account role "${name}" includes "${included}", which the plugin does not declare (a role includes only the plugin's own roles)`)
       }
-      if (role.scope) {
+      // Core's own scope kind (decision 0054 point 5): an organisation, kept by core, not one of the plugin's tables.
+      if (role.scope && role.scope !== ORGANISATION_SCOPE) {
         const tableName = `${snakeName(plugin.name)}_${role.scope}`
         const table = tables.get(tableName)
         if (!table) problems.push(`account role "${name}": scope "${role.scope}" is not one of the plugin's own tables (${tableName} in db.tables)`)
@@ -258,10 +263,12 @@ registerManifestPart({
   reset: () => {
     resetAccountRoles()
     resetAccountProfiles()
+    resetOrganisationTables()
   },
   register: (plugin) => {
     registerAccountRoles(plugin, tablesOf(plugin))
     registerAccountProfile(plugin, tablesOf(plugin))
+    registerOrganisationTables(plugin, tablesOf(plugin))
   },
   // On the consent, under the accounts capability: the account roles, their scope, abilities and what they can give, one
   // line each.

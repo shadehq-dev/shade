@@ -104,3 +104,27 @@ export const OrganisationKept = z.object({
   kinds: z.array(z.object({ key: z.string(), label: z.string(), count: z.number().int() }))
 })
 export type OrganisationKept = z.infer<typeof OrganisationKept>
+
+/** A plugin's role per organisation that the caller's Membership may give there (decision 0054 point 5). */
+export const OrganisationRoleOption = z.object({
+  /** As stored: `<plugin>:<role>`. */
+  role: z.string(),
+  plugin: z.string(),
+  name: z.string(),
+  /** What it lets its members do on the site, as `<plugin>.<ability>`. */
+  abilities: z.array(z.string()),
+  /** The lowest Membership that gives it: `owner`, or `manager` for owners and managers. */
+  givenByRank: z.enum(['owner', 'manager'])
+})
+export type OrganisationRoleOption = z.infer<typeof OrganisationRoleOption>
+
+/** The roles an owner or manager may give in their organisation, and which of them each member has. */
+export const OrganisationRoles = z.object({
+  options: z.array(OrganisationRoleOption),
+  members: z.array(z.object({ accountId: Id, roles: z.array(z.string()) }))
+})
+export type OrganisationRoles = z.infer<typeof OrganisationRoles>
+
+/** Giving (or taking, `take: true`) one of those roles to a member of the organisation. */
+export const ChangeOrganisationRoleInput = z.strictObject({ account: Id, role: z.string().min(1).max(200), take: z.boolean().optional() })
+export type ChangeOrganisationRoleInput = z.infer<typeof ChangeOrganisationRoleInput>

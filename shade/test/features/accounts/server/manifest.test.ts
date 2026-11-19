@@ -152,9 +152,13 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ customer: { default: true }, boss: { includes: ['customer'], can: [{ ability: 'accounts.roles.give', roles: ['customer'] }] } }))).toThrow('account role "boss" can give "customer", a default role every account has: nobody gives it')
   })
 
-  it('keeps the scope name organisation for core\'s own scope kind (decision 0054 point 5)', () => {
+  it('reads the scope name organisation as core\'s own scope kind, given by an organisation\'s Membership (decision 0054 point 5)', () => {
+    // A plugin table named after it is never the scope: the role is given per organisation, which core keeps.
     const organisation = pgTable('shop_organisation', { id: uuid('id').primaryKey() })
-    expect(() => validatePlugin(shop({ db: { tables: { locations, organisation }, migrationsFolder: 'migrations' }, accounts: { roles: { buyer: { scope: 'organisation' } } } }))).toThrow('account role "buyer": scope "organisation" is core\'s own scope kind (decision 0054)')
+    expect(() => validatePlugin(shop({ db: { tables: { locations, organisation }, migrationsFolder: 'migrations' }, accounts: { roles: { buyer: { scope: 'organisation', can: ['orders.place', 'bookings.read'], givenByRank: 'manager' } } } }))).not.toThrow()
+    expect(() => validatePlugin(rolesWith({ buyer: { scope: 'organisation', givenByRank: 'member' as never } }))).toThrow('account role "buyer": givenByRank is \'owner\' or \'manager\'')
+    expect(() => validatePlugin(rolesWith({ staff: { scope: 'locations', givenByRank: 'owner' } }))).toThrow('account role "staff": givenByRank is for a role given per organisation (scope: \'organisation\')')
+    expect(() => validatePlugin(rolesWith({ buyer: { scope: 'organisation', can: ['orders.place'] }, staff: { scope: 'locations', can: ['orders.place'] } }))).toThrow('ability "orders.place" is given by account roles per locations and per organisation')
   })
 
   it('accepts a profile table: one of the plugin\'s tables, keyed to the account by a unique column (decision 0011 point 6)', () => {

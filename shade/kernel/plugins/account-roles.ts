@@ -30,6 +30,9 @@ export const USERS_ROLES_GIVE = 'accounts.roles.give'
  * - `default`: every account with a confirmed address has the role while the plugin is loaded, without anyone giving
  *   it (decision 0011 point 11): no scope, never one that gives roles or includes one that does, and nobody gives or
  *   takes it. Core stores no membership for it.
+ * - `scope: 'organisation'`: core's own scope kind (decision 0054 point 5), a role given in one organisation to one of
+ *   its members; leaving the organisation ends it. `givenByRank` lets that organisation's owners (`'owner'`), or its
+ *   owners and managers (`'manager'`), give and take it in their own organisation.
  */
 export interface PluginAccountRoleDefinition {
   /** Every account with a confirmed address has it (decision 0011 point 11). */
@@ -37,7 +40,16 @@ export interface PluginAccountRoleDefinition {
   can?: readonly (string | AccountsRolesGiveGrant)[]
   includes?: readonly string[]
   scope?: string
+  /** For a role per organisation: the lowest Membership that gives and takes it in its own organisation. */
+  givenByRank?: OrganisationGiverRank
 }
+
+/** The Memberships that may give an organisation's roles (decision 0054 point 5): owners, or owners and managers. */
+export type OrganisationGiverRank = 'owner' | 'manager'
+export const ORGANISATION_GIVER_RANKS: readonly OrganisationGiverRank[] = ['owner', 'manager']
+
+/** Core's own scope kind: a role given per organisation (decision 0054 point 5). */
+export const ORGANISATION_SCOPE = 'organisation'
 
 /** A plugin's account roles: each role by its short name. */
 export type PluginAccountRoles = Readonly<Record<string, PluginAccountRoleDefinition>>
@@ -63,16 +75,10 @@ export interface PluginAccounts {
 export const ACCOUNT_ROLE_LIMITS = { roles: 50, abilities: 100, links: 50, nameLength: 60, abilityLength: 100 } as const
 
 /** The keys a role may have; any other is refused, never ignored. */
-export const ACCOUNT_ROLE_KEYS: readonly string[] = ['default', 'can', 'includes', 'scope']
+export const ACCOUNT_ROLE_KEYS: readonly string[] = ['default', 'can', 'includes', 'scope', 'givenByRank']
 
 /** The keys of the manifest part `accounts`; any other is refused, never ignored. */
 export const USERS_PART_KEYS: readonly string[] = ['roles', 'profile']
-
-/**
- * Scope names core keeps for scope kinds of its own, never a plugin's table: `organisation` (decision 0054 point 5, not
- * built yet), so a plugin's `<plugin>_organisation` table can never be mistaken for one.
- */
-export const CORE_SCOPE_NAMES: readonly string[] = ['organisation']
 
 const SHORT_KEY = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
@@ -117,6 +123,8 @@ export interface ReadAccountRole {
   gives: string[]
   /** Every account with a confirmed address has it (`default: true`). */
   isDefault: boolean
+  /** For a role per organisation: the lowest Membership that gives it there, or null. */
+  givenByRank: OrganisationGiverRank | null
 }
 
 /** The roles a manifest declares (`accounts.roles`), as written; undefined for a malformed part. */
@@ -140,7 +148,8 @@ export function accountRolesOf(plugin: { accounts?: unknown }): Record<string, R
       includes: stringsOf(role.includes),
       scope: typeof role.scope === 'string' ? role.scope : null,
       gives: grant ? stringsOf(grant.roles) : [],
-      isDefault: role.default === true
+      isDefault: role.default === true,
+      givenByRank: ORGANISATION_GIVER_RANKS.find(rank => rank === role.givenByRank) ?? null
     }
   }
   return roles
@@ -202,7 +211,8 @@ export function accountRoleLines(plugin: { accounts?: unknown }): string[] {
     roles[name]!.scope ? `${name} per ${roles[name]!.scope}` : `${name} everywhere`,
     ...accountRoleAbilities(roles, name).map(ability => `${name}: ${ability}`),
     ...roles[name]!.gives.map(given => `${name} can give ${given}`),
-    ...(roles[name]!.isDefault ? [`${name} for every account`] : [])
+    ...(roles[name]!.isDefault ? [`${name} for every account`] : []),
+    ...(roles[name]!.givenByRank ? [`${name} given by organisation ${roles[name]!.givenByRank}s`] : [])
   ])
 }
 

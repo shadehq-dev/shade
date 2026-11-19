@@ -220,7 +220,7 @@ export * from '../business/time-rules/server/time-rules.ts'
 export * from '../features/accounts/server/accounts.ts'
 export * from '../features/accounts/server/auth-loader.ts'
 export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../features/accounts/server/organisations.ts'
-export { assignAccountRoleAs, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../features/accounts/server/roles.ts'
+export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../features/accounts/server/roles.ts'
 export { confirmContact, findOrAddContact, getContact, listContacts } from '../business/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0055 point 7.3): the Locations screen's services.

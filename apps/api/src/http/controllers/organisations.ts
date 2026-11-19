@@ -1,5 +1,6 @@
 import {
   changeMembership,
+  changeOrganisationRole,
   createMyOrganisation,
   createOrganisation,
   deleteOrganisation,
@@ -11,6 +12,7 @@ import {
   myOrganisations,
   notFound,
   organisationKept,
+  organisationRoles,
   organisationsOfAccount,
   removeMember,
   renameOrganisation,
@@ -20,7 +22,7 @@ import {
   type OrganisationActor,
   type ServiceContext
 } from '@shadestack/core/services'
-import { ChangeMembershipInput, CreateOrganisationInput, InviteToOrganisationInput, OrganisationListQuery, RenameOrganisationInput, TeamCreateOrganisationInput, toAccountId } from '@shadestack/core/schema'
+import { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, OrganisationListQuery, RenameOrganisationInput, TeamCreateOrganisationInput, toAccountId } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { baseContext } from '../context.ts'
 import { body, param, query } from '../input.ts'
@@ -129,3 +131,15 @@ export async function removeMemberMine(c: Ctx) {
   return c.json(await myOrganisation(ctx, account, param(c, 'id')))
 }
 export const deleteMine = async (c: Ctx) => asMember(c, (ctx, by) => deleteOrganisation(ctx, by, param(c, 'id')), false)
+
+/** The roles per organisation an owner or manager may give there, and who has them (decision 0054 point 5). */
+export async function rolesMine(c: Ctx) {
+  const { ctx, by } = await member(c)
+  return c.json(await organisationRoles(ctx, by.account, param(c, 'id')))
+}
+export async function changeRoleMine(c: Ctx) {
+  const input = await body(c, ChangeOrganisationRoleInput)
+  const { ctx, by } = await member(c)
+  await changeOrganisationRole(ctx, by.account, param(c, 'id'), input)
+  return c.json(await organisationRoles(ctx, by.account, param(c, 'id')))
+}
