@@ -110,7 +110,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
       before and beside any account. An organisation groups accounts ([0054](0054-organisations-group-accounts.md));
       it holds no contacts.
    7. A contact is found by its email address now. It may later carry a confirmed phone number, for notify's
-      WhatsApp and SMS channels (C3): a second way to find and confirm the same contact, confirmed the same way, not a
+      WhatsApp and SMS notification methods (C3): a second way to find and confirm the same contact, confirmed the same way, not a
       second kind of contact.
    Built as batch C12b (18 November 2026): core's `contacts` part with the People screen (`/people`, permission
    `private.read`) and the `admin` part's `contactPanels`; the SDK's `findOrAddContact`, `confirmContact`,
@@ -118,7 +118,9 @@ another or each stays in its own plugin, open to connections. A reading of the c
    `ownedByContact`, all experimental until a second, different plugin's data refers to contacts. Signing in confirms
    the contact of the address and links it to the account. Commerce's orders and appointments' bookings are its first
    users (appointments' confirm link confirms the contact); the forms plugin's submissions are linked to a contact
-   through the field with the purpose `email`, unconfirmed (built 18 November 2026, batch E3a). Core's confirmation link came with the business layer's codes and signed links (0055 point 7.8, EB3): a
+   through the field with the purpose `email`, unconfirmed (built 18 November 2026, batch E3a); its confirmation to
+   the sender carries core's confirmation link while the contact is unconfirmed (batch FO1, 19 November 2026; the SDK's
+   `contactConfirmed` says which). Core's confirmation link came with the business layer's codes and signed links (0055 point 7.8, EB3): a
    link that names its contact confirms it when used; a plugin that proved the address another way still calls
    `confirmContact`.
 7. **Every official plugin offers MCP tools for its own data**, under its own permissions, so the AI that builds a
@@ -187,4 +189,5 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026 (EB3): point 6.3's confirmation link built as a signed link that names its contact; using it confirms the contact (Dimitri approved the design).
 - 18 November 2026: batch E3a built points 2 and 4 for the forms plugin: the event `forms.submission.received` with subscribers filtering on `form.key` (the admin's per-form connect, resend and webhook consent wait until after 0.1.0, Dimitri), and a starter's `pick` with the forms plugin's Form starter first; submissions link to an unconfirmed contact (point 6).
 - 18 November 2026: point 3 (D8) built with batch E2, with commerce calling the payments plugin as its first user (Dimitri chose a contract published from the offering plugin's `/shared` entry, the call in the caller's transaction, and the caller's name given to the handler); point 2's payments events and point 7's payments tools built with it.
+- 19 November 2026: batch FO1 made the forms plugin's confirmation to the sender a user of point 6.3's link (sent only while the contact is unconfirmed, `contactConfirmed` in the SDK, experimental); point 6.7 says notification methods, as notify's channels are called since batch FO6a.
 - 19 November 2026: point 5's core slots built with batch E4: the entry editor takes `entryActions` (next to Publish), `entryChips` (in the status row) and `panels`, and the entry list takes `entryColumns` (a badge per entry, with an optional filter), declared in a plugin's `admin` part; the website editor mounts the same `entryActions` slot. The editorial plugin is their first user.

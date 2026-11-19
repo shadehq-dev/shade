@@ -153,7 +153,7 @@ export type TemplateAction
     | { action: 'submitForm', form: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
     /** `result`: the answer state that keeps what it answered; `status`: the text state that says how it went. */
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue, realtime?: true } }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, challenge?: true, repeat?: { every: number, while: TemplateValue, realtime?: true } }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
     /** `status`: the text state that says `copied` or `failed`. */
@@ -209,7 +209,7 @@ export interface RuntimeSettings {
  * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered), or who is signed in
  * (`account`: `{ name, email }`, nothing while no one is).
  */
-export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' } | { type: 'socket' }
+export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true | 'session' } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' } | { type: 'socket' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's

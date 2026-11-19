@@ -75,7 +75,7 @@ export interface PublishedPage {
   tree: NodeTree
   /**
    * The ids of `tree`'s nodes that have local styles (decision 0015), keyed by the page's `id` as their tree id: give
-   * them to `resolvePage` (`localStyles: { [id]: … }`), which marks those nodes with `data-shade-style` for the CSS.
+   * them to `resolvePage` (`localStyles: { [id]: … }`), which marks those nodes with `data-s` for the CSS.
    */
   localStyles: string[]
   /**

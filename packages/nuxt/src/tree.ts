@@ -72,7 +72,7 @@ export const ShadeClientIsland = defineComponent({
   name: 'ShadeClientIsland',
   props: { node: { type: Object as PropType<ResolvedClientIsland>, required: true } },
   setup(props) {
-    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)) })
+    const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) })
     const island = shallowRef<Island>(make(props.node.island))
     const version = shallowRef(island.value.version())
     const root = ref<HTMLElement | null>(null)

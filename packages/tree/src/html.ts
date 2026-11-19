@@ -115,7 +115,7 @@ const linkUrl = { kind: 'url', schemes: LINK_SCHEMES, entries: true } as const
 // only roles a tree may set: every other element's role is its tag's, so it can't pose as a control it isn't.
 const liveRole = { role: oneOf('status', 'alert') } as const
 
-/** Attributes every allowed tag takes. `data-*` attributes are allowed too (see `attributeSpec`), except `data-shade-*`. */
+/** Attributes every allowed tag takes. `data-*` attributes are allowed too (see `attributeSpec`), except `data-shade-*` and `data-s`. */
 export const GLOBAL_ATTRIBUTES: Readonly<Record<string, AttributeSpec>> = {
   'id': id,
   'title': text,
@@ -339,8 +339,8 @@ export const isAllowedTag = (tag: string): boolean => Object.hasOwn(TAGS, tag)
 /** A void element: it has no children (`img`, `br`, `input`). */
 export const isVoid = (tag: string): boolean => tagSpec(tag)?.content === 'none'
 
-/** `data-*` names an editor may use; `data-shade-*` is the renderers' (node markers). */
-const DATA_ATTRIBUTE = /^data-(?!shade-)[a-z][a-z0-9-]{0,40}$/
+/** `data-*` names an editor may use; `data-shade-*` and `data-s` (local styles' hooks) are the renderers'. */
+const DATA_ATTRIBUTE = /^data-(?!shade-|s$)[a-z][a-z0-9-]{0,40}$/
 
 /** The spec of attribute `name` on `tag`, or undefined when it is not allowed there. */
 export function attributeSpec(tag: string, name: string): AttributeSpec | undefined {

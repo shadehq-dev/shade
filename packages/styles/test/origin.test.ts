@@ -3,7 +3,7 @@ import { breakpointsInOrder, type StyleContext } from '../src/cascade.ts'
 import { compileStyles } from '../src/compile.ts'
 import { STATES, type State, type StyleSheet } from '../src/model.ts'
 import { breakpointsReached, originOf, originsOf, type Editing, type StyledElement } from '../src/origin.ts'
-import { valueCss } from '../src/serialize.ts'
+import { treeHook, valueCss } from '../src/serialize.ts'
 import { siteStyles, valid } from './testing/helpers.ts'
 import { hex } from '../src/values.ts'
 
@@ -136,10 +136,10 @@ function browserValues(css: string, element: StyledElement, viewing: Viewing): M
     return [...condition.matchAll(/\((min|max)-width:(\d+)px\)/g)].every(([, bound, px]) => bound === 'min' ? width >= Number(px) : width <= Number(px))
   }
   const selectorMatches = (selector: string) => {
-    const match = /^(?:\.([\w-]+)|\[data-shade-style="([\w-]+):([\w-]+)"\])(?::where\(:([a-z-]+)\))?(?:::([a-z]+))?$/.exec(selector)
+    const match = /^(?:\.([\w-]+)|\[data-s="([0-9a-z]+):([\w-]+)"\])(?::where\(:([a-z-]+)\))?(?:::([a-z]+))?$/.exec(selector)
     if (!match) return false
-    const [, classId, treeId, nodeId, state, pseudo] = match
-    const source = classId ? element.classes.includes(classId) : treeId === element.treeId && nodeId === element.nodeId
+    const [, classId, hook, nodeId, state, pseudo] = match
+    const source = classId ? element.classes.includes(classId) : element.treeId !== undefined && hook === treeHook(element.treeId) && nodeId === element.nodeId
     // Every state that holds matches, as in the browser: :focus and :focus-visible together, say.
     return source && (!state || viewing.states.includes(state)) && (pseudo ?? undefined) === viewing.pseudo
   }

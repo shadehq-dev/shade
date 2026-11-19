@@ -14,7 +14,7 @@ import { reactProps, renderNode } from './nodes.tsx'
  * next page of the same route): the old one stops listening, the new one starts.
  */
 export function ShadeClientIsland({ node }: { node: ResolvedClientIsland }): ReactNode {
-  const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)) }), [node.island])
+  const island = useMemo(() => createIsland(node.island, { callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) }), [node.island])
   useSyncExternalStore(island.subscribe, island.version, island.version)
   const root = useRef<HTMLElement>(null)
   useEffect(() => (root.current ? connectIsland(island, root.current) : undefined), [island])

@@ -292,6 +292,18 @@ describe('actions', () => {
     expect(codes(loading(call({ repeat: { every: 3, while: ex('true'), live: true } as never })))).toEqual(['structure'])
   })
 
+  it('callRoute asks for a proof of work only when it changes something and the plugin has a GET /challenge route', () => {
+    const call = (extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method: 'POST', challenge: true, ...extra })
+    const withChallenge: NonNullable<Parameters<typeof codes>[1]> = {
+      visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && ((method === 'POST' && route === '/items') || (method === 'GET' && route === '/challenge')) ? {} : undefined
+    }
+    expect(codes([client([button(on('click', call()))])], withChallenge)).toEqual([])
+    // The plugin has no GET /challenge route.
+    expect(codes([client([button(on('click', call()))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', call({ challenge: false } as never)))])], withChallenge)).toEqual(['structure'])
+    for (const method of ['GET', 'DELETE'] as const) expect(codes([client([button(on('click', call({ method })))])], withChallenge), method).toContain('action')
+  })
+
   it('an answer state names a visitor route that says what it answers, and starts as nothing', () => {
     const answer = (route: string, method: 'GET' | 'POST' = 'GET', initial: unknown = null): Record<string, StateDeclaration> => ({ kept: { type: 'answer', route: { plugin: 'wishlist', method, route }, initial: lit(initial as null) } })
     expect(codes([client([], answer('/items'))])).toEqual([])
@@ -307,6 +319,9 @@ describe('actions', () => {
   it('keeps only text, numbers and on/off in the browser', () => {
     expect(codes([client([], { cart: { type: 'text', kept: true, initial: lit('') } })])).toEqual([])
     expect(codes([client([], { open: { type: 'boolean', kept: true, initial: lit(false) } })])).toEqual([])
+    expect(codes([client([], { street: { type: 'text', kept: 'session', initial: lit('') } })])).toEqual([])
+    expect(codes([client([], { tags: { type: 'list', items: 'text', kept: 'session', initial: lit([]) } })])).toEqual(['structure'])
+    expect(codes([client([], { street: { type: 'text', kept: 'forever', initial: lit('') } as unknown as StateDeclaration })])).toEqual(['structure'])
     expect(codes([client([], { tags: { type: 'list', items: 'text', kept: true, initial: lit([]) } })])).toEqual(['structure'])
     expect(codes([client([], { cart: { type: 'text', kept: false, initial: lit('') } as unknown as StateDeclaration })])).toEqual(['structure'])
   })

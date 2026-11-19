@@ -22,5 +22,5 @@ const attributes = writableAttributes(node.attributes)
 <script>
   import { defineIslands } from '@shadestack/render/dom'
 
-  defineIslands({ callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)) })
+  defineIslands({ callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) })
 </script>

@@ -87,6 +87,7 @@ const form = await callAccountRoute<LeadForm>('forms', `/published/${encodeURICo
 
     <script>
       import { callAccountRoute } from '@shadestack/client/account'
+      import { solveChallenge } from '@shadestack/client/challenge'
       import { ShadeApiError } from '@shadestack/client'
       import { SHADE_ACCOUNT_URL } from 'astro:env/client'
       import { outcomeOf, submission, type FormValues, type LeadForm } from '../lib/lead'
@@ -116,7 +117,9 @@ const form = await callAccountRoute<LeadForm>('forms', `/published/${encodeURICo
           status.textContent = words.sending
           let outcome
           try {
-            await callAccountRoute('forms', '/submit', { method: 'POST', baseUrl: SHADE_ACCOUNT_URL, body: submission(form, values, { openedAt, now: Date.now(), language: element.dataset.language ?? 'en' }) })
+            // The forms plugin's proof-of-work (ALTCHA): its challenge, worked out here in well under a second.
+            const altcha = await solveChallenge(await callAccountRoute('forms', '/challenge', { baseUrl: SHADE_ACCOUNT_URL }))
+            await callAccountRoute('forms', '/submit', { method: 'POST', baseUrl: SHADE_ACCOUNT_URL, body: { ...submission(form, values, { openedAt, now: Date.now(), language: element.dataset.language ?? 'en' }), altcha } })
             outcome = 'sent' as const
           } catch (error) {
             outcome = outcomeOf(error instanceof ShadeApiError ? error.status : 0)

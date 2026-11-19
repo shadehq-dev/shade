@@ -40,7 +40,9 @@ import { valueOf, type Value } from './values.ts'
  * the island has been open, against bots) and a ticked `consent` box's label as `consent`; `body`'s fields come on top.
  * A form the browser finds invalid isn't sent: the status says `refused`. With `idempotent`, it sends an
  * `Idempotency-Key` the runtime keeps for that action until a call of it is done, so a visitor clicking twice, or
- * trying again after a failure, never pays twice (a route with `idempotent`, decision 0010). With `repeat`, a GET call
+ * trying again after a failure, never pays twice (a route with `idempotent`, decision 0010). With `challenge`, before
+ * sending, it asks the same plugin's `GET /challenge` route for a proof-of-work challenge (ALTCHA), solves it in the
+ * browser and sends the answer as `altcha`, so a bot pays in CPU time; only on a POST, PUT or PATCH. With `repeat`, a GET call
  * that went well is made again every `every` seconds (2 to 60) while `while` holds, for at most `MAX_REPEAT_MS` from
  * the first: a payment's status the page waits for. With `realtime` too, it is also made again as soon as SHADE says
  * the answer changed (a route with `realtime`, decision 0010 point 24): `every` is then only the safety net, for a page
@@ -162,7 +164,7 @@ export type Action
     | { action: 'navigate', to: Value<string> }
     | { action: 'submitForm', form: string }
     | { action: 'searchSite', query: Expression, results: Name }
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, repeat?: { every: number, while: Expression, realtime?: true | undefined } | undefined }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query?: Record<Name, Expression> | undefined, body?: Record<Name, Expression> | undefined, form?: true | string | undefined, result?: Name | undefined, status?: Name | undefined, idempotent?: true | undefined, challenge?: true | undefined, repeat?: { every: number, while: Expression, realtime?: true | undefined } | undefined }
     | { action: 'playInteraction', interaction: string }
     | { action: 'copyText', text: Expression, status?: Name | undefined }
     | { action: 'account', step: AccountStep, status: Name, account?: Name | undefined, form?: string | undefined }
@@ -234,6 +236,7 @@ export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
     result: Name.optional(),
     status: Name.optional(),
     idempotent: z.literal(true).optional(),
+    challenge: z.literal(true).optional(),
     repeat: z.strictObject({ every: z.number().int().min(2).max(60), while: Expression, realtime: z.literal(true).optional() }).optional()
   }),
   z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId }),

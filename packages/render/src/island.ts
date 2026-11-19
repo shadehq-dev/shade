@@ -18,6 +18,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `submitForm` submits a form of the island, by its id;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or account route through the caller's `callRoute` (`callAccountRoute`, decision 0011),
+ *   with `challenge` after fetching and solving the plugin's proof of work (`solveChallenge`),
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
  *   to the route's realtime updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
@@ -31,7 +32,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  *
  * A state marked `kept` starts, once the island is in the page, from what the visitor's browser kept under its name
- * (`shade.kept.<name>` in local storage), and every change is kept there and told to the page's other islands with a
+ * (`shade.kept.<name>` in local storage, or in session storage for `kept: 'session'`, which ends when the browser
+ * closes: for what is personal, such as a typed address), and every change is kept there and told to the page's other islands with a
  * kept state of that name and type, so an island on one page and one on the next share it (a cart's id). Where the
  * browser keeps nothing (a private window, storage turned off) it lives as long as the page.
  */
@@ -43,6 +45,11 @@ export interface IslandOptions {
    * that is not 2xx throws an error with its HTTP `status`.
    */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
+  /**
+   * Solves a proof-of-work challenge (ALTCHA) a plugin's `GET /challenge` route gave, for a `callRoute` with `challenge`,
+   * and gives the answer to send as `altcha`: `solveChallenge` of `@shadestack/client/challenge`, loaded when first needed.
+   */
+  solveChallenge?: (challenge: unknown) => Promise<string>
   /** Waits before a repeating route call (`repeat`). Default: `setTimeout`. */
   schedule?: (run: () => void, ms: number) => void
   /**
@@ -55,6 +62,8 @@ export interface IslandOptions {
   socket?: (address: string, events: SocketEvents) => SocketLink
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  /** Where `kept: 'session'` state is kept. Default: the browser's session storage, when it has one. */
+  sessionStorage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Searches the site's index. Default: `searchPagefind`. */
   search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
@@ -347,10 +356,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     return cached
   }
 
-  const storage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
-    if (options.storage !== undefined) return options.storage
+  const storage = (name: string): Pick<Storage, 'getItem' | 'setItem'> | null => {
+    const type = typeOf(name)
+    const session = !!type && 'kept' in type && type.kept === 'session'
+    if (session ? options.sessionStorage !== undefined : options.storage !== undefined) return session ? options.sessionStorage! : options.storage!
     try {
-      return globalThis.localStorage ?? null
+      return (session ? globalThis.sessionStorage : globalThis.localStorage) ?? null
     } catch {
       return null
     }
@@ -359,7 +370,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const typeOf = (name: string) => Object.hasOwn(data.types, name) ? data.types[name] : undefined
   const isKept = (name: string) => {
     const type = typeOf(name)
-    return !!type && (type.type === 'text' || type.type === 'number' || type.type === 'boolean') && type.kept === true
+    return !!type && (type.type === 'text' || type.type === 'number' || type.type === 'boolean') && !!type.kept
   }
 
   const change = (name: string, value: unknown) => {
@@ -376,7 +387,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     change(name, value)
     if (!isKept(name)) return
     try {
-      storage()?.setItem(keptName(name), JSON.stringify(value))
+      storage(name)?.setItem(keptName(name), JSON.stringify(value))
     } catch {
       // Full or turned off: it lives as long as the page.
     }
@@ -386,7 +397,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   /** What the browser kept for this state, when it is of the state's type. */
   const keptValue = (name: string): { value: unknown } | null => {
     try {
-      const raw = storage()?.getItem(keptName(name))
+      const raw = storage(name)?.getItem(keptName(name))
       if (raw === null || raw === undefined) return null
       const value: unknown = JSON.parse(raw)
       return fitsStateType(typeOf(name)!, value) ? { value } : null
@@ -472,6 +483,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             let answer: unknown
             if (sentForm) sending.add(sentForm)
             try {
+              if (action.challenge) {
+                if (!options.solveChallenge) throw new ExpressionError('context', 'This page can\'t solve challenges')
+                const challenge = await options.callRoute(action.plugin, '/challenge', { method: 'GET', baseUrl: accountApiBase() })
+                body.altcha = await options.solveChallenge(challenge)
+                if (gone()) return
+              }
               if (action.idempotent && !idempotencyKeys.has(action)) idempotencyKeys.set(action, globalThis.crypto.randomUUID())
               answer = await options.callRoute(action.plugin, action.route, {
                 method: action.method,

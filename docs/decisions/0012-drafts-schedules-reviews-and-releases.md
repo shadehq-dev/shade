@@ -47,9 +47,11 @@ its routes are under `/api/plugins/editorial`.
    website plugin lists a page's node tree node by node (`summarizeChanges` of `@shadestack/tree`, on `diffTrees`,
    [0014](0014-pages-are-a-typed-node-tree.md)): added, removed (a subtree once, by its top node), moved and changed
    with the fields, each with the node's first words; at most 200, the rest counted. Versions hold the tree and the
-   fields only: a site's styles and animations are kept beside them and go live with the next publish, which the
-   website plugin's comparison says. The website editor publishes from its own header, with the plugin's actions (submit
-   for review, schedule) beside it, and shows a page's versions there ([0021](0021-editing-over-the-real-frontend.md)).
+   fields only: a site's styles and animations are kept beside them, and the website plugin's comparison says what
+   changed. A page's own styles and animations go live with that page's publish; a change of them is a new version
+   of it carrying their mark ([0013](0013-website-editing-is-an-official-plugin.md) point 6). The website editor publishes
+   from its own header, with the plugins' actions (submit for review, schedule) beside it, and shows a page's versions
+   there ([0021](0021-editing-over-the-real-frontend.md)).
 3. **What waits to be published is named.** `versionsAwaitingPublish` (in the SDK) asks every plugin's `keptVersions`
    (a manifest part: a select of the version ids the plugin waits to publish) and gives the union for an entry; the
    versions' retention leaves them too. The editorial plugin's are the versions an open release, a pending schedule or a
@@ -206,6 +208,7 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
   system and publishes as the person (point 9); cache purging points to 0017 point 11 (point 10); notify is not used
   for reviews (Not now).
 - 17 November 2026: point 10's cache purging is built (0017 point 11), no longer "still to be built" (batch K2, mess review 7b).
+- 19 November 2026: a page's own styles and animations go live with that page's publish, not the next publish of anything (point 2; 0013 point 6, batch WS-AI).
 - 19 November 2026: scheduled publish, reviews and releases left core for the editorial plugin (batch E4;
   [0049](0049-what-belongs-in-core.md) point 3). Core keeps drafts, versions, the comparison and prechecks (points 1 to
   4): point 3's `versionsAwaitingPublish` asks every plugin's `keptVersions`, and a release's preview is a version set.

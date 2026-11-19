@@ -98,6 +98,15 @@ export function contactEmail(column: PgColumn): SQL<string> {
 }
 
 /**
+ * Whether the contact a column refers to proved its address (0053 point 6.3), as an SQL expression to select
+ * (`confirmed: contactConfirmed(submissions.contactId)`): a plugin leaves out a confirm-your-address link for a person
+ * who already did (the forms plugin's confirmation, batch FO1). False for no contact.
+ */
+export function contactConfirmed(column: PgColumn): SQL<boolean> {
+  return sql<boolean>`coalesce((select ${contacts.confirmedAt} is not null from ${contacts} where ${contacts.id} = ${column}), false)`
+}
+
+/**
  * Marks a contact confirmed: the person proved the address by following a link a plugin sent to it (an appointment's
  * confirm link). Once confirmed it stays confirmed; an unknown id changes nothing. It links no account: that happens
  * when the person signs in with the address (`confirmAccountContact`). For trusted plugins' code (the SDK's
