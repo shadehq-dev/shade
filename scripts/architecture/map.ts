@@ -56,6 +56,8 @@ export const PARTS: Record<string, Part> = {
   'data-migrations': { layer: 'foundation', uses: ['audit', 'queue'], role: 'background data migrations: work on stored data done once on the worker, a batch at a time, with its progress' },
   // One event bus (decision 0051): the catalog of events, each written in its change's transaction.
   'events': { layer: 'foundation', uses: ['audit', 'limits', 'privacy', 'queue', 'retention'], role: 'the event bus: the catalog of events, emitting one in the transaction of its change, subscriptions and their delivery' },
+  // Channels (decision 0056): the team's chats plugins' messages go to, drawn for each chat, on the queue.
+  'channels': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention', 'webhooks'], role: 'the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'events', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Core features' health and fault boundary (decision 0004 point 20.6) and the outside services SHADE stopped calling (decision 0019 point 13.10); the plugins' health shares its measures.
@@ -63,7 +65,7 @@ export const PARTS: Record<string, Part> = {
   // Realtime (decision 0049 point 9.1): updates (decision 0010 point 24, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0011 point 21).
   'realtime': { layer: 'foundation', uses: ['errors', 'events'], role: 'realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors' },
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
-  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'providers', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
+  'notify': { layer: 'foundation', uses: ['email', 'privacy', 'providers', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through notification methods (notify)' },
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.
   'files': { layer: 'foundation', uses: ['audit', 'retention', 'limits'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },

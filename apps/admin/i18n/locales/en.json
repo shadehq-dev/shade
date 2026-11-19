@@ -135,6 +135,7 @@
       "programs": "Programs",
       "email": "Email",
       "webhooks": "Webhooks",
+      "channels": "Channels",
       "users": "Users",
       "contacts": "People",
       "reviews": "Reviews",
@@ -349,11 +350,13 @@
         "retention": "Retention",
         "reviews": "Reviews",
         "webhooks": "Webhooks",
+        "channels": "Channels",
         "protection": "Protection",
         "ai": "AI",
         "maintenance": "Maintenance mode",
         "backups": "Backups",
-        "breakers": "Outside services"
+        "breakers": "Outside services",
+        "refusal": "Refused"
       },
       "verbs": {
         "read": "View",
@@ -416,7 +419,9 @@
         "suppressions": {
           "update": "Block or unblock an address"
         },
-        "reset": "Try again"
+        "reset": "Try again",
+        "permission": "Permission",
+        "plugin": "Plugin"
       }
     },
     "session": {

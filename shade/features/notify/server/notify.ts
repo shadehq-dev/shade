@@ -10,18 +10,18 @@ import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { EmailMessage, EmailSubject } from '../../email/server/index.ts'
 import { accountIdsOf } from '../../privacy/server/index.ts'
 import { cancelJob, defineQueue, enqueue } from '../../queue/server/index.ts'
-import { isChannelReady, notifyChannel, type ChannelDelivery, type ChannelOutcome, type NotifyChannel, type NotifyPerson } from './channels.ts'
+import { isMethodReady, notificationMethod, type MethodDelivery, type MethodOutcome, type NotificationMethod, type NotifyPerson } from './methods.ts'
 import { notifications } from './notify.sql.ts'
-import { chosenChannelsOf, declaredChannels } from './preferences.ts'
-import './email-channel.ts'
+import { chosenMethodsOf, declaredMethods } from './preferences.ts'
+import './email-method.ts'
 import './kept-data.ts'
 
 /*
  * Notify (decision 0010 point 25; decision 0049 point 9.6): one way for a plugin to tell a person something, through
- * channels (`channels.ts`); email is the first (SMTP or Brevo, the email service's). Which channels a message takes is
+ * notification methods (`methods.ts`); email is the first (SMTP or Brevo, the email service's). Which notification methods a message takes is
  * decided when it goes (`routeFor`): the ones the person chose (their opt-in, kept with their account,
  * `preferences.ts`; email when they chose nothing) that the plugin declares and whose provider is ready. When none of
- * their chosen channels can take it, it falls back to email; when email can't either, it fails visibly (a CONFLICT at
+ * their chosen notification methods can take it, it falls back to email; when email can't either, it fails visibly (a CONFLICT at
  * once, `failed` with the reason when planned), never quietly. A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
  * and a job on the queue sends it when it is due (`notifyQueue`, decision 0003 point 8: the job waits in Postgres with the
@@ -50,10 +50,10 @@ const NotificationKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/, 
 /** How many due notifications one run of the worker sends. */
 const BATCH = 50
 
-/** The plugin whose context this is, with the `notify` capability, and the channels it declares. */
+/** The plugin whose context this is, with the `notify` capability, and the notification methods it declares. */
 async function checkedWith(ctx: ServiceContext): Promise<{ plugin: string, declared: string[] }> {
   const { plugin, params } = await requirePluginCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.pluginsOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
-  return { plugin, declared: declaredChannels(params) }
+  return { plugin, declared: declaredMethods(params) }
 }
 
 /** The plugin whose context this is, with the `notify` capability. */
@@ -61,25 +61,25 @@ async function checked(ctx: ServiceContext): Promise<string> {
   return (await checkedWith(ctx)).plugin
 }
 
-/** One channel a message takes, with the person's address on it. */
-interface Leg { channel: NotifyChannel, address: string }
+/** One notification method a message takes, with the person's address on it. */
+interface Leg { method: NotificationMethod, address: string }
 
 /**
- * The channels a message to `person` takes now (decision 0049 point 9.6): those the person chose, in their order (email
+ * The notification methods a message to `person` takes now (decision 0049 point 9.6): those the person chose, in their order (email
  * when they chose nothing), each only when the plugin declares it, a provider gives it and is ready, it has the
- * person's address, and the person opted into it (every channel but email). None of them: email, as the fallback
+ * person's address, and the person opted into it (every notification method but email). None of them: email, as the fallback
  * (`fellBack`). Empty when email can't take it either: the caller fails visibly.
  */
 export async function routeFor(db: DbOrTx, person: NotifyPerson, declared: readonly string[]): Promise<{ legs: Leg[], fellBack: boolean }> {
-  const chosen = await chosenChannelsOf(db, await accountIdsOf(db, person.email.toLowerCase()))
+  const chosen = await chosenMethodsOf(db, await accountIdsOf(db, person.email.toLowerCase()))
   const usable = async (name: string): Promise<Leg | null> => {
-    const channel = notifyChannel(name)
-    if (!channel || !declared.includes(name)) return null
-    // Never a channel the person did not opt into, whatever asked for it.
-    if (channel.needsOptIn && !chosen.includes(name)) return null
-    const address = channel.addressOf(person)
-    if (!address || !(await isChannelReady(db, name))) return null
-    return { channel, address }
+    const method = notificationMethod(name)
+    if (!method || !declared.includes(name)) return null
+    // Never a notification method the person did not opt into, whatever asked for it.
+    if (method.needsOptIn && !chosen.includes(name)) return null
+    const address = method.addressOf(person)
+    if (!address || !(await isMethodReady(db, name))) return null
+    return { method, address }
   }
   const wanted = chosen.length ? chosen : ['email']
   const legs = (await Promise.all(wanted.map(usable))).filter((leg): leg is Leg => leg !== null)
@@ -88,31 +88,31 @@ export async function routeFor(db: DbOrTx, person: NotifyPerson, declared: reado
   return { legs: email ? [email] : [], fellBack: true }
 }
 
-/** No channel can take the message: said so, never skipped quietly. */
-const noChannel = () => conflict({ key: 'notify.errors.noChannel' }, 'No channel can reach this person now: set up email, or the channel they chose')
+/** No notification method can take the message: said so, never skipped quietly. */
+const noMethod = () => conflict({ key: 'notify.errors.noMethod' }, 'No notification method can reach this person now: set up email, or the method they chose')
 
 /**
- * Sends one message through its route, every leg one after another: the channels it went through (`sentVia`), and why
+ * Sends one message through its route, every leg one after another: the notification methods it went through (`methods`), and why
  * none did when none did (a blocked address, the day's limit). A leg's refusal (a ShadeError) is kept while another leg
  * may still send; when none sent it is thrown, so the caller fails visibly.
  */
-async function sendThrough(ctx: ServiceContext, legs: readonly Leg[], message: Omit<ChannelDelivery, 'to'>): Promise<{ sentVia: string[], notSent: Exclude<ChannelOutcome, 'sent'> | null, refused: string | null }> {
-  if (!legs.length) throw noChannel()
-  const sentVia: string[] = []
-  let notSent: Exclude<ChannelOutcome, 'sent'> | null = null
+async function sendThrough(ctx: ServiceContext, legs: readonly Leg[], message: Omit<MethodDelivery, 'to'>): Promise<{ methods: string[], notSent: Exclude<MethodOutcome, 'sent'> | null, refused: string | null }> {
+  if (!legs.length) throw noMethod()
+  const methods: string[] = []
+  let notSent: Exclude<MethodOutcome, 'sent'> | null = null
   let refusal: ShadeError | null = null
   for (const leg of legs) {
     try {
-      const outcome = await leg.channel.send(ctx, { ...message, to: leg.address })
-      if (outcome === 'sent') sentVia.push(leg.channel.name)
+      const outcome = await leg.method.send(ctx, { ...message, to: leg.address })
+      if (outcome === 'sent') methods.push(leg.method.name)
       else notSent ??= outcome
     } catch (error) {
       if (!(error instanceof ShadeError)) throw error
       refusal ??= error
     }
   }
-  if (!sentVia.length && refusal) throw refusal
-  return { sentVia, notSent: sentVia.length ? null : notSent, refused: refusal ? refusal.message.slice(0, 500) : null }
+  if (!methods.length && refusal) throw refusal
+  return { methods, notSent: methods.length ? null : notSent, refused: refusal ? refusal.message.slice(0, 500) : null }
 }
 
 /**
@@ -124,7 +124,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const { plugin, declared } = await checkedWith(ctx)
   const message = parseInput(NotificationMessage, input)
   if (!options.at || options.at.getTime() <= Date.now()) {
-    // Files go by email only, never through a channel that would drop them.
+    // Files go by email only, never through a notification method that would drop them.
     const route = await routeFor(ctx.db, message.to, message.attachments?.length ? declared.filter(name => name === 'email') : declared)
     await sendThrough(ctx, route.legs, { plugin, subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) })
     return
@@ -132,7 +132,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   // A file is never kept for later: a planned message is text only.
   if (message.attachments?.length) throw validation({ key: 'notify.errors.attachmentsAtOnce' }, 'Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time', key: 'notify.errors.notLater' }])
   const key = parseInput(NotificationKey, options.key)
-  const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, sentVia: [], error: null }
+  const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, methods: [], error: null }
   const [row] = await ctx.db.insert(notifications).values({ plugin, key, ...values })
     .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
     .returning({ id: notifications.id })
@@ -175,8 +175,8 @@ const SENDING_GIVES_UP_MS = 5 * 60_000
 
 /**
  * Sends one planned notification, by id, if it still waits: it is claimed first (`scheduled` → `sending`, `sent_at`
- * the claim time), so it goes once whoever runs it; then sent through its channel, and only then `sent`. One whose
- * plugin is off or lost the capability is `skipped`; one the channel refuses (a ShadeError: not set up, an odd message)
+ * the claim time), so it goes once whoever runs it; then sent through its notification method, and only then `sent`. One whose
+ * plugin is off or lost the capability is `skipped`; one the notification method refuses (a ShadeError: not set up, an odd message)
  * is `failed` with the reason (email that fails to arrive is the email service's to try again). Any other failure (the
  * database) puts it back to `scheduled` and throws, so its job tries again; a claim left `sending` by a try that was
  * cut off is taken over after `SENDING_GIVES_UP_MS`. How it went, or null when it no longer waited (sent, called off,
@@ -194,7 +194,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     return null
   }
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
-  let went: { sentVia: string[], note: string | null }
+  let went: { methods: string[], note: string | null }
   try {
     if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
     // Only the capability's own refusal skips it; a check that fails otherwise (the database) is tried again.
@@ -202,11 +202,11 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
       throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
     })
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
-    const { legs, fellBack } = await routeFor(ctx.db, { email: row.recipient }, declaredChannels(params))
+    const { legs, fellBack } = await routeFor(ctx.db, { email: row.recipient }, declaredMethods(params))
     const result = await sendThrough(ctx, legs, { plugin: row.plugin, subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) })
     // A blocked address (decision 0010 point 29), or over the emails-per-day limit (decision 0002 point 17): not sent, and said so.
-    if (!result.sentVia.length) throw new Skipped(result.notSent ?? 'Not sent')
-    went = { sentVia: result.sentVia, note: [fellBack ? 'Fell back to email: none of the person\'s chosen channels could take it' : null, result.refused].filter(Boolean).join('; ') || null }
+    if (!result.methods.length) throw new Skipped(result.notSent ?? 'Not sent')
+    went = { methods: result.methods, note: [fellBack ? 'Fell back to email: none of the person\'s chosen notification methods could take it' : null, result.refused].filter(Boolean).join('; ') || null }
   } catch (error) {
     const skipped = error instanceof Skipped
     if (!skipped && !(error instanceof ShadeError)) {
@@ -216,8 +216,8 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(claimed)
     return skipped ? 'skipped' : 'failed'
   }
-  // A fallback, or a chosen channel that refused while another sent, stays written on it.
-  await ctx.db.update(notifications).set({ status: 'sent', sentAt: now, sentVia: went.sentVia, error: went.note }).where(claimed)
+  // A fallback, or a chosen notification method that refused while another sent, stays written on it.
+  await ctx.db.update(notifications).set({ status: 'sent', sentAt: now, methods: went.methods, error: went.note }).where(claimed)
   return 'sent'
 }
 

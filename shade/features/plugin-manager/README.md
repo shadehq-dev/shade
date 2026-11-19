@@ -129,7 +129,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   nearest along the prototypes), and `actAsPlugin` and `getPluginSettings` go by it, never by a `ctx.plugin` the
   plugin's code set; the `Scheduler` makes a schedule's context with `asPlugin`. Personal data sources, guards
   and `onEnable`/`onDisable` get the caller's context unchanged. A plugin actor's refusal carries the plugin
-  (`refusedPlugin`, `kernel/errors.ts`): the API counts it per plugin (`countPluginRefusal`,
+  (`refusedPlugin`, `kernel/errors.ts`): the API records it per plugin (`recordPermissionRefusal`, counted and audited once an hour,
   `apps/api/src/http/errors.ts`), never for the accounts' alert, and the `plugin-refusals` rule alerts at 10 within an
   hour (see [Errors and alerts](../errors/README.md)). `uses` is signed in the package beside its
   capabilities (`packageUses`); the consent words each grant with `pluginUseText` (with words of their own for

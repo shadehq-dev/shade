@@ -94,8 +94,8 @@ had to pick which lists its actions go on, and the four new official plugins of 
    `allowed`, or `refused` with a reason: `switched-off` (plugin, feature), `ceiling` (the class), `not-granted` (an
    unknown action too), or `condition` (field or entry). It checks in that order. Maintenance stays a request's check,
    before any service (`allowTeamMember`). `can()` and `assertCan` become thin
-   wrappers; `canOnEntry` passes the entry as target. The reason feeds the refusal messages, the refusal counters and
-   a "why can't they" line on the Roles screen (`GET /api/roles/why`, for a member as they sign in).
+   wrappers; `canOnEntry` passes the entry as target. The reason feeds the refusal messages, the refusal's audit entry
+   ([0019](0019-errors-alerts-and-security-testing.md) point 6) and a "why can't they" line on the Roles screen (`GET /api/roles/why`, for a member as they sign in).
 8. **What new plugins build on.** A plugin declares its actions with classes (`permissions.actions`), default grants
    for `editor` and `ai` (`permissions.grants`), its team roles (`permissions.roles`), and calls `assertCan(actor,
    action, { entry, groups })` (the row's creator and groups, and the member's). Entries of collections get field and
@@ -216,3 +216,4 @@ had to pick which lists its actions go on, and the four new official plugins of 
   `endMemberRun`, table `team_member_runs`); the import plugin is its first user.
 - 18 November 2026: batch E3a built the forms plugin's own actions `forms.submissions.read` and `forms.submissions.delete` (editors both, the AI neither); the `entries` condition per group on them is not built yet (point 5).
 - 19 November 2026: batch E3b gave the forms plugin's AI tools their own actions, `forms.ai.read` and `forms.ai.triage`, granted to `ai` (Dimitri): they show which form, when, read or not and which fields were filled in, the answers only while an admin has switched on the setting `aiAnswers`, each such read audited as `forms.ai.answers`.
+- 19 November 2026: point 7, the reason is kept with the refusal in its audit entry, not in the counters (batch F2b).

@@ -1,19 +1,19 @@
 import { systemActor } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { sendEmail } from '../../email/server/index.ts'
-import { registerNotifyChannel } from './channels.ts'
+import { registerNotificationMethod } from './methods.ts'
 
 /*
- * Email, notify's first channel (decision 0049 point 9.6): the email service's own send (SMTP or Brevo), behind the
+ * Email, notify's first notification method (decision 0049 point 9.6): the email service's own send (SMTP or Brevo), behind the
  * provider `email`. The person's address is the one the plugin wrote to, so it needs no opt-in.
  */
 
 /**
- * The context a channel sends in: core's own (no plugin), as the system (decision 0006 point 14), with the database, the vault
- * for the email service's secrets and the test driver. The notify capability covers its channels, so the plugin needs
+ * The context a notification method sends in: core's own (no plugin), as the system (decision 0006 point 14), with the database, the vault
+ * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the plugin needs
  * no `email` of its own.
  */
-export const channelContext = (ctx: ServiceContext): ServiceContext => ({
+export const methodContext = (ctx: ServiceContext): ServiceContext => ({
   db: ctx.db,
   actor: systemActor('notify'),
   via: ctx.via,
@@ -21,13 +21,13 @@ export const channelContext = (ctx: ServiceContext): ServiceContext => ({
   ...(ctx.mail ? { mail: ctx.mail } : {})
 }) as ServiceContext
 
-registerNotifyChannel({
+registerNotificationMethod({
   name: 'email',
   provider: 'email',
   needsOptIn: false,
   addressOf: person => person.email,
   send: async (ctx, delivery) => {
-    const result = await sendEmail(channelContext(ctx), {
+    const result = await sendEmail(methodContext(ctx), {
       to: [delivery.to],
       subject: delivery.subject,
       text: delivery.text,

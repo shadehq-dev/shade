@@ -27,6 +27,7 @@ export type Actor = typeof ACTORS[number]
 
 const TABLE = `
 route                                                              anonymous user editor custom read build data data-read data-custom mcp mcp-admin automation admin
+DELETE /api/channels/:id                                           401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/collections/:slug/:id#pages                            401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -73,6 +74,9 @@ GET /api/auth/*                                                    404       404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/backups/downloads                                         401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/channels                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/channels/:id/deliveries                                   401       401  403    403    401  401   401  401       401         401 401       403        404
+GET /api/channels/kinds                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/collections/:slug                                         401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/collections/:slug/:id                                     401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -252,6 +256,9 @@ POST /api/auth/logout                                              200       200
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
+POST /api/channels                                                 401       401  403    403    401  401   401  401       401         401 401       403        422
+POST /api/channels/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/channels/:id/test                                        401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug/:id/presence                           401       401  404    404    401  401   401  401       401         401 401       401        404
@@ -388,6 +395,7 @@ POST /api/webhooks                                                 401       401
 POST /api/webhooks/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/account/locale                                            401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/account/profile                                           401       401  200    200    401  401   401  401       401         401 401       401        200
+PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id/groups                              401       401  403    403    401  401   401  401       401         401 401       401        404

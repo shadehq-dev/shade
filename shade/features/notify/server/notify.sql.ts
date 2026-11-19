@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
-/** `sending`: claimed by a try, which sets `sent_at` to the claim time and settles it once the channel answered. */
+/** `sending`: claimed by a try, which sets `sent_at` to the claim time and settles it once the notification method answered. */
 export const notificationStatusEnum = pgEnum('notification_status', ['scheduled', 'sending', 'sent', 'failed', 'cancelled', 'skipped'])
 
 /**
  * Plugins' notifications sent at a set time (decision 0010 point 25: the appointments
  * plugin's booking reminders first). One row per message a plugin planned, by its own `key` (`reminder:<id>`), so it
- * can move or call it off; the worker sends it when `send_at` comes, through the channels the person chose then (decision 0049 point
- * 9.6), written in `sent_via`. It holds whom it is for and what it says: found and erased with that person, purged after its period, deleted
+ * can move or call it off; the worker sends it when `send_at` comes, through the notification methods the person chose then (decision 0049 point
+ * 9.6), written in `methods`. It holds whom it is for and what it says: found and erased with that person, purged after its period, deleted
  * with the plugin. Messages sent at once are never kept here (the email log has them).
  */
 export const notifications = pgTable('notifications', {
@@ -22,8 +22,8 @@ export const notifications = pgTable('notifications', {
   sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
   status: notificationStatusEnum('status').notNull().default('scheduled'),
   sentAt: timestamp('sent_at', { withTimezone: true }),
-  /** The channels it went through when it was sent (decided then, from the person's choice); empty until then. */
-  sentVia: text('sent_via').array().notNull().default(sql`'{}'::text[]`),
+  /** The notification methods it went through when it was sent (decided then, from the person's choice); empty until then. */
+  methods: text('methods').array().notNull().default(sql`'{}'::text[]`),
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [

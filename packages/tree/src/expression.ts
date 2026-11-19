@@ -199,9 +199,10 @@ export const SEARCH_RESULT_TYPE: ObjectType = t.object({ title: t.text, url: t.u
  * What a binding reads of the page (editor plan C5c): `page.languages`, the page in each of the site's languages it
  * has an address in, the default first: the language's code, its name in that language ("Nederlands"), the page's
  * address in it, and whether it is the page's own language; and `page.language`, the code of the page's own language
- * (the renderer's locale), which a route call sends so a plugin answers in it.
+ * (the renderer's locale), which a route call sends so a plugin answers in it; and `page.id`, the page's own id, which
+ * a route call may send so a plugin knows which page it came from (the forms plugin's "Sent from", batch E3c).
  */
-export const PAGE_TYPE: ObjectType = t.object({ language: t.text, languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
+export const PAGE_TYPE: ObjectType = t.object({ id: t.text, language: t.text, languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
 
 /** Who is signed in, as an `account` state holds it (the account action's `user`). */
 export const ACCOUNT_USER_TYPE: ObjectType = t.object({ name: t.text, email: t.text })

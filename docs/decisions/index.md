@@ -39,6 +39,7 @@ Each record is accepted. Its Status line says what of it is built; in the body, 
 | [0053](0053-plugins-stay-apart-and-connect.md) | Official plugins stay apart and connect through four ways, with one contact core keeps | Accepted (17 November 2026); point 6, the contact, built (C12b, 18 November 2026); point 3, calls (D8), built with E2 (18 November 2026); the rest with phases C and E (E3) | Contributions, events, required calls and core's shared parts; never another plugin's code or tables |
 | [0054](0054-organisations-group-accounts.md) | Organisations group accounts: a small core part, one scope kind, never tenancy | Accepted (17 November 2026); to be built after phase C (M4) | Organisations group a business's customers inside its instance |
 | [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); contacts and money built, the rest in phase E | Contacts, money, locations, time rules, holds, tax, numbering, codes and fiscal records, kept once |
+| [0056](0056-channels.md) | Channels: core sends plugins' messages to the team's chats, plugins write them | Accepted (19 November 2026); built in FO6a | Slack, Discord, Matrix and webhook channels an admin adds; plugins declare kinds, core draws and sends their messages |
 
 ## Not built yet
 Decided, and waiting for what each names:
@@ -100,7 +101,7 @@ Each record's Status line lists the smaller parts still open.
 - **Point numbers stay.** A point may shrink to one line or say "see the README", but keeps its number, and so do the
   sub-points anything cites. `node scripts/decisions.mjs` fails when a file in `shade`, the docs, the site or a plugin
   cites a point its record no longer has (`scripts/decision-points.mjs`).
-- A new record takes the next free number from 0049 (the next is 0056); 0023 to 0048 were folded on 13 November 2026
+- A new record takes the next free number from 0049 (the next is 0057); 0023 to 0048 were folded on 13 November 2026
   and are not used again.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.

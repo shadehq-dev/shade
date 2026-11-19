@@ -84,7 +84,7 @@ export interface RenderInput {
    */
   consent?: readonly EmbedConsentCategory[]
   /**
-   * The page itself, as bindings read it (`page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c);
+   * The page itself, as bindings read it (`page.id`, `page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c);
    * `page.language` is always `locale`.
    */
   page?: Record<string, PlainValue>
