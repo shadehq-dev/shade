@@ -157,14 +157,15 @@ export interface SlotNode {
  * plugin's visitor route answered (`callRoute`'s `result`), typed by what the route declares it answers, and starts
  * as nothing; `route` names that route. Text, number and on/off state may be `kept` in the visitor's browser: it starts
  * from what the browser kept under its name, and every island on the site with a kept state of that name and type
- * shares it (a cart's id on every page). An `account` holds who is signed in (`name`, `email`), as the account action
+ * shares it (a cart's id on every page). `kept: true` lasts (local storage); `kept: 'session'` lasts until the browser
+ * closes (session storage), for what is personal, such as a typed address. Islands that share a name use the same kind. An `account` holds who is signed in (`name`, `email`), as the account action
  * reads it, and starts as nothing. A `socket` holds what `listenSocket` hears (`{ status, messages }`, events.ts), and starts as nothing.
  */
 export interface StateDeclaration {
   type: 'text' | 'number' | 'boolean' | 'list' | 'answer' | 'account' | 'socket'
   items?: 'text' | 'number' | 'boolean' | 'searchResult' | undefined
   route?: RouteRef | undefined
-  kept?: true | undefined
+  kept?: true | 'session' | undefined
   initial: Value<JsonValue>
 }
 
@@ -305,7 +306,7 @@ const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
   type: z.enum(['text', 'number', 'boolean', 'list', 'answer', 'account', 'socket']),
   items: z.enum(['text', 'number', 'boolean', 'searchResult']).optional(),
   route: RouteRefSchema.optional(),
-  kept: z.literal(true).optional(),
+  kept: z.union([z.literal(true), z.literal('session')]).optional(),
   initial: valueOf(Json)
 })
   .refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', params: { key: 'tree.errors.itemsOnlyOnList' }, path: ['items'] })
