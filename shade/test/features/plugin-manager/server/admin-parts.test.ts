@@ -160,6 +160,13 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
   })
 
+  it('puts a panel that names no collection beside every collection, listed as `*` among its places (E4)', () => {
+    const { collections: _named, ...everywhere } = panel
+    expect(() => validatePlugin(withAdmin({ panels: [everywhere] }))).not.toThrow()
+    expect(adminPlacesOf({ panels: [everywhere] } as PluginAdmin)).toEqual({ panels: ['*'] })
+    expect(adminPartsView({ panels: [everywhere] } as PluginAdmin, file => file, false).panels[0]!.collections).toEqual([])
+  })
+
   it('keeps pages and sidebar entries under the plugin’s own paths', () => {
     expect(() => validatePlugin(withAdmin({ pages: [{ path: '/orders', file: 'admin/Orders.vue' }] }))).toThrow(/admin page "\/orders"/)
     expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/team', requires: 'slot-test.read' }] } })))

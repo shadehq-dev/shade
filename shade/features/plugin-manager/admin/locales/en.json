@@ -497,6 +497,7 @@
       "onPlugin": "SHADE stopped calling {host} for this plugin for a while, after repeated failures. Next try {next}. This does not make the plugin unhealthy."
     },
     "install": {
+      "everyCollection": "Every collection",
       "title": "Install {name}?",
       "updateTitle": "Update {name}?",
       "approveTitle": "Approve {name}",

@@ -144,10 +144,10 @@ registerManifestPart({
     for (const panel of admin.panels ?? []) {
       const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
       if (problem) problems.push(problem)
-      for (const slug of panel.collections) {
+      for (const slug of panel.collections ?? []) {
         if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
       }
-      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections))
+      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections ?? []))
     }
     for (const panel of admin.contactPanels ?? []) {
       const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)

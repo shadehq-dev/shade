@@ -497,6 +497,7 @@
       "onPlugin": "SHADE belt {host} even niet voor deze plugin, na herhaalde fouten. Volgende poging {next}. De plugin is hierdoor niet ongezond."
     },
     "install": {
+      "everyCollection": "Elke collectie",
       "title": "{name} installeren?",
       "updateTitle": "{name} bijwerken?",
       "approveTitle": "{name} goedkeuren",

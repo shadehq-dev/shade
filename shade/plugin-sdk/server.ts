@@ -524,6 +524,8 @@ export { versionsAwaitingPublish, type KeptVersions } from '../features/entries/
 // latest (decision 0012 point 3: read with the entry's row locked, in the transaction that keeps it).
 export { publishMany, type PublishManyItem, type PublishManyOptions } from '../features/entries/server/publish-many.ts'
 export { lockLatestVersion } from '../features/entries/server/collections.ts'
+// A team member's entry limit (decision 0006 point 17) for one entry a plugin acts on for them (E4: scheduling, reviews).
+export { assertMayChangeEntry } from '../features/entries/server/index.ts'
 export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
 
 /*

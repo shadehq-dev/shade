@@ -84,15 +84,16 @@ export interface PluginWidget<N extends string = string> {
 
 /**
  * A panel beside the entry editor of the named collections (decision 0009): core's collections (not the pages, which
- * have the visual editor) or the plugin's own. It gets the entry to read (`PluginPanelProps`); whatever it changes goes
- * through the API, with the editor's own rights.
+ * have the visual editor) or the plugin's own, or every collection when `collections` is left out (batch E4: the
+ * editorial plugin's translations and comments). It gets the entry to read (`PluginPanelProps`); whatever it changes
+ * goes through the API, with the editor's own rights.
  */
 export interface PluginPanel<N extends string = string> {
   id: string
   label: string
   file: string
   requires: PluginAction<N> | Action
-  collections: readonly string[]
+  collections?: readonly string[]
 }
 
 /**
@@ -288,7 +289,7 @@ export const PluginAdminPart = z.strictObject({
     // Field descriptors, typed by the SDK; checked again where the settings are saved (dashboard.ts).
     settings: z.array(z.looseObject({ kind: z.string().max(40), name: z.string().max(40) })).max(20).optional()
   })).max(20).optional(),
-  panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
+  panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50).optional() })).max(20).optional(),
   contactPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   organisationPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional(),
@@ -448,7 +449,7 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
       settings: [...(widget.settings ?? [])],
       module: moduleOf(widget.file)
     })),
-    panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
+    panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections ?? []], module: moduleOf(panel.file) })),
     contactPanels: (part?.contactPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     organisationPanels: (part?.organisationPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : [],
@@ -509,7 +510,8 @@ const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>
 export function adminPlacesOf(admin: PluginAdmin | undefined): PluginAdminPlaces {
   return normalPlaces({
     widgets: (admin?.widgets ?? []).map(widget => widget.id),
-    panels: (admin?.panels ?? []).flatMap(panel => [...panel.collections]),
+    // `*`: a panel on every collection.
+    panels: (admin?.panels ?? []).flatMap(panel => (panel.collections ? [...panel.collections] : ['*'])),
     contactPanels: (admin?.contactPanels ?? []).map(panel => panel.id),
     organisationPanels: (admin?.organisationPanels ?? []).map(panel => panel.id),
     settings: (admin?.settings ?? []).map(section => section.id),

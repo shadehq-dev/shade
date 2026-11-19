@@ -40,7 +40,8 @@ export function usePluginParts() {
     /** The panels on an organisation of the Organisations screen (decision 0054 point 8). */
     organisationPanels,
     /** The panels of one collection's entry editor. */
-    panelsFor: (collection: () => string | undefined) => computed(() => panels.value.filter(panel => panel.collections.includes(collection() ?? ''))),
+    /** One collection's entry panels: the ones that name it, and those on every collection (naming none). */
+    panelsFor: (collection: () => string | undefined) => computed(() => panels.value.filter(panel => !!collection() && (!panel.collections.length || panel.collections.includes(collection()!)))),
     /** One collection's entry editor's actions (next to Publish) and chips (its status row), and its list's columns (E4; experimental). */
     entryActionsFor: (collection: () => { slug: string, drafts: boolean } | undefined) => computed(() => entryActions.value.filter(slot => onCollection(slot, collection()))),
     entryChipsFor: (collection: () => { slug: string, drafts: boolean } | undefined) => computed(() => entryChips.value.filter(slot => onCollection(slot, collection()))),
