@@ -8,7 +8,8 @@ Not sure where to start? Look for issues labelled
 
 ## Issues and bug reports
 
-Please open an issue for a bug, a question about how something works, or an idea for a feature. Choose the template
+Please open an issue for a bug or an idea for a feature. A question about how something works goes to GitHub
+Discussions on this repository instead. Choose the template
 that fits (**Bug report** or **Feature request**) and fill it in as far as you can. For a bug, the steps to reproduce
 it and the version or commit you used help most.
 
