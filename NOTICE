@@ -12,5 +12,5 @@ Creative Commons Attribution 4.0 International licence
 is made from it by `pnpm data:countries`, repacked: neighbouring ranges of one country merged,
 IPv6 ranges kept by their first 64 bits, gaps marked unknown.
 
-Brand assets in apps/admin/public/brand/, and the favicons beside it, are not covered by the
-Apache License. See TRADEMARKS.md.
+RG Digital made the SHADE name and logo: the brand files in apps/admin/public/brand/ and the
+favicons beside it. See TRADEMARKS.md.
