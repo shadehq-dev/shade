@@ -5,7 +5,7 @@ import { OutboundRefusal, hostOf, type OutboundVerdict } from '../../../kernel/o
 import type { Connection, ConnectionOptions, ConnectionStatus, Connections } from '../../../kernel/ports.ts'
 import { connectionRefusal } from '../../../kernel/plugins/capabilities/index.ts'
 import { span } from '../../../kernel/trace.ts'
-import { countPluginRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { isDeclaredHost, networkSeams } from './network.ts'
 
@@ -78,7 +78,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
       } catch (error) {
         if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
-        await countPluginRefusal(ctx.db, plugin, 'capability.network')
+        await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))
       }
     },

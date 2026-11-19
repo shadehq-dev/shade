@@ -1,15 +1,15 @@
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { Actor } from '../../../kernel/actor.ts'
+import { pluginActor, type Actor, type Via } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { defineEvent, emitEvent, outsideEvents } from '../../events/server/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { notFound, parseInput, refusedAction, refusedPlugin } from '../../../kernel/errors.ts'
+import { notFound, parseInput, refusedAction, refusedPlugin, refusedReason } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
 // What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
@@ -105,7 +105,7 @@ function prepare(report: ErrorReport, now: Date) {
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
  * A permission refusal of a plugin acting as itself (its job or subscription failed on it) is counted for that plugin too
- * (`countPluginRefusal`, decision 0008).
+ * and audited once an hour (`recordPermissionRefusal`, decision 0008).
  */
 // An error was recorded (decision 0051 point 6): heard immediately only, so a subscriber that fails can't feed itself
 // through the error log. Its data is `{ group, occurrence }`: the group with its latest sample, already scrubbed, and
@@ -128,7 +128,7 @@ defineEvent({
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedPlugin(report.error)
-  if (refused) await countPluginRefusal(ctx.db, refused, refusedAction(report.error) ?? '', now)
+  if (refused) await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
   let recorded: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
     const { print, values } = prepare(report, now)
@@ -236,21 +236,60 @@ export async function reportPluginPartError(
 }
 
 /**
- * Counts one permission refusal (`FORBIDDEN` from `assertCan`) of an actor in the current hour, for the surge alert.
- * Called by the API when it answers a refusal. Never throws.
+ * One permission refusal to record (`recordPermissionRefusal`): an account's (`permission`), or a plugin's acting as
+ * itself (`plugin`, decision 0008), with the action refused and why when known.
  */
-export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'>, action: string, now = new Date()): Promise<void> {
-  const id = normalizeUuid(actor.id)
-  if (!id) return
+export type PermissionRefusal = {
+  /** The action refused: `settings.update`, `capability.network`, `plugin.off`. */
+  action: string
+  /** `decide()`'s reason (`switched-off`, `ceiling`, `not-granted`, `condition`) or a capability check's words. */
+  reason?: string | null
+  /** Through which channel the refused call came; `api` when the caller doesn't know (the sandbox's bridge). */
+  via?: Via
+} & ({ kind: 'permission', actor: Actor } | { kind: 'plugin', plugin: string })
+
+/**
+ * Records one permission refusal (plan F2, decision 0019 point 6): counted per account or plugin per hour for the
+ * surge rules (`permission-refusals`, `plugin-refusals`), and the first of the hour also written to the audit log as
+ * `refusal.permission` or `refusal.plugin`, with the action and reason in `meta`. The hour's count is the marker, so a
+ * flood of refusals is one entry while the count keeps the exact number. Called where a refusal is answered (the API's
+ * error handler, MCP) or made (the plugin manager's checks, the sandbox's bridge). Never throws and never changes the
+ * answer: the refusal stands when it cannot be recorded, and the kernel's log says why.
+ */
+export async function recordPermissionRefusal(db: DbOrTx, refusal: PermissionRefusal, now = new Date()): Promise<void> {
+  const action = refusal.action.slice(0, 200)
+  const reason = refusal.reason ? refusal.reason.slice(0, 200) : undefined
+  let first: boolean
   try {
-    await db.insert(permissionRefusals).values({ actorId: id, hour: hourOf(now), count: 1, lastAction: action.slice(0, 200), lastAt: now })
-      .onConflictDoUpdate({
-        target: [permissionRefusals.actorId, permissionRefusals.hour],
-        set: { count: sql`${permissionRefusals.count} + 1`, lastAction: action.slice(0, 200), lastAt: now }
-      })
+    first = refusal.kind === 'permission' ? await countForAccount(db, refusal.actor, action, now) : await countForPlugin(db, refusal.plugin, action, now)
   } catch (error) {
-    log.error('could not count a permission refusal', { error })
+    log.error(`could not count a ${refusal.kind} refusal`, { error })
+    return
   }
+  if (!first) return
+  const why = reason ? `: ${reason}` : ''
+  await recordRefusal({ db }, refusal.kind === 'permission'
+    ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: null }
+    : { kind: 'plugin', subject: refusal.plugin, action: 'refusal.plugin', targetType: 'plugin', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: pluginActor(refusal.plugin), windowMs: null })
+}
+
+/** One more refusal of the account this hour; true for the hour's first. Nothing for an id that is no account. */
+async function countForAccount(db: DbOrTx, actor: Pick<Actor, 'id'>, action: string, now: Date): Promise<boolean> {
+  const id = normalizeUuid(actor.id)
+  if (!id) return false
+  const [row] = await db.insert(permissionRefusals).values({ actorId: id, hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
+    .onConflictDoUpdate({ target: [permissionRefusals.actorId, permissionRefusals.hour], set: { count: sql`${permissionRefusals.count} + 1`, lastAction: action, lastAt: now } })
+    .returning({ count: permissionRefusals.count })
+  return row?.count === 1
+}
+
+/** One more refusal of the plugin this hour; true for the hour's first. */
+async function countForPlugin(db: DbOrTx, plugin: string, action: string, now: Date): Promise<boolean> {
+  if (!plugin) return false
+  const [row] = await db.insert(pluginRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
+    .onConflictDoUpdate({ target: [pluginRefusals.plugin, pluginRefusals.hour], set: { count: sql`${pluginRefusals.count} + 1`, lastAction: action, lastAt: now } })
+    .returning({ count: pluginRefusals.count })
+  return row?.count === 1
 }
 
 /** At most this many surges are read at once: an alert lists ten lines. */
@@ -305,24 +344,6 @@ export async function featureErrorHours(db: DbOrTx, from: Date): Promise<{ featu
     .where(and(isNotNull(errorLog.feature), eq(errorLog.level, 'error'), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, hourOf(from))))
     .groupBy(errorLog.feature, errorLogHours.hour)
   return rows.flatMap(row => (row.feature ? [{ feature: row.feature, hour: row.hour, count: row.count }] : []))
-}
-
-/**
- * Counts one permission refusal of a plugin acting as itself in the current hour, for the plugin refusal alert
- * (decision 0008). Called by the API when it answers a plugin's refusal, and by `recordError` for a plugin's job or
- * hook that failed on one. Never throws.
- */
-export async function countPluginRefusal(db: DbOrTx, plugin: string, action: string, now = new Date()): Promise<void> {
-  if (!plugin) return
-  try {
-    await db.insert(pluginRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action.slice(0, 200), lastAt: now })
-      .onConflictDoUpdate({
-        target: [pluginRefusals.plugin, pluginRefusals.hour],
-        set: { count: sql`${pluginRefusals.count} + 1`, lastAction: action.slice(0, 200), lastAt: now }
-      })
-  } catch (error) {
-    log.error('could not count a plugin\'s permission refusal', { error })
-  }
 }
 
 /** Occurrences per group per day for the last DAYS_SHOWN days (UTC), oldest first. */

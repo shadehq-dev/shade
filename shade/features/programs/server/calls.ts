@@ -31,7 +31,7 @@ export async function callProgram(ctx: ServiceContext, name: string, request: Pr
   if (plugin) {
     const params = await requireCapability(ctx, 'programs') as ProgramsParams | null
     if (!params?.names.includes(name)) {
-      throw permissionRefused('capability.programs', `The ${plugin} plugin does not have the programs capability for ${name}`, plugin)
+      throw permissionRefused('capability.programs', `The ${plugin} plugin does not have the programs capability for ${name}`, { plugin, reason: 'not declared' })
     }
   }
   const call = parseInput(ProgramRequest, request)

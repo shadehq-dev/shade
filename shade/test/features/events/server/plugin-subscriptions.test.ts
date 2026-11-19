@@ -121,7 +121,7 @@ describe('plugins\' subscriptions (decision 0051)', () => {
     try {
       // An optional subscribe an admin left off: the capability's own refusal, so the delivery is done unheard.
       setCapabilityCheck(async (ctx, capability) => {
-        if (capability === 'subscribe') throw permissionRefused('capability.subscribe', 'The ledger plugin does not have the subscribe capability (left off)', 'ledger')
+        if (capability === 'subscribe') throw permissionRefused('capability.subscribe', 'The ledger plugin does not have the subscribe capability (left off)', { plugin: 'ledger' })
         return activeCapabilityParams(ctx, capability)
       })
       await createEntry(context(), PAGES, { data: { title: 'Uit', slug: 'uit' } })

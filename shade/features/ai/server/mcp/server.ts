@@ -2,9 +2,9 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { forbidden, isShadeError, parseInput, refusedAction, type ShadeError } from '../../../../kernel/errors.ts'
+import { forbidden, isShadeError, parseInput, refusedAction, refusedReason, type ShadeError } from '../../../../kernel/errors.ts'
 import { assertCan } from '../../../../kernel/permissions.ts'
-import { countPermissionRefusal, recordError } from '../../../errors/server/index.ts'
+import { recordError, recordPermissionRefusal } from '../../../errors/server/index.ts'
 import type { McpToolSpec } from './spec.ts'
 import { isMcpForbidden, MCP_COLLECTION_VERBS, MCP_TOOLS } from './tools.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -88,7 +88,7 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
   } catch (error) {
     if (isShadeError(error)) {
       const refused = refusedAction(error)
-      if (refused && ctx?.actor) void countPermissionRefusal(ctx.db, ctx.actor, refused)
+      if (refused && ctx?.actor) void recordPermissionRefusal(ctx.db, { kind: 'permission', actor: ctx.actor, action: refused, reason: refusedReason(error), via: ctx.via })
       return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
     }
     // No stack traces or internals to the model.

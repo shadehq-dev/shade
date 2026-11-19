@@ -25,8 +25,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws; writes the event
     `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
-    `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
-    decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
+    `recordPermissionRefusal(db, { kind, actor | plugin, action, reason?, via? })` (an account's refusal, or a plugin's
+    acting as itself, decision 0008: counted per account or plugin per hour in `permission_refusals` or
+    `plugin_refusals`, and the hour's first audited through `recordRefusal` as `refusal.permission` or
+    `refusal.plugin`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
+    too for a reported plugin refusal: a job or hook that failed on one),
     `permissionRefusalSurges(db, since, now, atLeast)` and `pluginRefusalSurges(...)` (the counts the team's and the
     plugin manager's surge rules read),
     `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's

@@ -83,14 +83,27 @@ export const changedMeanwhile = (): ShadeError => conflict({ key: 'common.errors
 
 const REFUSED = Symbol('refused action')
 const REFUSED_PLUGIN = Symbol('refused plugin')
+const REFUSED_REASON = Symbol('refused reason')
+
+/** Who was refused besides the action, and why: the plugin acting as itself, the reason `decide()` or a check gave. */
+export interface RefusedBy {
+  plugin?: string | undefined
+  /** `switched-off`, `ceiling`, `not-granted`, `condition` (decision 0050 point 7), or a capability check's words. */
+  reason?: string | undefined
+}
 
 /**
  * FORBIDDEN for an actor whose role lacks `action` (thrown by `assertCan`). It carries the action, so the API can
- * count permission refusals per actor (decision 0019), and the plugin when a plugin acting as itself was refused, so
- * they are counted per plugin (decision 0008); other FORBIDDEN errors carry none.
+ * record permission refusals per actor (decision 0019 point 6), the plugin when a plugin acting as itself was refused,
+ * so they are recorded per plugin (decision 0008), and the reason when known (decision 0050 point 7); other FORBIDDEN
+ * errors carry none.
  */
-export function permissionRefused(action: string, message: string, plugin?: string): ShadeError {
-  return Object.assign(new ShadeError('FORBIDDEN', message), { [REFUSED]: action, ...(plugin ? { [REFUSED_PLUGIN]: plugin } : {}) })
+export function permissionRefused(action: string, message: string, by: RefusedBy = {}): ShadeError {
+  return Object.assign(new ShadeError('FORBIDDEN', message), {
+    [REFUSED]: action,
+    ...(by.plugin ? { [REFUSED_PLUGIN]: by.plugin } : {}),
+    ...(by.reason ? { [REFUSED_REASON]: by.reason } : {})
+  })
 }
 
 /** The action a permission refusal (`permissionRefused`) refused, or null for any other error. */
@@ -101,6 +114,11 @@ export function refusedAction(error: unknown): string | null {
 /** The plugin acting as itself that a permission refusal refused, or null (an account, or any other error). */
 export function refusedPlugin(error: unknown): string | null {
   return isShadeError(error) ? (error as ShadeError & { [REFUSED_PLUGIN]?: string })[REFUSED_PLUGIN] ?? null : null
+}
+
+/** Why a permission refusal (`permissionRefused`) refused, when it said, or null. */
+export function refusedReason(error: unknown): string | null {
+  return isShadeError(error) ? (error as ShadeError & { [REFUSED_REASON]?: string })[REFUSED_REASON] ?? null : null
 }
 /** The key of the sentence a VALIDATION error says when it has no other: "Invalid input". */
 export const INVALID_INPUT: MessageKey = { key: 'common.errors.invalidInput' }

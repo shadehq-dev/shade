@@ -353,7 +353,8 @@
         "ai": "AI",
         "maintenance": "Onderhoudsmodus",
         "backups": "Back-ups",
-        "breakers": "Externe diensten"
+        "breakers": "Externe diensten",
+        "refusal": "Geweigerd"
       },
       "verbs": {
         "read": "Bekijken",
@@ -416,7 +417,9 @@
         "suppressions": {
           "update": "Een adres blokkeren of deblokkeren"
         },
-        "reset": "Opnieuw proberen"
+        "reset": "Opnieuw proberen",
+        "permission": "Recht",
+        "plugin": "Plugin"
       }
     },
     "session": {

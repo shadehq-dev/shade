@@ -29,7 +29,7 @@ export function teamScopeOf(actor: Actor | null | undefined, action: 'team.manag
   throw permissionRefused(action, `Your role may not perform "${action}"`)
 }
 
-const outside = () => permissionRefused('team.manage', 'Your role manages only the team members of its plugin\'s roles')
+const outside = () => permissionRefused('team.manage', 'Your role manages only the team members of its plugin\'s roles', { reason: 'condition' })
 
 /** FORBIDDEN unless the scope may manage a member with this role (and custom role); an unknown member is outside too. */
 export function assertManages(scope: TeamScope, member: { role: string, customRole: string | null } | undefined): void {
