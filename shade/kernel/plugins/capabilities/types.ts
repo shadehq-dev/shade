@@ -98,6 +98,11 @@ export interface PluginCapabilities {
    */
   webhooks?: CapabilityEntry
   /**
+   * Messages to the team's chats (decision 0056): the kinds it sends, each with what it is about, each a line of the
+   * consent. Which channels take a kind is the admins' (the Channels screen). Trusted plugins only.
+   */
+  channels?: CapabilityEntry & { kinds: Record<string, string> }
+  /**
    * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
    * only. Was `events` until 16 November 2026.
    */
@@ -108,7 +113,7 @@ export interface PluginCapabilities {
    * point 21). Was `live` until 15 November 2026.
    */
   realtime?: CapabilityEntry
-  notify?: CapabilityEntry & { channels: string[] }
+  notify?: CapabilityEntry & { methods: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
   /** Lines from the `users` part and user routes: roles, scopes, can, users.roles.give, default, profile, tables, shared roles. */
@@ -138,7 +143,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'channels', 'subscribe', 'realtime', 'notify', 'email',
   'users', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]

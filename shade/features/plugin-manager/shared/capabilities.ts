@@ -77,6 +77,7 @@ export const NetworkParamsSchema = z.strictObject({
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
 // Their own features' (each gives the capability, review foundation 3); here too for the plugin manager's screens.
+export { ChannelsParamsSchema } from '../../channels/shared/index.ts'
 export { FilesParamsSchema } from '../../files/shared/index.ts'
 export { NotifyParamsSchema } from '../../notify/shared/index.ts'
 export { QueueParamsSchema } from '../../queue/shared/index.ts'

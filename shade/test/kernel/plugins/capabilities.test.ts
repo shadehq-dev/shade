@@ -118,7 +118,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       process: presence,
       queue: { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data },
       files: { maxBytes: 1024, data },
-      notify: { channels: ['email'] }
+      notify: { methods: ['email'] }
     }
     for (const name of ['process', 'queue', 'files', 'webhooks', 'users', 'rebuild'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', {}, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])

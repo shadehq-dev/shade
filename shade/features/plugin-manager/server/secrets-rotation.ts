@@ -10,6 +10,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { countOldProviderSecrets, readCoreSettings, resealProviderSecrets, writeCoreSettings } from '../../providers/server/index.ts'
 import { countOldTwoFactorSecrets, resealTwoFactorSecrets, type TeamAuthKeys } from '../../team/server/index.ts'
 import { countOldWebhookSecrets, resealWebhookSecrets } from '../../webhooks/server/index.ts'
+import { countOldChannelSecrets, resealChannelSecrets } from '../../channels/server/index.ts'
 import type { SecretsRotationStatus } from '../shared/secrets-rotation.ts'
 import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
@@ -59,7 +60,7 @@ export interface RotateSecretsResult {
   /** The current key's id (`secretKeyId`), as the values now carry it. */
   keyId: string
   /** Per store of core's: sealed again, left unreadable, left because it changed meanwhile. */
-  stores: { pluginSettings: SealedCount, providers: SealedCount, webhooks: SealedCount, twoFactor: SealedCount, oauthTokens: SealedCount }
+  stores: { pluginSettings: SealedCount, providers: SealedCount, webhooks: SealedCount, channels: SealedCount, twoFactor: SealedCount, oauthTokens: SealedCount }
   /** Each trusted plugin with `onSecretsRotated`: how many values it sealed again, or why it failed. */
   plugins: { plugin: string, resealed: number | null, error: string | null }[]
   /** Nothing is left: no value no key opens, none changed meanwhile, no plugin that failed. Recorded as finished. */
@@ -88,6 +89,7 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
     pluginSettings: await resealPluginSecrets(ctx.db, vault, batch),
     providers: await resealProviderSecrets(ctx.db, vault, batch),
     webhooks: await resealWebhookSecrets(ctx.db, vault, batch),
+    channels: await resealChannelSecrets(ctx.db, vault, batch),
     twoFactor: await resealTwoFactorSecrets(ctx.db, options.keys, batch),
     oauthTokens: await resealOAuthTokens(ctx.db, vault, batch)
   }
@@ -128,6 +130,7 @@ export async function secretsRotationStatus(ctx: ServiceContext, keys: TeamAuthK
     countOldPluginSecrets(ctx.db, vault),
     countOldProviderSecrets(ctx.db, vault),
     countOldWebhookSecrets(ctx.db, vault),
+    countOldChannelSecrets(ctx.db, vault),
     countOldTwoFactorSecrets(ctx.db, keys),
     countOldOAuthTokens(ctx.db, vault)
   ])

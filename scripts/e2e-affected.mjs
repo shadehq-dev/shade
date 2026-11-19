@@ -75,7 +75,7 @@ export const FEATURE_SPECS = {
   'privacy': ['privacy'],
   'providers': ['email', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
-  'queue': ['webhooks'],
+  'queue': ['webhooks', 'channels'],
   'realtime': ['user-routes', 'presence'],
   'references': ['media'],
   'retention': ['retention', 'trash'],
@@ -90,7 +90,9 @@ export const FEATURE_SPECS = {
   'tax': ['vat-rates'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
-  'webhooks': ['webhooks']
+  'webhooks': ['webhooks'],
+  // Channels (decision 0056): the team's chats.
+  'channels': ['channels']
 }
 
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
@@ -102,7 +104,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
-  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
+  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks'], 'channels': ['channels']
 }
 
 /**
@@ -118,7 +120,7 @@ export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets',
  */
 export const FIXTURE_SPECS = {
   'backfill-probe': ['data-migrations'],
-  'event-probe': ['plugins', 'webhooks'],
+  'event-probe': ['plugins', 'webhooks', 'channels'],
   'newsletter-probe': ['email-lists'],
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],

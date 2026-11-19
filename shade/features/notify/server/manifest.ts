@@ -10,7 +10,7 @@ registerCapability<NotifyParams>({
   feature: 'notify',
   untrusted: true,
   params: NotifyParamsSchema,
-  lines: linesWith('notify', params => params.channels),
+  lines: linesWith('notify', params => params.methods),
   canBeOptional: true,
   available: () => true
 })
