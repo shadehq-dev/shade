@@ -2,7 +2,7 @@
 /**
  * The preview route (C14): the address SHADE's Preview button and share links open, `/preview?token=…`, set as this
  * site's *Preview address* under SHADE's Settings → Other frontends. It shows an article's draft as its page would, or
- * an open release's articles (each opened with `&entry=<id>` under the same token). The token is in the address, so the
+ * a release's articles, or another set's (each opened with `&entry=<id>` under the same token). The token is in the address, so the
  * page is never cached or indexed and never sent on as a referrer (`previewHeaders()`, and the robots meta). 400
  * without a token; the expiry message for a link SHADE refuses (expired, revoked, or its maker may no longer read it).
  */
@@ -20,22 +20,22 @@ if ('status' in read) return new Response(read.message, { status: read.status, h
 const { preview } = read
 const locale = preview.locale ?? (await languages()).default
 const words = wordsIn(locale)
-const articles = preview.kind === 'release' ? preview.entries.filter(isArticle) : []
+const articles = preview.kind === 'set' ? preview.entries.filter(isArticle) : []
 const shown = preview.kind === 'entry'
   ? (isArticle(preview.entry) ? preview.entry : null)
   : articles.find(entry => entry.id === Astro.url.searchParams.get('entry')) ?? null
 const link = (id: string) => `/preview?token=${encodeURIComponent(token!)}&entry=${encodeURIComponent(id)}`
 ---
 
-<Layout title={shown?.data.title ?? (preview.kind === 'release' ? preview.name : words.preview)} locale={locale} noindex>
-  <p class="banner" role="status">{preview.kind === 'release' ? words.previewOfRelease.replace('{name}', preview.name) : words.previewOfDraft}</p>
+<Layout title={shown?.data.title ?? (preview.kind === 'set' ? preview.name : words.preview)} locale={locale} noindex>
+  <p class="banner" role="status">{preview.kind === 'set' ? words.previewOfSet.replace('{name}', preview.name) : words.previewOfDraft}</p>
   {shown && <ArticleView entry={shown} locale={locale} />}
-  {!shown && preview.kind === 'release' && (
+  {!shown && preview.kind === 'set' && (
     <ul>
       {articles.map(entry => <li><a href={link(entry.id)}>{entry.data.title}</a></li>)}
     </ul>
   )}
-  {preview.kind === 'release' && shown && <p><a href={`/preview?token=${encodeURIComponent(token!)}`}>{words.allInRelease}</a></p>}
+  {preview.kind === 'set' && shown && <p><a href={`/preview?token=${encodeURIComponent(token!)}`}>{words.allInSet}</a></p>}
 </Layout>
 
 <style>

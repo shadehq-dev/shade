@@ -99,7 +99,12 @@ export const EntryListQuery = ListQuery.omit({ order: true }).extend({
   /** Drafts (working copies), only published entries, or both. Admin default: `any`. */
   status: z.enum(['draft', 'published', 'any']).default('any'),
   /** How deep relations are populated with the related entries (0 = ids only). */
-  depth: z.coerce.number().int().min(0).max(2).default(0)
+  depth: z.coerce.number().int().min(0).max(2).default(0),
+  /**
+   * Only these entries, a comma list of at most 1000 ids (a plugin's entry column filter, E4 point 3); an id that is no
+   * entry's matches nothing. With the other filters, search and sort as usual.
+   */
+  ids: z.string().max(40_000).transform(value => value.split(',').map(id => id.trim()).filter(Boolean)).pipe(z.array(z.string().max(200)).max(1000)).optional()
 })
 export type EntryListQuery = z.infer<typeof EntryListQuery>
 

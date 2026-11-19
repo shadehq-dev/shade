@@ -10,13 +10,14 @@ import { localParts } from '../../../../kernel/time.ts'
 import { addToRelease, createRelease, publishRelease } from '../../../../features/publishing/server/releases.ts'
 import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'
 import { cancelSchedule, createSchedule } from '../../../../features/publishing/server/scheduled-publications.ts'
-import { versionsAwaitingPublish } from '../../../../features/publishing/server/waiting.ts'
+import { versionsAwaitingPublish } from '../../../../features/entries/server/waiting.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
- * an entry's versions (the website's local styles of its nodes) stays while one of them has it.
+ * an entry's versions (the website's local styles of its nodes) stays while one of them has it. Every owner's, a union:
+ * core's publishing (its releases, schedules and reviews) and each plugin's `keptVersions` (E4 point 2).
  */
 describe('versions waiting to be published', () => {
   let test: TestDatabase
@@ -121,6 +122,21 @@ describe('versions waiting to be published', () => {
       expect([name, await kept]).toEqual([name, 'CONFLICT'])
       expect(await versionsAwaitingPublish(test.db, PAGES, page.id)).toEqual([])
     }
+  })
+
+  it('adds what a plugin waits to publish, for as long as the plugin is loaded', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Summer', slug: 'summer' } })
+    const v1 = page.meta.latestVersionId!
+    const release = await createRelease(admin(), { name: 'Summer' })
+    await addToRelease(admin(), release.id, { collection: PAGES, id: page.id })
+    const v2 = (await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Summer 2' }, baseVersionId: v1 })).meta.latestVersionId!
+    // The plugin waits for V2 (in capitals, as some column might keep it) and for V1 too: each once.
+    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection, entryId) => sql`select lower(v) from (values (${v2.toUpperCase()}), (${v1})) as kept(v) where ${collection} = ${PAGES} and ${entryId ?? page.id} = ${page.id}` } })
+    expect(await versionsAwaitingPublish(test.db, PAGES, page.id)).toEqual([v1, v2].sort())
+    expect(await versionsAwaitingPublish(test.db, POSTS, page.id)).toEqual([])
+    // Loaded again without it: only the release's.
+    await loadEntryProbe(test.db)
+    expect(await versionsAwaitingPublish(test.db, PAGES, page.id)).toEqual([v1])
   })
 
   it('leaves out unpublishing: a release item or a schedule that takes the entry off keeps no version', async () => {

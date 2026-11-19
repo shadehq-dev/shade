@@ -64,6 +64,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Admin screens:** `shade/features/entries/admin/pages/collections/[slug]/index.vue` (list) and `[id].vue`
   (editor), plus `components/EntryForm.vue`. The editor's publish bar follows one publish state, `publishStateOf` and
   `publishButtonOf` (`shared/publish-state.ts`: new, draft, published, changed), with a busy overlay for publishing.
+  - Plugins' slots (batch E4 point 3, experimental; the `admin` part, `plugin-manager/README.md`): the editor mounts
+    `entryActions` next to Publish and `entryChips` in its status row (`PluginEntrySlots`, apps/admin), each given the
+    entry, `canPublish` and `dirty` and loading the entry again on `changed`; the list shows `entryColumns` as badges
+    from the plugin's route (asked once per page with `?collection=&ids=`) and offers their filters, which narrow the
+    list through the list query's `ids` (a comma list of at most 1000 ids, `EntryListQuery`).
   - Sidebar and collection list: `apps/admin/app/composables/useCollections.ts` and `layouts/default.vue`.
   - Client-side permissions: `apps/admin/app/plugins/plugin-permissions.ts`.
 - **Item templates:** the website plugin's `server/pages.ts` (its save and publish checks) and
@@ -172,6 +177,23 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - **Rebuilds**: asked for from the entries' events by publishing (`publishing/server/rebuild-events.ts`, decision
   0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
+- **Publishing several at once** (batch E4 point 1; `@shadestack/plugin-sdk/server`, experimental): `publishMany(ctx,
+  items, { note, around })` (`server/publish-many.ts`). Each publish item's prechecks run first (`precheckPublish`),
+  then one transaction (`inTransaction`) runs `around(tx, publish)`: the caller locks and checks its own rows, calls
+  `publish()` and writes its outcome. `publish()` runs every item as a savepoint through `deferredContext`
+  (`server/deferred.ts`: the rebuilds wait for the commit), skipping what is already in the wanted state; any failure
+  throws VALIDATION `entries.errors.nothingPublished` with one issue per failing item (`path` its `key`, the message
+  `<title>: <reason>`, `reasonOf` in `server/failure-reason.ts`), so nothing goes live. Each item's permission is its
+  publish service's, as the actor. Core's releases publish through it (`publishing/server/releases.ts`). Tested in
+  `shade/test/features/entries/server/publish-many.test.ts` and the releases' tests.
+- **Versions waiting to be published** (batch E4 point 2): `server/waiting.ts` keeps who waits for which versions, by
+  owner: core's parts with `registerKeptVersions(part, query)` (publishing's releases, schedules and reviews,
+  `publishing/server/kept-data.ts`), trusted plugins with the manifest's `keptVersions` (`server/manifest.ts`,
+  experimental: `(db, collection, entryId?)` giving a select of one column of lowercase version ids). `keptVersionsQuery`
+  unions them for the versions' retention (`kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
+  id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
+  (`lockLatestVersion`, SDK, experimental). Tested in `shade/test/features/entries/server/waiting.test.ts` and
+  `shade/test/features/retention/server/retention.test.ts`.
 
 ### Tests
 
@@ -507,8 +529,9 @@ Facts the guide used to give, kept here for developers.
   its versions by cascade; version references are set to null when media or items are deleted.
 - The site reads published versions only: the website plugin's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
-  thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
-  them, `registerKeptVersions`, as a query the purge's own DELETE runs, so one kept while it runs is seen).
+  thinned by retention kind `versions`, never one something waits to publish (core's parts register theirs with
+  `registerKeptVersions`, plugins through `keptVersions`, `server/waiting.ts`, as queries the purge's own DELETE runs,
+  so one kept while it runs is seen).
 - In each change's transaction, an event of the bus (decision 0051, P2b part 1): `entries.entry.saved` (created, saved,
   translated, restored from the trash or an earlier version), `.published`, `.unpublished` and `.deleted` (moved to the
   trash), with the subject `{ type: <collection>, id }`. It stores the version it is about, never the entry (64 KB at

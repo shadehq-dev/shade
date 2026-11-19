@@ -531,6 +531,9 @@
         "contactPanels": "Panels on a contact of the People screen, for the team members who may see them",
         "organisationPanels": "Panels on an organisation of the Organisations screen, for the team members who may see them",
         "settings": "Sections of the Settings screen, for admins only",
+        "entryActions": "Buttons beside Publish in the entry editor, for the team members who may see them",
+        "entryChips": "Labels in the entry editor's status row, for the team members who may see them",
+        "entryColumns": "Columns in the lists of entries, for the team members who may see them",
         "none": "Only on its own pages."
       },
       "afterRestart": "It runs after the next restart.",

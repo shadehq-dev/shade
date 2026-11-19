@@ -14,8 +14,8 @@ const WORDS = {
     languages: 'Talen',
     preview: 'Voorbeeld',
     previewOfDraft: 'Voorbeeld van een concept: nog niet gepubliceerd.',
-    previewOfRelease: 'Voorbeeld van de release {name}: nog niet gepubliceerd.',
-    allInRelease: 'Alles in deze release'
+    previewOfSet: 'Voorbeeld van {name}: nog niet gepubliceerd.',
+    allInSet: 'Alles in dit voorbeeld'
   },
   en: {
     articles: 'Articles',
@@ -31,8 +31,8 @@ const WORDS = {
     languages: 'Languages',
     preview: 'Preview',
     previewOfDraft: 'Preview of a draft: not published yet.',
-    previewOfRelease: 'Preview of the release {name}: not published yet.',
-    allInRelease: 'Everything in this release'
+    previewOfSet: 'Preview of {name}: not published yet.',
+    allInSet: 'Everything in this preview'
   }
 } as const
 

@@ -104,7 +104,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `listReviewRequests`, `getReviewQueue` (pending requests the actor may publish, plus the pending AI changes:
     the ai part sits above publishing, so it registers `listAiChanges` with `registerPendingAiChanges`),
     `countReviewQueue`, `approveReview` (approves and publishes the submitted version in one transaction, through
-    `deferredContext` as a release publishes its items: a request withdrawn meanwhile is refused, never left live
+    `deferredContext` (entries) as `publishMany` publishes a release's items: a request withdrawn meanwhile is refused, never left live
     under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher; CONFLICT when
     decided meanwhile). The queue and its count filter on the collections the reviewer may publish in SQL, before the
     queue's limit of 200; the count loads no request. A deleted entry's pending requests are withdrawn
@@ -133,19 +133,27 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`preview_path`, *Preview address*), where core's previews go, and its *Links page* (`links_path`): SHADE's signed
   links land on `<origin><linksPath>?owner=…&purpose=…&token=…` when a frontend declares one (the first by name when
   several do; `registerLinkLanding` in `server/frontends.ts`, decision 0055 point 7.8), else on SHADE's own page.
-- **Core previews of entries and releases** (C14, built in T1; decisions 0013 point 14 and 0017 point 3):
-  `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `PreviewLinkResult`, `PreviewShare`,
-  `ContentPreview`, `ContentPreviewQuery`), `server/previews.sql.ts` (`preview_shares`: share links, never their token),
-  `server/previews.ts`:
+- **Core previews of entries and version sets** (C14, built in T1; decisions 0013 point 14 and 0017 point 3; sets batch
+  E4 point 4): `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `CreateSetPreviewInput`,
+  `PreviewLinkResult`, `PreviewShare`, `ContentPreview` with `kind` `entry` or `set`, `ContentPreviewQuery`),
+  `server/previews.sql.ts` (`preview_shares`: share links, never their token; an entry's by `collection`, `entry_id`
+  and `version_id`, a set's by `plugin` and `subject`), `server/preview-sets.ts` (who gives version sets: the manifest's
+  `previewSets`, registered by `server/manifest.ts`, and core's releases as `core:releases`), `server/previews.ts`:
   - `createEntryPreview` and `createReleasePreview` (a signed-in admin or editor with `content.read` and the read
     actions of what it shows; a collection with a public API and drafts; an open release) sign core's token
     (`PreviewTokens.signCore`, preview part) for `<origin><previewPath>?token=…`: 10 minutes, or `shareHours` (1 to
     168) for a share link kept in `preview_shares`. Audited as `content.preview`.
+  - `createSetPreview(ctx, { subject, frontendId?, locale?, shareHours? })` (SDK, experimental): the same for one of
+    the context's plugin's version sets, read from its `previewSets` as the maker first. `createReleasePreview` is
+    core's own set, `core:releases`, until the editorial plugin gives releases.
   - `readContentPreview` (`GET /api/v1/content/preview`, read token): verifies the token, a share not revoked, the
     frontend still previewing, and its maker (`readingActorOf`, team) still active; then reads as the maker, so
-    their role, custom role and field rules apply now (`previewEntryVersion`, entries). A release gives its items'
+    their role, custom role and field rules apply now (`previewEntryVersion`, entries). A set is asked of its owner
+    again, as the maker in the plugin's context (null, or the plugin off: the expiry message), and gives its items'
     versions and what it unpublishes; FORBIDDEN as the maker becomes the expiry message (UNAUTHORIZED).
-  - `listPreviewShares` (the newest 100), `revokePreviewShare` (its maker, or the collection's update action / `releases.manage`;
+  - `listPreviewShares` (the newest 100; an entry's or a release's), `listSetPreviewShares(ctx, subject)` (SDK, a
+    plugin's set's), `revokePreviewShare` (its maker, or the collection's update action, `releases.manage` for a
+    release's, and for a plugin's set the plugin in its own context after its own manage check; SDK, experimental;
     audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a plugin's own token
     at a frontend's preview route; SDK, experimental).
   - Routes: `POST /api/collections/:slug/:id/preview`, `POST /api/releases/:id/preview`, `DELETE
@@ -171,23 +179,22 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `ReleaseWithItems`, `ReleaseMembership`); actions `releases.read` and `releases.manage` in
     `shade/kernel/actions.ts` (editors by default; on MCP's forbidden list);
   - tables: `server/releases.sql.ts` (`releases`, `release_entries` with the `version_id` kept when an item is added);
-  - service: `server/releases.ts`. `publishRelease` runs every item's publish service (`publishPage`,
-    `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
-    (their own transactions become savepoints), and whose `rebuild` collects what to replay after the commit; the
-    events are written in the transaction, so their deliveries follow its commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
-    kept in `releases.error` while the release is still open (never on one another publish put live meanwhile). Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
-    plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
-    them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT. Its schedule is marked
+  - service: `server/releases.ts`. `publishRelease` publishes its items through entries' `publishMany` (batch E4
+    point 1): the items' prechecks first, then one transaction in which its `around` locks the release, checks its
+    items are the ones checked (else CONFLICT) and, after `publish()`, marks it published. Failures are collected per
+    item (issue path = the item's id) and roll everything back; the reasons are kept in `releases.error` while the
+    release is still open (never on one another publish put live meanwhile). Its schedule is marked
     done in the same transaction, also one the scheduler had claimed, so a run after a crash finds nothing to do.
     Adding, taking out and deleting lock the release (`FOR UPDATE`) and check it is still open inside their
     transaction, so nothing changes a release a publish holds or finished; adding takes an advisory lock on the item and
     looks again for an open release that has it, so an item is in one open release at most. Ids that are no uuid are
     NOT_FOUND, here and in reviews and schedules;
-  - `server/waiting.ts`: `versionsAwaitingPublish(db, collection, id)` (in the plugin SDK), the versions an open
-    release, a pending schedule or a pending review keeps. Each of them keeps the version it read only after reading
+  - `server/kept-data.ts`: the versions an open release, a pending schedule or a pending review keeps, registered with
+    entries (`registerKeptVersions`, batch E4 point 2), which lists them in `versionsAwaitingPublish` (in the plugin
+    SDK) and keeps them through the versions' retention. Each of them keeps the version it read only after reading
     it again in its own transaction with the entry's row locked (`lockLatestVersion` in `entries/server`, `FOR SHARE`
     against a save's `FOR UPDATE`), and refuses with CONFLICT when a save came in between, so a save's checks never
-    miss a version about to be kept (`waiting.test.ts`);
+    miss a version about to be kept (`shade/test/features/entries/server/waiting.test.ts`);
   - scheduling: `ScheduleTarget` has `{ type: 'release', id }` (publish only); `runDueSchedules` calls
     `publishRelease` as the scheduling editor, now with their custom role (`actorOf` from `team.ts`);
   - API: `GET /api/releases?status=`, `GET /api/releases/for?collection=&id=`, `POST /api/releases`,

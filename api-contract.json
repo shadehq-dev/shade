@@ -1872,6 +1872,13 @@
             "type": "integer"
           }
         },
+        "query ids": {
+          "required": false,
+          "schema": {
+            "maxLength": 40000,
+            "type": "string"
+          }
+        },
         "query page": {
           "required": false,
           "schema": {

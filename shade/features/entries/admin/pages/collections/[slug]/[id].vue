@@ -24,6 +24,8 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   disabled; a save sends neither, and the server keeps them as stored.
  * - Entry limits of the member's custom role (decision 0006 point 17): an entry outside them (`meta.limited`) is shown
  *   to view, with a note, and nothing that changes it is offered. Admins see and change the entry's groups.
+ * - Plugins (decision 0009; E4): their panels beside the form, their actions next to Publish and their chips in the
+ *   status row (`admin.panels`, `entryActions`, `entryChips`).
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -165,8 +167,9 @@ await load()
 watch([id, language], () => load())
 
 /**
- * The plugins' panels beside this editor (decision 0009). One that changed the entry through the API asks for it to be
- * loaded again; with unsaved changes the editor keeps them, and saving meets the usual conflict instead.
+ * The plugins' panels beside this editor (decision 0009), and their actions and chips (`PluginEntrySlots`, E4). One
+ * that changed the entry through the API asks for it to be loaded again; with unsaved changes the editor keeps them,
+ * and saving meets the usual conflict instead.
  */
 const panels = usePluginParts().panelsFor(() => slug)
 async function onPanelChanged() {
@@ -511,6 +514,18 @@ watch([headerWidth, buttonsWidth, title], async () => {
       :key="`release-${refreshes}`"
       :collection="slug"
     />
+    <!-- Plugins' chips (E4; experimental): read again after a publish or unpublish, as the release's. -->
+    <PluginEntrySlots
+      v-if="!isNew && entry"
+      :key="`chips-${refreshes}`"
+      kind="entry-chip"
+      :collection="slug"
+      :drafts="drafts"
+      :entry="entry"
+      :can-publish="verb('publish')"
+      :dirty="dirty"
+      @changed="onPanelChanged"
+    />
   </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
@@ -544,6 +559,18 @@ watch([headerWidth, buttonsWidth, title], async () => {
             />
             <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :key="`schedule-${refreshes}`" :target="{ type: 'entry', collection: slug, id: entry.id }" />
             <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
+            <!-- Plugins' actions next to Publish (E4; experimental), such as scheduling or adding to a release. -->
+            <PluginEntrySlots
+              v-if="!isNew && entry"
+              :key="`actions-${refreshes}`"
+              kind="entry-action"
+              :collection="slug"
+              :drafts="drafts"
+              :entry="entry"
+              :can-publish="verb('publish')"
+              :dirty="dirty"
+              @changed="onPanelChanged"
+            />
             <!-- Core previews (C14): a collection with a public API, on a frontend with a preview route. -->
             <PreviewButton v-if="drafts && !isNew && entry && collection?.publicApi && can('content.read')" :target="{ collection: slug, id: entry.id, locale: language }" :save="saveFirst" />
             <UButton

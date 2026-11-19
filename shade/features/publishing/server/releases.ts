@@ -2,16 +2,14 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { deferredContext } from './deferred.ts'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { reasonOf } from './failure-reason.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server/index.ts'
+import { getEntry, lockLatestVersion, publishMany, resolveModel, titleOf } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import {
   AddToReleaseInput,
@@ -276,52 +274,12 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
   return getRelease(ctx, releaseId)
 }
 
-/** Whether a publish item is live already as it would put it (the version kept when it was added; older rows have none: the latest then). */
-const isLive = (item: ItemRow, state: ItemState) => state.status === 'published' && state.publishedVersionId === (item.versionId ?? state.latestVersionId)
-
-/** A refusal (a `ShadeError`) is left out, for the transaction to give again with its reason; anything else (the database) is thrown. */
-const refusedAsNull = (error: unknown): null => {
-  if (isShadeError(error)) return null
-  throw error
-}
-
-/**
- * The prechecks of the release's publish items (decision 0013), run before its transaction so slow checks (the website's
- * accessibility check) hold no lock and no connection while they run; by item id. An item whose prechecks failed is
- * left out: in the transaction its publish runs them again, and refuses as quickly (no version, an invalid one).
- */
-async function precheckItems(ctx: ServiceContext, items: readonly ItemRow[]): Promise<Map<string, Prechecked | null>> {
-  const prechecked = new Map<string, Prechecked | null>()
-  for (const item of items) {
-    if (item.action !== 'publish') continue
-    // One that can't be read now (gone, not the caller's) fails in the transaction, with its reason.
-    const state = await stateOf(ctx, item.collection, item.entryId).catch(refusedAsNull)
-    if (!state || state.status === 'missing' || isLive(item, state)) continue
-    const found = await precheckPublish(ctx, item.collection, item.entryId, item.versionId ? { versionId: item.versionId } : {}).then(result => ({ result }), refusedAsNull)
-    if (found) prechecked.set(item.id, found.result)
-  }
-  return prechecked
-}
-
-/** Runs one item inside the release's transaction (as a savepoint), with its prechecks. Skips what is already in the wanted state. */
-async function runItem(ctx: ServiceContext, item: ItemRow, note: string, prechecked: ReadonlyMap<string, Prechecked | null>): Promise<void> {
-  const state = await stateOf(ctx, item.collection, item.entryId)
-  if (item.action === 'publish') {
-    if (isLive(item, state)) return
-    const input = { note, ...(item.versionId ? { versionId: item.versionId } : {}) }
-    if (prechecked.has(item.id)) await publishEntryPrechecked(ctx, item.collection, item.entryId, input, prechecked.get(item.id)!)
-    else await publishEntry(ctx, item.collection, item.entryId, input)
-    return
-  }
-  if (state.status !== 'published') return
-  await unpublishEntry(ctx, item.collection, item.entryId)
-}
-
 /**
  * Publishes a release: every item published or unpublished in one transaction, all or nothing.
  * - Permission: `releases.manage`, and each item's publish permission (checked by its publish service).
  *   NOT_FOUND; CONFLICT when already published; VALIDATION when it is empty, or when any item cannot go live: then
- *   nothing changed, the issues name each failing item (path = its id), and the release keeps the reason in `error`.
+ *   nothing changed, the issues name each failing item (path = its id), and the release keeps the reason in `error`
+ *   (`publishMany`, entries).
  * - The items' publish prechecks (the website's accessibility check) run first, before the transaction, so they hold
  *   no lock on the release or its items; CONFLICT when its items changed meanwhile (and nothing is published).
  * - The items' rebuild requests run, and their events are delivered, once the transaction committed; a pending schedule is marked done.
@@ -333,46 +291,39 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const release = await rowOf(ctx, id)
   assertOpen(release)
 
-  const failures: { path: string, message: string }[] = []
+  let failures: string[] = []
   const itemNote = `Release "${release.name}"${note ? `: ${note}` : ''}`
   const itemsOf = (db: DbOrTx) => db.select().from(releaseEntries).where(eq(releaseEntries.releaseId, id)).orderBy(asc(releaseEntries.addedAt))
   const fingerprint = (items: readonly ItemRow[]) => JSON.stringify(items.map(item => [item.id, item.action, item.versionId]).sort())
   const before = await itemsOf(ctx.db)
-  const prechecked = await precheckItems(ctx, before)
-  let flush = async () => {}
+  // Its items through `publishMany` (prechecked first, then one transaction), each named by its id in the issues.
+  const items = before.map(item => ({ key: item.id, collection: item.collection, id: item.entryId, action: item.action as ReleaseEntryAction, versionId: item.versionId }))
   try {
-    await inTransaction(ctx, async ({ db: tx }) => {
-      await lockOpen(tx, id)
-      const items = await itemsOf(tx)
-      if (!items.length) throw validation({ key: 'publishing.errors.releaseEmpty' }, 'Add a page or entry to the release first')
-      // Its items as they were checked, or none of them goes live.
-      if (fingerprint(items) !== fingerprint(before)) throw conflict({ key: 'publishing.errors.releaseChanged' }, 'The release changed while its items were being checked: publish it again')
-
-      // The publish services run on this transaction (theirs become savepoints); rebuilds and event deliveries wait for the commit.
-      const deferred = deferredContext(ctx, tx)
-      flush = deferred.flush
-      const inner = deferred.inner
-      for (const item of items) {
+    await publishMany(ctx, items, {
+      note: itemNote,
+      around: async (tx, publish) => {
+        await lockOpen(tx, id)
+        const now = await itemsOf(tx)
+        if (!now.length) throw validation({ key: 'publishing.errors.releaseEmpty' }, 'Add a page or entry to the release first')
+        // Its items as they were checked, or none of them goes live.
+        if (fingerprint(now) !== fingerprint(before)) throw conflict({ key: 'publishing.errors.releaseChanged' }, 'The release changed while its items were being checked: publish it again')
         try {
-          await runItem(inner, item, itemNote, prechecked)
-        } catch (cause) {
-          const title = await stateOf(inner, item.collection, item.entryId).then(state => state.title, () => '')
-          failures.push({ path: item.id, message: `${title || item.entryId}: ${reasonOf(cause)}` })
+          await publish()
+        } catch (error) {
+          if (isShadeError(error) && error.issues) failures = error.issues.map(issue => issue.message)
+          throw error
         }
+        await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: teamMemberIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
+        const s = scheduledPublications
+        // Also one the scheduler claimed: the outcome commits with the publish, so a run after a crash finds nothing to do.
+        await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), inArray(s.status, ['pending', 'running'])))
+        await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${now.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: now.length, ...(note ? { note } : {}) } })
       }
-      if (failures.length) throw validation({ key: 'publishing.errors.nothingPublished' }, 'Nothing was published: some pages or entries cannot go live yet', failures)
-
-      await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: teamMemberIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
-      const s = scheduledPublications
-      // Also one the scheduler claimed: the outcome commits with the publish, so a run after a crash finds nothing to do.
-      await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), inArray(s.status, ['pending', 'running'])))
-      await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${items.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: items.length, ...(note ? { note } : {}) } })
     })
   } catch (error) {
     // Only on a release still open: one another publish put live meanwhile keeps no error of this one.
-    if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(and(eq(releasesTable.id, id), eq(releasesTable.status, 'open')))
+    if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.join('\n').slice(0, 2000) }).where(and(eq(releasesTable.id, id), eq(releasesTable.status, 'open')))
     throw error
   }
-  await flush()
   return getRelease(ctx, id)
 }

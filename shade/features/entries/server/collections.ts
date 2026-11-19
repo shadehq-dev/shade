@@ -2,11 +2,11 @@ import { buildEntrySchema, columnName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
 import type { ListQuery, Paginated, ValidationIssue } from '../../../kernel/common.ts'
-import { and, count, eq, ne, sql, type SQL } from 'drizzle-orm'
-import type * as z from 'zod'
+import { and, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
+import * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { pageOf } from '../../../kernel/service-helpers.ts'
+import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping.ts'
 import { hasTranslatable } from '../../../fields/index.ts'
@@ -63,9 +63,9 @@ export { deleteEntry } from './trash.ts'
 
 /*
  * List queries reach the services already parsed (routes decode `where` from its JSON string; MCP passes
- * objects), so the services re-validate the parsed shape with `where` as an object.
+ * objects), so the services re-validate the parsed shape with `where` as an object and `ids` as a list.
  */
-const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional() })
+const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional(), ids: z.array(z.string().max(200)).max(1000).optional() })
 export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
 
 /**
@@ -215,6 +215,11 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
     ? { condition: parsed.search ? searchSql(visible, table, parsed.search) ?? sql`false` : undefined, order: undefined }
     : await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
   const conditions: (SQL | undefined)[] = [whereSql(visible, table, parsed.where), found.condition, notTrashed(model)]
+  // Only the entries named (a plugin's column filter, E4 point 3): ids that are no entry's match nothing.
+  if (parsed.ids) {
+    const keys = parsed.ids.map(id => normalizeUuid(id)).filter((key): key is string => !!key)
+    conditions.push(keys.length ? inArray(idColumn(model), keys) : sql`false`)
+  }
   if (parsed.status !== 'any') {
     if (!model.drafts) {
       if (parsed.status === 'draft') return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }

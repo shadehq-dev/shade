@@ -63,6 +63,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listChannelKinds: checks(),
   listChannels: checks(),
   previewFrontends: checks(),
+  createSetPreview: checks({ subject: 'release-1' }),
+  listSetPreviewShares: checks('release-1'),
   previewLinkFor: checks({ subject: 'page', versionId: ID }),
   readContentPreview: checks({ token: 'x' }),
   revokePreviewShare: checks(ID),
@@ -250,6 +252,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginPackagesSite: checks(),
   previewPurge: checks(),
   publishEntry: checks(PROBE_COLLECTION, ID),
+  publishMany: refuses('UNAUTHORIZED', undefined, 'each item\'s publish service checks its own permission as the actor, and a refusal is that item\'s issue: nothing goes live (E4 point 1)', [[{ key: 'a', collection: PROBE_COLLECTION, id: ID, action: 'publish' }]]),
   publishRelease: checks(),
   purgeExpired: checks(),
   raiseAlert: checks('plugin-health', { count: 1, items: [], actorIds: [] }),
@@ -621,6 +624,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   touchProcessStatus: internal(`${CORE_WORK}: the worker marks its processes' rows as seen`),
   untrustedPluginsVersion: internal(PLUGIN_LOADER),
   untrustedSwitchState: internal(PLUGIN_LOADER),
-  versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
+  lockLatestVersion: internal('the latest version of an entry, its row locked in the caller\'s transaction, read by a service that checked already before it keeps that version (decision 0012 point 3)'),
+  versionsAwaitingPublish: internal('the version ids a release, schedule, review or plugin holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
   accountRolesFor: internal('a user\'s roles for a plugin, read by a user route that knows its user already (decision 0011)')
 }

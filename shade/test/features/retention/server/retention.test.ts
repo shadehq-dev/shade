@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
@@ -169,6 +170,22 @@ describe('retention', () => {
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
       const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
       expect(left).toEqual([scheduled, reviewed, released, latest].sort())
+    } finally {
+      resetEntryProbe()
+    }
+  })
+
+  it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
+    let waited = ''
+    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } })
+    try {
+      const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-kept', date: '2026-01-01' } })
+      waited = entry.meta.latestVersionId!.toUpperCase()
+      const dropped = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: entry.meta.latestVersionId })).meta.latestVersionId!
+      const latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 3' }, baseVersionId: dropped })).meta.latestVersionId!
+      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
+      expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([entry.meta.latestVersionId!, latest].sort())
     } finally {
       resetEntryProbe()
     }

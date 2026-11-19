@@ -4,7 +4,7 @@ import type { AdminPartKind, FieldDescriptor, PluginPackageAdmin, PluginWidgetSi
 import { parts as devParts } from '#build/shade-dev-plugin-parts.mjs'
 import type { ClientPluginCollections, ClientPluginParts, ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
-/** One plugin's dashboard widget, entry panel or settings section, ready to mount inside its error boundary (PluginPart). */
+/** One plugin's dashboard widget, entry panel, settings section or entry action or chip, ready to mount inside its error boundary (PluginPart). */
 export interface PluginPartItem {
   plugin: string
   kind: AdminPartKind
@@ -13,13 +13,14 @@ export interface PluginPartItem {
   label: string
   /** The action an editor needs to see it; settings sections need `plugins.manage`. */
   requires: string
-  /** A widget's default size on the dashboard (decision 0009 point 22); `wide` for the others. */
+  /** A widget's default size on the dashboard (decision 0009 point 22); `wide` for the others (`small` for panels and the entry editor's slots). */
   size: PluginWidgetSize
   /** A widget's: what it shows, the sizes it may take, whether it is in the default layout, its settings' fields. */
   description?: string
   sizes?: PluginWidgetSize[]
   inDefault?: boolean
   settings?: FieldDescriptor[]
+  /** A panel's collections; an entry action's or chip's, empty for every collection with drafts. */
   collections: string[]
   /** Loads its component: a server package's compiled module, or a development plugin's file. */
   load: () => Promise<Component>
@@ -64,14 +65,18 @@ export function usePluginContributions() {
       ...plugin.panels.map(panel => ({ plugin: plugin.plugin, kind: 'panel' as const, ...panel, size: 'small' as const, load: devPart(plugin.plugin, 'panel', panel.id) })),
       ...plugin.contactPanels.map(panel => ({ plugin: plugin.plugin, kind: 'contact-panel' as const, ...panel, size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'contact-panel', panel.id) })),
       ...plugin.organisationPanels.map(panel => ({ plugin: plugin.plugin, kind: 'organisation-panel' as const, ...panel, size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'organisation-panel', panel.id) })),
-      ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) }))
+      ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) })),
+      ...(plugin.entryActions ?? []).map(slot => ({ plugin: plugin.plugin, kind: 'entry-action' as const, ...slot, label: slot.id, size: 'small' as const, load: devPart(plugin.plugin, 'entry-action', slot.id) })),
+      ...(plugin.entryChips ?? []).map(slot => ({ plugin: plugin.plugin, kind: 'entry-chip' as const, ...slot, label: slot.id, size: 'small' as const, load: devPart(plugin.plugin, 'entry-chip', slot.id) }))
     ]),
     ...(packages.value ?? []).flatMap(pkg => [
       ...pkg.widgets.map(({ module, ...widget }) => ({ plugin: pkg.name, kind: 'widget' as const, ...widget, collections: [], load: importModule(module) })),
       ...pkg.panels.map(panel => ({ plugin: pkg.name, kind: 'panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'small' as const, collections: panel.collections, load: importModule(panel.module) })),
       ...pkg.contactPanels.map(panel => ({ plugin: pkg.name, kind: 'contact-panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'wide' as const, collections: [], load: importModule(panel.module) })),
       ...pkg.organisationPanels.map(panel => ({ plugin: pkg.name, kind: 'organisation-panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'wide' as const, collections: [], load: importModule(panel.module) })),
-      ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: importModule(section.module) }))
+      ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: importModule(section.module) })),
+      ...(pkg.entryActions ?? []).map(slot => ({ plugin: pkg.name, kind: 'entry-action' as const, id: slot.id, label: slot.id, requires: slot.requires, size: 'small' as const, collections: slot.collections, load: importModule(slot.module) })),
+      ...(pkg.entryChips ?? []).map(slot => ({ plugin: pkg.name, kind: 'entry-chip' as const, id: slot.id, label: slot.id, requires: slot.requires, size: 'small' as const, collections: slot.collections, load: importModule(slot.module) }))
     ])
   ])
 
@@ -81,5 +86,11 @@ export function usePluginContributions() {
     ...(packages.value ?? []).flatMap(pkg => pkg.listActions.map(action => ({ plugin: pkg.name, ...action })))
   ])
 
-  return { packages, sidebar, collections, parts, listActions }
+  /** Columns in core's entry list (E4; experimental): data, not components; core shows their values as badges. */
+  const entryColumns = computed(() => [
+    ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => (plugin.entryColumns ?? []).map(column => ({ plugin: plugin.plugin, ...column }))),
+    ...(packages.value ?? []).flatMap(pkg => (pkg.entryColumns ?? []).map(column => ({ plugin: pkg.name, ...column })))
+  ])
+
+  return { packages, sidebar, collections, parts, listActions, entryColumns }
 }

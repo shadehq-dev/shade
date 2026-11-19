@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forPlugin, pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -8,13 +9,13 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/au
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createFrontend } from '../../../../features/publishing/server/frontends.ts'
-import { createEntryPreview, createReleasePreview, listPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/publishing/server/previews.ts'
+import { createEntryPreview, createReleasePreview, createSetPreview, listPreviewShares, listSetPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/publishing/server/previews.ts'
 import { addToRelease, createRelease } from '../../../../features/publishing/server/releases.ts'
 import { createPreviewTokens, readPreviewToken } from '../../../../features/preview/server/preview.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-/* Core previews of entries and releases (C14): links, share links, and the content API's read of them. */
+/* Core previews of entries and version sets (C14; sets E4 point 4): links, share links, and the content API's read of them. */
 
 const SECRET = 'a-preview-secret-of-at-least-32-characters'
 
@@ -123,8 +124,75 @@ describe('core previews (C14)', () => {
     await addToRelease(eva, release.id, { collection: POSTS, id: live.id, action: 'unpublish' })
     const link = await createReleasePreview(eva, release.id, { locale: 'nl' })
     const shown = await readContentPreview(reader(), { token: tokenOf(link.url) })
-    expect(shown).toMatchObject({ kind: 'release', name: 'December', removed: [{ collection: POSTS, id: live.id }] })
-    expect(shown.kind === 'release' && shown.entries.map(entry => entry.data.title)).toEqual(['New news'])
+    expect(shown).toMatchObject({ kind: 'set', name: 'December', removed: [{ collection: POSTS, id: live.id }] })
+    expect(shown.kind === 'set' && shown.entries.map(entry => entry.data.title)).toEqual(['New news'])
+    // Listed with the release, and revoked by whoever manages releases.
+    const shared = await createReleasePreview(eva, release.id, { shareHours: 2 })
+    expect((await listPreviewShares(eva, { releaseId: release.id })).map(share => share.id)).toEqual([shared.share])
+  })
+
+  it('previews a plugin\'s version set, read from the plugin as the link\'s maker at every read (E4 point 4)', async () => {
+    const coming = await createEntry(eva, POSTS, { data: { title: 'Coming soon', slug: 'coming', date: '2026-12-01' } })
+    const draft = coming.meta.latestVersionId!
+    await saveEntry(eva, POSTS, coming.id, { data: { title: 'Coming later', slug: 'coming', date: '2026-12-01' }, baseVersionId: draft })
+    const asked: { subject: string, actor: string | undefined, plugin: string | null }[] = []
+    let gone = false
+    await loadEntryProbe(test.db, {
+      extend: {
+        previewSets: async (ctx, subject) => {
+          asked.push({ subject, actor: ctx.actor?.id, plugin: pluginOfContext(ctx) })
+          return gone ? null : { name: 'Winter', items: [{ collection: POSTS, id: coming.id, action: 'publish', versionId: draft }] }
+        }
+      }
+    })
+    const probe = forPlugin(eva, 'entry-probe')
+    const link = await createSetPreview(probe, { subject: 'winter', shareHours: 1 })
+    const shown = await readContentPreview(reader(), { token: tokenOf(link.url) })
+    // The version the set keeps, not the latest.
+    expect(shown).toMatchObject({ kind: 'set', name: 'Winter', removed: [] })
+    expect(shown.kind === 'set' && shown.entries.map(entry => entry.data.title)).toEqual(['Coming soon'])
+    // Asked as the maker, in the plugin's context, each time.
+    expect(asked.at(-1)).toEqual({ subject: 'winter', actor: evaId, plugin: 'entry-probe' })
+    expect((await listSetPreviewShares(probe, 'winter')).map(share => share.id)).toEqual([link.share])
+    expect(await listSetPreviewShares(probe, 'summer')).toEqual([])
+    const [audit] = (await listAudit(system(), { action: 'content.preview' })).items
+    expect(audit).toMatchObject({ targetType: 'entry-probe', targetId: 'winter' })
+
+    // Gone (the plugin answers null), or the plugin switched off: the link shows nothing.
+    gone = true
+    await expect(readContentPreview(reader(), { token: tokenOf(link.url) })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(createSetPreview(probe, { subject: 'winter' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    gone = false
+    setPluginSwitch(['entry-probe'], [])
+    await expect(readContentPreview(reader(), { token: tokenOf(link.url) })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    setPluginSwitch(['entry-probe'], ['entry-probe'])
+    expect(await readContentPreview(reader(), { token: tokenOf(link.url) })).toMatchObject({ kind: 'set' })
+
+    // Only from a plugin's context, and a plugin with preview sets; never a read token.
+    await expect(createSetPreview(eva, { subject: 'winter' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(listSetPreviewShares(eva, 'winter')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(createSetPreview(forPlugin(eva, 'other-probe'), { subject: 'winter' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createSetPreview(forPlugin(reader(), 'entry-probe'), { subject: 'winter' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('lets a set\'s share be revoked by its maker, or through its plugin\'s context, never by another plugin or member (E4 point 4)', async () => {
+    const post = await createEntry(eva, POSTS, { data: { title: 'In a set', slug: 'in-set', date: '2026-12-01' } })
+    await loadEntryProbe(test.db, { extend: { previewSets: async () => ({ name: 'Set', items: [{ collection: POSTS, id: post.id, action: 'publish', versionId: null }] }) } })
+    const share = async () => (await createSetPreview(forPlugin(eva, 'entry-probe'), { subject: 'set', shareHours: 1 })).share!
+    const ben = await createTeamMember(system(), { email: 'ben@example.test', name: 'Ben', role: 'editor', password: 'a-long-enough-password' })
+    const asBen = context({ id: ben.id, role: 'editor', name: 'Ben' })
+
+    const first = await share()
+    await expect(revokePreviewShare(asBen, first)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(revokePreviewShare(forPlugin(asBen, 'other-probe'), first)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Through the plugin's context (it checked its own manage action first).
+    await revokePreviewShare(forPlugin(asBen, 'entry-probe'), first)
+    // By its maker, anywhere.
+    const second = await share()
+    await revokePreviewShare(eva, second)
+    expect((await listSetPreviewShares(forPlugin(eva, 'entry-probe'), 'set')).every(listed => listed.revokedAt)).toBe(true)
+    const revokes = (await listAudit(system(), { action: 'content.preview.revoke' })).items
+    expect(revokes.map(entry => [entry.targetType, entry.targetId])).toEqual([['entry-probe', 'set'], ['entry-probe', 'set']])
   })
 
   it('needs a frontend with a preview route, a collection with a public API and a saved version', async () => {

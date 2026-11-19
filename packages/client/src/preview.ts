@@ -41,7 +41,7 @@ export async function readPreview(client: Pick<SiteReads, 'preview'>, token: unk
 export type ContentPreviewRead = { preview: ContentPreview } | { status: 400 | 401 | 404, message: string }
 
 /**
- * What a core preview link shows (C14), for a site's own preview route: an entry's draft or a release, in the
+ * What a core preview link shows (C14), for a site's own preview route: an entry's draft or a version set (a release), in the
  * published shapes (`client.contentPreview(token)`). The same contract as `readPreview`: 400 without a token, never asking
  * SHADE; 401 or 404, with the expiry message, for a link SHADE refuses (expired, revoked, its maker may no longer read
  * it) or whose content is gone. Any other failure is thrown. Answer with `previewHeaders()`: the token is in the

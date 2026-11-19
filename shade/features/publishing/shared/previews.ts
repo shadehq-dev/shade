@@ -2,8 +2,8 @@ import * as z from 'zod'
 import type { PublishedEntry } from '../../entries/shared/index.ts'
 
 /*
- * Core previews of collection entries and releases (C14, built in T1, 16 November 2026): a signed link to a frontend's
- * preview route that shows a draft, or a whole release, as it would be published. Plain links live 10 minutes; a share
+ * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; sets E4): a signed link to a
+ * frontend's preview route that shows a draft, or a whole set (a release), as it would be published. Plain links live 10 minutes; a share
  * link up to 7 days, listed and revocable. Every read checks its maker's rights again.
  */
 
@@ -22,6 +22,10 @@ export type CreatePreviewInput = z.infer<typeof CreatePreviewInput>
 /** An entry's preview: the version to show (its latest without one), and the rest as for a release. */
 export const CreateEntryPreviewInput = CreatePreviewInput.extend({ versionId: z.uuid().optional() })
 export type CreateEntryPreviewInput = z.infer<typeof CreateEntryPreviewInput>
+
+/** A version set's preview (E4 point 4): the plugin's own name for the set (a release's id), and the rest as for an entry. */
+export const CreateSetPreviewInput = CreatePreviewInput.extend({ subject: z.string().trim().min(1).max(200) })
+export type CreateSetPreviewInput = z.infer<typeof CreateSetPreviewInput>
 
 /** A preview link: open it, or for a share, send it. `share` is the share link's id. */
 export interface PreviewLinkResult {
@@ -49,10 +53,13 @@ export interface PreviewShare {
   revokedAt: string | null
 }
 
-/** What `GET /api/v1/content/preview?token=…` gives: an entry's draft, or a release, in the published shapes. */
+/**
+ * What `GET /api/v1/content/preview?token=…` gives: an entry's draft, or a version set (a release) as it would be
+ * published, in the published shapes: its `entries`, and what it takes off (`removed`).
+ */
 export type ContentPreview
   = | { kind: 'entry', locale: string | null, entry: PublishedEntry }
-    | { kind: 'release', locale: string | null, name: string, entries: PublishedEntry[], removed: { collection: string, id: string }[] }
+    | { kind: 'set', locale: string | null, name: string, entries: PublishedEntry[], removed: { collection: string, id: string }[] }
 
 /** The content API's preview query. */
 export const ContentPreviewQuery = z.object({ token: z.string().min(1).max(4000) })

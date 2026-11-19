@@ -531,6 +531,9 @@
         "contactPanels": "Panelen bij een contact op het scherm Mensen, voor de teamleden die ze mogen zien",
         "organisationPanels": "Panelen bij een organisatie op het scherm Organisaties, voor de teamleden die ze mogen zien",
         "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
+        "entryActions": "Knoppen naast Publiceren in de editor van een item, voor de teamleden die ze mogen zien",
+        "entryChips": "Labels in de statusregel van de editor van een item, voor de teamleden die ze mogen zien",
+        "entryColumns": "Kolommen in de lijsten met items, voor de teamleden die ze mogen zien",
         "none": "Alleen op zijn eigen pagina’s."
       },
       "afterRestart": "Hij werkt na de volgende herstart.",

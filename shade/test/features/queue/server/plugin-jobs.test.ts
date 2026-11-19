@@ -68,6 +68,27 @@ describe('plugins\' jobs (decision 0003 point 8)', () => {
     expect(ran).toEqual([{ actor: 'plugin:shop', data: { order: 'A-1', again: true }, attempt: 1 }])
   })
 
+  it('moves a waiting job by its key to a new time, and cancels it by its key (E4 D6: scheduled publishes as keyed jobs)', async () => {
+    const shopCtx = () => asPlugin(ctx(), 'shop')
+    const nine = new Date(Date.now() + 3600_000)
+    const ten = new Date(Date.now() + 2 * 3600_000)
+    await enqueueJob(shopCtx(), 'invoice', { order: 'H-8', at: 'nine' }, { runAt: nine, key: 'order:H-8' })
+    await enqueueJob(shopCtx(), 'invoice', { order: 'H-8', at: 'ten' }, { runAt: ten, key: 'order:H-8' })
+    // One job, at the new time, with the new data.
+    expect((await test.db.select().from(tables.queueOutbox)).map(row => [row.key, row.runAt?.toISOString(), row.payload])).toEqual([['order:H-8', ten.toISOString(), { order: 'H-8', at: 'ten' }]])
+    expect(await runQueuedJobs(ctx(), 1, new Date(nine.getTime() + 1))).toEqual([])
+    expect(await runQueuedJobs(ctx(), 1, new Date(ten.getTime() + 1))).toEqual(['plugin:shop:invoice'])
+    expect(ran).toEqual([{ actor: 'plugin:shop', data: { order: 'H-8', at: 'ten' }, attempt: 1 }])
+
+    // Cancelled by its key: true once, then false (nothing waits under it), and nothing runs.
+    ran.length = 0
+    await enqueueJob(shopCtx(), 'invoice', { order: 'I-9' }, { runAt: nine, key: 'order:I-9' })
+    expect(await cancelPluginJob(shopCtx(), 'invoice', 'order:I-9')).toBe(true)
+    expect(await cancelPluginJob(shopCtx(), 'invoice', 'order:I-9')).toBe(false)
+    expect(await runQueuedJobs(ctx(), 1, new Date(ten.getTime() + 1))).toEqual([])
+    expect(ran).toEqual([])
+  })
+
   it('counts a job that gave up against the plugin, and waits while the plugin is off', async () => {
     await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'C-3' })
     failing = true

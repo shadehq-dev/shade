@@ -1,33 +1,17 @@
-import { and, eq, lt, notInArray, sql, type SQLWrapper } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { and, eq, lt, notInArray, sql } from 'drizzle-orm'
 import { registerRetention } from '../../retention/server/index.ts'
 import { listCollections } from '../shared/index.ts'
 import { entryAiVersions } from './ai-versions.sql.ts'
 import { column, resolveModel } from './model.ts'
+import { keptVersionsQuery } from './waiting.ts'
 
 /*
  * How long old versions are kept (decision 0018). Registered by entries itself (cleanup step 5), so retention
  * never reads collections' tables.
  */
 
-/**
- * The versions of a collection that something still waits to publish, lowercase: a query of one column, which the purge
- * runs inside its DELETE (one statement, so a version kept while it runs is seen).
- */
-export type KeptVersions = (db: DbOrTx, collection: string) => SQLWrapper
-
-let keptVersions: KeptVersions | null = null
-
-/**
- * Publishing registers the versions its releases, schedules and reviews wait to publish (decision 0012): entries
- * cannot import publishing (it uses them), and the purge must leave those versions, however old.
- */
-export function registerKeptVersions(kept: KeptVersions): void {
-  keptVersions = kept
-}
-
 // Old versions of pages and entries (decision 19): a busy page keeps every autosave otherwise. Never the latest or the
-// published version of an entry, nor one a release, schedule or review waits to publish, whatever their age; a version's own tables (repeaters, languages) go with it.
+// published version of an entry, nor one something waits to publish (`waiting.ts`), whatever their age; a version's own tables (repeaters, languages) go with it.
 registerRetention({
   key: 'versions',
   label: 'retention.kinds.versions',
@@ -45,7 +29,9 @@ registerRetention({
       const latest = column(main, 'latest_version_id')
       const published = column(main, 'published_version_id')
       const kept = sql`select ${latest} from ${main} where ${latest} is not null union select ${published} from ${main} where ${published} is not null`
-      const notWaiting = keptVersions ? notInArray(sql`lower(${id}::text)`, keptVersions(db, collection.slug)) : undefined
+      // What a core part or a plugin waits to publish (`waiting.ts`), in the same statement.
+      const waiting = keptVersionsQuery(db, collection.slug)
+      const notWaiting = waiting ? notInArray(sql`lower(${id}::text)`, waiting) : undefined
       deleted += (await db.delete(versions).where(and(lt(column(versions, 'version_created_at'), before), sql`${id} not in (${kept})`, notWaiting)).returning({ id })).length
       // The AI's mark of each version gone, this purge's or one deleted with its entry.
       await db.delete(entryAiVersions).where(and(eq(entryAiVersions.collection, collection.slug), sql`${entryAiVersions.versionId} not in (select ${id} from ${versions})`))

@@ -29,13 +29,13 @@ export async function adminFrameOrigins(ctx: ServiceContext): Promise<string[]> 
 }
 
 /**
- * Whether a trusted plugin that is on has this dashboard widget, entry panel, contact or organisation panel or settings section:
+ * Whether a trusted plugin that is on has this dashboard widget, entry panel, contact or organisation panel, settings section, entry action or chip:
  * the error log takes reports of those parts only (`reportPluginPartError`). The admin shows no part of a plugin that
  * is off, so a report of one is made up. Untrusted plugins have none (decision 0007).
  */
 export function pluginHasAdminPart(plugin: string, part: AdminPartKind, id: string): boolean {
   if (isUntrustedPlugin(plugin) || !isPluginOn(plugin)) return false
   const admin = installedPlugins().find(candidate => candidate.name === plugin)?.admin
-  const parts = part === 'widget' ? admin?.widgets : part === 'panel' ? admin?.panels : part === 'contact-panel' ? admin?.contactPanels : part === 'organisation-panel' ? admin?.organisationPanels : admin?.settings
+  const parts = { 'widget': admin?.widgets, 'panel': admin?.panels, 'contact-panel': admin?.contactPanels, 'organisation-panel': admin?.organisationPanels, 'settings': admin?.settings, 'entry-action': admin?.entryActions, 'entry-chip': admin?.entryChips }[part]
   return parts?.some(candidate => candidate.id === id) ?? false
 }

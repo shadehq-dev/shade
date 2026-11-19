@@ -8,12 +8,11 @@ import { conflict, notFound, parseInput, validation } from '../../../kernel/erro
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { assertMayChangeEntry, getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
+import { assertMayChangeEntry, deferredContext, getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
 import { getCollection, listCollections } from '../../entries/shared/index.ts'
 import type { AiChange } from '../shared/ai-changes.ts'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
-import { deferredContext } from './deferred.ts'
 import { reviewRequests } from './reviews.sql.ts'
 
 /*
