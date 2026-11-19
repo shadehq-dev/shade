@@ -31,10 +31,11 @@ export const EVERYDAY_WORDS = new Set(['website', 'forms', 'payments'])
 
 /**
  * Names so common in code that even their namespaces are core's own words (batch E5: `import`, a keyword of the
- * language, and core's `import-rows.ts`, `instance.import` and import scripts): flagged only in the plugin's paths, its
- * folder (`plugins/import`), its API (`/api/plugins/import`) and its admin pages (`/plugins/import/…`).
+ * language, and core's `import-rows.ts`, `instance.import` and import scripts; batch NL1: `nl`, the Dutch language code
+ * in every locale file and `nl-NL`): flagged only in the plugin's paths, its folder (`plugins/import`), its API
+ * (`/api/plugins/import`) and its admin pages (`/plugins/import/…`).
  */
-export const PATH_ONLY_WORDS = new Set(['import'])
+export const PATH_ONLY_WORDS = new Set(['import', 'nl'])
 
 const escaped = name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
 const pattern = () => new RegExp(pluginNames().map(name => PATH_ONLY_WORDS.has(name)
