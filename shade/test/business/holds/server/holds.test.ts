@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { confirmHold, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
+import { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
 import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
@@ -91,6 +91,17 @@ describe('holds (decision 0055 point 7.5)', () => {
     expect(await releaseGroup(ctx(), 'order:1', now)).toHaveLength(1)
     expect(await heldCount(ctx(), 'sku:B', { at: now })).toBe(1)
     expect((await groupHolds(ctx(), 'order:1')).map(entry => [entry.resource, entry.status])).toEqual([['sku:A', 'released'], ['sku:B', 'released']])
+  })
+
+  it('moves the expiry of a group\'s running holds, never of one that ended', async () => {
+    const running = await hold(ctx(), { resource: 'sku:A', group: 'order:3', expiresAt: later }, now)
+    const gone = await hold(ctx(), { resource: 'sku:B', group: 'order:3', expiresAt: later }, now)
+    await releaseHold(ctx(), gone.id, now)
+    const longer = new Date(later.getTime() + 3_600_000)
+    expect((await extendGroup(ctx(), 'order:3', longer, now)).map(entry => entry.id)).toEqual([running.id])
+    expect(await heldCount(ctx(), 'sku:A', { at: new Date(later.getTime() + 1000) })).toBe(1)
+    expect(await extendGroup(ctx('other'), 'order:3', longer, now)).toEqual([])
+    await expect(extendGroup(ctx(), 'order:3', now, now)).rejects.toThrow(/in the future/)
   })
 
   it('refuses a time range that overlaps a held or confirmed one beyond the capacity, buffer included', async () => {

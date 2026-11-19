@@ -7,7 +7,7 @@ import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
-import { assignAccountRoleAs } from '../features/accounts/server/roles.ts'
+import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
@@ -244,7 +244,7 @@ export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '.
 export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
 // Holds (decision 0055 point 7.5), experimental until a second, different plugin uses them: N of the plugin's resource
 // until an expiry, or a time range of it, under a lock per resource; confirm, release, a quota per holder, live counts.
-export { confirmHold, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
+export { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
 // Waitlists, a feature of holds (decision 0055 point 7.5): ordered claims, offered room as holds that expire.
 export { acceptOffer, claim, groupClaims, offerNext, withdrawClaim, type Claim, type ClaimInput, type ClaimStatus, type Offer, type OfferOptions } from '../business/holds/server/index.ts'
 // Terms acceptance (decision 0055 point 7.11), experimental until a second, different plugin uses it.
@@ -279,16 +279,29 @@ export function ownedByContact(column: PgColumn, account: Pick<PluginAccount, 'i
   return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${account.id} or ${contacts.email} = ${account.email.trim().toLowerCase()})`
 }
 /**
- * The organisations the signed-in account belongs to (decision 0054), by name: what a page offers to order or act for,
- * and the name a row copies when the law keeps it (`organisationReference(name, { keep: true })`). Their places are
- * core's; what the account may do in each is its roles per organisation (`request.account.roles`). Without an account
- * it throws UNAUTHORIZED. Experimental.
+ * The organisations the signed-in account belongs to (decision 0054), by name, with its place in each (`rank`: owner,
+ * manager or member): what a page offers to order or act for, the name a row copies when the law keeps it
+ * (`organisationReference(name, { keep: true })`), and who may change the organisation's own settings of the plugin
+ * (its owners and managers). What the account may do in each is its roles per organisation (`request.account.roles`).
+ * Without an account it throws UNAUTHORIZED. Experimental.
  */
-export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: Pick<PluginAccount, 'id'> | null | undefined): Promise<{ id: string, name: string }[]> {
+export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: Pick<PluginAccount, 'id'> | null | undefined): Promise<{ id: string, name: string, rank: 'owner' | 'manager' | 'member' }[]> {
   if (!account || typeof account.id !== 'string' || !account.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
-  return ctx.db.select({ id: organisations.id, name: organisations.name }).from(organisationMembers)
+  return ctx.db.select({ id: organisations.id, name: organisations.name, rank: organisationMembers.rank }).from(organisationMembers)
     .innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
     .where(eq(organisationMembers.accountId, account.id)).orderBy(organisations.name)
+}
+
+/**
+ * The accounts that hold one of the plugin's own roles (decision 0011), in one scope when `scope` is given (an
+ * organisation, a location), with a confirmed address: whom a plugin tells (an organisation's approvers that an order
+ * waits). Only the plugin's own roles, with the context SHADE gave its code. For a role per organisation, only its
+ * members. Experimental.
+ */
+export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null): Promise<{ id: string, email: string, name: string }[]> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the plugin\u2019s code')
+  return accountsHoldingRole(ctx.db, plugin, role, scope ?? null)
 }
 
 /**

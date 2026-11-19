@@ -8,7 +8,7 @@ import { loadDevPlugins, loadPlugins, validatePlugin, type ShadePlugin } from '.
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { toAccountId, type AccountId } from '../../../../kernel/identity/ids.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { accountRolesFor, changeOrganisationRole, giveAccountRole, listAccountRoleGrants, organisationRoles } from '../../../../features/accounts/server/roles.ts'
+import { accountRolesFor, accountsHoldingRole, changeOrganisationRole, giveAccountRole, listAccountRoleGrants, organisationRoles } from '../../../../features/accounts/server/roles.ts'
 import { deleteOrganisation, organisationKept, removeMember } from '../../../../features/accounts/server/organisations.ts'
 import { findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { id, organisationReference } from '../../../../plugin-sdk/server.ts'
@@ -91,6 +91,11 @@ describe('roles per organisation (decision 0054)', () => {
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
     expect(entry).toMatchObject({ targetType: 'account' })
 
+    // Whom the plugin tells: who holds its role in that organisation, confirmed, while a member.
+    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
+    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
+    await expect(accountsHoldingRole(test.db, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+
     // The team gives them too, but only to a member of that organisation.
     await expect(giveAccountRole(ctx(), outsider.id, { role: 'organisation-probe:client', scope: acme })).rejects.toMatchObject({ code: 'VALIDATION' })
     await giveAccountRole(ctx(), owner.id, { role: 'organisation-probe:client', scope: acme })
@@ -118,6 +123,7 @@ describe('roles per organisation (decision 0054)', () => {
 
     await removeMember(site(), { account: client.id }, acme, client.id)
     expect(await accountRolesFor(test.db, client.id, 'organisation-probe')).toEqual([])
+    expect(await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).toEqual([])
     expect(await listDocuments(site(), await asRoute(client))).toEqual([])
   })
 

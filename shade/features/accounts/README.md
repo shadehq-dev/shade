@@ -218,7 +218,10 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   cascading `organisationReference`, and `organisationKept` counts their rows (labelled by the personal data source
   that lists the table). Privacy refuses a plugin whose such table no source lists (`registerOrganisationTable`).
 - The SDK (`plugin-sdk/server.ts`, experimental): `organisationReference(name, { keep })` and
-  `ownedByOrganisation(column, account, ability)` (with `{ email }` for a person's export). The fixture
+  `ownedByOrganisation(column, account, ability)` (with `{ email }` for a person's export); `organisationsOf(ctx,
+  account)` (the account's organisations with its place in each, M4c/M4d) and `accountsWithRole(ctx, role, scope)`
+  (who holds one of the plugin's own roles there, confirmed and, per organisation, still a member: `accountsHoldingRole`
+  in `server/roles.ts`, M4d). The fixture
   `shade/test/testing/fixtures/plugins/organisation-probe`: a client portal of documents per organisation, roles
   `client` (given by managers) and `editor` (given by owners).
 - The setting: `AccountSettings.createOrganisations` (off by default) in the accounts provider settings,

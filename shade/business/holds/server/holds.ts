@@ -329,6 +329,20 @@ export async function releaseGroup(ctx: ServiceContext, group: string, now = new
   return release(ctx, owner, eq(holds.group, group), now)
 }
 
+/**
+ * Moves the expiry of the plugin's `group`'s holds that are still held to `expiresAt` (an order approved after it waited:
+ * its payment window). Only holds still running: one past its expiry freed its room then, and stays expired. The ones
+ * it moved.
+ */
+export async function extendGroup(ctx: ServiceContext, group: string, expiresAt: Date, now = new Date()): Promise<Hold[]> {
+  const owner = ownerOf(ctx, 'extendGroup')
+  assertKey(group, 'A group')
+  if (!(expiresAt > now)) throw new Error('extendGroup needs an expiry in the future')
+  const rows = await ctx.db.update(holds).set({ expiresAt })
+    .where(and(eq(holds.owner, owner), eq(holds.group, group), eq(holds.status, 'held'), gt(holds.expiresAt, now))).returning()
+  return rows.map(toHold)
+}
+
 /** The plugin's holds of `group`, in any status, by resource. */
 export async function groupHolds(ctx: ServiceContext, group: string): Promise<Hold[]> {
   const owner = ownerOf(ctx, 'groupHolds')
