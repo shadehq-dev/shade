@@ -17,13 +17,13 @@ installed per instance and updated on their own (old 0044).
 
 The old records tied all of this to Coolify: "each client runs on their own server (Coolify)" (old 0005), "each client's
 Coolify app is a Docker Image app" (old 0017), "RG Digital hosts and manages the instances" (old 0043 point 5), and a
-small-server budget with Coolify's own memory in it. Coolify is how RG Digital hosts its clients today. It is not
-something SHADE needs. A client who leaves (old 0001, point 7), or a developer who takes over, may run the image with
+small-server budget with Coolify's own memory in it. Coolify is one way to run an instance. It is not something SHADE
+needs. A client who leaves (old 0001, point 7), or a developer who takes over, may run the image with
 plain Docker Compose or anything else that runs containers.
 
 What changed against the old records (Dimitri's direction, 20 and 21 October 2026):
-- **Host-neutral.** Nothing in core assumes Coolify. RG Digital hosting its clients on Coolify is an operating choice,
-  described as one.
+- **Host-neutral.** Nothing in core assumes Coolify. Running an instance on Coolify is an operating choice, described
+  as one.
 - **Redis is part of every instance**, beside Postgres. What goes where is in
   [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md).
 - **A worker container role** joins the container roles, for schedules, queued jobs, processes and other background
@@ -105,8 +105,8 @@ is preparation. Several instances stay one client's; one instance never holds se
    ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 2. **Nothing in core assumes a host.** No code, setting or check in core names Coolify or another orchestrator. The
    deployment template (`deploy/compose.yml`, [0019](0019-errors-alerts-and-security-testing.md)) is plain Docker
-   Compose. Where the host matters it is behind an adapter (points 9 and 14). RG Digital hosts its clients on Coolify,
-   one Coolify app per instance; that is how RG Digital operates, and the docs describe it as one way among others.
+   Compose. Where the host matters it is behind an adapter (points 9 and 14). Coolify, one app per instance, is one
+   way to run an instance, and the docs describe it as one way among others.
 3. **Container roles of the one image**, chosen by `SHADE_API_ROLE` (old 0002, old 0010, old 0033 point 3):
    - **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
      builds and previews, the data API (`/api/v1/data`), MCP, uploads. The admin and the API on one address by default
@@ -174,7 +174,7 @@ is preparation. Several instances stay one client's; one instance never holds se
    - **Build once:** a release builds the image once and pushes it to GitHub Container Registry with a version tag
      (`1.4.0`) and a channel tag (`stable`) ([0020](0020-releases-licence-and-names.md)).
    - **Instances pull** the tag they are on. How a pull is triggered depends on the host: `docker compose pull` and
-     `up`, or, on RG Digital's Coolify, the app's deploy webhook or Coolify's API. Moving registries changes one
+     `up`, or, on Coolify, the app's deploy webhook or Coolify's API. Moving registries changes one
      setting. Where the host offers it, containers are replaced one at a time (point 15.5).
    - **Waves** (to be built): the demo instance first, then a few clients, then everyone, with health checks between
      waves. A failed health check stops the wave and keeps the previous version. A wave reads the readiness answer's
@@ -470,8 +470,8 @@ is preparation. Several instances stay one client's; one instance never holds se
       replaces one container at a time, waiting for readiness, updates without a gap: the admin first (it migrates),
       then the others. Docker Compose recreates each service's containers on `up`, and Coolify, as far as its
       documentation goes, does not roll a Docker Compose resource; there an update is a short restart (seconds), which
-      points 15.1 to 15.3 keep clean: no request is cut, a page reconnects its live stream. RG Digital's instances on
-      Coolify keep one compose resource per client and accept that restart. The docs (*Run SHADE*) say so, and how to
+      points 15.1 to 15.3 keep clean: no request is cut, a page reconnects its live stream. An instance on
+      Coolify may keep one compose resource and accept that restart. The docs (*Run SHADE*) say so, and how to
       get rolling updates (separate resources per container role, or more than one `public` behind the proxy). No
       host-specific code.
 16. **Maintenance mode.** A way to close an instance on purpose, for a release that converts data in place, a large
@@ -838,8 +838,7 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   `test/scripts/deploy-template.test.ts` and started by `pnpm deploy:smoke`). `config.ts` has the Redis address
   (`REDIS_URL`, required) and the `worker` value of `SHADE_API_ROLE`. An instance split by container role needs a
   worker container: without one, schedules and processes do not run and the admin says so.
-- The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as RG Digital's way, not
-  the only one; so does shade's `AGENTS.md`.
+- The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as one other way; so does shade's `AGENTS.md`.
 - An instance with more than one container stores files in S3.
 - A client who leaves takes the image version, a database dump, their media and their plugin packages, and runs them
   with the template (old 0001, point 7). Takeover does not depend on our registry either: a developer can build the same
@@ -941,3 +940,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   (batch K2, mess review 7b).
 - 17 November 2026: the manifest part `dataTasks` (the earlier name of `dataMigrations`) is removed from the code, the SDK's contract and the docs, batch K2 (mess review rank 2).
 - 18 November 2026: principles review (Dimitri): point 1 says one instance is one business, with no Postgres or Redis server shared between instances, and replaces "anywhere Docker runs" with the image or the flake, frontends anywhere and the instance never on a third-party edge; who hosts it is an operating choice. The title follows; the file name keeps its words.
+- 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): Coolify is one way to run an instance, no longer "how RG Digital hosts its clients" (Context, point 2, points 5 and 15, Consequences).

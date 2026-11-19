@@ -95,10 +95,11 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
      clean release image, the access-control and threat-model tests green, the smoke test passed. Each check runs by
      hand today. Each release ships the advisory list the approval's vulnerability check reads, so approving makes no
      outside call ([0007](0007-trusted-and-untrusted-plugins.md)).
-10. **Internal security testing instead of a paid pentest** (to be built). With no budget or legal entity yet, there is
-    no paid external penetration test. Instead: manual sessions against a staging instance, with the threat models and
-    the access table as the plan, checking that alerts fire too; each finding is fixed with a test. No staging instance
-    exists yet.
+10. **Internal security testing, then an external penetration test before the first release** (to be built). Manual
+    sessions against a staging instance, with the threat models and the access table as the plan, checking that alerts
+    fire too; each finding is fixed with a test. No staging instance exists yet. An external penetration test comes
+    before the first release ([0057](0057-an-open-project-for-the-business.md) point 10); its report is kept with the
+    release it tested.
 11. **Logs, traces and metrics.** An operator can follow one request through the API, the queue and a plugin's hook,
     and see a queue falling behind before a client notices, with tools of their own. Everything that sends something
     out is off until the operator sets it. No `@sentry/*` package, no auto-instrumentation.
@@ -201,7 +202,8 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
 - **An outside error service by default** (Sentry and the like): errors carry personal data out of the instance.
   Forwarding is opt-in, to a server the client picks.
 - **Counting a plugin's refusals for the accounts' alert** (old 0055): anyone on the internet could raise it.
-- **A paid external pentest now** (old 0071 point 8): no budget or legal entity yet; see Revisit.
+- **An external pentest instead of internal sessions** (old 0071 point 8): the internal sessions find the plain
+  mistakes first, so the external test spends its time on what they miss.
 - **Access checked only by each route's own tests**: a new route that forgets its check passes unless its author thought
   of it. Broken access control is the most common serious hole in web applications.
 - **Installing the scanners in the image or on a server of our own**: they run in CI as pinned images.
@@ -315,8 +317,7 @@ than an outside tester would. An audit export is a copy of personal data that re
   [0017](0017-frontends-and-the-rendering-core.md)).
 - CI runs again on GitHub's runners: the checks of every change and every build move from local runs into it, and the
   release gates with them.
-- A budget or legal entity allows an external penetration test: before the first client launches if possible, then
-  yearly, given the threat models and the access table; its report is kept with the release it tested.
+- The first release's penetration test is done: decide how often it repeats (yearly, or per major release).
 - A scanner proves too noisy to act on, or a better one replaces it.
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template
   (point 11).

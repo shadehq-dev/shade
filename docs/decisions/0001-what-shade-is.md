@@ -32,10 +32,9 @@ with.
 SHADE started as a website editor, under another name, and was renamed SHADE in October 2026 (old 0024). The full name
 is Self-Hosted Adaptive Data Engine.
 
-RG Digital's work is integrations, custom tools and automation, not websites (rg-digital.dev/en/services). Each of those
-needs the same base: sign-in, accounts and roles, stored data, an API, email, a place to run background work (old 0043
-context). Most clients get systems and extensions, not websites (Dimitri, 18 October 2026, platform plan). SHADE grew
-into that base step by step:
+A small business's systems (bookings, a shop, forms, internal tools) each need the same base: sign-in, accounts and
+roles, stored data, an API, email, a place to run background work (old 0043 context). Most of them need systems and
+extensions, not only a website (Dimitri, 18 October 2026, platform plan). SHADE grew into that base step by step:
 - it worked headless from old 0041 and old 0042, for other frontends and without a website;
 - old 0043 made core bare and headless, with the website as something a client may add;
 - the first draft of old 0047 tried to move the website into one plugin and found it threaded through core (pages as
@@ -64,10 +63,11 @@ What changed against the old records:
   [0004](0004-the-code-and-the-api.md) point 18.
 
 ## Decision
-1. **SHADE runs underneath client systems.** Sign-in, accounts, permissions, the admin, the API, the audit log, the
-   error log, privacy and security are built in. Each project adds one plugin of its own, beside the official plugins it
-   needs, and a frontend of its own. The frontend and the client's plugin hold only what is specific to the client;
-   everything else stays SHADE's.
+1. **SHADE is the base a small business runs its own systems on.** It is an open project of its own, free under
+   Apache-2.0 ([0057](0057-an-open-project-for-the-business.md)). Sign-in, accounts, permissions, the admin, the API, the
+   audit log, the error log, privacy and security are built in. Each business adds the official plugins it needs,
+   optionally one plugin of its own, and a frontend of its own. The frontend and the business's own plugin hold only
+   what is specific to it; everything else stays SHADE's.
 2. **Website editing is one optional plugin, not what SHADE is.** It is the official plugin `website`, installed for
    clients with a site ([0013](0013-website-editing-is-an-official-plugin.md)). A client without a site never sees it.
 3. **Core holds only what every plugin and system relies on**, and nothing that only one kind of client needs (old 0043
@@ -116,18 +116,19 @@ What changed against the old records:
    - which outside accounts the instance is connected to, and how to connect each again. OAuth grants and their tokens
      are never exported: whoever runs the instance next authorises again ([0049](0049-what-belongs-in-core.md) point 9.9).
 
-   With the licence ([0020](0020-releases-licence-and-names.md) point 3) that is enough for another developer to run
-   and change the instance without RG Digital. This is written in the client contract. Any competent developer must be
-   able to take an instance over: plain TypeScript, a familiar layout, no licence keys and no outside service that
+   With the licence ([0020](0020-releases-licence-and-names.md) point 3) that is enough for anyone to run and change
+   the instance without RG Digital or any other provider. Any competent developer must be able to take an instance
+   over: plain TypeScript, a familiar layout, no licence keys and no outside service that
    SHADE needs to run (point 10).
-8. **Who it is for:** internal tools and client systems of small and medium companies. One instance is one business
+8. **Who it is for:** the small business that runs on SHADE, first; the docs, the site and onboarding speak to it
+   before developers and operators ([0057](0057-an-open-project-for-the-business.md) point 2). One instance is one business
    ([0002](0002-an-instance-anywhere-docker-runs.md) point 1). Tenancy is never in scope: organisations group a business's customers inside
    its instance ([0054](0054-organisations-group-accounts.md) point 2), and a product that serves several businesses runs an instance
    for each.
 9. **The wording rule** (old 0074, Dimitri), for the admin, emails, the docs, the README, `AGENTS.md`, code comments and
    these records:
    - SHADE gets no category word. Never "CMS", "platform", "engine" or "headless platform" for SHADE itself. Say what it
-     does: it runs underneath client systems.
+     does: it is the base a small business runs its own systems on.
    - "Self-hosted" goes in its own sentence ("SHADE is self-hosted."), never as an adjective in front of a category.
    - The full name appears at most once per page.
    - Plain words, short sentences, no hype.
@@ -183,7 +184,7 @@ This record has no checks of its own. The rules that keep it true are in other r
 | --- | --- | --- |
 | Core growing a website part again | The architecture test refuses parts named `pages`, `layout`, `theme`, `redirects`, `deploys` ([0004](0004-the-code-and-the-api.md), [0013](0013-website-editing-is-an-official-plugin.md)) | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none" |
 | Core naming a plugin, so a plugin becomes part of SHADE | The plugin names rule ([0007](0007-trusted-and-untrusted-plugins.md)) | `test/scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
-| A client unable to leave | The backup handed over, the readable export, the image and packages ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 9 to 11); the licence ([0020](0020-releases-licence-and-names.md)) | `apps/api/test/console/restore.test.ts`: "copies the latest backup as it is, encrypted, with a README, and prints no secret"; `shade/test/features/instance-export/server/export.test.ts`: "streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte"; the rest is the client contract, not a test |
+| A business unable to leave | The backup handed over, the readable export, the image and packages ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 9 to 11); the licence ([0020](0020-releases-licence-and-names.md)) | `apps/api/test/console/restore.test.ts`: "copies the latest backup as it is, encrypted, with a README, and prints no secret"; `shade/test/features/instance-export/server/export.test.ts`: "streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte" |
 
 ## Consequences
 - `AGENTS.md` in `shade` (which its `CLAUDE.md` loads) describes SHADE in these words in its first paragraph and its
@@ -197,8 +198,8 @@ This record has no checks of its own. The rules that keep it true are in other r
 - The platform plan's proposed wording is closed: not taken.
 
 ## Revisit when
-- Hosting by RG Digital stops being the main way SHADE is used (then the client contract and the leaving rule need a
-  second look).
+- Managed hosting of SHADE starts, from RG Digital or others: check the leaving rule (point 7) against it, with
+  [0057](0057-an-open-project-for-the-business.md).
 
 ## History
 - 21 October 2026: paths and names follow naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point
@@ -214,3 +215,4 @@ This record has no checks of its own. The rules that keep it true are in other r
 - 18 November 2026: principles review (Dimitri): point 10 added (no outside service needed; every outside call the business's choice), replacing "no outside services" in point 7; point 11 lists the principles; point 7 adds the fiscal records and reconnecting outside accounts; point 8 says one instance is one business and tenancy is never in scope, and the multi-tenant line leaves Revisit when.
 - 18 November 2026: the index's "Start here" moved here (F5b); the index is a table now.
 - 18 November 2026: the forms intake left core for the official forms plugin; content in core no longer includes it, and a frontend's forms post to the plugin's route on the user API (batch E3a).
+- 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): point 1 says SHADE is the base a small business runs its own systems on, an open project of its own; point 8 puts that business first; the wording rule's example follows; point 7 drops the client contract; the Context and Revisit when no longer tie SHADE to RG Digital's client work or hosting.

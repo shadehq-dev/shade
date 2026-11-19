@@ -10,7 +10,7 @@ Each record is accepted. Its Status line says what of it is built; in the body, 
 
 | Record | Title | Status | In one line |
 | --- | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built | SHADE runs underneath client systems; each project adds plugins and a frontend; the wording rule; the principles in one list |
+| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built | SHADE is the base a small business runs its own systems on; each business adds plugins and a frontend; the wording rule; the principles in one list |
 | [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one business, one image, Postgres and Redis, and how it is run | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks; the host of client code built, not yet released | One instance is one business; container roles, updates, programs beside it, limits, maintenance mode |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress | What lives where; the queue; backups with a tested restore; the readable export |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart | Layers and front doors held by a test; each feature owns its tables; the versioned API |
@@ -29,7 +29,7 @@ Each record is accepted. Its Status line says what of it is built; in the body, 
 | [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except Caddy's `CDN-Cache-Control` | One rendering core held to a conformance suite; server islands; purging on publish |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built, except the bookkeeping connector and its switch for commerce's invoices | Dutch and English; personal data registered, kept for a period and erasable; consent; VAT; outside calls only by choice |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings | An error log and alerts in core; logs, traces and metrics for the operator; the audit export; breakers; security tests |
-| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job and the frontend kit's repository | npm and GHCR releases; the docs beside the code; Apache-2.0 with the name kept |
+| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job and the frontend kit's repository | npm and GHCR releases; the docs beside the code; Apache-2.0, every official plugin public; the name with a request, not a claim |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro | The editor works on the real frontend through a canvas protocol |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built | The website editor's roles, enforced by the tree check on every save |
 | [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); applied batch by batch | Product features are plugins; primitives built ahead of plugins, never without a user |
@@ -40,6 +40,7 @@ Each record is accepted. Its Status line says what of it is built; in the body, 
 | [0054](0054-organisations-group-accounts.md) | Organisations group accounts: a small core part, one scope kind, never tenancy | Accepted (17 November 2026); built in M4 (M4a, M4b; 19 November 2026) | Organisations group a business's customers inside its instance |
 | [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); contacts and money built, the rest in phase E | Contacts, money, locations, time rules, holds, tax, numbering, codes and fiscal records, kept once |
 | [0056](0056-channels.md) | Channels: core sends plugins' messages to the team's chats, plugins write them | Accepted (19 November 2026); built in FO6a | Slack, Discord, Matrix and webhook channels an admin adds; plugins declare kinds, core draws and sends their messages |
+| [0057](0057-an-open-project-for-the-business.md) | An open project for the business: free to host, a name with no claim, help from the project | Accepted (19 November 2026); wording and repositories, no code | Anyone may host SHADE; every official plugin public; RG Digital one provider among others; AI use stated |
 
 ## Not built yet
 Decided, and waiting for what each names:
@@ -101,7 +102,7 @@ Each record's Status line lists the smaller parts still open.
 - **Point numbers stay.** A point may shrink to one line or say "see the README", but keeps its number, and so do the
   sub-points anything cites. `node scripts/decisions.mjs` fails when a file in `shade`, the docs, the site or a plugin
   cites a point its record no longer has (`scripts/decision-points.mjs`).
-- A new record takes the next free number from 0049 (the next is 0057); 0023 to 0048 were folded on 13 November 2026
+- A new record takes the next free number from 0049 (the next is 0058); 0023 to 0048 were folded on 13 November 2026
   and are not used again.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.

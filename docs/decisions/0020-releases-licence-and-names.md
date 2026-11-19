@@ -22,8 +22,8 @@ proposed RG Digital's own server for releases: Verdaccio for packages, Docker's 
 runner, all as Coolify services. Old 0073 then chose public repositories, with which npm, GitHub's container registry
 and GitHub's runners are free, so releases need no server of RG Digital's.
 
-RG Digital earns from building systems on SHADE and running instances for clients, not from licences. SHADE is free to
-self-host, with nothing behind a paywall.
+SHADE is free: Apache-2.0, no licence fee or key, and no paywalled features, ever. Anyone may host and run it,
+commercially too ([0057](0057-an-open-project-for-the-business.md)).
 
 What changed against the old records:
 - Old 0046 is replaced (it was never accepted): no RG Digital registry, image registry or runner server.
@@ -154,10 +154,9 @@ a submodule and save contributors little.
      other repositories to work on them together.
    - **Why:** anyone should be able to check what they may do with the code without asking. A change sent back as a
      pull request helps everyone who runs SHADE; a licence that limits use pushes people towards forks instead. Any use
-     is allowed, a hosted offering competing with RG Digital's included, under another name.
-   - **What protects SHADE:** the `NOTICE` file, which a fork must keep under the Apache License (its section 4(d));
-     the trademark policy (`TRADEMARKS.md`), so a fork uses another name and no brand files; and the admin's About
-     screen, which shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`), so it
+     is allowed, hosting SHADE for others included.
+   - **What keeps the attribution:** the `NOTICE` file, which a fork must keep under the Apache License (its section
+     4(d)); `TRADEMARKS.md`, a short note with one request (point 3's name paragraph); and the admin's About screen, which shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`), so it
      stays visible in a running fork.
    - `package.json` `license` is `Apache-2.0` everywhere. Each repository has the Apache License as `LICENSE` and
      SHADE's `NOTICE`. `pnpm release:packages` refuses a package with another `license` or a licence file of its own,
@@ -166,27 +165,28 @@ a submodule and save contributors little.
    - **Contributions:** outside pull requests are welcome, signed off under the Developer Certificate of Origin
      (`git commit -s`, `CONTRIBUTING.md`); no contributor agreement, since there is no later licence choice for one to
      keep.
-   - **Repositories public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-plugin-website`
-     and `shade-programs`, and `shade-frontend` once point 5 has moved the kit there, so anyone can run SHADE with a
+   - **Repositories public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-programs`, every
+     official plugin (`shade-plugin-*`: website, appointments, commerce, analytics, error forwarding and nl; payments,
+     forms, editorial and import are public from the start), `shade-desk`, and `shade-frontend` once point 5 has moved
+     the kit there, so anyone can run SHADE with a
      website and client services from public code, as the docs describe (roadmap, "Public repositories and CI"). Each
      has `LICENSE`, `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md` and a README, and its whole history is scanned for
      secrets, before it goes public (`shade` on 19 October 2026 with gitleaks: no real secrets; four test fixtures
      allow-listed in `.gitleaks.toml`); GitHub's private vulnerability reporting and Dependabot alerts are switched on
      that day. RG Digital's internal pages are kept in a private repository of their own.
-   - **Private:** `shade-plugin-appointments`, `shade-plugin-commerce` and `shade-plugin-analytics`, which reach an
-     instance as signed packages released with SHADE; `shade-workspace`, which only gathers the repositories for SHADE's
-     maintainers; `shade-brand`. Making a repository public changes nothing in its licence.
-   - **What a client owns:** their content, media, users and database; the plugins and sites made for them (their own
-     code under their own licence; the plugin template adds none); their server where they host it themselves. RG
-     Digital holds the copyright of SHADE's code (under the licence above) and the official plugins. Whether an official
-     plugin is included with hosting or sold is a business choice per plugin, not a licence question. The client
-     contract, general terms and a data processing agreement are RG Digital's business documents, kept outside SHADE's
-     repositories.
-   - **The name and the brand:** the name SHADE, the logo and every brand file (`shade-brand`, and the brand files in
-     the code repositories) are RG Digital's, all rights reserved, used only as `TRADEMARKS.md` says. The Apache
-     License grants no trademark rights (its section 6). A fork may not call itself SHADE.
-   - **No budget or legal entity yet:** RG Digital holds the copyright; no paid legal review or pentest
-     ([0019](0019-errors-alerts-and-security-testing.md)).
+   - **Private:** `shade-workspace`, which only gathers the repositories for SHADE's maintainers; `shade-brand`.
+     Making a repository public changes nothing in its licence.
+   - **What a business owns:** its content, media, accounts and database; the plugins and sites made for it (their own
+     code under their own licence; the plugin template adds none); its server where it hosts itself. RG Digital holds
+     the copyright of SHADE's code and the official plugins, under the licence above. Every official plugin is free
+     and public; no feature is paywalled ([0057](0057-an-open-project-for-the-business.md) point 4). A provider's own
+     contracts and terms are its business documents, kept outside SHADE's repositories.
+   - **The name and the logo:** RG Digital made the name SHADE, the logo and the brand files (`shade-brand`, and the
+     brand files in the code repositories). No trademark is registered or planned. `TRADEMARKS.md` asks, as a request
+     and not a rule, that no one rebrands SHADE and sells it as their own product
+     ([0057](0057-an-open-project-for-the-business.md) points 5 and 6).
+   - **No legal entity of SHADE's own yet:** RG Digital holds the copyright; an external penetration test comes before
+     the first release ([0019](0019-errors-alerts-and-security-testing.md) point 10).
 4. **Names** (old 0024, old 0074):
    - **SHADE**, renamed from its first name in October 2026 as a clean break: no fallbacks for old names. The full name
      is Self-Hosted Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
@@ -351,7 +351,7 @@ a submodule and save contributors little.
 
 ## Revisit when
 - SHADE gets its own legal entity: the copyright holder and the `NOTICE` change.
-- A private repository (an official plugin, the workspace) should go public.
+- The workspace or the brand repository should go public.
 - SHADE reaches 1.0: the SDK's major-version rule binds every removal.
 - Paired PRs are often merged apart, leaving the docs behind the code; or plugins' developer pages should move into
   their own repositories.
@@ -385,3 +385,4 @@ a submodule and save contributors little.
   on the SDK from npm, the About screen's and Better Auth's tests moved.
 - 16 November 2026: `shade-services` is renamed `shade-programs` ([0002](0002-an-instance-anywhere-docker-runs.md) point
   14).
+- 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): point 3: every official plugin public and free (none private as signed packages), hosting SHADE for others allowed, the name and logo made by RG Digital with no trademark claim and one request in `TRADEMARKS.md`; the Context drops RG Digital's earnings; `shade-desk` joins the public list.

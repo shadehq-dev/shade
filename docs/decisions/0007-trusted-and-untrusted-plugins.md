@@ -29,9 +29,10 @@ Whether a plugin is trusted rests on two facts about its package: it is **signed
 What changed against the old records:
 - A signature is one way to become trusted. The other is an admin approval flow the operator switches on per instance
   (point 6). Signing alone no longer defines the kind.
-- Trust is the operator's: whoever runs the instance sets the trusted keys. RG Digital's key is trusted on the instances
-  RG Digital runs, on Coolify or anywhere else ([0002](0002-an-instance-anywhere-docker-runs.md)); nothing in core
-  assumes RG Digital or Coolify.
+- Trust is the operator's: whoever runs the instance sets the trusted keys, and none is trusted by default. The public
+  key that signs the official plugins is published in the docs; an operator may trust it, or build a plugin from its
+  source and sign it with a key of their own ([0057](0057-an-open-project-for-the-business.md) point 4.2). Nothing in
+  core assumes RG Digital or Coolify ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Old 0044 point 3 said an unsigned package runs sandboxed. It does not: a package's Node code cannot be sandboxed, so
   an unsigned, unapproved package is not run at all, and only sandbox packages (format 1) are untrusted (point 1).
 - Old 0034 and old 0040 let a sandbox package declare blocks built from SHADE's blocks. The block system is gone
@@ -443,3 +444,4 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 17 November 2026: schedules for untrusted plugins built ([0008](0008-one-capabilities-declaration.md) point 11, batch
   C6): the Status says built, and point 7's list no longer names them as to be built.
 - 18 November 2026: principles review (Dimitri): point 3 adds that a provider is named only in its driver.
+- 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): no key is trusted by default; the official plugins' public key is published, and any operator may sign a build with a key of their own.
