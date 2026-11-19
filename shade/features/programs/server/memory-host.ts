@@ -54,7 +54,7 @@ export function memoryProgramHost(): MemoryProgramHost {
     return program
   }
   /** The keys a subject names: its address, or its user ids. */
-  const keysOf = (subject: PersonalDataSubject) => ('email' in subject ? [subject.email] : subject.userIds)
+  const keysOf = (subject: PersonalDataSubject) => ('email' in subject ? [subject.email] : subject.accountIds)
 
   // Its methods read `state` when called, so a test's `answer` set later is the one used.
   const programHost: ProgramHost = {

@@ -86,7 +86,7 @@ describe('team service', () => {
     return { user: result.value.user, cookie: cookiesOf(result.headers) }
   }
   const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
-  const sessionsOf = (userId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.userId, userId))
+  const sessionsOf = (memberId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.memberId, memberId))
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
     await expect(promise).rejects.toMatchObject({ name: 'ShadeError', code })
@@ -152,7 +152,7 @@ describe('team service', () => {
     const ann = await create('ann@example.com', 'admin')
     const { cookie } = await signIn('ann@example.com')
     const setExpiry = (ms: number) =>
-      test.db.update(tables.authSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.authSessions.userId, ann.id))
+      test.db.update(tables.authSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.authSessions.memberId, ann.id))
 
     const fresh = await resolveSession(anonymous(), auth, cookie) // used within the last day: no new cookie
     expect(fresh.value).not.toBeNull()
@@ -263,8 +263,8 @@ describe('team service', () => {
     await expectCode(createTeamMember(as(ed), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'FORBIDDEN')
     await expectCode(createTeamMember(anonymous(), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'UNAUTHORIZED')
 
-    const [account] = await test.db.select().from(tables.authAccounts)
-      .where(and(eq(tables.authAccounts.userId, ann.id), eq(tables.authAccounts.providerId, 'credential')))
+    const [account] = await test.db.select().from(tables.teamCredentials)
+      .where(and(eq(tables.teamCredentials.memberId, ann.id), eq(tables.teamCredentials.providerId, 'credential')))
     expect(await verifyPassword(PASSWORD, account!.password!)).toBe(true)
     const audit = await listAudit(system(), { action: 'team.manage' })
     expect(JSON.stringify(audit.items)).not.toContain(PASSWORD)
@@ -277,7 +277,7 @@ describe('team service', () => {
 
     await updateTeamMember(system(), ed.id, { role: 'ai' })
     expect(await actorOf(cookie)).toBeNull()
-    expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
+    expect(await test.db.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.memberId, ed.id))).toHaveLength(0)
 
     const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', teamMemberId: ed.id })
     await updateTeamMember(system(), ed.id, { role: 'editor' })
@@ -325,7 +325,7 @@ describe('team service', () => {
     await signIn('ann@example.com', newPassword)
 
     // A differently-cased own id is still "self": the current password is still required.
-    await expectCode(changePassword(as(ann), auth, { userId: ann.id.toUpperCase(), newPassword: 'third long password' }, second.cookie), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { memberId: ann.id.toUpperCase(), newPassword: 'third long password' }, second.cookie), 'VALIDATION')
   })
 
   it('lets admins set another user\'s password', async () => {
@@ -334,13 +334,13 @@ describe('team service', () => {
     const invited = await create('invite@example.com', 'editor', false)
     const { cookie } = await signIn('ed@example.com')
 
-    await expectCode(changePassword(as(ed), auth, { userId: ann.id, newPassword: 'an editor attempt' }, new Headers()), 'FORBIDDEN')
-    expect(await changePassword(as(ann), auth, { userId: ed.id, newPassword: 'set by the admin' }, new Headers())).toBeNull()
+    await expectCode(changePassword(as(ed), auth, { memberId: ann.id, newPassword: 'an editor attempt' }, new Headers()), 'FORBIDDEN')
+    expect(await changePassword(as(ann), auth, { memberId: ed.id, newPassword: 'set by the admin' }, new Headers())).toBeNull()
     expect(await actorOf(cookie)).toBeNull()
     await signIn('ed@example.com', 'set by the admin')
 
     // A user created without a password gets one.
-    await changePassword(as(ann), auth, { userId: invited.id, newPassword: 'first password set' }, new Headers())
+    await changePassword(as(ann), auth, { memberId: invited.id, newPassword: 'first password set' }, new Headers())
     await signIn('invite@example.com', 'first password set')
   })
 
@@ -438,7 +438,7 @@ describe('team service', () => {
     // What it may be given: the admin's own actions, never what stays with people.
     const offered = await listAutomationActions(as(ann))
     expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'plugins.manage']))
-    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'programs.read', 'programs.manage', 'users.roles', 'errors.manage', 'build.report']) {
+    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'programs.read', 'programs.manage', 'accounts.roles', 'errors.manage', 'build.report']) {
       expect(offered, action).not.toContain(action)
     }
     expect(offered.every(action => mayHold('token', action))).toBe(true)
@@ -471,8 +471,8 @@ describe('team service', () => {
     expect(can(actor, 'media.delete')).toBe(false)
     expect(can(actor, 'settings.update')).toBe(false)
     // Nothing that stays with people, whatever its list says.
-    const forged = { ...actor!, token: { kind: 'automation' as const, actions: ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage', 'media.read'] } }
-    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
+    const forged = { ...actor!, token: { kind: 'automation' as const, actions: ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'accounts.roles', 'errors.manage', 'media.read'] } }
+    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'accounts.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
     await expectCode(createApiToken(context(forged, 'api'), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     await expectCode(listApiTokens(context(forged, 'api')), 'FORBIDDEN')
     // Never its owner's own account, nor signing in again.

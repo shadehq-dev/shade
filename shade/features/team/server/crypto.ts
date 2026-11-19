@@ -45,11 +45,11 @@ const MAX = { N: 2 ** 20, r: 32, p: 16, keyLength: 128 } as const
 export const DEFAULT_PASSWORD_HASH_CONCURRENCY = 2
 
 /**
- * Who a hash is for. The team (the admin, the CLI) and users (the site's accounts) share the places but wait in
+ * Who a hash is for. The team (the admin, the CLI) and accounts (the site's accounts) share the places but wait in
  * lines of their own, and a place that frees up goes to the team's line first: a flood of user sign-ins never
  * keeps a team member out for longer than one hash.
  */
-export type PasswordHashLine = 'team' | 'users'
+export type PasswordHashLine = 'team' | 'accounts'
 
 /**
  * Each line takes at most `maxWaiting` hashes, and none waits longer than `waitMs`. Past either the hash is refused
@@ -68,14 +68,14 @@ interface Waiting {
 
 let hashLimit = DEFAULT_PASSWORD_HASH_CONCURRENCY
 let hashing = 0
-const lines: Record<PasswordHashLine, Waiting[]> = { team: [], users: [] }
+const lines: Record<PasswordHashLine, Waiting[]> = { team: [], accounts: [] }
 
-/** The next in line: the team first, then users, each first come first. */
-const nextInLine = (): Waiting | undefined => lines.team.shift() ?? lines.users.shift()
+/** The next in line: the team first, then accounts, each first come first. */
+const nextInLine = (): Waiting | undefined => lines.team.shift() ?? lines.accounts.shift()
 
 /** How many hashes are running and how many wait in each line, just now. */
 export function passwordHashing(): { running: number } & Record<PasswordHashLine, number> {
-  return { running: hashing, team: lines.team.length, users: lines.users.length }
+  return { running: hashing, team: lines.team.length, accounts: lines.accounts.length }
 }
 
 /** Sets how many passwords may be hashed at once (at least 1). Those waiting start when a place frees up. */
@@ -136,7 +136,7 @@ export interface PasswordHashOptions {
 const maxmem = (N: number, r: number) => 128 * N * r * 2
 
 /**
- * Hashes a plaintext password for storage (`auth_accounts.password`, `user_accounts.password`).
+ * Hashes a plaintext password for storage (`team_credentials.password`, `user_accounts.password`).
  * Generates a fresh random salt per call. Never log the input.
  */
 export async function hashPassword(password: string, options: PasswordHashOptions = {}): Promise<string> {

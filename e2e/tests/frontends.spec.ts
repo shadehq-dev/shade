@@ -7,7 +7,7 @@ import { expect, test } from '../test.ts'
 test('lists another frontend whose visitors may use the visitor routes', async ({ page }) => {
   const stamp = Date.now()
   const origin = `https://app-${stamp}.example.test`
-  const preflight = () => page.request.fetch('/api/v1/user/links/peek', {
+  const preflight = () => page.request.fetch('/api/v1/account/links/peek', {
     method: 'OPTIONS',
     headers: { 'origin': origin, 'access-control-request-method': 'POST' }
   })

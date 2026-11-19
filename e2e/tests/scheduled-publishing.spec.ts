@@ -12,7 +12,7 @@ function inAmsterdam(minutes: number): { date: string, time: string } {
  * Scheduled publishing (decision 0012): an editor schedules an entry from the button in the entry editor's bar and sees
  * what is pending; a schedule is canceled before it runs. The entries are the entry-probe fixture's (decision 0013).
  * The core job that runs a due schedule, as the editor who scheduled it, is proven on Postgres
- * (`shade/test/features/publishing/server/schedules.test.ts`): waiting here for the real job's next tick took two to
+ * (`shade/test/features/publishing/server/scheduled-publications.test.ts`): waiting here for the real job's next tick took two to
  * three minutes of every full run.
  */
 test('schedules an unpublish and a publish, and shows what is pending', async ({ page }) => {

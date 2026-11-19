@@ -37,7 +37,7 @@ registerManifestPart({
     const covered = coveredAccountTables(plugin)
     for (const table of Object.values(plugin.db?.tables ?? {})) {
       if (refersToAccount(table) && !erased.has(getTableName(table)) && !covered.has(getTableName(table))) {
-        problems.push(`table "${getTableName(table)}" refers to user accounts: list it in the tables of a personal data source that erases`)
+        problems.push(`table "${getTableName(table)}" refers to accounts: list it in the tables of a personal data source that erases`)
       }
       // Likewise a table referring to a contact (0053 point 6): privacy finds and erases the person by contact.
       if (refersToContact(table) && !erased.has(getTableName(table))) {
@@ -63,11 +63,11 @@ registerManifestPart({
       registered.push(key)
     }
   },
-  // On the consent screen: the personal data it keeps (personalData), and its tables holding users' data (users).
+  // On the consent screen: the personal data it keeps (personalData), and its tables holding accounts' data (accounts).
   capabilityLines: (plugin) => {
     const sources = (plugin.personalData ?? []).map(source => source.key)
     const tables = Object.values(plugin.db?.tables ?? {}).filter(table => refersToAccount(table) || refersToContact(table)).map(table => `table ${getTableName(table)}`)
-    return { ...(sources.length ? { personalData: sources } : {}), ...(tables.length ? { users: tables } : {}) }
+    return { ...(sources.length ? { personalData: sources } : {}), ...(tables.length ? { accounts: tables } : {}) }
   }
 })
 
@@ -87,7 +87,7 @@ function refersToContact(table: PgTable): boolean {
   return getTableConfig(table).foreignKeys.some(key => isContactTable(key.reference().foreignTable))
 }
 
-/** True when one of the table's foreign keys points at a table of people's accounts (`userReference`). */
+/** True when one of the table's foreign keys points at a table of people's accounts (`accountReference`). */
 function refersToAccount(table: PgTable): boolean {
   return getTableConfig(table).foreignKeys.some(key => isAccountTable(key.reference().foreignTable))
 }

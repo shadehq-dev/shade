@@ -2,7 +2,7 @@
 
 **Status: Accepted** (17 November 2026). To be built, as batch M4 after phase C, its own batch; the first release
 doesn't need it. Decided as option (a) of shade-workspace: plans/mvp-readiness-2026-11-15.md ("Decision needed:
-organisations (M4)"). It amends [0050](0050-one-permission-model.md) point 9 (the user side gets the `organisation`
+organisations (M4)"). It amends [0050](0050-one-permission-model.md) point 9 (the account side gets the `organisation`
 condition) and [0011](0011-visitors-routes-and-groups.md) points 5, 6 and 13 (data owned by an organisation, and the
 `organisation` scope beside plugins' scope tables). It shapes C12: a default role and a profile table must leave room
 for an organisation scope.
@@ -13,19 +13,19 @@ companies (a client portal, a B2B shop, a booking tool for practices) still has 
 several people. Today:
 
 - **A scope is one plugin's table.** Appointments' `staff` and `manager` roles are scoped to its own locations
-  (`user_memberships.scope` and `scope_table`, `inScope`, 0011 points 12 to 15). Each plugin that wants "a role within
+  (`account_roles.scope` and `scope_table`, `inScope`, 0011 points 12 to 15). Each plugin that wants "a role within
   a group" makes its own scope table, and no other plugin can use it.
 - **Nothing groups accounts.** A company's three people are three accounts. No plugin can say "this order belongs to
   the company", invite a colleague, or erase what a company owned when it leaves.
 - **0050 gives the team the shape already.** A team role is grants with conditions, and the `entries` condition
-  filters by the member's groups (0050 point 8). Users' roles take the same shape with one condition, `scope`
-  (0050 point 9), but there is no user-side group.
+  filters by the member's groups (0050 point 8). Accounts' roles take the same shape with one condition, `scope`
+  (0050 point 9), but there is no account-side group.
 
 Dimitri chose (17 November 2026) option (a): a core part, kept small. Option (b), a plugin, would put scoping and
 erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) point 1 keeps in core.
 
 ## Decision
-1. **An organisation is a group of user accounts, kept by core's users part.** It has a name and members. It is a
+1. **An organisation is a group of accounts, kept by core's accounts part.** It has a name and members. It is a
    customer company of the instance's business, not a business of its own.
 2. **Never tenancy.** One instance is one business, one database and one admin. Organisations get no admin, no
    settings, no content, no plugins, no domain and no data of their own outside plugins' tables. The team sees every
@@ -41,37 +41,37 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
       longest-standing manager, else the longest-standing member. Only when no one is left is the organisation deleted
       with what it owns (point 7).
    6. An account may belong to several organisations. Memberships are personal data of the account: found, exported
-      and erased with it, as user role memberships are (0011 point 12).
+      and erased with it, as account role memberships are (0011 point 12).
 4. **Invites by email.** An invite is a membership waiting for an accepted address: an owner or a manager (or the
    team) names an email and a place (a manager invites members only); core sends the link through notify; it lasts 7 days and can be withdrawn. Accepting needs an
    account with that address, confirmed, or signing up with it. The answer to an invite never says whether the address
    has an account. Invites are rate limited per organisation and per inviter.
-5. **One scope kind of core's own: `organisation`.** Beside a plugin's own scope tables (0011 point 13), a user role
-   may declare `scope: 'organisation'`. A membership of such a role names an organisation the user belongs to;
+5. **One scope kind of core's own: `organisation`.** Beside a plugin's own scope tables (0011 point 13), an account role
+   may declare `scope: 'organisation'`. A membership of such a role names an organisation the account belongs to;
    leaving the organisation ends it. `inScope` matches it as any scope. The rules of 0011 stay: one ability, one scope
    kind, no nesting, no roles across plugins. Owners may give a plugin's organisation-scoped roles in their own
-   organisation only where the plugin grants that (`users.roles.give`).
+   organisation only where the plugin grants that (`accounts.roles.give`).
 6. **Data owned by an organisation.** The SDK gets `organisationReference(name)`, a column referring to an
-   organisation (on delete cascade), and `ownedBy` grows its twin: rows owned by the user or by an organisation where
-   the user has the ability, returned by `conditionsOf` as a filter for queries. This is the user side of 0050's
+   organisation (on delete cascade), and `ownedBy` grows its twin: rows owned by the account or by an organisation where
+   the account has the ability, returned by `conditionsOf` as a filter for queries. This is the account side of 0050's
    `entries` condition; the two stay apart.
 7. **Erasure.** A plugin table with an `organisationReference` must be in an erasing personal data source, or the
-   plugin does not load, as for `userReference` (0011 point 5). Deleting an organisation erases what it owns through
+   plugin does not load, as for `accountReference` (0011 point 5). Deleting an organisation erases what it owns through
    those sources, then its memberships and invites. Erasing a person erases their memberships and what they own
    themselves, never what their organisation owns.
-8. **The admin.** The Users screen gets Organisations: members, invites and what each plugin keeps for an
+8. **The admin.** The Accounts screen gets Organisations: members, invites and what each plugin keeps for an
    organisation, as panels ([0053](0053-plugins-stay-apart-and-connect.md) point 5). The team's actions are
-   `users.organisations.read` and `users.organisations.manage`, with classes as 0050 gives them.
+   `accounts.organisations.read` and `accounts.organisations.manage`, with classes as 0050 gives them.
 9. **Organisations and contacts.** A contact is a person before or beside an account
    ([0053](0053-plugins-stay-apart-and-connect.md) point 6); an organisation groups accounts. An organisation holds no
    contacts. An invite names an email address; once accepted, it is the account that is a member.
-10. **Users and the team never cross.** Organisations are to users what team groups are to team members, and they stay
-    apart: a user can't hold a team action, a team member is no organisation member (0011).
-11. **Built with its users.** First an `organisation-probe` fixture following a client portal's flow, then a second,
-    official plugin. It stays experimental until that second user adopts it (Q4).
+10. **Accounts and the team never cross.** Organisations are to accounts what team groups are to team members, and they stay
+    apart: an account can't hold a team action, a team member is no organisation member (0011).
+11. **Built with its accounts.** First an `organisation-probe` fixture following a client portal's flow, then a second,
+    official plugin. It stays experimental until that second account adopts it (Q4).
 
 ## Rejected alternatives
-- **(b) An official plugin** declaring organisation roles through `shares.userRoles`: scoping and erasure across
+- **(b) An official plugin** declaring organisation roles through `shares.accountRoles`: scoping and erasure across
   plugins would depend on a plugin being on (0049 point 1).
 - **(c) Not now**, saying plainly that products with many customer companies outgrow one instance: it rules out the
   B2B products the MVP card names, for a part that stays small.
@@ -87,9 +87,9 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 ## Threat model
 | Threat | Answer | Test |
 | --- | --- | --- |
-| A member of one organisation reads another's data | `ownedBy` and `conditionsOf` filter by the user's memberships; without a user they throw, as `ownedBy` does today | To be built |
+| A member of one organisation reads another's data | `ownedBy` and `conditionsOf` filter by the account's memberships; without an account they throw, as `ownedBy` does today | To be built |
 | An invite takes over an account or reveals who has one | Accepting needs a confirmed address; the invite's answer is the same either way; invites expire and are rate limited | To be built |
-| An owner widens their own rights | Owners give only roles a plugin lets them give, in their own organisation, never above their own (0011's `users.roles.give` rules) | To be built |
+| An owner widens their own rights | Owners give only roles a plugin lets them give, in their own organisation, never above their own (0011's `accounts.roles.give` rules) | To be built |
 | A manager removes an owner or another manager, or makes themselves owner | A manager acts on members only and gives no place above member (point 3.2) | To be built |
 | An organisation is left without an owner while it has members | The last owner can't leave or be removed; when their account is deleted or erased, the longest-standing manager, else member, becomes owner in the same transaction; with no one left the organisation is deleted (point 3.5) | To be built |
 | An organisation's data outlives its deletion | Tables with an `organisationReference` must be in an erasing source or the plugin does not load | To be built |
@@ -97,15 +97,15 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 | An organisation drifts into a tenant | Point 2: no admin, settings, content or plugins per organisation; the review of each batch checks it | To be built |
 
 ## Consequences
-- New in core's users part: the organisations and memberships tables, invites, the `organisation` scope kind,
+- New in core's accounts part: the organisations and memberships tables, invites, the `organisation` scope kind,
   `organisationReference`, `ownedBy`'s organisation twin, the Organisations screen and two team actions.
 - C12 is built so a default role and a profile table don't assume a scope is always a plugin's table.
-- The glossary gets **organisation** (NL organisatie): a group of user accounts, never a tenant.
+- The glossary gets **organisation** (NL organisatie): a group of accounts, never a tenant.
 - The batch plan gets M4 after phase C; the MVP plan's M4 reads "decided (a), 17 November 2026".
 
 ## Revisit when
 - A client needs separate businesses in one instance: that is a second instance, or a new record.
-- Owner, manager and member are not enough for a second user: plugins' roles scoped to the organisation come first.
+- Owner, manager and member are not enough for a second account: plugins' roles scoped to the organisation come first.
 
 ## History
 - 17 November 2026: accepted by Dimitri as option (a) of the MVP readiness plan's M4, to be built after phase C. On

@@ -14,8 +14,8 @@ import { consentBannerHtml, CONSENT_ROOT_CLASS, startConsent, type ConsentWords,
  * The banner for these categories in the page's language; nothing without categories. Give it the site data's
  * `consentConfiguration` and the user API's address, so a choice needing proof is sent as a receipt.
  */
-export function ConsentBanner({ categories, words, configuration, userApiUrl }: { categories: PublishedConsentCategory[], words: ConsentWords, configuration?: string | null, userApiUrl?: string }): ReactNode {
-  const html = useMemo(() => consentBannerHtml(categories, words, { configuration, ...(userApiUrl ? { userApiUrl } : {}) }), [categories, words, configuration, userApiUrl])
+export function ConsentBanner({ categories, words, configuration, accountApiUrl }: { categories: PublishedConsentCategory[], words: ConsentWords, configuration?: string | null, accountApiUrl?: string }): ReactNode {
+  const html = useMemo(() => consentBannerHtml(categories, words, { configuration, ...(accountApiUrl ? { accountApiUrl } : {}) }), [categories, words, configuration, accountApiUrl])
   useEffect(() => {
     startConsent()
   }, [])

@@ -3,18 +3,18 @@ import { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
-import { bindRequestUser, capabilityActive, forPlugin, isShadeError, isUserAccountsOn, log, metrics, pluginActor, resolveUserSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, userRolesFor, type SocketConnection } from '@shadestack/core/services'
-import { installedPlugins, isFeatureOn, isPluginOn, type PluginUser } from '@shadestack/core/plugins'
+import { bindRequestAccount, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
+import { installedPlugins, isFeatureOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
 import type { Runtime } from '../bootstrap/runtime.ts'
 import { baseContext } from './context.ts'
-import { requireUserAbility } from './controllers/plugins.ts'
+import { requireAccountAbility } from './controllers/plugins.ts'
 import { admissionOf, expectUpgrade, type SocketAdmission } from './controllers/sockets.ts'
 import type { AppEnv } from './env.ts'
 
 /**
  * Two-way connections with visitors (decision 0011 point 21), the only place that knows the WebSocket library (`ws`, in
  * `noServer` mode: Node has no WebSocket server of its own). The server's `upgrade` event becomes a request of the
- * API's own app, so an upgrade passes the same middleware, CORS-free checks, rate limits and sign-in as a call to a user
+ * API's own app, so an upgrade passes the same middleware, CORS-free checks, rate limits and sign-in as a call to an account
  * route (http/controllers/sockets.ts); a refused one gets that answer as ordinary HTTP on the raw socket, and only an
  * admitted one is handed to `ws`.
  *
@@ -147,7 +147,7 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
   /** Runs an accepted connection; returns how a message for it is delivered. */
   function open(ws: WebSocket, socket: Duplex, admission: SocketAdmission, cleanup: () => void): (text: string) => void {
     const { plugin, socket: definition, params } = admission
-    let user: PluginUser | undefined = admission.user
+    let account: PluginAccount | undefined = admission.account
     let closedWith: number | null = null
     let alive = true
     let pending = 0
@@ -204,14 +204,14 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
       if (!isPluginOn(plugin) || !isFeatureOn('realtime')) return end(SOCKET_CLOSE.off)
       if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
-      if (!user) return
-      if (declared?.users?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'users')) return end(SOCKET_CLOSE.off)
-      if (!await isUserAccountsOn(runtime.db)) return end(SOCKET_CLOSE.notAllowed)
-      const session = await resolveUserSession(await runtime.userAuth, admission.headers)
-      if (session.user?.id !== user.id) return end(SOCKET_CLOSE.notAllowed)
-      user = { ...user, roles: await userRolesFor(runtime.db, user.id, plugin) }
+      if (!account) return
+      if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
+      if (!await isAccountsOn(runtime.db)) return end(SOCKET_CLOSE.notAllowed)
+      const session = await resolveAccountSession(await runtime.accountAuth, admission.headers)
+      if (session.account?.id !== account.id) return end(SOCKET_CLOSE.notAllowed)
+      account = { ...account, roles: await accountRolesFor(runtime.db, account.id, plugin) }
       try {
-        requireUserAbility(user, definition)
+        requireAccountAbility(account, definition)
       } catch {
         end(SOCKET_CLOSE.notAllowed)
       }
@@ -230,12 +230,12 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       if (!schema) return end(SOCKET_CLOSE.violation)
       const parsed = schema.safeParse(envelope.data)
       if (!parsed.success) return end(SOCKET_CLOSE.invalid)
-      // As for a route call: the plugin's own actor on this request's context, with the visitor as `message.user`.
+      // As for a route call: the plugin's own actor on this request's context, with the visitor as `message.account`.
       const ctx = baseContext(runtime, 'api')
       ctx.actor = pluginActor(plugin)
-      if (user) bindRequestUser(ctx, user.id, plugin)
+      if (account) bindRequestAccount(ctx, account.id, plugin)
       try {
-        await definition.message(forPlugin(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(user ? { user } : {}) }, connection)
+        await definition.message(forPlugin(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(account ? { account } : {}) }, connection)
       } catch (error) {
         if (isShadeError(error)) return connection.send('error', { code: error.code, message: error.message })
         void runtime.reportError({ source: 'api', plugin, scope: 'socket', error })

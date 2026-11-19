@@ -60,7 +60,7 @@ export function deferServerIslands(result: RenderResult, env: IslandEnv): Promis
 /**
  * The island route, a `RequestHandler`: `export const GET = serverIslandRoute(env)` (`$env/dynamic/private`) in
  * `src/routes/shade-island/+server.ts`, with `export const prerender = false`. It renders a deferred server island for
- * the visitor asking (their sign-in cookie, the user API at `SHADE_API_URL` or `SHADE_USER_URL`), never cached.
+ * the visitor asking (their sign-in cookie, the user API at `SHADE_API_URL` or `SHADE_ACCOUNT_URL`), never cached.
  */
 export function serverIslandRoute(env: IslandEnv): (event: { request: Request }) => Promise<Response> {
   const answer = islandRoute(env)

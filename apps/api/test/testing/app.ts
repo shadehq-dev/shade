@@ -1,4 +1,4 @@
-import { createTeamAuth, createUserAuth, type UserMail } from '@shadestack/core/services'
+import { createTeamAuth, createAccountAuth, type AccountMail } from '@shadestack/core/services'
 import type { TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -22,8 +22,8 @@ export interface TestAppOptions {
   /** The origins of the frontends and the admin's frames, when the test needs them to be none. */
   frontendOrigins?: string[]
   adminFrames?: string[]
-  /** User sign-in on the test database (the runtime's own is made on its configured one); `sendMail` takes the users' emails. */
-  userAuth?: { sendMail?: (mail: UserMail) => unknown } | true
+  /** User sign-in on the test database (the runtime's own is made on its configured one); `sendMail` takes the accounts' emails. */
+  accountAuth?: { sendMail?: (mail: AccountMail) => unknown } | true
   /** The team's sign-in on the test database, at this address. */
   teamAuth?: string
   /** Anything else to put on the runtime (a reporter of errors). */
@@ -39,10 +39,10 @@ export function testRuntimeOn(db: TestDatabase['db'], options: TestAppOptions = 
   else if (options.plugins) Object.assign(runtime, { plugins: async () => options.plugins })
   if (options.frontendOrigins) Object.assign(runtime, { frontendOrigins: async () => options.frontendOrigins })
   if (options.adminFrames) Object.assign(runtime, { adminFrames: async () => options.adminFrames })
-  if (options.userAuth) {
-    const sendMail = options.userAuth === true ? undefined : options.userAuth.sendMail
-    const userAuth = createUserAuth({ db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => site, sendMail: async mail => void await sendMail?.(mail) })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+  if (options.accountAuth) {
+    const sendMail = options.accountAuth === true ? undefined : options.accountAuth.sendMail
+    const accountAuth = createAccountAuth({ db, secret: 'x'.repeat(32), baseURL: runtime.config.accountUrl, siteOrigin: async () => site, sendMail: async mail => void await sendMail?.(mail) })
+    Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })
   }
   if (options.teamAuth) Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db, secret: 'x'.repeat(32), baseURL: options.teamAuth }) })
   Object.assign(runtime, options.runtime)

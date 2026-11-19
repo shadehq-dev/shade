@@ -36,7 +36,7 @@
         "newEmail": "ann@example.org"
       }
     },
-    "users.confirm": {
+    "accounts.confirm": {
       "subject": "Confirm your email address for {siteName}",
       "body": "Dear {name},\n\nConfirm your email address to use your account at {siteName}. Open the link and enter the password you chose when you created it:\n\n{link}\n\nDid not create an account? Then you can ignore this email: without this link and the password, nobody uses an account with your address.",
       "samples": {
@@ -45,7 +45,7 @@
         "link": "https://www.example.org/account#confirm=voorbeeld"
       }
     },
-    "users.account-exists": {
+    "accounts.account-exists": {
       "subject": "Your account at {siteName}",
       "body": "Dear {name},\n\nSomeone, probably you, tried to create an account at {siteName} with this email address, but there is one already. Choose a password with this link to use it:\n\n{link}\n\nThe link works for an hour. Was it not you? Then you can ignore this email.",
       "samples": {
@@ -54,7 +54,7 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
-    "users.password-reset": {
+    "accounts.password-reset": {
       "subject": "A new password for {siteName}",
       "body": "Dear {name},\n\nChoose a new password for your account at {siteName}:\n\n{link}\n\nThe link works for an hour. Did not ask for this? Then you can ignore this email.",
       "samples": {
@@ -84,7 +84,7 @@
     },
     "alerts.instance-exported": {
       "subject": "{siteName}: the instance was exported",
-      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {teamMembers} team members and {users} users.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
+      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {teamMembers} team members and {accounts} accounts.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
@@ -92,7 +92,7 @@
         "entries": "120",
         "media": "40",
         "teamMembers": "3",
-        "users": "8"
+        "accounts": "8"
       }
     },
     "alerts.audit-exported": {

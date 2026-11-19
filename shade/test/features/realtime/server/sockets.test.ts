@@ -9,7 +9,7 @@ import { matchSocket, socketEnvelope, SOCKET_LIMITS, type PluginSocket } from '.
 
 const socket = (over: Partial<PluginSocket> = {}): PluginSocket => ({
   path: '/rooms/:room',
-  auth: 'user',
+  auth: 'account',
   messages: { say: z.object({ text: z.string().max(500) }) },
   topics: (_ctx, request) => [`room:${request.params.room}`],
   message: async () => {},
@@ -20,7 +20,7 @@ const plugin = (sockets: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin
   name: 'chat-probe',
   version: '1.0.0',
   description: 'Test plugin',
-  users: { roles: { member: { can: ['chat.read'] } } },
+  accounts: { roles: { member: { can: ['chat.read'] } } },
   realtime: { sockets: sockets as never },
   ...extra
 })
@@ -31,13 +31,13 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
   it('loads a valid socket of each kind of auth, and finds it by path with its params', () => {
     const sockets = [
       socket(),
-      socket({ path: '/gate', auth: { user: 'chat.read' }, maxMessagesPerSecond: 5, maxConnectionsPerAddress: 2 }),
+      socket({ path: '/gate', auth: { account: 'chat.read' }, maxMessagesPerSecond: 5, maxConnectionsPerAddress: 2 }),
       socket({ path: '/open', auth: 'public', rateLimit: { limit: 10, windowMs: 60_000, key: 'ip' } })
     ]
     expect(() => validatePlugin(plugin(sockets))).not.toThrow()
     expect(matchSocket(plugin(sockets), '/rooms/lobby')?.params).toEqual({ room: 'lobby' })
     expect(matchSocket(plugin(sockets), '/rooms')).toBeNull()
-    expect(matchSocket(plugin(sockets), '/gate')?.socket.auth).toEqual({ user: 'chat.read' })
+    expect(matchSocket(plugin(sockets), '/gate')?.socket.auth).toEqual({ account: 'chat.read' })
   })
 
   it('refuses what is wrong, all at once', () => {
@@ -51,9 +51,9 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     }
     expect(problems('x')).toMatch(/realtime\.sockets must be a list/)
     expect(problems([socket({ auth: 'public' })])).toMatch(/a public socket needs a rate limit/)
-    expect(problems([socket({ auth: 'session' as never })])).toMatch(/auth must be 'public', 'user' or \{ user/)
-    expect(problems([socket({ auth: { user: 'other.thing' } })])).toMatch(/needs the ability "other.thing", which none of the plugin's user roles gives/)
-    expect(problems([socket({ auth: { user: 'other:chat.read' } })])).toMatch(/not an ability of the plugin's own/)
+    expect(problems([socket({ auth: 'session' as never })])).toMatch(/auth must be 'public', 'account' or \{ account/)
+    expect(problems([socket({ auth: { account: 'other.thing' } })])).toMatch(/needs the ability "other.thing", which none of the plugin's account roles gives/)
+    expect(problems([socket({ auth: { account: 'other:chat.read' } })])).toMatch(/not an ability of the plugin's own/)
     expect(problems([socket({ messages: {} })])).toMatch(/messages must name each message type/)
     expect(problems([socket({ messages: { 'bad type': z.string() } })])).toMatch(/not a message type/)
     expect(problems([socket({ messages: { say: 'text' as never } })])).toMatch(/must be a zod schema/)
@@ -64,7 +64,7 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     expect(problems([socket(), socket()])).toMatch(/is declared twice/)
     expect(problems([socket({ path: 'rooms' })])).toMatch(/must start with \//)
     expect(problems([{ ...socket(), extra: 1 }])).toMatch(/"extra" is not one of/)
-    expect(problems([socket({ rateLimit: { limit: 5, windowMs: 60_000, key: 'token' as never } })])).toMatch(/socket \/rooms\/:room: a user socket's rate limit counts per ip or user/)
+    expect(problems([socket({ rateLimit: { limit: 5, windowMs: 60_000, key: 'token' as never } })])).toMatch(/socket \/rooms\/:room: an account socket's rate limit counts per ip or account/)
     // A rate limit that is no object at all is refused with what it lacks (null used to throw while checking).
     expect(problems([socket({ rateLimit: null as never })])).toMatch(/rateLimit.limit must be a whole number of at least 1/)
     expect(problems([socket({ rateLimit: 5 as never })])).toMatch(/rateLimit.windowMs must be a whole number of at least 1000/)
@@ -76,14 +76,14 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     expect(() => validatePlugin(plugin(undefined, { realtime: {} }))).not.toThrow()
   })
 
-  it('shows each socket on the consent under realtime, apart from route updates, and the user ones under users too', () => {
-    const lines = derivedCapabilities(plugin([socket(), socket({ path: '/gate', auth: { user: 'chat.read' } })]))
-    expect(lines.realtime?.lines).toEqual(['socket /gate (user: chat.read)', 'socket /rooms/:room (user)'])
-    expect(lines.users?.lines).toEqual(expect.arrayContaining(['socket /gate (chat.read)', 'socket /rooms/:room']))
+  it('shows each socket on the consent under realtime, apart from route updates, and the account ones under accounts too', () => {
+    const lines = derivedCapabilities(plugin([socket(), socket({ path: '/gate', auth: { account: 'chat.read' } })]))
+    expect(lines.realtime?.lines).toEqual(['socket /gate (account: chat.read)', 'socket /rooms/:room (account)'])
+    expect(lines.accounts?.lines).toEqual(expect.arrayContaining(['socket /gate (chat.read)', 'socket /rooms/:room']))
   })
 
   it('refuses an untrusted plugin that has sockets, at load and in a sandbox package', () => {
-    expect(() => setUntrustedPlugins([plugin([socket()], { users: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (user)')
+    expect(() => setUntrustedPlugins([plugin([socket()], { accounts: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (account)')
     const file = { format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
     expect(SandboxPackageFile.safeParse(file).success).toBe(true)
     expect(SandboxPackageFile.safeParse({ ...file, realtime: { sockets: [] } }).success).toBe(false)

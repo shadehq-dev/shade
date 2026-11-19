@@ -5,7 +5,7 @@
  * plugin asks for consent (analytics, say). Replace the markup and styles with the site's own.
  */
 import { ConsentBanner, ConsentSettingsLink } from '@shadestack/astro/site'
-import { SHADE_API_URL, SHADE_USER_URL } from 'astro:env/server'
+import { SHADE_API_URL, SHADE_ACCOUNT_URL } from 'astro:env/server'
 import { siteIn } from '../lib/content'
 import { wordsIn } from '../lib/words'
 
@@ -23,7 +23,7 @@ const { title, locale, description, alternates = {}, noindex = false } = Astro.p
 const site = await siteIn(locale)
 const words = wordsIn(locale)
 const absolute = (path: string) => new URL(path, Astro.site ?? site.settings.siteUrl).href
-const userApiUrl = (SHADE_USER_URL || SHADE_API_URL).replace(/\/+$/, '')
+const accountApiUrl = (SHADE_ACCOUNT_URL || SHADE_API_URL).replace(/\/+$/, '')
 const consent = !noindex && site.consent.length > 0
 ---
 
@@ -63,7 +63,7 @@ const consent = !noindex && site.consent.length > 0
       <p>© {new Date().getFullYear()} {site.settings.siteName}</p>
       {consent && <p><ConsentSettingsLink words={site.words.consent} /></p>}
     </footer>
-    {consent && <ConsentBanner categories={site.consent} words={site.words.consent} configuration={site.consentConfiguration} userApiUrl={userApiUrl} />}
+    {consent && <ConsentBanner categories={site.consent} words={site.words.consent} configuration={site.consentConfiguration} accountApiUrl={accountApiUrl} />}
   </body>
 </html>
 

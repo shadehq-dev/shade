@@ -20,25 +20,25 @@ export const LIMITS = {
   /** Reset emails per account: 3 an hour (flooding one inbox). */
   teamResetAccount: { limit: 3, windowMs: HOUR },
 
-  // ── Users on the frontends (routes/user.ts, controllers/users.ts; decisions 0006, 0011) ──
+  // ── Accounts on the frontends (routes/account.ts, controllers/accounts.ts; decisions 0006, 0011) ──
   /** Reading Better Auth's endpoints (the session), per IP. */
-  userAuthRead: { limit: 120, windowMs: MINUTE, key: 'ip', name: 'user.auth.read' },
+  accountAuthRead: { limit: 120, windowMs: MINUTE, key: 'ip', name: 'account.auth.read' },
   /** Changing anything through them (sign-in, sign-up, resets), per IP and action. */
-  userAuthWrite: { limit: 10, windowMs: MINUTE, key: 'ip', audit: 'api' },
+  accountAuthWrite: { limit: 10, windowMs: MINUTE, key: 'ip', audit: 'api' },
   /** Per account, on top of the per-IP budgets (a /48 holds 65,536 /64s): sign-ins. */
-  userSignInAccount: { name: 'user.auth.sign-in-account', limit: 20, windowMs: QUARTER_HOUR },
+  accountSignInAccount: { name: 'account.auth.sign-in-account', limit: 20, windowMs: QUARTER_HOUR },
   /** Sign-up and the confirmation again share one email budget per account. */
-  userEmailAccount: { name: 'user.auth.email-account', limit: 3, windowMs: HOUR },
+  accountEmailAccount: { name: 'account.auth.email-account', limit: 3, windowMs: HOUR },
   /** A reset link has its own, so sign-up and resend requests never keep the owner from choosing a password. */
-  userResetAccount: { name: 'user.auth.reset-account', limit: 3, windowMs: HOUR },
+  accountResetAccount: { name: 'account.auth.reset-account', limit: 3, windowMs: HOUR },
   /** Confirming an address, per IP. */
-  userConfirm: { limit: 10, windowMs: MINUTE, key: 'ip', name: 'user.account.confirm', audit: 'api' },
+  accountConfirm: { limit: 10, windowMs: MINUTE, key: 'ip', name: 'account.confirm', audit: 'api' },
   /** Confirming an address, per link, however many addresses ask: guessing the password with one token stays slow. */
-  userConfirmLink: { name: 'user.account.confirm-link', limit: 10, windowMs: QUARTER_HOUR, audit: 'api' },
+  accountConfirmLink: { name: 'account.confirm-link', limit: 10, windowMs: QUARTER_HOUR, audit: 'api' },
   /** A user's own data as JSON, per IP. */
-  userData: { limit: 10, windowMs: HOUR, key: 'ip', name: 'user.data' },
+  accountData: { limit: 10, windowMs: HOUR, key: 'ip', name: 'account.data' },
 
-  // ── Visitors and providers (routes/user.ts) ──
+  // ── Visitors and providers (routes/account.ts) ──
   /** Browser errors from the site's own pages, per IP. */
   siteErrors: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'errors.report' },
   /** Consent receipts from the site's banner (decision 0018 point 6), per IP: 20 choices in ten minutes. */

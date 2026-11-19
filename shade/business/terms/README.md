@@ -23,7 +23,7 @@ of.
   `terms-acceptances` finds by contact and keeps them (proof of a contract or consent). Retention:
   `terms-acceptances`, seven years by default, at least two.
 - SDK (experimental): the shared names in `@shadestack/plugin-sdk/shared`, `acceptTerms` and `termsVersion` in `/server`.
-- First users: commerce's checkout (`checkout`, goods) and appointments' booking consent (`booking`, none).
+- First accounts: commerce's checkout (`checkout`, goods) and appointments' booking consent (`booking`, none).
 
 ## Tests
 

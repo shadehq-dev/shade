@@ -7,7 +7,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { onUserSignIn } from '../../../features/users/server/index.ts'
+import { onAccountSignIn } from '../../../features/accounts/server/index.ts'
 import { setContactLanguages } from '../../../features/email/server/index.ts'
 import type { Contact } from '../shared/contacts.ts'
 import { ContactAddress, ContactListQuery, FindOrAddContactInput } from '../shared/contacts.ts'
@@ -110,7 +110,7 @@ export async function confirmContact(ctx: Pick<ServiceContext, 'db'>, contactId:
 }
 
 /**
- * A user signed in with a confirmed address (the users part's sign-in): the contact of that address is confirmed and
+ * A user signed in with a confirmed address (the accounts part's sign-in): the contact of that address is confirmed and
  * linked to their account, added when there is none (0053 point 6.3). A contact linked to another account before (an
  * address that moved to a new account) follows the one that signed in with it.
  */
@@ -124,7 +124,7 @@ export async function confirmAccountContact(db: DbOrTx, account: { id: string, e
     })
 }
 
-onUserSignIn(confirmAccountContact)
+onAccountSignIn(confirmAccountContact)
 
 /** Contacts, newest first; search by part of the address. Permission `private.read` (the People screen). */
 export async function listContacts(ctx: ServiceContext, query: z.input<typeof ContactListQuery>): Promise<Paginated<Contact>> {

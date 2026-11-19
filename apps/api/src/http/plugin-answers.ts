@@ -44,7 +44,7 @@ export const mediaTypeOf = (contentType: string | null): string => (contentType 
 /**
  * The Cache-Control of a plugin route's answer: `public, max-age=…[, stale-while-revalidate=…]` only for a 200 answer
  * of a public GET route that declares `cache`, to a GET request, setting no cookie; `no-store` for everything else,
- * user, session and token routes above all. The loader refuses `cache` anywhere else; this holds however a route got
+ * account, session and token routes above all. The loader refuses `cache` anywhere else; this holds however a route got
  * here.
  */
 export function pluginCacheControl(answer: PluginAnswer, request: { method: string }, response: { status: number, headers: Headers }): string {

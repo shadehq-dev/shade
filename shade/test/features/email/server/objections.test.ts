@@ -29,7 +29,7 @@ const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.conta
  * confirms a new sign-up themselves; and the key survives a rotation of APP_SECRET.
  */
 
-const URLS = { confirmUrl: 'https://example.org/api/v1/user/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/user/newsletter/unsubscribe' }
+const URLS = { confirmUrl: 'https://example.org/api/v1/account/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/account/newsletter/unsubscribe' }
 const CONSENT = 'I want the launch announcements. I can unsubscribe at any time.'
 const OLD_SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const NEW_SECRET = 'another-test-secret-long-enough-to-use-too'

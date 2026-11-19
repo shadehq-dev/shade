@@ -6,7 +6,7 @@
  * given; `#real` on a review request or schedule made for that call; `#own` and `#other` on a note of the sweep's
  * user and of another user; `#signed` with a valid webhook signature; `#tools` with a real MCP call.
  *
- * The actors: `anonymous` (nothing), `user` (a user's cookie), `editor` (an editor's session),
+ * The actors: `anonymous` (nothing), `account` (an account's cookie), `editor` (an editor's session),
  * `custom` (an editor with a custom role that may read media and the posts only, decision 0006), `read`, `build`,
  * `data` (the posts, write) and `data-read` (the posts, read) tokens of an admin, `data-custom` (the posts, write, of
  * the custom editor, who may only read them), `mcp` (an ai user's token), `mcp-admin` (an MCP token whose owner was
@@ -22,11 +22,11 @@
  * editors' mount, a plugin route that needs a session).
  */
 
-export const ACTORS = ['anonymous', 'user', 'editor', 'custom', 'read', 'build', 'data', 'data-read', 'data-custom', 'mcp', 'mcp-admin', 'automation', 'admin'] as const
+export const ACTORS = ['anonymous', 'account', 'editor', 'custom', 'read', 'build', 'data', 'data-read', 'data-custom', 'mcp', 'mcp-admin', 'automation', 'admin'] as const
 export type Actor = typeof ACTORS[number]
 
 const TABLE = `
-route                                                              anonymous user editor custom read build data data-read data-custom mcp mcp-admin automation admin
+route                                                              anonymous account editor custom read build data data-read data-custom mcp mcp-admin automation admin
 DELETE /api/channels/:id                                           401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -43,7 +43,7 @@ DELETE /api/plugins/approvals/:id                                  401       401
 DELETE /api/plugins/catalog/backups/:id                            401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/plugins/oauth/:plugin/:provider/:account               401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/plugins/packages/:name                                 401       401  403    403    401  401   401  401       401         401 401       401        404
-DELETE /api/plugins/user-probe/notes/:id                           404       404  404    404    404  404   404  404       404         404 404       404        404
+DELETE /api/plugins/account-probe/notes/:id                        404       404  404    404    404  404   404  404       404         404 404       404        404
 DELETE /api/previews/shares/:id                                    401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/purge-targets/:id                                      401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/releases/:id                                           401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -55,13 +55,13 @@ DELETE /api/tokens/:id                                             401       401
 DELETE /api/trash                                                  401       401  200    200    401  401   401  401       401         401 401       200        200
 DELETE /api/trash/entries/:slug/:id                                401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/trash/media/:id                                        401       401  404    403    401  401   401  401       401         401 401       403        404
-DELETE /api/users/:id                                              401       401  403    403    401  401   401  401       401         401 401       401        404
-DELETE /api/users/:id/roles/:membership                            401       401  403    403    401  401   401  401       401         401 401       401        404
+DELETE /api/accounts/:id                                           401       401  403    403    401  401   401  401       401         401 401       401        404
+DELETE /api/accounts/:id/roles/:membership                         401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/v1/data/collections/:slug/:id                          401       401  401    401    401  401   404  403       403         401 401       401        401
 DELETE /api/v1/data/collections/:slug/:id#pages                    401       401  401    401    401  401   403  403       403         401 401       401        401
-DELETE /api/v1/user/user-probe/notes/:id                           401       404  401    401    401  401   401  401       401         401 401       401        401
-DELETE /api/v1/user/user-probe/notes/:id#other                     401       404  401    401    401  401   401  401       401         401 401       401        401
-DELETE /api/v1/user/user-probe/notes/:id#own                       401       200  401    401    401  401   401  401       401         401 401       401        401
+DELETE /api/v1/account/account-probe/notes/:id                     401       404  401    401    401  401   401  401       401         401 401       401        401
+DELETE /api/v1/account/account-probe/notes/:id#other               401       404  401    401    401  401   401  401       401         401 401       401        401
+DELETE /api/v1/account/account-probe/notes/:id#own                 401       200  401    401    401  401   401  401       401         401 401       401        401
 DELETE /api/webhooks/:id                                           401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /*                                                             200       200  200    200    200  200   200  200       200         200 200       200        200
 GET /.well-known/security.txt                                      200       200  200    200    200  200   200  200       200         200 200       200        200
@@ -92,7 +92,7 @@ GET /api/collections/:slug/:id/versions#pages                      401       401
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions/:versionId#pages           401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId/changes         401       401  404    404    401  401   401  401       401         401 401       404        404
-GET /api/collections/:slug/:id/versions/:versionId/changes#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/versions/:versionId/changes#pages   401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422        422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/consent/configurations                                    401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -149,10 +149,10 @@ GET /api/plugins/untrusted/:name/export                            401       401
 GET /api/plugins/untrusted/:name/pages/:slug                       401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/plugins/untrusted/pages                                   401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/plugins/user-probe/members/ping                           404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/plugins/user-probe/notes                                  404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/plugins/user-probe/ping                                   404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/plugins/user-probe/tasks                                  404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/plugins/account-probe/members/ping                        404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/plugins/account-probe/notes                               404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/plugins/account-probe/ping                                404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/plugins/account-probe/tasks                               404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/previews/frontends                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/purge-targets                                             401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/releases                                                  401       401  200    403    401  401   401  401       401         401 401       403        200
@@ -162,7 +162,7 @@ GET /api/releases/for                                              401       401
 GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/edited-lately                                   401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
-GET /api/data-migrations                                                401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/data-migrations                                           401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/retention                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/reviews                                                   401       401  200    200    401  401   401  401       401         401 401       200        200
@@ -194,10 +194,10 @@ GET /api/tokens                                                    401       401
 GET /api/tokens/:id/requests                                       401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/tokens/actions                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/trash                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
-GET /api/users                                                     401       401  403    403    401  401   401  401       401         401 401       401        200
-GET /api/users/:id/roles                                           401       401  403    403    401  401   401  401       401         401 401       401        404
-GET /api/users/roles                                               401       401  403    403    401  401   401  401       401         401 401       401        200
-GET /api/users/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/accounts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/accounts/:id/roles                                        401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/accounts/roles                                            401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/accounts/settings                                         401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/v1/content/*                                              401       401  401    401    404  404   401  401       401         401 401       401        401
 GET /api/v1/content/collections/:slug                              401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/collections/:slug#pages                        401       401  401    401    200  200   401  401       401         401 401       401        401
@@ -207,25 +207,25 @@ GET /api/v1/content/data/:name                                     401       401
 GET /api/v1/content/media                                          401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/plugin-sites                                   401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/preview                                        401       401  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/content/search                                       401       401  401    401    200  200   401  401       401         401 401       401        401
+GET /api/v1/content/search                                         401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/site                                           401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/data/collections/:slug                                 401       401  401    401    401  401   200  200       200         401 401       401        401
 GET /api/v1/data/collections/:slug#pages                           401       401  401    401    401  401   403  403       403         401 401       401        401
 GET /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  404       404         401 401       401        401
 GET /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401
 GET /api/v1/openapi.json                                           200       200  200    200    200  200   200  200       200         200 200       200        200
-GET /api/v1/user/access-probe/build                                404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/v1/user/access-probe/editors                              404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/v1/user/account/data                                      401       200  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/user/content-probe/mine                                401       200  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/user/content-probe/posts                               200       200  200    200    200  200   200  200       200         200 200       200        200
-GET /api/v1/user/session                                           200       200  200    200    200  200   200  200       200         200 200       200        200
-GET /api/v1/user/links                                             404       404  404    404    404  404   404  404       404         404 404       404        404
-GET /api/v1/user/sandbox-probe/open                                200       200  200    200    200  200   200  200       200         200 200       200        200
-GET /api/v1/user/user-probe/members/ping                           401       403  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/user/user-probe/notes                                  401       200  401    401    401  401   401  401       401         401 401       401        401
-GET /api/v1/user/user-probe/ping                                   200       200  200    200    200  200   200  200       200         200 200       200        200
-GET /api/v1/user/user-probe/tasks                                  401       403  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/access-probe/build                             404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/v1/account/access-probe/editors                           404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/v1/account/data                                           401       200  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/content-probe/mine                             401       200  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/content-probe/posts                            200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/account/session                                        200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/account/links                                          404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/v1/account/sandbox-probe/open                             200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/account/account-probe/members/ping                     401       403  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/account-probe/notes                            401       200  401    401    401  401   401  401       401         401 401       401        401
+GET /api/v1/account/account-probe/ping                             200       200  200    200    200  200   200  200       200         200 200       200        200
+GET /api/v1/account/account-probe/tasks                            401       403  401    401    401  401   401  401       401         401 401       401        401
 GET /api/webhooks                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/webhooks/:id/deliveries                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/webhooks/events                                           401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -239,13 +239,13 @@ PATCH /api/retention                                               401       401
 PATCH /api/settings                                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PATCH /api/team/:id                                                401       401  403    403    401  401   401  401       401         401 401       401        404
 PATCH /api/team/groups/:id                                         401       401  403    403    401  401   401  401       401         401 401       401        404
-PATCH /api/users/:id                                               401       401  403    403    401  401   401  401       401         401 401       401        404
-POST /api/account/email                                            401       401  422    422    401  401   401  401       401         401 401       401        422
-POST /api/account/password                                         401       401  422    422    401  401   401  401       401         401 401       401        422
-POST /api/account/two-factor/confirm                               401       401  422    422    401  401   401  401       401         401 401       401        422
-POST /api/account/two-factor/disable                               401       401  422    422    401  401   401  401       401         401 401       401        422
-POST /api/account/passkeys/allow                                   401       401  422    422    401  401   401  401       401         401 401       401        422
-POST /api/account/two-factor/start                                 401       401  422    422    401  401   401  401       401         401 401       401        422
+PATCH /api/accounts/:id                                            401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/me/email                                                 401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/me/password                                              401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/me/two-factor/confirm                                    401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/me/two-factor/disable                                    401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/me/passkeys/allow                                        401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/me/two-factor/start                                      401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/ai-changes/:versionId/revert                             401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/ai-changes/:versionId/revert#pages                       401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/auth/*                                                   404       404  404    404    401  401   401  401       401         401 401       401        404
@@ -273,9 +273,9 @@ POST /api/collections/:slug/:id/translations/done                  401       401
 POST /api/collections/:slug/:id/translations/done#pages            401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/consent/receipts/erase                                   401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/consent/receipts/find                                    401       401  403    403    401  401   401  401       401         401 401       401        200
-POST /api/data-migrations/:id/pause                                     401       401  403    403    401  401   401  401       401         401 401       403        404
-POST /api/data-migrations/:id/resume                                    401       401  403    403    401  401   401  401       401         401 401       403        404
-POST /api/data-migrations/:id/retry                                     401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/data-migrations/:id/pause                                401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/data-migrations/:id/resume                               401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/data-migrations/:id/retry                                401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/versions/:versionId/restore        401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/collections/:slug/:id/versions/:versionId/restore#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/email/suppressions                                       401       401  403    403    401  401   401  401       401         401 401       403        201
@@ -318,8 +318,8 @@ POST /api/plugins/slot-probe/echo                                  401       401
 POST /api/plugins/untrusted                                        401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/untrusted/:name/remove                           401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/plugins/untrusted/check                                  401       401  403    403    401  401   401  401       401         401 401       401        422
-POST /api/plugins/user-probe/notes                                 404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/plugins/user-probe/roles                                 404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/plugins/account-probe/notes                              404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/plugins/account-probe/roles                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/privacy/erase                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/privacy/find                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/purge-targets                                            401       401  403    403    401  401   401  401       401         401 401       403        201
@@ -351,7 +351,7 @@ POST /api/programs/:name/revoke                                    401       401
 POST /api/programs/:name/start                                     401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/programs/:name/stop                                      401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/programs/approve/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
-POST /api/settings/features/:name/resume                            401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/settings/features/:name/resume                           401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/team                                                     401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/team/:id/reset-two-factor                                401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -359,42 +359,42 @@ POST /api/team/groups                                              401       401
 POST /api/tokens                                                   401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/trash/entries/:slug/:id/restore                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/trash/media/:id/restore                                  401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/users/:id/password-link                                  401       401  403    403    401  401   401  401       401         401 401       401        404
-POST /api/users/:id/resend-confirmation                            401       401  403    403    401  401   401  401       401         401 401       401        404
-POST /api/users/:id/roles                                          401       401  403    403    401  401   401  401       401         401 401       401        422
-POST /api/users/:id/sign-out                                       401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/accounts/:id/password-link                               401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/accounts/:id/resend-confirmation                         401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/accounts/:id/roles                                       401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/accounts/:id/sign-out                                    401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/v1/data/collections/:slug                                401       401  401    401    401  401   201  403       403         401 401       401        401
 POST /api/v1/data/collections/:slug#pages                          401       401  401    401    401  401   403  403       403         401 401       401        401
 POST /api/v1/data/collections/:slug/:id/publish                    401       401  401    401    401  401   404  403       403         401 401       401        401
 POST /api/v1/data/collections/:slug/:id/publish#pages              401       401  401    401    401  401   403  403       403         401 401       401        401
 POST /api/v1/data/collections/:slug/:id/unpublish                  401       401  401    401    401  401   404  403       403         401 401       401        401
 POST /api/v1/data/collections/:slug/:id/unpublish#pages            401       401  401    401    401  401   403  403       403         401 401       401        401
-POST /api/v1/user/access-probe/hook                                401       401  401    401    401  401   401  401       401         401 401       401        401
-POST /api/v1/user/access-probe/hook#signed                         200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/account/confirm                                  422       422  422    422    422  422   422  422       422         422 422       422        422
-POST /api/v1/user/account/consent-receipt                          422       422  422    422    422  422   422  422       422         422 422       422        422
-POST /api/v1/user/account/delete                                   401       401  401    401    401  401   401  401       401         401 401       401        401
-POST /api/v1/user/content-probe/posts                              200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/content-probe/posts/:id/publish                  403       403  403    403    403  403   403  403       403         403 403       403        403
-POST /api/v1/user/email/events/:token                              404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/v1/user/errors                                           204       204  204    204    204  204   204  204       204         204 204       204        204
-POST /api/v1/user/links                                            404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/v1/user/links/peek                                       200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/links/redeem                                     200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/password-reset                                   200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/password-reset/confirm                           422       422  422    422    422  422   422  422       422         422 422       422        422
-POST /api/v1/user/sandbox-probe/editors                            404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/v1/user/sign-in                                          401       401  401    401    401  401   401  401       401         401 401       401        401
-POST /api/v1/user/sign-out                                         200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/sign-up                                          200       200  200    200    200  200   200  200       200         200 200       200        200
-POST /api/v1/user/slot-probe/check                                 404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/v1/user/slot-probe/echo                                  404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/v1/user/user-probe/notes                                 401       200  401    401    401  401   401  401       401         401 401       401        401
-POST /api/v1/user/user-probe/roles                                 401       403  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/access-probe/hook                             401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/access-probe/hook#signed                      200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/confirm                                       422       422  422    422    422  422   422  422       422         422 422       422        422
+POST /api/v1/account/consent-receipt                               422       422  422    422    422  422   422  422       422         422 422       422        422
+POST /api/v1/account/delete                                        401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/content-probe/posts                           200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/content-probe/posts/:id/publish               403       403  403    403    403  403   403  403       403         403 403       403        403
+POST /api/v1/account/email/events/:token                           404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/account/errors                                        204       204  204    204    204  204   204  204       204         204 204       204        204
+POST /api/v1/account/links                                         404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/account/links/peek                                    200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/links/redeem                                  200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/password-reset                                200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/password-reset/confirm                        422       422  422    422    422  422   422  422       422         422 422       422        422
+POST /api/v1/account/sandbox-probe/editors                         404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/account/sign-in                                       401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/sign-out                                      200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/sign-up                                       200       200  200    200    200  200   200  200       200         200 200       200        200
+POST /api/v1/account/slot-probe/check                              404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/account/slot-probe/echo                               404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/v1/account/account-probe/notes                           401       200  401    401    401  401   401  401       401         401 401       401        401
+POST /api/v1/account/account-probe/roles                           401       403  401    401    401  401   401  401       401         401 401       401        401
 POST /api/webhooks                                                 401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/webhooks/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
-PUT /api/account/locale                                            401       401  200    200    401  401   401  401       401         401 401       401        200
-PUT /api/account/profile                                           401       401  200    200    401  401   401  401       401         401 401       401        200
+PUT /api/me/locale                                                 401       401  200    200    401  401   401  401       401         401 401       401        200
+PUT /api/me/profile                                                401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -415,10 +415,10 @@ PUT /api/plugins/untrusted/:name/pages/:slug                       401       401
 PUT /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/roles/:key                                                401       401  403    403    401  401   401  401       401         401 401       401        404
-PUT /api/settings/features/:name                                    401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/settings/features/:name                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/tax/vies                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
-PUT /api/users/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        409
+PUT /api/accounts/settings                                         401       401  403    403    401  401   401  401       401         401 401       401        409
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401
 PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404

@@ -107,7 +107,7 @@ export function scrub(text: string, max: number, options: { strict?: boolean } =
 }
 
 /** Field names that are never printed, whatever they hold (decision 0019 point 11.6). */
-const PRIVATE_KEY = /pass(word|wd)?|secret|token|cookie|authoriz|credential|api[-_]?key|bearer|session|^body$|headers?$|e-?mail|address$|^query|^(user|actor|member)(id|name)?$|phone|^name$/i
+const PRIVATE_KEY = /pass(word|wd)?|secret|token|cookie|authoriz|credential|api[-_]?key|bearer|session|^body$|headers?$|e-?mail|address$|^query|^(user|account|actor|member)(id|name)?$|phone|^name$/i
 
 /** `ip`, `ip_address`, `clientIp`, `remote-ip`, `clientIP`: case matters here, so `tip` and `zipCode` are not caught. */
 const IP_KEY = /(^|[-_.])ip([-_.A-Z]|$)|[a-z](Ip|IP)([A-Z]|$)/

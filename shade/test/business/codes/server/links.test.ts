@@ -61,7 +61,7 @@ describe('signed links served by SHADE (decision 0055 point 7.8)', () => {
   it('issues a link only for a declared purpose, landing on SHADE\'s page or on a frontend\'s links page', async () => {
     await expect(issueLink(plugin(), { purpose: 'nothing', subject: 'b1', expiresInMs: HOUR })).rejects.toThrow(/declare it/)
     const { token, url } = await issueLink(plugin(), { purpose: 'booking-cancel', subject: 'b1', expiresInMs: HOUR })
-    expect(url).toBe(`https://api.example.org/api/v1/user/links?owner=bookings&purpose=booking-cancel&token=${token}`)
+    expect(url).toBe(`https://api.example.org/api/v1/account/links?owner=bookings&purpose=booking-cancel&token=${token}`)
 
     await test.db.insert(tables.frontends).values([{ name: 'B shop', origin: 'https://shop.example.org', linksPath: '/links' }, { name: 'A app', origin: 'https://app.example.org', linksPath: '/l' }])
     const again = await issueLink(plugin(), { purpose: 'booking-cancel', subject: 'b1', expiresInMs: HOUR })

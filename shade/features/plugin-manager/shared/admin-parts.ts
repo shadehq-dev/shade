@@ -218,7 +218,7 @@ export const PluginAdminPart = z.strictObject({
 /**
  * What is wrong with a path of the plugin's admin part, or null: `where` names it. Pages and sidebar links stay under
  * `/plugins/<name>/`, and a badge is one of the plugin's routes; none has a `.` or `..` segment, an empty one (`//`),
- * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/plugins/x/../../users`). A link
+ * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/plugins/x/../../accounts`). A link
  * may end in a query or a fragment; a page path may use the router's syntax for parameters (`:id`, `:id?`).
  */
 export function adminPathProblem(where: string, path: string, kind: 'page' | 'link' | 'badge', plugin: string): string | null {

@@ -58,8 +58,8 @@ describe('managing a plugin\'s team members', () => {
   })
   beforeEach(async () => {
     sent = []
-    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
-    await test.db.delete(tables.customRoles).where(isNull(tables.customRoles.plugin))
+    for (const table of [tables.authVerifications, tables.authSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
+    await test.db.delete(tables.teamRoles).where(isNull(tables.teamRoles.plugin))
     await loadCustomRoles(test.db)
   })
   afterEach(() => {
@@ -179,7 +179,7 @@ describe('managing a plugin\'s team members', () => {
       await expect(deleteTeamMember(as, other.id), other.email).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(sendInvitation(as, other.id), other.email).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(resetTwoFactor(as, other.id), other.email).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(changePassword(as, {} as TeamAuth, { newPassword: 'a-long-enough-password', userId: other.id }, new Headers()), other.email).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(changePassword(as, {} as TeamAuth, { newPassword: 'a-long-enough-password', memberId: other.id }, new Headers()), other.email).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
     // An unknown member answers as one outside the list: nothing tells them apart.
     await expect(deleteTeamMember(as, '00000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ code: 'FORBIDDEN' })

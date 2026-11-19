@@ -1,4 +1,4 @@
-// Users tells email which language an editor chose (registered at load, as in the API).
+// Accounts tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
 import { and, eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -32,7 +32,7 @@ const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.conta
  * apps/api/test/http/controllers/plugins.newsletter.test.ts.
  */
 
-const URLS = { confirmUrl: 'https://example.org/api/v1/user/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/user/newsletter/unsubscribe' }
+const URLS = { confirmUrl: 'https://example.org/api/v1/account/newsletter/confirm', unsubscribeUrl: 'https://example.org/api/v1/account/newsletter/unsubscribe' }
 const CONSENT = 'I want the launch announcements. I can unsubscribe at any time.'
 
 describe('bulk mail rules', () => {

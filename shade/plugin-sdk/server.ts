@@ -7,8 +7,8 @@ import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
-import { assignUserRoleAs } from '../features/users/server/roles.ts'
-import { contacts, fiscalRecords, media, teamMembers, users } from '../exports/tables.ts'
+import { assignAccountRoleAs } from '../features/accounts/server/roles.ts'
+import { contacts, fiscalRecords, media, teamMembers, accounts } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
@@ -21,7 +21,7 @@ import type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
 
 import { recordError } from '../features/errors/server/index.ts'
 import type { PublishedMedia } from '../features/media/shared/media.ts'
-import type { PluginUser, PluginUserRole } from '../kernel/plugins/define.ts'
+import type { PluginAccount, PluginAccountRole } from '../kernel/plugins/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 import { messagesFrom, pluginCatalogue, textsIn as catalogueTextsIn, type Messages } from '../kernel/messages.ts'
 import { readSiteSettings } from '../features/settings/server/settings.ts'
@@ -41,12 +41,12 @@ export {
   type PluginRoute,
   type PluginSchedule,
   type PluginUse,
-  type PluginUser,
-  type PluginUserRole,
+  type PluginAccount,
+  type PluginAccountRole,
   type ShadePlugin
 } from '../kernel/plugins/define.ts'
-// User roles (decision 0011): what the manifest part `users` declares.
-export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers, UsersRolesGiveGrant } from '../kernel/plugins/user-roles.ts'
+// Account roles (decision 0011): what the manifest part `accounts` declares.
+export type { PluginAccountProfile, PluginAccountRoleDefinition, PluginAccountRoles, PluginAccounts, AccountsRolesGiveGrant } from '../kernel/plugins/account-roles.ts'
 // Plugin roles: the team roles `permissions.roles` declares.
 export type { PluginTeamRole, TeamRolesGiveGrant } from '../kernel/plugins/team-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
@@ -118,7 +118,7 @@ export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
- * plugin's schedules, its public and user routes and its payment handlers. A data source gets its caller's context (a
+ * plugin's schedules, its public and account routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
  * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
@@ -183,22 +183,22 @@ export const collectionReferences = { media }
 /** A column referring to a team member (`created_by`, `updated_by`), set to null when the team member is deleted. */
 export const teamMemberReference = (name: string) => uuid(name).references(() => teamMembers.id, { onDelete: 'set null' })
 /**
- * A column referring to a user's account (decision 0011), such as the owner of a wishlist. The rows go with the
+ * A column referring to an account's account (decision 0011), such as the owner of a wishlist. The rows go with the
  * account (on delete cascade), and the table must be in the `tables` of one of the plugin's `personalData` sources
  * that erases, or the plugin does not load.
  */
-export const userReference = (name: string) => uuid(name).references(() => users.id, { onDelete: 'cascade' })
+export const accountReference = (name: string) => uuid(name).references(() => accounts.id, { onDelete: 'cascade' })
 /**
- * The where-clause for "only this user's rows" on a `userReference` column (decision 0011):
- * - with a user route's `request.user`, the rows of that account;
+ * The where-clause for "only this account's rows" on a `accountReference` column (decision 0011):
+ * - with an account route's `request.account`, the rows of that account;
  * - with `{ email }` (a `personalData` source's `find` and `erase`), the rows of the account with that address.
- * Without a user (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ * Without an account (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
-export function ownedBy(column: PgColumn, user: Pick<PluginUser, 'id'> | Pick<PluginUser, 'email'> | null | undefined): SQL {
-  if (user && 'id' in user && typeof user.id === 'string' && user.id) return eq(column, user.id)
-  if (user && 'email' in user && typeof user.email === 'string' && user.email.trim()) {
+export function ownedBy(column: PgColumn, account: Pick<PluginAccount, 'id'> | Pick<PluginAccount, 'email'> | null | undefined): SQL {
+  if (account && 'id' in account && typeof account.id === 'string' && account.id) return eq(column, account.id)
+  if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
     // Addresses are stored lowercase.
-    return sql`${column} in (select ${users.id} from ${users} where ${users.email} = ${user.email.trim().toLowerCase()})`
+    return sql`${column} in (select ${accounts.id} from ${accounts} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
@@ -220,7 +220,7 @@ export { mainLocation } from '../business/locations/server/index.ts'
 // on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
 export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
 // Visitors without knowing who they are (batch ES3), experimental until a second, different plugin uses them: a keyed
-// key for an IP address mixed with its purpose (and a day, when given), and whether a user agent is a bot.
+// key for an IP address mixed with its purpose (and a day, when given), and whether an account agent is a bot.
 export { isBot, visitorKey, type VisitorKeyOptions } from '../kernel/visitors.ts'
 // Tax (decision 0055 point 7.6), experimental until a second, different plugin uses it: the business's VAT rates in force,
 // a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
@@ -258,52 +258,52 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  */
 export { contactEmail } from '../business/contacts/server/contacts.ts'
 /**
- * The where-clause for "only this user's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
- * contacts linked to the user's account or of their address, which is confirmed (`request.user`). Without a user it
+ * The where-clause for "only this account's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
+ * contacts linked to the account's account or of their address, which is confirmed (`request.account`). Without an account it
  * throws UNAUTHORIZED instead of matching every row. Experimental.
  */
-export function ownedByContact(column: PgColumn, user: Pick<PluginUser, 'id' | 'email'> | null | undefined): SQL {
-  if (!user || typeof user.id !== 'string' || !user.id || typeof user.email !== 'string' || !user.email.trim()) {
+export function ownedByContact(column: PgColumn, account: Pick<PluginAccount, 'id' | 'email'> | null | undefined): SQL {
+  if (!account || typeof account.id !== 'string' || !account.id || typeof account.email !== 'string' || !account.email.trim()) {
     throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   }
-  return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${user.id} or ${contacts.email} = ${user.email.trim().toLowerCase()})`
+  return sql`${column} in (select ${contacts.id} from ${contacts} where ${contacts.accountId} = ${account.id} or ${contacts.email} = ${account.email.trim().toLowerCase()})`
 }
 /**
- * The where-clause for "rows in a scope where this user has this ability" (decision 0011), on a column holding a
+ * The where-clause for "rows in a scope where this account has this ability" (decision 0011), on a column holding a
  * scope's id (a booking's location), beside `ownedBy`:
- * - `user` is a user route's `request.user`, whose roles core read from the memberships for this request;
+ * - `account` is an account route's `request.account`, whose roles core read from the memberships for this request;
  * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared role
- *   (`appointments:bookings.read`), named as `request.user.roles` names them;
+ *   (`appointments:bookings.read`), named as `request.account.roles` names them;
  * - only memberships with a scope count: a role without one gives its abilities on routes, never rows here. Without
  *   such a membership it matches no row; a scope that is no valid id of a uuid column matches none either.
- * Without a user (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ * Without an account (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
  */
-export function inScope(column: PgColumn, user: Pick<PluginUser, 'id' | 'roles'> | null | undefined, ability: string): SQL {
-  if (!user || typeof user.id !== 'string' || !user.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
-  const roles: readonly PluginUserRole[] = Array.isArray(user.roles) ? user.roles : []
+export function inScope(column: PgColumn, account: Pick<PluginAccount, 'id' | 'roles'> | null | undefined, ability: string): SQL {
+  if (!account || typeof account.id !== 'string' || !account.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  const roles: readonly PluginAccountRole[] = Array.isArray(account.roles) ? account.roles : []
   const given = roles.filter(role => Array.isArray(role.abilities) && role.abilities.includes(ability) && typeof role.scope === 'string').map(role => role.scope!)
   // A scope that is no id of a uuid column (a table whose ids changed type) matches no row, instead of failing the query.
   const scopes = [...new Set(column.columnType === 'PgUUID' ? given.filter(scope => normalizeUuid(scope) !== null) : given)]
   return scopes.length ? inArray(column, scopes) : sql`false`
 }
 /**
- * Gives or takes one of the plugin's own user roles (decision 0011), for a user whose role can give it (`users.roles.give`): the
- * only way a plugin gives roles. `by` is the user route's `request.user`; core checks, from the memberships now:
+ * Gives or takes one of the plugin's own account roles (decision 0011), for an account whose role can give it (`accounts.roles.give`): the
+ * only way a plugin gives roles. `by` is the account route's `request.account`; core checks, from the memberships now:
  * - the role is this plugin's (never another plugin's, shared or not), and one of `by`'s roles of this plugin can give
  *   it, which is always a role below their own;
  * - for a role with a scope, `scope` is a row of its scope table where `by` has that role (or `by`'s role has no
  *   scope);
  * - never `by`'s own roles; only an account with a confirmed address, by id or address (`{ email }`).
- * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `users.roles`, naming the user who did it; giving a role
+ * FORBIDDEN, NOT_FOUND or VALIDATION otherwise. Audited as `accounts.roles`, naming the account who did it; giving a role
  * that can give others raises a security alert. `changed` is false when nothing was to change. Only with the context
- * SHADE gave the plugin's code (as `actAsPlugin`), on a user route, for the user who called it: in a schedule, on a
+ * SHADE gave the plugin's code (as `actAsPlugin`), on an account route, for the account who called it: in a schedule, on a
  * public or session route, or with `by` naming anyone else, FORBIDDEN.
  */
-export async function assignUserRole(ctx: ServiceContext, by: Pick<PluginUser, 'id'> | null | undefined, change: { user: { id: string } | { email: string }, role: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
+export async function assignAccountRole(ctx: ServiceContext, by: Pick<PluginAccount, 'id'> | null | undefined, change: { account: { id: string } | { email: string }, role: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
   const plugin = pluginOfContext(ctx)
-  if (!plugin || ctx.plugin !== plugin) throw new Error('assignUserRole needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
-  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden({ key: 'users.errors.signedInOnly' }, 'Only a signed-in user gives roles')
-  return assignUserRoleAs(ctx, plugin, by.id, change)
+  if (!plugin || ctx.plugin !== plugin) throw new Error('assignAccountRole needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  if (!by || typeof by.id !== 'string' || !by.id) throw forbidden({ key: 'accounts.errors.signedInOnly' }, 'Only a signed-in account gives roles')
+  return assignAccountRoleAs(ctx, plugin, by.id, change)
 }
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
 export {
@@ -328,7 +328,7 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes (their own rights, never
- * more), and the plugin itself in its schedules, its public and user routes, its payment handlers and the events it
+ * more), and the plugin itself in its schedules, its public and account routes, its payment handlers and the events it
  * hears (`on`), which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
@@ -399,7 +399,7 @@ export type { AnswerType } from '../kernel/plugins/answers.ts'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
 export { hasCapability } from '../features/plugin-manager/server/capabilities.ts'
-// The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
+// The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forAccount(id)` for an account's keys.
 export { pluginKv } from '../features/kv/server/kv.ts'
 // The plugin's own cache (decision 0003 point 3): `pluginCache(ctx)` in Redis, its values tagged with what they depend on,
 // content tags cleared by SHADE when that content changes.
@@ -409,7 +409,7 @@ export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/fil
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
 // Notify's notification methods (decision 0049 point 9.6, batch C3), experimental until a second, different plugin uses them: the
-// notification methods a plugin offers the signed-in user of its user route, and that user's own choice among them (their opt-in).
+// notification methods a plugin offers the signed-in account of its account route, and that account's own choice among them (their opt-in).
 export { chooseNotificationMethods, notifyChoices, type NotificationMethodChoice } from '../features/notify/server/preferences.ts'
 // Channels (decision 0056, batch FO6a), experimental until a second, different plugin uses them: a message to the team's
 // chats (Slack, Discord, Matrix, a webhook) that an admin ticked this kind for, sent with the caller's change.
@@ -530,5 +530,5 @@ export { addDays, localParts, zonedInstant } from '../kernel/time.ts'
 export { csvCell, CsvSyntaxError, parseCsv } from '../kernel/csv.ts'
 // Settling a delivery's try, only while the row is still in the claim the try made (experimental; state machines audit S2).
 export { settleDelivery, type DeliveryTable } from '../kernel/deliveries.ts'
-// Absolute addresses for emails, payment redirects and scripts: a user API route's, and a site page's in a language (experimental).
-export { siteUrl, userApiUrl } from '../features/paths/server/index.ts'
+// Absolute addresses for emails, payment redirects and scripts: an account API route's, and a site page's in a language (experimental).
+export { siteUrl, accountApiUrl } from '../features/paths/server/index.ts'

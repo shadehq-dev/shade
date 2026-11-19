@@ -60,7 +60,7 @@
     "missingCapabilities": "Set up first:",
     "capabilitySettings": {
       "email": "Email",
-      "user-accounts": "User accounts"
+      "accounts": "Accounts"
     },
     "untrusted": {
       "title": "Untrusted plugins",
@@ -208,7 +208,7 @@
         "trust": "Needs a trusted plugin",
         "unavailable": "This SHADE does not offer it yet",
         "invalid": "Its parameters are not valid",
-        "needsSetup": "Needs user accounts switched on (Users screen)"
+        "needsSetup": "Needs accounts switched on (Accounts screen)"
       },
       "keeps": "Keeps: {data}",
       "switchLabel": "{name} on",
@@ -224,7 +224,7 @@
       },
       "personal": {
         "none": "nothing about a person",
-        "user": "data of user accounts, found, exported and erased with the account",
+        "account": "data of accounts, found, exported and erased with the account",
         "person": "personal data, which people can ask to see and have erased"
       },
       "retention": "kept as long as {kind} says",
@@ -234,7 +234,7 @@
       "switchedOff": "The {name} capability is off",
       "switchFailed": "The capability could not be switched",
       "describe": {
-        "http": "Routes on its own addresses: for anyone on the internet, for signed-in users, or in the admin",
+        "http": "Routes on its own addresses: for anyone on the internet, for signed-in accounts, or in the admin",
         "schedule": "Does work in the background on its own, on a schedule",
         "kv": "Keep its own data",
         "cache": "Keeps quick copies of what it reads in this site’s cache, cleared when the content they come from changes",
@@ -250,7 +250,7 @@
         "realtimeSockets": "Keeps two-way connections with visitors (sockets), who send and receive messages while a page is open",
         "notify": "Sends notifications",
         "email": "Sends email through this site’s email provider; an untrusted plugin only to the admins of this site",
-        "users": "Users: it sees which user is signed in on its routes for users, gives user roles, and keeps data that belongs to user accounts (deleted with the account)",
+        "accounts": "Accounts: it sees which user is signed in on its routes for accounts, gives user roles, and keeps data that belongs to accounts (deleted with the account)",
         "content": "Reads the published content of the site; with addresses listed, adds to what the site and other frontends read when they build",
         "rebuild": "Takes part in every new build of the site and the other frontends",
         "personalData": "Keeps personal data, which people can ask to see and have erased",
@@ -414,7 +414,7 @@
       "usePasskey": "Use a passkey instead",
       "passkeyFailed": "The passkey was not accepted",
       "needsSecondFactor": "Set up two-factor or a passkey on your account page before you approve a plugin.",
-      "accountPage": "Account page",
+      "accountPage": "My profile",
       "approvedToast": "{name} is approved. It runs after a restart.",
       "approveFailed": "The package could not be approved"
     },
@@ -513,10 +513,10 @@
       "replacesDevelopment": "It replaces the plugin of the same name loaded from its own folder (development).",
       "trusted": {
         "title": "This plugin will be trusted",
-        "help": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust."
+        "help": "It runs inside SHADE and can read and change everything: content, the team, accounts, orders and settings. Install it only from someone you trust."
       },
-      "never": "It can never see drafts, the team, users or orders, and cannot change content.",
-      "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
+      "never": "It can never see drafts, the team, accounts or orders, and cannot change content.",
+      "usesTitle": "Acts on its own, in its background work, its data sources and its routes for accounts and for anyone, and may then",
       "requires": {
         "title": "Builds on other plugins",
         "item": "{name} {range} (installed: {installed})",

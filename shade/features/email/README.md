@@ -60,7 +60,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - `shade/features/email/server/templates.ts`: `composeEmail(db, id, language, values)` (in the one of the email's
     languages that fits `language` (`fittingLanguage`), else the site's default; the edited version, else the
     default; one that no longer fits its placeholders is passed over and logged), which every core sender calls:
-    `team/server/password-links.ts`, `users/server/users.ts` (`sendUserMail`),
+    `team/server/password-links.ts`, `accounts/server/accounts.ts` (`sendAccountMail`),
     `errors/server/alerts.ts`, `backups/server/download.ts`, `instance-export/server/export.ts`,
     `team/server/audit-export.ts` and `plugin-manager/server/turn-off.ts`; `listEmailTemplates`, `updateEmailTemplate`,
     `resetEmailTemplate` (`settings.update`, `assertUnchangedSince`, audit `email.templates.update`, target
@@ -113,7 +113,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   the log.
 - Callers have their own tests (visitors, the plugins).
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
-  refused while user accounts need it; a secret that cannot be opened; the test email in Dutch (core's locale files).
+  refused while accounts need it; a secret that cannot be opened; the test email in Dutch (core's locale files).
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
 - `shade/test/features/email/server/templates.test.ts`: every default in core's locale files declares its placeholders
   and has its samples; the required ones of each email; filling is plain text
@@ -123,7 +123,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   site language without a file gets the site default's text and can be edited, with a `de.json` its text and samples;
   an edit that no longer fits passed over.
 - Each sender's own test sends the edited wording in the recipient's language and the default otherwise:
-  `team/server/password-links.test.ts`, `users/server/users.test.ts` ("user emails"),
+  `team/server/password-links.test.ts`, `accounts/server/accounts.test.ts` ("user emails"),
   `errors/server/alerts.test.ts`, `backups/server/download.test.ts`, `instance-export/server/export.test.ts`,
   `team/server/audit-export.test.ts`, `plugin-manager/server/turn-off.test.ts`.
 - `shade/test/features/instance-export/server/export.test.ts`: the edited wording in `settings.json`.
@@ -135,8 +135,8 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 Facts the guide used to give, kept here for developers.
 
 - Email sources (`source`, shown in the log's From column): `test` (Email screen, `sendTestEmail`), `password-reset`
-  and `invitation` (`shade/features/team/server/password-links.ts`), `user-accounts` (`sendUserMail` in
-  features/users), `appointments` (appointments plugin), `commerce` (commerce plugin). The
+  and `invitation` (`shade/features/team/server/password-links.ts`), `accounts` (`sendAccountMail` in
+  features/accounts), `appointments` (appointments plugin), `commerce` (commerce plugin). The
   source is only a label: no source changes how an email is sent.
 - Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
   admin language from `team.locale` (saved when they switch, or when they first open the admin; `EditorLanguages`,
@@ -198,7 +198,7 @@ Facts the guide used to give, kept here for developers.
   once make one) (`brevoWebhookToken`, sealed) made when
   Brevo is saved, its address only in that answer.
 - API: `GET/POST /api/email/suppressions`, `DELETE /api/email/suppressions/:id`, `POST /api/email/webhook/renew`
-  (`apps/api/src/http/controllers/email.ts`), and `POST /api/v1/user/email/events/:token` (`routes/user.ts`, rate
+  (`apps/api/src/http/controllers/email.ts`), and `POST /api/v1/account/email/events/:token` (`routes/account.ts`, rate
   limit `email.events`).
 - Admin: `admin/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
   statuses in `admin/pages/email.vue`.

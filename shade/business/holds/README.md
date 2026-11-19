@@ -54,7 +54,7 @@ services](https://docs.shadehq.dev/developers/plugins/background-and-services) p
 - SDK (`shade/plugin-sdk/server.ts`, experimental): `hold`, `confirmHold`, `releaseHold`, `releaseGroup`,
   `groupHolds`, `heldCount`, `heldCounts`, `heldRanges`, `holdsTopic`, `claim`, `offerNext`, `acceptOffer`,
   `withdrawClaim`, `groupClaims` and their types.
-- First users: commerce's stock reservations (`sku:<SKU>`, the order's group) and its cap on unpaid orders (resource
+- First accounts: commerce's stock reservations (`sku:<SKU>`, the order's group) and its cap on unpaid orders (resource
   `orders`, held by the contact and the IP's visitor key, a quota of three); appointments' booked times (resource
   `calendar`, a confirmed hold per appointment) and the waitlist of a full time.
 

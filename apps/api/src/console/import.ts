@@ -9,7 +9,7 @@
  * plugins installed here, each collection's fields as the export declares them, and no media without their original.
  * The instance must be empty: no entries in any collection and no media (a new instance, or one emptied first). Then, in
  * one transaction: the media (checked, stripped and resized again as an upload is), the site's settings, the email
- * and user accounts settings, the entries with their ids, drafts and published versions, and the plugins'
+ * and accounts settings, the entries with their ids, drafts and published versions, and the plugins'
  * settings. A setting its own service refuses is left as it is and named. Secrets are never in an export: set the SMTP
  * password and plugins' secret settings (a payment key among them) again. Plugins are not switched on: the command names those that
  * were on. Afterwards, build the site.

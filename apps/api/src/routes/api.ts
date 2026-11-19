@@ -47,7 +47,7 @@ import * as programs from '../http/controllers/programs.ts'
 import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
 import * as trash from '../http/controllers/trash.ts'
-import * as users from '../http/controllers/users.ts'
+import * as accounts from '../http/controllers/accounts.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
 import { withSession, withToken } from '../http/middleware/auth.ts'
@@ -65,7 +65,7 @@ import { routes } from '../http/router.ts'
  *
  * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
- * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's programs,
+ * signing in and a person's own account, the team, roles and tokens, accounts' accounts, the client's programs,
  * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
  * core feature (webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
@@ -85,14 +85,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/auth/logout', auth.logout)
     .get('/auth/me', auth.me)
     .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
-    .put('/account/locale', auth.setLocale)
-    .put('/account/profile', auth.updateProfile)
-    .post('/account/email', auth.changeEmail)
-    .post('/account/password', auth.updatePassword)
-    .post('/account/two-factor/start', auth.startTwoFactorSetup)
-    .post('/account/two-factor/confirm', auth.confirmTwoFactorSetup)
-    .post('/account/two-factor/disable', auth.disableTwoFactorSetup)
-    .post('/account/passkeys/allow', auth.allowPasskey)
+    .put('/me/locale', auth.setLocale)
+    .put('/me/profile', auth.updateProfile)
+    .post('/me/email', auth.changeEmail)
+    .post('/me/password', auth.updatePassword)
+    .post('/me/two-factor/start', auth.startTwoFactorSetup)
+    .post('/me/two-factor/confirm', auth.confirmTwoFactorSetup)
+    .post('/me/two-factor/disable', auth.disableTwoFactorSetup)
+    .post('/me/passkeys/allow', auth.allowPasskey)
 
   // The team and API tokens.
   personal.get('/team', team.index)
@@ -400,21 +400,21 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
 
-  personal.group({ prefix: '/users' }, group => group
-    .get('/settings', users.settings)
-    .put('/settings', users.updateSettings)
-    .get('', users.index)
-    .get('/roles', users.roleOptions)
-    .patch('/:id', users.update)
-    .get('/:id/roles', users.roles)
-    .post('/:id/roles', users.giveRole)
-    .delete('/:id/roles/:membership', users.takeRole)
-    .post('/:id/resend-confirmation', users.resendConfirmation)
-    .post('/:id/password-link', users.sendPasswordLink)
-    .post('/:id/sign-out', users.signOut)
-    .delete('/:id', users.destroy))
+  personal.group({ prefix: '/accounts' }, group => group
+    .get('/settings', accounts.settings)
+    .put('/settings', accounts.updateSettings)
+    .get('', accounts.index)
+    .get('/roles', accounts.roleOptions)
+    .patch('/:id', accounts.update)
+    .get('/:id/roles', accounts.roles)
+    .post('/:id/roles', accounts.giveRole)
+    .delete('/:id/roles/:membership', accounts.takeRole)
+    .post('/:id/resend-confirmation', accounts.resendConfirmation)
+    .post('/:id/password-link', accounts.sendPasswordLink)
+    .post('/:id/sign-out', accounts.signOut)
+    .delete('/:id', accounts.destroy))
 
-  // Contacts, the People screen (decision 0053 point 6): session only, as the users are.
+  // Contacts, the People screen (decision 0053 point 6): session only, as the accounts are.
   personal.group({ prefix: '/contacts' }, group => group
     .get('', contacts.index)
     .get('/:id', contacts.show))

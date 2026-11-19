@@ -32,7 +32,7 @@ registerManifestPart({
   reset: forgetEventTopics,
   register: subscribeEventTopics,
   capabilityLines: (plugin) => {
-    const { realtime, users } = socketLines(plugin)
-    return { ...(realtime.length ? { realtime } : {}), ...(users.length ? { users } : {}) }
+    const { realtime, accounts } = socketLines(plugin)
+    return { ...(realtime.length ? { realtime } : {}), ...(accounts.length ? { accounts } : {}) }
   }
 })

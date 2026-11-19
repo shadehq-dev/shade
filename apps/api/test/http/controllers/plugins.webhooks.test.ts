@@ -68,8 +68,8 @@ describe('incoming webhooks on a plugin\'s routes (decision 0049 point 9.9)', ()
   }
 
   const post = (path: string, body: string, headers: Record<string, string>) =>
-    createApp(runtime).request(`/api/v1/user/webhook-probe${path}`, { method: 'POST', body, headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9', ...headers } })
-  const received = async () => (await createApp(runtime).request('/api/v1/user/webhook-probe/received', { headers: { 'x-forwarded-for': '203.0.113.9' } })).json()
+    createApp(runtime).request(`/api/v1/account/webhook-probe${path}`, { method: 'POST', body, headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9', ...headers } })
+  const received = async () => (await createApp(runtime).request('/api/v1/account/webhook-probe/received', { headers: { 'x-forwarded-for': '203.0.113.9' } })).json()
   const refusals = async () => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.webhook-refused').map(entry => [entry.targetId, entry.meta])
 
   it('keeps the signing secrets sealed in the vault, never as they were typed', async () => {

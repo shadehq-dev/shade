@@ -61,7 +61,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   and `CAPABILITY_NAMES` in `kernel/plugins/capabilities/types.ts`.
 - `shade/features/programs/server/kept-data.ts`: the personal data source `programs` (label
   `privacy.kinds.programs`): every approved program with `personalData`, asked through `ctx.programHost.personalData` with
-  `{ email }` (`kept: person`) or `{ userIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
+  `{ email }` (`kept: person`) or `{ accountIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
   a program that cannot answer fails the lookup or the erase (`programs.errors.personalDataNoHost` without a host).
   It is `outsideDatabase` (`features/privacy`): `erasePersonalData` erases such sources first, outside any
   transaction, then what is kept by account id, then the other sources, so a failing program stops the erase before

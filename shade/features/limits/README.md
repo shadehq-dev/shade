@@ -8,7 +8,7 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
 
 ## Code
 
-- `shade/features/limits/shared/limits.ts`: `LIMIT_NAMES` (`storage`, `database`, `entries`, `team-members`, `users`,
+- `shade/features/limits/shared/limits.ts`: `LIMIT_NAMES` (`storage`, `database`, `entries`, `team-members`, `accounts`,
   `emails-per-day`, `queued-jobs`, `api-requests`), `LIMITS_IN_MB`, and the Usage card's `LimitUsage` and
   `UsageOverview`.
 - `shade/features/limits/server/limit-usage.sql.ts`: `limit_usage` (limit, period, used, taken at, alerted; key limit
@@ -19,12 +19,12 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
   - `setLimits` (from `apps/api/src/config.ts` at start; no argument clears them, for tests) and `limitMax` (bytes for
     storage and the database);
   - `registerUsageCount(limit, part, count, periodStart?)`: each owning part's count, in its `server/limit-counts.ts`
-    (media and files for storage; entries, team, users, email and queue); email's `periodStart` is midnight in the
+    (media and files for storage; entries, team, accounts, email and queue); email's `periodStart` is midnight in the
     site's time zone;
   - `assertRoom(db, limit, adding)`: `CONFLICT` with `limits.errors.<limit>` past the maximum. Storage, team members
-    and users are counted live under an advisory lock per limit (pass the write's transaction); the others read the
+    and accounts are counted live under an advisory lock per limit (pass the write's transaction); the others read the
     snapshot, or count live while it is stale (older than two rounds, or taken before email's day began). `hasRoom`
-    answers without refusing (email, users). `assertTeamRoom(db, actor)`: the database limit, for
+    answers without refusing (email, accounts). `assertTeamRoom(db, actor)`: the database limit, for
     the team's roles only;
   - `countRequest(counters)`: one hit per content or user API request, per UTC hour, on the counters port;
   - `takeUsageSnapshot`: the database size (`pg_database_size`), entries, emails today, queued jobs and the last two
@@ -35,7 +35,7 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
 - Where it is asked: `features/media/server/media.ts` (uploads, replacements and crops: storage and
   `assertTeamRoom`), `features/files/server/files.ts` (`put`: storage), `features/entries/server/collections.ts`
   (`create`: entries and `assertTeamRoom`), `features/team/server/team.ts` (created or made active again: team members
-  and `assertTeamRoom`), `features/users/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
+  and `assertTeamRoom`), `features/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),
   `features/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT` and mail with a link
@@ -56,7 +56,7 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
   card's levels and its permission; alerts once a day per level, also when the use moves between 80% and 100%.
 - `shade/test/features/media/server/media.test.ts`: an upload past the storage limit refused, deleting makes room.
 - `shade/test/features/email/server/email.test.ts`: mail over the day's limit logged `limited`, SHADE's own sent.
-- `shade/test/features/users/server/users.test.ts`: a sign-up past the users limit gets 409 with the key; of two
+- `shade/test/features/accounts/server/accounts.test.ts`: a sign-up past the accounts limit gets 409 with the key; of two
   sign-ups at once for the last room, one stays and only it gets an email.
 - `apps/api/test/config.test.ts`: the variables, and a limit that is not a whole number from 1 refused at start.
 - `apps/api/test/sweep/access-table.ts`: `GET /api/settings/usage`; `shade/test/contract/service-access.ts`.

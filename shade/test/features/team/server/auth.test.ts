@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../../../kernel/db/index.ts'
 import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
-import { userBetterAuth } from '../../../../features/users/server/auth.ts'
+import { accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
 
 /*
  * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what
@@ -31,7 +31,7 @@ const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
 
 /** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
-/** The plugins the visitors' instance loads (shade/features/users/server/auth.ts): none, only Better Auth's core. */
+/** The plugins the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
  * Never loaded (decision 0006): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
@@ -78,7 +78,7 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/test/features/team/server/secrets-rotation.test.ts': {
     'better-auth/crypto': ['symmetricDecrypt', 'symmetricEncrypt']
   },
-  'shade/features/users/server/auth.ts': {
+  'shade/features/accounts/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
@@ -95,9 +95,9 @@ const neverSpecifier = (specifier: string) => NEVER.some(name => specifier.split
 const NEVER_NAMES = ['oidcProvider', 'mcp', 'deviceAuthorization']
 
 /** Better Auth's tables, the team's and the users' (its copy of each account among them). */
-const BETTER_AUTH_TABLES = ['authAccounts', 'authPasskeys', 'authSessions', 'authTwoFactors', 'authUsers', 'authVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
+const BETTER_AUTH_TABLES = ['teamCredentials', 'authPasskeys', 'authSessions', 'authTwoFactors', 'authUsers', 'authVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
 /** The files that use them: Better Auth itself (auth.ts) and SHADE's reads and writes of them (auth-store.ts), per part. */
-const AUTH_MODULES = ['shade/features/team/server/auth.ts', 'shade/features/team/server/auth-store.ts', 'shade/features/users/server/auth.ts', 'shade/features/users/server/auth-store.ts']
+const AUTH_MODULES = ['shade/features/team/server/auth.ts', 'shade/features/team/server/auth-store.ts', 'shade/features/accounts/server/auth.ts', 'shade/features/accounts/server/auth-store.ts']
 
 /** Folders that hold SHADE's code: core, the apps, the framework packages, the browser tests and these scripts. */
 const CODE_FOLDERS = ['shade', 'apps', 'packages', 'e2e', 'scripts']
@@ -205,7 +205,7 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
   const editors = teamBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test' })
-  const visitors = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+  const visitors = accountBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0006 (docs/decisions/0006-accounts-roles-and-permissions.md) in the same change.'
@@ -279,7 +279,7 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
     // The visitors' cookie is the user address's host only, unless the operator names a parent domain (plan FK1);
     // never Better Auth's guess of a root domain.
     expect(visitorOptions.advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toBeUndefined()
-    const shared = userBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://api.example.test', cookieDomain: 'example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
+    const shared = accountBetterAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://api.example.test', cookieDomain: 'example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
     expect((shared.options as CoreOptions).advanced?.crossSubDomainCookies, `visitors: the cookie's domain. ${update}`).toEqual({ enabled: true, domain: 'example.test' })
     expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
     expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')

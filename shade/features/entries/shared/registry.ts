@@ -32,7 +32,7 @@ export function clearCollections(): void {
 }
 
 /** Tables owned by core (shade/db): no collection or child table may take these names. */
-const CORE_TABLES = new Set(['team_members', 'users', 'auth_sessions', 'auth_accounts', 'auth_verifications', 'auth_two_factors', 'auth_passkeys', 'rate_limits', 'idempotency_keys', 'api_tokens', 'audit_log', 'theme', 'settings', 'deploys', 'media'])
+const CORE_TABLES = new Set(['team_members', 'accounts', 'auth_sessions', 'team_credentials', 'auth_verifications', 'auth_two_factors', 'auth_passkeys', 'rate_limits', 'idempotency_keys', 'api_tokens', 'audit_log', 'theme', 'settings', 'deploys', 'media'])
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/
@@ -42,7 +42,7 @@ const SEARCHABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug
 
 /**
  * Checks a whole content model before it is registered or generated. Throws one Error listing every problem:
- * - slugs: kebab-case, unique, not a core table (`users`, `media`, …); every planned table name unique across
+ * - slugs: kebab-case, unique, not a core table (`accounts`, `media`, …); every planned table name unique across
  *   the model, and ≤ 63 bytes like every other identifier (`planCollection` checks lengths).
  * - field names: camelCase, unique per table (group members become prefixed columns of the same table, so
  *   `seo.title` and a top-level `seoTitle` clash), not in RESERVED_NAMES once snake_cased.

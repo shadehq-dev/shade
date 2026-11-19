@@ -54,14 +54,14 @@ test('an admin finds and deletes a visitor\'s consent receipts by their referenc
 
     const receiptId = crypto.randomUUID()
     const choices = site.consent.map(entry => ({ key: entry.key, version: entry.version, granted: entry.key === 'test-consent.embed' }))
-    const send = (granted: boolean) => page.request.post('/api/v1/user/account/consent-receipt', {
+    const send = (granted: boolean) => page.request.post('/api/v1/account/consent-receipt', {
       data: { receiptId, configuration: site.consentConfiguration, choices: choices.map(choice => choice.key === 'test-consent.embed' ? { ...choice, granted } : choice) },
       headers: { 'x-forwarded-for': '203.0.113.73' }
     })
     expect((await send(true)).status()).toBe(204)
     expect((await send(false)).status()).toBe(204)
     // What the configuration does not ask is refused.
-    expect((await page.request.post('/api/v1/user/account/consent-receipt', {
+    expect((await page.request.post('/api/v1/account/consent-receipt', {
       data: { receiptId, configuration: site.consentConfiguration, choices: [{ key: 'other.thing', version: '0123456789abcdef', granted: true }] },
       headers: { 'x-forwarded-for': '203.0.113.73' }
     })).status()).toBe(422)

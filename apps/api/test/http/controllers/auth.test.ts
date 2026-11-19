@@ -94,7 +94,7 @@ describe('passkey sign-in', () => {
 
   it('does not count the passkey endpoints that need a session', async () => {
     const api = app()
-    for (let i = 0; i < 12; i++) expect((await post(api, '/passkey/list-user-passkeys')).status).toBe(200)
+    for (let i = 0; i < 12; i++) expect((await post(api, '/passkey/list-account-passkeys')).status).toBe(200)
     expect(stand.handled).toBe(12)
   })
 })

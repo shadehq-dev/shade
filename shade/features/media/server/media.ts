@@ -455,7 +455,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   const changes = parseInput(UpdateMediaInput, input)
   const byAi = ctx.actor.role === 'ai'
   if (byAi && (changes.focal !== undefined || changes.filename !== undefined)) {
-    throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI accounts may only change alt text')
+    throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI team members may only change alt text')
   }
   if (changes.translations) {
     const others = new Set((await readLanguages(ctx.db)).others.map(other => other.code))
@@ -473,7 +473,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     // rest (shade-docs: content/3.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
     // Checked with the item locked: a publish that uses it holds it (`FOR KEY SHARE`), so this waits and then sees it live.
     if (byAi && (await usageOf(tx, before.id)).some(use => use.in.includes('published'))) {
-      throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
+      throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI team members may describe images that are not published yet.')
     }
     const set: Partial<MediaRow> = {}
     if (changes.alt !== undefined && changes.alt !== before.alt) set.alt = changes.alt

@@ -58,8 +58,8 @@ async function askVies(country: string, number: string): Promise<boolean | null>
     body: JSON.stringify({ countryCode, vatNumber: number.slice(2) })
   }, { check: url => (url.protocol === 'https:' && url.host === VIES_HOST ? { allow: true } : { allow: false, reason: 'host' }) }, { ...seams, owner: 'tax', timeoutMs: VIES_TIMEOUT_MS, redirect: 'error' })
   if (!response.ok) return null
-  const answer = await response.json() as { valid?: unknown, userError?: unknown }
-  if (answer.userError !== undefined && answer.userError !== 'VALID' && answer.userError !== 'INVALID') return null
+  const answer = await response.json() as { valid?: unknown, accountError?: unknown }
+  if (answer.accountError !== undefined && answer.accountError !== 'VALID' && answer.accountError !== 'INVALID') return null
   return typeof answer.valid === 'boolean' ? answer.valid : null
 }
 

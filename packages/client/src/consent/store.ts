@@ -52,7 +52,7 @@ export function makeChoice(categories: readonly ConsentCategoryVersion[], grante
   return { asked: Object.fromEntries(categories.map(category => [category.key, category.version])), granted: sorted(granted.filter(key => keys.includes(key))), at: now.toISOString(), ...receiptId ? { receiptId } : {} }
 }
 
-/** What a receipt sends (`POST /api/v1/user/account/consent-receipt`): no address, browser or page. */
+/** What a receipt sends (`POST /api/v1/account/consent-receipt`): no address, browser or page. */
 export function receiptBody(choice: ConsentChoice, configuration: string): { receiptId: string, configuration: string, choices: { key: string, version: string, granted: boolean }[] } {
   return {
     receiptId: choice.receiptId!,

@@ -7,9 +7,9 @@
   import { consentBannerHtml, CONSENT_ROOT_CLASS, startConsent, type ConsentWords, type PublishedConsentCategory } from '@shadestack/client/consent'
   import { onMount } from 'svelte'
 
-  let { categories, words, configuration = null, userApiUrl = undefined }: { categories: PublishedConsentCategory[], words: ConsentWords, configuration?: string | null, userApiUrl?: string | undefined } = $props()
+  let { categories, words, configuration = null, accountApiUrl = undefined }: { categories: PublishedConsentCategory[], words: ConsentWords, configuration?: string | null, accountApiUrl?: string | undefined } = $props()
 
-  const html = $derived(consentBannerHtml(categories, words, { configuration, ...(userApiUrl ? { userApiUrl } : {}) }))
+  const html = $derived(consentBannerHtml(categories, words, { configuration, ...(accountApiUrl ? { accountApiUrl } : {}) }))
 
   onMount(() => startConsent())
 </script>

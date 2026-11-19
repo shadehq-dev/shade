@@ -135,7 +135,7 @@ export const ChangePasswordInput = z.object({
   currentPassword: z.string().max(256).optional(),
   newPassword: Password,
   /** Admins may set another user's password; omit for your own. */
-  userId: Id.optional()
+  memberId: Id.optional()
 })
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 

@@ -14,8 +14,8 @@ const code = [
   '] } }'
 ].join('\n')
 const line = (lines: string[]) => ({ need: 'required' as const, params: {}, lines })
-/** What the plugin.mjs needs: its two routes, the user route also as `users`. */
-const declared: PluginPackageFile['capabilities'] = { http: line(['GET /count (public)', 'GET /mine (user)']), users: line(['route GET /mine']) }
+/** What the plugin.mjs needs: its two routes, the user route also as `accounts`. */
+const declared: PluginPackageFile['capabilities'] = { http: line(['GET /count (public)', 'GET /mine (user)']), accounts: line(['route GET /mine']) }
 const pkg = (version: string, capabilities: PluginPackageFile['capabilities'] = declared): PluginPackageFile => ({
   format: 2,
   name: 'wish-list',

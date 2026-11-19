@@ -12,11 +12,11 @@ export const pluginKvData = pgTable('plugin_kv', {
   plugin: text('plugin').notNull(),
   key: text('key').notNull(),
   /**
-   * The user account the key belongs to (`forUser`, `personal: 'user'`), or null; its key is then
+   * The user account the key belongs to (`forAccount`, `personal: 'account'`), or null; its key is then
    * `\u001f<user id>\u001f<key>`. No foreign key: kv's keys go with the account through privacy's account data
    * (`registerAccountData`, kv's manifest), as files and notifications do.
    */
-  userId: uuid('user_id'),
+  accountId: uuid('account_id'),
   value: jsonb('value'),
   /** A counter's count (`increment`); null for a plain value. */
   counter: bigint('counter', { mode: 'number' }),
@@ -25,5 +25,5 @@ export const pluginKvData = pgTable('plugin_kv', {
   updatedAt: updatedAt()
 }, t => [
   primaryKey({ columns: [t.plugin, t.key] }),
-  index('plugin_kv_user_id_idx').on(t.userId)
+  index('plugin_kv_account_id_idx').on(t.accountId)
 ])

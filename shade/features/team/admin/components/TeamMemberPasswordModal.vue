@@ -27,7 +27,7 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
   saving.value = true
   errorMessage.value = undefined
   try {
-    await $fetch('/api/account/password', { method: 'POST', body: { userId: props.user.id, newPassword: event.data.newPassword } })
+    await $fetch('/api/me/password', { method: 'POST', body: { memberId: props.user.id, newPassword: event.data.newPassword } })
     emit('saved')
     open.value = false
   } catch (error) {

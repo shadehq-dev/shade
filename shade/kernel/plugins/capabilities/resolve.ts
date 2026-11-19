@@ -1,5 +1,5 @@
 import type { ShadePlugin } from '../define.ts'
-import { isPlainObject } from '../user-roles.ts'
+import { isPlainObject } from '../account-roles.ts'
 import { normalLines, normalValue } from './lines.ts'
 import { capabilityDefinition, capabilityNames } from './registry.ts'
 import type { ResolvedCapabilities } from './types.ts'
@@ -80,7 +80,7 @@ export function capabilitiesBeyond(derived: ResolvedCapabilities, declared: Reso
 /** True when there is any capability in the list. */
 export const hasCapabilities = (capabilities: ResolvedCapabilities): boolean => capabilityNames().some(name => capabilities[name])
 
-/** Capabilities in one line, for errors and logs: `http GET /hello (public); users route GET /mine`. */
+/** Capabilities in one line, for errors and logs: `http GET /hello (public); accounts route GET /mine`. */
 export const describeCapabilities = (capabilities: ResolvedCapabilities): string =>
   capabilityNames().filter(name => capabilities[name]).map(name => capabilities[name]!.lines.length ? `${name} ${capabilities[name]!.lines.join(', ')}` : name).join('; ')
 

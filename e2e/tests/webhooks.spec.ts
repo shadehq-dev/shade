@@ -31,7 +31,7 @@ test('adds a webhook address for a plugin\'s event, shows its secret once, and l
   await expect(row).toContainText('Nothing sent yet')
 
   // The plugin's route writes the event: each lead is an event for the address.
-  expect((await page.request.post('/api/v1/user/event-probe/lead', {
+  expect((await page.request.post('/api/v1/account/event-probe/lead', {
     data: { id: crypto.randomUUID() },
     headers: { 'x-forwarded-for': '203.0.113.71' }
   })).ok()).toBe(true)

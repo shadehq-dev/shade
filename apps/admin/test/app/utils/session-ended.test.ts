@@ -8,7 +8,7 @@ describe('noticing an ended session (review P3)', () => {
     expect(sessionEndedBy(refused(401, 'common.errors.unauthorized'))).toBe(true)
     expect(sessionEndedBy(refused(401, 'common.errors.signInFirst'))).toBe(true)
     // A wrong password or code is a 401 too, but the session is fine.
-    expect(sessionEndedBy(refused(401, 'users.errors.passwordWrong'))).toBe(false)
+    expect(sessionEndedBy(refused(401, 'accounts.errors.passwordWrong'))).toBe(false)
     expect(sessionEndedBy(refused(403, 'common.errors.forbidden'))).toBe(false)
     expect(sessionEndedBy(new Error('offline'))).toBe(false)
     expect(sessionEndedBy(null)).toBe(false)

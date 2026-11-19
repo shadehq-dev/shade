@@ -5,28 +5,28 @@ code it describes.
 
 ## Team members and roles
 
-What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) in the docs is made of in the code, and its tests.
+What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) in the docs is made of in the code, and its tests.
 
 ### Code
 
 - **Code**: `shade/features/team/` — `shared/auth.ts` (Role, TeamMember, Actor, CreateTeamMemberInput, UpdateTeamMemberInput,
-  TeamListQuery, ChangePasswordInput, Password), `server/team.ts` (services), `server/team.sql.ts` (sign-in and token tables; `team_members` and `custom_roles` are in `kernel/identity/identity.sql.ts`),
+  TeamListQuery, ChangePasswordInput, Password), `server/team.ts` (services), `server/team.sql.ts` (sign-in and token tables; `team_members` and `team_roles` are in `kernel/identity/identity.sql.ts`),
   `server/auth.ts` ([Better Auth](https://www.better-auth.com) setup),
   `admin/pages/team.vue` (the Team screen, route `/team`), `admin/pages/account.vue`,
   `admin/components/TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`, `AccountSecurity.vue`, `admin/composables/useSession.ts`.
 - **Services**: `listTeamMembers`, `createTeamMember`, `updateTeamMember`, `changePassword`, `resetTwoFactor`, `getCurrentTeamMember` (plus
-  sign-in, two-factor and token services documented in [Sign-in](https://docs.shadehq.dev/guide/users-and-security/sign-in)
-  and [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens)).
+  sign-in, two-factor and token services documented in [Sign-in](https://docs.shadehq.dev/guide/people-and-security/sign-in)
+  and [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)).
 - **API routes** (`apps/api/src/http/controllers/team.ts`, `auth.ts`):
   - `GET /api/team` (`search`, `role`, `page`, `perPage`), `POST /api/team`, `PATCH /api/team/:id`,
     `POST /api/team/:id/reset-two-factor`
   - `GET /api/auth/me` (`CurrentTeamMember`: the team member with `siteTimeZone`, the site's time zone, which the admin
-    shows every date in), `PUT /api/account/locale`, `POST /api/account/password` (own password, or another team member's with
+    shows every date in), `PUT /api/me/locale`, `POST /api/me/password` (own password, or another team member's with
     `userId`)
-- **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `custom_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
+- **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `team_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
 - **Tables**: `team_members` (`teamMembers`; email, name, role, active, last_login_at, locale…), `team_links` (SHADE's
   own password, email-change and passkey-leave links), plus Better Auth's `auth_users` (its copy of a member with a
-  password: address, name, `email_verified`, `image`, `two_factor_enabled`), `auth_sessions`, `auth_accounts`,
+  password: address, name, `email_verified`, `image`, `two_factor_enabled`), `auth_sessions`, `team_credentials`,
   `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
   (decision 0008), which no account can have: the team schemas take `TeamRole`.
@@ -45,7 +45,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - **Custom roles** (decision 0006):
   - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `admin` class; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
     `TeamMember`, `Actor`, `CreateTeamMemberInput` and `UpdateTeamMemberInput` in `shared/auth.ts`;
-  - table: `custom_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
+  - table: `team_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
   - service: `server/roles.ts`, which lists, creates, changes and deletes roles (audit `roles.*`);
     `loadCustomRoles` hands them to the permission check;
   - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts`. `can` checks an
@@ -64,7 +64,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   - admin: `admin/pages/roles.vue` (every role: the built-in ones read only, custom and plugin roles, and the
     "Why can't they?" card), the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan` registers the
     signed-in team member's own role from `/api/auth/me`.
-  - A custom role is stored as one `custom_roles.grants` list (decision 0050 points 2 and 3): an action with optional conditions, `fields` on a
+  - A custom role is stored as one `team_roles.grants` list (decision 0050 points 2 and 3): an action with optional conditions, `fields` on a
     collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The API
     takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `plugin:<name>`); `checkGrants`
     refuses conditions that are not a collection's (the same `fields` on each of its grants, `entries` only on update,
@@ -92,7 +92,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (`admin/components/TeamGroups.vue`).
 - **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
-  plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
+  plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `team_roles.plugin`, `required`,
   and `declared`; a role gives the plugin's roles with the grant
   `{ action: 'team.roles.give', roles }` in its `required` list (only
   roles of the same plugin, never core roles; the action is `in-person` and `never-ai`, and admins' own custom roles
@@ -203,7 +203,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - `e2e/tests/team.spec.ts`: the three tabs filter by role (and set `?role=`); creating an editor from the Editors
   tab; the invitation ticked by default (and gone once a password is typed); your own role locked; *Set password*,
   then that editor refused the Team and API tokens screens; deactivation ends their session.
-  `e2e/tests/team-account.spec.ts`: changing your own name (the user menu follows at once); an email change refused with a wrong password, then sent;
+  `e2e/tests/team-profile.spec.ts`: changing your own name (the user menu follows at once); an email change refused with a wrong password, then sent;
   an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin
   resetting someone's two-factor on the Team screen, after which the password is enough.
   `shade/test/features/team/server/team.test.ts`: the account steps' password checks (`countPasswordCheck`,
@@ -215,7 +215,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 
 ## Signing in
 
-What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-in) in the docs is made of in the code, and its tests.
+What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign-in) in the docs is made of in the code, and its tests.
 
 ### Code
 
@@ -272,11 +272,11 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   - `POST /api/auth/login`, `POST /api/auth/two-factor` (rate limited), `POST /api/auth/logout`, `GET /api/auth/me`
   - `GET|POST /api/auth/passkey/*` (Better Auth's handler; `generate-authenticate-options` and
     `verify-authentication` rate limited first, the path read by `teamAuthPath`: repeated slashes as one, lower case)
-  - `POST /api/account/password`, `POST /api/account/two-factor/start|confirm|disable`
+  - `POST /api/me/password`, `POST /api/me/two-factor/start|confirm|disable`
   - `POST /api/team/:id/reset-two-factor` (`apps/api/src/http/controllers/team.ts`)
 - Tables: `team_members` (`last_login_at`) in `shade/kernel/identity/identity.sql.ts`; in
   `shade/features/team/server/team.sql.ts` `team_links`, `auth_users` (`two_factor_enabled`), `auth_sessions`,
-  `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`.
+  `team_credentials`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`.
 - Admin: `shade/features/team/admin/pages/login.vue`, `pages/account.vue`, `components/AccountSecurity.vue`
   (QR code rendered with `uqr`), `composables/useSession.ts`, `composables/usePasskeys.ts` (Better Auth's browser
   client with the passkey plugin); route guard `apps/admin/app/middleware/auth.global.ts`; *Log out* in
@@ -335,7 +335,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 - `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app and Better Auth): when the
   password hash fails, `POST /api/auth/login` answers 500, the error log records it and no `team.login-failed` is
   written; once hashing works the right password signs in and a wrong one is a 401 with one failed sign-in. The same
-  for a visitor's `POST /api/v1/user/sign-in` (500 in the error log; then 200, and a wrong password a 401, not
+  for a visitor's `POST /api/v1/account/sign-in` (500 in the error log; then 200, and a wrong password a 401, not
   logged). With one place and the visitors' line full, a visitor's sign-in answers 503
   `UNAVAILABLE`, recorded in the error log, while an editor's sign-in waits in their own line and gets in.
 - `apps/api/test/bootstrap/app.test.ts`: malformed JSON (422) and oversized bodies (413) on `/api/auth/login`.
@@ -346,7 +346,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 
 ## API tokens
 
-What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) in the docs is made of in the code, and its tests.
+What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens) in the docs is made of in the code, and its tests.
 
 ### Code
 
@@ -544,7 +544,7 @@ Facts the guide used to give, kept here for developers.
   without email configured CONFLICT. `POST /api/team` with `invite: true` invites right after creating; with a password
   or for an AI account VALIDATION; without email CONFLICT before anything is created. Audited `team.manage` "Invited
   …".
-- Own profile: `PUT /api/account/profile` (`updateOwnProfile`) changes your name; `POST /api/account/email`
+- Own profile: `PUT /api/me/profile` (`updateOwnProfile`) changes your name; `POST /api/me/email`
   (`requestEmailChange`) checks the current password, refuses an address in use (CONFLICT) or your own (VALIDATION) and
   emails the confirmation link; `POST /api/auth/confirm-email` (`confirmEmailChange`, public, rate limited like signing
   in) makes the change. All audited as `team.update`.
@@ -569,7 +569,7 @@ Facts the guide used to give, kept here for developers.
 - Password hashes: scrypt, the format SHADE used before Better Auth, so older hashes still verify:
   `scrypt$N=131072,r=8,p=1$<salt base64>$<hash base64>` (16-byte random salt, 32-byte key, constant-time comparison).
   The parameters are read from the stored string, so they can be raised later; values above safe bounds (for example N
-  > 2^20) are refused rather than computed. The hash lives in `auth_accounts` (the `credential` account), never in
+  > 2^20) are refused rather than computed. The hash lives in `team_credentials` (the `credential` account), never in
   `users`, and is never returned by the API. Unknown emails still cost a full password check, so response time does not
   reveal which emails have accounts.
 - Each password check takes about 128 MiB, so the API hashes only two passwords at once; `PASSWORD_HASH_CONCURRENCY` in

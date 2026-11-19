@@ -7,7 +7,7 @@
       "database": "Database",
       "entries": "Items",
       "team-members": "Teamleden",
-      "users": "Gebruikers",
+      "accounts": "Accounts",
       "emails-per-day": "E-mails vandaag",
       "queued-jobs": "Taken in de wachtrij",
       "api-requests": "API-verzoeken deze maand"
@@ -30,7 +30,7 @@
       "database": "De databaselimiet is bereikt. Vraag de beheerder van je server om hem te verhogen.",
       "entries": "De limiet voor items is bereikt. Verwijder items om ruimte te maken, of vraag de beheerder van je server om hem te verhogen.",
       "team-members": "De limiet voor teamleden is bereikt. Zet een teamlid op inactief, of vraag de beheerder van je server om hem te verhogen.",
-      "users": "Deze site neemt nu geen nieuwe accounts aan.",
+      "accounts": "Deze site neemt nu geen nieuwe accounts aan.",
       "emails-per-day": "De limiet voor e-mails per dag is bereikt. Vraag de beheerder van je server om hem te verhogen.",
       "queued-jobs": "De limiet voor taken in de wachtrij is bereikt. Vraag de beheerder van je server om hem te verhogen."
     }

@@ -7,7 +7,7 @@ import { shade } from '../../src/integration.ts'
 import { edgeFunctionFile, forwardSource, headersFile, redirectsFile } from '../../src/static-host/files.ts'
 import { staticHostOptions, writeStaticHostFiles } from '../../src/static-host/index.ts'
 
-const targets = { userApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
+const targets = { accountApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
 const redirects = [{ from: '/team', to: '/over-ons', status: 301 as const }]
 
 describe('_headers', () => {
@@ -57,7 +57,7 @@ describe('the staticHost option', () => {
   it('is off unless given or SHADE_STATIC_HOST is set, and takes the targets from the environment', () => {
     expect(staticHostOptions(undefined, {})).toBeNull()
     expect(staticHostOptions(false, { SHADE_STATIC_HOST: 'netlify' })).toBeNull()
-    expect(staticHostOptions(undefined, { SHADE_STATIC_HOST: 'netlify', USER_API_URL: 'https://api.example.com' })).toEqual({ host: 'netlify', userApiUrl: 'https://api.example.com' })
+    expect(staticHostOptions(undefined, { SHADE_STATIC_HOST: 'netlify', ACCOUNT_API_URL: 'https://api.example.com' })).toEqual({ host: 'netlify', accountApiUrl: 'https://api.example.com' })
     expect(staticHostOptions({ host: 'netlify', siteServerUrl: 'https://n.example' }, { SITE_SERVER_URL: 'https://other.example' })).toEqual({ host: 'netlify', siteServerUrl: 'https://n.example' })
     expect(staticHostOptions(undefined, { SHADE_STATIC_HOST: 'cloudflare' })).toEqual({ host: 'cloudflare' })
     expect(() => staticHostOptions(undefined, { SHADE_STATIC_HOST: 'cloudflare-pages' })).toThrow(/cloudflare, netlify/)
@@ -113,7 +113,7 @@ describe('writeStaticHostFiles', () => {
     const out = await build()
     const root = `${out}-root`
     roots.push(root)
-    await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', userApiUrl: 'https://api.example.com/ignored', root, fetch: api }, log)
+    await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', accountApiUrl: 'https://api.example.com/ignored', root, fetch: api }, log)
     expect((await readdir(out)).sort()).toEqual(['404.html', '_headers', '_redirects', 'en', 'nieuws'])
     expect((await readFile(join(out, '_redirects'), 'utf8')).split('\n').slice(1)).toEqual([
       '/team /over-ons 301!',
@@ -122,8 +122,8 @@ describe('writeStaticHostFiles', () => {
     ])
     const edge = join(root, '.netlify', 'v1', 'edge-functions', 'shade-forward.js')
     const text = await readFile(edge, 'utf8')
-    expect(text).toContain('const TARGETS = {"userApiUrl":"https://api.example.com"}')
-    expect(text).toContain('export const config = { path: ["/api/v1/user/*"]')
+    expect(text).toContain('const TARGETS = {"accountApiUrl":"https://api.example.com"}')
+    expect(text).toContain('export const config = { path: ["/api/v1/account/*"]')
 
     // Built again without a target: the old function goes, so nothing forwards to a stale address.
     await writeStaticHostFiles(out, { host: 'netlify', apiUrl: 'https://admin.example', root, fetch: api }, log)
@@ -137,7 +137,7 @@ describe('the generated Netlify Edge Function', () => {
   afterAll(async () => rm(await dir, { recursive: true, force: true }))
   type EdgeModule = { default: (request: Request, context: { ip?: string }) => Promise<Response | undefined>, config: { path: string[], name: string } }
 
-  async function load(name: string, forTargets: typeof targets | { userApiUrl: string }) {
+  async function load(name: string, forTargets: typeof targets | { accountApiUrl: string }) {
     const source = await forwardSource()
     const text = edgeFunctionFile(source, forTargets)
     const file = join(await dir, `${name}.js`)
@@ -167,8 +167,8 @@ describe('the generated Netlify Edge Function', () => {
     const { text, module } = await load('both', targets)
     expect(text).not.toMatch(/^\s*import /m)
     expect(text.match(/^export .*/gm)).toEqual(['export default async (request, context) => {', expect.stringMatching(/^export const config = \{ path: \[/)])
-    expect(module.config).toEqual({ path: ['/api/v1/user/*', '/_server-islands/*'], name: 'SHADE forwarding', generator: '@shadestack/astro' })
-    expect((await load('api', { userApiUrl: targets.userApiUrl })).module.config.path).toEqual(['/api/v1/user/*'])
+    expect(module.config).toEqual({ path: ['/api/v1/account/*', '/_server-islands/*'], name: 'SHADE forwarding', generator: '@shadestack/astro' })
+    expect((await load('api', { accountApiUrl: targets.accountApiUrl })).module.config.path).toEqual(['/api/v1/account/*'])
   })
 
   it('reads SHADE_PROXY_SECRET from Netlify.env and the visitor\'s address from context.ip, never from the file or a header', async () => {
@@ -176,7 +176,7 @@ describe('the generated Netlify Edge Function', () => {
     const { text, module } = await load('secret', targets)
     expect(text).not.toContain(secret)
     expect(text).toContain('Netlify.env.get(\'SHADE_PROXY_SECRET\')')
-    const request = () => new Request('https://site.example/api/v1/user/account', {
+    const request = () => new Request('https://site.example/api/v1/account/account', {
       headers: { 'x-nf-client-connection-ip': '198.51.100.2', 'x-forwarded-for': '198.51.100.3', 'x-shade-client-ip': '198.51.100.4' }
     })
     const { seen } = await run({ SHADE_PROXY_SECRET: secret }, async () => {

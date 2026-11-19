@@ -17,7 +17,7 @@ import type { TeamMember } from '../../features/team/shared/auth.ts'
 import { precheckPublish, publishEntryPrechecked } from '../../features/entries/server/collections.ts'
 import { approveReview, submitForReview } from '../../features/publishing/server/reviews.ts'
 import { addToRelease, createRelease, publishRelease } from '../../features/publishing/server/releases.ts'
-import { createSchedule, listSchedules, runDueSchedules } from '../../features/publishing/server/schedules.ts'
+import { createSchedule, listSchedules, runDueSchedules } from '../../features/publishing/server/scheduled-publications.ts'
 import { runQueuedJobs } from '../../features/queue/server/index.ts'
 
 describe('the AI never publishes, and no token does for it (decision 0049 point 3)', () => {

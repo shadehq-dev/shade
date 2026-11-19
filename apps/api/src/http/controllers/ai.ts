@@ -18,7 +18,7 @@ export const revert = async (c: Ctx) =>
  */
 export async function mcp(c: Ctx) {
   const ctx = c.var.ctx
-  if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'api.errors.mcpOnlyForAi' }, 'MCP is only available to AI accounts')
+  if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'api.errors.mcpOnlyForAi' }, 'MCP is only available to AI team members')
   const sent: unknown = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
   if (Array.isArray(sent) && sent.length > 1) throw validation({ key: 'api.errors.mcpBatch' }, 'Send one MCP message per request: batches are not accepted')
   // Only the tools of plugins that are on (decision 0007).

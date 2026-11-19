@@ -12,7 +12,7 @@ import { MAX_SANDBOX_SCHEDULES } from '../shared/untrusted.ts'
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
- * register with the feature that gives them: `users` (users), `personalData` (privacy), `content`
+ * register with the feature that gives them: `accounts` (accounts), `personalData` (privacy), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
  * `realtime` (realtime), `notify` (notify) and `queue` (queue).
  */
@@ -31,8 +31,8 @@ registerCapability<NoParams>({
   name: 'http',
   // Untrusted plugins: public and session routes only (decision 0011; 0007 unchanged).
   untrusted: (_params, lines) => {
-    const closed = lines.filter(line => / \((user|user: .+|token)\)$/.test(line))
-    return closed.length ? [`user and token routes need a trusted plugin: ${closed.join(', ')}`] : []
+    const closed = lines.filter(line => / \((account|account: .+|token)\)$/.test(line))
+    return closed.length ? [`account and token routes need a trusted plugin: ${closed.join(', ')}`] : []
   },
   params: NoCapabilityParams,
   lines: linesWith('http'),

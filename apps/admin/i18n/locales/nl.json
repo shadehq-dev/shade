@@ -113,7 +113,7 @@
   "app": {
     "skipToContent": "Naar de inhoud",
     "userMenu": {
-      "account": "Account",
+      "account": "Mijn profiel",
       "appearance": "Weergave",
       "light": "Licht",
       "dark": "Donker",
@@ -135,9 +135,9 @@
       "programs": "Programma's",
       "email": "E-mail",
       "webhooks": "Webhooks",
+      "accounts": "Accounts",
       "channels": "Kanalen",
-      "users": "Gebruikers",
-      "contacts": "Mensen",
+      "contacts": "Contacten",
       "reviews": "Beoordelen",
       "releases": "Releases",
       "privacy": "Persoonsgegevens",
@@ -151,7 +151,8 @@
       "backToWork": "Terug naar het werk",
       "groups": {
         "site": "Site",
-        "people": "Mensen",
+        "team": "Team",
+        "accounts": "Accounts en contacten",
         "connections": "Koppelingen",
         "plugins": "Plug-ins",
         "records": "Registers"
@@ -342,7 +343,7 @@
         "team": "Team",
         "tokens": "API-tokens",
         "roles": "Rollen",
-        "users": "Gebruikers",
+        "accounts": "Accounts",
         "programs": "Eigen programma's",
         "time-rules": "Openingstijden",
         "privacy": "Privacy",
@@ -483,7 +484,7 @@
       "unknownPluginRoute": "Onbekende plug-inroute",
       "unknownReadRoute": "Onbekend leesadres",
       "uploadTooLarge": "Het bestand is te groot",
-      "userRolesRefuse": "Je gebruikersrollen staan dit niet toe",
+      "accountRolesRefuse": "Je accountrollen staan dit niet toe",
       "tokenOrCookie": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
       "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token",
       "maintenance": "Deze dienst is gesloten voor onderhoud. Probeer het later opnieuw."

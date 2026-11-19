@@ -18,10 +18,10 @@ export async function deferredAnswers(fixture: DeferredFixture, result: Pick<Ren
   const out: DeferredFixture['answers'] = []
   try {
     for (const { visitor } of fixture.answers) {
-      vi.stubGlobal('fetch', vi.fn(async () => Response.json(visitor ? { user: { id: 'u1', ...visitor } } : null)))
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json(visitor ? { account: { id: 'u1', ...visitor } } : null)))
       const html: string[] = []
       for (const token of tokens) {
-        const response = await route(ask(token, visitor ? { cookie: 'shade_user.session_token=s' } : {}))
+        const response = await route(ask(token, visitor ? { cookie: 'shade_account.session_token=s' } : {}))
         expect(response.status).toBe(200)
         expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
         expect(response.headers.get('cache-control')).toBe('private, no-store')

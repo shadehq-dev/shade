@@ -8,7 +8,7 @@ import {
   type CapabilityDefinition
 } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
-import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfUsers } from './kv.ts'
+import { forgetKvOfAccounts, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfAccounts } from './kv.ts'
 
 /*
  * The `kv` capability's definition and its privacy entry (decision 0010 point 18; decision 0018; plugin platform design
@@ -40,7 +40,7 @@ const kvWords = (params: KvParams): string[] => [
 /**
  * How SHADE knows the `kv` capability (decision 0008 point 1): for both kinds of plugin, optional or required.
  * - A higher quota, or keeping more about people, asks again (`wider`).
- * - Untrusted plugins keep nothing about a person in kv: they have no user routes to scope keys to a user, and no
+ * - Untrusted plugins keep nothing about a person in kv: they have no account routes to scope keys to an account, and no
  *   retention or personal data parts to declare it with.
  */
 export function kvCapability(): CapabilityDefinition<KvParams> {
@@ -66,7 +66,7 @@ export function kvCapability(): CapabilityDefinition<KvParams> {
 let privacyRegistered = false
 
 /**
- * Registers kv's privacy entry (decision 0018): the keys a plugin keeps for a user (`forUser`, `personal: 'user'`) are
+ * Registers kv's privacy entry (decision 0018): the keys a plugin keeps for an account (`forAccount`, `personal: 'account'`) are
  * found and exported with the person, erased on their request, and deleted when their account is. Once.
  */
 export function registerKvPrivacy(): void {
@@ -75,8 +75,8 @@ export function registerKvPrivacy(): void {
   registerAccountData({
     key: 'plugin-kv',
     label: 'privacy.kinds.pluginKv',
-    find: kvOfUsers,
-    erase: forgetKvOfUsers
+    find: kvOfAccounts,
+    erase: forgetKvOfAccounts
   })
 }
 

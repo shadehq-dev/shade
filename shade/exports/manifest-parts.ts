@@ -41,7 +41,7 @@ import '../features/retention/server/manifest.ts'
 // The programs capability (decision 0002 point 14): the client's programs a trusted plugin calls through the host.
 import '../features/programs/server/manifest.ts'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
-import '../features/users/server/account-table.ts'
+import '../features/accounts/server/account-table.ts'
 // The contacts a plugin's contact columns refer to, which the personal data feature part checks too (decision 0053).
 import '../business/contacts/server/kept-data.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0055 point 7.8).
@@ -55,7 +55,7 @@ import '../business/time-rules/server/time-rules.ts'
 // The mailing lists' personal data and retention, and what email asks of them (decisions 0010 point 31, 0055 point 7.1).
 import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0011).
-import '../features/users/server/manifest.ts'
+import '../features/accounts/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'
 // The channels capability (decision 0056): the kinds of message a plugin sends to the team's chats.
 import '../features/channels/server/manifest.ts'

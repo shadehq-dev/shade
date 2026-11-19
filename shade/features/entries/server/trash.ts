@@ -8,7 +8,7 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
-import { userIdOf } from './announce.ts'
+import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, toEntry, type Key } from './entry-rows.ts'
 import { emitEntryEvent } from './events.ts'
 import { loadData } from './mapping.ts'
@@ -63,10 +63,10 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
     title = titleOf(model, data!)
     if (model.drafts && row.publishedVersionId) {
       await tx.update(model.main.table)
-        .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
+        .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: accountIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
     }
-    await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: userIdOf(ctx) })
+    await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: accountIdOf(ctx) })
     await recordAudit(tx, ctx, {
       action: `collections.${slug}.trash`,
       targetType: slug,

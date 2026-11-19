@@ -1,6 +1,6 @@
-import { routeAuthKind, routeUserAbility, type ShadePlugin } from '../define.ts'
+import { routeAuthKind, routeAccountAbility, type ShadePlugin } from '../define.ts'
 import { manifestParts } from '../manifest-parts.ts'
-import { isPlainObject, sharedUserRolesOf } from '../user-roles.ts'
+import { isPlainObject, sharedAccountRolesOf } from '../account-roles.ts'
 import { teamRoleLines } from '../team-roles.ts'
 import { capabilityNames } from './registry.ts'
 import type { CapabilityName, ResolvedCapabilities } from './types.ts'
@@ -13,9 +13,9 @@ import type { CapabilityName, ResolvedCapabilities } from './types.ts'
  */
 export function routeLine(route: { method: string, path: string, auth?: unknown, cache?: unknown }): string {
   const kind = routeAuthKind(route as never)
-  if (kind === 'user') {
-    const ability = routeUserAbility(route as never)
-    return `${route.method} ${route.path} (user${ability ? `: ${ability}` : ''})`
+  if (kind === 'account') {
+    const ability = routeAccountAbility(route as never)
+    return `${route.method} ${route.path} (account${ability ? `: ${ability}` : ''})`
   }
   return `${route.method} ${route.path} (${kind}${cacheWords(route.cache)})`
 }
@@ -27,9 +27,9 @@ function cacheWords(cache: unknown): string {
   return `, cached ${cache.maxAgeSeconds} s${stale}`
 }
 
-/** A user route as a `users` line: `route GET /tasks (tasks.read)`. */
-function userRouteLine(route: { method: string, path: string, auth?: unknown }): string {
-  const ability = routeUserAbility(route as never)
+/** A user route as a `accounts` line: `route GET /tasks (tasks.read)`. */
+function accountRouteLine(route: { method: string, path: string, auth?: unknown }): string {
+  const ability = routeAccountAbility(route as never)
   return `route ${route.method} ${route.path}${ability ? ` (${ability})` : ''}`
 }
 
@@ -61,7 +61,7 @@ export function normalValue(value: unknown): unknown {
 }
 
 /**
- * The lines the manifest's own parts need, by capability (decision 0008): its routes (`http`, and `users` for user
+ * The lines the manifest's own parts need, by capability (decision 0008): its routes (`http`, and `accounts` for user
  * routes), schedules, allowed sources, shared collections and shared user roles (the core parts), and what each
  * feature part adds (`ManifestPart.capabilityLines`: personal data, user roles and tables, read models, rebuilds,
  * payments, admin places). A feature part may name a capability with no lines: it is needed all the same
@@ -75,9 +75,9 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
     found[name] = [...(found[name] ?? []), ...lines]
   }
   add('http', routes.map(routeLine))
-  add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
+  add('accounts', routes.filter(route => routeAuthKind(route) === 'account').map(accountRouteLine))
   add('realtime', routes.filter(route => route.realtime !== undefined).map(route => `${route.method} ${route.path}`))
-  add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
+  add('accounts', sharedAccountRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
   add('process', (plugin.processes ?? []).map(process => process.name))
   add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})

@@ -2,7 +2,7 @@
 /**
  * A client island (decision 0017): its first view rendered on the server, its data after it as JSON (`islandDataScript`:
  * nothing in it can end the script), and `@shadestack/render/dom`'s `<shade-island>` element, which patches the view in
- * place when the island's state changes and runs its events' actions; plugin routes through `callUserRoute`
+ * place when the island's state changes and runs its events' actions; plugin routes through `callAccountRoute`
  * (decision 0011, a chunk of its own loaded on the first call). Astro has no framework in the browser here: the islands' runtime is the same one the other
  * renderers use.
  */
@@ -22,5 +22,5 @@ const attributes = writableAttributes(node.attributes)
 <script>
   import { defineIslands } from '@shadestack/render/dom'
 
-  defineIslands({ callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)) })
+  defineIslands({ callRoute: (plugin, route, options) => import('@shadestack/client/account').then(user => user.callAccountRoute(plugin, route, options)) })
 </script>

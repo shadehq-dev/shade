@@ -72,7 +72,7 @@ export function redirectsFile(input: RedirectsFileInput): { text: string, droppe
   return { text: [GENERATED, ...lines, ...notFound, ''].join('\n'), dropped }
 }
 
-/** The forwarded paths whose target is known (`/api/v1/user/*`, `/_server-islands/*`): the only ones the handler runs for. */
+/** The forwarded paths whose target is known (`/api/v1/account/*`, `/_server-islands/*`): the only ones the handler runs for. */
 export function forwardedPaths(targets: ForwardTargets): string[] {
   return FORWARD_ROUTES.filter(route => targets[route.target]).map(route => `${route.prefix}*`)
 }

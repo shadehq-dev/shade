@@ -80,7 +80,7 @@ export const SITE_WORDS_FIXTURE: PublishedSiteWords = {
 export const CONSENT_FIXTURE_WORDS = SITE_WORDS_FIXTURE.consent
 
 /** What the site gives the banner for receipts: one category (`maps.embed`) needs proof. */
-export const CONSENT_FIXTURE_OPTIONS = { configuration: '00000000-0000-4000-8000-0000000000c1', userApiUrl: 'https://api.example.org/' }
+export const CONSENT_FIXTURE_OPTIONS = { configuration: '00000000-0000-4000-8000-0000000000c1', accountApiUrl: 'https://api.example.org/' }
 
 /** What a `ConsentBanner` renders for the fixture: its root element with the banner's HTML inside. */
 export const CONSENT_FIXTURE_BANNER = `<div class="${CONSENT_ROOT_CLASS}">${consentBannerHtml(CONSENT_FIXTURE_CATEGORIES, CONSENT_FIXTURE_WORDS, CONSENT_FIXTURE_OPTIONS)}</div>`

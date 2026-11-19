@@ -27,7 +27,7 @@ export function useSession() {
       user.value = await $fetch<CurrentTeamMember>('/api/auth/me')
       // An editor who never switched language: remember the one the admin opened in, for emails to them.
       const current = useNuxtApp().$i18n.locale.value
-      if (user.value && !user.value.locale) $fetch('/api/account/locale', { method: 'PUT', body: { locale: current } }).catch(() => {})
+      if (user.value && !user.value.locale) $fetch('/api/me/locale', { method: 'PUT', body: { locale: current } }).catch(() => {})
     } catch (error) {
       const refused = maintenanceRefusalOf(error)
       if (refused) useMaintenance().closed.value = refused

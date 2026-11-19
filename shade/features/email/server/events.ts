@@ -32,7 +32,7 @@ async function assertToken(ctx: ServiceContext, token: string): Promise<void> {
 }
 
 /**
- * The webhook (`POST /api/v1/user/email/events/<token>`): answers at once, whatever the body says. A hard bounce or a
+ * The webhook (`POST /api/v1/account/email/events/<token>`): answers at once, whatever the body says. A hard bounce or a
  * complaint is queued for confirmation; a soft bounce waits for the hourly run; anything else is ignored.
  */
 export async function handleEmailWebhook(ctx: ServiceContext, token: string, body: unknown): Promise<void> {

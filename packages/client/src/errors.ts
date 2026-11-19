@@ -4,10 +4,10 @@
  *
  * ```ts
  * import { reportErrors } from '@shadestack/client'
- * reportErrors({ userUrl: 'https://admin.example.org' })
+ * reportErrors({ accountUrl: 'https://admin.example.org' })
  * ```
  *
- * - Uncaught errors and unhandled promise rejections are sent to `POST /api/v1/user/errors`: the error's name,
+ * - Uncaught errors and unhandled promise rejections are sent to `POST /api/v1/account/errors`: the error's name,
  *   message and stack, the page's path without its query string or hash, and the site build's `release` if given. Never cookies (`credentials: 'omit'`),
  *   form values or the full address.
  * - At most `maxPerPage` reports per page load (5 by default), each different error once.
@@ -18,7 +18,7 @@
 export function reportErrors(options: ReportErrorsOptions): () => void {
   const target = typeof window === 'undefined' ? null : window
   if (!target || options.enabled === false) return () => {}
-  const endpoint = `${options.userUrl.replace(/\/+$/, '')}/api/v1/user/errors`
+  const endpoint = `${options.accountUrl.replace(/\/+$/, '')}/api/v1/account/errors`
   const send = options.fetch ?? target.fetch.bind(target)
   const max = options.maxPerPage ?? 5
   const seen = new Set<string>()
@@ -46,8 +46,8 @@ export function reportErrors(options: ReportErrorsOptions): () => void {
 }
 
 export interface ReportErrorsOptions {
-  /** Where visitors reach SHADE (its `/api/v1/user` routes): SHADE's public address. */
-  userUrl: string
+  /** Where visitors reach SHADE (its `/api/v1/account` routes): SHADE's public address. */
+  accountUrl: string
   /** `false` turns reporting off (for instance outside production); calling `reportErrors` turns it on. */
   enabled?: boolean
   /** At most this many reports per page load. */

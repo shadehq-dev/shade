@@ -1,5 +1,5 @@
-// Users register where their accounts are found (decision 0011), as the API loads them.
-import '../../../../features/users/server/kept-data.ts'
+// Accounts register where their accounts are found (decision 0011), as the API loads them.
+import '../../../../features/accounts/server/kept-data.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -10,7 +10,7 @@ import { confirmAccountContact, confirmContact, findOrAddContact, getContact, li
 import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { insertUsers } from '../../../testing/users.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
 
 describe('contacts (decision 0053 point 6)', () => {
   let test: TestDatabase
@@ -25,7 +25,7 @@ describe('contacts (decision 0053 point 6)', () => {
   })
   beforeEach(async () => {
     await test.db.execute(sql`delete from kept_orders`)
-    for (const table of [tables.contacts, tables.users, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.contacts, tables.accounts, tables.auditLog]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
@@ -53,7 +53,7 @@ describe('contacts (decision 0053 point 6)', () => {
   })
 
   it('never links an account by a typed address, only when the person signs in with it', async () => {
-    const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
+    const [user] = await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
     const id = await findOrAddContact(ctx(), { email: 'ann@example.org' })
     expect((await getContact(ctx(), id)).accountId).toBeNull()
 
@@ -117,7 +117,7 @@ describe('contacts (decision 0053 point 6)', () => {
   })
 
   it('finds the contacts linked to the account with the address, whatever their own address', async () => {
-    const [user] = await insertUsers(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
+    const [user] = await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
     await confirmAccountContact(test.db, { id: user!.id, email: 'old@example.org' })
     const found = await findPersonalData(ctx(), { email: 'ann@example.org' })
     expect(found.kinds.find(kind => kind.key === 'contacts')?.records).toEqual([expect.objectContaining({ email: 'old@example.org' })])

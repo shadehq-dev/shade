@@ -35,7 +35,7 @@ export const PARTS: Record<string, Part> = {
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'cache', 'references', 'team'], role: 'site settings and languages' },
-  'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, user accounts) are set up and which plugins need them, and their settings and secrets' },
+  'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits', 'events'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits', 'events'], role: 'the media library' },
@@ -71,8 +71,8 @@ export const PARTS: Record<string, Part> = {
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // The plugins' cache in Redis (decision 0003 point 3): cleared by the content events of entries, media and settings.
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
-  // Providers and people (decision 0004 point 5): users beside the team.
-  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
+  // Providers and people (decision 0004 point 5): accounts beside the team.
+  'accounts': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'accounts: accounts on the frontends and their user roles' },
 
   // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
   'codes': { layer: 'business', uses: ['contacts'], role: 'codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0055 point 7.8)' },
@@ -114,7 +114,7 @@ export const PARTS: Record<string, Part> = {
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // The calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
-  'plugin-manager': { layer: 'management', uses: ['users'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'management', uses: ['accounts'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0009 point 22): each team member's own and the instance default; checks plugin widgets' settings.
   'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
   // The client's programs (decision 0002 point 14): their declarations, an admin's approval and a token each.
@@ -159,4 +159,4 @@ export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redi
  * without using the team part (the layers), but they are the team feature's: only its services read, write or join
  * them, and every other part asks the team (`teamMemberNames`, `teamMembersOf`, `activeAdmins`, …).
  */
-export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'team', customRoles: 'team' }
+export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'team', teamRoles: 'team' }

@@ -34,10 +34,10 @@ const documentOf = (paths: Record<string, Record<string, Json>>): Json => ({
 })
 const base = () => documentOf({
   '/api/v1/content/collections/{slug}': { get: operation() },
-  '/api/v1/user/links/{id}/peek': { post: { ...operation({ security: [], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] }), ...body(submitBody) } }
+  '/api/v1/account/links/{id}/peek': { post: { ...operation({ security: [], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] }), ...body(submitBody) } }
 })
 const LIST = '/api/v1/content/collections/{slug}'
-const SUBMIT = '/api/v1/user/links/{id}/peek'
+const SUBMIT = '/api/v1/account/links/{id}/peek'
 
 /** The base document with one change made to a copy. */
 function changed(change: (document: { paths: Record<string, Record<string, Json>>, components: { securitySchemes: Record<string, Json> } }) => void): ApiContract {
@@ -53,7 +53,7 @@ const answerSchema = (document: { paths: Record<string, Record<string, Json>> })
 describe('the API contract (decision 0004 points 15 and 16)', () => {
   it('keeps what a client relies on and leaves out words: summaries, descriptions and tags', () => {
     const contract = apiContractOf(base())
-    expect(Object.keys(contract.operations)).toEqual([`GET ${LIST}`, `POST ${SUBMIT}`])
+    expect(Object.keys(contract.operations)).toEqual([`POST ${SUBMIT}`, `GET ${LIST}`])
     expect(contract.operations[`GET ${LIST}`]).toEqual({
       auth: 'readToken',
       parameters: { 'path slug': { required: true, schema: { type: 'string' } }, 'query locale': { required: false, schema: { maxLength: 10, type: 'string' } } },

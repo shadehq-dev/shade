@@ -15,7 +15,7 @@ import { limitUsage } from './limit-usage.sql.ts'
  * writes them. Empty means no limit.
  *
  * Counting (point 6): the parts that own what is counted register a count (`registerUsageCount`). Storage, team members
- * and users are counted exactly, in the write's transaction under one advisory lock per limit; the database size,
+ * and accounts are counted exactly, in the write's transaction under one advisory lock per limit; the database size,
  * entries, emails today and queued jobs come from the worker's snapshot every 5 minutes (`takeUsageSnapshot`), which
  * may let a few minutes' worth past. A snapshot older than two rounds (the worker is down, or maintenance holds its
  * schedules), or one taken before the period its count starts (emails today, just after midnight), is not trusted:
@@ -26,7 +26,7 @@ import { limitUsage } from './limit-usage.sql.ts'
  */
 
 /** Counted live, in the write's transaction. */
-const EXACT: ReadonlySet<LimitName> = new Set(['storage', 'team-members', 'users'])
+const EXACT: ReadonlySet<LimitName> = new Set(['storage', 'team-members', 'accounts'])
 const MB = 1024 * 1024
 /** How long a request counter of one hour lives in Redis: long enough for the next snapshots to read its last count. */
 const REQUEST_COUNTER_MS = 3 * 60 * 60_000
@@ -115,7 +115,7 @@ function full(limit: LimitName) {
 
 /**
  * Refuses `adding` more of `limit` when it would pass the maximum (CONFLICT, `limits.errors.<limit>`); does nothing
- * without a maximum. For storage, team members and users `db` must be the write's transaction: the count is taken under
+ * without a maximum. For storage, team members and accounts `db` must be the write's transaction: the count is taken under
  * a lock per limit, so two writes can't both take the last room. The others read the worker's snapshot, or count live
  * while it is stale. API requests are never refused (point 5).
  */
@@ -173,7 +173,7 @@ export async function takeUsageSnapshot(db: DbOrTx, counters: Counters | undefin
 
 const levelOf = (used: number, max: number | null): 0 | 80 | 100 => (max === null ? 0 : used >= max ? 100 : used >= max * 0.8 ? 80 : 0)
 
-/** Every limit as used now: storage, team members and users counted live, the others from the snapshot (live while it is stale). */
+/** Every limit as used now: storage, team members and accounts counted live, the others from the snapshot (live while it is stale). */
 async function usageOf(db: DbOrTx, now: Date): Promise<LimitUsage[]> {
   const usage: LimitUsage[] = []
   for (const limit of LIMIT_NAMES) {

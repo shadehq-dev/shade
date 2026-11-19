@@ -16,7 +16,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
 }], [{
   label: t('app.userMenu.account'),
   icon: 'i-lucide-circle-user',
-  to: '/account'
+  to: '/profile'
 }, {
   label: t('app.userMenu.appearance'),
   icon: 'i-lucide-sun-moon',

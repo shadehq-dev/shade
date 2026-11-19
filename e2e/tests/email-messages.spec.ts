@@ -12,7 +12,7 @@ test('edits an email\'s wording, previews it, sends a test and resets it to the 
   await page.goto('/email')
   await page.getByTestId('email-tabs').getByRole('link', { name: 'Messages' }).click()
   await expect(page).toHaveURL(/\/email\/messages$/)
-  for (const group of ['Team', 'Users', 'Alerts']) await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible()
+  for (const group of ['Team', 'Accounts', 'Alerts']) await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible()
   await expectAccessible(page)
 
   await page.getByTestId('email-messages-team').getByRole('link', { name: /Invitation/ }).click()

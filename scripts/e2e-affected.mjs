@@ -5,7 +5,7 @@
 // It reads the files the branch changed (committed since the base, uncommitted and untracked) and picks one of three:
 // no browser tests (docs, unit tests, scripts the browser tests don't use), the specs of the features it touched, or
 // the full suite. Whatever it can't place runs the full suite, so a change is never let through by an unknown path.
-// The full suite always runs for what every spec stands on: the kernel, signing in (team, users), the API's routes and
+// The full suite always runs for what every spec stands on: the kernel, signing in (team, accounts), the API's routes and
 // middleware, the admin's shell, the e2e harness, migrations, dependencies and the deploy files. It also says when the
 // site's browser tests (`pnpm test:e2e` in site/) must run: when what the site reads changed.
 //
@@ -56,7 +56,7 @@ export const FEATURE_SPECS = {
   'time-rules': [],
   'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
-  // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its users.
+  // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its accounts.
   'lifecycle': [],
   'limits': ['usage'],
   'locations': ['locations'],
@@ -65,7 +65,7 @@ export const FEATURE_SPECS = {
   'mailing-lists': ['email-lists'],
   // Money (decision 0055 point 7.2): its unit tests cover it; the money field shows it in lists.
   'money': ['entries', 'lists'],
-  'notify': ['user-routes'],
+  'notify': ['visitor-account-routes'],
   // Numbering (decision 0055 point 7.7): no screen; commerce's checkout and invoices use it.
   'numbering': [],
   'paths': ['entries', 'frontends'],
@@ -76,14 +76,14 @@ export const FEATURE_SPECS = {
   'providers': ['email', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
   'queue': ['webhooks', 'channels'],
-  'realtime': ['user-routes', 'presence'],
+  'realtime': ['visitor-account-routes', 'presence'],
   'references': ['media'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
   'programs': ['programs'],
   // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
   // tokens, the programs' tokens and the dialog that takes a copy of the instance's data (`TakeDataModal`).
-  'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
+  'team': ['team', 'team-profile', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
   // Terms acceptance (decision 0055 point 7.11): no screen; the Personal data screen lists them, retention purges them.
   'terms': ['privacy', 'retention'],
   // Tax (decision 0055 point 7.6): the VAT rates screen.
@@ -108,10 +108,10 @@ export const CONTROLLER_FEATURES = {
 }
 
 /**
- * The API's controllers every spec stands on (signing in, the team, users, the admin's files, icons, realtime updates, the
+ * The API's controllers every spec stands on (signing in, the team, accounts, the admin's files, icons, realtime updates, the
  * content API): changed, the full suite runs.
  */
-export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']
+export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'accounts']
 
 /**
  * The fixture plugins the e2e instance installs (`e2e/server.ts`, `e2e/site-server.ts`), from
@@ -125,7 +125,7 @@ export const FIXTURE_SPECS = {
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
   'test-consent': ['privacy'],
-  'user-probe': ['user-roles', 'user-routes'],
+  'account-probe': ['visitor-account-roles', 'visitor-account-routes'],
   'webhook-probe': ['incoming-webhooks']
 }
 
@@ -133,7 +133,7 @@ export const FIXTURE_SPECS = {
 const SITE_FIXTURES = ['test-consent']
 
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
-export const FULL_SUITE_SPECS = ['gallery', 'login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
+export const FULL_SUITE_SPECS = ['gallery', 'login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-profile', 'token-calls', 'tokens', 'visitor-account-roles', 'visitor-accounts', 'zz-a11y']
 
 /**
  * The smoke set `--targeted` runs instead of the full suite for what every spec stands on: signing in, editing and
@@ -162,7 +162,7 @@ const NONE = [
 const FULL = [
   [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
   [/^shade\/(exports|plugin-sdk|sdk)\//, 'core\'s entry points, the plugin SDK or the read client'],
-  [/^shade\/features\/(team|users)\//, 'signing in, which every spec does first (team, users)'],
+  [/^shade\/features\/(team|accounts)\//, 'signing in, which every spec does first (team, accounts)'],
   [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
   [/^apps\/admin\//, 'the admin\'s shell'],
@@ -177,7 +177,7 @@ const FULL = [
 const SITE = [
   /^packages\//, /^shade\/sdk\//, /^shade\/exports\/schema\.ts$/,
   /^shade\/features\/entries\/server\/published\.ts$/, /^shade\/features\/publishing\/server\/public/,
-  /^apps\/api\/src\/routes\/(content|user)\.ts$/
+  /^apps\/api\/src\/routes\/(content|account)\.ts$/
 ]
 
 /**
@@ -212,7 +212,7 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
     }
     if (full) {
       smoke.add(`${file}: ${full[1]}`)
-      // A feature's declaration, or the team's or the users' code: that feature's specs too.
+      // A feature's declaration, or the team's or the accounts' code: that feature's specs too.
       const feature = /^shade\/(?:features|business)\/([^/]+)\//.exec(file)?.[1]
       if (feature !== undefined) (Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : []).forEach(name => picked.add(name))
       continue

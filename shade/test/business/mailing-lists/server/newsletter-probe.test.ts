@@ -1,5 +1,5 @@
 import { getTableColumns } from 'drizzle-orm'
-// Users tells email which language an editor chose (registered at load, as in the API).
+// Accounts tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -56,7 +56,7 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
     return {
       db: test.db, log, trace, vault, via: 'admin',
       actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-      userUrl: 'https://example.org',
+      accountUrl: 'https://example.org',
       get files(): never {
         throw new Error('unused')
       },
@@ -79,7 +79,7 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
     expect(await call('POST', '/subscribe', { body: { address: 'ann@example.org' } })).toEqual({ ok: true })
     expect(sent).toHaveLength(1)
     const confirmLink = /https:\S+/.exec(sent[0]!.text)![0]
-    expect(confirmLink.startsWith('https://example.org/api/v1/user/newsletter-probe/confirm?token=')).toBe(true)
+    expect(confirmLink.startsWith('https://example.org/api/v1/account/newsletter-probe/confirm?token=')).toBe(true)
     expect(await rowOf('ann@example.org')).toMatchObject({ status: 'pending', consentText: expect.stringContaining('launch announcements') })
 
     // The team sends before the confirmation: nothing goes.
@@ -92,7 +92,7 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
     sent = []
     expect(await call('POST', '/send', { body: mail })).toEqual({ sent: true })
     const unsubscribe = /<(https:[^>]+)>/.exec(sent[0]!.headers!['List-Unsubscribe']!)![1]!
-    expect(unsubscribe.startsWith('https://example.org/api/v1/user/newsletter-probe/unsubscribe?token=')).toBe(true)
+    expect(unsubscribe.startsWith('https://example.org/api/v1/account/newsletter-probe/unsubscribe?token=')).toBe(true)
     expect(sent[0]!.headers!['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
     expect(sent[0]!.text).toContain(unsubscribe)
 

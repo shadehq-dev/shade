@@ -1,8 +1,8 @@
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
- * What email asks of users without importing them (decision 0004; users registers at load): the admin language an
- * editor chose, so emails to the business are written in it. Until users registers, nobody has chosen one.
+ * What email asks of accounts without importing them (decision 0004; accounts registers at load): the admin language an
+ * editor chose, so emails to the business are written in it. Until accounts registers, nobody has chosen one.
  */
 
 /** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0018). */
@@ -19,7 +19,7 @@ export interface EditorLanguages {
 
 let editors: EditorLanguages = { byEmail: async () => new Map(), byId: async () => null, addressOf: async () => null }
 
-/** Users registers how editors' languages are found. */
+/** Accounts registers how editors' languages are found. */
 export function setEditorLanguages(registered: EditorLanguages): void {
   editors = registered
 }

@@ -121,7 +121,7 @@ the [search part](../search/README.md): every field that holds text, best match 
 
 Scheduled publish and unpublish, review workflows and releases are in [Publishing and
 preview](../publishing/README.md); custom roles (per-collection roles such as "Blog editor") in
-[Users](../team/README.md).
+[Accounts](../team/README.md).
 
 ## Drafts, publishing and history
 
@@ -306,7 +306,7 @@ exist or is in the trash (a singleton not saved yet is there), and the entry's k
 
 ## Field rules
 
-What a custom role's field rules (decision 0006 point 16; [Field rules](https://docs.shadehq.dev/guide/users-and-security/users#field-rules) in the docs)
+What a custom role's field rules (decision 0006 point 16; [Field rules](https://docs.shadehq.dev/guide/people-and-security/team#field-rules) in the docs)
 do to entries, in the code, and its tests.
 
 ### Code
@@ -338,7 +338,7 @@ do to entries, in the code, and its tests.
 ## Entry groups and entry limits
 
 What team groups and a custom role's entry limits (decision 0006 point 17;
-[Which entries](https://docs.shadehq.dev/guide/users-and-security/users#which-entries) in the docs) do to entries, in
+[Which entries](https://docs.shadehq.dev/guide/people-and-security/team#which-entries) in the docs) do to entries, in
 the code, and its tests.
 
 ### Code
@@ -526,7 +526,7 @@ Facts the guide used to give, kept here for developers.
   language. Live slugs have no unique index, so each is locked first (`entries.slug:<collection>:<language>:<slug>`):
   two publishes of one slug take turns and the second is refused. The content API finds an entry by a translated slug among published versions only, else by its default slug,
   and gives related entries (`depth`) in the language asked for.
-- AI users hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
+- AI team members hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
   cannot sign in to the admin and their MCP tokens only work on `/api/mcp`, where no tool restores. Saving an entry's
   text in another language goes through the collection route with `locale`, checking the collection's `update`; a
   plugin's save checks (`registerSaveCheck`) hold on every route.

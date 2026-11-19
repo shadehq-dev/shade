@@ -18,7 +18,7 @@ import { answerServerIsland, deferServerIslands } from '../../packages/client/sr
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const ORIGIN = 'http://render-deferred.test'
 const SECRET = 'e2e-island-secret-of-at-least-32-characters'
-const COOKIE = 'shade_user.session_token'
+const COOKIE = 'shade_account.session_token'
 
 async function deferredPage(): Promise<RenderResult> {
   const greet = { id: 'greet', type: 'island', render: 'server', children: [{ id: 'if', type: 'if', condition: bound('visitor.signedIn'), then: [el('w', 'p', {}, [text('wt', bound('\'Welcome back, \' + visitor.name'))])], else: [el('s', 'a', { href: '/account' }, [text('st', 'Sign in')])] }] }
@@ -53,7 +53,7 @@ async function open(page: Page, framework: Framework, { signedIn, tamper = false
       const headers = await request.allHeaders()
       asked.push(new URL(request.url()).origin)
       const session = async () => Response.json(headers.cookie?.includes(`${COOKIE}=e2e`) ? { user: { id: 'u1', name: 'Sam' } } : null)
-      const answer = await answerServerIsland(new Request(request.url(), { method: request.method(), headers }), { secret: SECRET, userApi: { SHADE_API_URL: 'https://admin.example' }, fetcher: session as unknown as typeof fetch })
+      const answer = await answerServerIsland(new Request(request.url(), { method: request.method(), headers }), { secret: SECRET, accountApi: { SHADE_API_URL: 'https://admin.example' }, fetcher: session as unknown as typeof fetch })
       return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: await answer.text() })
     }
     return route.fulfill({ status: 404, body: 'Not found' })

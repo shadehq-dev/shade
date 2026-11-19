@@ -35,7 +35,7 @@ test('takes a plugin\'s signed webhooks once each with the secrets an admin ente
   await page.reload()
   await expect(page.getByTestId('plugin-settings-form').getByLabel('Stripe signing secret', { exact: true })).toHaveValue('')
 
-  const base = '/api/v1/user/webhook-probe'
+  const base = '/api/v1/account/webhook-probe'
   const before = await (await page.request.get(`${base}/received`)).json() as { stripe: number, standard: number }
   const event = `{"id":"evt_e2e_${Date.now()}","type":"payment_intent.succeeded"}`
   const first = await page.request.post(`${base}/stripe`, { data: event, headers: stripeHeaders(event) })

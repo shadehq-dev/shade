@@ -85,7 +85,7 @@ export type ResolveErrorInput = z.infer<typeof ResolveErrorInput>
 /** A site build's release name: what `SiteErrorInput.release` takes. */
 export const SITE_RELEASE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$/
 
-/** What a site's browser reports (`POST /api/v1/user/errors`): small, and never a body, a cookie or an address. */
+/** What a site's browser reports (`POST /api/v1/account/errors`): small, and never a body, a cookie or an address. */
 export const SiteErrorInput = z.object({
   name: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(1000),

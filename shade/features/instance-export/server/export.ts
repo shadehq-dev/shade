@@ -35,7 +35,7 @@ export interface InstanceExportParts {
   media: number
   missingMedia: number
   teamMembers: number
-  users: number
+  accounts: number
   plugins: string[]
 }
 
@@ -76,7 +76,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
           entries: String(parts.entries),
           media: String(parts.media),
           teamMembers: String(parts.teamMembers),
-          users: String(parts.users)
+          accounts: String(parts.accounts)
         }),
         close: () => opened.close()
       }
@@ -130,7 +130,7 @@ function partsOf(plan: ExportPlan, plugins: readonly ExportedPlugin[]): Instance
     media: rowsIn(path => path === 'media/media.ndjson'),
     missingMedia: plan.missing.size,
     teamMembers: rowsIn(path => path === 'team.ndjson'),
-    users: rowsIn(path => path === 'users.ndjson'),
+    accounts: rowsIn(path => path === 'accounts.ndjson'),
     plugins: plugins.map(({ plugin }) => plugin.name)
   }
 }
@@ -140,7 +140,7 @@ export function exportReadme(address: string | null, siteName: string, createdAt
   return `# An export of a SHADE instance
 
 ${siteName}${address ? ` (${address})` : ''}, exported on ${createdAt} by SHADE ${SHADE_VERSION}.
-This file is not encrypted and holds personal data: names and email addresses of the team and of users. Keep it as you would keep
+This file is not encrypted and holds personal data: names and email addresses of the team and of accounts. Keep it as you would keep
 that data.
 
 It is the instance's content in files any program can read, to take it to another system. It is not a backup: an
@@ -156,8 +156,8 @@ instance comes back from its encrypted backup, not from this file.
   and media are ids. Only the current versions, not their history.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
-- \`team.ndjson\` and \`users.ndjson\`: name, email address, roles, created and last seen.
-- \`settings.json\`: the site's settings and those of email and user accounts, and the wording admins gave
+- \`team.ndjson\` and \`accounts.ndjson\`: name, email address, roles, created and last seen.
+- \`settings.json\`: the site's settings and those of email and accounts, and the wording admins gave
   SHADE's emails (\`emailTemplates\`).
 - \`plugins/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.
 
@@ -169,7 +169,7 @@ Passwords and their hashes, sessions, passkeys, two-factor secrets, API and prog
 signing secrets, every setting marked secret, the server's keys and environment, the audit log, the error log and the
 history of entries. The encrypted backup holds what an instance needs to come back.
 
-Docs: https://docs.shadehq.dev/guide/users-and-security/exporting
+Docs: https://docs.shadehq.dev/guide/people-and-security/exporting
 `
 }
 

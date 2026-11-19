@@ -2,7 +2,7 @@ import type { SocketStatus } from '@shadestack/tree'
 
 /*
  * The islands' sockets in the browser (decision 0011 point 21.6): a plugin's WebSocket route of the user API
- * (`/api/v1/user/<plugin><path>`, decision 0011 point 21), opened with the visitor's cookies by `listenSocket`. A chunk
+ * (`/api/v1/account/<plugin><path>`, decision 0011 point 21), opened with the visitor's cookies by `listenSocket`. A chunk
  * of its own, loaded only on a page whose islands listen to a socket (`island.ts`, `loadSocket`).
  *
  * The connection comes back by itself after it drops, waiting 1 s, then twice as long each time up to 30 s, with a
@@ -40,7 +40,7 @@ export function backoff(attempt: number, random: () => number = Math.random): nu
 /** A plugin socket's address: `ws://` or `wss://` as the user API's, the path's `:params` filled in. */
 export function socketAddress(base: string, plugin: string, path: string, params: Readonly<Record<string, unknown>>): string {
   const filled = path.replace(/\/:([A-Za-z][A-Za-z0-9]*)/g, (_, name: string) => `/${encodeURIComponent(String(params[name] ?? ''))}`)
-  const url = new URL(`${base}/api/v1/user/${plugin}${filled}`, globalThis.location?.href)
+  const url = new URL(`${base}/api/v1/account/${plugin}${filled}`, globalThis.location?.href)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   return url.href
 }

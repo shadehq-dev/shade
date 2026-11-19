@@ -1,7 +1,7 @@
 /**
  * The site tests' core content (site-server.ts), also the content of the workspace's migration check
  * (shade-workspace: scripts/migration-check): an admin, the site's settings in Dutch and English, an image, a price list,
- * email set up, a server package, user accounts with a visitor, and the plugins given installed and on. The
+ * email set up, a server package, accounts with a visitor, and the plugins given installed and on. The
  * plugins' own content (`e2e/site-seed.ts`, plugins.ts) goes in once the API has loaded them.
  */
 import { randomBytes } from 'node:crypto'
@@ -13,9 +13,9 @@ import {
   createPreviewTokens,
   createVault,
   updateEmailSettings,
-  createUserAuth,
-  signUpUser,
-  updateUserAccountSettings,
+  createAccountAuth,
+  signUpAccount,
+  updateAccountSettings,
   createTeamMember,
   registerCollectionActions,
   SYSTEM_ACTOR_ID,
@@ -104,12 +104,12 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
     // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
     await installE2ePlugins(db, plugins, { enabled: true })
-    // User accounts on, with one confirmed visitor (a generated password, like the admin's).
-    await updateUserAccountSettings(ctx, { enabled: true })
+    // Accounts on, with one confirmed visitor (a generated password, like the admin's).
+    await updateAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const userAuth = await createUserAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
-    await signUpUser(userAuth, { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword }, new Headers(), siteUrl)
-    await db.update(tables.userLogins).set({ emailVerified: true })
+    const accountAuth = await createAccountAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
+    await signUpAccount(accountAuth, { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword }, new Headers(), siteUrl)
+    await db.update(tables.accountLogins).set({ emailVerified: true })
 
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', kind: 'build' })
     return { token: raw, admin: { email: admin.email, password }, visitor: { email: 'ann@voorbeeld.test', password: visitorPassword } }

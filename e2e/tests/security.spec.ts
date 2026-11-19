@@ -31,7 +31,7 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   const editor = await newEditor(page, browser)
   await signIn(editor.page, editor.email, editor.password)
 
-  await editor.page.goto('/account')
+  await editor.page.goto('/profile')
   await editor.page.getByRole('button', { name: 'Turn on' }).click()
   await editor.page.getByLabel('Your password').fill(editor.password)
   await editor.page.getByRole('button', { name: 'Confirm', exact: true }).click()
@@ -87,7 +87,7 @@ test('passkeys: add one on the account page, then sign in with it', async ({ pag
   })
 
   await signIn(editor.page, editor.email, editor.password)
-  await editor.page.goto('/account')
+  await editor.page.goto('/profile')
   await editor.page.getByPlaceholder('Name, for example "Work laptop"').fill('Test key')
   // The password first: a session alone does not add a passkey (review F2).
   const passwordField = editor.page.getByLabel('Password for the new passkey')
@@ -132,7 +132,7 @@ test('the admin screens run under a Content-Security-Policy without breaking it'
 
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'CSP check', slug: `csp-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
-  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/team', '/tokens', '/account', '/plugins']) {
+  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/team', '/tokens', '/profile', '/plugins']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

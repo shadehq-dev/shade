@@ -48,10 +48,10 @@ async function submitPassword() {
   fieldError.value = undefined
   try {
     if (intent.value === 'enable') {
-      setup.value = await $fetch<TwoFactorSetup>('/api/account/two-factor/start', { method: 'POST', body: { password: password.value } })
+      setup.value = await $fetch<TwoFactorSetup>('/api/me/two-factor/start', { method: 'POST', body: { password: password.value } })
       stage.value = 'scan'
     } else {
-      await $fetch('/api/account/two-factor/disable', { method: 'POST', body: { password: password.value } })
+      await $fetch('/api/me/two-factor/disable', { method: 'POST', body: { password: password.value } })
       await refreshUser({ force: true })
       toast.add({ title: t('team.security.twoFactorOff'), color: 'success' })
       cancel()
@@ -67,7 +67,7 @@ async function submitCode() {
   busy.value = true
   fieldError.value = undefined
   try {
-    await $fetch('/api/account/two-factor/confirm', { method: 'POST', body: { code: code.value } })
+    await $fetch('/api/me/two-factor/confirm', { method: 'POST', body: { code: code.value } })
     await refreshUser({ force: true })
     toast.add({ title: t('team.security.twoFactorOn'), description: t('team.security.twoFactorOnDescription'), color: 'success' })
     cancel()
@@ -110,7 +110,7 @@ async function addKey() {
   keyPasswordError.value = undefined
   try {
     try {
-      await $fetch('/api/account/passkeys/allow', { method: 'POST', body: { password: keyPassword.value } })
+      await $fetch('/api/me/passkeys/allow', { method: 'POST', body: { password: keyPassword.value } })
     } catch (error) {
       keyPasswordError.value = apiFormErrors(error)[0]?.message ?? apiErrorMessage(error)
       return

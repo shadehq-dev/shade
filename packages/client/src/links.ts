@@ -36,7 +36,7 @@ export function linkFromAddress(address: string | URL): LinkFields | null {
 
 async function post(path: 'peek' | 'redeem', body: LinkFields & { choice?: string }, options: LinkCallOptions): Promise<LinkView> {
   const base = (options.baseUrl ?? '').replace(/\/+$/, '')
-  const response = await (options.fetch ?? globalThis.fetch)(`${base}/api/v1/user/links/${path}`, {
+  const response = await (options.fetch ?? globalThis.fetch)(`${base}/api/v1/account/links/${path}`, {
     method: 'POST',
     headers: { 'accept': 'application/json', 'content-type': 'application/json' },
     credentials: 'omit',

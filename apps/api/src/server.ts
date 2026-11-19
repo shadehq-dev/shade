@@ -128,7 +128,7 @@ async function main(): Promise<void> {
       // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
       // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
       if (config.serveAdmin) runtime.auth.catch(() => {})
-      if (config.servePublic) runtime.userAuth.catch(() => {})
+      if (config.servePublic) runtime.accountAuth.catch(() => {})
     },
     followRestarts: since => followRestartRequests({
       messages: runtime.redis.ports.messages,

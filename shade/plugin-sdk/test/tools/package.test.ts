@@ -36,28 +36,28 @@ describe('packaging a plugin (decision 0007)', () => {
   })
 
   it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
-    const userProbe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/user-probe', import.meta.url))
-    const pkg = await buildPluginPackage(userProbe)
+    const accountProbe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/account-probe', import.meta.url))
+    const pkg = await buildPluginPackage(accountProbe)
     // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0008).
     expect(pkg.capabilities).toEqual({
-      http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (user)', 'GET /members/ping (user: ping)', 'GET /notes (user)', 'GET /ping (public)', 'GET /tasks (user: tasks.read)', 'POST /notes (user)', 'POST /roles (user: tasks.manage)'] },
+      http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (account)', 'GET /members/ping (account: ping)', 'GET /notes (account)', 'GET /ping (public)', 'GET /tasks (account: tasks.read)', 'POST /notes (account)', 'POST /roles (account: tasks.manage)'] },
       // Its user roles (decision 0011): each role, scope, ability and what it assigns, a line each; its user routes and
-      // the roles it shares; its tables referring to user accounts.
-      users: {
+      // the roles it shares; its tables referring to accounts.
+      accounts: {
         need: 'required',
         params: {},
         lines: [
           'role helper', 'role helper per places', 'role helper: tasks.read', 'role keeper', 'role keeper can give helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read',
           'role member', 'role member everywhere', 'role member: ping',
           'route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /notes', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)',
-          'shared role helper', 'table user_probe_notes', 'table user_probe_profiles'
+          'shared role helper', 'table account_probe_notes', 'table account_probe_profiles'
         ]
       },
       personalData: { need: 'required', params: {}, lines: ['notes'] }
     })
     // What its own actor may do, beside the declaration.
     expect(pkg.uses).toEqual([])
-    // The package-probe: one public route, nothing of users, and why its head part needs no consent (decision 0018 point 6).
+    // The package-probe: one public route, nothing of accounts, and why its head part needs no consent (decision 0018 point 6).
     expect((await buildPluginPackage(probe)).capabilities).toEqual({
       http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] },
       consent: { need: 'required', params: {}, lines: ['exempt: Its head part adds one meta tag: no cookie, nothing loaded or sent.'] }
@@ -68,7 +68,7 @@ describe('packaging a plugin (decision 0007)', () => {
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     const signed = signPluginPackage(pkg, keys.privateKeyPem, 'rg-digital')
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted).status).toBe('trusted')
-    const hidden = { ...signed, capabilities: { ...signed.capabilities, users: { ...signed.capabilities!.users!, lines: [] } } }
+    const hidden = { ...signed, capabilities: { ...signed.capabilities, accounts: { ...signed.capabilities!.accounts!, lines: [] } } }
     expect(() => signatureOf(hidden as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
     // So does one with its uses changed.
     expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
@@ -190,13 +190,13 @@ describe('packaging a plugin (decision 0007)', () => {
       ''
     ].join('\n'))
     // Its tests and browser tests use the testing entry: that is what it is for.
-    writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { userRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const made = userRouteContext\n')
+    writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { accountRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const made = accountRouteContext\n')
     writeFileSync(join(dir, 'e2e', 'seed.ts'), 'import { tables } from \'@shadestack/plugin-sdk/testing\'\nexport const seeded = tables\n')
     plugin('')
     await expect(buildPluginPackage(dir)).resolves.toMatchObject({ name: 'test-helper-user' })
 
     // Its server code, through any file the manifest imports.
-    writeFileSync(join(dir, 'server', 'groups.ts'), 'import { userRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const asVisitor = userRouteContext\n')
+    writeFileSync(join(dir, 'server', 'groups.ts'), 'import { accountRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const asVisitor = accountRouteContext\n')
     plugin('import { asVisitor } from \'./server/groups\'\nexport const used = asVisitor')
     await expect(buildPluginPackage(dir)).rejects.toThrow(/test entries outside its tests \(server\/groups\.ts: @shadestack\/plugin-sdk\/testing\)/)
     // A site part, shipped as source.

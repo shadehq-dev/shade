@@ -21,7 +21,7 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
 const RelativeTime = resolveComponent('RelativeTime')
 
 /**
- * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
+ * People who run the site (admins), people who edit content (editors) and AI team members (MCP, no password) are
  * listed apart, and for admins the team's groups (decision 0006 point 17). The tab is kept in the URL (`?role=`).
  */
 type Tab = TeamRole | 'groups'

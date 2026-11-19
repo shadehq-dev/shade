@@ -84,13 +84,13 @@ describe('the logger', () => {
         email: 'eva@example.org',
         ip: '203.0.113.7',
         clientIp: '203.0.113.7',
-        userId: 'u-1',
+        accountId: 'u-1',
         query: '?a=1',
-        route: '/api/v1/user/:plugin/*'
+        route: '/api/v1/account/:plugin/*'
       })
       const line = last()
-      for (const key of ['body', 'headers', 'cookie', 'apiToken', 'password', 'email', 'ip', 'clientIp', 'userId', 'query']) expect(line[key]).toBe('[redacted]')
-      expect(line.route).toBe('/api/v1/user/:plugin/*')
+      for (const key of ['body', 'headers', 'cookie', 'apiToken', 'password', 'email', 'ip', 'clientIp', 'accountId', 'query']) expect(line[key]).toBe('[redacted]')
+      expect(line.route).toBe('/api/v1/account/:plugin/*')
       expect(lines[0]!.line).not.toMatch(/Eva|hunter2|eva@|203\.0\.113|shd_secret/)
     })
 

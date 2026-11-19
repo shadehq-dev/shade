@@ -91,7 +91,7 @@ export function directNetworkCalls(dir: string, inputs: readonly string[]): stri
 
 /**
  * The SDK's entry points for tests only (decision 0011): `testing` makes what core alone makes on an instance (a
- * user route's context, `userRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
+ * user route's context, `accountRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
  * tables; `test-database` points at SHADE's test server. A plugin's tests (`*.test.ts`) and browser tests (`e2e/`) use
  * them; the code it ships never does. This is a lint, for the imports as written (a name put together at run time
  * passes it); the API's module hooks refuse the import itself for a server package (apps/api/src/plugins/plugin-modules.ts).

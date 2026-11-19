@@ -15,7 +15,7 @@ import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
  * A content export (decision 0003 point 11.12): an instance's content and settings without any person, for a developer's
  * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/1`, its
  * manifest's `scope` is `content`), from the same allow-lists, in one snapshot, measured then streamed. It holds no team
- * members or users, no secret, and of each plugin only its settings without secrets. The console only
+ * members or accounts, no secret, and of each plugin only its settings without secrets. The console only
  * (`export --content`): an operator with the server's environment, so no signing in again and no email; audited.
  */
 
@@ -87,7 +87,7 @@ export function contentExportReadme(address: string | null, siteName: string, cr
   return `# A content export of a SHADE instance
 
 ${siteName}${address ? ` (${address})` : ''}, exported on ${createdAt} by SHADE ${SHADE_VERSION}.
-It holds the instance's content and settings, and no person: no team members or users. Load it into
+It holds the instance's content and settings, and no person: no team members or accounts. Load it into
 an empty instance with \`node console/import.mjs --content <file>\`.
 
 ## What is in it
@@ -101,14 +101,14 @@ an empty instance with \`node console/import.mjs --content <file>\`.
   and media are ids. Only the current versions, not their history.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
-- \`settings.json\`: the site's settings and those of email and user accounts.
+- \`settings.json\`: the site's settings and those of email and accounts.
 - \`plugins/<plugin>/settings.json\`: each plugin's settings.
 
 NDJSON is JSON with one value a line. Every time is in UTC.
 
 ## What is not in it
 
-The team, users, plugins' own data (their tables, kv and private files), passwords, sessions,
+The team, accounts, plugins' own data (their tables, kv and private files), passwords, sessions,
 passkeys, two-factor secrets, API and program tokens, every setting marked secret, the server's keys and environment,
 the audit log, the error log and the history of entries.
 `

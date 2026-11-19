@@ -34,7 +34,7 @@ describe('what maintenance mode lets through', () => {
     expect(pass('GET', '/api/plugins/probe/items', true)).toBe('closed')
     expect(pass('GET', '/api/v1/data/collections/posts')).toBe('closed')
     expect(pass('POST', '/api/mcp')).toBe('closed')
-    expect(pass('POST', '/api/v1/user/links/peek')).toBe('visitor')
+    expect(pass('POST', '/api/v1/account/links/peek')).toBe('visitor')
     expect(pass('GET', '/api/media')).toBe('team')
   })
 
@@ -56,7 +56,7 @@ describe('maintenance mode in the real app', () => {
   const request = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
     api.request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } })
   const switchTo = (on: boolean, message?: string) => request('/api/maintenance', { method: 'PUT', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ on, ...(message ? { message } : {}) }) })
-  const submit = () => request('/api/v1/user/links/peek', { method: 'POST', headers: { ...json, origin: SITE }, body: '{}' })
+  const submit = () => request('/api/v1/account/links/peek', { method: 'POST', headers: { ...json, origin: SITE }, body: '{}' })
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -84,7 +84,7 @@ describe('maintenance mode in the real app', () => {
     expect(closed.headers.get('access-control-allow-origin')).toBe(SITE)
     expect(await closed.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Back at noon', key: 'api.errors.maintenance', params: { message: 'Back at noon' } } })
     // The browser's preflight is still answered, so the page reads the 503.
-    const preflight = await request('/api/v1/user/links/peek', { method: 'OPTIONS', headers: { 'origin': SITE, 'access-control-request-method': 'POST' } })
+    const preflight = await request('/api/v1/account/links/peek', { method: 'OPTIONS', headers: { 'origin': SITE, 'access-control-request-method': 'POST' } })
     expect(preflight.status).not.toBe(503)
     expect((await switchTo(false)).status).toBe(200)
     expect((await submit()).status).toBe(before)

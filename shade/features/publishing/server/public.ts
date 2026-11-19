@@ -52,7 +52,7 @@ export function siteWords(language: string, siteDefault: string): PublishedSiteW
 
 /**
  * The site data in a language: settings (without the SEO defaults and translations, hidden languages left out), the
- * plugins that are on, consent, outside sources, user accounts; and the parts plugins
+ * plugins that are on, consent, outside sources, accounts; and the parts plugins
  * that are on give (`read.site`: the website plugin's navigation, footer, theme, page links and custom CSS). Permission
  * `content.read`.
  */
@@ -62,7 +62,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts, consent] = await Promise.all([
-    providerStatus(ctx.db, 'user-accounts').then(status => status.enabled),
+    providerStatus(ctx.db, 'accounts').then(status => status.enabled),
     pluginSiteParts(ctx, code),
     siteConsent(ctx, code, languages.default)
   ])

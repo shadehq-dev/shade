@@ -36,7 +36,7 @@
         "newEmail": "ann@example.org"
       }
     },
-    "users.confirm": {
+    "accounts.confirm": {
       "subject": "Bevestig je e-mailadres voor {siteName}",
       "body": "Beste {name},\n\nBevestig je e-mailadres om je account bij {siteName} te gebruiken. Open de link en vul het wachtwoord in dat je bij het aanmaken koos:\n\n{link}\n\nHeb je geen account aangemaakt? Dan kun je deze e-mail negeren: zonder deze link en het wachtwoord gebruikt niemand een account met jouw adres.",
       "samples": {
@@ -45,7 +45,7 @@
         "link": "https://www.example.org/account#confirm=voorbeeld"
       }
     },
-    "users.account-exists": {
+    "accounts.account-exists": {
       "subject": "Je account bij {siteName}",
       "body": "Beste {name},\n\nIemand, waarschijnlijk jij, wilde een account bij {siteName} maken met dit e-mailadres, maar er is er al een. Kies met deze link een wachtwoord om het te gebruiken:\n\n{link}\n\nDe link werkt een uur. Was jij het niet? Dan kun je deze e-mail negeren.",
       "samples": {
@@ -54,7 +54,7 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
-    "users.password-reset": {
+    "accounts.password-reset": {
       "subject": "Nieuw wachtwoord voor {siteName}",
       "body": "Beste {name},\n\nKies een nieuw wachtwoord voor je account bij {siteName}:\n\n{link}\n\nDe link werkt een uur. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.",
       "samples": {
@@ -84,7 +84,7 @@
     },
     "alerts.instance-exported": {
       "subject": "{siteName}: de omgeving is geëxporteerd",
-      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {teamMembers} teamleden en {users} gebruikers.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {teamMembers} teamleden en {accounts} accounts.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
@@ -92,7 +92,7 @@
         "entries": "120",
         "media": "40",
         "teamMembers": "3",
-        "users": "8"
+        "accounts": "8"
       }
     },
     "alerts.audit-exported": {

@@ -31,7 +31,7 @@
       "forgot": "Forgot your password?"
     },
     "account": {
-      "title": "Account",
+      "title": "My profile",
       "profile": "Profile",
       "passwordHelp": "At least 12 characters.",
       "changePassword": "Change password",
@@ -53,7 +53,7 @@
       "tabs": {
         "admin": "Admins",
         "editor": "Editors",
-        "ai": "AI accounts"
+        "ai": "AI team members"
       },
       "descriptions": {
         "admin": "Manage everything: the team, tokens, theme and settings.",
@@ -63,7 +63,7 @@
       "empty": {
         "admin": "No admins yet.",
         "editor": "No editors yet.",
-        "ai": "No AI accounts yet."
+        "ai": "No AI team members yet."
       },
       "newTeamMember": "New team member",
       "newAiAccount": "New AI account",
@@ -272,7 +272,7 @@
       "title": "Confirm your email address",
       "busy": "Confirming…",
       "done": "Your email address is now {email}. Sign in with it from now on.",
-      "invalid": "This link is invalid or has expired. Ask for a new one on your Account page.",
+      "invalid": "This link is invalid or has expired. Ask for a new one on My profile.",
       "toAdmin": "Go to the admin"
     },
     "customRoles": {
@@ -350,7 +350,7 @@
       "roleInUse": "Team members still have this role ({count}): give them another role first",
       "programToken": "A program's token is revoked with its program, on the Programs screen",
       "emailTaken": "A team member with this email already exists",
-      "aiNoPassword": "AI accounts cannot have a password",
+      "aiNoPassword": "AI team members cannot have a password",
       "lastAdmin": "At least one active admin is required",
       "chooseCollection": "Choose at least one collection",
       "confirmationOnly": "Confirmed without signing in",
@@ -373,7 +373,7 @@
       "roleMissing": "This role does not exist",
       "tokenNotFound": "Token not found",
       "passwordsBusy": "Too many passwords are being checked at once. Try again in a moment.",
-      "ownTwoFactor": "Turn off your own two-factor on your Account page",
+      "ownTwoFactor": "Turn off your own two-factor on My profile",
       "ownAccountChange": "You cannot deactivate or change the role of your own account",
       "ownAccountDelete": "You cannot delete your own account",
       "automationOwnerOnly": "An automation token acts as the team member who makes it",
@@ -411,7 +411,7 @@
       "seen": "Every copy is in the audit log and emailed to every admin. One runs at a time, and at most {count} a day.",
       "loading": "Loading…",
       "needsSecondFactor": "This needs two-factor or a passkey. Set one up on your account page first.",
-      "accountPage": "Account page",
+      "accountPage": "My profile",
       "needsEmail": "Set up email first: every admin is emailed about each copy of the instance's data.",
       "emailPage": "Open Email",
       "reauthenticate": "Sign in again",

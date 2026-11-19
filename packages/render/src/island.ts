@@ -17,7 +17,7 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
- * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
+ * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callAccountRoute`, decision 0011),
  *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
  *   to the route's realtime updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
@@ -38,8 +38,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
 
 export interface IslandOptions {
   /**
-   * Calls a plugin's public or user route and gives its JSON answer: `callUserRoute(plugin, route, { method, query,
-   * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's user API is (`userApiBase`). An answer
+   * Calls a plugin's public or user route and gives its JSON answer: `callAccountRoute(plugin, route, { method, query,
+   * body, baseUrl })` of `@shadestack/client`, `baseUrl` being where SHADE's user API is (`accountApiBase`). An answer
    * that is not 2xx throws an error with its HTTP `status`.
    */
   callRoute?: (plugin: string, route: string, options: { method: RouteMethod, query?: Record<string, string | number | boolean>, body?: Record<string, PlainValue>, baseUrl: string, idempotencyKey?: string }) => Promise<unknown>
@@ -61,7 +61,7 @@ export interface IslandOptions {
   navigate?: (url: string) => void
   /** Copies a text. Default: the clipboard's. */
   copy?: (text: string) => Promise<void>
-  /** Runs a step of SHADE's own account routes with its form's fields. Default: `accountStep` at `userApiBase()`. */
+  /** Runs a step of SHADE's own account routes with its form's fields. Default: `accountStep` at `accountApiBase()`. */
   account?: (step: AccountStep, fields: Readonly<Record<string, string>>) => Promise<AccountAnswer>
   /** A failed action or expression. Default: `reportIslandError`. */
   onError?: (error: IslandError) => void
@@ -98,11 +98,11 @@ export function reportIslandError(error: IslandError): void {
 }
 
 /**
- * Where SHADE's user API is: the address the page names in its `shade-user-api` meta tag, without a trailing slash,
- * else the frontend's own origin (`''`, a proxy sending `/api/v1/user/*` to SHADE). Forms and route calls go there.
+ * Where SHADE's user API is: the address the page names in its `shade-account-api` meta tag, without a trailing slash,
+ * else the frontend's own origin (`''`, a proxy sending `/api/v1/account/*` to SHADE). Forms and route calls go there.
  */
-export function userApiBase(): string {
-  return (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-user-api"]')?.content ?? '').replace(/\/+$/, '')
+export function accountApiBase(): string {
+  return (globalThis.document?.querySelector<HTMLMetaElement>('meta[name="shade-account-api"]')?.content ?? '').replace(/\/+$/, '')
 }
 
 /** The form an action sends: the one its element stands on or in, or the island's form with the id `id`. */
@@ -175,10 +175,10 @@ export function listenForChanges(address: string, changed: () => void): () => vo
   return () => source.close()
 }
 
-/** A visitor route's address, as `callUserRoute` makes it. */
+/** A visitor route's address, as `callAccountRoute` makes it. */
 function routeAddress(plugin: string, route: string, query: Readonly<Record<string, string | number | boolean>>): string {
   const search = new URLSearchParams(Object.entries(query).map(([key, given]) => [key, String(given)]))
-  return `${userApiBase()}/api/v1/user/${plugin}${route}${search.size ? `?${search}` : ''}`
+  return `${accountApiBase()}/api/v1/account/${plugin}${route}${search.size ? `?${search}` : ''}`
 }
 
 /** The event a kept state's change is told to the page's other islands with. */
@@ -475,7 +475,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               if (action.idempotent && !idempotencyKeys.has(action)) idempotencyKeys.set(action, globalThis.crypto.randomUUID())
               answer = await options.callRoute(action.plugin, action.route, {
                 method: action.method,
-                baseUrl: userApiBase(),
+                baseUrl: accountApiBase(),
                 ...(action.idempotent ? { idempotencyKey: idempotencyKeys.get(action)! } : {}),
                 ...(Object.keys(query).length ? { query } : {}),
                 ...(Object.keys(body).length ? { body } : {})
@@ -551,7 +551,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             if (form) sending.add(form)
             let answer: AccountAnswer
             try {
-              answer = await (options.account ?? ((step, given) => accountStep(userApiBase(), step, given)))(action.step, fields)
+              answer = await (options.account ?? ((step, given) => accountStep(accountApiBase(), step, given)))(action.step, fields)
             } finally {
               if (form) sending.delete(form)
             }
@@ -580,7 +580,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             if (sockets.has(action.socket)) break
             const code = await loadSocket()
             if (gone() || sockets.has(action.socket)) return
-            sockets.set(action.socket, code.listenSocket(code.socketAddress(userApiBase(), action.plugin, action.path, fields(action.params)), options.socket, {
+            sockets.set(action.socket, code.listenSocket(code.socketAddress(accountApiBase(), action.plugin, action.path, fields(action.params)), options.socket, {
               heard: heard => !gone() && setState(action.socket, heard),
               then: () => !gone() && void run(action.then, scope, element)
             }))

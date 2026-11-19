@@ -1,4 +1,4 @@
-// Users tells email which language an editor chose (registered at load, as in the API).
+// Accounts tells email which language an editor chose (registered at load, as in the API).
 import { OutboundFailure } from '../../../../kernel/outbound-errors.ts'
 import '../../../../features/team/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
@@ -18,7 +18,7 @@ import { emailQueue, getEmailSettings, isEmailConfigured, languageGroups, listEm
 // Contacts tell email the language each contact last used (registered at load, as in the API).
 import '../../../../business/contacts/server/contacts.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
-import { updateUserAccountSettings } from '../../../../features/users/server/users.ts'
+import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
 import { log } from '../../../../kernel/log.ts'
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
@@ -329,11 +329,11 @@ describe('email service', () => {
     expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
   })
 
-  it('refuses to switch email off while user accounts or a plugin need it (decision 6)', async () => {
+  it('refuses to switch email off while accounts or a plugin need it (decision 6)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await updateUserAccountSettings(context(), { enabled: true })
+    await updateAccountSettings(context(), { enabled: true })
     // Brevo without a key cannot send: refused, and the settings stay as they were.
-    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by user accounts: switch them off first' })
+    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by accounts: switch them off first' })
     expect((await getEmailSettings(context())).configured).toBe(true)
     // Other changes that keep it working are fine.
     expect((await updateEmailSettings(context(), { ...settings, fromName: 'Voorbeeld Fietsenstalling' })).configured).toBe(true)

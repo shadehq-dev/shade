@@ -48,7 +48,7 @@ export {
   checkPostcode, COUNTRIES, countryName, EU_COUNTRIES, formatAddress, isCountry, isEuCountry, isPostcodeOf, Location, normalizePostcode,
   PostalAddress, type Country, type EuCountry, type FormattedAddressInput
 } from '../business/locations/shared/index.ts'
-// Where a customer of digital services is (decision 0055 points 7.3 and 7.6; experimental, its first user the first digital
+// Where a customer of digital services is (decision 0055 points 7.3 and 7.6; experimental, its first account the first digital
 // sale): two pieces of evidence of different kinds that agree, such as the billing address and `countryOfIp`.
 export { customerCountry, EVIDENCE_KINDS, type EvidenceKind, type EvidenceVerdict, type LocationEvidence } from '../business/locations/shared/index.ts'
 // Tax (decision 0055 point 7.6; experimental until a second, different plugin uses it): VAT categories and the dated rates of

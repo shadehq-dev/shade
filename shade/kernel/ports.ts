@@ -502,7 +502,7 @@ export interface ProgramMetricSample {
 }
 
 /** A person, as a program that keeps personal data knows them (decision 0018): by address, or by user account ids. */
-export type PersonalDataSubject = { email: string } | { userIds: string[] }
+export type PersonalDataSubject = { email: string } | { accountIds: string[] }
 
 /**
  * Why the host refused or failed: it does not know the program (`NOT_FOUND`), the program's state does not allow it

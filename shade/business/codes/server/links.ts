@@ -12,7 +12,7 @@ import { issueToken, peekToken, redeemToken } from './codes.ts'
  * Signed links (decision 0055 point 7.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
  * part `links`, or a core part) says what a link shows and does, as data (`LinkView`); SHADE checks the token and
  * serves the answer on the user API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
- * on a page of its own (`/api/v1/user/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).
+ * on a page of its own (`/api/v1/account/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).
  * Where a link lands is the frontend's page when one declares a links path (publishing's frontends), else SHADE's page.
  */
 
@@ -66,9 +66,9 @@ export async function linkUrl(ctx: ServiceContext, link: { owner: string, purpos
     if (page) break
   }
   if (!page) {
-    const base = ctx.userUrl ?? ctx.apiUrl
+    const base = ctx.accountUrl ?? ctx.apiUrl
     if (!base) return null
-    page = `${base.replace(/\/+$/, '')}/api/v1/user/links`
+    page = `${base.replace(/\/+$/, '')}/api/v1/account/links`
   }
   const url = new URL(page)
   url.searchParams.set('owner', link.owner)

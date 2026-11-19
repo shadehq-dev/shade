@@ -12,8 +12,8 @@ export default defineConfig({
       // SHADE's address, which the page's server reads the form from.
       SHADE_API_URL: envField.string({ context: 'server', access: 'public', default: 'http://localhost:3000' }),
       // Where visitors' browsers send the form: SHADE's user API, or this site's own origin when a proxy sends
-      // `/api/v1/user/*` there (empty).
-      SHADE_USER_URL: envField.string({ context: 'client', access: 'public', default: 'http://localhost:3000' }),
+      // `/api/v1/account/*` there (empty).
+      SHADE_ACCOUNT_URL: envField.string({ context: 'client', access: 'public', default: 'http://localhost:3000' }),
       // The form the page shows: its key in the forms plugin (Forms, the form's Key).
       LEAD_FORM_KEY: envField.string({ context: 'server', access: 'public', default: 'contact' }),
       // The page's language, for the form's texts and the messages after sending.
