@@ -1,12 +1,12 @@
 /**
  * `/.well-known/security.txt` (RFC 9116; decision 0019): where whoever finds a hole in this instance reports
- * it. The contact is the instance's own (`SHADE_SECURITY_CONTACT`, RG Digital's by default); the file expires a year
+ * it. The contact is the instance's own (`SHADE_SECURITY_CONTACT`, the SHADE project's by default); the file expires a year
  * after the day it is asked for, so it is never out of date however long the instance runs; the languages are Dutch
  * and English.
  */
 
-/** RG Digital's address, for an instance that sets no contact of its own. */
-export const DEFAULT_SECURITY_CONTACT = 'mailto:security@rg-digital.dev'
+/** The SHADE project's security address, for an instance that sets no contact of its own. */
+export const DEFAULT_SECURITY_CONTACT = 'mailto:security@shadehq.dev'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

@@ -27,7 +27,7 @@ describe('security.txt', () => {
     vi.useRealTimers()
   })
 
-  it('is served on every role as plain text, with RG Digital\'s contact by default', async () => {
+  it('is served on every role as plain text, with the SHADE project\'s contact by default', async () => {
     for (const role of ['all', 'admin', 'public']) {
       const response = await app({ SHADE_API_ROLE: role }).request('/.well-known/security.txt')
       expect(response.status, role).toBe(200)
