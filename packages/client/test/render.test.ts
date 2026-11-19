@@ -27,6 +27,8 @@ describe('rendering a published page (review rendering 1)', () => {
     expect(input).toMatchObject({ treeId: 'page-1', locale: 'nl', defaultLocale: 'nl', timeZone: 'Europe/Amsterdam', site: { name: 'Voorbeeld' }, entry: { title: 'Over ons' } })
     expect(input.localStyles).toEqual({ 'page-1': { h: true } })
     expect(input.interactionNodes).toEqual({ 'page-1': { h: true } })
+    // Its id, which a route call may send (the forms plugin's "Sent from", batch E3c).
+    expect(input.page).toMatchObject({ id: 'page-1' })
     expect(pageLanguages(page).map(language => [language.code, language.current])).toEqual([['nl', true], ['en', false]])
   })
 
