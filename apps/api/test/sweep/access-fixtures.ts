@@ -205,10 +205,12 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/accounts/:id/roles': { body: { role: 'no-such.role' } },
-  // An event no plugin sends: refused after the permission check.
+  // A kind of message, or an event, no plugin sends: refused after the permission check.
+  'POST /api/channels': { body: { transport: 'slack', name: 'Sweep', url: 'https://hooks.example.test/in', kinds: ['nobody.sends'] } },
+  'PUT /api/channels/:id': { body: { transport: 'slack', name: 'Sweep', kinds: ['nobody.sends'] } },
   'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
   'PUT /api/webhooks/:id': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
-  // Accounts stay on: the user actor needs them.
+  // Account accounts stay on: the account actor needs them.
   'PUT /api/accounts/settings': { body: { enabled: true } },
   'PUT /api/me/locale': { body: { locale: 'en' } },
   'GET /api/v1/content/media': { query: { ids: ID } },
@@ -221,14 +223,14 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/account/errors': { body: { message: 'Swept', path: '/' } },
   'POST /api/v1/account/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/account/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
-  'POST /api/v1/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
-  // Accounts signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
+  'POST /api/v1/account/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
+  // Users signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
   // address makes an account no test signs in with; an address per actor keeps the per-account budgets out of the way.
   'POST /api/v1/account/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },
   'POST /api/v1/account/sign-up': { body: (actor: string) => ({ name: 'Swept', email: `swept-${actor}@example.test`, password: 'another-long-password' }) },
   'POST /api/v1/account/password-reset': { body: (actor: string) => ({ email: `nobody-${actor}@example.test` }) },
   'POST /api/v1/account/password-reset/confirm': { body: { token: 'x'.repeat(32), password: 'another-long-password' } },
-  'POST /api/v1/account/delete': { body: { password: WRONG_PASSWORD } },
+  'POST /api/v1/account/account/delete': { body: { password: WRONG_PASSWORD } },
   'POST /api/v1/account/account-probe/notes': { body: { text: 'From the sweep' } }
 }
 

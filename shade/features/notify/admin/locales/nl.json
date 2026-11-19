@@ -2,12 +2,12 @@
   "notify": {
     "errors": {
       "attachmentsAtOnce": "Bijlagen gaan alleen mee met een melding die meteen verstuurd wordt",
-      "noChannel": "Geen kanaal kan deze persoon nu bereiken: stel e-mail in, of het kanaal dat ze kozen",
+      "noMethod": "Geen meldingsmethode kan deze persoon nu bereiken: stel e-mail in, of de meldingsmethode die ze kozen",
       "notLater": "Niet met een later tijdstip",
-      "notOffered": "Geen kanaal dat deze plugin aanbiedt: {channels}",
+      "notOffered": "Geen meldingsmethode die deze plugin aanbiedt: {methods}",
       "pluginsOwn": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-      "requestAccountOnly": "Alleen de ingelogde account van dit verzoek kiest hun kanalen",
-      "signedInOnly": "Alleen een ingelogde account kiest hun kanalen"
+      "requestAccountOnly": "Alleen de ingelogde gebruiker van dit verzoek kiest hun meldingsmethoden",
+      "signedInOnly": "Alleen een ingelogde gebruiker kiest hun meldingsmethoden"
     }
   }
 }

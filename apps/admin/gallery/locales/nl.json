@@ -77,6 +77,12 @@
         "payment": "Betaling",
         "address": "Adres"
       },
+      "contactPanelList": {
+        "title": "Contactpaneel",
+        "empty": "Geen bestellingen.",
+        "more": "en {n} oudere bestelling | en {n} oudere bestellingen",
+        "open": "Naar de bestellingen"
+      },
       "timeline": {
         "title": "Tijdlijnen",
         "placed": "Bestelling geplaatst",

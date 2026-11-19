@@ -12,7 +12,7 @@ point 7.1): always on, used by foundation's parts never, by the mailing lists an
 
 - Table: `server/contacts.sql.ts`, `contacts`: one row per email address a plugin met (normalised, unique),
   `confirmed_at`, `language` (last used) and `account_id` (the user account, set to null when it goes). Room for a
-  confirmed phone number later (notify's channels, 0053 point 6.7): a second column, not a second kind of contact.
+  confirmed phone number later (notify's notification methods, 0053 point 6.7): a second column, not a second kind of contact.
 - Service: `server/contacts.ts`:
   - `findOrAddContact(ctx, { email, language })`: the contact's id, added when new, the same answer either way; never
     confirms or links anything (anyone can type an address). The SDK exports it.

@@ -8,29 +8,29 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 ## Code
 
 - `shade/features/notify/server/notify.sql.ts`: `notifications` (plugin, key, recipient, subject, body,
-  reply-to, send time, status, sent time, the channels it went through (`sent_via`), error); `0046_notify_sending_state` adds
+  reply-to, send time, status, sent time, the notification methods it went through (`methods`), error); `0046_notify_sending_state` adds
   `sending`: a try claims a planned notification as `sending` (its sent time the claim time) and settles it `sent`,
-  `skipped` or `failed` only once the channel answered. A failure that is no refusal (the database) puts it back to
+  `skipped` or `failed` only once the notification method answered. A failure that is no refusal (the database) puts it back to
   `scheduled` and its job tries again, a failing `notify` check too (only the capability's own refusal skips it); a
   claim left by a try that was cut off is taken over after 5 minutes.
-- `shade/features/notify/server/channels.ts` (decision 0049 point 9.6): the channel registry (`registerNotifyChannel`).
-  A channel names the provider behind it in the provider registry and is usable while that provider is ready
-  (`isChannelReady`); every channel but email needs the person's opt-in (`needsOptIn`). `email-channel.ts` registers
-  email, the first channel, on the email service's `sendEmail`.
-- `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notify_channel_choices` (user id, channel,
+- `shade/features/notify/server/methods.ts` (decision 0049 point 9.6): the notification method registry (`registerNotificationMethod`).
+  A notification method names the provider behind it in the provider registry and is usable while that provider is ready
+  (`isMethodReady`); every notification method but email needs the person's opt-in (`needsOptIn`). `email-method.ts` registers
+  email, the first notification method, on the email service's `sendEmail`.
+- `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notification_method_choices` (account id, method,
   when chosen: the person's opt-in), kept by account id without a foreign key, found, downloaded and erased with the
-  person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotifyChannels` read and
-  write only the choice of the signed-in user of the plugin's user route (`requestAccountOf`), among the channels the
-  plugin declares; another plugin's channels stay as chosen.
-- `shade/features/notify/server/notify.ts` (foundation): `routeFor` decides a message's channels when it goes (at
-  once, or when a planned one is due): the person's chosen channels (email when none), each declared by the plugin,
+  person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotificationMethods` read and
+  write only the choice of the signed-in account of the plugin's account route (`requestAccountOf`), among the notification methods the
+  plugin declares; another plugin's notification methods stay as chosen.
+- `shade/features/notify/server/notify.ts` (foundation): `routeFor` decides a message's notification methods when it goes (at
+  once, or when a planned one is due): the person's chosen notification methods (email when none), each declared by the plugin,
   ready and opted into; none of them falls back to email (written on the row), and nothing at all is a CONFLICT at
   once and `failed` when planned. Files go by email only. `notify`, `cancelNotification`, `notifyQueue`,
   `sendDueNotifications` (sends what is due at once and takes its jobs back: tests), `forgetNotifications`
   (uninstalling), `scheduledNotifications`.
 - `shade/features/notify/server/kept-data.ts`: its personal data and retention kinds.
 - The plugin SDK's server entry exports `notify`, `cancelNotification` and the type `NotificationMessage`, and,
-  experimental, `notifyChoices`, `chooseNotifyChannels` and `NotifyChannelChoice`; the testing entry
+  experimental, `notifyChoices`, `chooseNotificationMethods` and `NotificationMethodChoice`; the testing entry
   `sendDueNotifications`.
 
 ## The switch
@@ -39,18 +39,18 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 ## Tests
 
-- `shade/test/features/notify/server/notify.test.ts`, channels: never a channel the person did not opt into, the
-  person's choice decided when it goes and only among the plugin's channels, files by email only, the fallback to
-  email when a chosen channel is not ready, a visible failure when nothing can take it, a channel name checked in the
+- `shade/test/features/notify/server/notify.test.ts`, notification methods: never a notification method the person did not opt into, the
+  person's choice decided when it goes and only among the plugin's notification methods, files by email only, the fallback to
+  email when a chosen notification method is not ready, a visible failure when nothing can take it, a notification method name checked in the
   capability.
-- `shade/test/features/notify/server/preferences.test.ts` (Postgres): offered channels and the default, another
-  plugin's choice left alone, every spoofed choice refused (another user's id, no request user, another plugin's
-  context, a channel not offered, no notify), found, erased and deleted with the account.
+- `shade/test/features/notify/server/preferences.test.ts` (Postgres): offered notification methods and the default, another
+  plugin's choice left alone, every spoofed choice refused (another account's id, no request account, another plugin's
+  context, a notification method not offered, no notify), found, erased and deleted with the account.
 - `shade/test/features/notify/server/notify.test.ts` (Postgres): at once or kept for its time, moved by its key, sent once
   when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the plugin
   is off, or when notify is refused (a failing check tried again); a plugin without the capability, core's contexts, a planned one without a key and odd messages refused;
   found and erased with a person, and gone with the plugin; marked sent only once it went (a send cut off midway goes
   later, one still being sent is not sent twice).
 - The appointments plugin: `shade-plugin-appointments` `test/server/service.test.ts`, "plans a reminder with each booking,
-  sends it a day before, and calls it off when the appointment is cancelled", and "lets a signed-in visitor choose their reminders' channels, only their own, and the reminder
+  sends it a day before, and calls it off when the appointment is cancelled", and "lets a signed-in visitor choose their reminders' notification methods, only their own, and the reminder
   goes through them" (the routes `/my/reminders`).

@@ -45,12 +45,13 @@ function webhookError(error: unknown): string {
 
 /**
  * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0019 point 13); never throws. `redirectMessage` says what a redirect means for this kind of address (a
- * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`).
+ * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`). `method` PUT for an API that
+ * takes a message that way (a Matrix room's, decision 0056).
  */
-export async function postWebhook(url: string, options: WebhookOptions & { owner: string, body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
-  const { body, headers, redirectMessage, ...seams } = options
+export async function postWebhook(url: string, options: WebhookOptions & { owner: string, method?: 'POST' | 'PUT', body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
+  const { body, headers, redirectMessage, method = 'POST', ...seams } = options
   try {
-    const response = await guardedFetch(url, { method: 'POST', ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}) }, { check: webhookVerdict }, { ...seams, redirect: 'manual' })
+    const response = await guardedFetch(url, { method, ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}) }, { check: webhookVerdict }, { ...seams, redirect: 'manual' })
     // Never followed: the failure says where it points (scheme and host only) and that the address needs updating.
     if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: redirectMessage(response.headers.get('location'), url) }
     return response.ok ? { ok: true, status: response.status, error: null } : { ok: false, status: response.status, error: `The webhook answered ${response.status}` }

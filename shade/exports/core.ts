@@ -237,6 +237,8 @@ export { dataMigrationRecords, listDataMigrations, pauseDataMigration, queueData
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0051 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
+// Channels (decision 0056): the Channels screen's services, and a plugin's messages to the team's chats.
+export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../features/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
 // The client's programs (decision 0002 point 14): the Programs screen's programs, and their tokens.

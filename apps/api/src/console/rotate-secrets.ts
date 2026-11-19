@@ -36,6 +36,7 @@ const STORES: Record<keyof RotateSecretsResult['stores'], string> = {
   pluginSettings: 'Plugins\' secret settings',
   providers: 'Providers\' secrets (email, accounts…)',
   webhooks: 'Webhook signing secrets',
+  channels: 'Channels\' addresses and tokens',
   twoFactor: 'Team members\' two-factor secrets',
   oauthTokens: 'Plugins\' OAuth2 tokens'
 }

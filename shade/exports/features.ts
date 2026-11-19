@@ -53,6 +53,7 @@ import terms from '../business/terms/feature.ts'
 import trash from '../features/trash/feature.ts'
 import accounts from '../features/accounts/feature.ts'
 import webhooks from '../features/webhooks/feature.ts'
+import channels from '../features/channels/feature.ts'
 import fields from '../fields/feature.ts'
 
 registerFeatures({
@@ -105,5 +106,6 @@ registerFeatures({
   trash,
   accounts,
   webhooks,
+  channels,
   fields
 })

@@ -11,7 +11,7 @@ export const contacts = pgTable('contacts', {
   id: id(),
   /**
    * Normalised: trimmed, in small letters. Unique: one contact per address. A contact may later also be found by a
-   * confirmed phone number (0053 point 6.7, notify's channels); that is a second column then, not a second contact.
+   * confirmed phone number (0053 point 6.7, notify's notification methods); that is a second column then, not a second contact.
    */
   email: text('email').notNull().unique(),
   /** When the person proved the address (a confirmation link, or signing in); null until then. */

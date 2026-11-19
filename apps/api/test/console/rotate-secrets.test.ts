@@ -7,7 +7,7 @@ describe('the rotate-secrets command', () => {
   const none = { resealed: 0, unreadable: 0, skipped: 0 }
   const done: RotateSecretsResult = {
     keyId: 'a1b2c3d4',
-    stores: { pluginSettings: { ...none, resealed: 3 }, providers: { ...none, resealed: 1 }, webhooks: none, twoFactor: { ...none, resealed: 2 }, oauthTokens: none },
+    stores: { pluginSettings: { ...none, resealed: 3 }, providers: { ...none, resealed: 1 }, webhooks: none, channels: none, twoFactor: { ...none, resealed: 2 }, oauthTokens: none },
     plugins: [{ plugin: 'fleet', resealed: 4, error: null }],
     complete: true
   }
@@ -34,6 +34,7 @@ describe('the rotate-secrets command', () => {
       'Plugins\' secret settings: 3 sealed again.',
       'Providers\' secrets (email, accounts…): 1 sealed again.',
       'Webhook signing secrets: 0 sealed again.',
+      'Channels\' addresses and tokens: 0 sealed again.',
       'Team members\' two-factor secrets: 2 sealed again.',
       'Plugins\' OAuth2 tokens: 0 sealed again.',
       'The fleet plugin: 4 sealed again.',

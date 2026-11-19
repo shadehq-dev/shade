@@ -82,6 +82,7 @@ export type { EmailDriver } from '../features/email/server/drivers/types.ts'
  * since they follow core's own services.
  */
 export {
+  createChannel,
   createEntry,
   deletePluginBackup,
   erasePersonalData,
@@ -101,6 +102,7 @@ export {
   refreshPluginSwitch,
   resolveDataSource,
   sendDueNotifications,
+  setChannelSeams,
   setPluginEnabled,
   turnOffPlugin,
   uninstallPlugin,

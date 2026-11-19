@@ -8,7 +8,7 @@ export type CapabilityNeed = 'required' | 'optional'
  * What an untrusted plugin (decision 0007) may have of a capability, the one place its trust is decided (decision 0008
  * point 1, batch B4a of decision 0049): `false`, nothing (trusted plugins only); `true`, all of it; `'only'`, all of it,
  * and a trusted plugin nothing (a sandbox package's admin pages); or a function giving what in its parameters and lines
- * an untrusted plugin may not have (empty: it may), such as a user route or a wildcard host.
+ * an untrusted plugin may not have (empty: it may), such as an account route or a wildcard host.
  */
 export type CapabilityUntrusted<P = unknown> = boolean | 'only' | ((params: P, lines: readonly string[]) => string[])
 
@@ -18,7 +18,7 @@ export interface CapabilityData {
   purpose: string
   /**
    * - 'none': nothing about a person.
-   * - 'account': rows tied to an account through the capability's user scope (kv.forAccount, files.forAccount): core finds,
+   * - 'account': rows tied to an account account through the capability's account scope (kv.forAccount, files.forAccount): core finds,
    *   exports and erases them with the account.
    * - 'person': other personal data; the plugin's `personalData` manifest part must name a source covering it.
    */
@@ -98,6 +98,11 @@ export interface PluginCapabilities {
    */
   webhooks?: CapabilityEntry
   /**
+   * Messages to the team's chats (decision 0056): the kinds it sends, each with what it is about, each a line of the
+   * consent. Which channels take a kind is the admins' (the Channels screen). Trusted plugins only.
+   */
+  channels?: CapabilityEntry & { kinds: Record<string, string> }
+  /**
    * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
    * only. Was `events` until 16 November 2026.
    */
@@ -108,10 +113,10 @@ export interface PluginCapabilities {
    * point 21). Was `live` until 15 November 2026.
    */
   realtime?: CapabilityEntry
-  notify?: CapabilityEntry & { channels: string[] }
+  notify?: CapabilityEntry & { methods: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
-  /** Lines from the `accounts` part and user routes: roles, scopes, can, accounts.roles.give, default, profile, tables, shared roles. */
+  /** Lines from the `accounts` part and account routes: roles, scopes, can, accounts.roles.give, default, profile, tables, shared roles. */
   accounts?: CapabilityEntry
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry
@@ -138,7 +143,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'channels', 'subscribe', 'realtime', 'notify', 'email',
   'accounts', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]

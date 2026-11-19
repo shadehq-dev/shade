@@ -91,6 +91,19 @@ export interface TimelineItem {
   tone?: StatusTone
 }
 
+/**
+ * A row of a `ContactPanelList`: its lead (`title`: when, a number; `mono` for an id), a `detail` line, a `value` at
+ * the end (a total) and a `status` drawn as a `StatusBadge`.
+ */
+export interface ContactPanelItem {
+  key: string
+  title: string
+  mono?: boolean
+  detail?: string | null
+  value?: string
+  status?: { label: string, tone: StatusTone }
+}
+
 /** The rows of a `KeyValue` list that have something to show: a value, or a slot of their own. */
 export function shownRows(items: KeyValueItem[], slotted: (key: string) => boolean): KeyValueItem[] {
   return items.filter(item => slotted(item.key) || (item.value !== null && item.value !== undefined && item.value !== ''))

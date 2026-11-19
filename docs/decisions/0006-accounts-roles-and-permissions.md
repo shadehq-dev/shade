@@ -17,7 +17,7 @@ mostly in plugins SHADE doesn't use: device authorisation, the OIDC provider and
 crypto defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and password sign-up is open. So SHADE
 keeps Better Auth to the parts it reviewed, and keeps everything that decides what someone may do out of it.
 
-Work that nobody signed in started (the worker's schedules, core's background work, notify's channels) used to run
+Work that nobody signed in started (the worker's schedules, core's background work, notify's notification methods) used to run
 with a context built by hand, each a little differently: a made-up admin (`{ id: SYSTEM_ACTOR_ID, role: 'admin' }`)
 that could do anything and showed in the audit log as an admin, or no actor at all (`actor: null`), which passed only
 because the email service checked no permission. Plugins have their own actor, `pluginActor`, holding only their `uses`

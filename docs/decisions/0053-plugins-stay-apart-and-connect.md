@@ -179,7 +179,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 17 November 2026: proposed, from Dimitri's question about the building blocks between official plugins and his
   answer that a shared person is necessary, and a reading of the code at workspace `origin/main` that day.
 - 17 November 2026: accepted by Dimitri, with two changes: a contact may later carry a confirmed phone number for
-  notify's channels (point 6.7), and the Context and the order (point 9) say what of phase C is built or in its first
+  notify's notification methods (point 6.7), and the Context and the order (point 9) say what of phase C is built or in its first
   wave. 0009 point 21, 0011 points 5 and 6 and 0018 point 3 amended; C12b added to the batch plan.
 - 18 November 2026: point 6 built (batch C12b), with commerce's orders and appointments' bookings as its first users.
 - 18 November 2026: point 1.4 names the business layer's parts ([0055](0055-the-business-layer.md)); catalogue plugins depend on them, not on appointments; contacts are a business part (point 6) and the confirmation link comes with its codes (Dimitri).

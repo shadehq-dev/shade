@@ -403,7 +403,7 @@ them services), and a plugin calls one small interface.
     - Two-way connections with visitors (WebSockets, for trusted plugins) are
       [0011](0011-visitors-routes-and-groups.md) point 21, under the same capability.
 25. **Notifications** (`notify`, `features/notify`; built 31 October 2026, the appointments plugin's booking reminders
-    first): one `notify` interface, at once or at a set time, with channels as drivers.
+    first): one `notify` interface, at once or at a set time, with notification methods as drivers.
     - `notify(ctx, message, { key, at })` tells a person something now, or keeps it in Postgres (`notifications`)
       under the plugin's own key to send at `at`, as a job of the queue (`notify.send`,
       [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8.3); the same key again moves it,
@@ -412,17 +412,17 @@ them services), and a plugin calls one small interface.
     - Channels (amended 17 November 2026, [0049](0049-what-belongs-in-core.md) point 9.6, batch C3): each is registered
       in notify and names the provider behind it in the provider registry (point 2), usable while that provider is
       ready. Email is the first, through the email service (SMTP or Brevo); the `notify` capability covers it, so a
-      plugin needs no `email` capability for it. The capability's `channels` names the ones a plugin may use; one no
+      plugin needs no `email` capability for it. The capability's `methods` names the ones a plugin may use; one no
       provider gives is never used. Others (WhatsApp, SMS) come with their provider's first plugin. A message to a
       blocked address is `skipped` with the error `suppressed` (point 29.6).
-    - Each person's choice (17 November 2026, batch C3): a message goes through the channels the person chose, decided
+    - Each person's choice (17 November 2026, batch C3): a message goes through the notification methods the person chose, decided
       when it goes, among those the plugin declares and that are ready; email when they chose nothing. Choosing a
-      channel is their opt-in, kept with their user account and found, downloaded and erased with them
-      ([0018](0018-privacy-and-the-european-market.md) point 3); every channel but email needs it. None of their chosen
-      channels can take it: email, written on the planned row (`sent_via`, and the fallback in its note); email can't
+      notification method is their opt-in, kept with their user account and found, downloaded and erased with them
+      ([0018](0018-privacy-and-the-european-market.md) point 3); every notification method but email needs it. None of their chosen
+      notification methods can take it: email, written on the planned row (`methods`, and the fallback in its note); email can't
       either: CONFLICT at once, `failed` with the reason when planned. Files go by email only. Only the signed-in user
-      of a plugin's user route reads or changes their own choice (`notifyChoices`, `chooseNotifyChannels`), among the
-      channels that plugin declares; other plugins' channels stay as chosen.
+      of a plugin's user route reads or changes their own choice (`notifyChoices`, `chooseNotificationMethods`), among the
+      notification methods that plugin declares; other plugins' notification methods stay as chosen.
     - Planned messages are found and erased with the person they are for, purged after 30 days once sent, called off
       or skipped (retention `notifications`), and deleted with the plugin.
     - Untrusted plugins notify the instance's admins only: `notify.admins { subject, text, at?, key? }` (one
@@ -431,7 +431,7 @@ them services), and a plugin calls one small interface.
     - The appointments plugin plans a reminder with each booking (in its transaction), its *Reminder (hours before)*
       setting deciding when (24 by default, 0 for none; none for an appointment sooner than that), with when, where and
       the cancel link, and calls it off with a cancellation. It can't be turned off apart from the booking. It goes
-      through the visitor's chosen channel (email so far), which a signed-in visitor sees and chooses at
+      through the visitor's chosen notification method (email so far), which a signed-in visitor sees and chooses at
       `/my/reminders` (batch C3).
 26. **Thread tasks** (built 7 November 2026, the website's accessibility check first; manifest part `threadTasks`):
     work a trusted plugin runs in a worker thread with a time and a memory budget, so a slow or runaway run never
@@ -872,9 +872,9 @@ them services), and a plugin calls one small interface.
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
 | A reminder sent twice, or after it was called off or its plugin switched off | Each notification is claimed before it is sent, by its job or a test's run; calling it off takes its job back, and a call-off and a plugin that is off are checked when it is due | `shade/test/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
 | A plugin sending messages it may not, or another plugin's | Only from the plugin's own context with the `notify` capability; keys are the plugin's own | `notify.test.ts`: "refuses a plugin without the capability, core's own contexts, a planned one without a key, and odd messages" |
-| A notification sent through a channel the person didn't opt into (batch C3) | A message's channels are only those the person chose, decided when it goes; every channel but email needs that choice, whatever the plugin declares; files go by email only | `notify.test.ts`: "never takes a channel the person did not opt into, though the plugin declares it and it is ready (threat: a channel without opt-in)", "goes through the channels the person chose, decided when it goes, and only those the plugin declares" |
-| Spoofed channel choices: a plugin or visitor opting someone else in, or changing their choice (batch C3) | Only the signed-in user of the plugin's own user route reads or writes their own choice (`requestUserOf`, never an id from a body, a schedule or a public route); only among the channels that plugin declares; another plugin's channels stay as chosen | `preferences.test.ts`: "refuses anyone but the signed-in user of the request, a channel the plugin does not offer, and a plugin without notify (threat: spoofed choices)" |
-| A notification lost quietly when a chosen channel is down (batch C3) | It falls back to email, written on the row; with no channel at all it is refused (CONFLICT) or `failed` with the reason | `notify.test.ts`: "falls back to email when a chosen channel is not ready, and fails visibly when nothing can take it" |
+| A notification sent through a notification method the person didn't opt into (batch C3) | A message's notification methods are only those the person chose, decided when it goes; every notification method but email needs that choice, whatever the plugin declares; files go by email only | `notify.test.ts`: "never takes a method the person did not opt into, though the plugin declares it and it is ready (threat: a method without opt-in)", "goes through the methods the person chose, decided when it goes, and only those the plugin declares" |
+| Spoofed notification method choices: a plugin or visitor opting someone else in, or changing their choice (batch C3) | Only the signed-in user of the plugin's own user route reads or writes their own choice (`requestUserOf`, never an id from a body, a schedule or a public route); only among the notification methods that plugin declares; another plugin's notification methods stay as chosen | `preferences.test.ts`: "refuses anyone but the signed-in user of the request, a notification method the plugin does not offer, and a plugin without notify (threat: spoofed choices)" |
+| A notification lost quietly when a chosen notification method is down (batch C3) | It falls back to email, written on the row; with no notification method at all it is refused (CONFLICT) or `failed` with the reason | `notify.test.ts`: "falls back to email when a chosen method is not ready, and fails visibly when nothing can take it" |
 | A listener seeing a change that rolled back (point 27) | Its job is written in the sender's transaction | `shade/test/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener acting with the sender's rights (point 27) | It runs as its own actor (`asPlugin`) and gets only the event | `events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener that is off still acting (point 27) | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |

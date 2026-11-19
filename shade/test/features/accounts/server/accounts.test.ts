@@ -92,7 +92,7 @@ describe('accounts', () => {
 
     // With the password: confirmed and signed in.
     const confirmed = await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
-    const session = await (await get('/get-session', { cookie: cookiesOf(new Response(null, { headers: confirmed.headers })) })).json() as { account: { email: string, emailVerified: boolean } }
+    const session = await (await get('/get-session', { cookie: cookiesOf(new Response(null, { headers: confirmed.headers })) })).json() as { user: { email: string, emailVerified: boolean } }
     expect(session.user).toMatchObject({ email: 'ann@example.org', emailVerified: true })
     const [ann] = await test.db.select().from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.org'))
     const [entry] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'accounts.confirm'), eq(tables.auditLog.targetId, ann!.id)))
