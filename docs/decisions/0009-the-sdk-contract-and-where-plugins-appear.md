@@ -301,7 +301,11 @@ where plugins add modules.
     disconnect; the newsletter's Brevo is its first user). AP2, with the shop's orders, adds `StatusBadge` (a state in a
     dot and a word, from the screen's one map of its states to tones), `ListDetail` (a list with the selected item
     beside it on a wide screen and as a sheet below that), `Timeline` (what happened, when, by whom or what) and
-    `KeyValue` (label and value rows, a row without a value left out). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
+    `KeyValue` (label and value rows, a row without a value left out). AP4 adds `ContactPanelList` (what a plugin
+    keeps about one person on a contact of the People screen, decision [0053](0053-plugins-stay-apart-and-connect.md) point 6.5: its newest records with
+    their states, a line for the rest and the way to the plugin's screen), stable from the start since two plugins'
+    contact panels use it; a pattern leaves the experimental list when a different plugin's screen uses it (the same
+    plugin's widget, or the admin's own `FieldRenderer`, doesn't count). Rejected: wrapping Nuxt UI's basics in SHADE components (a layer to keep
     in step with every Nuxt UI release, for no gain the theme doesn't already give), and a separate
     `@shadestack/plugin-sdk/admin` package (a plugin's pages take the admin's components from the host at runtime,
     decision [0007](0007-trusted-and-untrusted-plugins.md), so a package would ship a second copy).
@@ -600,3 +604,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: the one build-hook path's exports are experimental until a second plugin keeps a site's builds
   (point 6; batch ES5).
 - 18 November 2026: batch E3a: `findPublishedForms` and the manifest part `forms` left the SDK with core's forms; the email templates and the spam check are stable (the forms plugin is the second user); `hasPublicAddress` and a plugin route's `personal: true` are experimental; the starter's `pick` is built (points 5, 6 and 21).
+- 19 November 2026: `PageHeader`, `SectionLabel`, `StatusBadge`, `ListDetail`, `Timeline` and `KeyValue` leave the experimental list, a second, different plugin's screen using each; `ContactPanelList` joins the admin patterns, stable (point 16; plan admin-patterns, AP4).
