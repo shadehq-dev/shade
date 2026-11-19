@@ -86,9 +86,11 @@ const NEVER_IN_THE_BROWSER = [
  * to 219.5 k for the islands' socket state and the listenSocket and sendSocket actions, which every framework's entry
  * carries (C13, merged in phase C wave 1, 17 November 2026: Nuxt's 218,427 bytes the largest, about 1 k of room);
  * to 223 k for the DOM names a bound control name is checked against (E3a, 18 November 2026: the forms plugin's Form
- * starter names its controls by field key; `sendForm`'s removal gave some back; Nuxt's 221,759 bytes the largest).
+ * starter names its controls by field key; `sendForm`'s removal gave some back; Nuxt's 221,759 bytes the largest);
+ * to 224 k for what HT1 and WS-AI added to every entry (19 November 2026: Nuxt's 223,468 and Next's 223,235 bytes were
+ * over 223 k by 468 and 235; nothing in the added code was obviously avoidable, so about 500 bytes of room).
  */
-const BUDGET = 223_000
+const BUDGET = 224_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {
