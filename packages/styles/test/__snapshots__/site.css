@@ -7,11 +7,11 @@
 .card{padding-top:var(--space-m);color:var(--text);background-color:var(--surface);border-top-left-radius:var(--radius-m)}
 .button{font-weight:var(--weight-bold);color:#fff;background-color:var(--brand)}
 .button::after{content:"\2192 "}
-[data-shade-style="page-1:hero01"]{font-size:var(--heading);background-color:#ffffff}
+[data-s="z48ztc:hero01"]{font-size:var(--heading);background-color:#ffffff}
 @media (max-width:991px){.button{background-color:#1d4ed8}
 }
 @media (max-width:767px){.card{padding-top:1rem}
-[data-shade-style="page-1:hero01"]{font-size:1.75rem}
+[data-s="z48ztc:hero01"]{font-size:1.75rem}
 }
 @container c-card-grid (min-width:480px){.card{padding-top:2rem}
 }

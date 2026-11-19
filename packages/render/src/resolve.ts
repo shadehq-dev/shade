@@ -123,7 +123,7 @@ export interface RenderInput {
   translations?: Readonly<Record<string, string>>
   media?: MediaResolver
   links?: LinkResolver
-  /** Local styles by tree id, then node id (`StyleSheet['local']`, decision 0015): which nodes get `data-shade-style`. */
+  /** Local styles by tree id, then node id (`StyleSheet['local']`, decision 0015): which nodes get `data-s`. */
   localStyles?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /**
    * The nodes interactions start from or animate, by tree id, then node id (`interactionNodes` of
@@ -132,7 +132,7 @@ export interface RenderInput {
    */
   interactionNodes?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /**
-   * Edit mode: every element gets `data-shade-node` (and `data-shade-instance`), its `data-shade-style` key and its
+   * Edit mode: every element gets `data-shade-node` (and `data-shade-instance`), its `data-s` key and its
    * `data-shade-interaction` key, so the editor's unsaved local styles apply and its interactions play on the canvas;
    * server islands render for nobody.
    */

@@ -6,7 +6,7 @@ import {
 } from './model.ts'
 import { CLASS_ID, isName, isReserved, KEY, NODE_ID, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME } from './names.ts'
 import { propertySpec, type ValueSpec } from './properties.ts'
-import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize.ts'
+import { DOT_SEGMENT, ESCAPED_SEPARATOR, treeHook } from './serialize.ts'
 import {
   ABSOLUTE_UNITS, ANGLE_UNITS, AREA_NAME, BLUR_UNITS, CLIP_RADII, CLIP_SHAPES, FILTER_AMOUNTS, FLUID_UNITS, FONT_FAMILY,
   GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS, MAX_FILTER_AMOUNT, MAX_NUMBER, RADIAL_SHAPES, RADIAL_SIZES,
@@ -432,9 +432,15 @@ function checkLocal(check: Checker, value: unknown): void {
   const tooMany = () => check.add('too-large', 'local', `At most ${LIMITS.localStyles} nodes with local styles`)
   if (trees.length > LIMITS.localStyles) return tooMany()
   let count = 0
+  const hooks = new Map<string, string>()
   for (const tree of trees) {
     const treePath = `local.${shownKey(tree)}`
     if (!check.name(tree, treePath, TREE_ID, 'tree id')) continue
+    // Two trees with one hook would share their nodes' styles (`treeHook`): rare enough to refuse rather than avoid.
+    const hook = treeHook(tree)
+    const other = hooks.get(hook)
+    if (other !== undefined) check.add('reference', treePath, `Shares its styles' hook with ${shownKey(other)} (a renamed component or a copied page gets another)`)
+    hooks.set(hook, tree)
     const nodes = value[tree]
     if (!isRecord(nodes)) {
       check.add('structure', treePath, 'Expected local styles by node id')

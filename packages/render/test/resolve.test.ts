@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, TreeNode } from '@shadestack/tree'
+import { localStyleKey } from '@shadestack/styles'
 import { RENDER_LIMITS } from '../src/limits.ts'
 import { pageHtml } from '../src/page.ts'
 import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from '../src/resolve.ts'
@@ -96,9 +97,9 @@ describe('resolvePage: text and elements', () => {
 
   it('writes attributes checked against their spec, class ids and local styles', () => {
     const out = render([el('a', 'a', { href: '/over', title: { en: 'About "us"' }, target: '_blank' }, [text('t', 'About')], { classes: ['button', 'large'] })], { localStyles: { page: { a: {} } } })
-    expect(pageHtml(out)).toBe('<a href="/over" title="About &quot;us&quot;" target="_blank" class="button large" data-shade-style="page:a">About</a>')
+    expect(pageHtml(out)).toBe('<a href="/over" title="About &quot;us&quot;" target="_blank" class="button large" data-s="zw7mnq:a">About</a>')
     expect(out.classes).toEqual(['button', 'large'])
-    expect(out.localStyles).toEqual(['page:a'])
+    expect(out.localStyles).toEqual([localStyleKey('page', 'a')])
   })
 
   it('refuses tags and attributes off the allow-lists, also in a tree that skipped the save gate', () => {
@@ -309,7 +310,7 @@ describe('resolvePage: components', () => {
 
   it('keys local styles of a component\'s nodes by the component\'s tree', () => {
     const result = render([instance()], { components: { card }, localStyles: { 'card-tree': { 'c-h': {} }, 'page': { 'c-h': {} } } })
-    expect(result.localStyles).toEqual(['card-tree:c-h'])
+    expect(result.localStyles).toEqual([localStyleKey('card-tree', 'c-h')])
   })
 })
 
@@ -471,12 +472,12 @@ describe('resolvePage: embeds, edit mode and limits', () => {
     const nodes = [el('s', 'section', {}, [el('h', 'h1', {}, [text('t', 'Hi')]), { id: 'i1', type: 'component', component: 'card' } as TreeNode])]
     const plain = html(nodes, { components: { card } })
     const edit = html(nodes, { components: { card }, edit: true })
-    expect(edit.replace(/ data-shade-(style|interaction)="[^"]*"/g, '')).toBe('<section data-shade-node="s"><h1 data-shade-node="h">Hi</h1><article class="card" data-shade-node="c-root" data-shade-instance="i1"><h2 data-shade-node="c-h" data-shade-instance="i1">Untitled</h2><footer data-shade-node="c-f" data-shade-instance="i1">No footer</footer></article></section>')
-    expect(edit.replace(/ data-shade-(node|instance|style|interaction)="[^"]*"/g, '')).toBe(plain)
+    expect(edit.replace(/ data-(s|shade-interaction)="[^"]*"/g, '')).toBe('<section data-shade-node="s"><h1 data-shade-node="h">Hi</h1><article class="card" data-shade-node="c-root" data-shade-instance="i1"><h2 data-shade-node="c-h" data-shade-instance="i1">Untitled</h2><footer data-shade-node="c-f" data-shade-instance="i1">No footer</footer></article></section>')
+    expect(edit.replace(/ data-(s|shade-node|shade-instance|shade-interaction)="[^"]*"/g, '')).toBe(plain)
     // Every element can take local styles before they are saved; only those with some count as styled.
     const result = render([el('p', 'p', {}, [text('t', 'Hi')]), el('q', 'p')], { edit: true, localStyles: { page: { q: {} } } })
-    expect(pageHtml(result)).toBe('<p data-shade-style="page:p" data-shade-interaction="page:p" data-shade-node="p">Hi</p><p data-shade-style="page:q" data-shade-interaction="page:q" data-shade-node="q"></p>')
-    expect(result.localStyles).toEqual(['page:q'])
+    expect(pageHtml(result)).toBe('<p data-s="zw7mnq:p" data-shade-interaction="page:p" data-shade-node="p">Hi</p><p data-s="zw7mnq:q" data-shade-interaction="page:q" data-shade-node="q"></p>')
+    expect(result.localStyles).toEqual([localStyleKey('page', 'q')])
   })
 
   it('marks the nodes interactions start from or animate, by their tree, and counts them (C7)', () => {

@@ -137,13 +137,14 @@ export function resolveElement(r: Resolver, node: ElementNode, ctx: Ctx): Templa
     attributes[LOCAL_STYLE_ATTRIBUTE] = localStyleKey(ctx.frame.treeId, node.id)
   }
   const animated = input.interactionNodes
+  // The interactions' runtime finds its nodes by their tree id and node id as they are (`interactionAttribute`).
+  const interactionKey = `${ctx.frame.treeId}:${node.id}`
   if (animated && Object.hasOwn(animated, ctx.frame.treeId) && Object.hasOwn(animated[ctx.frame.treeId]!, node.id)) {
-    const key = localStyleKey(ctx.frame.treeId, node.id)
-    attributes[INTERACTION_ATTRIBUTE] = key
-    interactions.add(key)
+    attributes[INTERACTION_ATTRIBUTE] = interactionKey
+    interactions.add(interactionKey)
   } else if (input.edit) {
     // In the editor every element can be animated before its interactions are saved (editor plan C7).
-    attributes[INTERACTION_ATTRIBUTE] = localStyleKey(ctx.frame.treeId, node.id)
+    attributes[INTERACTION_ATTRIBUTE] = interactionKey
   }
   const mark = marks(ctx, node.id)
   Object.assign(attributes, mark)

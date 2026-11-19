@@ -13,7 +13,7 @@
  * - **Contrast** (`contrast.ts`): WCAG contrast of two colours in every mode, for the accessibility checker (B6).
  * - **References** (`references.ts`): what the styles and the trees disagree on.
  *
- * Renderers (B4) write an element's class ids in its `class` attribute, and `data-shade-style="<tree id>:<node id>"`
+ * Renderers (B4) write an element's class ids in its `class` attribute, and `data-s="<tree hook>:<node id>"`
  * (`localStyleKey`) on a node with local styles (`LOCAL_STYLE_ATTRIBUTE`). Their own classes and custom properties
  * start with `shade-` (`RESERVED_CLASS_PREFIXES`), which styles never define.
  */

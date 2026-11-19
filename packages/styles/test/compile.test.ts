@@ -84,8 +84,15 @@ describe('compileStyles', () => {
   it('puts rules under the same query in one block, and leaves out empty rules', () => {
     const output = css(siteStyles())
     expect(output.match(/@media \(max-width:767px\)/g)).toHaveLength(1)
-    expect(output).toContain('@media (max-width:767px){.card{padding-top:1rem}[data-shade-style="page-1:hero01"]{font-size:1.75rem}}')
+    expect(output).toContain('@media (max-width:767px){.card{padding-top:1rem}[data-s="z48ztc:hero01"]{font-size:1.75rem}}')
     expect(css(withDeclarations({}, { state: 'active' }))).not.toContain('.probe')
+  })
+
+  it('leaves out the variables of the collections a frontend writes itself, and keeps referring to them', () => {
+    const output = css(siteStyles(), { omitCollections: ['colors'] })
+    expect(output).not.toMatch(/--brand:|--gray-50:|prefers-color-scheme|data-shade-mode=/)
+    expect(output).toContain('--space-m:1.5rem')
+    expect(output).toContain('background-color:var(--brand)')
   })
 
   it('makes a container class a query container, with or without a base rule of its own', () => {
@@ -106,7 +113,7 @@ describe('compileStyles', () => {
     const output = css(siteStyles()).replace(/@(media|container) [^{]*\{/g, '')
     const selectors = [...output.matchAll(/([^{}]+)\{/g)].map(match => match[1]!).filter(selector => !selector.startsWith(':root') && !selector.startsWith('[data-shade-mode'))
     expect(selectors.length).toBeGreaterThan(8)
-    for (const selector of selectors) expect(selector).toMatch(/^(\.[A-Za-z_-][\w-]*|\[data-shade-style="[\w-]+:[\w-]+"\])(:where\(:[a-z-]+\))?(::[a-z]+)?$/)
+    for (const selector of selectors) expect(selector).toMatch(/^(\.[A-Za-z_-][\w-]*|\[data-s="[0-9a-z]+:[\w-]+"\])(:where\(:[a-z-]+\))?(::[a-z]+)?$/)
   })
 
   it('writes the checked state for a checked input and for what holds one, under breakpoints too', () => {
@@ -253,7 +260,7 @@ describe('cssProblem: the last check on the output', () => {
       'half the checked state': '.a:where(:has(:checked)){color:red}',
       'a state outside :where()': '.a:hover{color:red}',
       'a pseudo-element off the list': '.a::selection{color:red}',
-      'a local style key without its tree': '[data-shade-style="hero01"]{color:red}',
+      'a local style key without its tree': '[data-s="hero01"]{color:red}',
       'a custom property on a rule': '.a{--x:red}',
       'a property on :root that is not custom': ':root{display:none}',
       'a property off the allow-list': '.a{transform:skew(10deg)}',

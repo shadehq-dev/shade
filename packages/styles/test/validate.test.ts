@@ -120,6 +120,13 @@ describe('validateStyles: names', () => {
     refusedWith(many, 'too-large')
   })
 
+  it('refuses two trees whose styles would share one hook (treeHook)', () => {
+    const styles = siteStyles()
+    // A pair whose 32-bit hashes collide, found by search.
+    styles.local = { 'page-2794': { a: { rules: [] } }, 'page-64060': { b: { rules: [] } } }
+    refusedWith(styles, 'reference')
+  })
+
   it('refuses duplicates', () => {
     const styles = siteStyles()
     styles.classes.push({ ...styles.classes[0]! })

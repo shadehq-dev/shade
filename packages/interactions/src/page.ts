@@ -20,7 +20,7 @@ import { nodesById } from './validate.ts'
  *    when it is published, never per visitor: the JSON is part of the static page, 0017); when it gives null, the
  *    page loads no runtime;
  * 2. writes `data-shade-interaction="<tree id>:<node id>"` (`interactionAttribute`) on every node of
- *    `interactionNodes(interactions, treeId)`, as it writes `data-shade-style`; the tree refuses every
+ *    `interactionNodes(interactions, treeId)`, as it writes local styles' `data-s`; the tree refuses every
  *    `data-shade-*` attribute, so only renderers write it;
  * 3. writes `serializePageInteractions(page)` in `<script type="application/json" id="shade-interactions">` and loads
  *    `@shadestack/interactions/runtime`, whose `startPageInteractions()` reads it.
