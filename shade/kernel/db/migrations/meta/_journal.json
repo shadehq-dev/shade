@@ -204,6 +204,13 @@
       "when": 1795051179705,
       "tag": "0028_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795058976871,
+      "tag": "0029_accounts_names_for_people",
+      "breakpoints": true
     }
   ]
 }

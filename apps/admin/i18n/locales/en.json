@@ -43,8 +43,8 @@
       "codeOrPasskey": "Give a two-factor code or a passkey, not both and never neither",
       "signInAgain": "Sign in again: the password or the second factor is not right",
       "passwordOrFactor": "The password or the second factor is not right",
-      "programNotAccount": "A program acts as itself, not as a signed-in user",
-      "systemNotAccount": "Core's own work is not a signed-in user",
+      "programNotUser": "A program acts as itself, not as a signed-in user",
+      "systemNotUser": "Core's own work is not a signed-in user",
       "automationNotOwnAccount": "An automation token never acts on its owner's own account",
       "cursorText": "A cursor is the text a list gave"
     },

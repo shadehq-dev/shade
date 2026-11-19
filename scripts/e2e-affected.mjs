@@ -177,7 +177,7 @@ const FULL = [
 const SITE = [
   /^packages\//, /^shade\/sdk\//, /^shade\/exports\/schema\.ts$/,
   /^shade\/features\/entries\/server\/published\.ts$/, /^shade\/features\/publishing\/server\/public/,
-  /^apps\/api\/src\/routes\/(content|user)\.ts$/
+  /^apps\/api\/src\/routes\/(content|account)\.ts$/
 ]
 
 /**
