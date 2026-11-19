@@ -2,14 +2,22 @@
 
 # SHADE
 
-SHADE (Self-Hosted Adaptive Data Engine) runs underneath client systems. Each instance
-runs on its own server with its own database: editors work in an admin app, plugins add what a client's
-system needs (appointments, a shop, a client's own records), and frontends in any framework (Astro, Next.js, Nuxt,
-SvelteKit, or plain HTTP) read it over the API. Whoever runs an instance owns it outright: no licence keys, no outside
-services, and any competent developer can take it over.
+SHADE (Self-Hosted Adaptive Data Engine) is the base a small business runs its own systems on. It is open source
+under the Apache License 2.0. Each instance runs on its own server with its own database: the team works in an admin
+app, plugins add what the business needs (appointments, a shop, forms, its own records), and frontends in any framework
+(Astro, Next.js, Nuxt, SvelteKit, or plain HTTP) read it over the API. SHADE is self-hosted.
+
+Anyone may host it, run it and change it. The business owns its instance outright: no licence keys, no outside
+service it needs, and it is never tied to RG Digital, which built SHADE, or to any other provider. Read
+[how SHADE is built with AI](AI_USE.md).
 
 > **Status: pre-release.** SHADE is under active development and not ready for production use yet. Data formats,
 > APIs and the plugin SDK may still change between versions.
+
+## Help
+
+For help with SHADE itself, go to the project: the documentation, and GitHub Discussions on this repository
+(turned on when the repositories go public). Report a vulnerability privately: see [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
