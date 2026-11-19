@@ -6,8 +6,8 @@ import type { PluginAction } from '../../../kernel/plugins/define.ts'
 /*
  * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`), panels on a contact of the
- * People screen (`contactPanels`, decision 0053 point 6.5) and sections of the Settings
- * screen (`settings`). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's feature part
+ * People screen (`contactPanels`, decision 0053 point 6.5), sections of the Settings
+ * screen (`settings`), and the entry editor's and list's slots (`entryActions`, `entryChips`, `entryColumns`; E4). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's feature part
  * (server/manifest.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-plugin build`) and shown only while the plugin is on; widgets and panels only to editors who may perform
  * their `requires`, settings sections only to admins. Browser-safe: the admin's screens use the types and views.
@@ -84,15 +84,16 @@ export interface PluginWidget<N extends string = string> {
 
 /**
  * A panel beside the entry editor of the named collections (decision 0009): core's collections (not the pages, which
- * have the visual editor) or the plugin's own. It gets the entry to read (`PluginPanelProps`); whatever it changes goes
- * through the API, with the editor's own rights.
+ * have the visual editor) or the plugin's own, or every collection when `collections` is left out (batch E4: the
+ * editorial plugin's translations and comments). It gets the entry to read (`PluginPanelProps`); whatever it changes
+ * goes through the API, with the editor's own rights.
  */
 export interface PluginPanel<N extends string = string> {
   id: string
   label: string
   file: string
   requires: PluginAction<N> | Action
-  collections: readonly string[]
+  collections?: readonly string[]
 }
 
 /**
@@ -143,6 +144,46 @@ export interface PluginListAction {
   to: string
 }
 
+/**
+ * A component in core's entry editor (E4 point 3; experimental): `entryActions` sit next to Publish, `entryChips` in the
+ * editor's status row. It gets `PluginEntrySlotProps` and emits `changed` when it changed the entry (the editor loads
+ * it again); whatever it changes goes through the API, with the editor's own rights. Shown on the named collections
+ * (core's or the plugin's own), or on every collection with drafts when `collections` is left out, to editors who may
+ * perform `requires`. The website editor mounts the same `entryActions` in its header.
+ */
+export interface PluginEntrySlot<N extends string = string> {
+  id: string
+  file: string
+  requires: PluginAction<N> | Action
+  collections?: readonly string[]
+}
+
+/**
+ * A column in core's entry list (E4 point 3; experimental). Core asks the plugin route
+ * `GET <route>?collection=<slug>&ids=<a,b>` once per page, which answers `PluginEntryColumnValues`, and shows each value
+ * as a badge. With `filter`, the list offers its options; one chosen, core asks `GET <route>?collection=<slug>&filter=<value>`,
+ * which answers `{ ids: string[] }` (at most 1000), and lists only those. The route checks the editor's rights itself.
+ * Shown on the named collections, or on every collection with drafts, to editors who may perform `requires`.
+ */
+export interface PluginEntryColumn<N extends string = string> {
+  id: string
+  /** The column's heading: a translation key from the plugin's admin texts, or plain text. */
+  label: string
+  /** One of the plugin's routes (`/translations/column`), under `/api/plugins/<name>`. */
+  route: string
+  requires: PluginAction<N> | Action
+  collections?: readonly string[]
+  filter?: { label: string, options: readonly { value: string, label: string }[] }
+}
+
+/** The colours an entry column's badge may take (Nuxt UI's). */
+export const ENTRY_COLUMN_COLORS = ['neutral', 'primary', 'success', 'warning', 'error', 'info'] as const
+
+/** What an entry column's route answers for a page of ids: each id's badge (an id left out shows none). */
+export interface PluginEntryColumnValues {
+  values: Record<string, { text: string, color?: (typeof ENTRY_COLUMN_COLORS)[number] }>
+}
+
 /** The manifest's `admin` part. */
 export interface PluginAdmin<N extends string = string> {
   /** Admin pages, mounted at `path` (must start with `/plugins/<name>/`). */
@@ -160,6 +201,12 @@ export interface PluginAdmin<N extends string = string> {
   organisationPanels?: PluginOrganisationPanel<N>[]
   settings?: PluginSettingsSection[]
   listActions?: PluginListAction[]
+  /** Components next to Publish in the entry editor (experimental). */
+  entryActions?: PluginEntrySlot<N>[]
+  /** Components in the entry editor's status row (experimental). */
+  entryChips?: PluginEntrySlot<N>[]
+  /** Columns in core's entry list (experimental). */
+  entryColumns?: PluginEntryColumn<N>[]
 }
 
 /** What a panel gets: the entry it is shown beside, read-only, and its collection. */
@@ -167,6 +214,15 @@ export interface PluginPanelProps {
   collection: string
   /** The entry as last loaded or saved (its `id`, `data` and `meta`); read-only. Changes go through the API. */
   entry: { readonly id: string, readonly data: Readonly<Record<string, unknown>>, readonly meta: object }
+}
+
+/**
+ * What an entry action or chip gets (E4 point 3; experimental): the editor's entry, read-only, its collection, whether
+ * the editor may publish it and whether it has unsaved changes. It emits `changed` when it changed the entry.
+ */
+export interface PluginEntrySlotProps extends PluginPanelProps {
+  canPublish: boolean
+  dirty: boolean
 }
 
 /** What a contact panel gets: the contact it is shown on, read-only (decision 0053 point 6). */
@@ -207,6 +263,9 @@ const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-
 // Their paths are checked with the plugin's name (`adminPathProblem`, server/manifest.ts).
 const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional() })
 
+const SlotCollections = z.array(z.string().max(100)).min(1).max(50)
+const EntrySlot = z.strictObject({ id: Id, file: VueFile, requires: Requires, collections: SlotCollections.optional() })
+
 /**
  * The `admin` part as a manifest written in plain JavaScript must have it. Strict at every level: a key SHADE doesn't
  * know (a typo such as `requries`, or a part of a later SHADE) is refused, never ignored.
@@ -230,12 +289,23 @@ export const PluginAdminPart = z.strictObject({
     // Field descriptors, typed by the SDK; checked again where the settings are saved (dashboard.ts).
     settings: z.array(z.looseObject({ kind: z.string().max(40), name: z.string().max(40) })).max(20).optional()
   })).max(20).optional(),
-  panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
+  panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50).optional() })).max(20).optional(),
   contactPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   organisationPanels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires })).max(10).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional(),
   // Their paths are checked with the plugin's name, as sidebar entries' are.
-  listActions: z.array(z.strictObject({ label: Label, icon: Icon, to: z.string().max(300) })).max(5).optional()
+  listActions: z.array(z.strictObject({ label: Label, icon: Icon, to: z.string().max(300) })).max(5).optional(),
+  entryActions: z.array(EntrySlot).max(10).optional(),
+  entryChips: z.array(EntrySlot).max(10).optional(),
+  // Their routes are checked with the plugin's name, as a badge's is.
+  entryColumns: z.array(z.strictObject({
+    id: Id,
+    label: Label,
+    route: z.string().max(300),
+    requires: Requires,
+    collections: SlotCollections.optional(),
+    filter: z.strictObject({ label: Label, options: z.array(z.strictObject({ value: z.string().min(1).max(100), label: Label })).min(1).max(20) }).optional()
+  })).max(5).optional()
 })
 
 /**
@@ -270,7 +340,7 @@ export function sidebarGroupOf(admin: PluginAdmin | undefined): { label: string,
   return { label: sidebar.group.label, icon: sidebar.group.icon ?? 'i-lucide-blocks' }
 }
 
-/** Every .vue file the admin loads of a plugin (pages, widgets, panels, contact and organisation panels, settings sections), once each: what is compiled. */
+/** Every .vue file the admin loads of a plugin (pages, widgets, panels, contact and organisation panels, settings sections, entry actions and chips), once each: what is compiled. */
 export function adminFilesOf(admin: PluginAdmin | undefined): string[] {
   return [...new Set([
     ...(admin?.pages ?? []).map(page => page.file),
@@ -278,7 +348,9 @@ export function adminFilesOf(admin: PluginAdmin | undefined): string[] {
     ...(admin?.panels ?? []).map(panel => panel.file),
     ...(admin?.contactPanels ?? []).map(panel => panel.file),
     ...(admin?.organisationPanels ?? []).map(panel => panel.file),
-    ...(admin?.settings ?? []).map(section => section.file)
+    ...(admin?.settings ?? []).map(section => section.file),
+    ...(admin?.entryActions ?? []).map(slot => slot.file),
+    ...(admin?.entryChips ?? []).map(slot => slot.file)
   ])]
 }
 
@@ -318,6 +390,24 @@ export interface PluginOrganisationPanelView {
   module: string
 }
 
+/** An entry action or chip as the admin gets it. `collections` empty: every collection with drafts. */
+export interface PluginEntrySlotView {
+  id: string
+  requires: string
+  collections: string[]
+  module: string
+}
+
+/** An entry column as the admin gets it. `collections` empty: every collection with drafts. `route` is the plugin's own path. */
+export interface PluginEntryColumnView {
+  id: string
+  label: string
+  route: string
+  requires: string
+  collections: string[]
+  filter: { label: string, options: { value: string, label: string }[] } | null
+}
+
 export interface PluginSettingsView {
   id: string
   label: string
@@ -335,6 +425,10 @@ export interface PluginAdminPartsView {
   settings: PluginSettingsView[]
   /** Buttons on every collection's list, each a link to a page of the plugin. */
   listActions: PluginListAction[]
+  /** The entry editor's and list's slots (E4; experimental). */
+  entryActions: PluginEntrySlotView[]
+  entryChips: PluginEntrySlotView[]
+  entryColumns: PluginEntryColumnView[]
 }
 
 /**
@@ -355,19 +449,33 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
       settings: [...(widget.settings ?? [])],
       module: moduleOf(widget.file)
     })),
-    panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
+    panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections ?? []], module: moduleOf(panel.file) })),
     contactPanels: (part?.contactPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     organisationPanels: (part?.organisationPanels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, module: moduleOf(panel.file) })),
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : [],
-    listActions: (part?.listActions ?? []).map(action => ({ label: action.label, icon: action.icon, to: action.to }))
+    listActions: (part?.listActions ?? []).map(action => ({ label: action.label, icon: action.icon, to: action.to })),
+    entryActions: (part?.entryActions ?? []).map(slot => slotView(slot, moduleOf)),
+    entryChips: (part?.entryChips ?? []).map(slot => slotView(slot, moduleOf)),
+    entryColumns: (part?.entryColumns ?? []).map(column => ({
+      id: column.id,
+      label: column.label,
+      route: column.route,
+      requires: column.requires,
+      collections: [...column.collections ?? []],
+      filter: column.filter ? { label: column.filter.label, options: column.filter.options.map(option => ({ value: option.value, label: option.label })) } : null
+    }))
   }
 }
+
+const slotView = (slot: PluginEntrySlot, moduleOf: (file: string) => string): PluginEntrySlotView =>
+  ({ id: slot.id, requires: slot.requires, collections: [...slot.collections ?? []], module: moduleOf(slot.file) })
 
 const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
  * Where a package's code shows in the admin besides its own pages (decision 0009): its dashboard widgets (by id), the
- * collections its entry panels sit beside, its panels on the People screen's contacts and on organisations, and its settings sections (by id). `shade-plugin build` writes it into the
+ * collections its entry panels sit beside, its panels on the People screen's contacts and on organisations, its settings sections, and
+ * its entry actions, chips and columns (by id). `shade-plugin build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the
  * editor's own rights, as the plugin's pages do, so they reach no new data and nothing is asked again when an update
  * adds one. Unlike its pages they run without being opened: a widget whenever an editor who may see it opens the
@@ -379,11 +487,14 @@ export const PluginAdminPlaces = z.strictObject({
   panels: PlaceNames.optional(),
   contactPanels: PlaceNames.optional(),
   organisationPanels: PlaceNames.optional(),
-  settings: PlaceNames.optional()
+  settings: PlaceNames.optional(),
+  entryActions: PlaceNames.optional(),
+  entryChips: PlaceNames.optional(),
+  entryColumns: PlaceNames.optional()
 })
 export type PluginAdminPlaces = z.infer<typeof PluginAdminPlaces>
 
-export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'organisationPanels', 'settings'] as const
+export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'organisationPanels', 'settings', 'entryActions', 'entryChips', 'entryColumns'] as const
 export type AdminPlaceKind = (typeof ADMIN_PLACE_KINDS)[number]
 
 const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>): PluginAdminPlaces => {
@@ -399,10 +510,14 @@ const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>
 export function adminPlacesOf(admin: PluginAdmin | undefined): PluginAdminPlaces {
   return normalPlaces({
     widgets: (admin?.widgets ?? []).map(widget => widget.id),
-    panels: (admin?.panels ?? []).flatMap(panel => [...panel.collections]),
+    // `*`: a panel on every collection.
+    panels: (admin?.panels ?? []).flatMap(panel => (panel.collections ? [...panel.collections] : ['*'])),
     contactPanels: (admin?.contactPanels ?? []).map(panel => panel.id),
     organisationPanels: (admin?.organisationPanels ?? []).map(panel => panel.id),
-    settings: (admin?.settings ?? []).map(section => section.id)
+    settings: (admin?.settings ?? []).map(section => section.id),
+    entryActions: (admin?.entryActions ?? []).map(slot => slot.id),
+    entryChips: (admin?.entryChips ?? []).map(slot => slot.id),
+    entryColumns: (admin?.entryColumns ?? []).map(column => column.id)
   })
 }
 

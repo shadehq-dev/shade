@@ -36,6 +36,8 @@
       "referencesGone": "Sommige gekoppelde items bestaan niet meer",
       "savedWhileChecked": "Dit is opnieuw bewaard terwijl het werd gecontroleerd: publiceer het opnieuw",
       "cannotPublishYet": "Deze versie kan nog niet worden gepubliceerd",
+      "nothingPublished": "Er is niets gepubliceerd: sommige pagina's of items kunnen nog niet live",
+      "publishManyKeys": "Elk item heeft een eigen sleutel nodig",
       "translateLines": "Vertaal elke regel op zijn plek: evenveel regels als in de standaardtaal",
       "fileGone": "Dit bestand staat niet meer in de mediabibliotheek",
       "notAnImage": "Dit bestand is geen afbeelding",
@@ -73,6 +75,7 @@
       "selectRow": "Rij selecteren",
       "untitled": "Zonder titel",
       "changes": "Wijzigingen",
+      "columnFailed": "De kolom {name} kon de lijst niet filteren",
       "count": "{count} {singular} | {count} {plural}",
       "columns": {
         "status": "Status",
@@ -114,8 +117,7 @@
         },
         "refused": "{count} item niet gewijzigd | {count} items niet gewijzigd"
       },
-      "limited": "Alleen bekijken",
-      "outdated": "Verouderd in het {language}"
+      "limited": "Alleen bekijken"
     },
     "edit": {
       "fallbackTitle": "Item",
@@ -148,10 +150,6 @@
       "hiddenLanguage": "{language} (verborgen)",
       "missingTitle": "Alle tekst is vertaald naar het {language} | 1 tekst is nog niet vertaald naar het {language} | {count} teksten zijn nog niet vertaald naar het {language}",
       "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt.",
-      "outdatedTitle": "Geen tekst in het {language} is verouderd | 1 tekst in het {language} is verouderd | {count} teksten in het {language} zijn verouderd",
-      "outdatedDescription": "De tekst in het {language} is gewijzigd nadat hij vertaald is. Werk de vertaling bij, of markeer hem als klaar als hij nog klopt.",
-      "markedDone": "Gemarkeerd als klaar",
-      "markDoneFailed": "Kon dit niet als klaar markeren",
       "restoreUnsaved": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
       "restoreAnyway": "Toch terugzetten",
       "needsAttention": "{count} veld vraagt aandacht | {count} velden vragen aandacht",

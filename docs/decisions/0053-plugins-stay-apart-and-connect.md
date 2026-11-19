@@ -89,7 +89,7 @@ another or each stays in its own plugin, open to connections. A reading of the c
 5. **Panels across plugins are contributions too.** A plugin whose screens others may add to declares what it accepts
    (`accepts: { orderPanels }` on commerce, for example), as the website editor accepts starters; the giver's panel is
    an admin module, shown only while both are on and only to whom the receiver's screen shows. Core's own screens get
-   their slots as 0049 point 8 plans (D2, D3). (to be built, each with its first user)
+   their slots as 0049 point 8 plans (D2, D3; the entry editor's and list's are built, batch E4). (the rest to be built, each with its first user)
 6. **One contact per person, kept by core.** Contacts are a part of the business layer
    ([0055](0055-the-business-layer.md) point 7.1). Core keeps a `contacts` table: one row per email address a plugin met,
    with or without an account.
@@ -190,3 +190,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026: batch E3a built points 2 and 4 for the forms plugin: the event `forms.submission.received` with subscribers filtering on `form.key` (the admin's per-form connect, resend and webhook consent wait until after 0.1.0, Dimitri), and a starter's `pick` with the forms plugin's Form starter first; submissions link to an unconfirmed contact (point 6).
 - 18 November 2026: point 3 (D8) built with batch E2, with commerce calling the payments plugin as its first user (Dimitri chose a contract published from the offering plugin's `/shared` entry, the call in the caller's transaction, and the caller's name given to the handler); point 2's payments events and point 7's payments tools built with it.
 - 19 November 2026: batch FO1 made the forms plugin's confirmation to the sender a user of point 6.3's link (sent only while the contact is unconfirmed, `contactConfirmed` in the SDK, experimental); point 6.7 says notification methods, as notify's channels are called since batch FO6a.
+- 19 November 2026: point 5's core slots built with batch E4: the entry editor takes `entryActions` (next to Publish), `entryChips` (in the status row) and `panels`, and the entry list takes `entryColumns` (a badge per entry, with an optional filter), declared in a plugin's `admin` part; the website editor mounts the same `entryActions` slot. The editorial plugin is their first user.

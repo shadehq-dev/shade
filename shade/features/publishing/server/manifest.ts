@@ -4,6 +4,7 @@ import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capa
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api.ts'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild.ts'
+import { registerPreviewSets, unregisterPreviewSets, type PreviewSets } from './preview-sets.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -20,8 +21,18 @@ declare module '../../../kernel/plugins/define' {
      * site's build hook, a secret setting, and keeps its builds). Listed on the consent screen.
      */
     rebuild?: RebuildTarget
+    /**
+     * Version sets a preview link can show (E4 point 4; experimental): what the plugin would publish together, by a
+     * subject of its own (a release's id). `createSetPreview(ctx, { subject })` makes the link; at every read, core asks
+     * this function as the link's maker, in the plugin's context (check your own read action first), and shows the
+     * items as the frontends would get them; null when the set is gone (the link shows nothing). Trusted plugins only.
+     */
+    previewSets?: PreviewSets
   }
 }
+
+/** The plugins whose preview sets this feature part registered, so a new load can forget them. */
+let previewSetPlugins: string[] = []
 
 /** A read path: `/` and kebab segments or `:name` ones, at most 6, ASCII. */
 const READ_PATH = /^(?:\/(?:[a-z0-9][a-z0-9.-]{0,63}|:[a-z][A-Za-z0-9]{0,31})){1,6}$/
@@ -97,6 +108,23 @@ registerManifestPart({
     if (plugin.rebuild) registerRebuildTarget(plugin.name, plugin.rebuild)
   },
   capabilityLines: plugin => (plugin.rebuild ? { rebuild: ['rebuild'] } : {})
+})
+
+registerManifestPart({
+  key: 'previewSets',
+  validate: (plugin, problems) => {
+    if (plugin.previewSets !== undefined && typeof plugin.previewSets !== 'function') problems.push('previewSets must be a function (ctx, subject)')
+  },
+  reset: () => {
+    unregisterPreviewSets(previewSetPlugins)
+    previewSetPlugins = []
+  },
+  register: (plugin) => {
+    if (!plugin.previewSets) return
+    registerPreviewSets(plugin.name, plugin.previewSets)
+    previewSetPlugins.push(plugin.name)
+  }
+  // An untrusted plugin with this part is refused: it needs no capability an untrusted plugin may have.
 })
 
 // The content capability (decision 0008 point 1): untrusted plugins read published content (the bridge); trusted ones

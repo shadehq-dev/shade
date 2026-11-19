@@ -175,33 +175,25 @@ published test vectors, the same on every S3-compatible service.
      website plugin renders these ([0013](0013-website-editing-is-an-official-plugin.md)).
    - Media alt text is per language, falling back to the default. Data sources, item pages, plugin emails, search
      (point 12.2) and the AI tools follow the language asked for.
-   - 7.1. **Out-of-date translations** (Dimitri, 14 November 2026; kernel additions KA14). A translated field goes
-     out of date when its source text, the default language's value of that field, changes after the translation was
-     last saved or marked as done. Per entry, language and field:
-     - **Stored** as the out-of-date fields only, in one table for every collection, `entry_outdated_translations
-       (collection, entry_id, locale, path)`, keyed as the trash keys entries (point 14.1); no row is up to date. A
-       repeater item's field is stored by the item's id (`items.<id>.label`), so it follows the item when the list is
-       reordered and goes with it; reads give it by position (`items.2.label`), as `missing` does. Not a hash of the
-       source per translation: rows exist only for what needs attention, a read and a list are one query each, and
-       translations saved before this have nothing to back-fill.
-     - **Kept right by every write of the entry's text**, in its transaction: per language and translated field, a
-       translation that changed is up to date; otherwise a changed source, or a state that was out of date already,
-       is out of date. A default-language save changes sources, a language's save its translations (only the fields
-       whose translation changed come back up to date, as Dimitri asked), and a restore both, so it counts as a save
-       of every language. Text that isn't translated is missing, never out of date; a field that is gone, or whose
-       translation was emptied, has no state. Kept while the entry is in the trash, removed when it is deleted
-       forever, and with a plugin's collections when the plugin is uninstalled. A plugin that writes its collection's
-       tables itself bypasses it, as it bypasses versions.
-     - **Mark as done**: `POST /api/collections/:slug/:id/translations/done` (`{ locale, path }`), with the
-       collection's `update` action, within the entry limit (0006 point 17) and on a field the role may change (0006
-       point 16); audited as `collections.<slug>.update` with `meta.done`.
-     - **Read**: an entry read in another language has `meta.outdated` (the paths, without fields the role hides),
-       and each entry of a list `meta.outdatedLanguages` (the site's other languages with any), on the admin API and
-       the data API alike, since both read through the same services. The content API gives neither: it serves
-       published text, and the state is about the working copy.
-     - **The editor**: in another language, a warning beside the "not translated yet" one counts the out-of-date
-       texts; each such field says "Out of date", shows the default language's new text and has **Mark as done**.
-       A collection's list shows a badge per language with out-of-date text, opening the entry in that language.
+   - 7.1. **Out-of-date translations** (Dimitri, 14 November 2026; kernel additions KA14; the editorial plugin's since
+     19 November 2026, batch E4). A translated field goes out of date when its source text, the default language's value
+     of that field, changes after the translation was last saved or marked as done. Per entry, language and field. Core
+     keeps no translation state: it is the editorial plugin's (`shade-plugin-editorial`), which hears `entries.entry.saved`.
+     - **Stored** by the plugin: the out-of-date fields only (no row is up to date), and a hash of each field's text per
+       language, since a collection without drafts keeps no earlier version to compare with. A repeater item's field is
+       kept by the item's id, so it follows the item when the list is reordered, and read by position (`items.2.label`),
+       as `missing` does.
+     - **Kept right by every save of the entry's text**: per language and translated field, a translation that changed is
+       up to date; otherwise a changed source, or a state that was out of date already, is out of date. Text that isn't
+       translated is missing, never out of date; a field that is gone, or whose translation was emptied, has no state.
+       Forgotten when the entry is deleted forever. A plugin that writes its collection's tables itself bypasses it, as
+       it bypasses versions.
+     - **Mark as done** is the plugin's route, with the collection's `update` action. Only the fields whose translation
+       changed come back up to date otherwise (as Dimitri asked).
+     - **The editor** shows it through core's slots: a panel lists the out-of-date fields per language with **Mark as
+       done**, a chip says how many languages are out of date, and the entry list has a column with a filter "Out of
+       date" (decision [0053](0053-plugins-stay-apart-and-connect.md) point 5). The admin and data APIs no longer carry
+       `meta.outdated`. The content API never did: it serves published text.
 8. **Media.**
    - Uploads are typed by their content, not by what they claim; image metadata is stripped and variants made; PDFs are
      documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins that use them. Files are replaced
@@ -657,3 +649,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 18 November 2026: core has no built-in collection: `forms` moved to the forms plugin as `forms-forms` (Context; batch E3a).
 - 19 November 2026: a search ranks only its 2,000 newest matches, and one word being typed comes newest first
   (point 12.6; batch G2a, from the performance review of 14 November 2026).
+- 19 November 2026: point 7.1's out-of-date translations moved to the editorial plugin (batch E4; [0049](0049-what-belongs-in-core.md) point 3): core's table `entry_outdated_translations`, `meta.outdated`, the route `translations/done` and the editor's hint are gone, and the plugin keeps hashes of each field's text instead of reading an earlier version.

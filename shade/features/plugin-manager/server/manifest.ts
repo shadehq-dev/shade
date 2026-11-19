@@ -144,10 +144,10 @@ registerManifestPart({
     for (const panel of admin.panels ?? []) {
       const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
       if (problem) problems.push(problem)
-      for (const slug of panel.collections) {
+      for (const slug of panel.collections ?? []) {
         if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
       }
-      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections))
+      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections ?? []))
     }
     for (const panel of admin.contactPanels ?? []) {
       const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)
@@ -157,6 +157,28 @@ registerManifestPart({
       const problem = requiresProblem(plugin, `organisation panel "${panel.id}"`, panel.requires, collections)
       if (problem) problems.push(problem)
     }
+    // The entry editor's and list's slots (E4 point 3): on core's collections or the plugin's own; a column's route is one of the plugin's.
+    const slots = [
+      ...(admin.entryActions ?? []).map(slot => ({ where: `entry action "${slot.id}"`, ...slot })),
+      ...(admin.entryChips ?? []).map(slot => ({ where: `entry chip "${slot.id}"`, ...slot })),
+      ...(admin.entryColumns ?? []).map(column => ({ where: `entry column "${column.id}"`, ...column }))
+    ]
+    for (const slot of slots) {
+      const problem = requiresProblem(plugin, slot.where, slot.requires, collections)
+      if (problem) problems.push(problem)
+      for (const slug of slot.collections ?? []) {
+        if (!collections.has(slug)) problems.push(`${slot.where}: "${slug}" is not one of core's collections or the plugin's own`)
+      }
+      problems.push(...repeatProblems(`collection of ${slot.where}`, slot.collections ?? []))
+    }
+    for (const column of admin.entryColumns ?? []) {
+      const problem = adminPathProblem(`the route of entry column "${column.id}"`, column.route, 'badge', name)
+      if (problem) problems.push(problem)
+      problems.push(...repeatProblems(`filter option of entry column "${column.id}"`, (column.filter?.options ?? []).map(option => option.value)))
+    }
+    problems.push(...repeatProblems('entry action', (admin.entryActions ?? []).map(slot => slot.id)))
+    problems.push(...repeatProblems('entry chip', (admin.entryChips ?? []).map(slot => slot.id)))
+    problems.push(...repeatProblems('entry column', (admin.entryColumns ?? []).map(column => column.id)))
     problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
     problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))

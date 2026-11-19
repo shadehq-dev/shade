@@ -85,7 +85,7 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // Server packages' and development plugins' (usePluginContributions).
 const { sidebar: pluginSidebar } = usePluginContributions()
 const { settings: settingsSections } = usePluginParts()
-/** Counts of new items next to core's entries (what waits for the reviewer) and the plugins' own. */
+/** Counts of new items next to core's entries (what waits for you) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
 async function loadBadges() {
   const entries = [...coreNav.value, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
@@ -249,7 +249,7 @@ const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
     ]
   : []))
 
-// Search (Ctrl+K) finds every screen of both places by name, the AI changes tab of Reviews and the settings' cards too.
+// Search (Ctrl+K) finds every screen of both places by name, the screens that are not in the sidebar and the settings' cards too.
 const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
 const groups = computed<CommandPaletteGroup[]>(() => [
   { id: 'work', label: t('app.nav.content'), items: [...flat(workLinks.value), ...visible(entriesOf('work', 'inbox').filter(entry => entry.inSidebar === false).map(coreLink))].map(({ label, icon, to }) => ({ label, icon, to })) },

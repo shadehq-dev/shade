@@ -8,6 +8,7 @@ import { registerCollectionTables, unregisterCollectionTables } from './model.ts
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
 import { hasFieldCheck, registerFieldCheck, unregisterFieldChecks, type FieldChecks } from './field-checks.ts'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks.ts'
+import { registerPluginKeptVersions, unregisterPluginKeptVersions, type KeptVersions } from './waiting.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -43,9 +44,16 @@ declare module '../../../kernel/plugins/define' {
      * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
      * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
      * can't be saved. An optional `changes(before, after, { locale })` describes what changed between two values, for
-     * the version history, reviews and AI changes.
+     * the version history and AI changes.
      */
     fieldChecks?: FieldChecks
+    /**
+     * The versions the plugin waits to publish (E4 point 2; experimental): `(db, collection, entryId?)` gives a select of
+     * one column, the version ids as lowercase text. The versions' retention leaves them, however old, and
+     * `versionsAwaitingPublish` names them. Keep a version only while it is the latest: read it with
+     * `lockLatestVersion` in the transaction that keeps it (decision 0012 point 3). Trusted plugins only.
+     */
+    keptVersions?: KeptVersions
   }
 }
 
@@ -55,6 +63,7 @@ let checked: string[] = []
 let saveChecked: string[] = []
 let prechecked: string[] = []
 let fieldChecked: string[] = []
+let kept: string[] = []
 
 registerManifestPart({
   key: 'collections',
@@ -203,4 +212,21 @@ registerManifestPart({
       fieldChecked.push(`${plugin.name}:${name}`)
     }
   }
+})
+
+registerManifestPart({
+  key: 'keptVersions',
+  validate: (plugin, problems) => {
+    if (plugin.keptVersions !== undefined && typeof plugin.keptVersions !== 'function') problems.push('keptVersions must be a function (db, collection, entryId?)')
+  },
+  reset: () => {
+    unregisterPluginKeptVersions(kept)
+    kept = []
+  },
+  register: (plugin) => {
+    if (!plugin.keptVersions) return
+    registerPluginKeptVersions(plugin.name, plugin.keptVersions)
+    kept.push(plugin.name)
+  }
+  // An untrusted plugin with this part is refused: it needs no capability an untrusted plugin may have.
 })

@@ -23,8 +23,7 @@ import { getEntryGroups, setEntryGroups } from '../../../../features/entries/ser
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
 import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
-import { createSchedule } from '../../../../features/publishing/server/scheduled-publications.ts'
-import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'
+import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 // Entry limits of custom roles and entry groups (decision 0006 point 17), enforced by the entry services. Integration
@@ -201,19 +200,14 @@ describe('entry limits and entry groups (decision 0006 point 17)', () => {
     await saveEntry(ai, POSTS, byBob.id, { data: { ...current.data, title: 'By AI' }, baseVersionId: current.meta.latestVersionId })
   })
 
-  it('holds for schedules and reviews: scheduling, approving and sending back count as publishing', async () => {
-    const { ann, bob, byAnn, byBob } = await team()
+  it('holds for a batch publish: `publishMany` counts as publishing, item by item', async () => {
+    const { ann, byAnn, byBob } = await team()
     limit('own')
-    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
-    await expect(createSchedule(context(ann), { target: { type: 'entry', collection: POSTS, id: byBob.id }, action: 'publish', date: tomorrow, time: '10:00' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await createSchedule(context(ann), { target: { type: 'entry', collection: POSTS, id: byAnn.id }, action: 'publish', date: tomorrow, time: '10:00' })
-    // Submitting someone else's entry is a change of theirs too.
-    await expect(submitForReview(context(ann), { collection: POSTS, id: byBob.id })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    const request = await submitForReview(context(bob), { collection: POSTS, id: byBob.id })
-    await expect(approveReview(context(ann), request.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(sendBackReview(context(ann), request.id, { comment: 'No' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const refused = await publishMany(context(ann), [{ key: 'bob', collection: POSTS, id: byBob.id, action: 'publish' }]).catch((error: unknown) => error)
+    expect(refused).toMatchObject({ code: 'VALIDATION', key: 'entries.errors.nothingPublished' })
     expect((await getEntry(admin(), POSTS, byBob.id)).meta.status).toBe('draft')
-    await approveReview(context(bob), request.id)
+    await publishMany(context(ann), [{ key: 'ann', collection: POSTS, id: byAnn.id, action: 'publish' }])
+    expect((await getEntry(admin(), POSTS, byAnn.id)).meta.status).toBe('published')
   })
 
   it('lets admins change an entry\'s groups, audited, which moves it in or out of a member\'s reach', async () => {

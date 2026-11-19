@@ -28,11 +28,12 @@ export type PreviewLink = z.infer<typeof PreviewLink>
 
 /**
  * What a core preview shows (C14, built in T1, 16 November 2026): one entry at one version, of a collection with a
- * public API, or a whole release as it stands when read.
+ * public API, or a version set (E4 point 4) as its owner gives it when read: `plugin` is the plugin that gives it (or
+ * `core:<name>` for core's own), `subject` its own name for it (a release's id).
  */
 export const CorePreviewTarget = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('entry'), collection: z.string().min(1).max(64), entryId: z.string().min(1).max(200), versionId: Id }),
-  z.object({ kind: z.literal('release'), releaseId: Id })
+  z.object({ kind: z.literal('set'), plugin: z.string().min(1).max(100), subject: z.string().min(1).max(200) })
 ])
 export type CorePreviewTarget = z.infer<typeof CorePreviewTarget>
 

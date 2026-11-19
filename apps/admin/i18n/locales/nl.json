@@ -139,8 +139,6 @@
       "organisations": "Organisaties",
       "channels": "Kanalen",
       "contacts": "Contacten",
-      "reviews": "Beoordelen",
-      "releases": "Releases",
       "privacy": "Persoonsgegevens",
       "audit": "Auditlog",
       "errors": "Fouten",
@@ -158,7 +156,6 @@
         "plugins": "Plug-ins",
         "records": "Registers"
       },
-      "reviewQueue": "Wachtrijen",
       "trash": "Prullenbak"
     },
     "dashboard": {
@@ -177,19 +174,6 @@
         "greeting": {
           "label": "Begroeting",
           "description": "Een begroeting en je snelle acties: de mediabibliotheek."
-        },
-        "waiting": {
-          "label": "Wacht op jou",
-          "description": "Wat op een review wacht, als aantal met een link.",
-          "reviews": "Niets wacht op een review | 1 item wacht op een review | {count} items wachten op een review"
-        },
-        "reviews": {
-          "label": "Wacht op review",
-          "description": "De eerste vijf aanvragen in de reviewwachtrij, met wie ze stuurde en wanneer.",
-          "none": "Niets wacht op een review.",
-          "failed": "De reviewwachtrij kon niet worden geladen.",
-          "someone": "Iemand",
-          "open": "Naar de reviews"
         },
         "editedLately": {
           "label": "Laatst bewerkt",
@@ -307,9 +291,6 @@
       "sameInEveryLanguage": "Hetzelfde in elke taal. Wijzig dit in het {language}.",
       "notTranslated": "Nog niet vertaald: toont de tekst in het {language}",
       "readOnly": "Alleen lezen: je rol kan dit veld zien maar niet wijzigen",
-      "outdated": "Verouderd",
-      "newSourceText": "Nieuwe tekst in het {language}:",
-      "markDone": "Als klaar markeren",
       "select": {
         "clear": "Keuze wissen"
       },
@@ -322,7 +303,7 @@
     },
     "backgroundWork": {
       "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",
-      "description": "Gepland publiceren, bewaartermijnen, nieuwe e-mailpogingen en de planningen van plugins wachten tot er een worker draait. Vraag wie deze omgeving beheert er een te starten.",
+      "description": "Bewaartermijnen, nieuwe e-mailpogingen, de planningen en taken van plugins, ook gepland publiceren, wachten tot er een worker draait. Vraag wie deze omgeving beheert er een te starten.",
       "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}.",
       "technical": "Een worker is een container met de containerrol worker: SHADE_API_ROLE=worker."
     },
@@ -335,7 +316,6 @@
         "rebuild": "Opnieuw bouwen",
         "build": "Builds",
         "redirects": "Doorverwijzingen",
-        "releases": "Releases",
         "plugins": "Plugins",
         "audit": "Auditlog",
         "errors": "Foutenlog",
@@ -350,7 +330,6 @@
         "privacy": "Privacy",
         "publishing": "Publiceren",
         "retention": "Bewaartermijnen",
-        "reviews": "Reviews",
         "webhooks": "Webhooks",
         "channels": "Kanalen",
         "protection": "Beveiliging",
@@ -403,9 +382,6 @@
         "register": "Registreren",
         "start": "Starten",
         "stop": "Stoppen",
-        "schedule": "Inplannen",
-        "unschedule": "Planning weghalen",
-        "send-back": "Terugsturen",
         "withdraw": "Terugtrekken",
         "roles": "Rollen geven",
         "confirm": "Bevestigen",

@@ -49,30 +49,3 @@ function at(data: Data, path: string): unknown {
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
-
-const BLOCKS = new Set(['paragraph', 'heading', 'listItem', 'blockquote', 'codeBlock'])
-
-/**
- * A translatable value as plain text, to show the default language's text next to an out-of-date translation (decision
- * 0005 point 7.1): text as it is, a rich text document's text with its blocks on lines of their own.
- */
-export function plainText(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string') return value
-  const lines: string[] = []
-  let line = ''
-  const walk = (node: unknown) => {
-    if (!node || typeof node !== 'object') return
-    const { type, text, content } = node as { type?: string, text?: unknown, content?: unknown }
-    if (typeof text === 'string') line += text
-    if (type === 'hardBreak') line += '\n'
-    if (Array.isArray(content)) content.forEach(walk)
-    if (type && BLOCKS.has(type) && line) {
-      lines.push(line)
-      line = ''
-    }
-  }
-  walk(value)
-  if (line) lines.push(line)
-  return lines.join('\n')
-}

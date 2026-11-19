@@ -1,6 +1,6 @@
 // The events entries sends (decision 0051): `entries.entry.*`, written in the change's transaction. The parts above it
 // subscribe instead of being called (decision 0004: entries never imports them): search indexes, paths follow moved
-// addresses, reviews are withdrawn, editors who have the entry open hear of a save.
+// addresses, plugins keep their own records of an entry, editors who have the entry open hear of a save.
 import * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'

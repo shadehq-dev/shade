@@ -64,6 +64,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Admin screens:** `shade/features/entries/admin/pages/collections/[slug]/index.vue` (list) and `[id].vue`
   (editor), plus `components/EntryForm.vue`. The editor's publish bar follows one publish state, `publishStateOf` and
   `publishButtonOf` (`shared/publish-state.ts`: new, draft, published, changed), with a busy overlay for publishing.
+  - Plugins' slots (batch E4 point 3, experimental; the `admin` part, `plugin-manager/README.md`): the editor mounts
+    `entryActions` next to Publish and `entryChips` in its status row (`PluginEntrySlots`, apps/admin), each given the
+    entry, `canPublish` and `dirty` and loading the entry again on `changed`; the list shows `entryColumns` as badges
+    from the plugin's route (asked once per page with `?collection=&ids=`) and offers their filters, which narrow the
+    list through the list query's `ids` (a comma list of at most 1000 ids, `EntryListQuery`).
   - Sidebar and collection list: `apps/admin/app/composables/useCollections.ts` and `layouts/default.vue`.
   - Client-side permissions: `apps/admin/app/plugins/plugin-permissions.ts`.
 - **Item templates:** the website plugin's `server/pages.ts` (its save and publish checks) and
@@ -119,8 +124,7 @@ translation keys; only core and catalog definitions are in the Dutch dictionary 
 choice and yes/no columns (a select each) and date and number columns (a range each); search is the full-text search of
 the [search part](../search/README.md): every field that holds text, best match first.
 
-Scheduled publish and unpublish, review workflows and releases are in [Publishing and
-preview](../publishing/README.md); custom roles (per-collection roles such as "Blog editor") in
+Scheduled publish and unpublish, review requests and releases are the editorial plugin's (`shade-plugin-editorial`); custom roles (per-collection roles such as "Blog editor") in
 [Accounts](../team/README.md).
 
 ## Drafts, publishing and history
@@ -142,12 +146,12 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - **Comparison**: `diffEntryData` (`shade/features/entries/server/diff.ts`, field by field, groups descended), run on
   the server by `compareEntryVersions`. A json field lists its changes as the plugin checking it describes them (its
   check's `changes`, `describeValueChanges` in `field-checks.ts`; the website plugin's pages node by node): plain
-  data (`ValueChanges`, `shade/features/entries/shared/diff.ts`) that `ValueChangeList.vue` shows in the history,
-  reviews and AI changes. A field whose check has no `changes`, or whose plugin is off, changes as a whole. Core never
+  data (`ValueChanges`, `shade/features/entries/shared/diff.ts`) that `ValueChangeList.vue` shows in the history
+  and AI changes. A field whose check has no `changes`, or whose plugin is off, changes as a whole. Core never
   reads the value's shape.
 - **Admin**: `shade/features/entries/admin/pages/collections/[slug]/[id].vue`,
   `shade/features/entries/admin/components/EditorVersionHistory.vue`, `FieldChangeList.vue` and `ValueChangeList.vue`
-  (also used by the reviews and the AI change review). Texts: `entries.history.*`, `entries.changes.*`, `entries.edit.*`.
+  (also used by the AI changes). Texts: `entries.history.*`, `entries.changes.*`, `entries.edit.*`.
 - **API routes** (`apps/api/src/http/controllers/collections.ts`):
 
 | Method and path | Service |
@@ -172,6 +176,22 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - **Rebuilds**: asked for from the entries' events by publishing (`publishing/server/rebuild-events.ts`, decision
   0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
+- **Publishing several at once** (batch E4 point 1; `@shadestack/plugin-sdk/server`, experimental): `publishMany(ctx,
+  items, { note, around })` (`server/publish-many.ts`). Each publish item's prechecks run first (`precheckPublish`),
+  then one transaction (`inTransaction`) runs `around(tx, publish)`: the caller locks and checks its own rows, calls
+  `publish()` and writes its outcome. `publish()` runs every item as a savepoint through `deferredContext`
+  (`server/deferred.ts`: the rebuilds wait for the commit), skipping what is already in the wanted state; any failure
+  throws VALIDATION `entries.errors.nothingPublished` with one issue per failing item (`path` its `key`, the message
+  `<title>: <reason>`, `reasonOf` in `server/failure-reason.ts`), so nothing goes live. Each item's permission is its
+  publish service's, as the actor. The editorial plugin's releases, schedules and review approvals publish through it. Tested in
+  `shade/test/features/entries/server/publish-many.test.ts` (and the plugin's tests).
+- **Versions waiting to be published** (batch E4 point 2): `server/waiting.ts` keeps who waits for which versions, by
+  plugin: trusted plugins say so with the manifest's `keptVersions` (`server/manifest.ts`,
+  experimental: `(db, collection, entryId?)` giving a select of one column of lowercase version ids). `keptVersionsQuery`
+  unions them for the versions' retention (`server/kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
+  id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
+  (`lockLatestVersion`, SDK, experimental). Tested in `shade/test/features/entries/server/waiting.test.ts` and
+  `shade/test/features/retention/server/retention.test.ts`.
 
 ### Tests
 
@@ -196,12 +216,11 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
-- `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a release, schedule or
-  review waits to publish.
+- `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a plugin waits to publish
+  (its `keptVersions`), also one it took while the purge ran.
 - `e2e/tests/entries.spec.ts`: "offers to overwrite when someone else saved the entry meanwhile".
 
-Scheduled publish and unpublish, review workflows and releases are in [Publishing and
-preview](../publishing/README.md).
+Scheduled publish and unpublish, review requests and releases are the editorial plugin's (`shade-plugin-editorial`).
 
 ## Languages
 
@@ -249,13 +268,9 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
     `slug`, `path`).
   - The SDK (`shade/sdk/index.ts`) passes `locale` on `site`, `page`, `media`, `data` and collection reads.
 - **Events**: `entries.entry.saved` is written after a language save too, its full view the entry in that language.
-- **Out-of-date translations** (decision 0005 point 7.1): `shade/features/entries/server/translation-state.ts`
-  (`textsOf`, `outdatedAfter`, `trackOutdated`, called by `saveLanguage` and `saveData` in the save's transaction;
-  `outdatedIn` for `meta.outdated`, `outdatedLanguages` for a list's `meta.outdatedLanguages`; `markTranslationDone`;
-  `forgetOutdated` when an entry is deleted forever) and its table `translation-state.sql.ts`
-  (`entry_outdated_translations`). API: `POST /api/collections/:slug/:id/translations/done`.
-  Admin: the entry editor's warning and `markDone`, `FieldRenderer.vue` (Out of date, the new default-language text
-  through `plainText` in `shared/translation.ts`, Mark as done) and the list's language badges.
+- **Out-of-date translations** (decision 0005 point 7.1) are the editorial plugin's (`shade-plugin-editorial`, batch E4): core keeps no
+  translation state. The entry editor shows a plugin's panel, chip and actions (`panels`, `entryChips`, `entryActions`), and the
+  list a plugin's columns (`entryColumns`), for that.
 
 ### Tests
 
@@ -266,14 +281,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   `missing`; translated slugs unique per language; only translatable text accepted (and page versions in a language); repeater translations follow their items on
   reorder and disappear with them; snapshots hold every language and restores bring them back.
 - `shade/test/features/entries/shared/translation.test.ts` (unit): `toTranslation` sends translatable text only,
-  leaves untouched fallbacks out, and skips unsaved repeater items; `plainText` of text and rich text.
-- `shade/test/features/entries/server/translation-state.test.ts` (Postgres): a changed default-language text leaves
-  each language that translated it out of date (and the list says which); other changes don't; saving the
-  translation changed clears only that field; Mark as done (audited, refused for the default language, a field that
-  isn't translatable or without the update action); repeater items followed through a reorder and forgotten with the
-  item; restores; the trash and deleting forever.
-- `e2e/tests/translation-state.spec.ts` (Playwright): the list's badge, the editor's warning and new text, Mark as
-  done, and a changed translation clearing the field.
+  leaves untouched fallbacks out, and skips unsaved repeater items.
 - The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
   in a language (text, SEO, alt, links, alternates); site data per language without hidden languages; public entries
   by translated slug; previews of hidden languages.
@@ -349,7 +357,7 @@ the code, and its tests.
   the team member behind the actor or the token; none for the system, a plugin or a service), `assertWithinLimit`
   (FORBIDDEN `entries.errors.onlyOwn` / `onlyGroup` for an entry outside the actor's limit, on the row the caller
   locked, through the kernel's `canOnEntry`), `limitedIds` and `markLimited` (`meta.limited` on lists and entries),
-  `assertMayChangeEntry` (for publishing's schedules and reviews, through the front door), `getEntryGroups` and
+  `assertMayChangeEntry` (for one entry another part acts on, through the front door), `getEntryGroups` and
   `setEntryGroups` (`team.manage`, audited `collections.<slug>.groups`; `GET`/`PUT /api/collections/:slug/:id/groups`,
   session only), `forgetEntryGroups` (deleting forever) and the plugin-owned data `entry-groups`.
 - Checked in `collections.ts` (save, a language's save, restore, publish with its prechecks, unpublish) and `trash.ts`
@@ -364,8 +372,7 @@ the code, and its tests.
 - `shade/test/features/entries/server/entry-limits.test.ts` (Postgres): groups copied on create (tokens too, never
   the system or a plugin, and only the groups the creator is in then); own, group and all for saving, publishing,
   unpublishing, deleting and restoring from the trash, restoring a version and deleting forever; `meta.limited` in
-  lists and entries; a bulk publish with mixed results; tokens; admins, plain editors and the AI unaffected; schedules
-  and reviews; an admin changing an entry's groups; a deleted group; an entry deleted forever.
+  lists and entries; a bulk publish with mixed results and a `publishMany` of someone else's entry; tokens; admins, plain editors and the AI unaffected; an admin changing an entry's groups; a deleted group; an entry deleted forever.
 - `shade/test/kernel/permissions.test.ts`, "entry limits of custom roles": `canOnEntry`, `entryLimitOf`,
   `entryLimitProblem`.
 - `e2e/tests/entry-limits.spec.ts`: an admin makes a group and a role limited to "Their group’s entries" and puts a
@@ -507,8 +514,8 @@ Facts the guide used to give, kept here for developers.
   its versions by cascade; version references are set to null when media or items are deleted.
 - The site reads published versions only: the website plugin's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
-  thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
-  them, `registerKeptVersions`, as a query the purge's own DELETE runs, so one kept while it runs is seen).
+  thinned by retention kind `versions`, never one something waits to publish (plugins through `keptVersions`, `server/waiting.ts`, as queries the purge's own DELETE runs,
+  so one kept while it runs is seen).
 - In each change's transaction, an event of the bus (decision 0051, P2b part 1): `entries.entry.saved` (created, saved,
   translated, restored from the trash or an earlier version), `.published`, `.unpublished` and `.deleted` (moved to the
   trash), with the subject `{ type: <collection>, id }`. It stores the version it is about, never the entry (64 KB at
@@ -516,10 +523,10 @@ Facts the guide used to give, kept here for developers.
   unpublish (null in a collection without drafts), with the language of a translation, its status and title. Its
   `full` view reads that version (`{ collection, entry }`, `entry: null` once purged); its `external` view leaves the
   fields' data out. A change refused or rolled back writes none. Tested in `shade/test/features/entries/server/events.test.ts`.
-- The parts above subscribe to these events instead of being called (decision 0051): search, path moves and review
-  withdrawal durably (on the worker, retried, recorded), presence and the plugins' cache immediately (right after the
+- The parts above subscribe to these events instead of being called (decision 0051): search and path moves
+  durably (on the worker, retried, recorded), presence and the plugins' cache immediately (right after the
   commit). The entry services run their transactions with `inTransaction`, so immediate subscribers run once the
-  outermost transaction commits (a release's or an approved review's, whose items publish inside it). A subscriber
+  outermost transaction commits (a `publishMany`'s, whose items publish inside it). A subscriber
   that fails never reaches the caller: the change committed.
 - A language save in a collection without drafts asks for a rebuild, as a save does: the translation is public at once.
 - Publishing checks each translated slug as well as the default one: no two published entries share an address in a

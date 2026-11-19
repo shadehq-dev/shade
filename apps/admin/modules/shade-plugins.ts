@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { Nuxt } from 'nuxt/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
-import type { PluginWidgetView } from '@shadestack/core/schema'
+import type { PluginEntryColumnView, PluginEntrySlotView, PluginWidgetView } from '@shadestack/core/schema'
 import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from './shade-plugins/dev-plugins-cache.ts'
 import { ADMIN_LOCALES } from './shade-features.ts'
 
@@ -52,6 +52,10 @@ export interface ClientPluginParts {
   settings: { id: string, label: string }[]
   /** Buttons on every collection's list, each a link to a page of the plugin (experimental). */
   listActions: { label: string, icon: string, to: string }[]
+  /** The entry editor's actions and chips and the entry list's columns (E4; experimental). */
+  entryActions: Omit<PluginEntrySlotView, 'module'>[]
+  entryChips: Omit<PluginEntrySlotView, 'module'>[]
+  entryColumns: PluginEntryColumnView[]
 }
 
 /** A development plugin's collections, as plain data. */
@@ -186,7 +190,7 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevPlugins): ClientPluginParts[] {
-  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length).map((plugin) => {
+  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length || plugin.admin?.entryActions?.length || plugin.admin?.entryChips?.length || plugin.admin?.entryColumns?.length).map((plugin) => {
     const view = adminPartsView(plugin.admin, file => file, true)
     return {
       plugin: plugin.name,
@@ -195,14 +199,17 @@ function mountParts(plugins: DevPlugins): ClientPluginParts[] {
       contactPanels: view.contactPanels.map(({ module: _module, ...panel }) => panel),
       organisationPanels: view.organisationPanels.map(({ module: _module, ...panel }) => panel),
       settings: view.settings.map(({ module: _module, ...section }) => section),
-      listActions: view.listActions
+      listActions: view.listActions,
+      entryActions: view.entryActions.map(({ module: _module, ...slot }) => slot),
+      entryChips: view.entryChips.map(({ module: _module, ...slot }) => slot),
+      entryColumns: view.entryColumns
     }
   })
   addTemplate({
     filename: 'shade-dev-plugin-parts.mjs',
     getContents: () => {
-      const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings'] as const).flatMap((kind) => {
-        const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : kind === 'contact-panel' ? plugin.admin?.contactPanels : kind === 'organisation-panel' ? plugin.admin?.organisationPanels : plugin.admin?.settings
+      const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const).flatMap((kind) => {
+        const list = { 'widget': plugin.admin?.widgets, 'panel': plugin.admin?.panels, 'contact-panel': plugin.admin?.contactPanels, 'organisation-panel': plugin.admin?.organisationPanels, 'settings': plugin.admin?.settings, 'entry-action': plugin.admin?.entryActions, 'entry-chip': plugin.admin?.entryChips }[kind]
         return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(plugins.pageFile(plugin.name, part.file))}).then(m => m.default),`)
       }))
       return ['export const parts = {', ...entries, '}', ''].join('\n')

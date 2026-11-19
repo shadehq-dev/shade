@@ -76,7 +76,7 @@ export interface ShadeClient {
   search(query: string, options?: SearchOptions): Promise<SearchResult>
   /**
    * What a core preview link shows (C14): the `token` of the link a team member opened (`<preview route>?token=…`),
-   * read with the site's read token. An entry's version, a draft too, or a release's entries, in the published shapes.
+   * read with the site's read token. An entry's version, a draft too, or a version set's (a release's) entries, in the published shapes.
    * Throws ShadeApiError 401 for a link that expired or was revoked, 404 when what it shows is gone.
    */
   contentPreview(token: string): Promise<ContentPreview>

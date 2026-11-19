@@ -4,6 +4,8 @@
  */
 // What a plugin's entry panels and settings sections get (decision 0009).
 export type { PluginContactPanelProps, PluginOrganisationPanelProps, PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts.ts'
+// What an entry action or chip gets (E4 point 3; experimental).
+export type { PluginEntrySlotProps } from '../features/plugin-manager/shared/admin-parts.ts'
 // Whether a plugin is trusted or untrusted (decision 0007); a plugin asks about what it may do through `hasCapability`.
 export type { PluginTrustLevel } from '../kernel/plugins/trust.ts'
 export { Id, ListQuery, Timestamp, type Paginated } from '../kernel/common.ts'

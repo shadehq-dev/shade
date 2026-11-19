@@ -36,6 +36,8 @@
       "referencesGone": "Some referenced items no longer exist",
       "savedWhileChecked": "This was saved again while it was being checked: publish it again",
       "cannotPublishYet": "This version cannot be published yet",
+      "nothingPublished": "Nothing was published: some pages or entries cannot go live yet",
+      "publishManyKeys": "Each item needs its own key",
       "translateLines": "Translate each line in its place: as many lines as the default language",
       "fileGone": "This file no longer exists in the media library",
       "notAnImage": "This file is not an image",
@@ -73,6 +75,7 @@
       "selectRow": "Select row",
       "untitled": "Untitled",
       "changes": "Changes",
+      "columnFailed": "The column {name} could not filter the list",
       "count": "{count} {singular} | {count} {plural}",
       "columns": {
         "status": "Status",
@@ -114,8 +117,7 @@
         },
         "refused": "{count} item not changed | {count} items not changed"
       },
-      "limited": "View only",
-      "outdated": "Out of date in {language}"
+      "limited": "View only"
     },
     "edit": {
       "fallbackTitle": "Entry",
@@ -148,10 +150,6 @@
       "hiddenLanguage": "{language} (hidden)",
       "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
       "missingDescription": "They show the {language} text on the site until you translate them.",
-      "outdatedTitle": "No text is out of date in {language} | 1 text is out of date in {language} | {count} texts are out of date in {language}",
-      "outdatedDescription": "The {language} text changed after it was translated. Update the translation, or mark it as done when it still fits.",
-      "markedDone": "Marked as done",
-      "markDoneFailed": "Could not mark it as done",
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
       "restoreAnyway": "Restore anyway",
       "needsAttention": "{count} field needs attention | {count} fields need attention",

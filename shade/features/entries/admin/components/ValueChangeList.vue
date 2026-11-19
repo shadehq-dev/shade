@@ -4,7 +4,7 @@ import type { ChangeText, ValueChange } from '../../shared/diff'
 /**
  * A json field's changes as a list, as the plugin checking the field describes them (its check's `changes`): a badge
  * (added, removed, moved, changed), what changed (`label`) with a few of its words, and what changed in it. Used by the
- * version history, the reviews and the AI changes, with `more` saying how many were left out and the plugin's `note`
+ * version history and the AI changes, with `more` saying how many were left out and the plugin's `note`
  * under them.
  */
 defineProps<{

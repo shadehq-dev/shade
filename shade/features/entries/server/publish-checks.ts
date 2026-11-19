@@ -7,7 +7,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
  * 0013). Registered by the plugin loader from the manifest's `publishChecks`; `publishEntry` runs them in its
  * transaction (`tx`) and refuses with their issues. `ctx` is the publishing caller's context (its actor, its worker
  * checks), made for the plugin whose manifest has the check (`forPlugin`, as core calls a plugin's checks), so every
- * route that publishes (the entry routes, releases, schedules) runs them alike, and the check may use what needs the
+ * route that publishes (the entry routes, `publishMany`, a plugin's own) runs them alike, and the check may use what needs the
  * context SHADE gave the plugin (`reportError`, `actAsPlugin`). `entry.prechecked` is what the plugin's
  * `publishPrechecks` gave for this publish (`PublishPrecheck`), undefined without one.
  */
@@ -21,7 +21,7 @@ export type PublishCheck = (tx: DbOrTx, entry: { id: string, data: Record<string
  * it gives is handed to the plugin's publish checks of that collection as `entry.prechecked`. It refuses nothing: the
  * check in the transaction decides. Inside the transaction core makes sure the version is still the one checked (an
  * entry saved meanwhile, published without naming a version, refuses with CONFLICT); what else the result depends on
- * is the check's to compare (and to refuse with CONFLICT when it changed). A release prechecks each of its items before
+ * is the check's to compare (and to refuse with CONFLICT when it changed). `publishMany` prechecks each of its items before
  * its own transaction.
  */
 export type PublishPrecheck = (entry: { id: string, versionId: string, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<unknown>

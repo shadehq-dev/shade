@@ -91,6 +91,8 @@ export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
+// The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
+export type { PluginEntryColumn, PluginEntryColumnValues, PluginEntrySlot } from '../features/plugin-manager/shared/admin-parts.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
@@ -518,8 +520,14 @@ export type { SearchText } from '../features/search/server/search-text.ts'
 export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
-/** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
-export { versionsAwaitingPublish } from '../features/publishing/server/waiting.ts'
+/** The versions of an entry something waits to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
+export { versionsAwaitingPublish, type KeptVersions } from '../features/entries/server/waiting.ts'
+// E4 (experimental): publishing several entries at once, all or nothing, and keeping a version only while it is the
+// latest (decision 0012 point 3: read with the entry's row locked, in the transaction that keeps it).
+export { publishMany, type PublishManyItem, type PublishManyOptions } from '../features/entries/server/publish-many.ts'
+export { lockLatestVersion } from '../features/entries/server/collections.ts'
+// A team member's entry limit (decision 0006 point 17) for one entry a plugin acts on for them (E4: scheduling, reviews).
+export { assertMayChangeEntry } from '../features/entries/server/index.ts'
 export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
 
 /*
@@ -535,6 +543,10 @@ export { purgeSiteCaches } from '../features/publishing/server/purge-targets.ts'
 export { callBuildHook } from '../features/plugin-manager/server/build-hooks.ts'
 export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/publishing/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
+// Version-set previews (E4 point 4; experimental): the manifest's `previewSets`, a link of one of the plugin's sets,
+// its share links, and revoking one (its maker, or the plugin in its own context after its own manage check).
+export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../features/publishing/server/previews.ts'
+export type { PreviewSet, PreviewSetItem, PreviewSets } from '../features/publishing/server/preview-sets.ts'
 // A plugin's preview link at a frontend's preview route (C14), experimental until a second plugin uses it.
 export { previewLinkFor } from '../features/publishing/server/previews.ts'
 export type { PreviewTokenClaims } from '../kernel/ports.ts'

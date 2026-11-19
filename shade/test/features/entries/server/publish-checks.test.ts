@@ -7,12 +7,8 @@ import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { addToRelease, createRelease, publishRelease } from '../../../../features/publishing/server/releases.ts'
-import { releases } from '../../../../features/publishing/server/releases.sql.ts'
-import { scheduledPublishSchedule } from '../../../../features/publishing/server/scheduled-publications.ts'
-import { scheduledPublications } from '../../../../features/publishing/server/scheduled-publications.sql.ts'
-import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import type { PublishCheck, PublishPrecheck } from '../../../../features/entries/server/publish-checks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -36,12 +32,11 @@ describe('the publishPrechecks slot (static)', () => {
 
 describe('publish prechecks', () => {
   let test: TestDatabase
-  /** What each precheck saw, and whether the page's row (and the release's) could be locked by others meanwhile. */
-  const prechecked: { versionId: string, title: unknown, actor: string | undefined, plugin: string | null, pageFree: boolean, releaseFree: boolean | null }[] = []
+  /** What each precheck saw, and whether the page's row could be locked by others meanwhile. */
+  const prechecked: { versionId: string, title: unknown, actor: string | undefined, plugin: string | null, pageFree: boolean }[] = []
   const checked: unknown[] = []
   /** Holds a precheck until the test lets it go. */
   let gate: { begun: Promise<void>, begin: () => void, release: () => void, open: Promise<void>, only?: string } | null = null
-  let releaseId: string | null = null
 
   /** Whether another connection can lock a row right now (`NOWAIT`): false while a transaction holds it. */
   const free = async (query: (tx: TestDatabase['db']) => Promise<unknown>) => test.db.transaction(async (tx) => {
@@ -60,8 +55,7 @@ describe('publish prechecks', () => {
       title: entry.data.title,
       actor: ctx.actor?.name,
       plugin: pluginOfContext(ctx),
-      pageFree: await free(tx => tx.select().from(entryProbePages).where(eq(entryProbePages.id, entry.id)).for('update', { noWait: true })),
-      releaseFree: releaseId ? await free(tx => tx.select().from(releases).where(eq(releases.id, releaseId!)).for('update', { noWait: true })) : null
+      pageFree: await free(tx => tx.select().from(entryProbePages).where(eq(entryProbePages.id, entry.id)).for('update', { noWait: true }))
     })
     return { checkedVersion: entry.versionId }
   }
@@ -76,7 +70,6 @@ describe('publish prechecks', () => {
     prechecked.length = 0
     checked.length = 0
     gate = null
-    releaseId = null
     await loadEntryProbe(test.db, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
   })
   afterEach(async () => {
@@ -112,7 +105,7 @@ describe('publish prechecks', () => {
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context('Dee'), PAGES, page.id, {})
     // The page's row is free while it runs: no transaction of the publish's holds it.
-    expect(prechecked).toEqual([{ versionId: page.meta.latestVersionId, title: 'Over ons', actor: 'Dee', plugin: 'entry-probe', pageFree: true, releaseFree: null }])
+    expect(prechecked).toEqual([{ versionId: page.meta.latestVersionId, title: 'Over ons', actor: 'Dee', plugin: 'entry-probe', pageFree: true }])
     expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
     expect((await getEntry(context('Ann'), PAGES, page.id)).meta.status).toBe('published')
   })
@@ -139,51 +132,34 @@ describe('publish prechecks', () => {
     expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
   })
 
-  it('prechecks each item of a release before the release\'s transaction, and refuses a release changed meanwhile', async () => {
+  it('prechecks each item of `publishMany` before its transaction, and runs `around` only after them', async () => {
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente' } })
-    const release = await createRelease(context('Ann'), { name: 'Spring' })
-    releaseId = release.id
-    await addToRelease(context('Ann'), release.id, { collection: PAGES, id: page.id })
-    await publishRelease(context('Dee'), release.id)
-    // Neither the release's row nor the page's was locked while the item was checked.
-    expect(prechecked).toEqual([expect.objectContaining({ versionId: page.meta.latestVersionId, pageFree: true, releaseFree: true })])
+    let prechecksBeforeAround = -1
+    await publishMany(context('Dee'), [{ key: 'spring', collection: PAGES, id: page.id, action: 'publish' }], {
+      around: async (_tx, publish) => {
+        prechecksBeforeAround = prechecked.length
+        await publish()
+      }
+    })
+    // The page's row was not locked while the item was checked, and the check ran once the prechecks were done.
+    expect(prechecked).toEqual([expect.objectContaining({ versionId: page.meta.latestVersionId, pageFree: true })])
+    expect(prechecksBeforeAround).toBe(1)
     expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
 
-    // An item added while the others were checked: nothing goes live.
+    // A slow precheck holds the caller's `around` back: nothing of the transaction has begun while it runs.
     const other = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer' } })
-    const late = await createEntry(context('Ann'), PAGES, { data: { title: 'Herfst', slug: 'herfst' } })
-    const next = await createRelease(context('Ann'), { name: 'Summer' })
-    releaseId = next.id
-    await addToRelease(context('Ann'), next.id, { collection: PAGES, id: other.id })
     const { begun, release: go } = hold()
-    const publishing = publishRelease(context('Dee'), next.id).then(() => 'published', (error: { code?: string }) => error.code)
+    let started = false
+    const publishing = publishMany(context('Dee'), [{ key: 'summer', collection: PAGES, id: other.id, action: 'publish' }], {
+      around: async (_tx, publish) => {
+        started = true
+        await publish()
+      }
+    }).then(() => 'published', (error: { code?: string }) => error.code)
     await begun
-    await addToRelease(context('Ann'), next.id, { collection: PAGES, id: late.id })
+    expect(started).toBe(false)
     go()
-    expect(await publishing).toBe('CONFLICT')
-    expect((await getEntry(context('Ann'), PAGES, other.id)).meta.status).toBe('draft')
-  })
-
-  it('runs a due schedule\'s precheck after the schedules before it committed, never inside the schedules job\'s transaction', async () => {
-    const eva = await createTeamMember(context('Ann'), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
-    const spring = await createEntry(context('Ann'), PAGES, { data: { title: 'Lente', slug: 'lente' } })
-    const summer = await createEntry(context('Ann'), PAGES, { data: { title: 'Zomer', slug: 'zomer' } })
-    const due = new Date(Date.now() - 60_000)
-    for (const [page, at] of [[spring, 0], [summer, 1]] as const) {
-      await test.db.insert(scheduledPublications).values({ targetType: 'entry', collection: PAGES, targetId: page.id, action: 'publish', versionId: page.meta.latestVersionId, runAt: new Date(due.getTime() + at), createdBy: eva.id })
-    }
-    const { begun, release } = hold('Zomer')
-    // As the `Scheduler` runs a schedule: in a transaction of its own, with its lease's signal.
-    const running = test.db.transaction(async (tx) => {
-      await scheduledPublishSchedule(test.db).run(Object.create(context('job'), { db: { value: tx } }) as ServiceContext, new AbortController().signal)
-    })
-    await begun
-    // While the second page's check runs (or waits for a worker), the first page's publish holds no row lock.
-    expect(await free(tx => tx.select().from(entryProbePages).where(eq(entryProbePages.id, spring.id)).for('update', { noWait: true }))).toBe(true)
-    expect((await getEntry(context('Ann'), PAGES, spring.id)).meta.status).toBe('published')
-    release()
-    await running
-    expect((await getEntry(context('Ann'), PAGES, summer.id)).meta.status).toBe('published')
-    expect((await test.db.select({ status: scheduledPublications.status }).from(scheduledPublications)).map(row => row.status)).toEqual(['done', 'done'])
+    expect(await publishing).toBe('published')
+    expect((await getEntry(context('Ann'), PAGES, other.id)).meta.status).toBe('published')
   })
 })

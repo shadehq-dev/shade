@@ -6,9 +6,8 @@ test('the sidebar holds daily work, and the settings area its own menu', async (
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  // Work: the content, the reviews, the plugins' pages; no admin screens, no "Extensions", no AI changes of its own.
-  await expect(sidebar.getByRole('link', { name: 'Reviews' })).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'AI changes' })).toHaveCount(0)
+  // Work: the content, the AI changes, the plugins' pages; no admin screens, no "Extensions".
+  await expect(sidebar.getByRole('link', { name: 'AI changes' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
   await expect(sidebar.getByText('Extensions')).toHaveCount(0)
   // The footer (the account) stays on the screen.
@@ -30,14 +29,6 @@ test('the sidebar holds daily work, and the settings area its own menu', async (
   await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Team', exact: true })).toBeVisible()
 })
 
-test('Reviews and AI changes are one queue in two tabs', async ({ page }) => {
-  await page.goto('/reviews')
-  const tabs = page.getByTestId('review-tabs')
-  await tabs.getByRole('link', { name: 'AI changes' }).click()
-  await expect(page).toHaveURL(/\/ai-changes$/)
-  await expect(page.getByTestId('review-tabs').getByRole('link', { name: 'Reviews' })).toBeVisible()
-})
-
 test('search finds every screen and each card of the site\'s settings, and opens it there (navigation rework N2)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
@@ -47,10 +38,6 @@ test('search finds every screen and each card of the site\'s settings, and opens
   await search.getByRole('option', { name: 'Data retention' }).click()
   await expect(page).toHaveURL(/\/settings#retention$/)
   await expect(page.locator('#retention')).toBeInViewport()
-  // The AI changes tab of Reviews, which has no sidebar entry of its own.
-  await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
-  await page.getByRole('dialog').locator('input').first().fill('AI changes')
-  await expect(page.getByRole('dialog').getByRole('option', { name: 'AI changes' })).toBeVisible()
 })
 
 test('on a phone the menu opens from the left with the place it is in, and the account at its foot (navigation rework N2)', async ({ page }) => {
@@ -58,7 +45,7 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await page.goto('/')
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
   const menu = page.getByRole('dialog')
-  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'Reviews' })).toBeVisible()
+  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'AI changes' })).toBeVisible()
   const box = (await menu.boundingBox())!
   expect(box.x).toBeLessThanOrEqual(1)
   expect(box.height).toBeGreaterThan(700)

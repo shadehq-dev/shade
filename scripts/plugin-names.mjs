@@ -23,11 +23,11 @@ export function pluginNames() {
 
 /**
  * Names that are everyday words as well (decision 0013: `website`; `forms`, the forms plugin, decision 0049 point 3;
- * `payments`, batch E2): flagged only as a plugin names itself in code and texts, in its namespaces (`website-pages`,
+ * `payments`, batch E2; `editorial`, batch E4, which the Apache licence uses as a word): flagged only as a plugin names itself in code and texts, in its namespaces (`website-pages`,
  * `website_redirects`, `website.theme.read`) and its folder (`plugins/website`), never as the word (Open Graph's
  * `og:type`, "the website" in a sentence, `document.forms`, Mollie's `/v2/payments`).
  */
-export const EVERYDAY_WORDS = new Set(['website', 'forms', 'payments'])
+export const EVERYDAY_WORDS = new Set(['website', 'forms', 'payments', 'editorial'])
 
 /**
  * Names so common in code that even their namespaces are core's own words (batch E5: `import`, a keyword of the

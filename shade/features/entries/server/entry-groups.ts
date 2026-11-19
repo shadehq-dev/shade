@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, canOnEntry, entryLimitOf, type EntryLimit } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -91,10 +91,12 @@ export async function markLimited(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx
 }
 
 /**
- * FORBIDDEN as `assertWithinLimit`, for one entry another part acts on (a schedule, a review's decision), after its own
- * permission check. NOT_FOUND for an entry that does not exist.
+ * FORBIDDEN as `assertWithinLimit`, for one entry another part acts on, after its own
+ * permission check. NOT_FOUND for an entry that does not exist; UNAUTHORIZED without an actor (a plugin calls it for a
+ * team member, through the SDK).
  */
 export async function assertMayChangeEntry(ctx: ServiceContext, slug: string, id: string, verb: Verb): Promise<void> {
+  if (!ctx.actor) throw unauthorized()
   const model = resolveModel(slug)
   if (model.singleton || !entryLimitOf(ctx.actor, slug)) return
   const key = keyOf(model, id)

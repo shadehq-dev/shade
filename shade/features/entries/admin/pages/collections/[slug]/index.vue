@@ -13,10 +13,11 @@ import { fieldType, toCents } from '../../../../../../fields'
  * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
  *   counted in one message.
  * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
- * - Each of the site's other languages with out-of-date text in an entry (decision 0005 point 7.1) is a badge in its first
- *   column, opening the entry in that language.
  * - Plugins' buttons (`admin.listActions`, experimental), such as the import plugin's Import and export: each opens a
  *   page of its plugin with `?collection=<slug>`.
+ * - Plugins' columns (`admin.entryColumns`, E4; experimental): once per page, each column's route is asked for the
+ *   page's ids (`?collection=<slug>&ids=<a,b>`) and shows each answer as a badge; a column's filter asks its route for
+ *   the ids that match (`?collection=<slug>&filter=<value>`), and the list shows only those (`ids`).
  */
 const { t, te, locale } = useI18n()
 const route = useRoute()
@@ -25,10 +26,9 @@ const can = useCan()
 const toast = useToast()
 const undoToast = useUndoToast()
 const confirm = useConfirm()
-const { languages, load: loadLanguages, nameOf } = useLanguages()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-const { listActions } = usePluginParts()
+const { listActions, entryColumnsFor } = usePluginParts()
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
 const slug = computed(() => collection.value!.slug)
@@ -41,22 +41,36 @@ const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
 const UIcon = resolveComponent('UIcon')
 const RelativeTime = resolveComponent('RelativeTime')
-const NuxtLink = resolveComponent('NuxtLink')
 
-// Languages are optional here: without them no entry has out-of-date text to show.
-await loadLanguages().catch(() => null)
-/** The badges of the languages with out-of-date text in an entry, each opening it in that language. */
-function outdatedBadges(entry: Entry) {
-  const codes = (entry.meta.outdatedLanguages ?? []).filter(code => languages.value?.others.some(other => other.code === code))
-  return codes.map(code => h(NuxtLink, {
-    'to': `/collections/${slug.value}/${entry.id}?language=${code}`,
-    'aria-label': t('entries.list.outdated', { language: nameOf(code) }),
-    'title': t('entries.list.outdated', { language: nameOf(code) }),
-    'data-testid': 'entry-outdated-language',
-    // The row's click opens the entry in the default language; this opens it in this one.
-    'onClick': (event: Event) => event.stopPropagation()
-  }, () => h(UBadge, { variant: 'subtle', color: 'warning', icon: 'i-lucide-clock-alert', class: 'uppercase' }, () => code)))
-}
+// ─── plugins' columns ────────────────────────────────────────────────────────────────────────────
+
+const pluginColumns = entryColumnsFor(() => collection.value ? { slug: collection.value.slug, drafts: collection.value.drafts !== false } : undefined)
+/** A column's badge for one entry, as its route answers it (`PluginEntryColumnValues`). */
+type ColumnValue = { text: string, color?: 'neutral' | 'primary' | 'success' | 'warning' | 'error' | 'info' }
+const columnKey = (column: { plugin: string, id: string }) => `${column.plugin}:${column.id}`
+const columnRoute = (column: { plugin: string, route: string }) => `/api/plugins/${column.plugin}${column.route}`
+const labelOf = (label: string) => (te(label) ? t(label) : label)
+/** Each column's badges for the page shown, by entry id; a column whose route failed shows none. */
+const columnValues = ref<Record<string, Record<string, ColumnValue>>>({})
+/** The option chosen in each column's filter. */
+const columnFilters = ref<Record<string, string | undefined>>({})
+/** The ids the chosen filters leave (the ones every chosen filter names), or null with none chosen. */
+const filterIds = ref<string[] | null>(null)
+watch(columnFilters, async (chosen) => {
+  let ids: string[] | null = null
+  for (const column of pluginColumns.value) {
+    const value = chosen[columnKey(column)]
+    if (!value || value === 'any') continue
+    try {
+      const answer = await $fetch<{ ids: string[] }>(columnRoute(column), { query: { collection: slug.value, filter: value } })
+      const found = new Set(answer.ids.slice(0, 1000))
+      ids = ids === null ? [...found] : ids.filter(id => found.has(id))
+    } catch (cause) {
+      toast.add({ title: t('entries.list.columnFailed', { name: labelOf(column.label) }), description: apiErrorMessage(cause), color: 'error' })
+    }
+  }
+  filterIds.value = ids
+}, { deep: true })
 
 const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
 
@@ -115,7 +129,7 @@ const where = computed<EntryFilter | undefined>(() => {
   return Object.keys(out).length ? out : undefined
 })
 
-watch([debouncedSearch, status, where], () => {
+watch([debouncedSearch, status, where, filterIds], () => {
   page.value = 1
 })
 
@@ -125,10 +139,25 @@ const { data, status: fetchStatus, error, refresh } = useFetch<Paginated<Entry>>
     sort: sort.value,
     status: status.value,
     ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}),
-    ...(where.value ? { where: JSON.stringify(where.value) } : {})
+    ...(where.value ? { where: JSON.stringify(where.value) } : {}),
+    ...(filterIds.value ? { ids: filterIds.value.join(',') } : {})
   })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
+
+/** The plugins' columns' badges for the page shown, asked once per page and column. */
+watch([() => data.value.items.map(item => item.id).join(','), pluginColumns], async ([ids]) => {
+  const values: Record<string, Record<string, ColumnValue>> = {}
+  await Promise.all(pluginColumns.value.map(async (column) => {
+    if (!ids) return
+    try {
+      values[columnKey(column)] = (await $fetch<{ values?: Record<string, ColumnValue> }>(columnRoute(column), { query: { collection: slug.value, ids } })).values ?? {}
+    } catch {
+      // A column whose route fails shows no badges; the list itself stands.
+    }
+  }))
+  columnValues.value = values
+}, { immediate: true })
 const loading = computed(() => fetchStatus.value === 'pending')
 
 function toggleSort(key: string) {
@@ -154,19 +183,6 @@ const sortHeader = (label: string, key: string) => () => h(UButton, {
   trailingIcon: sort.value === key ? 'i-lucide-arrow-up' : sort.value === `-${key}` ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up-down',
   onClick: () => toggleSort(key)
 })
-
-/** The first list column also shows the languages with out-of-date text (decision 0005 point 7.1). */
-function withOutdated(index: number, column: TableColumn<Entry>): TableColumn<Entry> {
-  if (index > 0 || !('cell' in column) || typeof column.cell !== 'function') return column
-  const cell = column.cell
-  return {
-    ...column,
-    cell: (context) => {
-      const badges = outdatedBadges(context.row.original)
-      return badges.length ? h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [cell(context), ...badges]) : cell(context)
-    }
-  }
-}
 
 const columns = computed<TableColumn<Entry>[]>(() => [
   {
@@ -226,7 +242,15 @@ const columns = computed<TableColumn<Entry>[]>(() => [
           : text
       }
     }
-  }).map((column, index) => withOutdated(index, column))
+  }),
+  ...pluginColumns.value.map((column): TableColumn<Entry> => ({
+    id: `plugin-${columnKey(column)}`,
+    header: labelOf(column.label),
+    cell: ({ row }) => {
+      const value = columnValues.value[columnKey(column)]?.[row.original.id]
+      return value ? h(UBadge, { 'variant': 'subtle', 'color': value.color ?? 'neutral', 'data-testid': `entry-column-${column.plugin}-${column.id}` }, () => value.text) : '—'
+    }
+  }))
 ])
 
 // ─── bulk actions ────────────────────────────────────────────────────────────────────────────────
@@ -330,7 +354,11 @@ const filterItems = (field: FieldDescriptor) => [
     ? field.options.map(option => ({ label: option.label, value: option.value }))
     : [{ label: t('entries.values.yes'), value: 'yes' }, { label: t('entries.values.no'), value: 'no' }])
 ]
-const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any' || !!where.value)
+const columnFilterItems = (column: { label: string, filter: { label: string, options: { value: string, label: string }[] } | null }) => [
+  { label: t('entries.list.filters.any', { name: labelOf(column.label).toLowerCase() }), value: 'any' },
+  ...(column.filter?.options ?? []).map(option => ({ label: labelOf(option.label), value: option.value }))
+]
+const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any' || !!where.value || !!filterIds.value)
 </script>
 
 <template>
@@ -386,6 +414,17 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             :aria-label="field.label"
             class="min-w-32"
             @update:model-value="filters = { ...filters, [field.name]: $event as string }"
+          />
+          <USelect
+            v-for="column in pluginColumns.filter(candidate => candidate.filter)"
+            :key="columnKey(column)"
+            :model-value="columnFilters[columnKey(column)] ?? 'any'"
+            :items="columnFilterItems(column)"
+            value-key="value"
+            :aria-label="labelOf(column.filter!.label)"
+            class="min-w-32"
+            :data-testid="`entry-column-filter-${column.plugin}-${column.id}`"
+            @update:model-value="columnFilters = { ...columnFilters, [columnKey(column)]: $event as string }"
           />
           <div
             v-for="field in ranged"
@@ -470,7 +509,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
               :label="t('common.list.clearFilters')"
               color="neutral"
               variant="outline"
-              @click="search = ''; status = 'any'; filters = {}"
+              @click="search = ''; status = 'any'; filters = {}; columnFilters = {}"
             />
           </ListEmpty>
         </template>

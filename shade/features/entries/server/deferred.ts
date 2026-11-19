@@ -4,8 +4,8 @@ import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 /**
  * A context for publish services run inside the caller's transaction (`tx`): theirs become savepoints, so they commit
  * or roll back with the caller's own writes, and the rebuilds they ask for wait for `flush()`, which the caller runs
- * once the transaction committed. A release publishes its items this way, and an approved review its version (state
- * machines audit, S1). Their events are written in the same transaction (decision 0051), so they need no holding back.
+ * once the transaction committed. `publishMany` publishes its items this way (`publish-many.ts`), and an approved
+ * review its version (state machines audit, S1). Their events are written in the same transaction (decision 0051), so they need no holding back.
  */
 export function deferredContext(ctx: ServiceContext, tx: DbOrTx): { inner: ServiceContext, flush: () => Promise<void> } {
   const rebuilds: [string, string | null | undefined][] = []

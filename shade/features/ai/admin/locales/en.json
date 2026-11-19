@@ -7,7 +7,8 @@
         "openInEditor": "Open in editor",
         "viewChanges": "View changes",
         "revert": "Revert",
-        "label": "Actions for {title}"
+        "label": "Actions for {title}",
+        "publish": "Publish"
       },
       "columns": {
         "page": "Changed",
@@ -35,7 +36,9 @@
         "none": "Nothing changed compared with the version before."
       },
       "emptyAwaiting": "No AI changes are waiting for review.",
-      "showAll": "Show all changes"
+      "showAll": "Show all changes",
+      "published": "{title} is published",
+      "publishFailed": "Could not publish"
     },
     "errors": {
       "aiCannotRevert": "AI team members cannot revert AI changes",

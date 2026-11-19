@@ -123,10 +123,10 @@ export async function languageOf(db: DbOrTx, locale: string | undefined): Promis
   return locale
 }
 
-/** Entry with `meta.locale` / `meta.missing` (and `meta.outdated`, when given) when read in another language. */
-export function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[], outdated?: string[] }): Entry {
-  const { locale, missing, outdated, ...rest } = entry
-  return locale ? { ...rest, meta: { ...rest.meta, locale, missing, ...(outdated ? { outdated } : {}) } } : rest
+/** Entry with `meta.locale` / `meta.missing` when read in another language. */
+export function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[] }): Entry {
+  const { locale, missing, ...rest } = entry
+  return locale ? { ...rest, meta: { ...rest.meta, locale, missing } } : rest
 }
 
 /**

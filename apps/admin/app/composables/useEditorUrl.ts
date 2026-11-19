@@ -1,7 +1,7 @@
 /**
  * Where an entry is edited in the admin (cleanup step 4): a singleton on its own form, any other entry on the
  * collection's form, a website's pages too until the website editor comes (decision 0013 dropped the old page
- * editor). One rule for every screen that links to an entry: releases, reviews, AI changes, media usage, a plugin's
+ * editor). One rule for every screen that links to an entry: AI changes, media usage, a plugin's
  * turn-off report.
  */
 export function useEditorUrl() {

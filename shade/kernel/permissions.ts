@@ -29,9 +29,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     'media.delete',
     'rebuild.read',
     'rebuild.trigger',
-    'build.report',
-    'releases.read',
-    'releases.manage'
+    'build.report'
   ],
   ai: [
     ...read,
@@ -276,7 +274,7 @@ export type FieldRules = Record<string, Record<string, FieldRule>>
 export type EntryLimit = 'group' | 'own'
 /** A custom role's entry limits: per collection slug, `group` or `own`; a collection not listed is unlimited. */
 export type EntryLimits = Record<string, EntryLimit>
-/** The verbs an entry limit holds to the member's entries: editing, deleting and publishing (unpublishing, scheduling). */
+/** The verbs an entry limit holds to the member's entries: editing, deleting and publishing (unpublishing). */
 export const LIMITED_VERBS: ReadonlySet<string> = new Set(['update', 'delete', 'publish'])
 
 /**
@@ -649,7 +647,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action, targe
 
 /**
  * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
- * list, the review queue): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0008),
+ * list): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0008),
  * which is nobody signed in and holds only what its `uses` lists, for core's own work and for a program's token
  * (decision 0002 point 14). Narrows `actor` to non-null.
  */

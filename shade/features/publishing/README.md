@@ -77,44 +77,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`paths/server/moves.ts`), and the trigger waits while a `paths.addresses.moved` delivery is under way (`pending`,
   at most its max wait), so a build never starts before the website's redirects of that publish
   (`test/features/publishing/server/rebuild-events.test.ts`).
-- **Scheduled publish** (decision 0012):
-  - shared: `shade/features/publishing/shared/scheduled-publications.ts` (`CreateScheduleInput`, `ScheduleQuery`, `Schedule`);
-    a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
-    `{ type: 'release', id }`;
-  - table: `server/scheduled-publications.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
-  - service: `server/scheduled-publications.ts`. `createSchedule` (a release's schedule is written with the release locked and
-    open, `lockOpen`: one deleted or published meanwhile gets none), `listSchedules`, `cancelSchedule`
-    (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which claims each due
-    schedule (`pending` → `running`, `claimed_at`; one left `running` for `RUNNING_GIVES_UP_MS`, 10 minutes, is due again), runs it as the scheduling
-    editor via `cli` and records done, failed or canceled only while it is still in its claim;
-  - job: `scheduledPublishSchedule(db)` (every minute), one of core's schedules on the worker container role
-    (`apps/api/src/bootstrap/worker.ts`, [The worker container role](https://docs.shadehq.dev/developers/worker)); it runs the schedules on
-    the API's own pool, not on the scheduler's transaction for the run, so each publish commits by itself and a later
-    schedule's publish prechecks never run while an earlier publish's row locks are held;
-  - API: `GET /api/schedules?type=&collection=&id=`, `POST /api/schedules`,
-    `POST /api/schedules/:id/cancel` (`controllers/schedules.ts`);
-  - admin: `admin/composables/useSchedules.ts`, `admin/components/PublishScheduleForm.vue` and `PublishSchedule.vue`:
-    inline in the page editor's Inspector (*Page* tab, `VisualInspector.vue`; the top bar has no room at 1280 px
-    with a second language), and as a button with a dialog in the entry editor.
-- **Review workflows** (decision 0012):
-  - shared: `shared/reviews.ts` (`SubmitReviewInput`, `ApproveReviewInput`, `SendBackReviewInput`, `ReviewRequest`,
-    `ReviewQueue`);
-  - table: `server/reviews.sql.ts` (`review_requests`, one pending per item);
-  - service: `server/reviews.ts`. `submitForReview` (update permission; supersedes a pending request),
-    `listReviewRequests`, `getReviewQueue` (pending requests the actor may publish, plus the pending AI changes:
-    the ai part sits above publishing, so it registers `listAiChanges` with `registerPendingAiChanges`),
-    `countReviewQueue`, `approveReview` (approves and publishes the submitted version in one transaction, through
-    `deferredContext` as a release publishes its items: a request withdrawn meanwhile is refused, never left live
-    under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher; CONFLICT when
-    decided meanwhile). The queue and its count filter on the collections the reviewer may publish in SQL, before the
-    queue's limit of 200; the count loads no request. A deleted entry's pending requests are withdrawn
-    (a durable subscriber of `entries.entry.deleted`, decision 0051). Audit `reviews.*`;
-  - API: `GET /api/reviews`, `GET /api/reviews/count`, `GET /api/reviews/for?collection=&id=`, `POST /api/reviews`,
-    `POST /api/reviews/:id/approve|send-back|withdraw` (`controllers/reviews.ts`);
-  - admin: `admin/pages/reviews.vue` (the queue, with the AI changes' comparison `diffEntryData` +
-    `FieldChangeList`), `admin/components/ReviewSubmit.vue` (in `VisualToolbar.vue` and the entry editor, where
-    *Publish* is not allowed), `admin/components/ReviewStatus.vue` (Inspector *Page* tab, top of the entry editor).
-    Sidebar links and the reviews' count in `admin/nav.ts`.
+- **Scheduled publish, review requests and releases** (decision 0012) are the editorial plugin's (`shade-plugin-editorial`,
+  batch E4, 19 November 2026): their tables, services, routes and screens left core. Core keeps what they stand on:
+  drafts, versions and publish (`entries`), `publishMany` (several entries live at once, all or nothing), the kept
+  versions registry (`versionsAwaitingPublish`, the manifest part `keptVersions`), version-set previews (below) and the
+  admin's slots beside the editor's publish button (`entryActions`, `entryChips`, `entryColumns`, `panels`).
 - **Other frontends** (decision 0017): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
   (`frontends`: name, origin, build hook and the builder's last report; its last rebuild is its newest finished call in
   the build hooks' log), `server/frontends.ts`
@@ -133,25 +100,31 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`preview_path`, *Preview address*), where core's previews go, and its *Links page* (`links_path`): SHADE's signed
   links land on `<origin><linksPath>?owner=…&purpose=…&token=…` when a frontend declares one (the first by name when
   several do; `registerLinkLanding` in `server/frontends.ts`, decision 0055 point 7.8), else on SHADE's own page.
-- **Core previews of entries and releases** (C14, built in T1; decisions 0013 point 14 and 0017 point 3):
-  `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `PreviewLinkResult`, `PreviewShare`,
-  `ContentPreview`, `ContentPreviewQuery`), `server/previews.sql.ts` (`preview_shares`: share links, never their token),
-  `server/previews.ts`:
-  - `createEntryPreview` and `createReleasePreview` (a signed-in admin or editor with `content.read` and the read
-    actions of what it shows; a collection with a public API and drafts; an open release) sign core's token
+- **Core previews of entries and version sets** (C14, built in T1; decisions 0013 point 14 and 0017 point 3; sets batch
+  E4 point 4): `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `CreateSetPreviewInput`,
+  `PreviewLinkResult`, `PreviewShare`, `ContentPreview` with `kind` `entry` or `set`, `ContentPreviewQuery`),
+  `server/previews.sql.ts` (`preview_shares`: share links, never their token; an entry's by `collection`, `entry_id`
+  and `version_id`, a set's by `plugin` and `subject`), `server/preview-sets.ts` (who gives version sets: the manifest's
+  `previewSets`, registered by `server/manifest.ts`), `server/previews.ts`:
+  - `createEntryPreview` (a signed-in admin or editor with `content.read` and the read action of the entry; a
+    collection with a public API and drafts) signs core's token
     (`PreviewTokens.signCore`, preview part) for `<origin><previewPath>?token=…`: 10 minutes, or `shareHours` (1 to
     168) for a share link kept in `preview_shares`. Audited as `content.preview`.
+  - `createSetPreview(ctx, { subject, frontendId?, locale?, shareHours? })` (SDK, experimental): the same for one of
+    the context's plugin's version sets (the editorial plugin's releases), read from its `previewSets` as the maker first.
   - `readContentPreview` (`GET /api/v1/content/preview`, read token): verifies the token, a share not revoked, the
     frontend still previewing, and its maker (`readingActorOf`, team) still active; then reads as the maker, so
-    their role, custom role and field rules apply now (`previewEntryVersion`, entries). A release gives its items'
+    their role, custom role and field rules apply now (`previewEntryVersion`, entries). A set is asked of its owner
+    again, as the maker in the plugin's context (null, or the plugin off: the expiry message), and gives its items'
     versions and what it unpublishes; FORBIDDEN as the maker becomes the expiry message (UNAUTHORIZED).
-  - `listPreviewShares` (the newest 100), `revokePreviewShare` (its maker, or the collection's update action / `releases.manage`;
+  - `listPreviewShares` (the newest 100, an entry's), `listSetPreviewShares(ctx, subject)` (SDK, a plugin's set's),
+    `revokePreviewShare` (its maker, or the collection's update action, and for a plugin's set the plugin in its own
+    context after its own manage check; SDK, experimental;
     audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a plugin's own token
     at a frontend's preview route; SDK, experimental).
-  - Routes: `POST /api/collections/:slug/:id/preview`, `POST /api/releases/:id/preview`, `DELETE
-    /api/previews/shares/:id` (session only); `GET /api/previews/frontends`, `GET …/preview-shares`
-    (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue` in the entry editor's bar and on a
-    release's page. The token is in the query string, which the request log, the error log and spans never keep.
+  - Routes: `POST /api/collections/:slug/:id/preview`, `DELETE /api/previews/shares/:id` (session only); `GET
+    /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue`
+    in the entry editor's bar. The token is in the query string, which the request log, the error log and spans never keep.
 - **Purging caches in front** (decision 0017 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,
@@ -166,43 +139,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   settings page (admins), and **Clear cache now** on the website plugin's Builds screen. The API tags cacheable plugin
   answers `shade-routes` (`apps/api/src/http/plugin-answers.ts`) and answers the content API `private, no-store`
   (`routes/content.ts`).
-- **Releases** (decision 0012):
-  - shared: `shared/releases.ts` (`CreateReleaseInput`, `AddToReleaseInput`, `PublishReleaseInput`, `Release`,
-    `ReleaseWithItems`, `ReleaseMembership`); actions `releases.read` and `releases.manage` in
-    `shade/kernel/actions.ts` (editors by default; on MCP's forbidden list);
-  - tables: `server/releases.sql.ts` (`releases`, `release_entries` with the `version_id` kept when an item is added);
-  - service: `server/releases.ts`. `publishRelease` runs every item's publish service (`publishPage`,
-    `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
-    (their own transactions become savepoints), and whose `rebuild` collects what to replay after the commit; the
-    events are written in the transaction, so their deliveries follow its commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
-    kept in `releases.error` while the release is still open (never on one another publish put live meanwhile). Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
-    plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
-    them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT. Its schedule is marked
-    done in the same transaction, also one the scheduler had claimed, so a run after a crash finds nothing to do.
-    Adding, taking out and deleting lock the release (`FOR UPDATE`) and check it is still open inside their
-    transaction, so nothing changes a release a publish holds or finished; adding takes an advisory lock on the item and
-    looks again for an open release that has it, so an item is in one open release at most. Ids that are no uuid are
-    NOT_FOUND, here and in reviews and schedules;
-  - `server/waiting.ts`: `versionsAwaitingPublish(db, collection, id)` (in the plugin SDK), the versions an open
-    release, a pending schedule or a pending review keeps. Each of them keeps the version it read only after reading
-    it again in its own transaction with the entry's row locked (`lockLatestVersion` in `entries/server`, `FOR SHARE`
-    against a save's `FOR UPDATE`), and refuses with CONFLICT when a save came in between, so a save's checks never
-    miss a version about to be kept (`waiting.test.ts`);
-  - scheduling: `ScheduleTarget` has `{ type: 'release', id }` (publish only); `runDueSchedules` calls
-    `publishRelease` as the scheduling editor, now with their custom role (`actorOf` from `team.ts`);
-  - API: `GET /api/releases?status=`, `GET /api/releases/for?collection=&id=`, `POST /api/releases`,
-    `GET|PUT|DELETE /api/releases/:id`, `POST /api/releases/:id/items`, `DELETE /api/releases/:id/items/:itemId`,
-    `POST /api/releases/:id/publish` (`controllers/releases.ts`);
-  - admin: `admin/pages/releases/index.vue` and `[id].vue` (the schedule through `PublishSchedule` with
-    `publishOnly`), `admin/components/ReleaseAdd.vue` (Inspector *Page* tab, `block`; the entry editor's bar) and
-    `admin/components/ReleaseChip.vue` (the open release as a link beside the entry editor's publish bar; one request with
-    `ReleaseAdd`, the same `useFetch` key).
-
 ### Tests
 
 - `shade/test/features/publishing/server/previews.test.ts` (Postgres): a draft in the published shape through a
   10-minute link pinned to its version, audited without the token; forged, plugin and expired tokens and a switched-off
-  maker refused; share links of up to 7 days listed and revoked; an open release with what it unpublishes; no link
+  maker refused; share links of up to 7 days listed and revoked; a plugin's version set with what it unpublishes; no link
   without a frontend that previews or from a read token; a plugin's `previewLinkFor`. `apps/api/test/http/middleware/request-log.test.ts`:
   the token never in a log line.
 - `shade/test/features/publishing/server/rebuild.test.ts`: `requestRebuild` asks for an editor's change with the
@@ -229,28 +170,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   malformed tokens are refused; short secrets throw.
 - The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
   a Preview address; its `test/server/items.test.ts`: an item template previews with the newest item.
-- `shade/test/features/publishing/server/scheduled-publications.test.ts` (Postgres):
-  - a page published at its time, as the editor, with the rebuild and the audit;
-  - an entry unpublished, with one pending schedule per action;
-  - past times, more than a year ahead, the ai role and unknown pages refused;
-  - canceled when the page is gone, and failed when the editor was deactivated;
-  - canceling.
-- `e2e/tests/scheduled-publishing.spec.ts`: in the page editor's Inspector, an unpublish scheduled and canceled, a
-  publish scheduled a minute ahead and published by the running job; in the entry editor, scheduled and canceled.
-- `shade/test/features/publishing/server/reviews.test.ts` (Postgres):
-  - a writer role submits, a reviewer approves: the submitted version is published even after later edits;
-  - sent back with a required comment; resubmitting supersedes; withdrawing;
-  - nothing new to review refused, and submitting without edit permission;
-  - the AI's pending changes in the queue, only for those who may publish.
-- `shade/test/features/publishing/server/releases.test.ts` (Postgres):
-  - pages published and unpublished and a post published at once, with rebuilds and events' deliveries only after the commit,
-    and the items' audit entries noting the release;
-  - all or nothing: a deleted page and a post the role may not publish make nothing go live, with both reasons;
-  - scheduled through `runDueSchedules`, and a scheduled empty release failing visibly;
-  - one open release per item, deleting cancels the schedule, the ai role refused.
-- `schedules.test.ts` also checks that a scheduled publish runs with the editor's custom role as it is then, and that two runs at once publish once, a stale `running` claim is run again and a fresh one is not.
-- `e2e/tests/releases.spec.ts`: two pages (Inspector) and a post (entry editor) added to a release, published
-  together with **Publish now**.
+- The editorial plugin's tests (`shade-plugin-editorial`: `test/server/schedules.test.ts`, `reviews.test.ts`, `releases.test.ts`) hold what
+  scheduled publish, review requests and releases are tested for; core's side is `shade/test/features/entries/server/publish-many.test.ts`
+  and `waiting.test.ts`.
 - `shade/test/features/publishing/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
   only), webhooks called with a rebuild and their outcome kept. `apps/api/test/routes/user.test.ts`: CORS for the
   site and a listed frontend, not for others. `e2e/tests/frontends.spec.ts`: a frontend added in the settings is let
@@ -266,8 +188,6 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 - `shade/test/features/publishing/server/purge/fastly.test.ts` and `netlify.test.ts`: contract tests of each driver
   against the provider's documented requests (method, address, auth header, body, batches) and answers (2xx done;
   401 and 403, 404, 429, 5xx, redirects in SHADE's words), on a fake provider at the network's seam.
-- `e2e/tests/reviews.spec.ts`: a writer with a custom role submits from the page editor, a reviewer compares and sends
-  back, the writer sees the comment and resubmits, the reviewer approves and the page is live.
 - Rebuild reasons are asserted in `pages.test.ts`, `collections.test.ts`, `media.test.ts`, `redirects.test.ts` and
   `plugins.test.ts`.
 - `shade-site` `test/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed

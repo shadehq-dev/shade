@@ -3,7 +3,7 @@
  * route the app serves (both roles, with core's fixture plugins, the test's own plugin and an untrusted one), A–Z; a
  * new route needs a line before its tests pass. A line `METHOD /path#variant` is the route called again in another way
  * (`variantsOf` in `access.test.ts`): `#pages` on the pages, a collection the custom role and the data tokens were not
- * given; `#real` on a review request or schedule made for that call; `#own` and `#other` on a note of the sweep's
+ * given; `#own` and `#other` on a note of the sweep's
  * user and of another user; `#signed` with a valid webhook signature; `#tools` with a real MCP call.
  *
  * The actors: `anonymous` (nothing), `account` (an account's cookie), `editor` (an editor's session),
@@ -46,8 +46,6 @@ DELETE /api/plugins/packages/:name                                 401       401
 DELETE /api/plugins/account-probe/notes/:id                        404       404  404    404    404  404   404  404       404         404 404       404        404
 DELETE /api/previews/shares/:id                                    401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/purge-targets/:id                                      401       401  403    403    401  401   401  401       401         401 401       403        404
-DELETE /api/releases/:id                                           401       401  404    403    401  401   401  401       401         401 401       403        404
-DELETE /api/releases/:id/items/:itemId                             401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/roles/:key                                             401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/team/:id                                               401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/team/groups/:id                                        401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -155,26 +153,15 @@ GET /api/plugins/account-probe/ping                                404       404
 GET /api/plugins/account-probe/tasks                               404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/previews/frontends                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/purge-targets                                             401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/releases                                                  401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
-GET /api/releases/:id/preview-shares                               401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/releases/for                                              401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/edited-lately                                   401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/data-migrations                                           401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/retention                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/reviews                                                   401       401  200    200    401  401   401  401       401         401 401       200        200
-GET /api/reviews/count                                             401       401  200    200    401  401   401  401       401         401 401       200        200
-GET /api/reviews/for                                               401       401  200    200    401  401   401  401       401         401 401       200        200
-GET /api/reviews/for#pages                                         401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/roles                                                     401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/roles/actions                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/roles/built-in                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/roles/why                                                 401       401  403    403    401  401   401  401       401         401 401       401        422
-GET /api/schedules                                                 401       401  200    200    401  401   401  401       401         401 401       200        200
-GET /api/schedules#pages                                           401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/search/rebuild                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/programs                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/programs/:name/logs                                       401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -292,8 +279,6 @@ POST /api/collections/:slug/:id/publish                            401       401
 POST /api/collections/:slug/:id/publish#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish#pages                    401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/collections/:slug/:id/translations/done                  401       401  404    403    401  401   401  401       401         401 401       404        404
-POST /api/collections/:slug/:id/translations/done#pages            401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/consent/receipts/erase                                   401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/consent/receipts/find                                    401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/data-migrations/:id/pause                                401       401  403    403    401  401   401  401       401         401 401       403        404
@@ -348,25 +333,8 @@ POST /api/privacy/find                                             401       401
 POST /api/purge-targets                                            401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/purge-targets/:id/test                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/purge-targets/clear                                      401       401  200    403    401  401   401  401       401         401 401       403        200
-POST /api/releases                                                 401       401  201    403    401  401   401  401       401         401 401       403        201
-POST /api/releases/:id/items                                       401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/releases/:id/items#pages                                 401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/releases/:id/preview                                     401       401  404    403    401  401   401  401       401         401 401       401        404
-POST /api/releases/:id/publish                                     401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/retention/run                                            401       401  403    403    401  401   401  401       401         401 401       403        200
-POST /api/reviews                                                  401       401  404    403    401  401   401  401       401         401 401       404        404
-POST /api/reviews#pages                                            401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/reviews/:id/approve                                      401       401  404    404    401  401   401  401       401         401 401       404        404
-POST /api/reviews/:id/approve#real                                 401       401  200    403    401  401   401  401       401         401 401       403        200
-POST /api/reviews/:id/send-back                                    401       401  404    404    401  401   401  401       401         401 401       404        404
-POST /api/reviews/:id/send-back#real                               401       401  200    403    401  401   401  401       401         401 401       403        200
-POST /api/reviews/:id/withdraw                                     401       401  404    404    401  401   401  401       401         401 401       404        404
-POST /api/reviews/:id/withdraw#real                                401       401  200    403    401  401   401  401       401         401 401       403        200
 POST /api/roles                                                    401       401  403    403    401  401   401  401       401         401 401       401        201
-POST /api/schedules                                                401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/schedules#pages                                          401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/schedules/:id/cancel                                     401       401  404    404    401  401   401  401       401         401 401       404        404
-POST /api/schedules/:id/cancel#real                                401       401  200    403    401  401   401  401       401         401 401       403        200
 POST /api/search/rebuild                                           401       401  403    403    401  401   401  401       401         401 401       403        200
 POST /api/programs                                                 401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/programs/:name/approve                                   401       401  403    403    401  401   401  401       401         401 401       401        422
@@ -436,7 +404,6 @@ PUT /api/plugins/catalog/:name/settings                            401       401
 PUT /api/plugins/outbound                                          401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/untrusted/:name/pages/:slug                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       403        200
-PUT /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/roles/:key                                                401       401  403    403    401  401   401  401       401         401 401       401        404
 PUT /api/settings/features/:name                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200

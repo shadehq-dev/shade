@@ -89,6 +89,30 @@ describe('the admin slot (decision 0009)', () => {
     expect(adminPlacesOf({ listActions: [action] } as PluginAdmin)).toEqual({})
   })
 
+  it('takes the entry editor\'s actions and chips and the entry list\'s columns, on core\'s or its own collections (E4 point 3)', () => {
+    const action = { id: 'schedule', file: 'admin/Schedule.vue', requires: 'slot-test.read' }
+    const chip = { id: 'review', file: 'admin/ReviewChip.vue', requires: 'collections.slot-test-notes.read', collections: ['slot-test-notes'] }
+    const column = { id: 'outdated', label: 'Translations', route: '/outdated', requires: 'slot-test.read', filter: { label: 'Out of date', options: [{ value: 'outdated', label: 'Out of date' }] } }
+    expect(() => validatePlugin(withAdmin({ entryActions: [action], entryChips: [chip], entryColumns: [column] }))).not.toThrow()
+    const admin = { entryActions: [action], entryChips: [chip], entryColumns: [column] } as PluginAdmin
+    expect(adminFilesOf(admin)).toEqual(['admin/Schedule.vue', 'admin/ReviewChip.vue'])
+    expect(adminPlacesOf(admin)).toEqual({ entryActions: ['schedule'], entryChips: ['review'], entryColumns: ['outdated'] })
+    const view = adminPartsView(admin, file => `/m/${file}`, false)
+    // No collections: every collection with drafts.
+    expect(view.entryActions).toEqual([{ id: 'schedule', requires: 'slot-test.read', collections: [], module: '/m/admin/Schedule.vue' }])
+    expect(view.entryChips).toEqual([{ id: 'review', requires: 'collections.slot-test-notes.read', collections: ['slot-test-notes'], module: '/m/admin/ReviewChip.vue' }])
+    expect(view.entryColumns).toEqual([{ ...column, collections: [] }])
+
+    // Another plugin's collection or action, a route that is no route of the plugin, a repeat, a column with a file.
+    expect(() => validatePlugin(withAdmin({ entryActions: [{ ...action, collections: ['other-notes'] }] }))).toThrow(/entry action "schedule": "other-notes" is not one of core's collections/)
+    expect(() => validatePlugin(withAdmin({ entryChips: [{ ...chip, requires: 'other-plugin.read' }] }))).toThrow(/entry chip "review"/)
+    expect(() => validatePlugin(withAdmin({ entryColumns: [{ ...column, route: '/../accounts' }] }))).toThrow(/the route of entry column "outdated"/)
+    expect(() => validatePlugin(withAdmin({ entryActions: [action, action] }))).toThrow(/entry action "schedule" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ entryColumns: [{ ...column, file: 'admin/Column.vue' }] }))).toThrow(/Unrecognized key: "file"/)
+    expect(() => validatePlugin(withAdmin({ entryColumns: [{ ...column, filter: { label: 'Twice', options: [{ value: 'a', label: 'A' }, { value: 'a', label: 'B' }] } }] }))).toThrow(/filter option of entry column "outdated" "a" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ entryChips: [{ ...chip, collections: [] }] }))).toThrow(/admin\.entryChips\.0\.collections/)
+  })
+
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
     expect(() => validatePlugin(withAdmin({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
@@ -134,6 +158,13 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-notes', 'slot-test-notes'] }] }))).toThrow(/collection of panel "facts" "slot-test-notes" is declared twice/)
     const own = { collections: [{ slug: 'slot-test-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-items': {} } } }
     expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
+  })
+
+  it('puts a panel that names no collection beside every collection, listed as `*` among its places (E4)', () => {
+    const { collections: _named, ...everywhere } = panel
+    expect(() => validatePlugin(withAdmin({ panels: [everywhere] }))).not.toThrow()
+    expect(adminPlacesOf({ panels: [everywhere] } as PluginAdmin)).toEqual({ panels: ['*'] })
+    expect(adminPartsView({ panels: [everywhere] } as PluginAdmin, file => file, false).panels[0]!.collections).toEqual([])
   })
 
   it('keeps pages and sidebar entries under the plugin’s own paths', () => {
@@ -257,7 +288,10 @@ describe('the admin parts the server knows of', () => {
       contactPanels: [],
       organisationPanels: [],
       settings: [],
-      listActions: []
+      listActions: [],
+      entryActions: [],
+      entryChips: [],
+      entryColumns: []
     })
   })
 })

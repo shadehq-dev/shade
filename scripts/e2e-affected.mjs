@@ -42,7 +42,7 @@ export const FEATURE_SPECS = {
   'data': ['entries', 'lists', 'render-dom'],
   'data-migrations': ['data-migrations'],
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'translation-state'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
   'errors': ['errors', 'outside-services'],
   // The event bus (decision 0051): entries emit its first events.
   'events': ['entries', 'trash'],
@@ -74,7 +74,7 @@ export const FEATURE_SPECS = {
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
   'providers': ['email', 'settings'],
-  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
+  'publishing': ['frontends', 'history', 'purge-targets', 'previews'],
   'queue': ['webhooks', 'channels'],
   'realtime': ['visitor-account-routes', 'presence'],
   'references': ['media'],
@@ -100,13 +100,13 @@ export const FEATURE_SPECS = {
 
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
-  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
+  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
+  'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
   'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks'], 'channels': ['channels']
 }
 

@@ -240,6 +240,10 @@ describe('collection service', () => {
     expect(await titles({ search: 'team', sort: 'title' })).toEqual(['Over ons'])
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
     expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
+    // Only the entries named (a plugin's column filter, E4 point 3), with the other filters; an id of nothing matches nothing.
+    expect(await titles({ ids: [a.id, 'not-an-id'], sort: 'title' })).toEqual(['Alpha'])
+    expect(await titles({ ids: [a.id.toUpperCase()], status: 'draft' })).toEqual([])
+    expect(await titles({ ids: ['not-an-id'] })).toEqual([])
 
     const error = await expectCode(listEntries(admin(), PAGES, { where: { content: { eq: 1 }, title: { gt: 3 }, nope: { eq: 1 } } }), 'VALIDATION')
     expect(error.issues?.map(issue => issue.path).sort()).toEqual(['where.content', 'where.nope', 'where.title.gt'])

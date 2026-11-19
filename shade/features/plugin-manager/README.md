@@ -188,11 +188,16 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`shared/admin-parts.ts`: the types, `sidebarEntriesOf`, `sidebarGroupOf`, `adminFilesOf`, `adminPartsView`).
   `pluginPackagesAdmin` adds `sidebarGroup`, `widgets`, `panels`, `listActions` (experimental, batch E5: a button on
   every collection's list that opens one of the plugin's pages with `?collection=<slug>`; a link, never a component,
-  so not one of the places an install lists) and, for `plugins.manage` holders only, `settings`, each with its
-  module's URL; `shade-plugin build` compiles every screen part (`adminFilesOf`). `pluginHasAdminPart`
+  so not one of the places an install lists), `entryActions` and `entryChips` (experimental, batch E4: a component
+  next to the entry editor's Publish or in its status row, `PluginEntrySlot`, on the collections it names or every
+  collection with drafts), `entryColumns` (experimental, batch E4: a badge column in the entry list from one of the
+  plugin's routes, with an optional filter; data, no component) and, for `plugins.manage` holders only, `settings`,
+  each with its module's URL; `shade-plugin build` compiles every screen part (`adminFilesOf`). The entry slots are
+  places an install lists (`entryActions`, `entryChips`, `entryColumns` by id). `pluginHasAdminPart`
   (`server/admin-parts.ts`) tells the error log which parts exist. In the admin: `usePluginParts`
   (`apps/admin/app/composables`), `PluginPart` (the error boundary and Suspense), `PluginWidgets` (the dashboard,
-  `app/pages/index.vue`), `PluginPanels` (the entry editor, `features/entries/admin/pages/collections/[slug]/[id].vue`),
+  `app/pages/index.vue`), `PluginPanels` and `PluginEntrySlots` (the entry editor, `features/entries/admin/pages/collections/[slug]/[id].vue`;
+  `compact` on `PluginPart` for a slot that fails), `entryColumnsFor` (the entry list, `[slug]/index.vue`),
   the Settings tabs (`features/settings/admin/pages/settings.vue`, `?tab=<plugin>-<id>`), the plugins' sidebar groups
   (`app/layouts/default.vue`). Development plugins' parts: `modules/shade-plugins.ts` (`pluginParts` in the runtime
   config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
@@ -308,7 +313,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `apps/api/test/sweep/access.test.ts`: `GET /api/plugins/trust` for admins only; e2e `plugins-packages.spec.ts` and
   `plugins-untrusted.spec.ts`: the bar's badge, the trust card and the badges.
 - Admin places (decision 0009). `shade/test/features/plugin-manager/server/admin-parts.test.ts`: the feature part takes widgets,
-  panels, settings sections, list actions (links to the plugin's own pages only) and a sidebar group; refuses an unknown key at every level, a settings section with
+  panels, settings sections, list actions (links to the plugin's own pages only), entry actions, chips and columns (on
+  core's or its own collections, a column's route one of the plugin's) and a sidebar group; refuses an unknown key at every level, a settings section with
   `requires`, a widget or panel without one, ids that aren't kebab-case or repeat, unknown sizes, files outside the
   plugin's folder, another plugin's or undeclared or unknown actions, panels beside another plugin's collection or the
   pages, pages and entries outside `/plugins/<name>/`; lists every problem and registers nothing; refuses admin parts

@@ -4,7 +4,7 @@ import { describeValueChanges } from './field-checks.ts'
 
 /**
  * What changed from `before` to `after`, field by field, in the order of the collection's fields (version history,
- * reviews, AI changes). Groups are compared field by field; a missing value and `null` are the same. Keys that are not
+ * AI changes). Groups are compared field by field; a missing value and `null` are the same. Keys that are not
  * fields (system values) are ignored. A json field whose check describes its changes lists them, with the value's words
  * in `locale` (`describeValueChanges`; none listed: nothing a person would see changed); any other field changes as a
  * whole.

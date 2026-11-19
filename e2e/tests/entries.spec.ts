@@ -131,9 +131,10 @@ test('lets the button labels give way before a long title between 576 and 896 px
   const heading = editor.getByRole('heading', { name: title })
   const saveLabel = editor.getByText('Concept opslaan', { exact: true })
 
-  // Below 1024 px the sidebar is a drawer, so the editor is as wide as the window. At 600 px the labels would leave
-  // the title under 160 px: they give way, the title keeps at least that. At 860 px there is room for both.
-  for (const { width, labels } of [{ width: 600, labels: false }, { width: 860, labels: true }]) {
+  // Below 1024 px the sidebar is a drawer, so the editor is as wide as the window. Under 576 px the buttons show icons
+  // only; at 860 px there is room for the labels and the title. (Labels giving way to the title between 576 and 896 px
+  // needs more buttons than core's own: the editorial plugin's entry actions add them.)
+  for (const { width, labels } of [{ width: 560, labels: false }, { width: 860, labels: true }]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`/collections/entry-probe-posts/${post.id}`)
     await expect(heading).toBeVisible()

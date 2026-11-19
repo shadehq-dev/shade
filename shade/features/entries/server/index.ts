@@ -20,7 +20,12 @@ export { entryIdsPage, readSearchSource, type EntrySearchSource, type SearchVers
 export { registerEntrySearch, type EntrySearchRequest, type EntrySearcher } from './search-registry.ts'
 // What an instance's export reads of each collection (decision 0003 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
-export { registerKeptVersions, type KeptVersions } from './kept-data.ts'
+// The versions something waits to publish (E4 point 2): core's parts register theirs, plugins through `keptVersions`.
+export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
+// Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.
+export { publishMany, type PublishManyItem, type PublishManyOptions } from './publish-many.ts'
+export { deferredContext } from './deferred.ts'
+export { reasonOf } from './failure-reason.ts'
 // Entry limits of custom roles (decision 0006 point 17): for what other parts do to one entry.
 export { assertMayChangeEntry } from './entry-groups.ts'
 // The trash (decision 0005 point 14): each entry's mark, for the Trash screen and retention's `trash` kind (`features/trash`).

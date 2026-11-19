@@ -7,7 +7,8 @@
         "openInEditor": "Openen in de editor",
         "viewChanges": "Wijzigingen bekijken",
         "revert": "Terugdraaien",
-        "label": "Acties voor {title}"
+        "label": "Acties voor {title}",
+        "publish": "Publiceren"
       },
       "columns": {
         "page": "Gewijzigd",
@@ -35,7 +36,9 @@
         "none": "Niets gewijzigd ten opzichte van de vorige versie."
       },
       "emptyAwaiting": "Er wachten geen AI-wijzigingen op een review.",
-      "showAll": "Alle wijzigingen tonen"
+      "showAll": "Alle wijzigingen tonen",
+      "published": "{title} is gepubliceerd",
+      "publishFailed": "Publiceren mislukt"
     },
     "errors": {
       "aiCannotRevert": "AI-accounts kunnen AI-wijzigingen niet terugdraaien",

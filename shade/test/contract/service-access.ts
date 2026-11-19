@@ -10,9 +10,6 @@
  * - `signedIn`: refuses an anonymous caller (UNAUTHORIZED) before it reads anything; what it then shows or changes is
  *   the caller's own, or filtered by the caller's rights.
  * - `refuses`: refuses with these codes before it reads anything, for the reason given.
- * - `readsFirst`: refuses an anonymous caller (UNAUTHORIZED) before it reads anything, then reads its target, because
- *   the target decides which permission applies (a review request's collection), and checks that permission; the test
- *   checks the first and that its own code calls a permission check.
  * - `open`: needs no actor, on purpose, for the reason given.
  * - `internal`: takes a database (or a context with only one) and no actor, so it cannot check one: for the reason
  *   given, every caller checks first. The test holds every such export to this kind, so each is decided on purpose.
@@ -22,14 +19,12 @@ type Code = 'UNAUTHORIZED' | 'FORBIDDEN'
 
 export type ServiceAccess
   = | { kind: 'refuses', anonymous: Code, noRights?: Code, args?: readonly unknown[], why?: string }
-    | { kind: 'readsFirst', why: string }
     | { kind: 'open', why: string }
     | { kind: 'internal', why: string }
 
 const checks = (...args: unknown[]): ServiceAccess => ({ kind: 'refuses', anonymous: 'UNAUTHORIZED', noRights: 'FORBIDDEN', args })
 const signedIn = (...args: unknown[]): ServiceAccess => ({ kind: 'refuses', anonymous: 'UNAUTHORIZED', args })
 const refuses = (anonymous: Code, noRights: Code | undefined, why: string, args: unknown[] = []): ServiceAccess => ({ kind: 'refuses', anonymous, ...(noRights ? { noRights } : {}), args, why })
-const readsFirst = (why: string): ServiceAccess => ({ kind: 'readsFirst', why })
 const open = (why: string): ServiceAccess => ({ kind: 'open', why })
 const internal = (why: string): ServiceAccess => ({ kind: 'internal', why })
 
@@ -47,14 +42,12 @@ const CORE_WORK = 'core\'s own work outside a request (a job or the server), wit
 
 export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Permission checks first.
-  addToRelease: checks(),
   approvalPasskeyOptions: checks({ approvalsOn: true }, {}),
   approvalReview: checks({ approvalsOn: true }, {}, 'x'),
   approvePluginPackage: checks({ approvalsOn: true }, {}, 'x', {}),
   approveProgram: checks({}, 'x', {}),
   confirmTakeData: checks({ kind: 'backup', action: 'backups.download' }, {}, {}),
   createEntryPreview: checks(PROBE_COLLECTION, ID, {}),
-  createReleasePreview: checks(ID, {}),
   listDownloadableBackups: checks(null),
   listPreviewShares: checks({ collection: PROBE_COLLECTION, entryId: ID }),
   createChannel: checks(),
@@ -63,6 +56,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listChannelKinds: checks(),
   listChannels: checks(),
   previewFrontends: checks(),
+  createSetPreview: checks({ subject: 'release-1' }),
+  listSetPreviewShares: checks('set-1'),
   previewLinkFor: checks({ subject: 'page', versionId: ID }),
   readContentPreview: checks({ token: 'x' }),
   revokePreviewShare: checks(ID),
@@ -90,8 +85,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   createPurgeTarget: checks(),
   clearCachesNow: checks(),
   createPreviewToken: checks(),
-  createRelease: checks(),
-  createSchedule: checks({ target: { type: 'entry', collection: PROBE_COLLECTION, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' }),
   createTeamGroup: checks(),
   createTeamMember: checks(),
   createWebhookEndpoint: checks(),
@@ -132,7 +125,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   findEntriesBySlug: checks(PROBE_COLLECTION, ['a-slug']),
   getEntryText: checks(PROBE_COLLECTION, ID, 'en'),
   deletePluginBackup: checks(),
-  deleteRelease: checks(),
   deleteTeamMember: checks(),
   deleteAccount: checks(),
   deleteWebhookEndpoint: checks(),
@@ -159,7 +151,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   getPublicMediaById: checks(),
   getPublicSettings: checks(),
   getPublicSite: checks(),
-  getRelease: checks(),
   getRetention: checks(),
   getSettings: checks(),
   getSingleton: checks(PROBE_COLLECTION),
@@ -172,7 +163,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   installPluginPackage: checks(),
   instanceTrust: checks({ trustedPluginKeys: [], pluginApprovals: false, devPlugins: [] }),
   listAiChanges: checks(),
-  pendingAiChanges: checks(),
   listAlerts: checks(),
   listApiTokens: checks(),
   listTokenRequests: checks(ID),
@@ -229,18 +219,13 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listProcessStatus: checks(),
   listPublicEntries: checks(PROBE_COLLECTION),
   listPublishedSummaries: checks(PROBE_COLLECTION, {}),
-  listReleases: checks(),
   lockKey: open('takes the calling plugin\'s own advisory lock in the transaction it is given, reading and changing nothing; it refuses a context SHADE did not make for a plugin and never reaches SHADE\'s own keys (concurrency pass CP5)'),
-  lockOpen: internal('locks an open release inside the transaction of a service that checked first (createSchedule, the release services)'),
-  listReviewRequests: checks({ collection: PROBE_COLLECTION, id: ID }),
-  listSchedules: checks({ type: 'entry', collection: PROBE_COLLECTION, id: ID }),
   listPrograms: checks(),
   listUntrustedPluginPages: checks(),
   listGivableRoles: checks(),
   listTeamGroups: checks(),
   listTeamMembers: checks(),
   listAccountRoleOptions: checks(),
-  markTranslationDone: checks(PROBE_COLLECTION, ID, { locale: 'en', path: 'title' }),
   listAccountRoleGrants: checks(),
   listAccounts: checks(),
   listWebhookDeliveries: checks(),
@@ -250,15 +235,13 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginPackagesSite: checks(),
   previewPurge: checks(),
   publishEntry: checks(PROBE_COLLECTION, ID),
-  publishRelease: checks(),
+  publishMany: refuses('UNAUTHORIZED', undefined, 'each item\'s publish service checks its own permission as the actor, and a refusal is that item\'s issue: nothing goes live (E4 point 1)', [[{ key: 'a', collection: PROBE_COLLECTION, id: ID, action: 'publish' }]]),
   purgeExpired: checks(),
   raiseAlert: checks('plugin-health', { count: 1, items: [], actorIds: [] }),
   readContext: checks(),
   readPluginModel: checks(),
   reauthenticateForApproval: checks({ approvalsOn: true }, {}, {}),
   registerProgram: checks(),
-  releaseOfItem: checks(),
-  removeFromRelease: checks(),
   removePluginPackage: checks(),
   removeUntrustedPlugin: checks(),
   replaceMedia: checks(),
@@ -299,7 +282,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   startProgram: checks('x'),
   stopProgram: checks('x'),
   submitForApproval: checks({ approvalsOn: true }, {}),
-  submitForReview: checks({ collection: PROBE_COLLECTION, id: ID }),
   switchPlugin: checks(),
   takeAccountRole: checks(),
   turnOffPlugin: checks(),
@@ -318,7 +300,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   reportBuildHooks: checks(),
   updateMedia: checks(),
   updatePluginSettings: checks(),
-  updateRelease: checks(),
   updateRetention: checks(),
   updateSettings: checks(),
   updateUntrustedPluginSettings: checks(),
@@ -335,10 +316,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   backgroundWorkStatus: signedIn({ here: false }),
   changePassword: signedIn(),
   confirmTwoFactor: signedIn(),
-  countReviewQueue: signedIn(),
   disableTwoFactor: signedIn(),
   getCurrentTeamMember: signedIn(),
-  getReviewQueue: signedIn(),
   getSwitches: signedIn(),
   listEnabledPlugins: signedIn(),
   listOffFeatures: signedIn(),
@@ -368,10 +347,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   getPluginSettings: refuses('FORBIDDEN', 'FORBIDDEN', 'a plugin\'s settings, for that plugin\'s own code only (decision 0009)'),
 
   // The target decides the permission.
-  approveReview: readsFirst('the review request\'s collection decides the permission'),
-  cancelSchedule: readsFirst('the schedule\'s target decides the permission'),
-  sendBackReview: readsFirst('the review request\'s collection decides the permission'),
-  withdrawReview: readsFirst('the review request\'s collection decides the permission, and its submitter may withdraw it'),
 
   // No actor, on purpose.
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
@@ -436,7 +411,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   resolveApiToken: open('finds who is calling: the token is the proof'),
   resolveApiTokenUse: open('finds who is calling, with the token\'s id for its recent calls: the token is the proof'),
   resolveSession: open('finds who is calling: the session cookie is the proof'),
-  runDueSchedules: open(`${CORE_WORK}; each schedule runs as the editor who made it, checked again`),
   checkEmailEvents: open(CORE_WORK),
   recordSuppression: internal('a confirmed bounce or complaint, recorded by the email service itself (decision 0010 point 29)'),
   suppressedAmong: internal('read by the email service before it sends (decision 0010 point 29)'),
@@ -611,7 +585,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   runFeatureHealth: internal(`${CORE_WORK}: pauses an optional feature that keeps failing as the system and raises the alert (decision 0004 point 20.6)`),
   runHealthChecks: internal(`${CORE_WORK}: calls each plugin's own health check as the plugin's own actor, and raises the alert as the system (decision 0010 point 23)`),
   sandboxCall: internal('the sandbox bridge, authenticated by its per-start secret; each method checks the plugin\'s consented capabilities, and content is read as the most limited role'),
-  scheduledPublishSchedule: internal(CORE_WORK),
   settleJob: internal(`${CORE_WORK}: the worker's consumer removes a done job from the outbox (decision 0010 point 19)`),
   startIdempotent: internal(PROTECTION),
   storePackage: internal('stores a checked server package inside the transaction of a service that checked already (installing or approving, decision 0007)'),
@@ -621,6 +594,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   touchProcessStatus: internal(`${CORE_WORK}: the worker marks its processes' rows as seen`),
   untrustedPluginsVersion: internal(PLUGIN_LOADER),
   untrustedSwitchState: internal(PLUGIN_LOADER),
-  versionsAwaitingPublish: internal('the version ids a release, schedule or review holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
+  assertMayChangeEntry: refuses('UNAUTHORIZED', undefined, 'the entry limit of the actor for one entry (decision 0006 point 17), after the permission check of the caller; an actor without a limit passes', [PROBE_COLLECTION, ID, 'update']),
+  lockLatestVersion: internal('the latest version of an entry, its row locked in the caller\'s transaction, read by a service that checked already before it keeps that version (decision 0012 point 3)'),
+  versionsAwaitingPublish: internal('the version ids a release, schedule, review or plugin holds for an entry, read by a plugin\'s save inside its own checked service (decision 0013); ids only, no content'),
   accountRolesFor: internal('a user\'s roles for a plugin, read by a user route that knows its user already (decision 0011)')
 }

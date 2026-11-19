@@ -37,11 +37,8 @@ import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
 import * as previews from '../http/controllers/previews.ts'
 import * as purgeTargets from '../http/controllers/purge-targets.ts'
-import * as releases from '../http/controllers/releases.ts'
-import * as reviews from '../http/controllers/reviews.ts'
 import * as groups from '../http/controllers/groups.ts'
 import * as roles from '../http/controllers/roles.ts'
-import * as schedules from '../http/controllers/schedules.ts'
 import * as search from '../http/controllers/search.ts'
 import * as programs from '../http/controllers/programs.ts'
 import * as settings from '../http/controllers/settings.ts'
@@ -121,10 +118,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/collections/:slug/:id/groups', collections.groups)
     .put('/collections/:slug/:id/groups', collections.setGroups)
 
-  // Core previews (C14): a team member signed in makes a preview or share link of an entry or a release, or revokes a
-  // share; never with a token.
+  // Core previews (C14): a team member signed in makes a preview or share link of an entry, or revokes a share; never with a token.
   personal.post('/collections/:slug/:id/preview', previews.entry)
-    .post('/releases/:id/preview', previews.release)
     .delete('/previews/shares/:id', previews.revoke)
 
   // Roles (decision 0006, decision 0050): custom and plugin roles, the built-in ones read only, and "why can't they".
@@ -167,20 +162,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/rebuild', search.rebuildStatus)
     .post('/rebuild', search.rebuild))
 
-  // Scheduled publishing (decision 0012).
-  api.get('/schedules', schedules.index)
-    .post('/schedules', schedules.store)
-    .post('/schedules/:id/cancel', schedules.cancel)
-
-  // Review workflows (decision 0012).
-  api.get('/reviews', reviews.queue)
-    .get('/reviews/count', reviews.count)
-    .get('/reviews/for', reviews.forItem)
-    .post('/reviews', reviews.submit)
-    .post('/reviews/:id/approve', reviews.approve)
-    .post('/reviews/:id/send-back', reviews.sendBack)
-    .post('/reviews/:id/withdraw', reviews.withdraw)
-
   // Frontends besides SHADE's own site (decision 0017).
   api.get('/frontends', frontends.index)
     .post('/frontends', frontends.store)
@@ -197,20 +178,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('content'), rateLimit(LIMITS.buildReport)] })
     .post('/:id/builds/report', purgeTargets.report)
 
-  // Releases (decision 0012).
-  api.get('/releases', releases.index)
-    .get('/releases/for', releases.forItem)
-    .post('/releases', releases.store)
-    .get('/releases/:id', releases.show)
-    .put('/releases/:id', releases.update)
-    .delete('/releases/:id', releases.destroy)
-    .post('/releases/:id/items', releases.addItem)
-    .delete('/releases/:id/items/:itemId', releases.removeItem)
-    .post('/releases/:id/publish', releases.publish)
-  // Core previews (C14): the frontends that preview, and the share links of an entry or a release.
+  // Core previews (C14): the frontends that preview, and the share links of an entry.
   api.get('/previews/frontends', previews.frontends)
     .get('/collections/:slug/:id/preview-shares', previews.entryShares)
-    .get('/releases/:id/preview-shares', previews.releaseShares)
 
   // AI changes.
   api.get('/ai-changes', ai.changes)
@@ -255,7 +225,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id', collections.destroy)
     .post('/:id/publish', collections.publish)
     .post('/:id/unpublish', collections.unpublish)
-    .post('/:id/translations/done', collections.translationDone)
     .get('/:id/versions', collections.versions)
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
