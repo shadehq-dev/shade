@@ -26,7 +26,7 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
     snapshot, or count live while it is stale (older than two rounds, or taken before email's day began). `hasRoom`
     answers without refusing (email, accounts). `assertTeamRoom(db, actor)`: the database limit, for
     the team's roles only;
-  - `countRequest(counters)`: one hit per content or user API request, per UTC hour, on the counters port;
+  - `countRequest(counters)`: one hit per content or account API request, per UTC hour, on the counters port;
   - `takeUsageSnapshot`: the database size (`pg_database_size`), entries, emails today, queued jobs and the last two
     hours' requests; run by the core schedule `limits.snapshot` (`server/schedule.ts`, every 5 minutes);
   - `getUsage(ctx)` (`settings.read`) for the Usage card, `usageForMetrics` for the gauges, `limitsToAlert` for the

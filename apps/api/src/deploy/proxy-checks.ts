@@ -44,7 +44,7 @@ export function parseProxy(value: string): { host: string, port: number } {
   return { host: match[1]!, port }
 }
 
-/** The domains SHADE answers on, from its addresses: the API's, the admin's and the user API's (the site's), over https. */
+/** The domains SHADE answers on, from its addresses: the API's, the admin's and the account API's (the site's), over https. */
 export function proxyDomains(env: NodeJS.ProcessEnv): string[] {
   const hosts = ['SHADE_API_URL', 'SHADE_ADMIN_URL', 'SHADE_ACCOUNT_URL'].flatMap((name) => {
     try {

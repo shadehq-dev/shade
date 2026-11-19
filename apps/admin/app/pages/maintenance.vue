@@ -16,8 +16,8 @@ useHead({ title: () => t('app.maintenance.backSoon') })
 async function tryAgain() {
   checking.value = true
   try {
-    const user = await session.fetch({ force: true })
-    if (user) await navigateTo('/')
+    const teamMember = await session.fetch({ force: true })
+    if (teamMember) await navigateTo('/')
     else if (!maintenance.closed.value) await navigateTo('/login')
   } finally {
     checking.value = false

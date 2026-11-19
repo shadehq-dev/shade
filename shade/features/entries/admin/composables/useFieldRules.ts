@@ -7,9 +7,9 @@ import { roleView, type FieldRule } from '../../../../kernel/permissions.ts'
  * A convenience for the screens: the API leaves hidden fields out and refuses changes to the others.
  */
 export function useFieldRules(collection: MaybeRefOrGetter<string>) {
-  const { user } = useSession()
+  const { teamMember } = useSession()
   return computed<Readonly<Record<string, FieldRule>>>(() => {
-    const current = user.value
+    const current = teamMember.value
     const grants = current?.role === 'editor' ? current.customRole?.grants : undefined
     return grants ? roleView(grants).fieldRules[toValue(collection)] ?? {} : {}
   })

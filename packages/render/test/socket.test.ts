@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('socketAddress and backoff', () => {
-  it('turns the user API address into a ws address with the path\'s parameters filled in and encoded', () => {
+  it('turns the account API address into a ws address with the path\'s parameters filled in and encoded', () => {
     expect(socketAddress('https://api.example.org', 'chat', '/rooms/:room/live', { room: 'a b' })).toBe('wss://api.example.org/api/v1/account/chat/rooms/a%20b/live')
     expect(socketAddress('http://localhost:4000', 'chat', '/live', {})).toBe('ws://localhost:4000/api/v1/account/chat/live')
   })

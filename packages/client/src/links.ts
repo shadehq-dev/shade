@@ -20,7 +20,7 @@ export interface LinkFields {
 }
 
 export interface LinkCallOptions {
-  /** Where SHADE's user API is: the frontend's own origin (`''`, the default) or SHADE's address. */
+  /** Where SHADE's account API is: the frontend's own origin (`''`, the default) or SHADE's address. */
   baseUrl?: string
   /** Custom fetch (tests, a server). Defaults to the global fetch. */
   fetch?: typeof fetch

@@ -72,7 +72,7 @@ export const PARTS: Record<string, Part> = {
   // The plugins' cache in Redis (decision 0003 point 3): cleared by the content events of entries, media and settings.
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
   // Providers and people (decision 0004 point 5): accounts beside the team.
-  'accounts': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'accounts: accounts on the frontends and their user roles' },
+  'accounts': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'accounts: accounts on the frontends and their user roles' },
 
   // The business layer (decision 0055): facts several product plugins must agree on, in `business/<name>/`, always on.
   'codes': { layer: 'business', uses: ['contacts'], role: 'codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0055 point 7.8)' },
@@ -160,3 +160,11 @@ export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redi
  * them, and every other part asks the team (`teamMemberNames`, `teamMembersOf`, `activeAdmins`, …).
  */
 export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'team', teamRoles: 'team' }
+
+/**
+ * The two sides of the wall (AC1b, decision 0004 point 18): the team's part and the accounts' part never import each
+ * other, and neither may `use` the other in the map. What both need is below them, in the kernel (`kernel/passwords.ts`
+ * for the password hashing), or is put together by an entry layer: the API's controllers (the admin's list of an
+ * account's roles with the names of the admins who gave them). Never accepted, never in the baseline.
+ */
+export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]

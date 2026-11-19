@@ -10,7 +10,7 @@ import { answerServerIsland, deferServerIslands } from '../../packages/client/sr
 /*
  * A static page's deferred server islands in a real browser (decision 0017), for Next, Nuxt and SvelteKit: each
  * framework renders the page with its islands as placeholders and hydrates it, and the islands' loader fills each from
- * the site's island route (the real `answerServerIsland`, the user API's session faked by the cookie the browser
+ * the site's island route (the real `answerServerIsland`, the account API's session faked by the cookie the browser
  * sends). It must fill them for whoever is signed in, for nobody without the cookie, without a hydration mismatch, and
  * leave a placeholder the route refuses empty.
  */
@@ -52,7 +52,7 @@ async function open(page: Page, framework: Framework, { signedIn, tamper = false
     if (path === `${base.replace(/\/$/, '')}/shade-island`) {
       const headers = await request.allHeaders()
       asked.push(new URL(request.url()).origin)
-      const session = async () => Response.json(headers.cookie?.includes(`${COOKIE}=e2e`) ? { user: { id: 'u1', name: 'Sam' } } : null)
+      const session = async () => Response.json(headers.cookie?.includes(`${COOKIE}=e2e`) ? { account: { id: 'u1', name: 'Sam' } } : null)
       const answer = await answerServerIsland(new Request(request.url(), { method: request.method(), headers }), { secret: SECRET, accountApi: { SHADE_API_URL: 'https://admin.example' }, fetcher: session as unknown as typeof fetch })
       return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: await answer.text() })
     }

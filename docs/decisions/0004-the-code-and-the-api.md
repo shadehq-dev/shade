@@ -208,8 +208,17 @@ What changed against the old records:
     `publishing/server/schedules.ts` is `scheduled-publications.ts`, appointments' account roles `staff` and `manager`
     are `host` and `booking-manager`, the Settings group People is split into Team and Accounts & contacts (the
     contacts screen is Contacts, at `/contacts`), and the docs folder `users-and-security` is `people-and-security`.
-    "Member" is never used bare. Still to do in AC1b: the structure that keeps the sides apart (branded ids, the
-    architecture rule, a word check) and the team side's own use of "user" in code.
+    "Member" is never used bare.
+
+    The structure pull request (batch AC1b, 19 November 2026) then kept the two sides apart. Better Auth's team tables are
+    `team_logins`, `team_sessions`, `team_verifications`, `team_two_factors` and `team_passkeys` (were `auth_users`,
+    `auth_sessions`, `auth_verifications`, `auth_two_factors` and `auth_passkeys`); the team's own "user" in code is
+    "team member" (`useSession().teamMember`, `TeamMemberMenu.vue`, the admin's locals), Better Auth's own `user` apart;
+    the account action's state key in a page tree is `account` (was `user`). The team and accounts parts never import each
+    other (`SEPARATE_PARTS`; the password hashing is `kernel/passwords.ts`, and the names of the admins who gave an
+    account its roles are put in by the API's controller), ids carry their side (`TeamMemberId`, `AccountId`, `GroupId`,
+    `OrganisationId` in `kernel/identity/ids.ts`; the accounts' role services take an `AccountId`), and `pnpm lint` runs
+    the word check (`scripts/words.mjs`).
 13. **The admin is a static single-page app** (`apps/admin`, Nuxt, `nuxt generate`), served by the API with the admin's
     security headers on one address by default. Better Auth and passkeys need the admin and the team's API on one
     origin: the session cookie is httpOnly and SameSite=Lax, and passkeys are bound to `SHADE_ADMIN_URL`'s host. So

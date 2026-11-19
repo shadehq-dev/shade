@@ -22,7 +22,7 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   `server/manifest.ts`), each a `view` and a `redeem` that answer a `LinkView` (`shared/codes.ts`: `status` open,
   closed or invalid, `language`, `title`, `text`, an `action` with one button after an optional choice); `issueLink`
   (`{ token, url }`, only for a declared purpose); `linkUrl` (the frontend's links page through `registerLinkLanding`,
-  which publishing's frontends register, else SHADE's own page on the user API); `viewLink` and `useLink` (the token
+  which publishing's frontends register, else SHADE's own page on the account API); `viewLink` and `useLink` (the token
   checked, the owner's view or redeem with `use`, which uses the link in the owner's transaction; anything that does
   not work answers the same `invalid` view in the site's language).
 - `server/landing.ts`: SHADE's own page for a `LinkView` (no script; one stylesheet on the site's theme variables, the

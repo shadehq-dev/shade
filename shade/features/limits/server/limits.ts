@@ -143,7 +143,7 @@ export async function hasRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-request
   }
 }
 
-/** One request to the content API or the user API, counted in Redis for its hour (point 5). Never throws. */
+/** One request to the content API or the account API, counted in Redis for its hour (point 5). Never throws. */
 export async function countRequest(counters: Counters | undefined, now = new Date()): Promise<void> {
   if (!counters) return
   await counters.hit(`usage:requests:${hourOf(now)}`, { limit: Number.MAX_SAFE_INTEGER, windowMs: REQUEST_COUNTER_MS }).catch(() => {})

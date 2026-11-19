@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
+import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
@@ -39,6 +39,13 @@ describe('SHADE’s architecture', () => {
     const found = movedParts(graph)
     expect(found, `The website's parts (${MOVED_PARTS.join(', ')}) are the website plugin's:\n${list(found)}`).toEqual([])
     for (const part of MOVED_PARTS) expect(PARTS[part], `map.ts maps "${part}"`).toBeUndefined()
+  })
+
+  // AC1b: the team and the accounts stand on two sides of a wall.
+  it('has no import between the team part and the accounts part', () => {
+    const found = crossedSides(graph)
+    expect(found, `The team and the accounts never import each other (map.ts, SEPARATE_PARTS):
+${list(found)}`).toEqual([])
   })
 
   // Decision 0004 point 20.1: the front-door baseline is zero and stays there, even if the rules change.
@@ -117,6 +124,18 @@ describe('the architecture checks', () => {
     expect(mayUse(parts, 'entries', 'money')).toBe(true)
     expect(mayUse(parts, 'audit', 'money')).toBe(false)
     expect(mayUse(parts, 'money', 'entries')).toBe(false)
+  })
+
+  it('finds an import across the wall, and a map line that joins the two sides', () => {
+    expect(crossedSides(graph([
+      ['features/accounts/server/auth.ts', 'features/team/server/index.ts'],
+      ['features/team/server/team.ts', 'features/accounts/server/index.ts'],
+      ['features/team/server/team.ts', 'features/audit/server/index.ts']
+    ]))).toEqual([
+      'features/accounts/server/auth.ts -> features/team/server/index.ts',
+      'features/team/server/team.ts -> features/accounts/server/index.ts'
+    ])
+    expect(crossedSides(graph([]), [['team', 'accounts']], { team: { layer: 'foundation', uses: ['accounts'], role: 'x' }, accounts: { layer: 'foundation', role: 'y' } })).toEqual(['map: team uses accounts'])
   })
 
   it('finds a website part in core and every import of one (decision 0013)', () => {

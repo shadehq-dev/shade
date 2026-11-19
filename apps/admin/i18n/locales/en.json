@@ -112,7 +112,7 @@
   },
   "app": {
     "skipToContent": "Skip to content",
-    "userMenu": {
+    "teamMemberMenu": {
       "account": "My profile",
       "appearance": "Appearance",
       "light": "Light",

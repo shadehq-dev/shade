@@ -17,7 +17,7 @@ export interface SiteRedirect {
 const SAFE = /^[^\s"'`{}\\]+$/
 
 /**
- * Paths the site's server answers itself: the user API, server islands (Astro's, and the island route the Cloudflare
+ * Paths the site's server answers itself: the account API, server islands (Astro's, and the island route the Cloudflare
  * Worker answers), built assets and the preview. A redirect from one would take sign-in, personal blocks, scripts or
  * previews away.
  */

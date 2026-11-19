@@ -4,7 +4,7 @@
       "tooLarge": "A file is at most 25 MB",
       "notBytes": "A file is bytes (a Uint8Array)",
       "contentType": "A file needs its content type, such as application/pdf",
-      "notPerUser": "Files are not kept per user: use personal \"person\", and find and erase them in the plugin's personalData part",
+      "notPerUser": "Files are not kept per account: use personal \"person\", and find and erase them in the plugin's personalData part",
       "pluginsOwn": "Private files are a plugin's own: use the context SHADE gave the plugin's code"
     }
   }

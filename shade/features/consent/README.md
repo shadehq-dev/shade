@@ -39,7 +39,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
 - Proof (decision 0018 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
  . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
   version; each category with its texts in every language) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
-  receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
+  receipt that answers exactly the configuration's categories and versions where one needs proof (the account API's
   `POST /api/v1/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
   `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
   `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`; the newest 100) for the Privacy screen
@@ -86,7 +86,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   with nothing else kept; found and erased by its id, admins only, audited without it; erased with the account; 3
   years, fixed. The `askWhen` cases are in `manifest.test.ts`, and analytics' setting in its own tests.
 - `e2e/tests/privacy.spec.ts`, "an admin finds and deletes a visitor's consent receipts …": receipts sent through the
-  user API with the published configuration, found by their reference on the Privacy screen, deleted, and the
+  account API with the published configuration, found by their reference on the Privacy screen, deleted, and the
   banner's versions listed.
 - `shade/test/kernel/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the
   categories of plugins that are on, in the page's language, and none when the plugin is off.

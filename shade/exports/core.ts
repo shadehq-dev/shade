@@ -22,18 +22,17 @@ export { pluginActor, pluginReader } from '../kernel/actor.ts'
 export { systemActor } from '../kernel/actor.ts'
 export * from '../features/team/server/auth-loader.ts'
 // Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
+export { generateToken, hashToken } from '../features/team/server/crypto.ts'
 export {
   DEFAULT_PASSWORD_HASH_CONCURRENCY,
-  generateToken,
   hashPassword,
-  hashToken,
   limitPasswordHashing,
   PASSWORD_HASH_LINE,
   passwordHashing,
   verifyPassword,
   type PasswordHashLine,
   type PasswordHashOptions
-} from '../features/team/server/crypto.ts'
+} from '../kernel/passwords.ts'
 export * from '../features/publishing/server/rebuild-trigger.ts'
 export * from '../kernel/errors.ts'
 export * from '../kernel/read-capped.ts'
@@ -176,6 +175,7 @@ export * from '../features/team/server/team.ts'
 export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenCall, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export * from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
+export { teamMemberNames } from '../features/team/server/directory.ts'
 export * from '../features/team/server/password-links.ts'
 // The one way a copy of the instance's data leaves it (decision 0003 point 10), and its producers (`backupDataProducer`).
 export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../features/team/server/take-data.ts'

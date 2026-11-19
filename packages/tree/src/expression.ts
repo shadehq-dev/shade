@@ -38,7 +38,7 @@ export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRef
 /**
  * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it.
  * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0013),
- *   `site` and `page` (`PAGE_TYPE`: the page in each language, editor plan C5c) everywhere; `visitor` (the user's allow-listed projection, editor plan rule 2) only inside a
+ *   `site` and `page` (`PAGE_TYPE`: the page in each language, editor plan C5c) everywhere; `visitor` (the account's allow-listed projection, editor plan rule 2) only inside a
  *   server island, because a static page has no visitor and a client island's content reaches the browser as it is
  *   (it gets the visitor's data only through a server island around the part that shows it); `props` only in a
  *   component's own tree; `state` only inside a client island; `event` (the element an event runs for) only in an
@@ -148,7 +148,7 @@ export interface TypeEnvironment {
   site?: ObjectType
   /** The page itself (`PAGE_TYPE`). */
   page?: ObjectType
-  /** The user's allow-listed projection (editor plan rule 2), in server islands only. */
+  /** The account's allow-listed projection (editor plan rule 2), in server islands only. */
   visitor?: ObjectType
   /** A component's properties, in its own tree (`propertyTypes` maps an interface to them). */
   props?: ObjectType
@@ -204,7 +204,7 @@ export const SEARCH_RESULT_TYPE: ObjectType = t.object({ title: t.text, url: t.u
  */
 export const PAGE_TYPE: ObjectType = t.object({ id: t.text, language: t.text, languages: t.list(t.object({ code: t.text, name: t.text, url: t.url, current: t.boolean })) })
 
-/** Who is signed in, as an `account` state holds it (the account action's `user`). */
+/** Who is signed in, as an `account` state holds it (the account action's `account`). */
 export const ACCOUNT_USER_TYPE: ObjectType = t.object({ name: t.text, email: t.text })
 
 /** What a socket state holds: how the connection is, how many messages came and the last one's type. */

@@ -11,7 +11,7 @@
       },
       "columns": {
         "page": "Changed",
-        "aiUser": "AI user",
+        "aiTeamMember": "AI team member",
         "note": "Note",
         "when": "When",
         "state": "State"

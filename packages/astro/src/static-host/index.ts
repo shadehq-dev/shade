@@ -11,7 +11,7 @@ export { STATIC_HOSTS, type StaticHostName } from './files.ts'
 export interface StaticHostOptions {
   host: StaticHostName
   /**
-   * Netlify only: SHADE's user API, which `/api/v1/account/*` goes to; default `ACCOUNT_API_URL`. On Cloudflare the Worker
+   * Netlify only: SHADE's account API, which `/api/v1/account/*` goes to; default `ACCOUNT_API_URL`. On Cloudflare the Worker
    * reads it when a request comes in (`wrangler.jsonc`), never the build.
    */
   accountApiUrl?: string

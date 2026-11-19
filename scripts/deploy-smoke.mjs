@@ -282,7 +282,7 @@ try {
   const created = compose(['exec', '-T', 'shade', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
   check('small: create-admin makes the first admin', created.status === 0, created.stderr || created.stdout)
   // The admin's page, signing in, an upload into the data volume, the file served, the content API with a read token,
-  // and the visitor routes (security.txt, the user API), all from the one container.
+  // and the visitor routes (security.txt, the account API), all from the one container.
   const flow = inside('shade', `
     const base = 'http://127.0.0.1:4000'
     const origin = ${JSON.stringify(SHADE_API_URL)}

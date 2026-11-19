@@ -153,7 +153,7 @@
         "accounts": {
           "confirm": {
             "title": "Confirm the email address",
-            "description": "A user who signed up confirms their address."
+            "description": "An account that signed up confirms its address."
           },
           "account-exists": {
             "title": "Account already exists",
@@ -161,7 +161,7 @@
           },
           "password-reset": {
             "title": "Password reset",
-            "description": "A user asked for a new password."
+            "description": "An account asked for a new password."
           }
         },
         "alerts": {

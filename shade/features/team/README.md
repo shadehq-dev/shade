@@ -25,9 +25,9 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     `userId`)
 - **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `team_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
 - **Tables**: `team_members` (`teamMembers`; email, name, role, active, last_login_at, locale…), `team_links` (SHADE's
-  own password, email-change and passkey-leave links), plus Better Auth's `auth_users` (its copy of a member with a
-  password: address, name, `email_verified`, `image`, `two_factor_enabled`), `auth_sessions`, `team_credentials`,
-  `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
+  own password, email-change and passkey-leave links), plus Better Auth's `team_logins` (its copy of a member with a
+  password: address, name, `email_verified`, `image`, `two_factor_enabled`), `team_sessions`, `team_credentials`,
+  `team_verifications`, `team_two_factors`, `team_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
   (decision 0008), which no account can have: the team schemas take `TeamRole`.
 - **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
@@ -157,7 +157,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   dispatcher recorded there (`bindRequestMember` and `requestMemberOf` in `kernel/context.ts`; a cookie, never a token),
   `actAsTeamMember` gives a job the member's actor as they are now (refused for another plugin's run, an ended one, a
   member no longer active, an untrusted plugin), `endMemberRun` ends it; a plugin's runs go with its uninstall
-  (`registerPluginOwnedData`). In the SDK, experimental; the import plugin is the first user. Tested in
+  (`registerPluginOwnedData`). In the SDK, experimental; the import plugin is the first to use it. Tested in
   `shade/test/features/team/server/member-runs.test.ts`.
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
@@ -165,7 +165,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
 
 - `shade/test/features/team/server/roles.test.ts` (Postgres): what a role may hold; an editor with a role has exactly
   its actions (a plain editor keeps the defaults); the role reaches the session from a real sign-in; changes apply at
-  once and the role is cleared for non-editors; admins' and unknown actions, taken keys, roles for AI users and
+  once and the role is cleared for non-editors; admins' and unknown actions, taken keys, roles for AI team members and
   deleting a role in use are refused; field rules kept, audited, reaching the check and the session, refused for a
   field or collection that does not exist and on a plugin's role; entry limits kept, audited, reaching the check,
   refused for a collection that does not exist or a singleton.
@@ -198,12 +198,12 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   the member or token made and audited via `cli`, core's rules kept (an MCP token for an AI account only, an automation
   token's actions), the token written to a new file or printed only when asked, never over a file.
 - `shade/test/features/team/server/password-links.test.ts` also: inviting on create (refused without email, with a
-  password or for AI users); own name, and own email confirmed from the new address; no resetting your own
+  password or for AI team members); own name, and own email confirmed from the new address; no resetting your own
   two-factor.
 - `e2e/tests/team.spec.ts`: the three tabs filter by role (and set `?role=`); creating an editor from the Editors
   tab; the invitation ticked by default (and gone once a password is typed); your own role locked; *Set password*,
   then that editor refused the Team and API tokens screens; deactivation ends their session.
-  `e2e/tests/team-profile.spec.ts`: changing your own name (the user menu follows at once); an email change refused with a wrong password, then sent;
+  `e2e/tests/team-profile.spec.ts`: changing your own name (the team member menu follows at once); an email change refused with a wrong password, then sent;
   an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin
   resetting someone's two-factor on the Team screen, after which the password is enough.
   `shade/test/features/team/server/team.test.ts`: the account steps' password checks (`countPasswordCheck`,
@@ -240,7 +240,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   Every scrypt call waits its turn: at most `DEFAULT_PASSWORD_HASH_CONCURRENCY` (2) at once per process, set at start
   by `createRuntime` with `limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)` (`apps/api/src/config.ts`,
   `.env.example`). The places are shared, the waiting is in two lines (`PasswordHashLine`: `team`, the default, and
-  `users`, which the users' Better Auth instance passes as `{ line: 'users' }` to `hashPassword` and
+  `accounts`, which the accounts' Better Auth instance passes as `{ line: 'accounts' }` to `hashPassword` and
   `verifyPassword`); a freed place goes to the team's line first, each line first come first. `PASSWORD_HASH_LINE`:
   at most 50 waiting per line and 10 s of waiting (not of hashing) each; past either the hash is refused with
   `ShadeError('UNAVAILABLE', 'Too many passwords are being checked at once. Try again in a moment.')`
@@ -255,9 +255,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   `confirmTwoFactor`, `disableTwoFactor`, `resetTwoFactor`, `signOut`, `resolveSession`, `getCurrentTeamMember`,
   `changePassword`. They call `auth-loader.ts`'s functions and map refusals to `ShadeError`, telling them from
   failures with `isAuthRefusal`: the service imports nothing of Better Auth itself.
-- **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `users/server/auth.ts` and the
+- **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `accounts/server/auth.ts` and the
   admin's `team/admin/composables/usePasskeys.ts` import Better Auth. The team's instance loads `two-factor`,
-  `passkey` and SHADE's `shade-sign-in`; the users' none. `better-auth` and `@better-auth/passkey` are pinned to
+  `passkey` and SHADE's `shade-sign-in`; the accounts' none. `better-auth` and `@better-auth/passkey` are pinned to
   exactly 1.7.18 (`shade/package.json`). `pnpm advisories:better-auth` (`scripts/better-auth-advisories.mjs`) reads
   Better Auth's advisories on GitHub (the repository's and the Advisory Database's) for every Better Auth package in
   the lockfile and fails on one that covers an installed version and is not named in 0006 (`GITHUB_TOKEN` optional,
@@ -275,12 +275,12 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   - `POST /api/me/password`, `POST /api/me/two-factor/start|confirm|disable`
   - `POST /api/team/:id/reset-two-factor` (`apps/api/src/http/controllers/team.ts`)
 - Tables: `team_members` (`last_login_at`) in `shade/kernel/identity/identity.sql.ts`; in
-  `shade/features/team/server/team.sql.ts` `team_links`, `auth_users` (`two_factor_enabled`), `auth_sessions`,
-  `team_credentials`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`.
+  `shade/features/team/server/team.sql.ts` `team_links`, `team_logins` (`two_factor_enabled`), `team_sessions`,
+  `team_credentials`, `team_verifications`, `team_two_factors`, `team_passkeys`.
 - Admin: `shade/features/team/admin/pages/login.vue`, `pages/account.vue`, `components/AccountSecurity.vue`
   (QR code rendered with `uqr`), `composables/useSession.ts`, `composables/usePasskeys.ts` (Better Auth's browser
   client with the passkey plugin); route guard `apps/admin/app/middleware/auth.global.ts`; *Log out* in
-  `apps/admin/app/components/UserMenu.vue`.
+  `apps/admin/app/components/TeamMemberMenu.vue`.
 - Rate limiting: `apps/api/src/http/middleware/protection.ts` (`applyRateLimit`).
 
 ### Tests
@@ -288,7 +288,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
 - `shade/test/features/team/server/team.test.ts` (Postgres): case-insensitive sign-in with session and `team.login`
   audit; identical failures for wrong password, unknown, inactive, AI and password-less accounts, with a timing
   check; sliding expiry and renewal; bad cookies; idempotent sign-out audited once; deactivation and becoming an
-  AI user end sessions; own password change ends other sessions; admins setting passwords.
+  AI team member end sessions; own password change ends other sessions; admins setting passwords.
 - `shade/test/features/team/server/team.two-factor.test.ts` (Postgres): setup with password and first code, the code step
   at sign-in with no session before it, single-use backup codes, turning off with the password, admin reset and
   its permission check; exactly one `team.login` per sign-in (turning two-factor on is none; a password plus code
@@ -302,24 +302,24 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   module and name against `ALLOWED_IMPORTS`; every `package.json` pinning Better Auth to exactly `REVIEWED_VERSION`
   and the lockfile resolving every Better Auth package to it; the security-relevant core options of both instances
   (no `socialProviders`, `session.cookieCache`, `secondaryStorage`, `account.accountLinking` or database rate-limit
-  storage; the team's `disableSignUp`; the users' limiter off, `requireEmailVerification`, `/verify-email` disabled,
+  storage; the team's `disableSignUp`; the accounts' limiter off, `requireEmailVerification`, `/verify-email` disabled,
   `beforeEmailVerification`, `autoSignInAfterVerification: false`, `onPasswordReset`,
   `revokeSessionsOnPasswordReset`); decision 0006 naming every plugin id, importing file and module in backticks, and
   its latest advisory check being for `REVIEWED_VERSION` (the section *The advisory check of …*, or a later dated
   *Since then* note under the Status line once 0006 is accepted, since an accepted record's body is not rewritten).
   Checked to fail with `deviceAuthorization()` loaded for visitors,
-  with an `APIError` import in the users service, with `^1.7.6`, with the cookie cache on and with `REVIEWED_VERSION`
+  with an `APIError` import in the accounts service, with `^1.7.6`, with the cookie cache on and with `REVIEWED_VERSION`
   changed without 0006.
 - `test/scripts/better-auth-advisories.test.ts` (unit): the advisory check's version order (prereleases included),
   GitHub's vulnerable ranges, the installed packages read from the lockfile, the advisories that cover them from both
   lists once each (withdrawn ones left out), an advisory from Better Auth's repository that names no package counted
   as covering `better-auth` (checked to fail when it was dropped), and the GHSA ids 0006 names.
 - `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Postgres and Valkey, the real app, Better Auth replaced by a stand-in that lets
-  every attempt through): the team's password sign-in and users' sign-in and sign-up are refused by SHADE's limiter
+  every attempt through): the team's password sign-in and accounts' sign-in and sign-up are refused by SHADE's limiter
   after ten attempts from one IPv4 address, from ten addresses of one IPv6 /64, and from an address and its
   IPv4-mapped form (dotted and hex), without reaching Better Auth, while another network still gets in; 25 attempts at
-  once let exactly 10 through; other spellings of the passkey and user paths (`//`, upper case, a trailing slash)
-  never reach Better Auth past the budget; sign-in and sign-up have a budget each; per user account, 20 sign-ins
+  once let exactly 10 through; other spellings of the passkey and account paths (`//`, upper case, a trailing slash)
+  never reach Better Auth past the budget; sign-in and sign-up have a budget each; per account, 20 sign-ins
   from as many /64s, 3 sign-up and confirmation emails an hour together and 3 reset links an hour of their own (a
   spent sign-up budget never blocks a reset), then 429, other accounts unaffected.
 - `shade/test/features/team/server/crypto.test.ts`: hash round trip, fresh salts, parameters read from the stored
@@ -327,9 +327,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
 - `shade/test/features/team/server/crypto.limit.test.ts` (scrypt stubbed through `vi.mock('node:crypto')`): two hashes
   at once by default and the rest in turn; `limitPasswordHashing` raises the limit for those already waiting and
   refuses 0; an allocation failure ("Deriving bits failed") is thrown by `verifyPassword` and `hashPassword` instead
-  of reported as a wrong password, frees its place, and a wrong password is still `false`. The lines: 50 users
+  of reported as a wrong password, frees its place, and a wrong password is still `false`. The lines: 50 accounts
   waiting, the 51st refused as UNAVAILABLE (`verifyPassword` throws, never `false`), team members still let in and
-  started before the users who came first, a full team line refusing the same way; with fake timers, a hash that waited
+  started before the accounts who came first, a full team line refusing the same way; with fake timers, a hash that waited
   10 s refused and taken out of the line (the running one never timed out, its place freed after), and one that
   started in time not refused later, nor anyone behind it.
 - `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app and Better Auth): when the
@@ -360,14 +360,14 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
     is older than a minute (`TOKEN_TOUCH_INTERVAL_MS`; read and publish speed RP4), so most requests send no write.
   - `listAutomationActions(ctx)` — `tokens.manage`; what the caller may give an automation token (their own actions,
     without the `in-person` class).
-  - `updateTeamMember` deletes a user's `mcp` tokens when they stop being `ai`.
+  - `updateTeamMember` deletes a team member's `mcp` tokens when they stop being `ai`.
 - **Hashing**: `generateToken`, `hashToken` in `shade/features/team/server/crypto.ts`.
 - **Schemas**: `ApiTokenKind` (was `ApiTokenScope`), `ApiToken`, `CreateApiTokenInput`, `CreatedApiToken` in
   `shade/features/team/shared/auth.ts`.
 - **Table**: `api_tokens` in `shade/features/team/server/team.sql.ts` — `id`, `team_member_id` (cascade), `name`,
   `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`program`/`automation`, `last_used_at`, `expires_at`, `created_at`; index on
   `team_member_id`. The admin API's `ApiToken.teamMemberId` and `CreateApiTokenInput.teamMemberId` name the team member.
-- **Admin screen**: `shade/features/team/admin/pages/tokens.vue`; texts under `users.tokens.*` in
+- **Admin screen**: `shade/features/team/admin/pages/tokens.vue`; texts under `team.tokens.*` in
   `shade/features/team/admin/locales/{en,nl}.json`; sidebar entry in `shade/features/team/admin/nav.ts`.
 - **API routes** (`apps/api/src/http/controllers/team.ts`, session cookie):
   - `GET /api/tokens` — the list.
@@ -414,15 +414,15 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   - kind `automation`, its actions in `api_tokens.actions` (as a program token's), `actions` on `ApiToken` and
     `CreateApiTokenInput`. `createApiToken` makes one only for the caller, with an expiry and at least one action of
     `automationActionsOf` (the caller's actions that `can` allows now, without the `in-person` class);
-  - `resolveApiToken` accepts it only on the `admin` surface, never for an ai user, and gives the owner's
+  - `resolveApiToken` accepts it only on the `admin` surface, never for an ai team member, and gives the owner's
     actor with `token: { kind: 'automation', actions }`; `can` (`shade/kernel/permissions.ts`) refuses anything not in that list or
-    in `CEILINGS.token` (classes `in-person` and `reauth`: `team.`, `tokens.`, `programs.` reads, `users.roles`,
+    in `CEILINGS.token` (classes `in-person` and `reauth`: `team.`, `tokens.`, `programs.` reads, `accounts.roles`,
     `errors.manage`), then checks the owner's role as usual;
   - `assertInPerson` (`permissions.ts`) refuses it on a person's own account: two-factor, password, email, name,
     language (`team.ts`, `password-links.ts`) and signing in again (`currentSessionId`, `confirm-identity.ts`);
   - the admin API (`apps/api/src/routes/api.ts`) has two groups: `api` with `withSession({ tokens: true })`, which
     takes an automation token instead of the session, and `personal` with `withSession()`, which refuses any
-    `Authorization` header: auth and account, team, tokens, roles, services, users, plugin packages and approvals.
+    `Authorization` header: auth and account, team, tokens, roles, services, accounts, plugin packages and approvals.
     `contextFromSession` (`http/middleware/auth.ts`) reads no cookie when an `Authorization` header is there and
     refuses a request with both; the plugins' session routes take it too (`controllers/plugins.ts`);
   - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen; it names actions with
@@ -467,15 +467,15 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
 
 - `shade/test/features/team/server/team.test.ts` (Postgres integration):
   - "creates, limits by kind, expires and revokes API tokens": prefix equals the first 10 characters; the owner defaults to
-    the creator; a read token does not resolve as `mcp`; an `mcp` token for a non-ai user is refused; an `mcp`
-    token for an ai user resolves to the ai actor; a past expiry is refused and an expired token no longer
+    the creator; a read token does not resolve as `mcp`; an `mcp` token for a non-ai team member is refused; an `mcp`
+    token for an ai team member resolves to the ai actor; a past expiry is refused and an expired token no longer
     resolves; a read token cannot report; a build token resolves on `content`, with `token.kind` `build`, reads and
     reports but nothing else, and not on `mcp` or `data`; the list is newest first, records last use and never contains the hash; revoked tokens stop working;
     revoking twice or with a malformed id is NOT_FOUND.
   - "ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it": an `mcp` token
     stops resolving after its owner becomes an editor.
 - `shade/test/features/team/server/team.test.ts`: "makes automation tokens that act as their owner, within the actions
-  chosen and never past them": what is offered (never `team.*`, `tokens.*`, `programs.*`, `users.roles`,
+  chosen and never past them": what is offered (never `team.*`, `tokens.*`, `programs.*`, `accounts.roles`,
   `errors.manage`, `build.report`); expiry, actions and owner required; it resolves only as `automation`, within its
   actions and its owner's role as it changes, never on the owner's account or signing in again, and stops with a
   deactivated or deleted owner. "expires and revokes automation tokens like the others".
@@ -500,7 +500,7 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   `/api/v1/data` and is refused for any collection it was not granted. Also: creates a read token on the screen, checks the value is shown once and
   works on `/api/v1/content/site`, that the row does not contain the value, and that after **Revoke** the content API
   answers 401.
-- `e2e/tests/ai-changes.spec.ts` (Playwright): creates an AI user and an `mcp` token through the API and makes an
+- `e2e/tests/ai-changes.spec.ts` (Playwright): creates an AI team member and an `mcp` token through the API and makes an
   MCP tool call with it.
 - `e2e/tests/tokens.spec.ts` also: a build token created on the screen reads `/api/v1/content/site` and reports a
   build; a read token's report is 403.
@@ -509,7 +509,7 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   through the admin API with no cookie, is refused the settings it was not given, the tokens, `/api/auth/me` and the
   content API, shows its action count, and stops once revoked.
 - `retention.test.ts`: tokens go 90 days after they expired, never tokens without an expiry.
-- `e2e/tests/tokens.spec.ts` also: a deactivated user's token is marked, and that user is not offered.
+- `e2e/tests/tokens.spec.ts` also: a deactivated team member's token is marked, and that team member is not offered.
 
 ## Behaviour in detail
 
@@ -570,7 +570,7 @@ Facts the guide used to give, kept here for developers.
   `scrypt$N=131072,r=8,p=1$<salt base64>$<hash base64>` (16-byte random salt, 32-byte key, constant-time comparison).
   The parameters are read from the stored string, so they can be raised later; values above safe bounds (for example N
   > 2^20) are refused rather than computed. The hash lives in `team_credentials` (the `credential` account), never in
-  `users`, and is never returned by the API. Unknown emails still cost a full password check, so response time does not
+  `team_members`, and is never returned by the API. Unknown emails still cost a full password check, so response time does not
   reveal which emails have accounts.
 - Each password check takes about 128 MiB, so the API hashes only two passwords at once; `PASSWORD_HASH_CONCURRENCY` in
   the API's environment changes the number (1 to 16; more needs more memory). Past the waiting line's limits signing in
@@ -579,8 +579,8 @@ Facts the guide used to give, kept here for developers.
 - Team sessions: cookie `shade.session_token` (Better Auth prefixes it with `__Secure-` over https), httpOnly,
   SameSite=Lax, Secure when `SHADE_ADMIN_URL` (else `SHADE_API_URL`) is https, set on the admin's address only; the
   token is signed with `APP_SECRET`. Lifetime 14 days, sliding expiry: a session used more than a day after its last
-  renewal is extended to 14 days and the browser gets a renewed cookie. The session stores the IP address and user
-  agent; every check re-reads the team member, so an inactive or AI account's session never counts (the refusal runs
+  renewal is extended to 14 days and the browser gets a renewed cookie. The session stores the IP address and the
+  user agent; every check re-reads the team member, so an inactive or AI account's session never counts (the refusal runs
   when any session is created). Signing out is idempotent; only a real sign-out is audited.
 - Passkeys are bound to the host name of `SHADE_ADMIN_URL`, else `SHADE_API_URL` (the WebAuthn "relying party"). Better
   Auth's own endpoints are reachable only for passkeys (`/api/auth/passkey/*`), because the passkey exchange runs in
@@ -598,9 +598,9 @@ Facts the guide used to give, kept here for developers.
   scanners recognise leaked tokens. Only a SHA-256 hash is stored (`token_hash`, unique); a fast hash is enough because
   the tokens are long and random. The first 10 characters (`shd_` plus 6) are stored as `prefix` for display; the list
   API never returns the hash; the raw value is returned once in the create response (`{ token, raw }`). The tokens
-  screen is route `/tokens`; its automation actions come from `GET /api/tokens/actions`; the "Acts as user" list is
+  screen is route `/tokens`; its automation actions come from `GET /api/tokens/actions`; the "Acts as team member" list is
   loaded page by page; the expiry date is computed in the browser from today.
-- Creating a token: an unknown owner is NOT_FOUND, an inactive one "User is inactive"; expiry `null` means never. Using
+- Creating a token: an unknown owner is NOT_FOUND, an inactive one "Team member is inactive"; expiry `null` means never. Using
   one: requests send `Authorization: Bearer <token>`; a token is accepted only when it starts with `shd_`, its hash is
   known, it has not expired, its owner is active, and its kind is accepted on the route's surface (build passes on
   `content` like read); an `mcp` token is also refused when its owner is no longer `ai`; anything else is 401 "A valid API
@@ -616,7 +616,7 @@ Facts the guide used to give, kept here for developers.
   (public collections), so an owner without read access gets FORBIDDEN; a read token gets only the `….read` actions of
   its owner's role (its `token` preset, checked in `can`), so an admin's read token is not an admin on plugin
   routes with `auth: 'token'`. The website plugin's `POST /api/plugins/website/builds/report` takes a build token only;
-  a read token or a signed-in user gets 403. Requests with a read token are `via: 'api'`, with an MCP token `via:
+  a read token or a signed-in team member gets 403. Requests with a read token are `via: 'api'`, with an MCP token `via:
   'mcp'`. The site reads `SHADE_API_URL` and `SHADE_API_TOKEN` (declared as a server secret in `site/astro.config.mjs`)
   and sends the token as `Authorization: Bearer …` to `/api/v1/content/*`; the server-rendered `/preview` uses the same
   token.

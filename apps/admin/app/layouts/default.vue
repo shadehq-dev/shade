@@ -16,7 +16,7 @@ const route = useRoute()
 const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
 
 interface SidebarLink extends NavigationMenuItem {
-  /** Hidden unless the signed-in user may perform this action. */
+  /** Hidden unless the signed-in team member may perform this action. */
   requires?: Action
   /** Shown too to an editor whose role manages others (plugin roles). */
   orManagesTeam?: true
@@ -200,7 +200,7 @@ const settingsLinks = computed<NavigationMenuItem[]>(() => [
   { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: () => { open.value = false } },
   ...settingsGroups.value.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
 ])
-/** The first settings page this user may open: where the Settings link leads. */
+/** The first settings page this team member may open: where the Settings link leads. */
 const settingsHome = computed(() => settingsGroups.value[0]?.links[0]?.to as string | undefined)
 
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
@@ -341,7 +341,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
-          <UserMenu :collapsed="collapsed" />
+          <TeamMemberMenu :collapsed="collapsed" />
         </div>
       </template>
     </UDashboardSidebar>

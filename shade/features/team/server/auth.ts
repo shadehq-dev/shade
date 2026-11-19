@@ -9,9 +9,9 @@ import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
-import { hashPassword, verifyPassword } from './crypto.ts'
+import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { endPasskeyAddition } from './passkey-addition.ts'
-import { teamCredentials, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from './team.sql.ts'
+import { teamCredentials, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
@@ -40,12 +40,12 @@ export async function confirmWithPasskey(memberId: string, verify: () => Promise
 
 /**
  * Better Auth for editors (decision 0006): sessions, password sign-in and password changes, two-factor (TOTP with
- * backup codes) and passkeys, on its own tables (`auth_*`, its copy of each member in `auth_users`). Better Auth answers "who is this"; SHADE
+ * backup codes) and passkeys, on its own tables (`auth_*`, its copy of each member in `team_logins`). Better Auth answers "who is this"; SHADE
  * keeps roles, permissions, the audit log, the last-admin guard and API tokens.
  *
  * - Sign-up is off: admins create team members (team service).
  * - Passwords keep SHADE's scrypt format (crypto.ts), so existing hashes still verify.
- * - Inactive users and AI users never get a session: refused with the same error as a wrong password.
+ * - Inactive team members and AI team members never get a session: refused with the same error as a wrong password.
  * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `team.login`,
  *   with the IP hashed (`meta.ipHash`) and `via: admin` (editors only sign in through the admin).
  *   A password sign-in is recorded after the two-factor plugin had its say (the `shade-sign-in` plugin below): when
@@ -75,8 +75,8 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   const url = new URL(options.baseURL)
 
   const audit = async (memberId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
-    const [user] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
-    if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
+    const [teamMember] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
+    if (teamMember) await recordAudit(db, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
   }
   // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
   // pattern), but the address itself is not kept (the same vault as the runtime's).
@@ -98,14 +98,14 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     telemetry: { enabled: false },
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { authUsers, authSessions, teamCredentials, authVerifications, authTwoFactors, authPasskeys }
+      schema: { teamLogins, teamSessions, teamCredentials, teamVerifications, teamTwoFactors, teamPasskeys }
     }),
-    // Its own copy of each member who can sign in (`auth_users`, kept in step by auth-store.ts); who they are and may
+    // Its own copy of each member who can sign in (`team_logins`, kept in step by auth-store.ts); who they are and may
     // be (role, active) stays in `team_members`, read by the hooks below and by the team service.
-    user: { modelName: 'authUsers' },
-    session: { modelName: 'authSessions', fields: { userId: 'memberId' }, expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
+    user: { modelName: 'teamLogins' },
+    session: { modelName: 'teamSessions', fields: { userId: 'memberId' }, expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
     account: { modelName: 'teamCredentials', fields: { userId: 'memberId', accountId: 'providerAccountId' } },
-    verification: { modelName: 'authVerifications' },
+    verification: { modelName: 'teamVerifications' },
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -121,22 +121,22 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         issuer: 'SHADE',
         twoFactorCookieMaxAge: TWO_FACTOR_PENDING_SECONDS,
         trustDeviceMaxAge: TRUST_BROWSER_SECONDS,
-        schema: { twoFactor: { modelName: 'authTwoFactors', fields: { userId: 'memberId' } } }
+        schema: { twoFactor: { modelName: 'teamTwoFactors', fields: { userId: 'memberId' } } }
       }),
       passkey({
         rpID: url.hostname,
         rpName: 'SHADE',
         origin: url.origin,
-        schema: { passkey: { modelName: 'authPasskeys', fields: { userId: 'memberId' } } },
+        schema: { passkey: { modelName: 'teamPasskeys', fields: { userId: 'memberId' } } },
         authentication: {
           // A confirmation (`confirmWithPasskey`), not a sign-in: the passkey must be the signed-in team member's; its
           // counter moves on as a sign-in's would, and stopping here makes no session.
           afterVerification: async ({ verification, clientData }) => {
             const check = passkeyConfirmation.getStore()
             if (!check) return
-            const [row] = await db.select({ id: authPasskeys.id, memberId: authPasskeys.memberId }).from(authPasskeys).where(eq(authPasskeys.credentialID, clientData.id))
+            const [row] = await db.select({ id: teamPasskeys.id, memberId: teamPasskeys.memberId }).from(teamPasskeys).where(eq(teamPasskeys.credentialID, clientData.id))
             if (row?.memberId === check.memberId) {
-              await db.update(authPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(authPasskeys.id, row.id))
+              await db.update(teamPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(teamPasskeys.id, row.id))
               check.confirmed = true
             }
             throw new APIError('FORBIDDEN', { message: 'Confirmed without signing in', key: 'team.errors.confirmationOnly', code: 'SHADE_CONFIRMATION_ONLY' })
@@ -169,8 +169,8 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
       session: {
         create: {
           before: async (session) => {
-            const [user] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
-            if (!user?.active || user.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password', key: 'team.errors.invalidLogin' })
+            const [teamMember] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
+            if (!teamMember?.active || teamMember.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password', key: 'team.errors.invalidLogin' })
           },
           after: async (session, context) => {
             // A password change re-issues the session, and so does confirming two-factor while signed in: neither is a

@@ -1,3 +1,4 @@
+import type { TeamMemberId } from '../../../kernel/identity/ids.ts'
 import * as z from 'zod'
 
 /*
@@ -35,8 +36,11 @@ export interface AccountRoleGrant {
   outdated: boolean
   scope: string | null
   scopeLabel: string | null
-  /** An admin, or an account whose role can give it; null when that account is gone. */
-  givenBy: { kind: 'admin' | 'account', name: string | null } | null
+  /**
+   * An admin (by id: the API puts their name in, since the accounts part never reads the team's), or an account whose
+   * role can give it; null when that account is gone.
+   */
+  givenBy: { kind: 'admin', teamMemberId: TeamMemberId, name: string | null } | { kind: 'account', name: string | null } | null
   createdAt: string
 }
 

@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A SHADE site's static build on Cloudflare Workers with static assets: a wrangler.jsonc template and the Worker that, when switched on, forwards the user API on the site's own domain.",
+  "description": "A SHADE site's static build on Cloudflare Workers with static assets: a wrangler.jsonc template and the Worker that, when switched on, forwards the account API on the site's own domain.",
   "exports": {
     ".": "./src/worker.ts"
   },

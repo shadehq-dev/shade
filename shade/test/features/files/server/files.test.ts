@@ -129,7 +129,7 @@ describe('private files of plugins (decision 0010 point 21)', () => {
 })
 
 describe('the files capability (review plugins 9)', () => {
-  it('refuses files kept per user, which nothing finds or erases yet', () => {
+  it('refuses files kept per account, which nothing finds or erases yet', () => {
     const data = (personal: string) => FilesParamsSchema.safeParse({ maxBytes: 1000, data: { purpose: 'x', personal } }).success
     expect(data('account')).toBe(false)
     expect(data('person')).toBe(true)

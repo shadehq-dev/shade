@@ -6,19 +6,19 @@ let registered = ''
 
 /**
  * Permission check for the UI, using the same `ROLE_PERMISSIONS` as the server. An editor with a custom role
- * (decision 0006) is checked against that role's grants (decision 0050), which `/api/auth/me` sends with the user.
+ * (decision 0006) is checked against that role's grants (decision 0050), which `/api/auth/me` sends with the team member.
  * Actions of plugins that are off are refused (usePluginSwitch). UI hiding is a convenience only — the server
  * enforces every action.
  *
  * @example const can = useCan(); v-if="can('team.read')"
  */
 export function useCan() {
-  const { user } = useSession()
+  const { teamMember } = useSession()
   // Read so that checks re-run when plugins are switched on or off (usePluginSwitch).
   const plugins = useState<string[] | null>(STATE_KEYS.pluginSwitch, () => null)
   return (action: Action): boolean => {
     void plugins.value
-    const current = user.value
+    const current = teamMember.value
     const role = current?.role === 'editor' ? current.customRole : null
     const signature = role ? `${role.key}:${JSON.stringify(role.grants)}` : ''
     if (signature !== registered) {

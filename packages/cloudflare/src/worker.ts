@@ -18,11 +18,11 @@ export interface ShadeWorkerEnv {
   ASSETS: { fetch: (request: Request) => Promise<Response> }
   /** Switches the forwarding of `/api/v1/account/*` on: SHADE's public role, as an http(s) address. Unset: off. */
   ACCOUNT_API_URL?: string
-  /** Sent to the user API with the visitor's address when forwarding (a secret, the same as SHADE's). */
+  /** Sent to the account API with the visitor's address when forwarding (a secret, the same as SHADE's). */
   SHADE_PROXY_SECRET?: string
 }
 
-/** The forwarding's targets: the user API's origin, or none (off). Throws for a value that is not an http(s) address. */
+/** The forwarding's targets: the account API's origin, or none (off). Throws for a value that is not an http(s) address. */
 export function forwardTargets(env: Pick<ShadeWorkerEnv, 'ACCOUNT_API_URL'>): ForwardTargets {
   const value = env.ACCOUNT_API_URL?.trim()
   if (!value) return {}
@@ -36,7 +36,7 @@ export function forwardTargets(env: Pick<ShadeWorkerEnv, 'ACCOUNT_API_URL'>): Fo
   return { accountApiUrl: url.origin }
 }
 
-/** One request: the user API (forwarded, or 404 while forwarding is off), or a static file. */
+/** One request: the account API (forwarded, or 404 while forwarding is off), or a static file. */
 export async function handle(request: Request, env: ShadeWorkerEnv): Promise<Response> {
   let targets: ForwardTargets
   try {

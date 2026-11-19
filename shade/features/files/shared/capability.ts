@@ -15,5 +15,5 @@ export const PLUGIN_FILES_TOTAL_MAX_BYTES = 1024 * 1024 * 1024
  */
 export const FilesParamsSchema = z.strictObject({
   maxBytes: z.number().int().min(1).max(PLUGIN_FILES_TOTAL_MAX_BYTES),
-  data: CapabilityDataSchema.refine(data => data.personal !== 'account', { message: 'Files are not kept per user: use personal "person", and find and erase them in the plugin\'s personalData part', params: { key: 'files.errors.notPerUser' }, path: ['personal'] })
+  data: CapabilityDataSchema.refine(data => data.personal !== 'account', { message: 'Files are not kept per account: use personal "person", and find and erase them in the plugin\'s personalData part', params: { key: 'files.errors.notPerUser' }, path: ['personal'] })
 })

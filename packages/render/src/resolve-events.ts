@@ -135,12 +135,12 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
         const typeOf = (state: string) => Object.hasOwn(island.states, state) ? island.states[state]!.type : undefined
         if (!(ACCOUNT_STEPS as readonly string[]).includes(action.step)) return refuse('There is no such account step')
         if (typeOf(action.status) !== 'text') return refuse(`There is no text state ${action.status}`)
-        if (action.user !== undefined && typeOf(action.user) !== 'account') return refuse(`There is no account state ${action.user}`)
+        if (action.account !== undefined && typeOf(action.account) !== 'account') return refuse(`There is no account state ${action.account}`)
         out.push({
           action: 'account',
           step: action.step,
           status: action.status,
-          ...(action.user !== undefined ? { user: action.user } : {}),
+          ...(action.account !== undefined ? { account: action.account } : {}),
           ...(action.form !== undefined ? { form: action.form } : {})
         })
         break

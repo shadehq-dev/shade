@@ -12,7 +12,7 @@ The other starters are in `..`; the guide for every framework: [Sites in other f
    *Full name*, *Email* with the purpose *Email address*, and *Message*), fill in *Email submissions to* and the consent
    box's text if you ask for one, give it the key `contact`, and publish it.
 2. Copy `.env.example` to `.env`. Set `SHADE_API_URL` to SHADE's address, `SHADE_ACCOUNT_URL` to where browsers reach
-   SHADE's user API (the same address, or empty when this site's own domain proxies `/api/v1/account/*` to SHADE), and
+   SHADE's account API (the same address, or empty when this site's own domain proxies `/api/v1/account/*` to SHADE), and
    `LEAD_FORM_KEY` and `SITE_LANGUAGE` to the form's key and the page's language.
 3. `pnpm install`, then `pnpm dev`, and open <http://localhost:4321>.
 

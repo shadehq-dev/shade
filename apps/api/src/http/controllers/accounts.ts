@@ -21,11 +21,12 @@ import {
   signOutAccountSession,
   signUpAccount,
   takeAccountRole,
+  teamMemberNames,
   updateAccount,
   updateAccountSettings
 } from '@shadestack/core/services'
+import { toAccountId, type AccountId, type AccountRoleGrant, ConfirmAccountAddressInput, GiveAccountRoleInput, UpdateAccountInput, AccountSettings, AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSignInInput, AccountSignUpInput, type AccountSessionView } from '@shadestack/core/schema'
 import { LIMITS } from '../limits.ts'
-import { ConfirmAccountAddressInput, GiveAccountRoleInput, UpdateAccountInput, AccountSettings, AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSignInInput, AccountSignUpInput, type AccountSessionView } from '@shadestack/core/schema'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -62,9 +63,21 @@ export const signOut = async (c: Ctx) => c.json(await signOutAccount(c.var.ctx, 
 
 // Account roles (decision 0011): the roles plugins declare, an account's, giving and taking one. `accounts.roles`.
 export const roleOptions = async (c: Ctx) => c.json(await listAccountRoleOptions(c.var.ctx))
-export const roles = async (c: Ctx) => c.json(await listAccountRoleGrants(c.var.ctx, param(c, 'id')))
-export const giveRole = async (c: Ctx) => c.json(await giveAccountRole(c.var.ctx, param(c, 'id'), await body(c, GiveAccountRoleInput)))
-export const takeRole = async (c: Ctx) => c.json(await takeAccountRole(c.var.ctx, param(c, 'id'), param(c, 'membership')))
+/** The account the route is about: its id from the path, or NOT_FOUND. */
+const accountIdOf = (c: Ctx): AccountId => {
+  const id = toAccountId(param(c, 'id'))
+  if (!id) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
+  return id
+}
+
+/** The grants with the names of the admins who gave them: the accounts part holds the ids only (decision 0004 point 20.2). */
+async function withAdminNames(c: Ctx, grants: AccountRoleGrant[]) {
+  const admins = await teamMemberNames(c.var.ctx.db, grants.map(grant => grant.givenBy?.kind === 'admin' ? grant.givenBy.teamMemberId : null))
+  return grants.map(grant => grant.givenBy?.kind === 'admin' ? { ...grant, givenBy: { ...grant.givenBy, name: admins.get(grant.givenBy.teamMemberId) ?? null } } : grant)
+}
+export const roles = async (c: Ctx) => c.json(await withAdminNames(c, await listAccountRoleGrants(c.var.ctx, accountIdOf(c))))
+export const giveRole = async (c: Ctx) => c.json(await withAdminNames(c, await giveAccountRole(c.var.ctx, accountIdOf(c), await body(c, GiveAccountRoleInput))))
+export const takeRole = async (c: Ctx) => c.json(await withAdminNames(c, await takeAccountRole(c.var.ctx, accountIdOf(c), param(c, 'membership'))))
 
 export async function destroy(c: Ctx) {
   await deleteAccount(c.var.ctx, param(c, 'id'))

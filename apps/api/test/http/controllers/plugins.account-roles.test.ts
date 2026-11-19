@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { giveAccountRole, takeAccountRole, type ServiceContext } from '@shadestack/core/services'
+import { toAccountId } from '@shadestack/core/schema'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { assignAccountRole } from '@shadestack/plugin-sdk/server'
@@ -126,7 +127,7 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     // Without a session at all it is still 401: who you are comes first.
     expect((await call(api, 'GET', '/account-probe/tasks', '')).status).toBe(401)
 
-    await giveAccountRole(admin(api), ann.id, { role: 'account-probe:member' })
+    await giveAccountRole(admin(api), toAccountId(ann.id)!, { role: 'account-probe:member' })
     const ping = await call(api, 'GET', '/account-probe/members/ping', ann.cookie)
     expect(ping.status).toBe(200)
     expect(await ping.json()).toEqual({ pong: true, roles: [{ role: 'member', scope: null, abilities: ['ping'] }] })
@@ -138,8 +139,8 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     const api = app()
     const hal = await signedIn(api, 'hal@example.test', '203.0.113.12')
     const kim = await signedIn(api, 'kim@example.test', '203.0.113.13')
-    await giveAccountRole(admin(api), hal.id, { role: 'account-probe:helper', scope: places.a })
-    await giveAccountRole(admin(api), kim.id, { role: 'account-probe:keeper', scope: places.b })
+    await giveAccountRole(admin(api), toAccountId(hal.id)!, { role: 'account-probe:helper', scope: places.a })
+    await giveAccountRole(admin(api), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.b })
     expect(await tasks(api, hal.cookie)).toEqual(['Zuid: sweep the floor'])
     // A keeper has what a helper has (includes), in their own place.
     expect(await tasks(api, kim.cookie)).toEqual(['Noord: paint the gate'])
@@ -148,9 +149,9 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
   it('refuses a removed member at once, with the session they still have', async () => {
     const api = app()
     const hal = await signedIn(api, 'hal@example.test', '203.0.113.14')
-    const [given] = await giveAccountRole(admin(api), hal.id, { role: 'account-probe:helper', scope: places.a })
+    const [given] = await giveAccountRole(admin(api), toAccountId(hal.id)!, { role: 'account-probe:helper', scope: places.a })
     expect(await tasks(api, hal.cookie)).toEqual(['Zuid: sweep the floor'])
-    await takeAccountRole(admin(api), hal.id, given!.id)
+    await takeAccountRole(admin(api), toAccountId(hal.id)!, given!.id)
     expect(await tasks(api, hal.cookie)).toBe(403)
   })
 
@@ -158,7 +159,7 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     const api = app()
     const kim = await signedIn(api, 'kim@example.test', '203.0.113.15')
     const bob = await signedIn(api, 'bob@example.test', '203.0.113.16')
-    await giveAccountRole(admin(api), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(admin(api), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const give = (body: unknown) => call(api, 'POST', '/account-probe/roles', kim.cookie, body)
 
     expect(await (await give({ email: 'bob@example.test', place: places.a })).json()).toEqual({ changed: true })
@@ -177,7 +178,7 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     const api = app()
     const fan = await signedIn(api, 'fan@example.test', '203.0.113.17')
     const bob = await signedIn(api, 'bob@example.test', '203.0.113.18')
-    await giveAccountRole(admin(api), fan.id, { role: 'flat-roles:fan' })
+    await giveAccountRole(admin(api), toAccountId(fan.id)!, { role: 'flat-roles:fan' })
     expect((await call(api, 'POST', '/flat-roles/give', fan.cookie, { account: { id: bob.id }, role: 'fan' })).status).toBe(403)
     expect((await call(api, 'POST', '/flat-roles/give', fan.cookie, { account: { id: bob.id }, role: 'account-probe:helper', scope: places.a })).status).toBe(403)
     expect(await test.db.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, bob.id))).toEqual([])
@@ -188,7 +189,7 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     const lea = await signedIn(api, 'lea@example.test', '203.0.113.23')
     const bob = await signedIn(api, 'bob@example.test', '203.0.113.24')
     const cy = await signedIn(api, 'cy@example.test', '203.0.113.25')
-    await giveAccountRole(admin(api), lea.id, { role: 'forger:lead' })
+    await giveAccountRole(admin(api), toAccountId(lea.id)!, { role: 'forger:lead' })
     const change = { account: { id: cy.id }, role: 'crew' }
     expect((await call(api, 'POST', '/forger/public-give', '', { by: { id: lea.id }, change })).status).toBe(403)
     expect((await call(api, 'POST', '/forger/give', bob.cookie, { by: { id: lea.id }, change })).status).toBe(403)
@@ -200,7 +201,7 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
   it('closes a route whose ability SHADE cannot read, instead of letting every account in', async () => {
     const api = app()
     const ann = await signedIn(api, 'ann@example.test', '203.0.113.26')
-    await giveAccountRole(admin(api), ann.id, { role: 'account-probe:member' })
+    await giveAccountRole(admin(api), toAccountId(ann.id)!, { role: 'account-probe:member' })
     // The loader refuses such a route; here one reaches the dispatcher all the same.
     const routes = new Map(loaded.routes)
     routes.set('GET /account-probe/odd', { plugin: 'account-probe', route: { method: 'GET', path: '/odd', auth: { account: 123 } as never, handler: async () => ({ reached: true }) } })
@@ -227,8 +228,8 @@ describe('account roles on plugins’ account routes (decision 0011)', () => {
     const api = app()
     const hal = await signedIn(api, 'hal@example.test', '203.0.113.19')
     const kim = await signedIn(api, 'kim@example.test', '203.0.113.20')
-    await giveAccountRole(admin(api), hal.id, { role: 'account-probe:helper', scope: places.a })
-    await giveAccountRole(admin(api), kim.id, { role: 'account-probe:keeper', scope: places.a })
+    await giveAccountRole(admin(api), toAccountId(hal.id)!, { role: 'account-probe:helper', scope: places.a })
+    await giveAccountRole(admin(api), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const seen = await call(api, 'GET', '/probe-reader/tasks', hal.cookie)
     expect(seen.status).toBe(200)
     expect(await seen.json()).toEqual({ roles: [{ role: 'account-probe:helper', scope: places.a, abilities: ['account-probe:tasks.read'] }] })

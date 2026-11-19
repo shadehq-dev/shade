@@ -17,7 +17,7 @@ export function isChangedMeanwhile(error: unknown): boolean {
   return body?.code === 'CONFLICT' && body.key === 'common.errors.changedMeanwhile'
 }
 
-/** A message to show the user: the API's message, else `fallback` (default: the generic "something went wrong"). */
+/** A message to show the team member: the API's message, else `fallback` (default: the generic "something went wrong"). */
 export function apiErrorMessage(error: unknown, fallback?: string): string {
   const body = apiErrorOf(error)
   return body?.message ? keyedServerMessage(body.message, body) : fallback ?? useNuxtApp().$i18n.t('common.errors.generic')

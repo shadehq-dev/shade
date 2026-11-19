@@ -7,13 +7,13 @@ import { requestAccountOf, type ServiceContext } from '../../../kernel/context.t
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { isConfirmed } from './auth-store.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
 import { snakeName } from '../../../kernel/plugins/names.ts'
 import type { PluginAccountRole } from '../../../kernel/plugins/define.ts'
 import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf } from '../../../kernel/plugins/account-roles.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
+import { toTeamMemberId, type AccountId } from '../../../kernel/identity/ids.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { GiveAccountRoleInput, type AccountRoleOption, type AccountRoleGrant } from '../shared/roles.ts'
 import { accountRoles, accounts } from './accounts.sql.ts'
@@ -311,7 +311,7 @@ async function scopeLabels(db: DbOrTx, rows: { role: string, scope: string | nul
  * only be taken). Permission `accounts.roles`.
  * NOT_FOUND.
  */
-export async function listAccountRoleGrants(ctx: ServiceContext, accountId: string): Promise<AccountRoleGrant[]> {
+export async function listAccountRoleGrants(ctx: ServiceContext, accountId: AccountId): Promise<AccountRoleGrant[]> {
   assertCan(ctx.actor, 'accounts.roles')
   const account = await accountOf(ctx.db, { id: accountId })
   if (!account) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
@@ -327,7 +327,7 @@ export async function listAccountRoleGrants(ctx: ServiceContext, accountId: stri
     accountName: sql<string | null>`(select ${accounts.name} from ${accounts} where ${giver})`
   }).from(accountRoles)
     .where(eq(accountRoles.accountId, account.id)).orderBy(asc(accountRoles.role), asc(accountRoles.scope))
-  const [labels, admins] = await Promise.all([scopeLabels(ctx.db, rows), teamMemberNames(ctx.db, rows.map(row => row.givenByTeamMember))])
+  const labels = await scopeLabels(ctx.db, rows)
   return rows.map((row) => {
     const role = roles.get(row.role)
     return {
@@ -337,7 +337,7 @@ export async function listAccountRoleGrants(ctx: ServiceContext, accountId: stri
       outdated: !!role && !membershipFits(role, row),
       scope: row.scope,
       scopeLabel: row.scope ? labels.get(`${row.role}|${row.scope}`) ?? null : null,
-      givenBy: row.givenByTeamMember ? { kind: 'admin', name: admins.get(row.givenByTeamMember) ?? null } : row.givenByAccount ? { kind: 'account', name: row.accountName ?? null } : null,
+      givenBy: row.givenByTeamMember ? { kind: 'admin', teamMemberId: toTeamMemberId(row.givenByTeamMember)!, name: null } : row.givenByAccount ? { kind: 'account', name: row.accountName ?? null } : null,
       createdAt: toIso(row.createdAt)
     } satisfies AccountRoleGrant
   })
@@ -348,7 +348,7 @@ export async function listAccountRoleGrants(ctx: ServiceContext, accountId: stri
  * an account with a confirmed address. Permission `accounts.roles`. NOT_FOUND; VALIDATION for an unknown role or scope,
  * a default role (every confirmed account has it), and when the account has it already. Audited as `accounts.roles`; a role that can give others raises a security alert.
  */
-export async function giveAccountRole(ctx: ServiceContext, accountId: string, input: z.input<typeof GiveAccountRoleInput>): Promise<AccountRoleGrant[]> {
+export async function giveAccountRole(ctx: ServiceContext, accountId: AccountId, input: z.input<typeof GiveAccountRoleInput>): Promise<AccountRoleGrant[]> {
   assertCan(ctx.actor, 'accounts.roles')
   const { role: name, scope } = parseInput(GiveAccountRoleInput, input)
   const role = roles.get(name)
@@ -366,7 +366,7 @@ export async function giveAccountRole(ctx: ServiceContext, accountId: string, in
 }
 
 /** An admin takes a role from an account (decision 0011), at once. Permission `accounts.roles`. NOT_FOUND. Audited. */
-export async function takeAccountRole(ctx: ServiceContext, accountId: string, membershipId: string): Promise<AccountRoleGrant[]> {
+export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId, membershipId: string): Promise<AccountRoleGrant[]> {
   assertCan(ctx.actor, 'accounts.roles')
   const accountKey = normalizeUuid(accountId)
   const key = normalizeUuid(membershipId)

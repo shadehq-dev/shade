@@ -25,7 +25,7 @@ describe('the Worker (plan FK1)', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('leaves the user API off by default: 404 with the site\'s headers, nothing sent anywhere', async () => {
+  it('leaves the account API off by default: 404 with the site\'s headers, nothing sent anywhere', async () => {
     const files = assets()
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
@@ -38,7 +38,7 @@ describe('the Worker (plan FK1)', () => {
     expect(files.asked).toEqual([])
   })
 
-  it('forwards the user API to ACCOUNT_API_URL when switched on, with the proxy secret and Cloudflare\'s visitor address', async () => {
+  it('forwards the account API to ACCOUNT_API_URL when switched on, with the proxy secret and Cloudflare\'s visitor address', async () => {
     const fetcher = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) => new Response('{}', { headers: { 'set-cookie': 'shade_account.session_token=t; Path=/' } }))
     vi.stubGlobal('fetch', fetcher)
     const request = new Request('https://www.example.org/api/v1/account/account?x=1', { headers: { 'cf-connecting-ip': '203.0.113.7', 'x-shade-client-ip': '198.51.100.4', 'cookie': 'shade_account.session_token=s' } })
@@ -68,7 +68,7 @@ describe('forwardTargets', () => {
 })
 
 describe('the wrangler.jsonc template', () => {
-  it('runs the Worker first only for the user API, keeps the forwarding off, and holds no secret', async () => {
+  it('runs the Worker first only for the account API, keeps the forwarding off, and holds no secret', async () => {
     const text = await readFile(new URL('../template/wrangler.jsonc', import.meta.url), 'utf8')
     // JSONC: whole-line comments only, so dropping them leaves JSON.
     const config = JSON.parse(text.split('\n').filter(line => !line.trim().startsWith('//')).join('\n')) as { main: string, assets: Record<string, unknown>, vars?: Record<string, string> }

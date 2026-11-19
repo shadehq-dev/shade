@@ -116,7 +116,7 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
           'MIGRATE_ON_START=true'
         ],
     '',
-    '# Where visitors\' browsers reach the user API (forms, accounts): the site\'s own domain when its proxy passes',
+    '# Where visitors\' browsers reach the account API (forms, accounts): the site\'s own domain when its proxy passes',
     '# /api/v1/account on. Empty: SHADE_API_URL.',
     values.accountUrl ? `SHADE_ACCOUNT_URL=${values.accountUrl}` : '# SHADE_ACCOUNT_URL=https://www.example.com',
     '',

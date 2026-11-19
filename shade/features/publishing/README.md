@@ -123,7 +123,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
   `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook; a
   database that fails there goes to its `onError` (never "no frontends"), and the plugins' rebuild targets still run. The
-  user API's CORS rules (`apps/api/src/routes/account.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
+  account API's CORS rules (`apps/api/src/routes/account.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
   channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
   ([Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Routes `/api/frontends` (`controllers/frontends.ts`); admin

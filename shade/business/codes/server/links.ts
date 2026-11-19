@@ -11,7 +11,7 @@ import { issueToken, peekToken, redeemToken } from './codes.ts'
 /*
  * Signed links (decision 0055 point 7.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
  * part `links`, or a core part) says what a link shows and does, as data (`LinkView`); SHADE checks the token and
- * serves the answer on the user API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
+ * serves the answer on the account API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
  * on a page of its own (`/api/v1/account/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).
  * Where a link lands is the frontend's page when one declares a links path (publishing's frontends), else SHADE's page.
  */
@@ -57,7 +57,7 @@ export function registerLinkLanding(name: string, landing: LinkLanding): void {
 
 /**
  * The address a link's token goes in: `<page>?owner=…&purpose=…&token=…`, on the frontend's links page when there is
- * one, else on SHADE's own page on the user API. Null without the API's address.
+ * one, else on SHADE's own page on the account API. Null without the API's address.
  */
 export async function linkUrl(ctx: ServiceContext, link: { owner: string, purpose: string, token: string }): Promise<string | null> {
   let page: string | null = null

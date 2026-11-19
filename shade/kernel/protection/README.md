@@ -98,7 +98,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   deleting every key stored before the period, whatever its route or state.
 - `shade/test/kernel/scrub.test.ts` (unit): email addresses with letters beyond ASCII (umlauts, IDNs in Unicode and as
   `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
-- `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
+- `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the account API
   (`account.auth.read`, `account.confirm`, `account.data`, `links.view`, `errors.report`, `payments.webhook`), a
   token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
   seconds until the aligned window ends, equal to `RateLimit-Reset`); keys under the instance's prefix, hashed, each
@@ -118,7 +118,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   set; every call refused while no secret is. `e2e/tests/incoming-webhooks.spec.ts`: an admin enters the secrets on the
   plugin's settings page, deliveries are taken once, a forged one shows in the audit log.
 - `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
-  inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
+  inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and account API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
   `<meta charset>`, once; the preview's header policy with `frame-ancestors`; plugins' outside
@@ -146,7 +146,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
-  role does not serve the user API; CORS preflight allowed only for the site
+  role does not serve the account API; CORS preflight allowed only for the site
   origin.
 - shade-plugin-payments `test/server/mollie.test.ts`: the webhook is verified by fetching back, asking Mollie only
   about a whole `tr_…` id.
@@ -257,7 +257,7 @@ Facts the guide used to give, kept here for developers.
   `POST /api/media/:id/replace` one file of 100 MB, both refusing more with 422 VALIDATION "Upload too large"; the
   service refuses each file over its type's limit (`maxUploadBytes`: 100 MB for video and audio,
   `MAX_PLAYABLE_UPLOAD_BYTES`, 20 MB for everything else, `MAX_UPLOAD_BYTES`).
-- CORS: the user API (`/api/v1/account/*`) allows only the site's origin, from the Site URL setting (and the frontends');
+- CORS: the account API (`/api/v1/account/*`) allows only the site's origin, from the Site URL setting (and the frontends');
   methods GET and POST; preflight cached 10 minutes; no cookies except to the accounts' sign-in routes
   (`/api/v1/account/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/account/*`, which
   allow credentials for that origin and refuse a request from another site.
@@ -266,7 +266,7 @@ Facts the guide used to give, kept here for developers.
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
   session routes (sign-in and plugin routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
   when `Origin` is not the admin's origin or `Sec-Fetch-Site: cross-site`; requests without those headers (scripts, CLI
-  tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the user API have their own rules. Page-view hits are
+  tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the account API have their own rules. Page-view hits are
   sent with `sendBeacon` as text, so no preflight.
 - Content-Security-Policy. Admin screens (served by the API from the admin's built files,
   `apps/api/src/http/controllers/admin.ts`, policy in `apps/api/src/http/csp.ts`): scripts only from the admin plus the
@@ -279,7 +279,7 @@ Facts the guide used to give, kept here for developers.
   (`packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
   http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
   scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, its `<style>` blocks by hash, calls to the site and SHADE's
-  user API (`SHADE_ACCOUNT_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
+  account API (`SHADE_ACCOUNT_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
   media origin (the build copies the theme's web fonts, the preview loads them from SHADE), everything else from the
   site only; a meta policy can't limit framing, Caddy's `X-Frame-Options: SAMEORIGIN` does. The site's `/preview`
   (server-rendered): the middleware (`site/src/middleware.ts`) sends the same policy as a header with the hashes of the

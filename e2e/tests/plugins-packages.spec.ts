@@ -120,7 +120,7 @@ test('a package installed with full access runs on the instance, and an update w
   // Generated from its signed capabilities declaration (decision 0008).
   await expect(more.getByTestId('plugin-install-asks-more')).toContainText('This version asks for more than 0.0.1')
   const accounts = more.getByTestId('plugin-install-capability-accounts')
-  await expect(accounts).toContainText('Accounts: it sees which user is signed in on its routes for accounts')
+  await expect(accounts).toContainText('Accounts: it sees which account is signed in on its routes for accounts')
   await expect(accounts).toContainText('route GET /mine')
   await expect(accounts).toContainText('New')
   const http = more.getByTestId('plugin-install-capability-http')

@@ -25,7 +25,7 @@ export type PolicyDirective = [string, ...string[]]
  * - Scripts: the site's own files and the page's own inline scripts. `wasm-unsafe-eval` lets the Search block's
  *   Pagefind run its WebAssembly; it does not allow `eval`.
  * - Styles: the site's own files and the page's own inline styles: CSS put in some other way doesn't apply.
- * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only (and SHADE's media).
+ * - Calls: the site and SHADE's account API. Images, fonts and everything else: the site only (and SHADE's media).
  */
 export function policyDirectives(options: PolicyOptions): PolicyDirective[] {
   const api = new URL(options.accountApiUrl).origin

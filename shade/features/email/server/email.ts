@@ -58,7 +58,7 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable, webhook }
 }
 
-/** The webhook's address for a token: on the user API, which Brevo reaches (`ctx.accountUrl`). */
+/** The webhook's address for a token: on the account API, which Brevo reaches (`ctx.accountUrl`). */
 const webhookAddress = (ctx: ServiceContext, token: string) => `${(ctx.accountUrl ?? '').replace(/\/+$/, '')}/api/v1/account/email/events/${token}`
 
 /** A new random token, sealed; the address is in this answer only. The settings are read under their lock, and kept. */

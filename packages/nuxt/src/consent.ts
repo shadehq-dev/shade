@@ -13,7 +13,7 @@ export const ConsentBanner = defineComponent({
   props: {
     categories: { type: Array as PropType<PublishedConsentCategory[]>, required: true },
     words: { type: Object as PropType<ConsentWords>, required: true },
-    /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
+    /** The site data's `consentConfiguration` and the account API's address: where a choice needing proof is sent. */
     configuration: { type: String as PropType<string | null>, default: null },
     accountApiUrl: { type: String, default: undefined }
   },
