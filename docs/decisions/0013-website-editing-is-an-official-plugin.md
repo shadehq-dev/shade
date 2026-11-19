@@ -145,6 +145,14 @@ What changed from the old records:
      else has.
    - Publishing a page compiles the sheet (`compileStyles`), last of its checks, and refuses one that doesn't compile.
      The site writes the styles the last publish compiled on every page.
+   - A page's or a header's or footer's own styles and animations go live with it, and only then. The sheet a
+     publish compiles holds each page's and part's own styles as that page or part last published them. A change of
+     them saves a new version of the page or part, carrying a mark of them (its `design` field), so it shows as
+     unpublished changes and in the history, and needs the page's update action. Publishing a version that carries the
+     current mark puts them live; an older version (through a release, a schedule or any other way to publish) keeps
+     those the page had live. Versions keep the mark, not the styles: restoring an old version restores its content
+     only. Classes, variables, breakpoints and components' own styles are the site's design and go live with the next
+     publish of anything.
 7. **Accessibility on publish** ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
    - Publishing a page runs `validateTree` against the component library as it is now, then `checkAccessibility` on the
      server in a worker thread with a 30-second budget, with the page and the header and footer it shows, the library
@@ -202,10 +210,11 @@ What changed from the old records:
     live, so the old unprefixed addresses are gone without aliases.
 11. **Its MCP tools**, safe for the AI, drafting only: `website_list_pages`, `website_get_page`, `website_get_layout`,
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
-    `website_remove_node_from_draft`, `website_translate_texts`, `website_list_components`, `website_get_styles`,
+    `website_remove_node_from_draft`, `website_translate_texts`, `website_list_components`, `website_list_starters`,
+    `website_get_site`, `website_get_styles`,
     `website_set_element_style`, `website_get_animations` and `website_set_animations`. They change pages node by node,
     place the library's components (their properties, variants and slots), translate texts by node, and set an
-    element's own styles and a page's animations, which go live with the next publish a person makes. A node edit given
+    element's own styles and a page's animations, which go live when a person publishes that page (point 6). A node edit given
     the version from `website_get_page` is refused when the draft changed since.
 12. **Its admin parts**: the visual editor (full screen, for a page, a component, or a header or footer), the Theme,
     Styles, Components, Header and footer, Redirects and Builds screens under its sidebar group "Site", dashboard
@@ -513,3 +522,4 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 - 17 November 2026: after a publish core follows only the addresses it may have moved (`AddressSource.moved`; point 15;
   read and publish speed RP3).
 - 18 November 2026: the Form starter is the forms plugin's, with a pick of the form; this plugin's own Form starter and `form: true` are gone, and core keeps no forms intake (points 8 and 14; batch E3a).
+- 19 November 2026: a page's or part's own styles and animations go live only with its own publish, marked in its versions (`design`), and the MCP tools gain `website_get_site` and `website_list_starters` (points 6 and 11; batch WS-AI).
