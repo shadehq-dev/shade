@@ -257,6 +257,8 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
  */
 export { contactEmail } from '../business/contacts/server/contacts.ts'
+/** Whether the contact a `contactReference` column refers to confirmed its address, as an SQL expression. Experimental. */
+export { contactConfirmed } from '../business/contacts/server/contacts.ts'
 /**
  * The where-clause for "only this user's rows" on a `contactReference` column (decision 0053 point 6): the rows of the
  * contacts linked to the user's account or of their address, which is confirmed (`request.user`). Without a user it

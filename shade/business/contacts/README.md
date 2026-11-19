@@ -29,7 +29,9 @@ point 7.1): always on, used by foundation's parts never, by the mailing lists an
   kind `contacts`, erased after every other source and before the accounts; a contact that rows the law keeps still
   refer to (`contactReference` is on delete restrict) stays, counted as kept.
 - SDK (`shade/plugin-sdk/server.ts`, experimental): `contactReference(name)`, `contactEmail(column)` (the address as
-  an SQL expression), `ownedByContact(column, user)` (a user route's own rows), `findOrAddContact`, `confirmContact`.
+  an SQL expression), `contactConfirmed(column)` (whether it proved its address, as an SQL expression: the forms
+  plugin leaves its confirm link out for one that did, batch FO1), `ownedByContact(column, user)` (a user route's own
+  rows), `findOrAddContact`, `confirmContact`.
 - API: `GET /api/contacts` (`page`, `perPage`, `search`) and `GET /api/contacts/:id`, session only
   (`apps/api/src/http/controllers/contacts.ts`).
 - Admin: `admin/pages/people/index.vue` (the list, in Settings → People) and `admin/pages/people/[id].vue` (a contact

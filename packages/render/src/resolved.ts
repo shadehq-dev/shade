@@ -153,7 +153,7 @@ export type TemplateAction
     | { action: 'submitForm', form: string }
     | { action: 'searchSite', query: TemplateValue, results: string }
     /** `result`: the answer state that keeps what it answered; `status`: the text state that says how it went. */
-    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, repeat?: { every: number, while: TemplateValue, realtime?: true } }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, query: Record<string, TemplateValue>, body: Record<string, TemplateValue>, form?: true | string, result?: string, status?: string, idempotent?: true, challenge?: true, repeat?: { every: number, while: TemplateValue, realtime?: true } }
     /** `tree`: the tree the island stands in, whose interaction of that id plays. */
     | { action: 'playInteraction', interaction: string, tree: string }
     /** `status`: the text state that says `copied` or `failed`. */

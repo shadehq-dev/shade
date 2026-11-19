@@ -433,6 +433,43 @@ describe('client islands (decision 0017)', () => {
     expect(toHtml(createIsland(forged, { onError: () => {} }).view())).toBe('<a href="/ok">x</a>')
   })
 
+  it('sends a form with a challenge after solving the plugin proof of work, and fails without sending when it cannot', async () => {
+    class FakeForm {
+      elements = { namedItem: () => null, [Symbol.iterator]: function* () {} }
+      reportValidity = () => true
+      reset = vi.fn()
+    }
+    vi.stubGlobal('HTMLFormElement', FakeForm)
+    vi.stubGlobal('HTMLInputElement', FakeForm)
+    try {
+      const data = islandOf([el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'callRoute', plugin: 'forms', route: '/send', method: 'POST', form: true, challenge: true, status: 'status' }] }] })], { status: { type: 'text', initial: lit('') } })
+      const element = { closest: () => new FakeForm() } as unknown as Element
+      const given = { algorithm: 'SHA-256', challenge: 'abc', salt: 's', signature: 'sig' }
+      const callRoute = vi.fn(async (_plugin: string, route: string) => (route === '/challenge' ? given : null))
+      const solveChallenge = vi.fn(async () => 'answer-base64')
+      const island = createIsland(data, { callRoute, solveChallenge })
+      await island.dispatch(0, 'submit', { value: '', checked: false }, element)
+      expect(callRoute).toHaveBeenNthCalledWith(1, 'forms', '/challenge', { method: 'GET', baseUrl: '' })
+      expect(solveChallenge).toHaveBeenCalledWith(given)
+      expect(callRoute).toHaveBeenNthCalledWith(2, 'forms', '/send', expect.objectContaining({ method: 'POST', body: expect.objectContaining({ altcha: 'answer-base64' }) }))
+      expect(island.state().status).toBe('done')
+
+      // A challenge that can't be fetched, or solved, sends nothing.
+      const unreachable = vi.fn(() => Promise.reject(Object.assign(new Error('down'), { status: 503 })))
+      const failing = createIsland(data, { callRoute: unreachable, solveChallenge })
+      await failing.dispatch(0, 'submit', { value: '', checked: false }, element)
+      expect(failing.state().status).toBe('failed')
+      expect(unreachable).toHaveBeenCalledTimes(1)
+      const unsolvable = createIsland(data, { callRoute, solveChallenge: () => Promise.reject(new Error('too large')) })
+      callRoute.mockClear()
+      await unsolvable.dispatch(0, 'submit', { value: '', checked: false }, element)
+      expect(unsolvable.state().status).toBe('failed')
+      expect(callRoute).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('sends a form with a route call once at a time: a second send while the first is on its way does nothing', async () => {
     class FakeForm {
       elements = { namedItem: () => null, [Symbol.iterator]: function* () {} }

@@ -372,6 +372,10 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         else if (typeof action.form === 'string' && !island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
         else if (action.form !== undefined && holdsPassword((action.form === true ? island.form : island.forms.get(action.form))!)) report('password', `${path}.form`, nodeId, 'A form with a password field goes only to the account action')
         if (action.form !== undefined && (action.method === 'GET' || action.method === 'DELETE')) report('action', `${path}.form`, nodeId, `A ${action.method} call sends no form: send it with POST, PUT or PATCH`)
+        if (action.challenge) {
+          if (action.method === 'GET' || action.method === 'DELETE') report('action', `${path}.challenge`, nodeId, `A ${action.method} call needs no proof of work: use it with POST, PUT or PATCH`)
+          else if (options.visitorRoutes && !options.visitorRoutes(action.plugin, 'GET', '/challenge')) report('action', `${path}.challenge`, nodeId, `The plugin ${action.plugin} has no visitor route GET /challenge`)
+        }
         if (action.idempotent && action.method === 'GET') report('action', `${path}.idempotent`, nodeId, 'A GET call changes nothing: it needs no idempotency key')
         if (action.repeat) {
           if (action.method !== 'GET') report('action', `${path}.repeat`, nodeId, `Only a GET call repeats: a ${action.method} call changes something each time`)

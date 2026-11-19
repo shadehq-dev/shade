@@ -29,7 +29,9 @@ its public routes for the site's origin. Inside SHADE's repository the starter u
 - `src/pages/index.astro`: the landing text (write the client's own), and the form read on the server from the forms
   plugin's public route `GET /api/v1/user/forms/published/<key>?language=<language>`. Each field's label stands above
   its control, its key is the control's name and its purpose its `autocomplete`; radio buttons are a fieldset named by
-  its legend. A small script sends the form with `callUserRoute` (`@shadestack/client/user`) to `POST
+  its legend. A small script first works out the forms plugin's proof-of-work challenge (`GET
+  /api/v1/user/forms/challenge`, solved with `solveChallenge` of `@shadestack/client/challenge`: ALTCHA, no outside
+  service), then sends the form with its answer as `altcha` with `callUserRoute` (`@shadestack/client/user`) to `POST
   /api/v1/user/forms/submit`, straight from the browser so SHADE's rate limit counts the visitor, and says in a live
   region how it went. Without JavaScript the page says so.
 - `src/lib/lead.ts`: the form's shape (`LeadForm`), the controls' input types, `submission` (the body: the form's id,

@@ -11,7 +11,7 @@
 
   let { node }: { node: ResolvedClientIsland } = $props()
 
-  const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)) })
+  const make = (data: ResolvedClientIsland['island']) => createIsland(data, { callRoute: (plugin, route, options) => import('@shadestack/client/user').then(user => user.callUserRoute(plugin, route, options)), solveChallenge: challenge => import('@shadestack/client/challenge').then(solver => solver.solveChallenge(challenge)) })
   const island = $derived(make(node.island))
   let version = $state(0)
   const view = $derived.by(() => {
