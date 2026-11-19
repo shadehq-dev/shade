@@ -21,6 +21,7 @@ export const galleryPatterns: GalleryPattern[] = [
   { id: 'status-badge', title: 'gallery.patterns.statusBadge.title', demo: () => import('./StatusBadgeDemo.vue') },
   { id: 'key-value', title: 'gallery.patterns.keyValue.title', demo: () => import('./KeyValueDemo.vue') },
   { id: 'timeline', title: 'gallery.patterns.timeline.title', demo: () => import('./TimelineDemo.vue') },
+  { id: 'contact-panel-list', title: 'gallery.patterns.contactPanelList.title', demo: () => import('./ContactPanelListDemo.vue') },
   { id: 'list-detail', title: 'gallery.patterns.listDetail.title', demo: () => import('./ListDetailDemo.vue') },
   { id: 'setting-row', title: 'gallery.patterns.settingRow.title', demo: () => import('./SettingRowDemo.vue') },
   { id: 'connection-card', title: 'gallery.patterns.connectionCard.title', demo: () => import('./ConnectionCardDemo.vue') },
