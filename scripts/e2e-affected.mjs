@@ -84,6 +84,9 @@ export const FEATURE_SPECS = {
   // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
   // tokens, the programs' tokens and the dialog that takes a copy of the instance's data (`TakeDataModal`).
   'team': ['team', 'team-profile', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
+  // Accounts sign in on the site (FULL below too); a targeted batch runs their screens, their roles and routes, the
+  // organisations they belong to (decision 0054) and the personal data they leave.
+  'accounts': ['visitor-accounts', 'visitor-account-roles', 'visitor-account-routes', 'organisations', 'privacy'],
   // Terms acceptance (decision 0055 point 7.11): no screen; the Personal data screen lists them, retention purges them.
   'terms': ['privacy', 'retention'],
   // Tax (decision 0055 point 7.6): the VAT rates screen.
@@ -100,7 +103,7 @@ export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
-  'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
+  'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
@@ -151,8 +154,9 @@ const NONE = [
   // The template sites, built by `pnpm test:starters`; no browser test uses them.
   /^starters\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
-  /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
+  // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
+  /^api-contract\.json$/, /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
 ]
 
 /**

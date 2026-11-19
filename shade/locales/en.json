@@ -63,6 +63,16 @@
         "link": "https://www.example.org/account#reset=voorbeeld"
       }
     },
+    "accounts.organisation-invite": {
+      "subject": "You are invited to join {organisation} at {siteName}",
+      "body": "Hello,\n\nYou are invited to join {organisation} at {siteName} as {membership}. Open the link to accept:\n\n{link}\n\nYou need an account at {siteName} with this email address; if you have none yet, sign up with it first. The link works for 7 days. Not expecting this? Then you can ignore this email.",
+      "samples": {
+        "siteName": "Voorbeeld",
+        "organisation": "Voorbeeld Holding",
+        "membership": "member",
+        "link": "https://www.example.org/api/v1/account/links?owner=core&purpose=organisation-invite&token=voorbeeld"
+      }
+    },
     "alerts.security": {
       "subject": "{siteName}: {title}",
       "body": "{title}\n\n{items}\n\nYou get at most one email per kind of alert per hour. Every alert is listed under Errors in your SHADE admin; switch alerts on or off under Settings.",
@@ -156,5 +166,16 @@
       "load": "Load this one",
       "always": "Always allow: {label}"
     }
+  },
+  "organisationInvite": {
+    "title": "Join {organisation}",
+    "text": "You are invited to join {organisation} as {membership}, with the address {email}.",
+    "account": "Accepting adds the account with this address to the organisation. You need an account with this address, confirmed.",
+    "accept": "Accept the invitation",
+    "noAccountTitle": "First an account with {email}",
+    "noAccount": "There is no confirmed account with the address {email} yet. Sign up on the site with this address and confirm it, then open this link again to join {organisation}.",
+    "joinedTitle": "You joined {organisation}",
+    "joined": "You are now {membership} of {organisation}. Sign in on the site to see it.",
+    "memberAlready": "You already belong to {organisation}."
   }
 }

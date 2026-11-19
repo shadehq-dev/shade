@@ -1,8 +1,10 @@
-import { eq, inArray } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
-import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerAccountData, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { accountRoles, accounts } from './accounts.sql.ts'
+import { leaveAllOrganisations } from './organisation-members.ts'
+import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 import { confirmedAmong, purgeExpiredAccountSignIns } from './auth-store.ts'
 import './account-table.ts'
 
@@ -23,6 +25,31 @@ registerPersonalData({
   erase: async (ctx, email) => (await ctx.db.delete(accountRoles)
     .where(inArray(accountRoles.accountId, ctx.db.select({ id: accounts.id }).from(accounts).where(eq(accounts.email, email))))
     .returning({ id: accountRoles.id })).length
+})
+
+// The organisations they belong to, and their Membership in each (decision 0054 point 3.6): found, exported and erased
+// with the account, by its id. Erasing ends the memberships the way a deleted account does: the next in rank becomes
+// owner, and an organisation left with nobody is deleted. What the organisation owns stays with it.
+registerAccountData({
+  key: 'organisation-memberships',
+  label: 'privacy.kinds.organisationMemberships',
+  find: async (db, accountIds) => (await db.select({ organisation: organisations.name, rank: organisationMembers.rank, since: organisationMembers.createdAt })
+    .from(organisationMembers).innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
+    .where(inArray(organisationMembers.accountId, [...accountIds])).orderBy(asc(organisations.name)))
+    .map(row => ({ ...row, since: toIso(row.since) })),
+  erase: async (db, accountIds) => leaveAllOrganisations(db, accountIds)
+})
+
+// Invitations to an address (decision 0054 point 4): the address and the organisation, until accepted, withdrawn or
+// erased.
+registerPersonalData({
+  key: 'organisation-invites',
+  label: 'privacy.kinds.organisationInvites',
+  find: async (ctx, email) => (await ctx.db.select({ organisation: organisations.name, rank: organisationInvites.rank, expiresAt: organisationInvites.expiresAt, createdAt: organisationInvites.createdAt })
+    .from(organisationInvites).innerJoin(organisations, eq(organisations.id, organisationInvites.organisationId))
+    .where(eq(organisationInvites.email, email)))
+    .map(row => ({ ...row, expiresAt: toIso(row.expiresAt), createdAt: toIso(row.createdAt) })),
+  erase: async (ctx, email) => (await ctx.db.delete(organisationInvites).where(eq(organisationInvites.email, email)).returning({ id: organisationInvites.id })).length
 })
 
 registerPersonalData({

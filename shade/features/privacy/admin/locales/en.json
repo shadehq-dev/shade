@@ -39,7 +39,9 @@
       "fiscalRecords": "Fiscal records: invoices and credit invoices issued to them",
       "fiscalRecordsKept": "Kept by law until the date each says (seven years from the end of the year it was issued).",
       "termsAcceptances": "Terms they accepted (a shop’s terms, a booking’s consent)",
-      "termsAcceptancesKept": "Kept as proof of the contract or consent, for its period under retention."
+      "termsAcceptancesKept": "Kept as proof of the contract or consent, for its period under retention.",
+      "organisationMemberships": "Organisations they belong to",
+      "organisationInvites": "Invitations to an organisation"
     },
     "erase": {
       "button": "Delete everything that may go",

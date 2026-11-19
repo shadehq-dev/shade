@@ -54,6 +54,7 @@ export const EMAIL_TEMPLATES = {
   'accounts.confirm': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
   'accounts.account-exists': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
   'accounts.password-reset': { group: 'accounts', placeholders: [NAME, SITE, LINK] },
+  'accounts.organisation-invite': { group: 'accounts', placeholders: [SITE, { name: 'organisation' }, { name: 'membership' }, LINK] },
   'alerts.security': { group: 'alerts', placeholders: [SITE, { name: 'title' }, { name: 'items' }] },
   'alerts.backup-downloaded': { group: 'alerts', placeholders: [SITE, WHO, { name: 'backup' }, { name: 'takenAt' }] },
   'alerts.instance-exported': {

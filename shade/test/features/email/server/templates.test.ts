@@ -49,6 +49,7 @@ describe('the catalog', () => {
       'accounts.confirm': ['link'],
       'accounts.account-exists': ['link'],
       'accounts.password-reset': ['link'],
+      'accounts.organisation-invite': ['link'],
       'alerts.security': [],
       'alerts.backup-downloaded': ['who'],
       'alerts.instance-exported': ['who'],

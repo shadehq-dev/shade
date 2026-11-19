@@ -162,6 +162,10 @@
           "password-reset": {
             "title": "Password reset",
             "description": "An account asked for a new password."
+          },
+          "organisation-invite": {
+            "title": "Invitation to an organisation",
+            "description": "An owner, a manager or the team invites an address to join an organisation."
           }
         },
         "alerts": {
@@ -221,7 +225,9 @@
         "to": "The last day",
         "sha256": "The file's SHA-256",
         "plugin": "The plugin's name",
-        "redirects": "Where its item pages redirect, if anywhere"
+        "redirects": "Where its item pages redirect, if anywhere",
+        "organisation": "The organisation's name",
+        "membership": "The Membership it gives (owner, manager or member)"
       },
       "fixFirst": "Fix the text first: {languages}",
       "sendTest": "Send test to me",

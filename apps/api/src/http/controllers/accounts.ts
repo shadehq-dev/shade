@@ -35,7 +35,7 @@ import { applyRateLimit } from '../middleware/protection.ts'
 
 /** Switching accounts on, the accounts, deleting one (routes/api.ts: /api/accounts; decision 0006). */
 export const settings = async (c: Ctx) => c.json(await getAccountSettings(c.var.ctx))
-export const updateSettings = async (c: Ctx) => c.json(await updateAccountSettings(c.var.ctx, await body(c, AccountSettings)))
+export const updateSettings = async (c: Ctx) => c.json(await updateAccountSettings(c.var.ctx, await body(c, AccountSettings.partial())))
 export const index = async (c: Ctx) => c.json(await listAccounts(c.var.ctx, query(c, AccountListQuery)))
 // Helping an account: a typo in the name, the confirmation email again, a link to choose a password, signing out
 // everywhere. Never confirming an address by hand (decision 0006).

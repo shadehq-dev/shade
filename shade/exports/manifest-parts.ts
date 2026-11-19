@@ -47,6 +47,8 @@ import '../business/contacts/server/kept-data.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0055 point 7.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'
+// Core's own link purpose: invitations to an organisation (decision 0054 point 4).
+import '../business/codes/server/organisation-invites.ts'
 // Holds' sweep and what a removed plugin leaves of them (decision 0055 point 7.5).
 import '../business/holds/server/holds.ts'
 import '../business/holds/server/sweep.ts'

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Account, AccountSettingsView } from '../../shared/accounts'
+import type { MyOrganisation } from '../../shared/organisations'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'private.read' })
@@ -30,6 +31,31 @@ async function setEnabled(enabled: boolean) {
     toast.add({ title: enabled ? t('accounts.switchedOn') : t('accounts.switchedOff'), color: 'success' })
   } catch (error) {
     toast.add({ title: t('accounts.switchFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** Whether accounts may start organisations of their own from the site (decision 0054); off: only the team does. */
+async function setCreateOrganisations(createOrganisations: boolean) {
+  try {
+    await $fetch('/api/accounts/settings', { method: 'PUT', body: { createOrganisations } })
+    await refreshSettings()
+    toast.add({ title: t('accounts.organisations.settingSaved'), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('accounts.switchFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** The account whose organisations are open (decision 0054), and those organisations. */
+const withOrganisations = ref<Account | null>(null)
+const accountOrganisations = ref<MyOrganisation[] | null>(null)
+async function showOrganisations(account: Account) {
+  withOrganisations.value = account
+  accountOrganisations.value = null
+  try {
+    accountOrganisations.value = await $fetch<MyOrganisation[]>(`/api/accounts/${account.id}/organisations`)
+  } catch (error) {
+    withOrganisations.value = null
+    toast.add({ title: t('accounts.help.failed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -91,6 +117,9 @@ function actionsOf(account: Account) {
     ...(can('accounts.roles')
       ? [{ label: t('accounts.roles.menu'), icon: 'i-lucide-users-round', onSelect: () => { withRoles.value = account } }]
       : []),
+    ...(can('accounts.organisations.read')
+      ? [{ label: t('accounts.organisations.menu'), icon: 'i-lucide-building-2', onSelect: () => showOrganisations(account) }]
+      : []),
     ...(account.emailVerified
       ? []
       : [{ label: t('accounts.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/accounts/${account.id}/resend-confirmation`, { method: 'POST' }) }, t('accounts.help.resent')) }]),
@@ -120,7 +149,7 @@ const columns = computed<TableColumn<Account>[]>(() => [
   {
     id: 'actions',
     header: '',
-    cell: ({ row }) => can('settings.update') || can('accounts.roles')
+    cell: ({ row }) => can('settings.update') || can('accounts.roles') || can('accounts.organisations.read')
       ? h(UDropdownMenu, { items: actionsOf(row.original), content: { align: 'end' } }, () =>
           h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('accounts.help.menu', { name: row.original.name }) }))
       : null
@@ -146,6 +175,14 @@ const columns = computed<TableColumn<Account>[]>(() => [
             :label="t('accounts.on')"
             :disabled="!can('settings.update') || (!settings?.enabled && !settings?.emailReady)"
             @update:model-value="setEnabled($event)"
+          />
+          <SettingRow
+            v-if="settings?.enabled"
+            :model-value="settings?.createOrganisations ?? false"
+            :label="t('accounts.organisations.setting')"
+            :description="t('accounts.organisations.settingHelp')"
+            :disabled="!can('settings.update')"
+            @update:model-value="setCreateOrganisations($event)"
           />
           <p v-if="!settings?.emailReady" class="text-sm text-muted">
             {{ t('accounts.needsEmail') }}
@@ -207,6 +244,26 @@ const columns = computed<TableColumn<Account>[]>(() => [
             </template>
           </UModal>
           <AccountRolesModal v-if="withRoles" v-model:open="rolesOpen" :account="withRoles" />
+          <UModal
+            :open="!!withOrganisations"
+            :title="t('accounts.organisations.of', { name: withOrganisations?.name ?? '' })"
+            @update:open="(open: boolean) => !open && (withOrganisations = null)"
+          >
+            <template #body>
+              <ListLoading v-if="!accountOrganisations" />
+              <p v-else-if="!accountOrganisations.length" class="text-sm text-muted">
+                {{ t('accounts.organisations.none') }}
+              </p>
+              <ul v-else class="flex flex-col gap-2">
+                <li v-for="one in accountOrganisations" :key="one.id" class="flex items-center justify-between gap-3">
+                  <ULink :to="`/organisations/${one.id}`" class="font-medium text-highlighted [overflow-wrap:anywhere]">
+                    {{ one.name }}
+                  </ULink>
+                  <span class="text-sm text-muted">{{ t(`accounts.organisations.ranks.${one.rank}`) }}</span>
+                </li>
+              </ul>
+            </template>
+          </UModal>
           <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
         </section>
       </AdminPage>

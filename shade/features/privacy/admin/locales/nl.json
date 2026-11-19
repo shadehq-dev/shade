@@ -39,7 +39,9 @@
       "fiscalRecords": "Fiscale stukken: facturen en creditfacturen op hun naam",
       "fiscalRecordsKept": "Wettelijk bewaard tot de datum bij elk stuk (zeven jaar vanaf het einde van het jaar van uitgifte).",
       "termsAcceptances": "Voorwaarden die ze accepteerden (van een winkel, de toestemming bij een afspraak)",
-      "termsAcceptancesKept": "Bewaard als bewijs van de overeenkomst of toestemming, voor de termijn onder Bewaartermijnen."
+      "termsAcceptancesKept": "Bewaard als bewijs van de overeenkomst of toestemming, voor de termijn onder Bewaartermijnen.",
+      "organisationMemberships": "Organisaties waar ze bij horen",
+      "organisationInvites": "Uitnodigingen voor een organisatie"
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

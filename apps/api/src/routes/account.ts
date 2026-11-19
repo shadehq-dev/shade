@@ -1,4 +1,4 @@
-import { ConfirmAccountAddressInput, ConsentReceiptInput, LinkInput, RedeemLinkInput, SiteErrorInput, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSignInInput, AccountSignUpInput } from '@shadestack/core/schema'
+import { ChangeMembershipInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, RenameOrganisationInput, ConfirmAccountAddressInput, ConsentReceiptInput, LinkInput, RedeemLinkInput, SiteErrorInput, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSignInInput, AccountSignUpInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
 import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
@@ -12,6 +12,7 @@ import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import { isUpgrade, socketUpgrade } from '../http/controllers/sockets.ts'
 import * as accounts from '../http/controllers/accounts.ts'
+import * as organisations from '../http/controllers/organisations.ts'
 import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { originGuard, siteRule } from '../http/middleware/origin.ts'
@@ -100,6 +101,18 @@ export function accountRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     // A consent choice's receipt (decision 0018 point 6): the site's origin with credentials, so a signed-in account's is theirs.
     .post('/consent-receipt', doc({ summary: 'Keeps a consent choice as a receipt (a random id, the categories and whether each was allowed; no address or browser)', body: ConsentReceiptInput }), rateLimit(LIMITS.consentReceipt), consent.receipt)
     .get('/data', doc({ summary: 'An account\'s own data, as JSON', auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountData), privacy.ownData)
+    // The signed-in account's organisations (decision 0054): the site's own pages only (`siteRule`); each change as far as
+    // their Membership goes (owner, manager or member).
+    .get('/organisations', doc({ summary: 'The organisations the signed-in account belongs to, with their Membership in each', answer: MyOrganisation.array(), auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsRead), organisations.mine)
+    .post('/organisations', doc({ summary: 'Starts an organisation with the signed-in account as its owner, where the team allows it', body: CreateOrganisationInput, answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.createMine)
+    .get('/organisations/:id', doc({ summary: 'One of the signed-in account\'s organisations: its members, and its invitations for owners and managers', answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsRead), organisations.mineOne)
+    .patch('/organisations/:id', doc({ summary: 'Renames the organisation (owners)', body: RenameOrganisationInput, answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.renameMine)
+    .get('/organisations/:id/kept', doc({ summary: 'What deleting the organisation takes with it, by kind (owners)', answer: OrganisationKept, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsRead), organisations.keptMine)
+    .delete('/organisations/:id', doc({ summary: 'Deletes the organisation for good, with what it owns (owners)', auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.deleteMine)
+    .post('/organisations/:id/invites', doc({ summary: 'Invites an address by email for 7 days (owners any Membership, managers members); the same answer whether it has an account or not', body: InviteToOrganisationInput, answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.inviteMine)
+    .delete('/organisations/:id/invites/:invite', doc({ summary: 'Withdraws an invitation', answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.withdrawMine)
+    .patch('/organisations/:id/members/:account', doc({ summary: 'Changes a member\'s Membership (owners); the last owner keeps theirs', body: ChangeMembershipInput, answer: MyOrganisationView, auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.changeMemberMine)
+    .delete('/organisations/:id/members/:account', doc({ summary: 'Removes a member (owners anyone, managers members), or leaves with one\'s own id; the last owner can\'t', auth: 'accountSession' }), originGuard(siteRule), rateLimit(LIMITS.accountOrganisationsWrite), organisations.removeMemberMine)
     // Signed links (decision 0055 point 7.8): SHADE's page (GET shows, its form POSTs), and the same as data for a
     // frontend's own page (peek, redeem). The token is the permission; each has its rate limit per IP.
     .get('/links', doc({ summary: 'The page SHADE shows for a signed link: what it is for, with a button while it works (text/html)' }), rateLimit(LIMITS.linkView), links.show)

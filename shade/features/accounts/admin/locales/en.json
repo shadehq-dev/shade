@@ -92,6 +92,89 @@
       "signedInOnly": "Only a signed-in account gives roles",
       "notConfirmed": "Confirm your address first, with the link in the email",
       "passwordLength": "Choose a password of {min} to {max} characters"
+    },
+    "organisations": {
+      "title": "Organisations",
+      "menu": "Organisations",
+      "of": "Organisations of {name}",
+      "none": "Not in any organisation.",
+      "intro": "Companies, clubs or schools that accounts belong to, each with an owner. An organisation is no separate site: it has no admin, settings or content of its own.",
+      "notATenant": "Accounts on the site, bundled together. It has no admin, settings or content of its own.",
+      "search": "Search by name…",
+      "empty": "No organisations yet.",
+      "memberCount": "No accounts | 1 account | {count} accounts",
+      "start": "Start an organisation",
+      "startIntro": "Name it and its first owner. An account with that address, confirmed, becomes owner at once; otherwise the address gets an invitation.",
+      "started": "Organisation started",
+      "startFailed": "Could not start the organisation",
+      "owner": "First owner's email address",
+      "ownerHelp": "The owner invites and removes organisation members, and may rename or delete the organisation.",
+      "back": "Back to organisations",
+      "members": "Organisation members",
+      "noMembers": "No organisation members yet: the invitation to its owner is waiting.",
+      "rename": "Rename",
+      "renamed": "Organisation renamed",
+      "rankChanged": "Membership changed",
+      "rankOf": "Membership of {name}",
+      "failed": "That did not work",
+      "setting": "Accounts may start organisations",
+      "settingHelp": "Off: only the team starts organisations. On: any account with a confirmed address can start one on the site and becomes its owner (at most 5 a day).",
+      "settingSaved": "Setting saved",
+      "columns": {
+        "name": "Name",
+        "members": "Accounts",
+        "since": "Since",
+        "member": "Account",
+        "membership": "Membership",
+        "joined": "Joined",
+        "email": "Email",
+        "expires": "Works until"
+      },
+      "ranks": {
+        "owner": "Owner",
+        "manager": "Manager",
+        "member": "Member"
+      },
+      "remove": {
+        "label": "Remove {name}",
+        "title": "Remove {name} from the organisation?",
+        "description": "Their account stays; the roles they had in this organisation end.",
+        "confirm": "Remove",
+        "done": "Removed from the organisation"
+      },
+      "invites": {
+        "title": "Invitations",
+        "intro": "An invitation is a link by email that works for 7 days, for an account with that address.",
+        "send": "Invite",
+        "sent": "Invitation sent",
+        "withdrawn": "Invitation withdrawn",
+        "expired": "Expired",
+        "resend": "Send the invitation to {email} again",
+        "withdraw": "Withdraw the invitation to {email}"
+      },
+      "delete": {
+        "label": "Delete",
+        "title": "Delete {name}?",
+        "description": "The organisation is removed for good, with each account's Membership and the invitations; the accounts themselves stay.",
+        "goes": "This deletes: {list}.",
+        "confirm": "Delete organisation",
+        "done": "Organisation deleted"
+      },
+      "kept": {
+        "members": "Organisation members",
+        "invites": "Invitations"
+      },
+      "errors": {
+        "notFound": "Organisation not found",
+        "teamCreates": "Organisations are started by the team",
+        "ownersOnly": "Only an owner may do this",
+        "mayNotInvite": "You may not invite for this Membership",
+        "alreadyMember": "This address belongs to the organisation already",
+        "inviteNotFound": "Invitation not found",
+        "memberNotFound": "Organisation member not found",
+        "lastOwner": "An organisation keeps an owner: make someone else owner first",
+        "mayNotRemove": "You may not remove this organisation member"
+      }
     }
   }
 }

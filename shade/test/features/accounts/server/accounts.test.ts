@@ -336,7 +336,7 @@ describe('accounts', () => {
     await expect(updateAccountSettings(ctx(), { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
     await expect(updateAccountSettings(ctx('editor'), { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await updateAccountSettings(ctx(), { enabled: true })).toEqual({ enabled: true, emailReady: true })
+    expect(await updateAccountSettings(ctx(), { enabled: true })).toEqual({ enabled: true, createOrganisations: false, emailReady: true })
     expect((await getAccountSettings(ctx())).enabled).toBe(true)
 
     await post('/sign-up/email', { name: 'Ann de Vries', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
@@ -388,7 +388,7 @@ describe('accounts', () => {
     const [on, off] = await Promise.allSettled([accountsOn, emailOff])
     expect(on.status).toBe('fulfilled')
     expect(off).toMatchObject({ status: 'rejected', reason: { code: 'CONFLICT', key: 'email.errors.neededByAccounts' } })
-    expect(await getAccountSettings(ctx())).toEqual({ enabled: true, emailReady: true })
+    expect(await getAccountSettings(ctx())).toEqual({ enabled: true, createOrganisations: false, emailReady: true })
   })
 
   it('lets admins help an account: resend the confirmation, send a link to choose a password, correct the name, sign them out', async () => {
