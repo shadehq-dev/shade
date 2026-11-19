@@ -319,6 +319,9 @@ describe('actions', () => {
   it('keeps only text, numbers and on/off in the browser', () => {
     expect(codes([client([], { cart: { type: 'text', kept: true, initial: lit('') } })])).toEqual([])
     expect(codes([client([], { open: { type: 'boolean', kept: true, initial: lit(false) } })])).toEqual([])
+    expect(codes([client([], { street: { type: 'text', kept: 'session', initial: lit('') } })])).toEqual([])
+    expect(codes([client([], { tags: { type: 'list', items: 'text', kept: 'session', initial: lit([]) } })])).toEqual(['structure'])
+    expect(codes([client([], { street: { type: 'text', kept: 'forever', initial: lit('') } as unknown as StateDeclaration })])).toEqual(['structure'])
     expect(codes([client([], { tags: { type: 'list', items: 'text', kept: true, initial: lit([]) } })])).toEqual(['structure'])
     expect(codes([client([], { cart: { type: 'text', kept: false, initial: lit('') } as unknown as StateDeclaration })])).toEqual(['structure'])
   })

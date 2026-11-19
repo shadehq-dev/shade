@@ -259,6 +259,29 @@ describe('client islands (decision 0017)', () => {
     expect(none.state().cart).toBe('c-1')
   })
 
+  it('keeps session state in session storage only, apart from the lasting kind, and shares it with the other islands of that name', async () => {
+    const make = () => {
+      const kept = new Map<string, string>()
+      return { kept, storage: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) } }
+    }
+    const local = make()
+    const session = make()
+    const state = { street: { type: 'text', kept: 'session', initial: lit('') }, cart: { type: 'text', kept: true, initial: lit('') } }
+    const setter = islandOf([el('b', 'button', { type: 'button' }, [text('t', 'Fill')], { events: click([{ action: 'setState', state: 'street', value: ex('\'Voorbeeldstraat\'') }, { action: 'setState', state: 'cart', value: ex('\'c-1\'') }]) })], state)
+    const first = createIsland(setter, { storage: local.storage, sessionStorage: session.storage })
+    await first.start()
+    await first.dispatch(0, 'click', { value: '', checked: false })
+    expect(session.kept).toEqual(new Map([['shade.kept.street', '"Voorbeeldstraat"']]))
+    expect(local.kept).toEqual(new Map([['shade.kept.cart', '"c-1"']]))
+    // The next page starts from the session's value; a closed browser (empty session storage) starts empty.
+    const next = createIsland({ ...setter, key: 'other' }, { storage: local.storage, sessionStorage: session.storage })
+    await next.start()
+    expect(next.state()).toMatchObject({ street: 'Voorbeeldstraat', cart: 'c-1' })
+    const afterClose = createIsland({ ...setter, key: 'closed' }, { storage: local.storage, sessionStorage: make().storage })
+    await afterClose.start()
+    expect(afterClose.state()).toMatchObject({ street: '', cart: 'c-1' })
+  })
+
   it('searches the site into a list of search results, repeated like any list; an empty query empties it (C5c)', async () => {
     const data = islandOf([
       el('i', 'input', { type: 'search' }, undefined, { events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: ex('event.value') }] }] }),

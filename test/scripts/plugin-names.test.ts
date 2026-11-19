@@ -11,6 +11,8 @@ describe('the plugin names rule', () => {
   const name = pluginNames()[0]!
   const word = [...EVERYDAY_WORDS][0]!
   const keyword = [...PATH_ONLY_WORDS][0]!
+  // The one that is a language code too.
+  const dutch = [...PATH_ONLY_WORDS].find(only => only.length === 2)!
 
   // A plugin's name in strings, template strings and names is flagged; in comments it is not.
   RuleTester.describe = describe
@@ -25,7 +27,10 @@ describe('the plugin names rule', () => {
       // A name that is a word of the language itself (batch E5): core's own files and actions keep it.
       `const file = './${keyword}-rows.ts'`,
       `const action = 'instance.${keyword}'`,
-      `const key = '${keyword}.errors.empty'`
+      `const key = '${keyword}.errors.empty'`,
+      // `nl` is also the Dutch language code and sits inside everyday words: only its folder is flagged.
+      `const locale = 'nl-NL'`,
+      `const text = 'only online, nl.json'`
     ],
     invalid: [
       { code: `const source = '${name}'`, errors: [{ messageId: 'named' }] },
@@ -38,6 +43,7 @@ describe('the plugin names rule', () => {
       { code: `const dir = '../plugins/${word}'`, errors: [{ messageId: 'named' }] },
       // Its paths: its folder, its API and its admin pages.
       { code: `const dir = '../plugins/${keyword}'`, errors: [{ messageId: 'named' }] },
+      { code: `const dir = '../plugins/${dutch}'`, errors: [{ messageId: 'named' }] },
       { code: `const url = '/api/plugins/${keyword}/check'`, errors: [{ messageId: 'named' }] }
     ]
   })

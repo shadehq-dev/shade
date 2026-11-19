@@ -32,7 +32,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  *
  * A state marked `kept` starts, once the island is in the page, from what the visitor's browser kept under its name
- * (`shade.kept.<name>` in local storage), and every change is kept there and told to the page's other islands with a
+ * (`shade.kept.<name>` in local storage, or in session storage for `kept: 'session'`, which ends when the browser
+ * closes: for what is personal, such as a typed address), and every change is kept there and told to the page's other islands with a
  * kept state of that name and type, so an island on one page and one on the next share it (a cart's id). Where the
  * browser keeps nothing (a private window, storage turned off) it lives as long as the page.
  */
@@ -61,6 +62,8 @@ export interface IslandOptions {
   socket?: (address: string, events: SocketEvents) => SocketLink
   /** Where kept state is kept. Default: the browser's local storage, when it has one. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  /** Where `kept: 'session'` state is kept. Default: the browser's session storage, when it has one. */
+  sessionStorage?: Pick<Storage, 'getItem' | 'setItem'> | null
   /** Searches the site's index. Default: `searchPagefind`. */
   search?: (query: string) => Promise<SearchResult[]>
   /** Goes to a checked URL. Default: `location.assign`. */
@@ -353,10 +356,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     return cached
   }
 
-  const storage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
-    if (options.storage !== undefined) return options.storage
+  const storage = (name: string): Pick<Storage, 'getItem' | 'setItem'> | null => {
+    const type = typeOf(name)
+    const session = !!type && 'kept' in type && type.kept === 'session'
+    if (session ? options.sessionStorage !== undefined : options.storage !== undefined) return session ? options.sessionStorage! : options.storage!
     try {
-      return globalThis.localStorage ?? null
+      return (session ? globalThis.sessionStorage : globalThis.localStorage) ?? null
     } catch {
       return null
     }
@@ -365,7 +370,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   const typeOf = (name: string) => Object.hasOwn(data.types, name) ? data.types[name] : undefined
   const isKept = (name: string) => {
     const type = typeOf(name)
-    return !!type && (type.type === 'text' || type.type === 'number' || type.type === 'boolean') && type.kept === true
+    return !!type && (type.type === 'text' || type.type === 'number' || type.type === 'boolean') && !!type.kept
   }
 
   const change = (name: string, value: unknown) => {
@@ -382,7 +387,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     change(name, value)
     if (!isKept(name)) return
     try {
-      storage()?.setItem(keptName(name), JSON.stringify(value))
+      storage(name)?.setItem(keptName(name), JSON.stringify(value))
     } catch {
       // Full or turned off: it lives as long as the page.
     }
@@ -392,7 +397,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   /** What the browser kept for this state, when it is of the state's type. */
   const keptValue = (name: string): { value: unknown } | null => {
     try {
-      const raw = storage()?.getItem(keptName(name))
+      const raw = storage(name)?.getItem(keptName(name))
       if (raw === null || raw === undefined) return null
       const value: unknown = JSON.parse(raw)
       return fitsStateType(typeOf(name)!, value) ? { value } : null

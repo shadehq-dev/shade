@@ -7,7 +7,7 @@ import { visitorValue, type Ctx, type IslandContext, type Resolver } from './res
 const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
   declaration.type === 'list'
     ? { type: 'list', items: declaration.items ?? 'text' }
-    : declaration.type === 'answer' || declaration.type === 'account' || declaration.type === 'socket' ? { type: declaration.type } : { type: declaration.type, ...(declaration.kept ? { kept: true as const } : {}) }
+    : declaration.type === 'answer' || declaration.type === 'account' || declaration.type === 'socket' ? { type: declaration.type } : { type: declaration.type, ...(declaration.kept ? { kept: declaration.kept } : {}) }
 
 export function resolveIsland(r: Resolver, node: IslandNode, ctx: Ctx): TemplateNode[] {
   const { input, serverIslands, payloads, islands, report, marks, resolveValue, spendValue, resolveNodes } = r

@@ -209,7 +209,7 @@ export interface RuntimeSettings {
  * what a plugin's route answered (`answer`: plain JSON, nothing until it has answered), or who is signed in
  * (`account`: `{ name, email }`, nothing while no one is).
  */
-export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' } | { type: 'socket' }
+export type StateType = { type: 'text' | 'number' | 'boolean', kept?: true | 'session' } | { type: 'list', items: 'text' | 'number' | 'boolean' | 'searchResult' } | { type: 'answer' } | { type: 'account' } | { type: 'socket' }
 
 /**
  * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's
