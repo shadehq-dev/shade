@@ -38,6 +38,8 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0024_team_member_runs` | New table `team_member_runs` (`plugin`, `member_id` on delete cascade) | Work a member starts in a trusted plugin's session route, finished later as them (decision 0050 point 11, batch E5, 18 November 2026) |
 | `0025_forms_out` | Drops the built-in `forms` collection's tables, `form_submissions`, `form_plugin_connections` and `form_submission_deliveries` | Forms leave core for the forms plugin (decision 0049 point 3, batch E3a, 18 November 2026) |
 | `0026_payments_to_plugin` | Table `payments` dropped | Payments leave core for the official payments plugin, which keeps its own table (batch E2, 18 November 2026; decision 0049 point 9.7) |
+| `0027_notify_notification_methods` | Table `notify_channel_choices` is `notification_method_choices` (column `channel` is `method`); `notifications.sent_via` is `notifications.methods` | Notify's channels are notification methods (batch FO6a, 19 November 2026; decision 0056, decision 0049 point 9.6); no rows move |
+| `0028_channels` | Tables `channels` and `channel_deliveries` | Channels: the team's chats plugins' messages go to (batch FO6a, 19 November 2026; decision 0056) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

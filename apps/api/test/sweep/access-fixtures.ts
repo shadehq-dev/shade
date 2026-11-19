@@ -205,7 +205,9 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/users/:id/roles': { body: { role: 'no-such.role' } },
-  // An event no plugin sends: refused after the permission check.
+  // A kind of message, or an event, no plugin sends: refused after the permission check.
+  'POST /api/channels': { body: { transport: 'slack', name: 'Sweep', url: 'https://hooks.example.test/in', kinds: ['nobody.sends'] } },
+  'PUT /api/channels/:id': { body: { transport: 'slack', name: 'Sweep', kinds: ['nobody.sends'] } },
   'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
   'PUT /api/webhooks/:id': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },
   // User accounts stay on: the user actor needs them.

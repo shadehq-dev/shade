@@ -1,0 +1,92 @@
+{
+  "channels": {
+    "title": "Kanalen",
+    "info": "Plugins kunnen je team laten weten wanneer er iets gebeurt, zoals een verstuurd formulier. Voeg een chat toe (een Slack- of Discord-kanaal, een Matrix-ruimte of een webhook) en kies welke berichten die krijgt. De plugin bepaalt wat een bericht zegt; een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
+    "add": "Kanaal toevoegen",
+    "addTitle": "Een kanaal toevoegen",
+    "editTitle": "Het kanaal wijzigen",
+    "edit": "Wijzigen",
+    "create": "Toevoegen",
+    "save": "Opslaan",
+    "saved": "Kanaal opgeslagen",
+    "saveFailed": "Het kanaal kon niet worden opgeslagen",
+    "empty": "Nog geen kanalen.",
+    "noKinds": "Geen van de plugins die aan staan stuurt berichten naar kanalen.",
+    "noneYet": "Nog niets verstuurd",
+    "off": "Uit",
+    "test": "Test versturen",
+    "testSent": "Een testbericht is onderweg",
+    "testFailed": "Het testbericht kon niet worden verstuurd",
+    "remove": "Verwijderen",
+    "removeTitle": "Het kanaal {name} verwijderen?",
+    "removeDescription": "Er worden geen berichten meer naartoe gestuurd, en het verzendlogboek verdwijnt ook.",
+    "removed": "Kanaal verwijderd",
+    "removeFailed": "Het kanaal kon niet worden verwijderd",
+    "secret": "Ondertekeningsgeheim",
+    "copyNow": "Kopieer het ondertekeningsgeheim nu",
+    "notShownAgain": "Het wordt niet opnieuw getoond. Geef het aan het systeem op dit adres, zodat het elk bericht kan controleren met een Standard Webhooks-bibliotheek.",
+    "copy": "Kopiëren",
+    "copied": "Geheim gekopieerd",
+    "copyFailed": "Kopiëren lukte niet: selecteer het geheim en kopieer het zelf",
+    "done": "Klaar",
+    "transports": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "matrix": "Matrix",
+      "webhook": "Webhook"
+    },
+    "columns": {
+      "channel": "Kanaal",
+      "kinds": "Berichten",
+      "last": "Laatste bericht"
+    },
+    "fields": {
+      "name": "Naam",
+      "transport": "Chat",
+      "url": "Adres",
+      "urlHelp": {
+        "slack": "Het adres van de inkomende webhook uit de app-instellingen van Slack. Houd het geheim: wie het heeft, kan in het kanaal posten.",
+        "discord": "Het adres van de webhook uit de kanaalinstellingen in Discord (Integraties). Houd het geheim: wie het heeft, kan in het kanaal posten.",
+        "webhook": "Begint met https://. Elk bericht wordt ondertekend met een geheim dat na het toevoegen één keer wordt getoond."
+      },
+      "server": "Server",
+      "serverHelp": "Het adres van de Matrix-server waar het botaccount op staat, zoals https://matrix.example.org.",
+      "room": "Ruimte-id",
+      "roomHelp": "De id van de ruimte uit de instellingen (Geavanceerd), zoals !abc:example.org. Nodig het botaccount eerst uit in de ruimte.",
+      "token": "Toegangstoken",
+      "tokenHelp": "Het toegangstoken van het botaccount. Het wordt verzegeld bewaard en nooit meer getoond.",
+      "keepSecret": "Laat leeg om het opgeslagen te houden.",
+      "kinds": "Berichten",
+      "enabled": "Berichten naar dit kanaal sturen"
+    },
+    "status": {
+      "queued": "wacht op verzending",
+      "sending": "wordt verstuurd",
+      "delivered": "afgeleverd",
+      "failed": "niet afgeleverd"
+    },
+    "log": {
+      "open": "Logboek",
+      "title": "Verstuurd naar {name}",
+      "close": "Sluiten",
+      "empty": "Er is nog niets naar dit kanaal verstuurd.",
+      "loadFailed": "Het verzendlogboek kon niet worden geladen",
+      "when": "Wanneer",
+      "message": "Bericht",
+      "status": "Hoe het ging",
+      "tries": "{count} poging | {count} pogingen",
+      "answered": "antwoordde {status}",
+      "resend": "Opnieuw versturen",
+      "resent": "Het wordt opnieuw verstuurd",
+      "resendFailed": "Het kon niet opnieuw worden verstuurd"
+    },
+    "errors": {
+      "channelNotFound": "Kanaal niet gevonden",
+      "deliveryNotFound": "Verzending niet gevonden",
+      "noPluginSends": "Geen plugin die aan staat stuurt deze berichten",
+      "transportStays": "Een kanaal houdt zijn soort chat: voeg in plaats daarvan een nieuw kanaal toe",
+      "kindNotDeclared": "De plugin geeft dit soort bericht niet op",
+      "pluginsOwn": "Kanaalberichten zijn van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf"
+    }
+  }
+}

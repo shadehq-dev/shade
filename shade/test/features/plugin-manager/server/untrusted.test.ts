@@ -409,7 +409,7 @@ describe('uploaded plugins', () => {
       expect(SandboxPackageFile.safeParse(file({ routes: [route] })).success, JSON.stringify(route)).toBe(false)
     }
     const routes = [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, realtime: 'order:{id}' }]
-    await installSandboxPackage(as(), { file: file({ routes, capabilities: declared({ realtime: {}, notify: { channels: ['email'] } }) }), confirm: 'weather' })
+    await installSandboxPackage(as(), { file: file({ routes, capabilities: declared({ realtime: {}, notify: { methods: ['email'] } }) }), confirm: 'weather' })
     await reload()
     await switchOn()
     // Its route says its topic, as a trusted plugin's `realtime` does.
@@ -523,7 +523,7 @@ describe('uploaded plugins', () => {
 
   it('forgets its planned notifications when removed: installed again under its name, none of them is sent (decision 0007)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    await installSandboxPackage(as(), { file: file({ capabilities: declared({ notify: { channels: ['email'] } }) }), confirm: 'weather' })
+    await installSandboxPackage(as(), { file: file({ capabilities: declared({ notify: { methods: ['email'] } }) }), confirm: 'weather' })
     await reload()
     await switchOn()
     await test.db.delete(tables.notifications)

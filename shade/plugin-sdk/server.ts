@@ -408,9 +408,13 @@ export { pluginCache, type CacheOptions, type CacheTag, type CacheValue, type Pl
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
-// Notify's channels (decision 0049 point 9.6, batch C3), experimental until a second, different plugin uses them: the
-// channels a plugin offers the signed-in user of its user route, and that user's own choice among them (their opt-in).
-export { chooseNotifyChannels, notifyChoices, type NotifyChannelChoice } from '../features/notify/server/preferences.ts'
+// Notify's notification methods (decision 0049 point 9.6, batch C3), experimental until a second, different plugin uses them: the
+// notification methods a plugin offers the signed-in user of its user route, and that user's own choice among them (their opt-in).
+export { chooseNotificationMethods, notifyChoices, type NotificationMethodChoice } from '../features/notify/server/preferences.ts'
+// Channels (decision 0056, batch FO6a), experimental until a second, different plugin uses them: a message to the team's
+// chats (Slack, Discord, Matrix, a webhook) that an admin ticked this kind for, sent with the caller's change.
+export { sendChannelMessage } from '../features/channels/server/channels.ts'
+export type { ChannelMessage } from '../features/channels/shared/channels.ts'
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'

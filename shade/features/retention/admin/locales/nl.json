@@ -14,6 +14,8 @@
       "buildHookDeliveriesHelp": "Elke aanroep van een build hook (van je site en andere frontends) en wat de build terugmeldde. De nieuwste aanroep van elke site blijft altijd bewaard.",
       "webhookDeliveries": "Afleverlog van webhooks",
       "webhookDeliveriesHelp": "Wat elke gebeurtenis naar een webhookadres meestuurde, en hoe het ging.",
+      "channelDeliveries": "Afleverlog van kanalen",
+      "channelDeliveriesHelp": "Wat elk bericht naar een kanaal zei, en hoe het ging.",
       "notifications": "Verstuurde meldingen",
       "notificationsHelp": "Berichten die plugins voor een vast moment plannen (herinneringen aan afspraken), als ze verstuurd, afgeblazen of overgeslagen zijn.",
       "events": "Gebeurtenissen",

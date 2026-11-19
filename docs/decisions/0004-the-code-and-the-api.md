@@ -388,6 +388,14 @@ What changed against the old records:
     data migrations' `data_tasks`, `data-tasks.*` and `data-task` → `data_migrations`, `data-migrations.*` and
     `data-migration`, and the role audit meta `manages` → `gives` and `canGive` → `givesRoles`. Test names change with the code they test; until then
     the records quote them as they are.
+
+    Batch FO6a (19 November 2026; decision 0056) renamed notify's channels, freeing the word for the team chats:
+    notification methods, no alias. The file `server/channels.ts` → `methods.ts` and `email-channel.ts` → `email-method.ts`,
+    `NotifyChannel` → `NotificationMethod`, `registerNotifyChannel` → `registerNotificationMethod`, `notifyChannel` →
+    `notificationMethod`, `NotifyChannelChoice` → `NotificationMethodChoice`, `chooseNotifyChannels` →
+    `chooseNotificationMethods`, the capability's `notify: { channels }` → `{ methods }`, the table
+    `notify_channel_choices` → `notification_method_choices` (column `channel` → `method`) and `notifications.sent_via` →
+    `methods` (migration 0027).
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**: `validation({ key: 'retention.atLeastDays', params: {
       days: 30 } }, 'At least 30 days')`. Each helper (`validation`, `forbidden`, `notFound`, `conflict`,

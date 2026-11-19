@@ -1,0 +1,92 @@
+{
+  "channels": {
+    "title": "Channels",
+    "info": "Plugins can tell your team when something happens, such as a form that was sent. Add a chat (a Slack or Discord channel, a Matrix room, or a webhook) and pick which messages it takes. The plugin decides what a message says; a message that does not get through is tried again for about half an hour.",
+    "add": "Add channel",
+    "addTitle": "Add a channel",
+    "editTitle": "Change the channel",
+    "edit": "Change",
+    "create": "Add",
+    "save": "Save",
+    "saved": "Channel saved",
+    "saveFailed": "The channel could not be saved",
+    "empty": "No channels yet.",
+    "noKinds": "None of the plugins that are on send messages to channels.",
+    "noneYet": "Nothing sent yet",
+    "off": "Off",
+    "test": "Send a test",
+    "testSent": "A test message is on its way",
+    "testFailed": "The test message could not be sent",
+    "remove": "Remove",
+    "removeTitle": "Remove the channel {name}?",
+    "removeDescription": "Messages are no longer sent there, and its delivery log goes with it.",
+    "removed": "Channel removed",
+    "removeFailed": "The channel could not be removed",
+    "secret": "Signing secret",
+    "copyNow": "Copy the signing secret now",
+    "notShownAgain": "It is not shown again. Give it to the system at this address, so it can check each message with a Standard Webhooks library.",
+    "copy": "Copy",
+    "copied": "Secret copied",
+    "copyFailed": "Could not copy: select the secret and copy it yourself",
+    "done": "Done",
+    "transports": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "matrix": "Matrix",
+      "webhook": "Webhook"
+    },
+    "columns": {
+      "channel": "Channel",
+      "kinds": "Messages",
+      "last": "Last message"
+    },
+    "fields": {
+      "name": "Name",
+      "transport": "Chat",
+      "url": "Address",
+      "urlHelp": {
+        "slack": "The incoming webhook's address from Slack's app settings. Keep it secret: whoever has it can post in the channel.",
+        "discord": "The webhook's address from the channel's settings in Discord (Integrations). Keep it secret: whoever has it can post in the channel.",
+        "webhook": "Starts with https://. Each message is signed with a secret shown once after adding."
+      },
+      "server": "Server",
+      "serverHelp": "The address of the Matrix server the bot account is on, such as https://matrix.example.org.",
+      "room": "Room id",
+      "roomHelp": "The room's id from its settings (Advanced), such as !abc:example.org. Invite the bot account to the room first.",
+      "token": "Access token",
+      "tokenHelp": "The bot account's access token. It is kept sealed and never shown again.",
+      "keepSecret": "Leave empty to keep the one saved.",
+      "kinds": "Messages",
+      "enabled": "Send messages to this channel"
+    },
+    "status": {
+      "queued": "waiting to be sent",
+      "sending": "sending",
+      "delivered": "delivered",
+      "failed": "not delivered"
+    },
+    "log": {
+      "open": "Log",
+      "title": "Sent to {name}",
+      "close": "Close",
+      "empty": "Nothing was sent to this channel yet.",
+      "loadFailed": "The delivery log could not be loaded",
+      "when": "When",
+      "message": "Message",
+      "status": "How it went",
+      "tries": "{count} try | {count} tries",
+      "answered": "answered {status}",
+      "resend": "Send again",
+      "resent": "It is sent again",
+      "resendFailed": "It could not be sent again"
+    },
+    "errors": {
+      "channelNotFound": "Channel not found",
+      "deliveryNotFound": "Delivery not found",
+      "noPluginSends": "No plugin that is on sends these messages",
+      "transportStays": "A channel keeps its kind of chat: add a new channel instead",
+      "kindNotDeclared": "The plugin does not declare this kind of message",
+      "pluginsOwn": "Channel messages are a plugin's own: use the context SHADE gave the plugin's code"
+    }
+  }
+}

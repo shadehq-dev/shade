@@ -30,6 +30,7 @@ import * as featureHealth from '../http/controllers/feature-health.ts'
 import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
+import * as channels from '../http/controllers/channels.ts'
 import * as takeData from '../http/controllers/take-data.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
@@ -427,6 +428,17 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id', webhooks.destroy)
     .get('/:id/deliveries', webhooks.deliveries)
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
+
+  // Channels (decision 0056): the team's chats plugins' messages go to, a test message, each one's delivery log.
+  api.group({ prefix: '/channels' }, group => group
+    .get('/kinds', channels.kinds)
+    .get('', channels.index)
+    .post('', channels.store)
+    .put('/:id', channels.update)
+    .delete('/:id', channels.destroy)
+    .post('/:id/test', channels.test)
+    .get('/:id/deliveries', channels.deliveries)
+    .post('/:id/deliveries/:delivery/resend', channels.resend))
 
   // Dashboard layouts (decision 0009 point 22): the signed-in team member's own, and the instance default.
   api.get('/dashboard/edited-lately', dashboard.editedLately)

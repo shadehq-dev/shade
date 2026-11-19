@@ -98,16 +98,16 @@ part and hook by the web need it serves, the safety core adds and its planned us
       service it requires, registered and approved on the usual path.
    5. (built 15 November 2026, batch A3) **Streams.** `process` and outbound streams stay as primitives for streaming
       connectors; `connections` merged into `network` as its `streams` option, with the same limits.
-   6. (built 17 November 2026, batch C3) **Notifications.** notify is the channel layer: email is one channel now, WhatsApp and SMS later, with a
-      per-person channel choice and opt-in. A channel is registered in notify (`registerNotifyChannel`) and names the
-      provider behind it in the provider registry; it is usable while that provider is ready. A message's channels are
-      decided when it goes, a planned one's too: the channels the person chose that the plugin declares and that are
-      ready, email when they chose nothing. Choosing a channel is the person's opt-in, kept with their user account
+   6. (built 17 November 2026, batch C3) **Notifications.** notify is the notification method layer: email is one notification method now, WhatsApp and SMS later, with a
+      per-person notification method choice and opt-in. A notification method is registered in notify (`registerNotificationMethod`) and names the
+      provider behind it in the provider registry; it is usable while that provider is ready. A message's notification methods are
+      decided when it goes, a planned one's too: the notification methods the person chose that the plugin declares and that are
+      ready, email when they chose nothing. Choosing a notification method is the person's opt-in, kept with their user account
       (by account id, found, downloaded and erased with them and deleted with the account, [0018](0018-privacy-and-the-european-market.md)
-      point 3); every channel but email needs it. When none of their chosen channels can take a message it falls back
+      point 3); every notification method but email needs it. When none of their chosen notification methods can take a message it falls back
       to email, written on the planned row; when email can't either, `notify` refuses with CONFLICT and a planned one
       is `failed` with the reason, never skipped quietly. Only the signed-in user of a plugin's user route reads or
-      changes their own choice, among the channels that plugin declares (`notifyChoices`, `chooseNotifyChannels`,
+      changes their own choice, among the notification methods that plugin declares (`notifyChoices`, `chooseNotificationMethods`,
       experimental, [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6). The appointments plugin's
       reminders are the first user; WhatsApp and SMS providers come with their first plugin.
    7. **Payments.** The provider logic (Mollie, later Stripe) is the official payments plugin (built in batch E2, 18
@@ -124,7 +124,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
-      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,
+      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify notification methods (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,
       untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`; stable since the forms plugin, a second user, batch E3a), and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
@@ -281,3 +281,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 18 November 2026: entry import and export left core for the official `import` plugin (batch E5; [0005](0005-collections-fields-languages-and-media.md) point 15), which saves as the member who started it through [0050](0050-one-permission-model.md) point 11. The instance's export and import stay in core.
 - 18 November 2026: batch E3a built point 8's forms (9.8) and left core: the intake, inbox, tables, built-in collection, capability and `sendForm` are gone; delivery to other plugins became the event `forms.submission.received` with subscribers filtering on `form.key`, and the admin's per-form connect, resend and webhook consent wait until after 0.1.0 (Dimitri). Point 8 gains session-only plugin routes (`personal: true`, built; uploads on public routes wait). The spam check (C7) and the email templates (C8) are stable: the forms plugin is their second user.
 - 18 November 2026: point 9.7 built with batch E2: the payments plugin, called by commerce through `requires` (0053 point 3, D8, built with it); point 9.9's incoming webhook verification stable, the payments plugin its second user.
+- 19 November 2026: notify's per-person channels are renamed notification methods (`registerNotificationMethod`…), freeing "channel" for the team's chats of [0056](0056-channels.md), which amends point 9.6 (Dimitri).
