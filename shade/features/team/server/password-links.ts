@@ -12,7 +12,7 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from '../../../kernel/passwords.ts'
 import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
-import { followTeamMember, passwordHashOf, setPasswordOf } from './auth-store.ts'
+import { followTeamMember, passwordHashOf, removeProviderLinks, setPasswordOf } from './auth-store.ts'
 import './events.ts'
 import { teamLinks } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -74,6 +74,8 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   const { email } = parseInput(ForgotPasswordInput, input)
   const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.email, email))
   if (!teamMember || !teamMember.active || teamMember.role === 'ai' || !await isEmailConfigured(ctx.db)) return { ok: true }
+  // SHADE_OIDC_REQUIRED: only admins have a password to reset (decision 0006 point 18); the answer stays the same.
+  if (ctx.teamOidcRequired && teamMember.role !== 'admin') return { ok: true }
   const url = await issueLink(ctx, teamMember, RESET_MS)
   // The address changed meanwhile, or they can no longer sign in: nothing goes, as for an unknown address.
   if (!url) return { ok: true }
@@ -89,6 +91,12 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 }
 
 /**
+ * SHADE_OIDC_REQUIRED (decision 0006 point 18): team members other than admins sign in through the identity provider
+ * only, so they need no invitation to choose a password; they sign in there as soon as they exist.
+ */
+export const invitationThroughProvider = (required: boolean | undefined, role: string) => !!required && role !== 'admin'
+
+/**
  * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`, or a plugin
  * role that manages the member's role (plugin roles; FORBIDDEN for anyone else). Not for AI team members or inactive team members
  * (VALIDATION); CONFLICT when email is not set up, when the member's address or state changed while the link was
@@ -101,6 +109,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   assertManages(scope, teamMember)
   if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (teamMember.role === 'ai' || !teamMember.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
+  if (invitationThroughProvider(ctx.teamOidcRequired, teamMember.role)) throw conflict({ key: 'team.errors.inviteThroughProvider' }, 'This team member signs in through the identity provider: no invitation is needed')
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const url = await issueLink(ctx, teamMember, INVITE_MS)
   // Changed meanwhile (another address, or no longer active): sent again, it goes to who they are now.
@@ -206,6 +215,8 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
         .returning({ id: teamLinks.id })
       if (!removed.some(row => row.id === link.id)) throw invalid()
       await forgetPasswordLinks(tx, teamMember.id)
+      // The provider's account was linked by the old address (decision 0006 point 18).
+      await removeProviderLinks(tx, teamMember.id)
       await tx.update(teamMembers).set({ email }).where(eq(teamMembers.id, teamMember.id))
       // Better Auth's copy follows, the new address proved by its link.
       await followTeamMember(tx, teamMember.id, { confirmed: true })

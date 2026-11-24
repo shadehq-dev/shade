@@ -1,8 +1,8 @@
-import { and, eq, gt, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { hashPassword } from '../../../kernel/passwords.ts'
-import { teamCredentials, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
+import { teamCredentials, teamLinks, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
 
 /*
  * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0006): auth.ts lets Better Auth
@@ -15,9 +15,10 @@ const credential = (memberId: string) => and(eq(teamCredentials.memberId, member
 
 /**
  * Better Auth's copy of a member (`team_logins`), made or brought in step with their row: the address and name it signs
- * in by. Made when the member gets a password.
+ * in by. Made when the member is created (an identity provider finds an invited member by it, decision 0006 point 18)
+ * or gets a password.
  */
-async function keepTeamLogin(tx: DbOrTx, memberId: string): Promise<void> {
+export async function keepTeamLogin(tx: DbOrTx, memberId: string): Promise<void> {
   const [member] = await tx.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
   if (!member) return
   await tx.insert(teamLogins).values({ id: memberId, email: member.email, name: member.name })
@@ -26,8 +27,8 @@ async function keepTeamLogin(tx: DbOrTx, memberId: string): Promise<void> {
 
 /**
  * Brings Better Auth's copy of a member in step after their address or name changed (an admin's edit, a confirmed email
- * change, their own profile); `confirmed` when the new address was proved by its link. A member who never had a
- * password has no copy, and gets none here.
+ * change, their own profile); `confirmed` when the new address was proved by its link. A member without a copy (an AI
+ * account) gets none here.
  */
 export async function followTeamMember(tx: DbOrTx, memberId: string, options: { confirmed?: boolean } = {}): Promise<void> {
   const [member] = await tx.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
@@ -57,6 +58,14 @@ export async function setPasswordOf(tx: DbOrTx, memberId: string, newPassword: s
 export async function passwordHashOf(db: DbOrTx, memberId: string): Promise<string | null> {
   const [account] = await db.select({ password: teamCredentials.password }).from(teamCredentials).where(credential(memberId))
   return account?.password ?? null
+}
+
+/**
+ * Removes the member's links to identity providers' accounts (decision 0006 point 18): once their address changed or
+ * they became an AI account, the provider's account must be linked again, by the address they have now.
+ */
+export async function removeProviderLinks(tx: DbOrTx, memberId: string): Promise<void> {
+  await tx.delete(teamCredentials).where(and(eq(teamCredentials.memberId, memberId), ne(teamCredentials.providerId, 'credential')))
 }
 
 /** Takes a member's password away (made an AI account): they can no longer sign in with one. */
@@ -126,4 +135,15 @@ export async function replaceTwoFactorValues(db: DbOrTx, read: TwoFactorValues, 
     .where(and(eq(teamTwoFactors.id, read.id), eq(teamTwoFactors.secret, read.secret), eq(teamTwoFactors.backupCodes, read.backupCodes)))
     .returning({ id: teamTwoFactors.id })
   return updated.length > 0
+}
+
+/**
+ * A member's first sign-in through an identity provider accepts their invitation (decision 0006 point 18): the provider
+ * proved the address, so a member without a password has no use for the link sent to it any more. A member with a
+ * password keeps a reset link they asked for. Here, beside the Better Auth tables, so `auth.ts` needs nothing of the
+ * link services (and their email).
+ */
+export async function acceptInvitationBySignIn(db: DbOrTx, memberId: string): Promise<void> {
+  if (await passwordHashOf(db, memberId) !== null) return
+  await db.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, memberId)))
 }

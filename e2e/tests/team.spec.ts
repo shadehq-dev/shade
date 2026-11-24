@@ -130,3 +130,19 @@ test('says when someone else changed the team member meanwhile, and saves only w
   await expect(modal).toBeHidden()
   await expect(page.getByRole('row').filter({ hasText: `nieuw-${email}` })).toContainText(`Hun naam ${stamp}`)
 })
+
+test('shows admins the identity providers set in the environment, read-only (decision 0006 point 18)', async ({ page }) => {
+  await page.goto('/team')
+  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeVisible()
+  // None is set on the test instance: no card.
+  await expect(page.getByRole('heading', { name: 'Sign-in through identity providers' })).toHaveCount(0)
+
+  await page.route('**/api/team/sign-in', route => route.fulfill({
+    json: { providers: [{ id: 'microsoft', redirectUri: 'https://admin.example.org/api/auth/callback/microsoft' }], domains: ['example.org'], required: false }
+  }))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Sign-in through identity providers' })).toBeVisible()
+  await expect(page.getByText('Microsoft Entra ID')).toBeVisible()
+  await expect(page.getByText('https://admin.example.org/api/auth/callback/microsoft')).toBeVisible()
+  await expect(page.getByText('Choose a provider or a password')).toBeVisible()
+})

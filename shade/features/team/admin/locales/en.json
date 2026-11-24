@@ -28,7 +28,14 @@
       "verify": "Verify",
       "useApp": "Use the app instead",
       "useBackup": "Use a backup code",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "providerFailed": "Signing in through your organisation's account did not work. Ask an admin whether you were invited with this address.",
+      "providerRequired": "Editors sign in through your organisation's account. Only admins can use a password here.",
+      "withProvider": {
+        "microsoft": "Sign in with Microsoft",
+        "google": "Sign in with Google",
+        "keycloak": "Sign in with your organisation's account"
+      }
     },
     "account": {
       "title": "My profile",
@@ -387,7 +394,11 @@
       "needsRole": "Give this team member a role to reactivate them: their plugin role is gone",
       "groupNotFound": "Group not found",
       "groupTaken": "A group \"{name}\" already exists",
-      "grantConditions": "Field rules and entry limits belong to a collection: the same on each of its actions, and entry limits only on editing, deleting and publishing."
+      "grantConditions": "Field rules and entry limits belong to a collection: the same on each of its actions, and entry limits only on editing, deleting and publishing.",
+      "signInThroughProvider": "Sign in through your organisation's account",
+      "inviteThroughProvider": "Editors sign in through your organisation's account: add them without an invitation",
+      "providerNotFound": "This sign-in option is not set up",
+      "idTokenRefused": "Signing in with an ID token is not allowed"
     },
     "groups": {
       "tab": "Groups",
@@ -432,6 +443,20 @@
       },
       "noResult": "The copy did not start. Try again.",
       "close": "Close"
+    },
+    "signIn": {
+      "title": "Sign-in through identity providers",
+      "intro": "Set by whoever runs this instance, in its environment. Each team member still needs an invitation, with the address they have at the provider.",
+      "providers": {
+        "microsoft": "Microsoft Entra ID",
+        "google": "Google Workspace",
+        "keycloak": "Keycloak"
+      },
+      "redirectUri": "Redirect address:",
+      "domains": "Email domains",
+      "editors": "Editors",
+      "required": "Sign in only through a provider; admins can still use a password",
+      "optional": "Choose a provider or a password"
     }
   }
 }

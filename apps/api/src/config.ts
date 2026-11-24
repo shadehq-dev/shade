@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import type { LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
-import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TrustedPluginKey } from '@shadestack/core/services'
+import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedPluginKey } from '@shadestack/core/services'
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
 import { servedFolderProblem } from './env-file.ts'
@@ -333,7 +333,27 @@ const Env = z.object({
    */
   SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default(''),
   /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0003 point 9.5). */
-  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true)
+  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true),
+
+  /*
+   * Team sign-in through the client's identity providers (decision 0006 point 18): the operator's only, never the
+   * database's, so an admin cannot change who may sign in. A provider is on when its client id is set.
+   */
+  /** Microsoft Entra ID: the client's tenant (a GUID, never `common` or `organizations`), its app's client id and secret. */
+  SHADE_OIDC_MICROSOFT_TENANT_ID: z.string().default(''),
+  SHADE_OIDC_MICROSOFT_CLIENT_ID: z.string().default(''),
+  SHADE_OIDC_MICROSOFT_CLIENT_SECRET: z.string().default(''),
+  /** Google Workspace: the OAuth client's id and secret. */
+  SHADE_OIDC_GOOGLE_CLIENT_ID: z.string().default(''),
+  SHADE_OIDC_GOOGLE_CLIENT_SECRET: z.string().default(''),
+  /** Keycloak: the realm's issuer (`https://<host>/realms/<realm>`), the client's id and secret. */
+  SHADE_OIDC_KEYCLOAK_ISSUER: z.string().default(''),
+  SHADE_OIDC_KEYCLOAK_CLIENT_ID: z.string().default(''),
+  SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: z.string().default(''),
+  /** The email domains a provider's address must be in, separated by commas. Required with a provider. */
+  SHADE_OIDC_DOMAINS: z.string().default(''),
+  /** Team members other than admins sign in only through a provider (no password, reset link or passkey). */
+  SHADE_OIDC_REQUIRED: bool.default(false)
 }).superRefine((value, context) => {
   if (value.APP_SECRET_PREVIOUS.includes(value.APP_SECRET)) {
     context.addIssue({ code: 'custom', path: ['APP_SECRET_PREVIOUS'], message: 'APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it', params: { key: 'api.errors.appSecretPreviousCurrent' } })
@@ -393,6 +413,7 @@ const Env = z.object({
   } catch (error) {
     context.addIssue({ code: 'custom', path: ['SHADE_SECURITY_CONTACT'], message: (error as Error).message })
   }
+  for (const issue of oidcProblems(value)) context.addIssue({ code: 'custom', path: [issue.name], message: issue.message, ...(issue.key ? { params: { key: issue.key } } : {}) })
   // S3 needs its bucket, keys and the bucket's public URL (`/uploads` only serves local files): refused at start, not at the first upload.
   if (value.STORAGE_DRIVER !== 's3') return
   for (const name of ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY', 'STORAGE_PUBLIC_BASE_URL'] as const) {
@@ -474,6 +495,8 @@ export interface Config extends Env {
   programHost: { url: string, token: string } | null
   /** The built-in backups (decision 0003 point 9), or null while SHADE_BACKUP_URL is not set. */
   backups: BackupConfig | null
+  /** Team sign-in through the client's identity providers (decision 0006 point 18), or null while none is set. */
+  oidc: TeamOidcOptions | null
   /** The metrics endpoint (decision 0019 point 11.4), or null while SHADE_METRICS_PORT is not set. */
   metrics: { port: number, token: string } | null
   /** The OpenTelemetry exporter (decision 0019 point 11.3), or null: the standard `OTEL_*` settings, parsed. */
@@ -656,6 +679,84 @@ export function rehearsalDatabaseProblem(rehearsal: string, own: string): string
 }
 
 /** `SHADE_BACKUP_*`, once `SHADE_BACKUP_URL` is set (the checks above have passed). */
+/** The `SHADE_OIDC_*` settings as the environment gives them. */
+type OidcEnv = Pick<Env, 'SHADE_OIDC_MICROSOFT_TENANT_ID' | 'SHADE_OIDC_MICROSOFT_CLIENT_ID' | 'SHADE_OIDC_MICROSOFT_CLIENT_SECRET' | 'SHADE_OIDC_GOOGLE_CLIENT_ID'
+  | 'SHADE_OIDC_GOOGLE_CLIENT_SECRET' | 'SHADE_OIDC_KEYCLOAK_ISSUER' | 'SHADE_OIDC_KEYCLOAK_CLIENT_ID' | 'SHADE_OIDC_KEYCLOAK_CLIENT_SECRET' | 'SHADE_OIDC_DOMAINS' | 'SHADE_OIDC_REQUIRED'>
+
+/** Each preset's settings: the client id switches it on, and the others go with it. */
+const OIDC_SETTINGS = {
+  microsoft: { clientId: 'SHADE_OIDC_MICROSOFT_CLIENT_ID', with: ['SHADE_OIDC_MICROSOFT_CLIENT_SECRET', 'SHADE_OIDC_MICROSOFT_TENANT_ID'] },
+  google: { clientId: 'SHADE_OIDC_GOOGLE_CLIENT_ID', with: ['SHADE_OIDC_GOOGLE_CLIENT_SECRET'] },
+  keycloak: { clientId: 'SHADE_OIDC_KEYCLOAK_CLIENT_ID', with: ['SHADE_OIDC_KEYCLOAK_CLIENT_SECRET', 'SHADE_OIDC_KEYCLOAK_ISSUER'] }
+} as const satisfies Record<TeamOidcProviderId, { clientId: keyof OidcEnv, with: readonly (keyof OidcEnv)[] }>
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+
+/** `SHADE_OIDC_DOMAINS` in lower case, or null when one of them is not a domain. */
+function oidcDomains(text: string): string[] | null {
+  const domains = text.split(',').map(domain => domain.trim().toLowerCase()).filter(Boolean)
+  return domains.every(domain => DOMAIN.test(domain)) ? domains : null
+}
+
+/** A Keycloak realm's issuer without its trailing slash, or null: https (http only on this machine), no user, query or fragment. */
+function oidcIssuer(text: string): string | null {
+  let url: URL
+  try {
+    url = new URL(text)
+  } catch {
+    return null
+  }
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]'
+  if (!(url.protocol === 'https:' || (url.protocol === 'http:' && local)) || url.username || url.password || url.search || url.hash) return null
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
+}
+
+/** What is wrong with the `SHADE_OIDC_*` settings, by setting (refused at start, in English). */
+function oidcProblems(value: OidcEnv): { name: string, message: string, key?: string }[] {
+  const problems: { name: string, message: string, key?: string }[] = []
+  let any = false
+  for (const settings of Object.values(OIDC_SETTINGS)) {
+    const on = !!value[settings.clientId]
+    any ||= on
+    for (const name of settings.with) {
+      if (on && !value[name]) problems.push({ name, message: `${name} is required with ${settings.clientId}` })
+      if (!on && value[name]) problems.push({ name, message: `${name} is set without ${settings.clientId}: set the client id to sign in through it, or leave it out` })
+    }
+  }
+  if (value.SHADE_OIDC_MICROSOFT_CLIENT_ID && value.SHADE_OIDC_MICROSOFT_TENANT_ID && !GUID.test(value.SHADE_OIDC_MICROSOFT_TENANT_ID)) {
+    problems.push({ name: 'SHADE_OIDC_MICROSOFT_TENANT_ID', message: 'SHADE_OIDC_MICROSOFT_TENANT_ID is the tenant\'s id, a GUID (never common, organizations or consumers)', key: 'api.errors.oidcTenant' })
+  }
+  if (value.SHADE_OIDC_KEYCLOAK_CLIENT_ID && value.SHADE_OIDC_KEYCLOAK_ISSUER && !oidcIssuer(value.SHADE_OIDC_KEYCLOAK_ISSUER)) {
+    problems.push({ name: 'SHADE_OIDC_KEYCLOAK_ISSUER', message: 'SHADE_OIDC_KEYCLOAK_ISSUER is an https address without a query, such as https://login.example.org/realms/team', key: 'api.errors.oidcIssuer' })
+  }
+  if (any) {
+    const domains = oidcDomains(value.SHADE_OIDC_DOMAINS)
+    if (domains === null) problems.push({ name: 'SHADE_OIDC_DOMAINS', message: 'SHADE_OIDC_DOMAINS is email domains separated by commas, such as example.org,example.nl', key: 'api.errors.oidcDomains' })
+    else if (!domains.length) problems.push({ name: 'SHADE_OIDC_DOMAINS', message: 'SHADE_OIDC_DOMAINS is required with an identity provider: the email domains the team signs in with', key: 'api.errors.oidcDomainsRequired' })
+  } else {
+    if (value.SHADE_OIDC_DOMAINS) problems.push({ name: 'SHADE_OIDC_DOMAINS', message: 'SHADE_OIDC_DOMAINS is set without an identity provider', key: 'api.errors.oidcDomainsAlone' })
+    if (value.SHADE_OIDC_REQUIRED) problems.push({ name: 'SHADE_OIDC_REQUIRED', message: 'SHADE_OIDC_REQUIRED is set without an identity provider: the team would have no way to sign in', key: 'api.errors.oidcRequiredAlone' })
+  }
+  return problems
+}
+
+/** The team's identity providers (decision 0006 point 18), or null with none; the settings were checked by `oidcProblems`. */
+function oidcConfig(value: OidcEnv): TeamOidcOptions | null {
+  const providers: TeamOidcProvider[] = []
+  if (value.SHADE_OIDC_MICROSOFT_CLIENT_ID) {
+    providers.push({ id: 'microsoft', clientId: value.SHADE_OIDC_MICROSOFT_CLIENT_ID, clientSecret: value.SHADE_OIDC_MICROSOFT_CLIENT_SECRET, tenantId: value.SHADE_OIDC_MICROSOFT_TENANT_ID.toLowerCase() })
+  }
+  if (value.SHADE_OIDC_GOOGLE_CLIENT_ID) {
+    providers.push({ id: 'google', clientId: value.SHADE_OIDC_GOOGLE_CLIENT_ID, clientSecret: value.SHADE_OIDC_GOOGLE_CLIENT_SECRET })
+  }
+  if (value.SHADE_OIDC_KEYCLOAK_CLIENT_ID) {
+    providers.push({ id: 'keycloak', clientId: value.SHADE_OIDC_KEYCLOAK_CLIENT_ID, clientSecret: value.SHADE_OIDC_KEYCLOAK_CLIENT_SECRET, issuer: oidcIssuer(value.SHADE_OIDC_KEYCLOAK_ISSUER)! })
+  }
+  if (!providers.length) return null
+  return { providers, domains: oidcDomains(value.SHADE_OIDC_DOMAINS)!, required: value.SHADE_OIDC_REQUIRED }
+}
+
 function backupConfig(value: Env): BackupConfig {
   const [bucket = '', ...path] = value.SHADE_BACKUP_URL.slice('s3://'.length).split('/')
   return {
@@ -748,6 +849,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
       environment: value.SHADE_ERROR_REPORTING_ENVIRONMENT || null
     },
     backups: value.SHADE_BACKUP_URL ? backupConfig(value) : null,
+    oidc: oidcConfig(value),
     programHost: value.SHADE_PROGRAMS_URL ? { url: value.SHADE_PROGRAMS_URL.replace(/\/+$/, ''), token: value.SHADE_PROGRAMS_TOKEN } : null
   } }
 }

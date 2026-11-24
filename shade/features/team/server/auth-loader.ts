@@ -72,6 +72,14 @@ export async function stopTeamTwoFactor(auth: TeamAuth, password: string, header
   return (await load()).stopTeamTwoFactor(instanceOf(auth), password, headers)
 }
 
+/**
+ * Starts a sign-in through one of the team's identity providers (decision 0006 point 18): where to send the browser,
+ * and the cookie that ties the provider's answer to it. An `AuthRefusal` for a provider that isn't set up.
+ */
+export async function startTeamOidcSignIn(auth: TeamAuth, input: { provider: string, callbackURL: string, errorCallbackURL: string }, headers: Headers): Promise<{ url: string, headers: Headers }> {
+  return (await load()).startTeamOidcSignIn(instanceOf(auth), input, headers)
+}
+
 /** Ends the session of `headers`' cookie: the answer headers clear the cookie. */
 export async function signOutTeamSession(auth: TeamAuth, headers: Headers): Promise<Headers> {
   return (await load()).signOutTeamSession(instanceOf(auth), headers)

@@ -50,6 +50,11 @@ export interface ServiceContext {
    * instance's own, or a mail catcher in development. Without it such a host is refused before SHADE connects.
    */
   internalSmtp?: boolean
+  /**
+   * `SHADE_OIDC_REQUIRED` (decision 0006 point 18): team members other than admins sign in only through an identity
+   * provider, so they get no password reset links or invitations. The API sets it; without it, false.
+   */
+  teamOidcRequired?: boolean
   /** Where the API answers (`SHADE_API_URL`), for links providers call back (a plugin's webhooks) and scripts frontends load. */
   apiUrl?: string
   /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */

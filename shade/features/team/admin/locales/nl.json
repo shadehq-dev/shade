@@ -28,7 +28,14 @@
       "verify": "Controleren",
       "useApp": "Toch de app gebruiken",
       "useBackup": "Een back-upcode gebruiken",
-      "forgot": "Wachtwoord vergeten?"
+      "forgot": "Wachtwoord vergeten?",
+      "providerFailed": "Aanmelden met het account van je organisatie is niet gelukt. Vraag een beheerder of je met dit adres bent uitgenodigd.",
+      "providerRequired": "Redacteuren melden zich aan met het account van hun organisatie. Alleen beheerders kunnen hier een wachtwoord gebruiken.",
+      "withProvider": {
+        "microsoft": "Aanmelden met Microsoft",
+        "google": "Aanmelden met Google",
+        "keycloak": "Aanmelden met het account van je organisatie"
+      }
     },
     "account": {
       "title": "Mijn profiel",
@@ -387,7 +394,11 @@
       "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen",
       "groupNotFound": "Groep niet gevonden",
       "groupTaken": "Er bestaat al een groep \"{name}\"",
-      "grantConditions": "Veldregels en itemgrenzen horen bij een collectie: dezelfde bij elk van haar acties, en itemgrenzen alleen bij bewerken, verwijderen en publiceren."
+      "grantConditions": "Veldregels en itemgrenzen horen bij een collectie: dezelfde bij elk van haar acties, en itemgrenzen alleen bij bewerken, verwijderen en publiceren.",
+      "signInThroughProvider": "Meld je aan met het account van je organisatie",
+      "inviteThroughProvider": "Redacteuren melden zich aan met het account van hun organisatie: voeg ze toe zonder uitnodiging",
+      "providerNotFound": "Deze manier van aanmelden is niet ingesteld",
+      "idTokenRefused": "Aanmelden met een ID-token is niet toegestaan"
     },
     "groups": {
       "tab": "Groepen",
@@ -432,6 +443,20 @@
       },
       "noResult": "De kopie is niet begonnen. Probeer het opnieuw.",
       "close": "Sluiten"
+    },
+    "signIn": {
+      "title": "Aanmelden via identiteitsproviders",
+      "intro": "Ingesteld door wie deze omgeving beheert, in de omgevingsvariabelen. Een teamlid heeft nog steeds een uitnodiging nodig, met het adres dat bij de provider bekend is.",
+      "providers": {
+        "microsoft": "Microsoft Entra ID",
+        "google": "Google Workspace",
+        "keycloak": "Keycloak"
+      },
+      "redirectUri": "Doorstuuradres:",
+      "domains": "E-maildomeinen",
+      "editors": "Redacteuren",
+      "required": "Alleen via een provider aanmelden; beheerders kunnen nog een wachtwoord gebruiken",
+      "optional": "Kiezen tussen een provider en een wachtwoord"
     }
   }
 }

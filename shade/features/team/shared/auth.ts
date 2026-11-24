@@ -90,6 +90,16 @@ export type TeamMember = z.infer<typeof TeamMember>
 export const CurrentTeamMember = TeamMember.extend({ siteTimeZone: z.string() })
 export type CurrentTeamMember = z.infer<typeof CurrentTeamMember>
 
+/**
+ * The team's identity providers as the operator set them in the environment (decision 0006 point 18), for the Team
+ * screen to show: read-only, never the client secrets. `redirectUri` is the address to register at the provider.
+ */
+export interface TeamOidcSettings {
+  providers: Array<{ id: 'microsoft' | 'google' | 'keycloak', redirectUri: string }>
+  domains: string[]
+  required: boolean
+}
+
 export const CreateTeamMemberInput = z.object({
   email: Email,
   name: TeamMemberName,

@@ -260,6 +260,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         variant="link"
         class="w-full"
       />
+      <TeamSignInProviders v-if="admin && tab !== 'groups'" />
       <TeamGroups v-if="tab === 'groups'" />
       <div v-else class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-muted">

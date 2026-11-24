@@ -174,7 +174,7 @@ const FULL = [
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
   [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],
   [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
-  [/^deploy\/|^docker-compose\.yml$|Dockerfile$/, 'the images or the deploy files']
+  [/^deploy\/|^docker-compose\.yml$|Dockerfile$|^\.env\.example$/, 'the images, the deploy files or the sample environment']
 ]
 
 /** What the site reads: changed, the site's own browser tests must run too. */

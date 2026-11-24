@@ -238,7 +238,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return redis
     },
     get auth() {
-      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.adminUrl })
+      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.adminUrl, oidc: config.oidc })
       return auth
     },
     get accountAuth() {

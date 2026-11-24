@@ -138,8 +138,9 @@ What changed against the old records:
 4. **Only reviewed parts of Better Auth.** Better Auth's core (email and password, sessions, email confirmation and
    password reset), two-factor and passkeys, nothing else:
    - the team: the plugins `two-factor` (Better Auth's), `passkey` (`@better-auth/passkey`, with its
-     `authentication.afterVerification` option for signing in again, point 2) and `shade-sign-in` (SHADE's own hook that
-     audits a sign-in once two-factor has decided);
+     `authentication.afterVerification` option for signing in again, point 2), `generic-oauth` (Better Auth's, from
+     `better-auth/plugins/generic-oauth`, for the client's identity providers, point 18; loaded with no provider when
+     none is set) and `shade-sign-in` (SHADE's own hook that audits a sign-in once two-factor has decided);
    - users: no plugins, only the core.
 
    `shade/test/features/team/server/auth.test.ts` lists both exactly and fails when a plugin is added or removed
@@ -151,8 +152,10 @@ What changed against the old records:
 
    The core options the advisory check relied on are held by the same test, so switching one on without a plugin is a
    reviewed change too: no social sign-in (`socialProviders`), no session cookie cache (`session.cookieCache`), no
-   secondary storage (`secondaryStorage`, also now that every instance has Redis), no account linking
-   (`account.accountLinking`), no changing the address (`user.changeEmail`), rate-limit records never in the database
+   secondary storage (`secondaryStorage`, also now that every instance has Redis), no account linking for users
+   (`account.accountLinking`) and for the team only an identity provider's account linked by an address SHADE's rule
+   proved (point 18: no provider trusted by name, never another address, no provider tokens kept,
+   `updateAccountOnSignIn: false`), no changing the address (`user.changeEmail`), rate-limit records never in the database
    (`rateLimit.storage`), Better Auth's limiter off for users; passkeys checked against the admin's own origin
    (`origin`, never the request's) without promising user verification (`userVerification` not `required`), one
    `passkey()` plugin per team instance; sign-up off for the team (`disableSignUp`); for users a confirmed address
@@ -495,12 +498,53 @@ What changed against the old records:
       marks such entries with their actions off. Bulk publish, unpublish and delete send each item on its own, so each is
       checked, and those refused are counted in one message with the first reason.
 
+18. **Team sign-in through the client's identity provider** (OpenID Connect; Dimitri, 14 November 2026, providers
+    widened to three in the G1 triage of 18–19 November 2026; built in batch KA4). An instance may let its team sign in
+    with the client's own Microsoft Entra ID, Google Workspace or Keycloak, through Better Auth's `generic-oauth` plugin
+    on the team's instance only; users keep their own sign-in (point 3). `@better-auth/sso` is not used: one client per
+    instance means one tenant and a provider or two, so SAML, providers per organisation and routing by domain bring
+    nothing.
+    - 18.1. **The operator sets it in the environment**, read only by the API's `config.ts`: a provider is on when its
+      client id is set (`SHADE_OIDC_MICROSOFT_*` with the tenant's GUID, `SHADE_OIDC_GOOGLE_*`, `SHADE_OIDC_KEYCLOAK_*`
+      with the realm's issuer), at most one of each, any of them together, and `SHADE_OIDC_DOMAINS`, the email domains
+      the team signs in with, is required with any. A setting given in part, a tenant that isn't a GUID or an issuer that
+      isn't https refuses to start. The Team screen shows them to admins, with each redirect address, and nobody can change them there: who may sign in is a security boundary,
+      and an admin who could change the tenant or the domains could leave a way in that outlives their removal (as with
+      the limits, [0002](0002-an-instance-anywhere-docker-runs.md) point 17).
+    - 18.2. **The ID token is always verified** against the keys the provider publishes: signature, issuer, audience,
+      expiry and the nonce, with PKCE and state, all Better Auth's (`requireIdTokenVerification`; while a provider's keys
+      can't be read, its sign-in fails and signs nobody in). Only `openid email profile` is asked for, and the provider's tokens are not kept.
+      Microsoft is pinned to the client's tenant by its issuer and its `tid`; for Microsoft only the ID token's claims
+      are read, never Graph.
+    - 18.3. **Nobody is created this way.** The provider's address (its `email` claim, never a display name or UPN) must
+      be in an allowed domain and proved by SHADE's rule: Microsoft's tenant, Google's `email_verified` with a hosted
+      domain (`hd`) equal to the address's, Keycloak's `email_verified`. It must be the current address of an active
+      team member who isn't an AI account, checked on the first link and on every sign-in after (`validateUserInfo`, so a
+      refused sign-in writes nothing). The first sign-in links the provider's account (`oid` for Microsoft, `sub` for the
+      others); later sign-ins go by the link. Changing a member's address, or making them an AI account, removes their
+      links. A member who was invited and has no password yet may sign in this way, which accepts the invitation.
+    - 18.4. **Refused like a wrong password**: back to the sign-in page with one message, audited as
+      `team.login-failed` (`method: oidc`, with the provider). A sign-in is `team.login` with `method: oidc`. The start
+      and the provider's answer each count against the team's sign-in budget (point 7).
+    - 18.5. **The provider's two-factor counts.** SHADE asks no code after a provider's sign-in; requiring MFA at the
+      provider is the operator's job, and the docs say so. SHADE's two-factor stays for password sign-in.
+    - 18.6. **Only SHADE's start route and the provider's answer (`/callback/<provider>`) are reachable.** Better Auth's
+      `/sign-in/social` is not served, and signing in with an ID token the browser sends is refused there as well.
+      Signing out of SHADE does not sign the person out of the provider, and sign-ins the provider starts are refused.
+    - 18.7. **`SHADE_OIDC_REQUIRED`**: team members other than admins sign in through a provider only. Their password,
+      code and passkey sign-ins are refused (a right password is told to use the provider), they get no reset links,
+      and they need no invitation. Admins keep a password and a second factor, for an outage at the provider and for
+      signing in again for one step (point 2).
+    - 18.8. **Turning someone off at the provider doesn't end their SHADE sessions** (they last up to 14 days).
+      Deactivate them in SHADE as well; the docs say so.
+
 ### The numbers
 
 | What | Value | Where |
 | --- | --- | --- |
 | The team's password sign-in | 10 per address per 15 minutes, and 20 per account | `signInLimit`, `accountLimit` (`controllers/auth.ts`); `LIMITS.teamSignIn`, `teamSignInAccount` (`apps/api/src/http/limits.ts`) |
 | The team's code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit`; `LIMITS.teamResetAccount` |
+| The team's sign-in through an identity provider: the start and the provider's answer (point 18) | 10 per address per 15 minutes each | `auth.oidc`, `auth.oidc-callback` (`controllers/auth.ts`) |
 | Users' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `user.auth.<action>` (`controllers/users.ts`, `LIMITS.userAuthWrite`) |
 | Users' sign-in per account | 20 per 15 minutes | `user.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
 | Sign-up and confirmation emails to one user address | 3 an hour, together | `user.auth.email-account` (`ACCOUNT_LIMITS`) |
@@ -603,6 +647,12 @@ touches none of the reviewed parts: revoking all sessions with `secondaryStorage
 off), `getTestInstance` from `better-auth/test` (not used), and resource servers verifying introspected tokens (not
 used).
 
+With point 18 (24 November 2026) the team signs in through `generic-oauth`, so the OAuth advisories above were read
+again for 1.7.18: GHSA-9hm7-xhfp-cx58 (a string `email_verified` of `"false"`), GHSA-965c-763c-88jm,
+GHSA-g38m-r43w-p2q7 and GHSA-wxw3-q3m9-c3jr are all fixed before 1.7.18. SHADE reads `email_verified` itself as well
+(`oidcAddressProblem`: only `true` or `"true"` count), and links nothing by address alone: the account must be an
+invited team member's with the same address, and the provider's tokens are not kept.
+
 ## Rejected alternatives
 - **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them
   reviewed and maintained. Its rules were carried over as requirements and tests.
@@ -611,6 +661,14 @@ used).
 - **Better Auth's API keys for SHADE's tokens.** A plugin more, nothing gained: tokens are for systems and AI clients.
 - **Better Auth's plugins beyond the reviewed ones**, the OIDC provider, MCP and device authorisation above all: most of
   2026's advisories were there. Each new plugin needs its own decision and review.
+- **`@better-auth/sso` for the team's identity providers** (point 18): SAML, providers stored per organisation and
+  routing by domain, none of which one client per instance needs; one more package to review.
+- **Identity providers set by an admin in the settings** (point 18.1): an admin could add their own tenant beside a
+  member's address and keep a way in after their removal; and the team's sign-in would be rebuilt on every save.
+- **Trusting a provider by name to link accounts, or matching on the UPN** (point 18.3): Microsoft doesn't verify every
+  address it puts in a token, and the UPN can change; SHADE's own rule decides, on the address only.
+- **Asking for SHADE's code after a provider's sign-in** (point 18.5): a second MFA nobody wants, and Better Auth's
+  callback can't take a step after it.
 - **Better Auth's `secondaryStorage` in Redis**, now that every instance has Redis. It would move sessions out of the
   database of record and bring GHSA-2vg6-77g8-24mp's case back; sessions stay in Postgres.
 - **Confirming an address by opening a link (a GET).** Mail scanners open links; a stranger who signed up first would
@@ -639,6 +697,11 @@ used).
 | --- | --- | --- |
 | A Better Auth plugin with a flaw | Only reviewed plugins load; the OIDC provider, MCP and device authorisation plugins never | `shade/test/features/team/server/auth.test.ts`: "loads exactly the reviewed plugins for editors and for visitors", "never loads the OIDC provider, MCP or device authorisation plugins", "never imports the OIDC provider, MCP or device authorisation plugins anywhere" |
 | A core option switched on (social sign-in, cookie cache, secondary storage, database rate limits, account linking, changing the address), making a harmless advisory apply | The core options test | `auth.test.ts`: "keeps the core options the advisory check relied on" |
+| A forged or replayed ID token, one for another client or tenant, or a provider answer meant for another browser (point 18) | Better Auth verifies the token against the provider's keys (issuer, audience, expiry, nonce) with PKCE and state; providers can't skip it; Microsoft is pinned to the tenant | `apps/api/test/flows/team-oidc.test.ts`: "refuses a token signed with another key, and an answer whose state is not this browser's"; `auth.test.ts`: "holds every identity provider to the reviewed options (decision 0006 point 18)"; `shade/test/features/team/server/oidc.test.ts` |
+| Someone without a team member's place signing in through the provider: an unknown address, another domain, an unverified address, a personal Google account, an inactive or AI member (point 18) | Nobody is created; SHADE's rule and the member's state are checked before anything is linked | `team-oidc.test.ts`: "refuses an unknown address, another domain, an unverified address, an inactive or AI team member: nothing is created or linked"; `oidc.test.ts` |
+| The provider's account still opening the member after their address changed hands (point 18) | The links go with the address; the address must still be the member's on every sign-in | `team-oidc.test.ts`: "ends the link when the team member's address changes, and refuses the provider's account for the new one until it matches" |
+| An ID token sent by the browser, or a stored provider token, used to sign in (point 18) | `/sign-in/social` is not served and refuses an ID token; provider tokens are not kept | `team-oidc.test.ts`: "never serves Better Auth's own social sign-in, so an ID token from the browser signs no one in", "signs an invited team member in by their verified address, accepts the invitation and keeps no provider tokens" |
+| An editor keeping a password way in where the team must use the provider (point 18.7) | Password, code and passkey sessions refused for non-admins; no reset links or invitations | `team-oidc.test.ts`: "refuses an editor's password, sends them no reset link or invitation, and lets admins keep theirs" |
 | Permissions slipping into Better Auth | Only the three files above import it, with the names listed | `auth.test.ts`: "keeps Better Auth’s imports to the team and users parts’ auth files, and to what they import today", "has decision 0006 name every plugin, every file that imports Better Auth, and the reviewed version" |
 | An unreviewed version | The exact pin, the lockfile, `REVIEWED_VERSION` matching this record; the advisory check before each release | `auth.test.ts`: "pins Better Auth to one exact version everywhere, the one its advisories were checked against"; `test/scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth’s repository that names no package as covering better-auth, so it is never skipped" |
 | Guessing passwords around a limit: rotating IPv6 addresses in a /64 or /64s in a /48, mixing IPv4 and mapped spellings, a burst at once, another spelling of the path | SHADE's limiter in front, by `rateLimitSubject`, counted in one step, by the normalised path, and per account | `apps/api/test/http/middleware/protection.auth-limits.test.ts`: "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address", "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)", "is counted however the path is spelled", "gets no budget of its own from another spelling of the path", "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in"; `apps/api/test/http/client-ip.test.ts`: "counts every address of one /64 as one, and the next /64 apart (decision 0006)" |
@@ -714,6 +777,8 @@ check it.
 - A client needs another Better Auth plugin: organisations, an identity provider (the OAuth 2.1 provider plugin) or SSO.
   Each gets its own decision and review first.
 - A release's advisory check finds an advisory that touches SHADE's parts.
+- A client's identity provider speaks only SAML (an old ADFS, some government providers), or a client wants people
+  turned off at the provider to lose SHADE at once (SCIM) (point 18).
 - CI runs again on GitHub's runners ([0020](0020-releases-licence-and-names.md)): the weekly `advisories` job then runs
   too; see that a failure reaches someone.
 - The owner being kept from a reset link shows in the audit log for real: a reset only an admin can send, or a budget a
@@ -779,3 +844,6 @@ check it.
   `user_logins` (migration `0019_team_users_auth_tables_apart`); its tables stay behind each part's `auth-store.ts`
   (points 2, 3, 5 and 8).
 - 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18): the system action is `content-delivery.build-hooks.sweep`.
+- 24 November 2026: team sign-in through the client's identity provider (point 18; batch KA4): Microsoft Entra ID,
+  Google Workspace and Keycloak through Better Auth's `generic-oauth` plugin, set in the environment, with
+  `SHADE_OIDC_REQUIRED`; point 4 and the numbers list the plugin, the team's account linking and the limits.

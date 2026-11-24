@@ -231,11 +231,25 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   No Better Auth type leaves `auth.ts`. A plugin's manifest, the admin's build and the worker never load Better Auth.
 - Better Auth's tables: only `auth.ts` (Better Auth itself) and `auth-store.ts` use them (batch AU1; core's
   `auth.test.ts` holds it). `auth-store.ts` keeps Better Auth's copy of a member in step (`storePasswordHash`,
-  `setPasswordOf`, `followTeamMember` after an address or name change), ends sessions (`endTeamSessions`), removes a
+  `setPasswordOf`, `followTeamMember` after an address or name change, `keepTeamLogin` for a member made without a
+  password, so a provider's sign-in finds them), removes a provider's links (`removeProviderLinks`), ends sessions (`endTeamSessions`), removes a
   password or two-factor, reads two-factor's state (`withTwoFactor`, `secondFactorsOf`) and a password hash
   (`passwordHashOf`), purges expired sessions and codes, and reseals two-factor values when APP_SECRET rotates.
   Created lazily in `apps/api/src/bootstrap/runtime.ts` (`runtime.auth` is a promise, awaited where it is used; the
   `admin` and `all` roles start loading it once they listen) from `APP_SECRET` and `SHADE_ADMIN_URL` (else `SHADE_API_URL`): Better Auth answers, and binds passkeys, on the admin's address. With an address of its own, `apps/api/src/http/controllers/admin.ts` leads admin screens opened elsewhere there (308), and `apps/api/test/config.addresses.test.ts` and e2e `admin-address.spec.ts` test it.
+- Identity providers (decision 0006 point 18): Microsoft Entra ID, Google Workspace and Keycloak through Better Auth's
+  `generic-oauth` plugin, set only in the environment (`SHADE_OIDC_*` in `apps/api/src/config.ts`, `config.oidc`,
+  passed to `createTeamAuth` as `oidc`). `auth.ts` (`oidcProviderConfig`) holds every provider to the reviewed
+  options: discovery, PKCE, state and nonce, a verified ID token, only `openid email profile`, no sign-up and no
+  provider tokens kept (`withoutProviderTokens`). Who may sign in is `validateOidc` (Better Auth's
+  `validateUserInfo` hook): the provider's address, read by `oidcAddressProblem` (`server/oidc.ts`: Microsoft's
+  tenant, Google's hosted domain, `email_verified`, `SHADE_OIDC_DOMAINS`), must be an active, non-AI team member's
+  own. The first sign-in accepts their invitation (`acceptInvitationBySignIn`, `auth-store.ts`); an address
+  change or becoming AI removes the links. `SHADE_OIDC_REQUIRED` (`ctx.teamOidcRequired`) refuses editors' passwords
+  in `session.create.before` and sends them no reset link or invitation; admins keep theirs. `/sign-in/social` is
+  never served and refuses an ID token. `startOidcSignIn` (`team.ts`) starts a sign-in; the callback's refusals are
+  audited by the API (`oidcSignInFailed`) with the request's IP; `describeTeamOidc` gives the Team screen the
+  settings, read-only. The provider's discovery, token and key calls are Better Auth's own, not `kernel/outbound.ts`.
 - Hashing: `shade/features/team/server/crypto.ts` (`hashPassword`, `verifyPassword`; also API token helpers).
   Every scrypt call waits its turn: at most `DEFAULT_PASSWORD_HASH_CONCURRENCY` (2) at once per process, set at start
   by `createRuntime` with `limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)` (`apps/api/src/config.ts`,
@@ -257,7 +271,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   failures with `isAuthRefusal`: the service imports nothing of Better Auth itself.
 - **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `accounts/server/auth.ts` and the
   admin's `team/admin/composables/usePasskeys.ts` import Better Auth. The team's instance loads `two-factor`,
-  `passkey` and SHADE's `shade-sign-in`; the accounts' none. `better-auth` and `@better-auth/passkey` are pinned to
+  `passkey`, `generic-oauth` (with no provider unless one is set) and SHADE's `shade-sign-in`; the accounts' none. `better-auth` and `@better-auth/passkey` are pinned to
   exactly 1.7.18 (`shade/package.json`). `pnpm advisories:better-auth` (`scripts/better-auth-advisories.mjs`) reads
   Better Auth's advisories on GitHub (the repository's and the Advisory Database's) for every Better Auth package in
   the lockfile and fails on one that covers an installed version and is not named in 0006 (`GITHUB_TOKEN` optional,
@@ -270,6 +284,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
 - HTTP: `apps/api/src/http/controllers/auth.ts` and `apps/api/src/http/middleware/auth.ts`
   (`contextFromSession`, `forwardAuthHeaders`, `withSession`). Routes (admin role only):
   - `POST /api/auth/login`, `POST /api/auth/two-factor` (rate limited), `POST /api/auth/logout`, `GET /api/auth/me`
+  - `GET /api/auth/providers` (the providers set and `required`, for the sign-in page), `POST /api/auth/oidc/:provider`
+    (rate limited, `auth.oidc`), and Better Auth's `GET /api/auth/callback/:provider` (`auth.oidc-callback`)
+  - `GET /api/team/sign-in` (admins: the providers, domains, `required` and each redirect address, read-only)
   - `GET|POST /api/auth/passkey/*` (Better Auth's handler; `generate-authenticate-options` and
     `verify-authentication` rate limited first, the path read by `teamAuthPath`: repeated slashes as one, lower case)
   - `POST /api/me/password`, `POST /api/me/two-factor/start|confirm|disable`
@@ -277,7 +294,8 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
 - Tables: `team_members` (`last_login_at`) in `shade/kernel/identity/identity.sql.ts`; in
   `shade/features/team/server/team.sql.ts` `team_links`, `team_logins` (`two_factor_enabled`), `team_sessions`,
   `team_credentials`, `team_verifications`, `team_two_factors`, `team_passkeys`.
-- Admin: `shade/features/team/admin/pages/login.vue`, `pages/account.vue`, `components/AccountSecurity.vue`
+- Admin: `shade/features/team/admin/pages/login.vue` (with a button per identity provider), `components/TeamSignInProviders.vue`
+  (on the Team screen), `pages/account.vue`, `components/AccountSecurity.vue`
   (QR code rendered with `uqr`), `composables/useSession.ts`, `composables/usePasskeys.ts` (Better Auth's browser
   client with the passkey plugin); route guard `apps/admin/app/middleware/auth.global.ts`; *Log out* in
   `apps/admin/app/components/TeamMemberMenu.vue`.
@@ -301,8 +319,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   (imports, re-exports, `import()`, `require()`, type imports; `.ts`, `.js`, `.vue`, `.svelte`, `.astro`) by file,
   module and name against `ALLOWED_IMPORTS`; every `package.json` pinning Better Auth to exactly `REVIEWED_VERSION`
   and the lockfile resolving every Better Auth package to it; the security-relevant core options of both instances
-  (no `socialProviders`, `session.cookieCache`, `secondaryStorage`, `account.accountLinking` or database rate-limit
-  storage; the team's `disableSignUp`; the accounts' limiter off, `requireEmailVerification`, `/verify-email` disabled,
+  (no `socialProviders`, `session.cookieCache`, `secondaryStorage` or database rate-limit storage; the accounts' no
+  `account.accountLinking` and the team's only for its own providers, by the same address; the team's `disableSignUp`;
+  every identity provider's options, point 18; the accounts' limiter off, `requireEmailVerification`, `/verify-email` disabled,
   `beforeEmailVerification`, `autoSignInAfterVerification: false`, `onPasswordReset`,
   `revokeSessionsOnPasswordReset`); decision 0006 naming every plugin id, importing file and module in backticks, and
   its latest advisory check being for `REVIEWED_VERSION` (the section *The advisory check of …*, or a later dated
@@ -310,6 +329,14 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   Checked to fail with `deviceAuthorization()` loaded for visitors,
   with an `APIError` import in the accounts service, with `^1.7.6`, with the cookie cache on and with `REVIEWED_VERSION`
   changed without 0006.
+- `apps/api/test/flows/team-oidc.test.ts` (Postgres, the real app against a stand-in Keycloak realm,
+  `apps/api/test/testing/oidc-provider.ts`): PKCE, state, nonce and scopes; an invited member signed in by their
+  verified address, the invitation accepted, no provider tokens kept, `team.login` with `method: oidc`; an unknown
+  address, another domain, an unverified address, an inactive or AI member refused and audited, nothing created or
+  linked; a token signed with another key and a forged state refused; the link removed on an address change;
+  `/sign-in/social` not served; with `SHADE_OIDC_REQUIRED`, editors' passwords, reset links and invitations refused,
+  admins' kept, and the Team screen's read-only settings for admins only. `shade/test/features/team/server/oidc.test.ts`
+  (unit): each provider's address rule. `apps/api/test/config.oidc.test.ts` (unit): the `SHADE_OIDC_*` variables.
 - `test/scripts/better-auth-advisories.test.ts` (unit): the advisory check's version order (prereleases included),
   GitHub's vulnerable ranges, the installed packages read from the lockfile, the advisories that cover them from both
   lists once each (withdrawn ones left out), an advisory from Better Auth's repository that names no package counted

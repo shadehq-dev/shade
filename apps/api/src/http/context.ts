@@ -24,6 +24,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     accountUrl: runtime.config.accountUrl,
     providerUrls: runtime.config.providerUrls,
     internalSmtp: runtime.config.SHADE_SMTP_ALLOW_INTERNAL,
+    teamOidcRequired: runtime.config.oidc?.required ?? false,
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
     errorReporter: runtime.errorReporter,

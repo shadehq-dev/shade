@@ -19,6 +19,19 @@ const errorMessage = ref<string>()
 const { login, verifyTwoFactor, enterAfterPasskey } = useSession()
 const passkeys = usePasskeys()
 
+/** The identity providers the operator set (decision 0006 point 18); `required` when editors sign in only through them. */
+const { data: oidc } = await useFetch<{ providers: Array<'microsoft' | 'google' | 'keycloak'>, required: boolean }>('/api/auth/providers', {
+  default: () => ({ providers: [], required: false })
+})
+// The provider sent the browser back here with an error: one message, whatever the reason.
+if (useRoute().query.error) errorMessage.value = t('team.login.providerFailed')
+
+/** Goes to the provider; it sends the browser back to the admin, signed in, or here with an error. */
+const onProvider = (provider: string) => attempt(async () => {
+  const { url } = await $fetch<{ url: string }>(`/api/auth/oidc/${provider}`, { method: 'POST' })
+  window.location.assign(url)
+})
+
 async function attempt(action: () => Promise<void>) {
   loading.value = true
   errorMessage.value = undefined
@@ -63,6 +76,24 @@ function backToPassword() {
         <h1 class="text-xl font-semibold text-highlighted">
           {{ t('team.login.title') }}
         </h1>
+      </div>
+
+      <div v-if="step === 'password' && oidc.providers.length" class="mb-4 flex flex-col gap-3">
+        <p v-if="oidc.required" class="text-sm text-muted">
+          {{ t('team.login.providerRequired') }}
+        </p>
+        <UButton
+          v-for="provider in oidc.providers"
+          :key="provider"
+          :label="t(`team.login.withProvider.${provider}`)"
+          icon="i-lucide-log-in"
+          color="neutral"
+          variant="outline"
+          block
+          :disabled="loading"
+          @click="onProvider(provider)"
+        />
+        <USeparator :label="t('team.login.or')" />
       </div>
 
       <UForm
