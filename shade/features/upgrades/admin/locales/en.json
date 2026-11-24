@@ -3,6 +3,18 @@
     "title": "Updates",
     "description": "See what an update would mean for this instance before it happens, and every update so far.",
     "previewFailed": "The update could not be previewed",
+    "notice": {
+      "off": "Update notices are off: no update feed is set, so SHADE asks no one about newer versions. The operator can set one (SHADE_UPDATE_FEED_URL).",
+      "newer": "SHADE {version} is available",
+      "released": "Released on {date}. Updating is the operator's step: nothing is downloaded or installed here.",
+      "operator": "Updating is the operator's step: nothing is downloaded or installed here.",
+      "notes": "Release notes",
+      "current": "This instance runs the newest version in the update feed. Checked {checked}.",
+      "problem": {
+        "unreachable": "The update feed could not be reached. Checked {checked}.",
+        "invalid": "The update feed did not answer in the expected format. Checked {checked}."
+      }
+    },
     "preview": {
       "title": "Preview an update",
       "choose": "Choose a release file",

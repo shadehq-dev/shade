@@ -180,7 +180,14 @@ is preparation. Several instances stay one client's; one instance never holds se
      waves. A failed health check stops the wave and keeps the previous version. A wave reads the readiness answer's
      `checks.maintenance` and does not count an instance in maintenance as updated (point 16.9).
    - **Pinning:** a client can stay on a fixed version and move up later.
-   - **A site rebuilds after an update**, so new rendering code reaches static pages.
+   - **A site rebuilds after an update**, so new rendering code reaches static pages (batch UP3): when the start that
+     migrates records an upgrade whose SHADE version or a plugin's changed (installed, updated or removed), it asks the
+     rebuild trigger for one burst, reason `update: SHADE 0.1.0 to 0.2.0, shop 1.0.0 to 1.1.0` (`updateRebuildReason`,
+     `kernel/upgrades/history.ts`). Any plugin counts, since what frontends read can come from any of them; the
+     first start and a start that only migrated ask for none, and maintenance holds it as it holds a publish's.
+   - **The update notice** (batch UP3; [0001](0001-what-shade-is.md) point 10's one exception): opt-in, off by
+     default. With a feed the operator chose (`SHADE_UPDATE_FEED_URL`), Settings, Updates names the newest release it
+     lists that is newer than the running one, with its release notes; it never downloads or installs anything.
 6. **Database changes across every client** (old 0017):
    - a database backup is taken before migrations run, core's and the plugins' (one per start, through the kernel's
      port `UpgradeBackup`, `shade/kernel/upgrades/README.md`); the last few are kept;
@@ -969,3 +976,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): Coolify is one way to run an instance, no longer "how RG Digital hosts its clients" (Context, point 2, points 5 and 15, Consequences).
 - 24 November 2026: point 6 amended (batch UP1): the update preview from a release file, the upgrade history on Settings with the backup before each upgrade, and a plugin's changelog on its update's consent screen; the preflight is built.
 - 24 November 2026: point 6 amended (batch UP2): server packages staged for a later SHADE and switched in at its start, up to five installed under one restart, and switching to a plugin's kept version under the rule (a) to (c); sandbox packages are later work.
+- 24 November 2026: point 5 amended (batch UP3): the rebuild after an update is built (any SHADE or plugin version change), and the opt-in update notice from the operator's feed is added.

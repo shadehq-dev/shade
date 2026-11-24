@@ -284,6 +284,11 @@ const Env = z.object({
    */
   SHADE_PLUGIN_CATALOGUE: z.string().default(''),
   /**
+   * The update notice's feed (decision 0001 point 10; batch UP3): an https address the operator chooses, read on the
+   * admin's Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.
+   */
+  SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default(''),
+  /**
    * Usage limits per instance (decision 0002 point 17): the operator's, read only from the environment so no admin raises their
    * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
    * month and never refused.
@@ -478,6 +483,8 @@ export interface Config extends Env {
   pluginApprovals: boolean
   /** `SHADE_PLUGIN_CATALOGUE`: the plugin catalogue's folder (decision 0007 point 10), or null when it isn't set. */
   pluginCatalogue: string | null
+  /** `SHADE_UPDATE_FEED_URL`: the update notice's feed, or null when the operator chose none (the default). */
+  updateFeedUrl: string | null
   /** Where visitors reach `/api/v1/account`, without trailing slash: SHADE_ACCOUNT_URL, else SHADE_API_URL. */
   accountUrl: string
   /** `SHADE_ACCOUNT_COOKIE_DOMAIN`: the parent domain of the user cookie, or undefined for the user address's host only. */
@@ -838,6 +845,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
     pluginCatalogue: value.SHADE_PLUGIN_CATALOGUE || null,
+    updateFeedUrl: value.SHADE_UPDATE_FEED_URL || null,
     limits: Object.fromEntries(Object.entries({
       'storage': value.SHADE_LIMIT_STORAGE_MB,
       'database': value.SHADE_LIMIT_DATABASE_MB,

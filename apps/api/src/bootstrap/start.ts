@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { runMigrations, type Database } from '@shadestack/core/db'
-import { pendingMigrations, recordUpgrade, upgradeInOrder } from '@shadestack/core/upgrades'
+import { pendingMigrations, recordUpgrade, updateRebuildReason, upgradeInOrder } from '@shadestack/core/upgrades'
 import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations, waitForStagedPackages } from './migrations.ts'
@@ -78,8 +78,9 @@ async function switchInStaged(runtime: Runtime): Promise<void> {
 }
 
 /**
- * The upgrade history's row for this start (decision 0002 point 6), written when a migration ran or a version changed.
- * A failure is logged, never a reason to stop: the migrations are in, and the instance can serve.
+ * The upgrade history's row for this start (decision 0002 point 6), written when a migration ran or a version changed,
+ * and the rebuild an update asks for (point 5). A failure is logged, never a reason to stop: the migrations are in,
+ * and the instance can serve.
  */
 async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], plugins: Record<string, string[]> }, plugins: readonly { name: string, version: string }[], backupId: string | null): Promise<void> {
   try {
@@ -90,7 +91,12 @@ async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string
       ranBy: `${runtime.config.SHADE_API_ROLE}@${hostname()}`,
       backupId
     })
-    if (row) log.info(`upgrade recorded: SHADE ${row.shadeFrom ?? '(new)'} to ${row.shadeTo}`)
+    if (!row) return
+    log.info(`upgrade recorded: SHADE ${row.shadeFrom ?? '(new)'} to ${row.shadeTo}`)
+    // A site rebuilds after an update (decision 0002 point 5), so new rendering code reaches static pages: one burst
+    // of the rebuild trigger, as a publish asks for one (held while the instance is in maintenance).
+    const reason = updateRebuildReason(row)
+    if (reason) runtime.rebuild.request(reason, null)
   } catch (error) {
     log.error('could not record the upgrade in the history', { error })
   }

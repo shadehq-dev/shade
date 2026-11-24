@@ -2,8 +2,8 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Settings, Updates (decision 0002 point 6, batch UP1): the update history the instance recorded when it started and
- * migrated, and the preview of an update from a release file an admin chooses. The file here is one this test writes:
+ * Settings, Updates (decision 0002 point 6, batch UP1): the update notice while it is off (batch UP3), the update
+ * history the instance recorded when it started and migrated, and the preview of an update from a release file an admin chooses. The file here is one this test writes:
  * a later SHADE with one more migration and a step. What the preview finds in the database (plugins left out, data
  * migrations open) is proven on Postgres (`shade/test/features/upgrades/server/preview.test.ts`).
  */
@@ -11,6 +11,8 @@ test('shows the update history and previews an update from a release file', asyn
   await page.goto('/settings#updates')
   const card = page.getByTestId('upgrades')
   await expect(card).toContainText('Updates')
+  // No update feed is set on the test instance, the default: the notice says so, and nobody is asked (batch UP3).
+  await expect(card.getByTestId('upgrades-notice')).toContainText('Update notices are off')
   // The start that migrated the test instance's database.
   await expect(card.getByTestId('upgrades-history').locator('li').first()).toContainText('database change')
 

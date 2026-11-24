@@ -489,8 +489,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/backups/run', backups.run)
   // The backups an admin may download (decision 0003 point 10): admins; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
-  // Settings, Updates (decision 0002 point 6): the update history, and the preview from a release file. Admins; session only.
+  // Settings, Updates (decision 0002 point 6): the update history, the update notice (batch UP3) and the preview from a
+  // release file. Admins; session only.
   personal.get('/upgrades', upgrades.history)
+    .get('/upgrades/notice', upgrades.notice)
     .post('/upgrades/preview', upgrades.preview)
   // Taking a copy of the instance's data, of each kind (decision 0003 point 10: a backup, the instance export of point 11
   // and the audit log export of decision 0019 point 12): admins, signed in again; session only, never a token.

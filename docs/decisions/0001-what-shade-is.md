@@ -143,6 +143,12 @@ What changed against the old records:
     ([0008](0008-one-capabilities-declaration.md) point 3, [0019](0019-errors-alerts-and-security-testing.md) point 13), and sent to the EU or the
     client's own servers unless the docs name the transfer ([0018](0018-privacy-and-the-european-market.md) point 3). A host outside the EU
     is the business's named choice, never a default.
+    - **The one exception: the update notice** (batch UP3). SHADE asks nobody about newer versions of itself unless the
+      operator sets a feed (`SHADE_UPDATE_FEED_URL`): opt-in, off by default, with no default address, the operator's
+      own choice of feed. It is a plain GET of a small JSON file (format 1, checked with a strict schema, at most 64 KB,
+      5 seconds) through the outbound path under the updates' own breaker; it sends nothing about the instance, is kept
+      for six hours, and only tells: Settings, Updates names a newer release with its notes, and nothing is downloaded
+      or installed. Updating stays the operator's step ([0002](0002-an-instance-anywhere-docker-runs.md) point 5).
 11. **The principles, in one list.** Each is decided in the record named; this list is the way in.
     1. SHADE needs no outside service to run; every outside call is the business's choice (point 10).
     2. One instance is one business; no instance shares a Postgres or Redis server with another ([0002](0002-an-instance-anywhere-docker-runs.md)
@@ -216,3 +222,4 @@ This record has no checks of its own. The rules that keep it true are in other r
 - 18 November 2026: the index's "Start here" moved here (F5b); the index is a table now.
 - 18 November 2026: the forms intake left core for the official forms plugin; content in core no longer includes it, and a frontend's forms post to the plugin's route on the user API (batch E3a).
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): point 1 says SHADE is the base a small business runs its own systems on, an open project of its own; point 8 puts that business first; the wording rule's example follows; point 7 drops the client contract; the Context and Revisit when no longer tie SHADE to RG Digital's client work or hosting.
+- 24 November 2026: point 10 records its one exception, the update notice (batch UP3): opt-in, off by default, a feed the operator chooses, never a download.

@@ -3,6 +3,18 @@
     "title": "Updates",
     "description": "Zie wat een update voor deze omgeving betekent voordat die gebeurt, en elke update tot nu toe.",
     "previewFailed": "De update kon niet worden bekeken",
+    "notice": {
+      "off": "Updatemeldingen staan uit: er is geen updatefeed ingesteld, dus SHADE vraagt niemand naar nieuwere versies. De beheerder van de server kan er een instellen (SHADE_UPDATE_FEED_URL).",
+      "newer": "SHADE {version} is beschikbaar",
+      "released": "Uitgebracht op {date}. Updaten doet de beheerder van de server: hier wordt niets gedownload of geïnstalleerd.",
+      "operator": "Updaten doet de beheerder van de server: hier wordt niets gedownload of geïnstalleerd.",
+      "notes": "Release notes",
+      "current": "Deze omgeving draait de nieuwste versie uit de updatefeed. Gecontroleerd {checked}.",
+      "problem": {
+        "unreachable": "De updatefeed was niet bereikbaar. Gecontroleerd {checked}.",
+        "invalid": "De updatefeed antwoordde niet in het verwachte formaat. Gecontroleerd {checked}."
+      }
+    },
     "preview": {
       "title": "Een update bekijken",
       "choose": "Releasebestand kiezen",
