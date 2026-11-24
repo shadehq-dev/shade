@@ -164,9 +164,7 @@ describe('plugins\' subscriptions (decision 0051)', () => {
       [{ on: { orderPaid: fn } }, 'not an event\'s full name'],
       [{ on: { 'shop.order.paid': 'points' } }, 'must be a function'],
       [{ on: { 'shop.order.paid': { handler: fn, delivery: 'immediate' } } }, 'names its repair'],
-      [{ on: Object.fromEntries(Array.from({ length: PLUGIN_SUBSCRIPTION_MAX + 1 }, (_, index) => [`shop.order.step${index}`, fn])) }, `at most ${PLUGIN_SUBSCRIPTION_MAX} events`],
-      // The hooks were aliases of these events until batch K2 (decision 0051): a plugin hears them in on.
-      [{ hooks: { onEntrySave: fn } } as Partial<ShadePlugin>, '"hooks" is not a part SHADE knows']
+      [{ on: Object.fromEntries(Array.from({ length: PLUGIN_SUBSCRIPTION_MAX + 1 }, (_, index) => [`shop.order.step${index}`, fn])) }, `at most ${PLUGIN_SUBSCRIPTION_MAX} events`]
     ] as [Partial<ShadePlugin>, string][]) {
       expect(() => validatePlugin(plugin(parts)), problem).toThrow(problem)
     }

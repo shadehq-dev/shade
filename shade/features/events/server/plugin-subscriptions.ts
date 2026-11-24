@@ -134,7 +134,7 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
   }
 }
 
-// The subscribe capability (decision 0010 point 27; `events` until 16 November 2026, decision 0051): what a plugin hears
+// The subscribe capability (decision 0010 point 27, decision 0051): what a plugin hears
 // of core's and other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
   name: 'subscribe',

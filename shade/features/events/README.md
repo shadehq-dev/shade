@@ -5,7 +5,7 @@ code it describes.
 
 One event bus (decision 0051), built in batch P2b in four parts. Parts 1 to 3 are here: the event, the catalog,
 emitting in the transaction, delivering to subscribers (durable or immediate) with the delivery records, and plugins'
-subscriptions (`on`; the hooks, their aliases until batch K2, are gone). The adapters (webhooks, the sandbox, realtime, the rebuild
+subscriptions (`on`). The adapters (webhooks, the sandbox, realtime, the rebuild
 trigger, errors) come in part 4.
 
 ## Code

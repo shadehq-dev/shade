@@ -166,7 +166,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   reads that version, a deletion its last (point 2, for 0049's D1); entries' `external` view is their collection, id,
   version, language, status, title and address, never their fields, with `entries.entry.saved` (drafts) only for an
   address that asks for drafts; every job of a switched-off plugin waits (point 5, part 2); untrusted plugins'
-  `onPublish` and `onUnpublish` keep firing as aliases until 0.1.0 (part 4).
+  `onPublish` and `onUnpublish` were removed with the hooks (part 4, batch K2).
 - 16 November 2026: part 2 of P2b built: `subscribe` with durable delivery (a job per subscriber written with the event,
   its outbox row the delivery record, resent by admins) and immediate delivery (after the commit, naming its repair);
   search, path moves, review withdrawal, cache tag clearing and team presence moved onto the bus and the kernel's core
@@ -205,3 +205,4 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - 18 November 2026: batch E3a built the forms adapter of point 6 differently from its first wording: the forms plugin emits `forms.submission.received` and subscribers filter on `form.key` themselves; the per-form delivery, connect and resend are not rebuilt (Dimitri).
 - 18 November 2026: point 6's payments adapter built with batch E2: the payments plugin emits `payments.payment.<status>`, commerce hears it in `on`.
 - 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18); the event is `content-delivery.build.succeeded`, the subscribers `content-delivery.purge` and `content-delivery.rebuild`.
+- 24 November 2026: batch RS1 removed the last mentions of the earlier names (the hooks' aliases, the `events` capability); nothing in the code reads one.
