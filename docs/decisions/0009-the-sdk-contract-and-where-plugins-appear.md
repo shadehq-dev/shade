@@ -145,10 +145,12 @@ where plugins add modules.
    it; the notice names whole parts only, so it says nothing for them, and the changelog lists them. So is each admin pattern among the admin host components (point 16), until a second screen uses it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
-7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
-   (`@shadestack/client`, `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) carry SHADE's
-   version and move with it (`compat.test.ts` and the release script check it). The framework adapters and the website
-   plugin's package do not:
+7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and `@shadestack/svg` carry SHADE's version and move
+   with it (`compat.test.ts` and the release script check it). The packages frontends build on (`@shadestack/client`,
+   `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y` and the adapters) are the frontend
+   kit, in its own repository, `shade-frontend`, on a version line of its own
+   ([0020](0020-releases-licence-and-names.md) point 5). The framework adapters and the website plugin's package have
+   lines of their own:
    - **The website plugin's package, `@shadestack/plugin-website`, has a version line of its own** (`versioning:
      'own'`, [0013](0013-website-editing-is-an-official-plugin.md) point 20): the plugin SDK as a peer with one caret
      range that holds the SDK version its tests ran against, and a changelog of its own. It lives in its own repository
@@ -156,24 +158,23 @@ where plugins add modules.
      hold it to the rules SHADE's release script holds an adapter to.
    - **`@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit` have version lines of their own**
      (`versioning: 'own'` in their package.json), so a new major of their framework ships as an adapter release, with
-     no SHADE release, and a SHADE release needs no adapter release while the adapters' ranges hold it.
-     `@shadestack/astro` stays on SHADE's line: SHADE's own site and the plugins' site parts build on it, and the SDK
-     depends on it at SHADE's exact version (point 9).
-   - **An adapter supports a range of SHADE versions:** it takes `@shadestack/client`, `@shadestack/render` and
+     no kit release, and a kit release needs no adapter release while the adapters' ranges hold it.
+     `@shadestack/astro` stays on the kit's line: SHADE's own site and the plugins' site parts build on it.
+   - **An adapter supports a range of kit versions:** it takes `@shadestack/client`, `@shadestack/render` and
      `@shadestack/interactions` as peers (never as dependencies), all with one range (`^0.1.0`), within one major as
-     point 10's ranges are; the release script refuses a range that leaves out the SHADE version in the workspace, the
-     one its tests ran against. So a SHADE release that an adapter's range leaves out (before 1.0, a new minor) stops
+     point 10's ranges are; the release script refuses a range that leaves out the kit's version in its repository, the
+     one its tests ran against. So a kit release that an adapter's range leaves out (before 1.0, a new minor) stops
      until that adapter has a release whose range takes it.
    - **Its framework by explicit ranges**, one caret per major it is tested on: Next.js `^15.0.0 || ^16.0.0` with React
      `^19.0.0`, Nuxt and `@nuxt/kit` `^4.0.0` with Vue `^3.5.0`, Svelte `^5.0.0`. A major joins the range once the
      framework matrix passes on it (below), in an adapter release.
    - **A changelog per adapter** (`packages/<adapter>/CHANGELOG.md`, written by hand: a `## <version>` section per
-     release, saying the SHADE and framework versions it supports); the release script refuses a version without its
+     release, saying the kit and framework versions it supports); the release script refuses a version without its
      section. The SDK's changelog (point 8) keeps the SDK's names only.
-   - **Released alone:** `pnpm release:packages --publish` publishes SHADE's packages; `--publish --adapter <name>`
+   - **Released alone:** in `shade-frontend`, `pnpm release:packages --publish` publishes the kit's packages; `--publish --adapter <name>`
      (`next`, `nuxt`, `sveltekit`; more than once for several) publishes only those adapters, at their own versions.
      Every run packs and checks every package, the adapters too.
-   - **The framework matrix** (`pnpm test:frameworks`, `scripts/framework-matrix.mjs`): each adapter's typecheck, its
+   - **The framework matrix** (`pnpm test:frameworks`, `scripts/framework-matrix.mjs`, in `shade-frontend`): each adapter's typecheck, its
      tests (the rendering core's conformance suite) and the render bundles' browser tests
      (`e2e/tests/render-frameworks.spec.ts`, `render-deferred.spec.ts`, `render-preview.spec.ts`), against the
      framework version the lockfile installs (`current`), against the newest version of its next major that pnpm may install, a release or else a
@@ -194,8 +195,9 @@ where plugins add modules.
    instead of carrying about 360 copied core files. Staging (`pnpm release:packages`, `scripts/release-packages.mjs`)
    rewrites each relative import of another published package's file into an import of that package, by its `exports`,
    else by `@shadestack/core/internal/<path>` (`INTERNAL_EXPORT`), which `@shadestack/core` has only as published.
-   `internal/` is not a name a plugin may rely on. The two Astro components of `/site` come through `@shadestack/astro`;
-   the test database's scripts are copied in. The packages stay `private` in the workspace, so a stray `pnpm publish`
+   `internal/` is not a name a plugin may rely on. `/site` gives no Astro component: a site part imports them from the
+   kit's `@shadestack/astro/site`, since the SDK depends on no package of the kit
+   ([0020](0020-releases-licence-and-names.md) point 5.6). The test database's scripts are copied in. The packages stay `private` in the workspace, so a stray `pnpm publish`
    refuses them; only the release script publishes, and only with `--publish`. Where it publishes, and with which token,
    is [0020](0020-releases-licence-and-names.md). A server package gets from the instance only the SDK's `/server` and
    `/shared`, zod and drizzle (`SHARED_MODULES`).
@@ -487,15 +489,15 @@ where plugins add modules.
 - Adding a name to the SDK means adding it to `contract.json` with `since` and running `pnpm sdk:changelog`; renaming
   one before 0.1.0 is released means changing it there directly, with a release note (point 6);
   `sdk.test.ts` reads every entry point with TypeScript (about five seconds) and says which.
-- The SDK's tarball holds its own files and depends on `@shadestack/core` and `@shadestack/astro` at SHADE's exact
-  version; a plugin installs `@shadestack/astro` even without a site part.
+- The SDK's tarball holds its own files and depends on `@shadestack/core` at SHADE's exact version; a plugin with a
+  site part installs `@shadestack/astro` itself.
 - A package that requires a missing plugin, uses a collection no longer shared, or shows in more admin places than it
   lists is left out at start, not fatal; the Plugins screen says why. Deprecation warnings go to the API's log and the
   build, not to the Plugins screen.
 - Packages built before scoping keep an unscoped stylesheet until built again.
-- A site on Next.js, Nuxt or SvelteKit installs the adapter and SHADE's packages at versions of their own: the adapter's
-  peer range says which SHADE versions go with it, and its changelog says what changed. A SHADE release whose version an
-  adapter's range leaves out waits for that adapter's release (point 7).
+- A site on Next.js, Nuxt or SvelteKit installs the adapter and the kit's packages at versions of their own: the
+  adapter's peer range says which kit versions go with it, and its changelog says what changed. A kit release whose
+  version an adapter's range leaves out waits for that adapter's release (point 7).
 - The fixtures `shelf`, `reader`, `needs-probe` (`e2e/fixtures/make-requires-packages.ts`) and `slot-probe` test this.
 - The SDK exports the admin parts' types from the plugin manager's shared part: `PluginAdmin`, `PluginWidget`,
   `PluginPanel`, `PluginSettingsSection`, `PluginSidebarGroup`, `PluginWidgetSize`, `PluginPanelProps` and
@@ -521,9 +523,8 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - The first release is published ([0020](0020-releases-licence-and-names.md)): compare with the last tag's contract, and
   move the official plugins to the published SDK.
 - The SDK stops being made of core's files: drop `INTERNAL_EXPORT` and keep the core dependency for entry points only.
-- Plugins without a site part mind installing `@shadestack/astro`: make it an optional peer dependency.
 - A panel is wanted beside a required plugin's shared collection: allow it (point 12), as old 0056 foresaw.
-- An adapter must support two SHADE majors at once, or `@shadestack/astro` a new Astro major without a SHADE release:
+- An adapter must support two kit majors at once, or `@shadestack/astro` a new Astro major without a kit release:
   widen the adapters' range rule, or give Astro its own line too (point 7).
 - A plugin needs a type deprecation the API can see, or the Plugins screen should show deprecation warnings.
 - Someone needs more than 24 dashboard modules, or rows of different heights side by side (point 22).
@@ -606,3 +607,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 18 November 2026: batch E3a: `findPublishedForms` and the manifest part `forms` left the SDK with core's forms; the email templates and the spam check are stable (the forms plugin is the second user); `hasPublicAddress` and a plugin route's `personal: true` are experimental; the starter's `pick` is built (points 5, 6 and 21).
 - 19 November 2026: `PageHeader`, `SectionLabel`, `StatusBadge`, `ListDetail`, `Timeline` and `KeyValue` leave the experimental list, a second, different plugin's screen using each; `ContactPanelList` joins the admin patterns, stable (point 16; plan admin-patterns, AP4).
 - 19 November 2026: core's dashboard modules `core:waiting` and `core:reviews` left with the editorial plugin (batch E4); the plugin's widgets "Waiting for review" and "Scheduled and waiting" take their place (point 22).
+- 24 November 2026: the frontend kit moved to `shade-frontend` with a version line of its own
+  ([0020](0020-releases-licence-and-names.md) point 5): SHADE's version covers the SDK, core and `svg`; the adapters'
+  ranges, changelogs, release and framework matrix are the kit's (point 7); the SDK's `/site` no longer gives `Image`
+  and the SDK no longer depends on `@shadestack/astro` (point 9).

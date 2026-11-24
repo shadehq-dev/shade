@@ -48,21 +48,21 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   `consent-receipts`); retention kind `consent-receipts`, fixed at 3 years (`RECEIPT_DAYS`). In the browser: the
   banner's `configuration` and `accountApiUrl` options (`ConsentBannerOptions`), the receipt id kept with the choice
   (`ConsentChoice.receiptId`), `receiptBody`, and the reference shown in the settings (`data-consent-receipt`).
-- The banner (not in this folder): `packages/client/src/consent/` (`@shadestack/client/consent`): `banner.ts`
+- The banner (not in this folder): shade-frontend's `packages/client/src/consent/` (`@shadestack/client/consent`): `banner.ts`
   (`consentBannerHtml`, `consentSettingsLinkHtml`), `runtime.ts` (`startConsent`: the buttons, the stored choice,
   activating `<template data-shade-consent>` head parts, withdrawal), `store.ts`, `cookies.ts`, `consent.css` and
   `conformance.ts` (the fixture, in German words: `SITE_WORDS_FIXTURE`). The banner says the words it is given, the
-  site data's `words.consent` (batch ES2b); no package chooses a language. The wrappers: `packages/astro/src/site/ConsentBanner.astro`, `ConsentSettingsLink.astro`
-  and `ConsentGate.astro`; `packages/next/src/consent.tsx`; `packages/nuxt/src/consent.ts` (the module registers
-  `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>`); `packages/sveltekit/src/ConsentBanner.svelte` and
+  site data's `words.consent` (batch ES2b); no package chooses a language. The wrappers: shade-frontend's `packages/astro/src/site/ConsentBanner.astro`, `ConsentSettingsLink.astro`
+  and `ConsentGate.astro`; shade-frontend's `packages/next/src/consent.tsx`; shade-frontend's `packages/nuxt/src/consent.ts` (the module registers
+  `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>`); shade-frontend's `packages/sveltekit/src/ConsentBanner.svelte` and
   `ConsentSettingsLink.svelte`. The site's layout (`site/src/layouts/Base.astro`) gates plugin heads and renders the
   banner and the footer's link.
-- Embeds (decision 0018 point 6, batch B3c): the `shade:embed` widget (`packages/tree/src/widgets.ts`, its markup
-  `embedMarkup` and `embedOrigin` in `packages/render/src/widgets.ts`, resolved in `resolve-widget.ts` against the
+- Embeds (decision 0018 point 6, batch B3c): the `shade:embed` widget (shade-frontend's `packages/tree/src/widgets.ts`, its markup
+  `embedMarkup` and `embedOrigin` in shade-frontend's `packages/render/src/widgets.ts`, resolved in `resolve-widget.ts` against the
   render's `consent` input, which `renderInputFor` fills from the site data) and `consentEmbedHtml` for pages written by
-  hand (`packages/client/src/consent/embed.ts`); the runtime makes the frame (`loadEmbed`, `activateEmbeds`,
+  hand (shade-frontend's `packages/client/src/consent/embed.ts`); the runtime makes the frame (`loadEmbed`, `activateEmbeds`,
   `shadeConsent.grant` in `runtime.ts`). Tests: the render conformance fixture `consent embed` (every framework, and
-  `packages/client/test/consent/embed.test.ts` against it), and `site/e2e/site.spec.ts`, "an outside video waits
+  shade-frontend's `packages/client/test/consent/embed.test.ts` against it), and `site/e2e/site.spec.ts`, "an outside video waits
   behind its notice …" (the website plugin's Vimeo embed: load this one, always allow).
 
 ## Tests
@@ -71,11 +71,11 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   keys; a form's consent text is trimmed and at most 300 characters.
 - `shade/test/features/consent/server/consent.test.ts`: the texts in the page's language from the plugin's files, else
   the site's default, else English; a `de.json` (`setPluginMessages`) gives German pages German texts and a new version.
-- `packages/client/test/consent/`: the store (a choice per category and version, a new or changed category asks
+- shade-frontend's `packages/client/test/consent/`: the store (a choice per category and version, a new or changed category asks
   again, broken data ignored, withdrawn categories), the cookies withdrawal expires, the banner's markup (equal buttons,
   nothing ticked, escaped details).
-- The conformance fixture in each framework: `packages/astro/test/site/consent.test.ts` (with `ConsentGate`),
-  `packages/next/test/consent.test.tsx`, `packages/nuxt/test/consent.test.ts`, `packages/sveltekit/test/consent.test.ts`.
+- The conformance fixture in each framework: shade-frontend's `packages/astro/test/site/consent.test.ts` (with `ConsentGate`),
+  shade-frontend's `packages/next/test/consent.test.tsx`, shade-frontend's `packages/nuxt/test/consent.test.ts`, shade-frontend's `packages/sveltekit/test/consent.test.ts`.
 - `shade/test/features/consent/server/manifest.test.ts`: site sources each covered by a category or an exemption;
   hosts the sources do not name; both declared; a head part found and refused without consent; texts missing from
   `locales/en.json`; the entry's lines; the version changing with anything declared, a language file's text or a new

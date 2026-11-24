@@ -139,7 +139,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
     ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the account API's (the site and the
     listed frontends, no credentials).
-- **Client:** `reportErrors({ accountUrl, enabled?, maxPerPage?, release? })` in `packages/client/src/errors.ts`. A
+- **Client:** `reportErrors({ accountUrl, enabled?, maxPerPage?, release? })` in shade-frontend's `packages/client/src/errors.ts`. A
   report may name the site build it came from (`release`, letters, digits and `._@+-`): kept as the group's `release`
   and sent on as the error's release (`ReportedError.release`), where SHADE's own errors carry SHADE's version.
 
@@ -230,7 +230,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   log does not answer.
 - `apps/api/test/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's
   stop is not.
-- `packages/client/test/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
+- shade-frontend's `packages/client/test/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
   no credentials, each error once, at most `maxPerPage`; stopping; the `release` named, one SHADE would refuse left out.
 - `e2e/tests/errors.spec.ts` — a site error on the Errors screen with its path only, details, resolve, reopen on
   recurrence, axe on the screen and the details; an editor without the screen and refused by its routes, a failed

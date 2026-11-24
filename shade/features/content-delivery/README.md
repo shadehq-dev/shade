@@ -65,7 +65,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `controllers/content.ts` under the plugin's prefix.
   - The builder's report: the website plugin's `POST /api/plugins/website/builds/report` (build token).
 - **Site:** `site/src/pages/preview.astro` (a saved draft), `site/src/pages/preview/canvas.astro` and
-  `site/src/scripts/canvas.ts` (starts `connectCanvas` from `packages/client/src/canvas.ts`), `site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
+  `site/src/scripts/canvas.ts` (starts `connectCanvas` from shade-frontend's `packages/client/src/canvas.ts`), `site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
 - **Runner:** `site/runner/runner.mjs` (`createBuildQueue`, `tokenMatches`, `astroCli`; env `SITE_DIR`,
   `SITE_BUILDS_DIR`, `SITE_REBUILD_TOKEN`, `SITE_CONTROL_PORT` (8081), `SITE_SERVER_PORT` (4321),
   `SITE_KEEP_BUILDS` (2), `SITE_MEDIA_CACHE` (`<builds>/media-cache`, media kept between builds)),
@@ -207,20 +207,20 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 
 - **App**: SHADE's own site, `shadehq-dev/shade-site` (`site/` in the workspace; decision 0017) — `astro.config.mjs` (static output, Node adapter in standalone mode, no `site`: the
   `shade()` integration takes it from the Site URL setting, `GET /api/v1/content/site`, in
-  `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_ACCOUNT_URL`;
+  shade-frontend's `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_ACCOUNT_URL`;
   `@shadestack/core` compiled by Vite).
 - **Pages**: `src/pages/[...slug].astro`, `404.astro`, `account.astro`, `preview.astro`, `preview/canvas.astro`,
   `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
 - **Helpers**: `src/lib/shade.ts` (`shade` client, `getSiteData`), `src/lib/page.ts` (a page's tree, its components,
   sources and styles resolved by `resolvePage`); `src/plugins.ts` (server packages' head parts, from
   `virtual:shade/plugin-sites`).
-- **Integrations**: `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
-  `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
+- **Integrations**: shade-frontend's `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
+  shade-frontend's `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
 - **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for
   parts per visitor); `resolveLink` and `resolveImage` in `shade/features/content-delivery/shared/site-values.ts`; the theme
   as CSS (`themeToCss`, `fontFacesCss`) in `@shadestack/styles` (also given by `@shadestack/render`); the theme itself
   (`ThemeTokens`) is the website plugin's, and core keeps none.
-- **Site parts**: `@shadestack/astro/site` (`packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
+- **Site parts**: `@shadestack/astro/site` (shade-frontend's `packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
   `ConsentBanner`, `Icon`), in core until decision 0017.
 - **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`): core's content API, and a plugin's read models
   by path (`read<T>(path, query)`), knowing none of their shapes; the site's pages are read by
@@ -251,16 +251,16 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 - `frontends.test.ts`: without the site's webhook, still the frontends'. The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`:
   preview links on the Preview address, and no preview without it.
 
-- `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+- shade-frontend's `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   fails the build when a file is missing.
 - `shade-site` `test/runner/runner.test.ts`: one build at a time and one more for any number of requests during a build;
   a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
   CLI is found; the previous build's server is found after a restart.
-- `packages/astro/test/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
+- shade-frontend's `packages/astro/test/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
 - `shade/test/sdk/index.test.ts`: bearer token and query, a plugin's read model by path, `ShadeApiError`, empty media
-  lists, collection pagination; `packages/client/test/pages.test.ts`: the site client's reads under the website
+  lists, collection pagination; shade-frontend's `packages/client/test/pages.test.ts`: the site client's reads under the website
   plugin's prefix.
-- `packages/styles/test/theme.test.ts`: every theme variable is emitted as one rule, and the theme as default
+- shade-frontend's `packages/styles/test/theme.test.ts`: every theme variable is emitted as one rule, and the theme as default
   variables compiles to the same values.
 - The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
   site data per language, previews.
@@ -311,19 +311,19 @@ Facts the guide used to give, kept here for developers.
   `#...`; others render as plain text; new-tab links get `rel="noopener noreferrer"`; unknown nodes are dropped.
 - The website: Frame: `Base.astro` puts the theme as one inline `:root{...}` rule (`themeToCss`), web fonts first as
   `@font-face` (`fontFacesCss`), font files copied into `/media/`; header and footer come from
-  `packages/astro/src/site`; the footer's `{year}` is the build's year in the HTML and a small script puts in the
-  visitor's year; the frame's own words are in `packages/astro/src/site/words.ts` (skip link to `<main id="content">`,
+  shade-frontend's `packages/astro/src/site`; the footer's `{year}` is the build's year in the HTML and a small script puts in the
+  visitor's year; the frame's own words are in shade-frontend's `packages/astro/src/site/words.ts` (skip link to `<main id="content">`,
   header names Menu, Hoofdmenu/Main, Taal/Language).
-- The website: Images: `Image.astro` (`packages/astro/src/site`) renders a `<picture>` with AVIF and WebP sources of
+- The website: Images: `Image.astro` (shade-frontend's `packages/astro/src/site`) renders a `<picture>` with AVIF and WebP sources of
   every variant (`url widthw`) and a `sizes` attribute, the original as fallback `<img>` with `width`/`height` and the
   alt text in the page's language; `fit="cover"` crops around the focal point; lazy by default, the hero image eager
   with `fetchpriority="high"`. After the build the `staticMedia` integration
-  (`packages/astro/src/integrations/static-media.ts`) scans every `.html`, `.xml`, `.json`, `.css` and `.txt` file for
+  (shade-frontend's `packages/astro/src/integrations/static-media.ts`) scans every `.html`, `.xml`, `.json`, `.css` and `.txt` file for
   URLs under the media base (`SHADE_MEDIA_BASE_URL`, default `<SHADE_API_URL>/uploads`), downloads each file once into
   `/media/<key>` (6 at a time, 2 retries) and rewrites the references; a missing file (404) fails the build; files
   already there with the same size are skipped; PDFs a page links to are copied the same way; drafts in `/preview` keep
   SHADE's URLs.
-- The website: Search: the `searchIndex` integration (`packages/astro/src/integrations/search-index.ts`) runs Pagefind
+- The website: Search: the `searchIndex` integration (shade-frontend's `packages/astro/src/integrations/search-index.ts`) runs Pagefind
   over the output and writes `/pagefind`; only `<main>` is indexed (the layout marks it `data-pagefind-body`, not on
   noindex pages); Pagefind groups pages by `<html lang>`; a page's search box is a client island's `searchSite` (editor
   plan C5c); search also works on the `preview` target and the runner's Node server, since Astro's standalone server

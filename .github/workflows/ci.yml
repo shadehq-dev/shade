@@ -2,7 +2,7 @@ name: CI
 
 # Lint, typecheck and unit tests (decision 0020).
 # A pull request and a push to main run only lint, the typecheck and the unit tests (the pull request's packages and their
-# dependents: `pnpm test:affected`); the browser tests, the framework lines, the starters and the image are in full.yml
+# dependents: `pnpm test:affected`); the browser tests and the image are in full.yml, the frontend kit's checks in shade-frontend
 # (weekly, by hand, and before a release). Off while the repository is private (decision 0020).
 on:
   push:

@@ -9,8 +9,8 @@ name: Release
 # Repository secret (never stored in the repository): NPM_TOKEN, an npm automation token that may publish @shadestack.
 # The registry login for the image is the run's own GITHUB_TOKEN.
 #
-# The framework adapters (next, nuxt, sveltekit) have version lines of their own (decision 0009 point 7) and are released
-# alone with `pnpm release:packages --publish --adapter <name>`, in a workflow of their own when the first one needs it.
+# The frontend kit and its framework adapters are released from shade-frontend, with version lines of their own
+# (decision 0020 point 5).
 on:
   push:
     tags: ['v*.*.*']
@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   full:
-    # The browser tests, the framework lines, the starters and Better Auth's advisories (full.yml).
+    # The browser tests and Better Auth's advisories (full.yml).
     uses: ./.github/workflows/full.yml
     permissions:
       contents: read

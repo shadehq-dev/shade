@@ -45,4 +45,4 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   the owner's view and redeem, one use, anything else alike.
 - `shade/test/business/codes/server/landing.test.ts`, `shade/test/business/codes/shared/codes.test.ts` (unit).
 - `apps/api/test/http/controllers/links.test.ts`: the page and its form, peek and redeem; the access sweep.
-- `packages/client/test/links.test.ts`; appointments' `test/server/service.test.ts` (its links, followed as a visitor).
+- shade-frontend's `packages/client/test/links.test.ts`; appointments' `test/server/service.test.ts` (its links, followed as a visitor).

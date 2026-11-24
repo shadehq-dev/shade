@@ -93,10 +93,10 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `/api/v1/account/*`, account sign-in (`/api/v1/account/session`, `sign-in` …) included, and the content API to read tokens
     (`routes/content.ts`, decision 0002 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
 - **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
-  step 2). Their interactive parts use the tree's `account` action; `packages/render/src/account.ts` is its client
+  step 2). Their interactive parts use the tree's `account` action; shade-frontend's `packages/render/src/account.ts` is its client
   (`accountStep`: SHADE's own routes on a fixed list with the visitor's cookie; `accountLink`: `#confirm=` and
   `#reset=` read once from `location.hash` and cleared with `history.replaceState`, the query left alone, posting to `/confirm` and to Better Auth's `reset-password` with the token in the
-  body); `packages/astro/src/tree/ShadeServerIsland.astro`
+  body); shade-frontend's `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `accountSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_ACCOUNT_URL`);
   `site/Caddyfile`.
 - **Plugins' account routes** (decision 0011; [Writing a plugin](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
@@ -128,7 +128,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `http` and its personal data under `personalData`; installing needs consent to what is new, and the API refuses a
     package whose manifest needs more (`unlistedCapabilities`).
     See *Writing a plugin*, Packaging and signing.
-  - `callAccountRoute` in `@shadestack/client` (`packages/client/src/account.ts`), which refuses a path with `..`,
+  - `callAccountRoute` in `@shadestack/client` (shade-frontend's `packages/client/src/account.ts`), which refuses a path with `..`,
     `%2e%2e`, a backslash or `%5c`.
   - The appointments plugin's host routes use them, with account roles (below). A part of a page becomes personal as a
     server island (a **Part per visitor**, editor plan C4b).
@@ -317,7 +317,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   `/reset-password#reset=…` shows the reset form, takes the fragment off the address bar, keeps the token out of the
   page and posts it in the body (an unknown token: "no longer works"), and `/account?token=…` loses its query at
   once. `e2e/site-server.ts` seeds accounts on and one confirmed account.
-- `packages/render/test/account.test.ts`: the account action's client (only SHADE's routes, the cookie, each answer
+- shade-frontend's `packages/render/test/account.test.ts`: the account action's client (only SHADE's routes, the cookie, each answer
   as a status, the link's token off the address bar and only for its step, name and email only).
 - `site/e2e/a11y.spec.ts`: `/account`, `/sign-up` and `/reset-password` meet WCAG 2.1 AA.
 - `apps/api/test/bootstrap/app.test.ts`: the admin role does not serve the account API; CORS preflight for account
@@ -339,7 +339,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
 - `shade/test/kernel/plugins/loader.test.ts`: public routes need a rate limit, `key: 'account'` only on account routes,
   unknown auth modes and account webhooks refused, an account column without an erasing personal data source refused
   (a `keepReason` source is not enough), untrusted plugins' account routes refused.
-- `packages/client/test/account.test.ts`: `callAccountRoute` sends credentials, JSON and an idempotency key, throws
+- shade-frontend's `packages/client/test/account.test.ts`: `callAccountRoute` sends credentials, JSON and an idempotency key, throws
   `ShadeApiError` for a refusal, and refuses a path that would leave the plugin's routes (`..`, `%2e%2e`).
 - `e2e/tests/visitor-account-routes.spec.ts` (Playwright, the built API with `account-probe` installed as a signed package by
   `e2e/server.ts`): an account signs up, is confirmed, signs in and keeps notes; another origin is refused; the notes

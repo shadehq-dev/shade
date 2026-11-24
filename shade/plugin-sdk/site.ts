@@ -1,13 +1,9 @@
 /*
- * The plugin SDK, site part (`@shadestack/plugin-sdk/site`, decision 0009): the Astro components a plugin's `site/`
- * part may render, with the browser-safe names of the shared part.
+ * The plugin SDK, site part (`@shadestack/plugin-sdk/site`, decision 0009): the browser-safe names of the shared part
+ * and the props SHADE gives a site part. The Astro components a site part renders are the frontend kit's
+ * (`@shadestack/astro/site`, in shade-frontend), which the plugin SDK does not depend on (decision 0020 point 5).
  */
 export * from './shared.ts'
-// The Astro components themselves live in @shadestack/astro (decision 0017), reached inside the repository like core
-// is: a dependency on the package would close a cycle in the workspace (@shadestack/astro uses core, core uses this
-// SDK). The published SDK imports them through @shadestack/astro, as it imports core through @shadestack/core
-// (scripts/release-packages.mjs, decision 0020).
-export { default as Image } from '../../packages/astro/src/site/Image.astro'
 
 /**
  * What a site part's `head` component (decision 0009) receives: rendered in every page's `<head>` while the plugin

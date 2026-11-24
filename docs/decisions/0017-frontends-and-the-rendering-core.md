@@ -151,11 +151,12 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      packages only. Nuxt and Vue were in the repository already.
    - `@iconify-json/lucide` is a dependency of `@shadestack/render` (point 10); `prismjs` (MIT) too, for `shade:code`
      (point 8).
-   - They carry SHADE's version and are published with it ([0020](0020-releases-licence-and-names.md)), but for
-     `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit`, which have version lines of their own and
-     support a range of SHADE versions ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7).
-     `@shadestack/interactions` is published with the others. Where the packages live after the first publish is
-     [0020](0020-releases-licence-and-names.md) point 5 (to be built).
+   - They live in the frontend kit's own repository, `shade-frontend` (`frontend/` in the SHADE workspace), with the
+     starters ([0020](0020-releases-licence-and-names.md) point 5, since 24 November 2026). They carry the kit's
+     version and are published with it, but for `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit`,
+     which have version lines of their own and support a range of kit versions
+     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7). `@shadestack/interactions` is published with
+     the others.
 4. **What other systems and frontends get** (old 0041):
    - **data tokens:** a token of kind `data` (the column `kind`) with grants per collection, `read` or `write`, for
      `/api/v1/data/collections/<slug>/…` (list, read, create, update, delete, publish, unpublish), in the OpenAPI
@@ -780,3 +781,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   `buildHookRedirectMessage` leaves the SDK (batch ES5).
 - 18 November 2026: forms drawn from the forms plugin's definitions are built as the plugin's Form starter; `sendForm` and `IslandOptions.sendForm` are removed from the islands' runtime (a form is sent with `callRoute` and `form`), and core has no forms intake (points 6 and 9; batch E3a).
 - 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18): the folder, `content-delivery.build.succeeded` and the queue `content-delivery.purge`. The page names here follow.
+- 24 November 2026: the frontend packages and the starters moved to `shade-frontend`, on the kit's version line
+  ([0020](0020-releases-licence-and-names.md) point 5).

@@ -22,8 +22,8 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
       'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS).specs)
       .toEqual(['frontends', 'history', 'media', 'previews', 'purge-targets', 'search', 'webhooks'])
     expect(e2eScope(['shade/fields/money/shared.ts'], SPECS).specs).toEqual(['entries', 'lists'])
-    expect(e2eScope(['packages/render/src/island.ts'], SPECS)).toMatchObject({ full: false, site: true, specs: expect.arrayContaining(['render-dom', 'interactions']) })
-    expect(e2eScope(['shade/locales/nl.json'], SPECS)).toMatchObject({ full: false, site: true, specs: expect.arrayContaining(['privacy', 'render-dom', 'interactions']) })
+    expect(e2eScope(['packages/svg/src/index.ts'], SPECS)).toMatchObject({ full: false, site: false, specs: ['media'] })
+    expect(e2eScope(['shade/locales/nl.json'], SPECS)).toMatchObject({ full: false, site: true, specs: ['privacy'] })
   })
 
   it('runs the full suite for what every spec stands on, and says why', () => {
@@ -118,7 +118,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     const paths = [
       ...FEATURES.map(feature => `shade/${feature}/server/x.ts`),
       ...CONTROLLERS.map(controller => `apps/api/src/http/controllers/${controller}.ts`),
-      'shade/fields/text/shared.ts', 'packages/render/src/x.ts'
+      'shade/fields/text/shared.ts', 'packages/svg/src/x.ts'
     ]
     for (const path of paths) e2eScope([path], SPECS).specs.forEach(spec => reached.add(spec))
     // A new spec goes in a feature's or controller's list, or here when only what every spec stands on reaches it.

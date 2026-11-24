@@ -4,8 +4,6 @@ packages:
   - shade
   - shade/plugin-sdk
   - e2e
-  # Template sites Desk copies into a new site (decision 0017); built by SHADE's checks so they never drift.
-  - starters/*
 
 # A version is installed only once it has been published for a week (pnpm's minimumReleaseAge, in minutes): a
 # hijacked release is usually found and pulled within days, before it can reach SHADE.

@@ -38,7 +38,7 @@ describe('the Redis client\'s place (decision 0003)', () => {
     'shade/test/testing/fixtures/plugins/package-probe/server/redis.ts',
     'apps/api/src/bootstrap/runtime.ts',
     'apps/api/src/sandbox/redis.ts',
-    'packages/client/src/redis.ts',
+    'packages/svg/src/redis.ts',
     'e2e/tests/redis.spec.ts',
     'scripts/redis.mjs'
   ])('refuses ioredis in %s', async (path) => {

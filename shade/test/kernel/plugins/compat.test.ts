@@ -11,18 +11,8 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../../plugin-sdk/package.json'))
   })
 
-  it('is the version of every package SHADE publishes but the framework adapters: they move with it (decision 0009)', () => {
-    for (const name of ['client', 'astro', 'render', 'tree', 'expressions', 'styles', 'interactions', 'a11y']) {
-      expect(versionOf(`../../../../packages/${name}/package.json`), name).toBe(SHADE_VERSION)
-    }
-  })
-
-  it('is not the framework adapters\' version: Next.js, Nuxt and SvelteKit have version lines of their own, each supporting SHADE by a range that holds it (decision 0009 point 7)', () => {
-    for (const name of ['next', 'nuxt', 'sveltekit']) {
-      const manifest = JSON.parse(readFileSync(new URL(`../../../../packages/${name}/package.json`, import.meta.url), 'utf8')) as { versioning?: string, peerDependencies?: Record<string, string> }
-      expect(manifest.versioning, name).toBe('own')
-      expect(satisfiesVersion(SHADE_VERSION, manifest.peerDependencies?.['@shadestack/client'] ?? ''), name).toBe(true)
-    }
+  it('is the version of svg, the one other package SHADE publishes; the frontend kit has a version line of its own, in its repository (decision 0020 point 5.3)', () => {
+    expect(versionOf('../../../../packages/svg/package.json')).toBe(SHADE_VERSION)
   })
 })
 
