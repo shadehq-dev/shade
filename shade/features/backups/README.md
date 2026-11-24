@@ -21,7 +21,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
 - Schedules: `server/schedules.ts`, `backupSchedules`: `backups.run` (every 5 minutes it looks whether the cron, saved by an admin or from the environment, came due since the last
   backup began, `isBackupDue`), `backups.rehearse` (hourly look, one rehearsal a week, only with a scratch database) and `backups.check` (every 10 minutes), built by the worker only when a target
   is set (`apps/api/src/bootstrap/backups.ts`, `backupSchedulesFor`, called from `backgroundSchedules` in `bootstrap/worker.ts`).
-- Status and alert: `server/status.ts`, `getBackupStatus` (`errors.read`) and `checkBackups` (the `backups` alert rule, through `raiseAlert`, when no good
+- Status and alert: `server/status.ts`, `getBackupStatus` (`errors.read`; `readBackupStatus` without the check, for the System status page) and `checkBackups` (the `backups` alert rule, through `raiseAlert`, when no good
   backup is younger than 26 hours); the rule is registered in `server/alerts.ts`. API: `GET /api/health/backups`
   (`apps/api/src/http/controllers/health.ts`).
 - Restore: `server/restore.ts`: `listBackups`, `readManifest`, `checkBackup`, `restoreBackup` (through sinks the caller gives), `verifyRestored` (migrations, rows, a sample of private

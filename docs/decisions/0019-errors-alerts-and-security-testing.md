@@ -4,7 +4,8 @@
 hadolint and the release gates as a pipeline (point 9), the internal sessions on staging (point 10), and a `log` and
 `trace` call for untrusted plugins, the lint rule against `console.*`, the deploy template's log, trace and metrics
 settings, sampling and spans from worker threads (point 11). How it is built: `shade/features/errors/README.md`,
-`shade/features/audit/README.md`, `shade/features/health/README.md` and `shade/kernel/README.md`. Consolidates old
+`shade/features/audit/README.md`, `shade/features/health/README.md`, `shade/features/status/README.md` and
+`shade/kernel/README.md`. Consolidates old
 0054, 0071, 0056 point 4, 0055 point 6, 0070, 0016, 0069 and the platform plan's security rules; took in 0033
 (point 11), 0046 (point 12) and 0047 (point 13) on 13 November 2026. Changes: [history](history/0019.md).
 
@@ -130,6 +131,11 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
     - 11.7. **Not in the admin.** Dashboards, retention and alerting on these signals are the operator's tools
       (Grafana, Prometheus, a log collector); the admin keeps its health views and the Errors screen. (to be built) The
       deploy template's settings for them.
+    - 11.8. **A System status page for admins**, read only (`errors.read`): whether background work runs, each queue's
+      waiting jobs with the oldest and the jobs that gave up in the last 7 days, the database's size and the storage
+      SHADE counts (never the host's disks, [0002](0002-an-instance-anywhere-docker-runs.md) point 17.10), the last
+      backup, and the emails sent and bounced since midnight in the site's time zone. One collector in the `status` part
+      reads each number from the part that owns it; the fleet view's status endpoint is to read the same one.
 12. **Exporting the audit log.** An admin can hand an auditor or a SIEM import a file without a database query on the
     server.
     - 12.1. **An Export action on the audit screen**, `audit.export`: the admin role only, never a custom role, a token,

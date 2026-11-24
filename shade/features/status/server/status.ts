@@ -1,0 +1,70 @@
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { readBackupStatus } from '../../backups/server/index.ts'
+import { BACKUP_STALE_HOURS } from '../../backups/shared/index.ts'
+import { emailsToday } from '../../email/server/index.ts'
+import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../errors/server/index.ts'
+import { usageForMetrics } from '../../limits/server/index.ts'
+import { failedJobsByQueue, queueBacklog, queueNames } from '../../queue/server/index.ts'
+import type { QueueStatus, SystemStatus } from '../shared/status.ts'
+
+/*
+ * The System status page's collector (decision 0019 point 11.8): one read of how the instance is doing, from the parts
+ * that own each number. It writes nothing. The fleet view's status endpoint is to read the same collector.
+ */
+
+/** The window the failed jobs are counted in: the queue's default retention. */
+const FAILED_WINDOW_MS = 7 * 86_400_000
+
+export interface SystemStatusOptions {
+  /** True on the `all` container role, which runs background work in this process. */
+  here: boolean
+  /** Whether the instance has a backup target (`SHADE_BACKUP_URL`). */
+  backups: boolean
+}
+
+/** How the instance is doing now. Permission: `errors.read` (admins), as the worker's details and the backups' status. */
+export async function getSystemStatus(ctx: ServiceContext, options: SystemStatusOptions, now = new Date()): Promise<SystemStatus> {
+  assertCan(ctx.actor, 'errors.read')
+  if (!ctx.cache) throw new Error('getSystemStatus needs the cache port on the context')
+  const failedSince = new Date(now.getTime() - FAILED_WINDOW_MS)
+  const [heartbeat, backlog, failed, usage, backups, emails] = await Promise.all([
+    lastWorkerHeartbeat(ctx.cache),
+    queueBacklog(ctx.db, now),
+    failedJobsByQueue(ctx.db, failedSince),
+    usageForMetrics(ctx.db, now),
+    readBackupStatus(ctx.db, options.backups),
+    emailsToday(ctx.db, now)
+  ])
+
+  const queues = new Map<string, QueueStatus>()
+  const queue = (name: string) => queues.get(name) ?? queues.set(name, { queue: name, waiting: 0, oldestDueAt: null, failed: 0 }).get(name)!
+  for (const name of queueNames()) queue(name)
+  for (const row of backlog) Object.assign(queue(row.queue), { waiting: row.waiting, oldestDueAt: row.oldestDueAt.toISOString() })
+  for (const row of failed) queue(row.queue).failed = row.failed
+
+  const limit = (name: 'database' | 'storage') => {
+    const found = usage.find(item => item.limit === name)
+    return { bytes: found?.used ?? 0, maxBytes: found?.max ?? null }
+  }
+  const lastGood = backups.lastGoodBackupAt ? new Date(backups.lastGoodBackupAt).getTime() : null
+  return {
+    at: now.toISOString(),
+    worker: {
+      running: options.here || (heartbeat !== null && now.getTime() - heartbeat.at < WORKER_MISSING_AFTER_MS),
+      lastSeenAt: heartbeat ? new Date(heartbeat.at).toISOString() : null,
+      worker: heartbeat?.worker ?? null
+    },
+    failedSince: failedSince.toISOString(),
+    queues: [...queues.values()].sort((a, b) => a.queue.localeCompare(b.queue)),
+    database: limit('database'),
+    storage: limit('storage'),
+    backups: {
+      enabled: backups.enabled,
+      last: backups.lastBackup,
+      lastGoodAt: backups.lastGoodBackupAt,
+      stale: backups.enabled && (lastGood === null || now.getTime() - lastGood > BACKUP_STALE_HOURS * 3_600_000)
+    },
+    emails: { since: emails.since.toISOString(), sent: emails.sent, bounced: emails.bounced }
+  }
+}

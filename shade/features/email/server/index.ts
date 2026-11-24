@@ -6,6 +6,7 @@ export { deliverEmail, type BulkDelivery } from './email.ts'
 export { addressBlockedNow, bulkSentPerPlugin, registerBulkLists, type BulkLists } from './bulk-lists.ts'
 export { countObjections, keepObjection, liftObjection, objectedAmong, objectionSince } from './objections.ts'
 export { handleEmailWebhook } from './events.ts'
+export { emailsToday } from './today.ts'
 export { composeEmail, exportedEmailTemplates, updateEmailTemplate } from './templates.ts'
 export { registerAddressWatcher, suppressedAmong, watchedSuppressionsSince, type AddressWatcher } from './suppressions.ts'
 // A message's shape, for parts that send through email (notify).

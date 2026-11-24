@@ -1,0 +1,49 @@
+{
+  "status": {
+    "title": "System status",
+    "intro": "How this instance is doing: background work, the queues, the space it uses, backups and today's emails.",
+    "refresh": "Refresh",
+    "collectedAt": "Collected {when}.",
+    "worker": {
+      "title": "Background work",
+      "running": "Running",
+      "stopped": "Not running",
+      "here": "Runs in this container.",
+      "lastSeen": "Last heartbeat {when} from {worker}.",
+      "never": "No worker container has answered in the last day. Start a container with SHADE_API_ROLE=worker."
+    },
+    "queues": {
+      "title": "Queues",
+      "help": "Jobs waiting to run now, and the jobs that gave up in the last 7 days.",
+      "waiting": "{count} waiting",
+      "oldest": "oldest due {when}",
+      "failed": "{count} gave up this week",
+      "none": "No queues are defined."
+    },
+    "space": {
+      "title": "Space used",
+      "database": "Database",
+      "storage": "Media and files",
+      "of": "{used} of {max}",
+      "noLimit": "{used}, no limit",
+      "help": "Media and files are counted from what SHADE stores; the server's disks are watched by whoever runs it."
+    },
+    "backups": {
+      "title": "Last backup",
+      "off": "No backup target is set, so SHADE makes no backups. Whoever runs your server sets one.",
+      "none": "No backup has run yet.",
+      "ok": "Succeeded",
+      "failed": "Failed",
+      "at": "Finished {when}.",
+      "lastGood": "Last good backup {when}.",
+      "stale": "No backup succeeded in the last 26 hours.",
+      "settings": "Backup settings"
+    },
+    "emails": {
+      "title": "Emails today",
+      "sent": "Sent",
+      "bounced": "Bounced",
+      "help": "Since midnight in the site's time zone, list mail included. A bounced email was sent too."
+    }
+  }
+}

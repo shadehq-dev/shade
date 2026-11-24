@@ -25,7 +25,7 @@ export const WORKER_HEARTBEAT_KEY = 'worker:heartbeat'
 /** What the admin and the error log say. */
 export const WORKER_MISSING_MESSAGE = 'Background work is not running: no worker container answers'
 
-interface Heartbeat {
+export interface Heartbeat {
   worker: string
   at: number
 }
@@ -35,15 +35,15 @@ export async function writeWorkerHeartbeat(cache: Cache, worker: string, now = D
   await cache.set(WORKER_HEARTBEAT_KEY, { worker, at: now } satisfies Heartbeat, WORKER_HEARTBEAT_TTL_MS)
 }
 
-/** The last heartbeat, or null when none came in for a day (or ever). */
-async function lastHeartbeat(cache: Cache): Promise<Heartbeat | null> {
+/** The last heartbeat, or null when none came in for a day (or ever). The System status page shows it (decision 0019 point 11.8). */
+export async function lastWorkerHeartbeat(cache: Cache): Promise<Heartbeat | null> {
   const value = await cache.get<Partial<Heartbeat>>(WORKER_HEARTBEAT_KEY)
   return value && typeof value.at === 'number' && typeof value.worker === 'string' ? { worker: value.worker, at: value.at } : null
 }
 
 /** Whether a worker wrote its heartbeat in the last two minutes: `restore --replace` refuses then (decision 0002 point 16.5). */
 export async function workerHeartbeatFresh(cache: Cache, now = Date.now()): Promise<boolean> {
-  const last = await lastHeartbeat(cache)
+  const last = await lastWorkerHeartbeat(cache)
   return last !== null && now - last.at < WORKER_MISSING_AFTER_MS
 }
 
@@ -56,7 +56,7 @@ export async function backgroundWorkStatus(ctx: ServiceContext, options: { here:
   assertSignedIn(ctx.actor)
   if (options.here) return { running: true }
   if (!ctx.cache) throw new Error('backgroundWorkStatus needs the cache port on the context')
-  const last = await lastHeartbeat(ctx.cache)
+  const last = await lastWorkerHeartbeat(ctx.cache)
   const running = last !== null && now - last.at < WORKER_MISSING_AFTER_MS
   const details = last && can(ctx.actor, 'errors.read') ? { lastSeenAt: new Date(last.at).toISOString(), worker: last.worker } : {}
   return { running, ...details }
@@ -68,7 +68,7 @@ export async function backgroundWorkStatus(ctx: ServiceContext, options: { here:
  * system's context; true when it recorded the entry.
  */
 export async function reportMissingWorker(ctx: ServiceContext & { cache: Cache, leases: Leases }, holder: string, now = Date.now()): Promise<boolean> {
-  const last = await lastHeartbeat(ctx.cache)
+  const last = await lastWorkerHeartbeat(ctx.cache)
   if (last !== null && now - last.at < WORKER_MISSING_AFTER_MS) return false
   if (!await ctx.leases.once(`worker-missing:${Math.floor(now / 3_600_000)}`, 3_600_000, holder)) return false
   // One message, so the hourly entries are one group in the log, counted.

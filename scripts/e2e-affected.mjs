@@ -107,7 +107,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
-  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']
+  'programs': ['programs'], 'settings': ['settings'], 'status': ['status'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']
 }
 
 /**

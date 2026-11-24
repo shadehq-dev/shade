@@ -123,6 +123,8 @@ export const PARTS: Record<string, Part> = {
   // Scheduled, encrypted backups (decision 0003 point 9); raises the `backups` alert, so it sits above the errors part.
   'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },
   // Exporting an instance (decision 0003 point 11): what plugins hold by default comes from the plugin manager.
+  // The System status page's collector (decision 0019 point 11.8): reads the last backup, so it sits beside backups.
+  'status': { layer: 'management', uses: ['backups'], role: 'the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them' },
   'instance-export': { layer: 'management', uses: ['plugin-manager'], role: 'exporting an instance: its content as one readable .tar, beside the encrypted backup' },
   // Updates (decision 0002 point 6): the preview from a release file and the history; the installed packages from the plugin manager.
   'upgrades': { layer: 'management', uses: ['audit', 'data-migrations', 'plugin-manager'], role: 'updates: the release file, the preview of an update before it and the update history' },
