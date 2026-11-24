@@ -22,6 +22,7 @@ import files from '../features/files/feature.ts'
 import fiscalRecords from '../business/fiscal-records/feature.ts'
 import health from '../features/health/feature.ts'
 import instanceExport from '../features/instance-export/feature.ts'
+import upgrades from '../features/upgrades/feature.ts'
 import kv from '../features/kv/feature.ts'
 import lifecycle from '../business/lifecycle/feature.ts'
 import limits from '../features/limits/feature.ts'
@@ -75,6 +76,7 @@ registerFeatures({
   'fiscal-records': fiscalRecords,
   health,
   'instance-export': instanceExport,
+  upgrades,
   kv,
   lifecycle,
   limits,

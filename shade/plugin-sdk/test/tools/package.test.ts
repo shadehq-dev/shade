@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { generatePluginKeys, signatureOf } from '../../../features/plugin-manager/server/signatures.ts'
 import { asksForMore } from '../../../kernel/plugins/capabilities/index.ts'
 import { compileAdminPages } from '../../tools/admin.ts'
-import { buildPluginPackage, bundledPackagesOf, loadPluginManifest, neededDeclaration, signPluginPackage } from '../../tools/package.ts'
+import { buildPluginPackage, bundledPackagesOf, changelogFromMarkdown, loadPluginManifest, neededDeclaration, signPluginPackage } from '../../tools/package.ts'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site head part.
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/package-probe', import.meta.url))
@@ -33,6 +33,21 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(paths.some(path => path.endsWith('.vue'))).toBe(false)
     expect(paths.some(path => path.endsWith('.test.ts'))).toBe(false)
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
+    // Its CHANGELOG.md, by version (batch UP1); the Unreleased heading is no version.
+    expect(pkg.changelog).toEqual([{ version: '0.0.1', notes: '- The first version: a probe page and its table.' }])
+  })
+
+  it('reads a CHANGELOG.md by version heading, newest first as written, and refuses notes that are too long (batch UP1)', () => {
+    const markdown = '# shop\r\n\r\n## 1.2.0 (24 November 2026)\r\n\r\n- Gift cards.\r\n\r\n## v1.1.0\n\n- Coupons.\n- Fixes.\n\n## Notes\n\nNot a version.\n'
+    expect(changelogFromMarkdown(markdown, 'shop')).toEqual([
+      { version: '1.2.0', notes: '- Gift cards.' },
+      { version: '1.1.0', notes: '- Coupons.\n- Fixes.' }
+    ])
+    expect(changelogFromMarkdown('No headings at all.', 'shop')).toEqual([])
+    const many = Array.from({ length: 40 }, (_, index) => `## 1.0.${40 - index}\n\n- A change.`).join('\n\n')
+    expect(changelogFromMarkdown(many, 'shop').map(entry => entry.version).slice(0, 2)).toEqual(['1.0.40', '1.0.39'])
+    expect(changelogFromMarkdown(many, 'shop')).toHaveLength(30)
+    expect(() => changelogFromMarkdown(`## 1.0.0\n\n${'x'.repeat(4001)}`, 'shop')).toThrow('longer than 4000 characters')
   })
 
   it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {

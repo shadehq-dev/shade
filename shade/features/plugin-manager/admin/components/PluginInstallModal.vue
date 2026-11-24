@@ -95,6 +95,25 @@ function confirm() {
             {{ consent.author ? t('pluginManager.install.author', { author: consent.author }) : t('pluginManager.install.noAuthor') }}
           </p>
         </div>
+        <!-- What changed since the installed version, from the package's signed changelog (batch UP1): an update only. -->
+        <div v-if="consent?.previousVersion" data-testid="plugin-install-changelog">
+          <p class="font-medium text-highlighted">
+            {{ t('pluginManager.install.changelog.title', { version: consent.previousVersion }) }}
+          </p>
+          <p v-if="!consent.changelog.length" class="text-muted">
+            {{ t('pluginManager.install.changelog.none') }}
+          </p>
+          <div v-else class="mt-1 flex max-h-60 flex-col gap-3 overflow-y-auto">
+            <div v-for="entry in consent.changelog" :key="entry.version" :data-testid="`plugin-install-changelog-${entry.version}`">
+              <p class="font-medium">
+                {{ entry.version }}
+              </p>
+              <p class="whitespace-pre-line text-muted">
+                {{ entry.notes }}
+              </p>
+            </div>
+          </div>
+        </div>
         <slot name="package" />
 
         <slot name="notice" />

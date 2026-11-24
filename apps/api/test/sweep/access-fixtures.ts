@@ -192,6 +192,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/programs': { body: { declaration: 'not a declaration' } },
   'POST /api/programs/:name/approve': { body: { confirm: 'another-name', password: WRONG_PASSWORD, code: '123456' } },
   'POST /api/tokens': { body: { name: 'Swept', kind: 'read' } },
+  'POST /api/upgrades/preview': { body: { text: '{}' } },
   'POST /api/team': { body: { email: 'new@example.test', name: 'New', role: 'editor', password: PASSWORD } },
   'POST /api/accounts/:id/roles': { body: { role: 'no-such.role' } },
   'POST /api/organisations': { body: { name: 'Swept', owner: 'nobody@example.test' } },

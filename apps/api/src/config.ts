@@ -154,6 +154,8 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations'),
+  /** The operator steps of every release, for this image's release file (`update-preview`, decision 0002 point 6): the image puts it in /app/releases. */
+  OPERATOR_STEPS_FILE: z.string().default('../../docs/releases/operator-steps.json'),
   /** Core's texts for visitors, one `<language>.json` per language (batch ES2): the image puts them in /app/locales. */
   LOCALES_DIR: z.string().default('../../shade/locales'),
   /** Untrusted plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
@@ -616,6 +618,14 @@ export function accountUrlWarning(accountUrl: string, siteOrigin: string, cookie
     : `Accounts: links and the sign-in cookie go to ${accountHost}, not the site (${siteHost}). Set SHADE_ACCOUNT_URL to the site's address when the site has accounts.`
 }
 
+/** Where this image's release file comes from (`update-preview`, decision 0002 point 6): core's migrations and the operator steps. */
+export function readReleasePaths(env: NodeJS.ProcessEnv = process.env): { migrationsDir: string, operatorStepsFile: string } {
+  return {
+    migrationsDir: resolve(Env.shape.MIGRATIONS_DIR.parse(env.MIGRATIONS_DIR)),
+    operatorStepsFile: resolve(Env.shape.OPERATOR_STEPS_FILE.parse(env.OPERATOR_STEPS_FILE))
+  }
+}
+
 /** DATABASE_URL alone, checked as the API checks it, for console commands that need nothing else (create-admin). */
 export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   const parsed = Env.shape.DATABASE_URL.safeParse(env.DATABASE_URL)
@@ -812,6 +822,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
+    OPERATOR_STEPS_FILE: resolve(value.OPERATOR_STEPS_FILE),
     LOCALES_DIR: resolve(value.LOCALES_DIR),
     PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',

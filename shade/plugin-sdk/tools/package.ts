@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 import '../../exports/manifest-parts.ts'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures.ts'
 import { adminFilesOf, adminPlacesOf } from '../../features/plugin-manager/shared/admin-parts.ts'
+import { MAX_CHANGELOG_NOTES, MAX_CHANGELOG_VERSIONS, type PluginChangelogEntry } from '../../features/plugin-manager/shared/changelog.ts'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages.ts'
 import { capabilitiesBeyond, derivedCapabilities, missingCapabilityMessages, resolveCapabilities } from '../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../kernel/plugins/define.ts'
@@ -149,6 +150,31 @@ export async function loadPluginManifest(folder: string): Promise<ShadePlugin> {
   return plugin
 }
 
+/**
+ * A plugin's CHANGELOG.md as its package carries it (batch UP1): each `## <version>` heading and the text under it up to
+ * the next `## ` heading, newest first as written, at most `MAX_CHANGELOG_VERSIONS` (the newest). A heading that is no
+ * version (`## Unreleased`) is skipped. Notes longer than `MAX_CHANGELOG_NOTES` characters refuse the build.
+ */
+export function changelogFromMarkdown(markdown: string, plugin: string): PluginChangelogEntry[] {
+  const sections: { version: string, lines: string[] }[] = []
+  let current: { version: string, lines: string[] } | null = null
+  for (const line of markdown.split(/\r?\n/)) {
+    const heading = /^##\s+(.+?)\s*$/.exec(line)
+    if (heading) {
+      const version = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s|$)/.exec(heading[1]!)
+      current = version ? { version: version[1]!, lines: [] } : null
+      if (current) sections.push(current)
+      continue
+    }
+    current?.lines.push(line)
+  }
+  return sections.slice(0, MAX_CHANGELOG_VERSIONS).map(({ version, lines }) => {
+    const notes = lines.join('\n').trim()
+    if (notes.length > MAX_CHANGELOG_NOTES) throw new Error(`Plugin "${plugin}": CHANGELOG.md's notes for ${version} are longer than ${MAX_CHANGELOG_NOTES} characters. Keep each version's notes short; the install screen shows them.`)
+    return { version, notes }
+  })
+}
+
 export async function buildPluginPackage(folder: string, options: BuildOptions = {}): Promise<PluginPackage> {
   const dir = resolve(folder)
   const entry = join(dir, 'plugin.ts')
@@ -200,7 +226,9 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   const adminPlaces = adminPlacesOf(plugin.admin)
   const requires = requiredPlugins(plugin)
   const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, files })
+  const changelogFile = join(dir, 'CHANGELOG.md')
+  const changelog = existsSync(changelogFile) ? changelogFromMarkdown(readFileSync(changelogFile, 'utf8'), plugin.name) : []
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, ...(changelog.length ? { changelog } : {}), files })
 }
 
 /**

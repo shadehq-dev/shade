@@ -534,6 +534,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   languageGroups: internal(SETTLED),
   latestRestartRequest: internal(PLUGIN_LOADER),
   listUntrustedPluginRows: internal(PLUGIN_LOADER),
+  installedPackagesForPlan: internal('the installed server packages\' ranges for the update preview, read inside previewUpdate, which checked upgrades.preview, or by the operator\'s update-preview command (decision 0002 point 6)'),
+  planUpdate: internal('the update preview without an actor: the operator\'s update-preview command on the server, and previewUpdate after its check (decision 0002 point 6)'),
   loadCustomRoles: internal('loads the custom roles into the permission checks, at start and after a change'),
   pluginErrorCount: internal('a plugin\'s error count for its measured health, read by the health service after its own check (decision 0010 point 23)'),
   pluginHealthSchedule: internal(`${CORE_WORK}: the plugins' health checks as a schedule on the worker (decision 0010 point 23)`),
@@ -581,6 +583,9 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pauseDataMigration: checks('core:x'),
   resumeDataMigration: checks('core:x'),
   retryDataMigration: checks('core:x'),
+  // The update preview and history (decision 0002 point 6, batch UP1): `upgrades.preview` and `upgrades.read`.
+  listUpgradeHistory: checks(),
+  previewUpdate: checks('{}', '0.1.0'),
   queueDataMigrations: open(`${CORE_WORK}: the worker queues the background data migrations it has not run, or has at a lower version, when it starts (decision 0002 point 6.1)`),
   relayOutbox: internal(`${CORE_WORK}: the worker's relay sends the outbox's jobs to the queue (decision 0010 point 19)`),
   featureErrorHours: internal('the errors of the schedules and jobs of each feature, for their measured health, read by the health service after its own check (decision 0004 point 20.6)'),

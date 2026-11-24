@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
+import { changelogBetween } from '../shared/changelog.ts'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
@@ -394,7 +395,8 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     asksForMore: !before || capabilities.asksForMore || newRoutesOrEvents,
     consent: capabilities,
     signature,
-    losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
+    losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy),
+    changelog: changelogBetween(file.changelog, installed?.version ?? null, file.version)
   }
 }
 

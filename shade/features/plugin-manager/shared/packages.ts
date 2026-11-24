@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { PluginChangelog, type PluginChangelogEntry } from './changelog.ts'
 import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { mayHold } from '../../../kernel/permissions.ts'
 import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
@@ -87,6 +88,8 @@ export const PluginPackageFile = z.object({
    * API refuses the package when its manifest shows in more places.
    */
   adminPlaces: PluginAdminPlaces,
+  /** What changed in each version, newest first (`shared/changelog.ts`), from its CHANGELOG.md; covered by the signature. */
+  changelog: PluginChangelog.optional(),
   /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
@@ -186,4 +189,6 @@ export interface PluginPackageSummary {
    * both plugins. Each action is also among `uses`, where an update that adds one asks again.
    */
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
+  /** What changed since the installed version, newest first (`changelogBetween`); none for a new install or without a changelog. */
+  changelog: PluginChangelogEntry[]
 }

@@ -59,6 +59,7 @@ ENV NODE_ENV=production \
     PORT=4000 \
     ADMIN_DIST=/app/admin \
     MIGRATIONS_DIR=/app/migrations \
+    OPERATOR_STEPS_FILE=/app/releases/operator-steps.json \
     LOCALES_DIR=/app/locales \
     PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
@@ -67,6 +68,7 @@ ENV NODE_ENV=production \
 # server.mjs, console/ (create-admin, restore, maintenance), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
+COPY --from=build /repo/docs/releases/operator-steps.json ./releases/operator-steps.json
 COPY --from=build /repo/shade/locales ./locales
 # The server's compose files and the `shade` script (plan OS1): `shade install` and `shade update` take them from the image.
 COPY --from=build /repo/deploy/server ./deploy

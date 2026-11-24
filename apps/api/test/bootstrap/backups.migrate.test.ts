@@ -128,8 +128,12 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     await pluginRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()
     const port = upgradeBackupFor(loadConfig(ENV), test.db, context(), engine)
+    expect(port.taken()).toBeNull()
     await port.before(await corePending())
     await port.before({ core: [], plugins: { shop: ['0001_x'] } })
-    expect(new Set([...bucket.objects.keys()].map(name => name.split('/')[0])).size).toBe(1)
+    const folders = new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))
+    expect(folders.size).toBe(1)
+    // The history row names it.
+    expect(port.taken()).toBe([...folders][0])
   })
 })

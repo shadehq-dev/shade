@@ -34,6 +34,15 @@ describe('upgradePlan (decision 0049 point 9.2)', () => {
     // A staged major version of shop leaves reviews behind.
     const major = upgradePlan({ shade: '0.1.1', plugins: [{ name: 'shop', version: '2.0.0', shade: '^0.1.0' }] }, state())
     expect(major.plugins).toEqual([{ name: 'reviews', version: '1.0.0', problem: expect.stringContaining('shop') }])
+    // A plugin left out for its range takes those that build on it along, as at start.
+    const leftOut = upgradePlan({ shade: '0.2.0' }, state({ plugins: [
+      { name: 'shop', version: '1.0.0', shade: '^0.1.0' },
+      { name: 'reviews', version: '1.0.0', shade: '>=0.1.0', requires: { shop: '^1.0.0' } }
+    ] }))
+    expect(leftOut.plugins).toEqual([
+      { name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.2.0' },
+      { name: 'reviews', version: '1.0.0', problem: 'Plugin "reviews" requires "shop" ^1.0.0, which was left out' }
+    ])
   })
 
   it('lists the data migrations still open: rows not done, and registered ones the database has not seen or holds at a lower version', () => {

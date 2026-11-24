@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define.ts'
 import { EVENT_NAME } from '../../events/shared/index.ts'
+import { PluginChangelog, type PluginChangelogEntry } from './changelog.ts'
 import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 
 /*
@@ -129,6 +130,8 @@ export const SandboxPackageFile = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   description: Text(300),
   author: Text(100).optional(),
+  /** What changed in each version, newest first (`shared/changelog.ts`); covered by the signature. */
+  changelog: PluginChangelog.optional(),
   /**
    * What it may do (decision 0008): the capabilities declaration, as a manifest's (`{ http: {}, kv: { data: … },
    * network: { hosts: [...] } }`), each checked against untrusted trust when installed.
@@ -234,6 +237,8 @@ export interface PluginConsent {
   signature: PluginSignatureStatus
   /** The installed version was signed with a trusted key and this one is not (or by another key): warned about. */
   losesSignature: boolean
+  /** What changed since the installed version, newest first (`changelogBetween`). */
+  changelog: PluginChangelogEntry[]
 }
 
 /** An untrusted plugin as the Plugins screen sees it, next to the catalog's `PluginInfo`. */

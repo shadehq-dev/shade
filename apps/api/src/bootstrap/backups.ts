@@ -209,8 +209,9 @@ export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: (
  * `backup_runs`: that table may be one of the migrations about to run.
  */
 export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config)): UpgradeBackup {
-  let taken = false
+  let taken: string | null = null
   return {
+    taken: () => taken,
     async before(pending: PendingMigrations) {
       if (taken || !options || !config.backups?.beforeMigrate || !countPending(pending)) return
       const waiting = new Set(pending.core)
@@ -232,11 +233,11 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
         ? `taking a backup before applying ${count} migration${count === 1 ? '' : 's'} (the database holds up to ${last.tag})`
         : `taking a backup before applying ${count} plugin migration${count === 1 ? '' : 's'} (${plugins.join(', ')})`)
       try {
-        await runBackup(ctx, { ...options, db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+        const manifest = await runBackup(ctx, { ...options, db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+        taken = manifest.id
       } catch (cause) {
         throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })
       }
-      taken = true
     }
   }
 }

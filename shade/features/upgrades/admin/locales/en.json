@@ -1,0 +1,46 @@
+{
+  "upgrades": {
+    "title": "Updates",
+    "description": "See what an update would mean for this instance before it happens, and every update so far.",
+    "previewFailed": "The update could not be previewed",
+    "preview": {
+      "title": "Preview an update",
+      "choose": "Choose a release file",
+      "help": "Each release comes with a release file (a name ending in .release.json). Choose one to see what updating to it means here. Nothing changes.",
+      "versions": "SHADE {from} to {to}",
+      "direction": {
+        "same": "This instance runs this version already.",
+        "older": "This release is older than the version this instance runs. Going back is a restore from a backup, which this preview does not cover."
+      },
+      "ready": "Ready: every installed plugin will run after this update.",
+      "notReady": "Not ready: some plugins would stop running. Update them first.",
+      "steps": "Steps for the operator",
+      "noSteps": "No steps for the operator.",
+      "withPlugins": "(only with {plugins})",
+      "migrations": "Database changes it will make",
+      "noMigrations": "No database changes.",
+      "plugins": "Plugins",
+      "allPluginsRun": "Every installed plugin will run.",
+      "openTasks": "Background tasks not done yet",
+      "notStarted": "Not started"
+    },
+    "history": {
+      "title": "Update history",
+      "none": "No updates recorded yet.",
+      "shade": "SHADE {from} to {to}",
+      "shadeAt": "SHADE {version}",
+      "installed": "{name} {version} installed",
+      "removed": "{name} {version} removed",
+      "updated": "{name} {from} to {to}",
+      "migrations": "No database changes. | 1 database change. | {count} database changes.",
+      "backup": "Backup before it: {backup}",
+      "noBackup": "No backup was taken before it.",
+      "ranBy": "Run by {by}"
+    },
+    "errors": {
+      "tooLarge": "A release file is at most {kb} KB.",
+      "notJson": "This is not a release file: it is not JSON.",
+      "notRelease": "This is not a release file SHADE can read."
+    }
+  }
+}

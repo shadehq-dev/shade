@@ -1,0 +1,7 @@
+/*
+ * The updates' front door (decision 0004): the update preview from a release file and the update history (decision
+ * 0002 point 6, batch UP1).
+ */
+export { buildReleaseFile, migrationNotes, readReleaseFile } from './release-file.ts'
+export { planUpdate, previewUpdate, stepsBetween, upgradeState } from './preview.ts'
+export { changedPlugins, listUpgradeHistory } from './history.ts'

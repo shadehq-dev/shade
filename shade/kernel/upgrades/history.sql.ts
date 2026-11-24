@@ -22,5 +22,7 @@ export const upgradeHistory = pgTable('upgrade_history', {
   migrations: jsonb('migrations').$type<AppliedMigrations>().notNull().default({ core: [], plugins: {} }),
   /** Who ran it: the container role and host that migrated (`admin@<host>`). */
   ranBy: text('ran_by').notNull(),
+  /** The backup taken before its migrations (its folder in the bucket, `backup-<time>-from-0038`); null when none was. */
+  backupId: text('backup_id'),
   ranAt: timestamp('ran_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [index('upgrade_history_ran_at_idx').on(t.ranAt)])

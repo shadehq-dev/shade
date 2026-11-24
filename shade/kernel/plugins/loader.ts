@@ -264,7 +264,7 @@ export interface LoadPluginsOptions {
    * With `migrate`: the kernel's port for the backup before migrations (decision 0002 point 6), called with the plugins'
    * pending migrations once every check passed and before any runs. When it throws, nothing is migrated or loaded.
    */
-  backup?: UpgradeBackup
+  backup?: Pick<UpgradeBackup, 'before'>
 }
 
 /** A plugin's own folder: where it was unpacked or found, else `<pluginsDir>/<name>`. */

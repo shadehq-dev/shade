@@ -41,7 +41,7 @@ export async function start(runtime: Runtime): Promise<void> {
         const loaded = await runtime.plugins()
         return { loaded, migrated: loaded.migrated }
       },
-      record: (migrations, loaded) => recordUpgradeAtStart(runtime, migrations, loaded.plugins)
+      record: (migrations, loaded, backupId) => recordUpgradeAtStart(runtime, migrations, loaded.plugins, backupId)
     })
   } else {
     // This container never migrates: it waits for the admin to (decision 0002 point 15.2), and for the plugins'
@@ -64,13 +64,14 @@ export async function start(runtime: Runtime): Promise<void> {
  * The upgrade history's row for this start (decision 0002 point 6), written when a migration ran or a version changed.
  * A failure is logged, never a reason to stop: the migrations are in, and the instance can serve.
  */
-async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], plugins: Record<string, string[]> }, plugins: readonly { name: string, version: string }[]): Promise<void> {
+async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], plugins: Record<string, string[]> }, plugins: readonly { name: string, version: string }[], backupId: string | null): Promise<void> {
   try {
     const row = await recordUpgrade(runtime.db, {
       shadeVersion: SHADE_VERSION,
       plugins: Object.fromEntries(plugins.map(plugin => [plugin.name, plugin.version])),
       migrations,
-      ranBy: `${runtime.config.SHADE_API_ROLE}@${hostname()}`
+      ranBy: `${runtime.config.SHADE_API_ROLE}@${hostname()}`,
+      backupId
     })
     if (row) log.info(`upgrade recorded: SHADE ${row.shadeFrom ?? '(new)'} to ${row.shadeTo}`)
   } catch (error) {

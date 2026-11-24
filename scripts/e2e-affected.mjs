@@ -107,7 +107,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
-  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks'], 'channels': ['channels']
+  'programs': ['programs'], 'settings': ['settings'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']
 }
 
 /**
@@ -174,7 +174,7 @@ const FULL = [
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
   [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],
   [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
-  [/^deploy\/|^docker-compose\.yml$|Dockerfile$|^\.env\.example$/, 'the images, the deploy files or the sample environment']
+  [/^deploy\/|^docker-compose\.yml$|Dockerfile$|^\.dockerignore$|^apps\/api\/scripts\/build\.mjs$|^\.env\.example$/, 'the images, the deploy files or the sample environment']
 ]
 
 /** What the site reads: changed, the site's own browser tests must run too. */

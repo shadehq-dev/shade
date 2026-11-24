@@ -27,8 +27,14 @@ describe('the upgrade history (decision 0002 point 6)', () => {
       pluginsFrom: {},
       pluginsTo: { shop: '1.0.0' },
       migrations: { core: ['0000_baseline'], plugins: { shop: ['0000_shop'] } },
-      ranBy: 'admin@abc123'
+      ranBy: 'admin@abc123',
+      backupId: null
     })
+  })
+
+  it('keeps the backup taken before the migrations', async () => {
+    const row = await recordUpgrade(test.db, report({ migrations: { core: ['0001_x'], plugins: {} }, backupId: 'backup-20261124T030000Z-from-0000' }))
+    expect(row?.backupId).toBe('backup-20261124T030000Z-from-0000')
   })
 
   it('writes nothing for a restart that changed nothing', async () => {

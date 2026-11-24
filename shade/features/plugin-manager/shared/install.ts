@@ -1,5 +1,6 @@
 import type { PluginAdminPlaces } from './admin-parts.ts'
 import type { CapabilityConsent } from './capabilities.ts'
+import type { PluginChangelogEntry } from './changelog.ts'
 import type { PluginPackageSummary } from './packages.ts'
 import type { PluginConsent } from './untrusted.ts'
 
@@ -46,6 +47,8 @@ export interface InstallConsent {
   /** Where it shows in the admin besides its pages (decision 0009), for information; and those new since. */
   adminPlaces: PluginAdminPlaces | null
   newAdminPlaces: PluginAdminPlaces
+  /** What changed since the installed version, newest first; none for a new install or a package without a changelog. */
+  changelog: PluginChangelogEntry[]
 }
 
 /** A server package's summary on the install screen: signed by a trusted key (`package`) or approved (`approval`). */
@@ -66,7 +69,8 @@ export function packageInstallConsent(summary: PluginPackageSummary, path: 'pack
     requires: summary.requires,
     sharedUses: summary.sharedUses,
     adminPlaces: summary.adminPlaces,
-    newAdminPlaces: summary.newAdminPlaces
+    newAdminPlaces: summary.newAdminPlaces,
+    changelog: summary.changelog
   }
 }
 
@@ -88,7 +92,8 @@ export function sandboxInstallConsent(consent: PluginConsent): InstallConsent {
     requires: [],
     sharedUses: [],
     adminPlaces: null,
-    newAdminPlaces: {}
+    newAdminPlaces: {},
+    changelog: consent.changelog
   }
 }
 

@@ -542,7 +542,11 @@
       "install": "Install",
       "update": "Update",
       "approve": "Approve",
-      "accept": "I have read what this plugin asks for, and install it"
+      "accept": "I have read what this plugin asks for, and install it",
+      "changelog": {
+        "title": "What changed since {version}",
+        "none": "This package has no changelog."
+      }
     }
   }
 }

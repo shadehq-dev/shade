@@ -19,6 +19,7 @@ import { contractProblems } from '../../../kernel/upgrades/data-migrations.ts'
 import { pluginHasMigrated } from '../../../kernel/upgrades/migrations.ts'
 import { dataMigrationRecords } from '../../data-migrations/server/index.ts'
 import { recordAudit } from '../../audit/server/index.ts'
+import { changelogBetween } from '../shared/changelog.ts'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host.ts'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
 import { InstallPluginPackageConsent, PackageConsentInput } from '../shared/capabilities.ts'
@@ -213,7 +214,8 @@ export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: st
     adminPlaces,
     newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {}),
     requires,
-    sharedUses
+    sharedUses,
+    changelog: changelogBetween(pkg.changelog, installed?.version ?? null, pkg.version)
   }
 }
 
@@ -553,6 +555,21 @@ export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly Trust
     }
   }
   return { packages, skipped, trust }
+}
+
+const PlanFields = PluginPackageFile.pick({ shade: true, requires: true, contractAfter: true })
+
+/**
+ * The installed server packages as the update preview's plan needs them (decision 0002 point 6, batch UP1): each one's
+ * version, the SHADE versions it works with, what it requires and its `contractAfter` marks, from the stored package.
+ * No permission check: the caller's (`previewUpdate`) checked `upgrades.preview`.
+ */
+export async function installedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  const rows = await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name)
+  return rows.map(({ name, version, package: stored }) => {
+    const pkg = PlanFields.parse(stored)
+    return { name, version, shade: pkg.shade, ...(pkg.requires ? { requires: pkg.requires } : {}), ...(pkg.contractAfter ? { contractAfter: pkg.contractAfter } : {}) }
+  })
 }
 
 /** What a loaded package's manifest does beyond what its admin agreed to (`unlistedCapabilities`). */

@@ -12,6 +12,8 @@ export interface UpgradeReport {
   plugins: Readonly<Record<string, string>>
   migrations: AppliedMigrations
   ranBy: string
+  /** The backup taken before its migrations, or null (none needed, or backups not set up). */
+  backupId?: string | null
 }
 
 const sameVersions = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => {
@@ -40,7 +42,8 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
       pluginsFrom: last?.pluginsTo ?? {},
       pluginsTo: { ...report.plugins },
       migrations,
-      ranBy: report.ranBy
+      ranBy: report.ranBy,
+      backupId: report.backupId ?? null
     }).returning()
     return row!
   })
