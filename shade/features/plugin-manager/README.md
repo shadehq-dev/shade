@@ -145,6 +145,20 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
+- **Updates (batch UP2, decision 0002 point 6):** `server/package-versions.ts`. A signed server package whose `shade`
+  range only fits a later SHADE (`onlyLaterThan`, `kernel/plugins/compat.ts`) is staged with its consent in
+  `plugin_staged_packages`, beside an installed version (`pluginManager.errors.stagedNotInstalled` without one);
+  `switchInStagedPackages` switches it in at the start of a SHADE it fits, after core's migrations, or drops it with
+  the reason. Installing, switching or removing a plugin drops its staged package. `installPluginPackages` installs up
+  to five (`MAX_PACKAGES_AT_ONCE`) in one transaction (`POST /api/plugins/packages/batch`, checked first by
+  `/batch/check`), what they require of each other counted; the admin shows one consent screen per package
+  (`PluginInstallModal`'s `step`). Installing or switching keeps the replaced version with its capability states
+  (`keepReplaced`, `plugin_previous_packages`); `keptPackageSwitch` and `switchToKeptPackage`
+  (`GET`/`POST /api/plugins/packages/:name/kept`, `plugins.manage`) go back or forward to it under the rule in `keptProblem`:
+  the kept package still checks out and its requirements hold, no applied migration stamp is missing from its journal
+  (`packageJournal`), and no data migration of the plugin ran since the running version was installed
+  (`pluginDataMigrationsRunSince`). The states are restored when they fit exactly, otherwise the consent is asked
+  again; audited as `plugins.switch-version`. Sandbox packages are later work.
 - **No catalog:** SHADE ships no plugin (decision 0007). `shade/test/testing/fixtures/plugins` holds core's fixture
   plugins for its tests; `scripts/plugin-names.mjs` keeps core from naming a plugin (see *Writing a plugin*).
 - **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadPlugins`, with any `SHADE_DEV_PLUGINS` folders in development): validation,
@@ -295,6 +309,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 
 ### Tests
 
+- Updates (batch UP2): `shade/test/features/plugin-manager/server/package-versions.test.ts` (staging and its switch at
+  start or drop, several packages at once and all-or-none, the kept version back and forward and each refusal, consent
+  when the states can't be restored), `shade/test/kernel/plugins/compat.test.ts` (`onlyLaterThan`) and
+  `apps/api/test/bootstrap/migrations.test.ts` (waiting for the staged packages).
 - Rotating `APP_SECRET` (decision 0003 point 12): `shade/test/features/plugin-manager/server/secrets-rotation.test.ts`
   (Postgres: every store and a plugin's own table sealed again once, in batches, audited; what no key opens left and
   counted; the status count; admins only), `shade/test/kernel/vault.test.ts` (key ids, `v1`, previous keys, `reseal`,

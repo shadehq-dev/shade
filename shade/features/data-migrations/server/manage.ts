@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, like, or } from 'drizzle-orm'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataMigrationRecord } from '../../../kernel/upgrades/data-migrations.ts'
@@ -43,6 +43,18 @@ export async function listDataMigrations(ctx: ServiceContext): Promise<DataMigra
  */
 export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRecord[]> {
   return db.select({ id: dataMigrationsTable.id, version: dataMigrationsTable.version, state: dataMigrationsTable.state }).from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))
+}
+
+/**
+ * The ids of a plugin's data migrations that ran (a batch done, or finished) since `since`: the work a version installed
+ * then did on stored data, which an earlier version may not read (batch UP2, switching to a kept version). Infrastructure,
+ * as `dataMigrationRecords`.
+ */
+export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
+  const rows = await db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable)
+    .where(and(like(dataMigrationsTable.id, `${plugin}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
+    .orderBy(asc(dataMigrationsTable.id))
+  return rows.map(row => row.id)
 }
 
 /**

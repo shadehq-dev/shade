@@ -3,9 +3,9 @@ import { runMigrations, type Database } from '@shadestack/core/db'
 import { pendingMigrations, recordUpgrade, upgradeInOrder } from '@shadestack/core/upgrades'
 import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
-import { waitForMigrations } from './migrations.ts'
+import { waitForMigrations, waitForStagedPackages } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { log, SHADE_VERSION, useBreakers, useOutboundCounters } from '@shadestack/core/services'
+import { log, SHADE_VERSION, switchInStagedPackages, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
@@ -36,6 +36,7 @@ export async function start(runtime: Runtime): Promise<void> {
         log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
         await runMigrations(runtime.db, config.MIGRATIONS_DIR)
       },
+      switchStaged: () => switchInStaged(runtime),
       loadPlugins: async () => {
         log.info('loading plugins')
         const loaded = await runtime.plugins()
@@ -47,6 +48,9 @@ export async function start(runtime: Runtime): Promise<void> {
     // This container never migrates: it waits for the admin to (decision 0002 point 15.2), and for the plugins'
     // migrations once it knows its plugins (`runtime.plugins`).
     await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
+    // The plugin packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
+    // their new versions, never the ones they replace.
+    await waitForStagedPackages(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
     log.info('loading plugins')
     await runtime.plugins()
   }
@@ -57,6 +61,19 @@ export async function start(runtime: Runtime): Promise<void> {
   if (config.servePublic) {
     const warning = accountUrlWarning(config.accountUrl, await runtime.siteOrigin(), config.accountCookieDomain)
     if (warning) log.warn(warning)
+  }
+}
+
+/**
+ * Switches in the plugin packages staged for this SHADE (batch UP2), saying in the log what switched in and what was
+ * dropped, and why; a dropped package goes to the error log too, under its plugin.
+ */
+async function switchInStaged(runtime: Runtime): Promise<void> {
+  const { switched, dropped } = await switchInStagedPackages(runtime.db)
+  for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
+  for (const { name, version, problem } of dropped) {
+    log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)
+    await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'PluginLoadError' }) })
   }
 }
 

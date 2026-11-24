@@ -1,6 +1,6 @@
 import type { Database } from '@shadestack/core/db'
 import { countPending, firstPending, pendingMigrations, type MigrationSources } from '@shadestack/core/upgrades'
-import { log } from '@shadestack/core/services'
+import { log, stagedToSwitchIn } from '@shadestack/core/services'
 import type { Lifecycle } from './lifecycle.ts'
 
 export interface MigrationWait {
@@ -34,6 +34,32 @@ export async function waitForMigrations(runtime: { db: Database, lifecycle: Life
     log.info(`waiting for the database to hold ${count} migration${count === 1 ? '' : 's'} (the admin container applies them)`)
     await new Promise(resolve => setTimeout(resolve, everyMs))
     pending = await pendingMigrations(db, sources)
+  }
+  lifecycle.migrations = 'applied'
+}
+
+/**
+ * Waits until the admin container switched in the plugin packages staged for this SHADE (batch UP2), as for the
+ * migrations: every 5 seconds, `/health` not ready meanwhile, failing with what to do when it never does. Returns early
+ * when the container starts to stop.
+ */
+export async function waitForStagedPackages(runtime: { db: Database, lifecycle: Lifecycle }, options: MigrationWait): Promise<void> {
+  const { db, lifecycle } = runtime
+  const everyMs = options.everyMs ?? 5000
+  const started = Date.now()
+  let staged = await stagedToSwitchIn(db)
+  while (staged.length) {
+    if (lifecycle.stopping) return
+    lifecycle.migrations = 'waiting'
+    if (Date.now() - started >= options.waitMs) {
+      throw new Error(
+        `The staged ${staged.map(({ name, version }) => `${name} ${version}`).join(', ')} package${staged.length > 1 ? 's were' : ' was'} not switched in `
+        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it switches them in, MIGRATE_ON_START), then start this one again.`
+      )
+    }
+    log.info(`waiting for the admin container to switch in ${staged.length} staged package${staged.length === 1 ? '' : 's'}`)
+    await new Promise(resolve => setTimeout(resolve, everyMs))
+    staged = await stagedToSwitchIn(db)
   }
   lifecycle.migrations = 'applied'
 }

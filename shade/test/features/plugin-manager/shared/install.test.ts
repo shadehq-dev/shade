@@ -21,6 +21,7 @@ const summary: PluginPackageSummary = {
   version: '1.1.0',
   description: 'Cards',
   shade: '^0.1.0',
+  staged: false,
   signedBy: 'rg-digital',
   replaces: 'development',
   previousVersion: '1.0.0',

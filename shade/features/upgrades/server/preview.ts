@@ -1,19 +1,19 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { compareVersions } from '../../../kernel/plugins/compat.ts'
+import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../kernel/upgrades/migrations.ts'
 import { upgradePlan, type UpgradeState } from '../../../kernel/upgrades/plan.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { dataMigrationRecords } from '../../data-migrations/server/index.ts'
-import { installedPackagesForPlan } from '../../plugin-manager/server/index.ts'
+import { installedPackagesForPlan, stagedPackagesForPlan } from '../../plugin-manager/server/index.ts'
 import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
 import { readReleaseFile } from './release-file.ts'
 
 /*
  * The update preview (decision 0002 point 6, batch UP1): what moving this instance to a release file's version means,
- * before anything changes. It reads the instance (core's applied migrations, the installed server packages, the data
- * migrations' rows) and hands both to the kernel's `upgradePlan`; the operator steps are the release file's for the
+ * before anything changes. It reads the instance (core's applied migrations, the installed server packages and those
+ * staged for a later SHADE, the data migrations' rows) and hands both to the kernel's `upgradePlan`; the operator steps are the release file's for the
  * versions after the running one, up to the target, that apply here. Nothing is stored and nothing runs; the preview is
  * audited (`upgrades.preview`), naming the admin who looked.
  */
@@ -40,8 +40,9 @@ export function stepsBetween(file: ReleaseFile, from: string, to: string, instal
  * operator; the admin's is `previewUpdate`.
  */
 export async function planUpdate(db: Database, file: ReleaseFile, current: string): Promise<UpdatePreview> {
-  const state = await upgradeState(db)
-  const plan = upgradePlan({ shade: file.shade, journal: file.migrations }, state)
+  const [state, staged] = await Promise.all([upgradeState(db), stagedPackagesForPlan(db)])
+  // The packages staged for a later SHADE replace the installed ones where the target fits them, as its start switches them in (batch UP2).
+  const plan = upgradePlan({ shade: file.shade, journal: file.migrations, plugins: staged.filter(pkg => satisfiesVersion(file.shade, pkg.shade)) }, state)
   const order = compareVersions(file.shade, current)
   const notes = new Map(file.migrations.map(migration => [migration.tag, migration.note]))
   return {

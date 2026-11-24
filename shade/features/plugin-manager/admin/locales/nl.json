@@ -155,7 +155,20 @@
       "approvedBy": "Goedgekeurd door {name} op {date}",
       "approvedByUnknown": "Goedgekeurd op {date}",
       "revoked": "Goedkeuring ingetrokken",
-      "noKeysTechnical": "Vertrouwde sleutels staan in SHADE_TRUSTED_PLUGIN_KEYS."
+      "noKeysTechnical": "Vertrouwde sleutels staan in SHADE_TRUSTED_PLUGIN_KEYS.",
+      "tooMany": "Kies hoogstens {count} pakketten tegelijk",
+      "installedMany": "{count} pakketten geïnstalleerd",
+      "staged": "Klaargezet: {version}, wisselt mee met SHADE {range}",
+      "goBack": "Terug naar {version}",
+      "goForward": "Vooruit naar {version}",
+      "kept": {
+        "cantTitle": "Wisselen naar {version} kan nu niet",
+        "confirmBack": "Terug naar {name} {version}?",
+        "confirmForward": "Vooruit naar {name} {version}?",
+        "confirmHelp": "Hij werkt na de volgende herstart, met wat hij eerder mocht. De versie die nu werkt wordt bewaard, zodat je weer kunt wisselen.",
+        "switched": "{name} wisselt na de volgende herstart naar {version}",
+        "failed": "Wisselen van versie is niet gelukt"
+      }
     },
     "none": "Er zijn nog geen plugins geïnstalleerd.",
     "trust": {
@@ -484,7 +497,12 @@
       "oauthNotConnected": "Er is geen {provider}-account \"{account}\" gekoppeld",
       "oauthBroken": "Het {provider}-account \"{account}\" moet opnieuw worden gekoppeld",
       "oauthUnavailable": "{provider} gaf geen antwoord. Probeer het later opnieuw.",
-      "checkFields": "Controleer de velden"
+      "checkFields": "Controleer de velden",
+      "stagedNotInstalled": "Het pakket {plugin} werkt met SHADE {range}, niet met deze: installeer het zodra SHADE een versie draait waar het mee werkt",
+      "packageTwice": "Twee pakketten van {plugin} in één upload: kies er één",
+      "keptNotFound": "Van deze plugin is geen versie bewaard",
+      "keptRefused": "\"{plugin}\" kan niet wisselen naar {version}: {problem}",
+      "keptChanged": "De plugin is intussen veranderd: bekijk hem opnieuw"
     },
     "secretsRotation": {
       "title": "APP_SECRET wordt vervangen: de vorige staat er nog",
@@ -546,6 +564,12 @@
       "changelog": {
         "title": "Wat er veranderd is sinds {version}",
         "none": "Dit pakket heeft geen changelog."
+      },
+      "next": "Akkoord en verder",
+      "step": "Pakket {at} van {of}: ze worden samen geïnstalleerd, met één herstart.",
+      "staged": {
+        "title": "Wacht op SHADE {range}",
+        "help": "Dit pakket is gemaakt voor een latere SHADE. {version} blijft werken tot SHADE start op een versie waar dit pakket mee werkt; dan wisselt het vanzelf."
       }
     }
   }

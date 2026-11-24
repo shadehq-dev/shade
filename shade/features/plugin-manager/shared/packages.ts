@@ -111,6 +111,31 @@ export interface InstalledPluginPackage {
   active: boolean
   /** Why the API left this version out when it started, or null: it runs, or waits for a restart. */
   leftOut: { reason: PluginPackageLeftOutReason, detail: string } | null
+  /** A version uploaded for a later SHADE (batch UP2): it switches in when SHADE starts on a version in `shade`. */
+  staged: { version: string, shade: string } | null
+  /** The version an update or a switch replaced, kept to switch back to (batch UP2), or null. */
+  kept: KeptPluginPackage | null
+}
+
+/**
+ * The version of a plugin kept to switch to (batch UP2): earlier (`back`) or later (`forward`) than the installed one,
+ * and why it can't be switched to now, or null when it can (decision 0002 point 6: it still checks out at start and the
+ * installed version changed no tables and ran no data migrations it lacks).
+ */
+export interface KeptPluginPackage {
+  version: string
+  direction: 'back' | 'forward'
+  problem: string | null
+}
+
+/**
+ * What switching to the kept version means, for its dialog (batch UP2): whether the capability states it had are restored
+ * as they were (`restores`), or else the consent screen for it against the installed version (`summary`).
+ */
+export interface KeptPackageSwitch extends KeptPluginPackage {
+  name: string
+  restores: boolean
+  summary: PluginPackageSummary | null
 }
 
 /**
@@ -158,6 +183,8 @@ export interface PluginPackageSummary {
   description: string
   /** The SHADE versions it works with. */
   shade: string
+  /** Made for a later SHADE (batch UP2): stored now, it switches in when SHADE starts on a version in `shade`. */
+  staged: boolean
   /** The trusted key it was signed with; null for a package an admin approves (decision 0007 point 6). */
   signedBy: string | null
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */

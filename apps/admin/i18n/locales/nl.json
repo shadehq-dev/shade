@@ -458,6 +458,7 @@
       "pluginNotRunning": "De plugin draait niet",
       "sandboxPackageTooLarge": "Het sandboxpakket is groter dan 1 MB",
       "serverPackageTooLarge": "Het serverpakket is groter dan 10 MB",
+      "serverPackagesTooLarge": "Te veel tegelijk: tot vijf serverpakketten van elk 10 MB",
       "idempotencyKeyReused": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
       "unknownPluginRoute": "Onbekende plug-inroute",
       "unknownReadRoute": "Onbekend leesadres",

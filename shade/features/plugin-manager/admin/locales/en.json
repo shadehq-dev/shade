@@ -155,7 +155,20 @@
       "approvedBy": "Approved by {name} on {date}",
       "approvedByUnknown": "Approved on {date}",
       "revoked": "Approval revoked",
-      "noKeysTechnical": "Trusted keys are set in SHADE_TRUSTED_PLUGIN_KEYS."
+      "noKeysTechnical": "Trusted keys are set in SHADE_TRUSTED_PLUGIN_KEYS.",
+      "tooMany": "Choose at most {count} packages at once",
+      "installedMany": "{count} packages installed",
+      "staged": "Staged: {version}, switches in with SHADE {range}",
+      "goBack": "Go back to {version}",
+      "goForward": "Go forward to {version}",
+      "kept": {
+        "cantTitle": "Can't switch to {version} now",
+        "confirmBack": "Go back to {name} {version}?",
+        "confirmForward": "Go forward to {name} {version}?",
+        "confirmHelp": "It runs after the next restart, with what it was allowed to do before. The version running now is kept, so you can switch again.",
+        "switched": "{name} switches to {version} after the next restart",
+        "failed": "Could not switch versions"
+      }
     },
     "none": "No plugins are installed yet.",
     "trust": {
@@ -484,7 +497,12 @@
       "oauthNotConnected": "No {provider} account \"{account}\" is connected",
       "oauthBroken": "The {provider} account \"{account}\" must be connected again",
       "oauthUnavailable": "{provider} did not answer. Try again later.",
-      "checkFields": "Check the fields"
+      "checkFields": "Check the fields",
+      "stagedNotInstalled": "The {plugin} package works with SHADE {range}, not this one: install it once SHADE runs a version it works with",
+      "packageTwice": "Two packages of {plugin} in one upload: choose one",
+      "keptNotFound": "No kept version of this plugin",
+      "keptRefused": "\"{plugin}\" can't switch to {version}: {problem}",
+      "keptChanged": "The plugin changed meanwhile: look at it again"
     },
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",
@@ -546,6 +564,12 @@
       "changelog": {
         "title": "What changed since {version}",
         "none": "This package has no changelog."
+      },
+      "next": "Agree and go on",
+      "step": "Package {at} of {of}: all are installed together, with one restart.",
+      "staged": {
+        "title": "Waits for SHADE {range}",
+        "help": "This package is made for a later SHADE. {version} keeps running until SHADE starts on a version this package works with; then it switches in on its own."
       }
     }
   }

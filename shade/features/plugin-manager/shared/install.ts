@@ -49,6 +49,8 @@ export interface InstallConsent {
   newAdminPlaces: PluginAdminPlaces
   /** What changed since the installed version, newest first; none for a new install or a package without a changelog. */
   changelog: PluginChangelogEntry[]
+  /** Made for a later SHADE (batch UP2): the SHADE versions it waits for, staged until SHADE starts on one; else null. */
+  staged: string | null
 }
 
 /** A server package's summary on the install screen: signed by a trusted key (`package`) or approved (`approval`). */
@@ -70,7 +72,8 @@ export function packageInstallConsent(summary: PluginPackageSummary, path: 'pack
     sharedUses: summary.sharedUses,
     adminPlaces: summary.adminPlaces,
     newAdminPlaces: summary.newAdminPlaces,
-    changelog: summary.changelog
+    changelog: summary.changelog,
+    staged: summary.staged ? summary.shade : null
   }
 }
 
@@ -93,7 +96,8 @@ export function sandboxInstallConsent(consent: PluginConsent): InstallConsent {
     sharedUses: [],
     adminPlaces: null,
     newAdminPlaces: {},
-    changelog: consent.changelog
+    changelog: consent.changelog,
+    staged: null
   }
 }
 

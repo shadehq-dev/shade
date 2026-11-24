@@ -1,9 +1,11 @@
 import type { Database } from '@shadestack/core/db'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
+import { pluginStagedPackages } from '@shadestack/core/tables'
 import { readJournal } from '@shadestack/core/upgrades'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createLifecycle } from '../../src/bootstrap/lifecycle.ts'
-import { waitForMigrations } from '../../src/bootstrap/migrations.ts'
+import { waitForMigrations, waitForStagedPackages } from '../../src/bootstrap/migrations.ts'
 
 const MIGRATIONS = fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url))
 const PLUGIN = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins/loader-test/migrations', import.meta.url))
@@ -77,5 +79,37 @@ describe('waitForMigrations', () => {
     const lifecycle = createLifecycle()
     lifecycle.stopping = true
     await waitForMigrations({ db: dbWith(() => []), lifecycle }, core, { waitMs: 60_000 })
+  })
+})
+
+describe('waitForStagedPackages (batch UP2)', () => {
+  let test: TestDatabase
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  }, 60_000)
+  afterAll(async () => {
+    await test.drop()
+  })
+
+  it('waits while a staged package fits this SHADE, until the admin container switched it in', async () => {
+    const stored = (shade: string) => ({ name: 'shop', version: '2.0.0', shade })
+    await test.db.insert(pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('*'), signedBy: 'rg-digital', accepted: {} })
+    const lifecycle = createLifecycle()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      const waiting = waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 60_000, everyMs: 20 })
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(lifecycle.migrations).toBe('waiting')
+      await test.db.delete(pluginStagedPackages)
+      await waiting
+      expect(lifecycle.migrations).toBe('applied')
+      // One staged for a later SHADE is not this start's to wait for; one that fits, never switched in, fails with what to do.
+      await test.db.insert(pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('^99.0.0'), signedBy: 'rg-digital', accepted: {} })
+      await waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })
+      await test.db.update(pluginStagedPackages).set({ package: stored('*') })
+      await expect(waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })).rejects.toThrow('The staged shop 2.0.0 package was not switched in after waiting 0 seconds. Start the admin container')
+    } finally {
+      info.mockRestore()
+    }
   })
 })

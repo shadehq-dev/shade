@@ -1,5 +1,6 @@
-import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart } from '@shadestack/core/services'
-import { MAX_PLUGIN_PACKAGE_BYTES, type InstallPluginPackageConsent } from '@shadestack/core/schema'
+import { inspectPluginPackage, inspectPluginPackages, installPluginPackage, installPluginPackages, keptPackageSwitch, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, switchToKeptPackage, type PackageTrustSettings } from '@shadestack/core/services'
+import { MAX_PACKAGES_AT_ONCE, MAX_PLUGIN_PACKAGE_BYTES, type InstallPluginPackageConsent, type InstallPluginPackagesInput, type SwitchKeptPackageInput } from '@shadestack/core/schema'
+import * as z from 'zod'
 import type { Ctx } from '../env.ts'
 import { body, FileBody, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
@@ -18,13 +19,28 @@ export const fileLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2, 'api.errors.ser
  */
 const InstallBody = FileBody.loose()
 
+/** Route middleware: up to five server packages at once (batch UP2), each up to 10 MB. */
+export const filesLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2 * MAX_PACKAGES_AT_ONCE, 'api.errors.serverPackagesTooLarge', 'Too much at once: up to five server packages of 10 MB each')
+
+/** What the trust checks read besides a package: the instance's trusted keys and its approval switch (decision 0007). */
+const trustSettings = (c: Ctx): PackageTrustSettings => ({ trustedKeys: c.var.runtime.config.trustedPluginKeys, approvalsOn: c.var.runtime.config.pluginApprovals })
+
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, FileBody)).file))
 export async function install(c: Ctx) {
   const { file, ...consent } = await body(c, InstallBody)
   return c.json(await installPluginPackage(c.var.ctx, file, consent as InstallPluginPackageConsent), 201)
 }
-export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages()))
+export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages(), trustSettings(c)))
+
+/** Several packages under one consent (batch UP2): what installing them would do, then installing them. */
+const FilesBody = z.object({ files: z.array(z.unknown()).min(1).max(MAX_PACKAGES_AT_ONCE) })
+export const checkMany = async (c: Ctx) => c.json(await inspectPluginPackages(c.var.ctx, (await body(c, FilesBody)).files))
+export const installMany = async (c: Ctx) => c.json(await installPluginPackages(c.var.ctx, await body(c, z.looseObject({})) as InstallPluginPackagesInput), 201)
+
+/** A plugin's kept version (batch UP2): what switching to it means, then switching. */
+export const kept = async (c: Ctx) => c.json(await keptPackageSwitch(c.var.ctx, param(c, 'name'), trustSettings(c)))
+export const switchKept = async (c: Ctx) => c.json(await switchToKeptPackage(c.var.ctx, param(c, 'name'), await body(c, z.looseObject({})) as SwitchKeptPackageInput, trustSettings(c)))
 
 export async function destroy(c: Ctx) {
   await removePluginPackage(c.var.ctx, param(c, 'name'))
