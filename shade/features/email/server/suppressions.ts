@@ -190,12 +190,6 @@ export async function unblockEmailAddress(ctx: ServiceContext, id: string): Prom
   })
 }
 
-/** Counts the blocked addresses, for tests and the screen's empty state. */
-export async function countEmailSuppressions(db: DbOrTx): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(emailSuppressions)
-  return row?.value ?? 0
-}
-
 /** The cache key that says a webhook event arrived lately (the Email screen's "events arrive"); 30 days. */
 const EVENT_SEEN_KEY = 'email:event-seen'
 export async function noteEmailEvent(cache: Cache | undefined, now = new Date()): Promise<void> {
