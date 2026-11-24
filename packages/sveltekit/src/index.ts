@@ -34,9 +34,10 @@ export type { CodeComponents } from './types.ts'
 export { PREVIEW_MESSAGES, readPreview } from '@shadestack/client/preview'
 export type { PreviewRead } from '@shadestack/client/preview'
 
-/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`. */
-export function shadeFromEnv(env: Record<string, string | undefined>): SiteClient {
-  return fromEnv(env)
+/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`.
+ * `Collections`: the collection types `shade-types` writes (`shadeFromEnv<ShadeCollections>()`). */
+export function shadeFromEnv<Collections extends object = Record<never, never>>(env: Record<string, string | undefined>): SiteClient<Collections> {
+  return fromEnv<Collections>(env)
 }
 
 /**

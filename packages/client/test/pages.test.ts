@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { ShadeApiError } from '@shadestack/core/sdk'
 import { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteReads } from '../src/pages.ts'
 
@@ -62,5 +62,21 @@ describe('createSiteClient', () => {
     const fetch = fetchOk([])
     await createSiteClient({ baseUrl: 'https://admin.test', token: 't', fetch, pagesPlugin: 'shop' }).pages()
     expect(String((fetch.mock.calls[0] as unknown as [URL])[0])).toBe('https://admin.test/api/v1/content/shop/pages')
+  })
+})
+
+describe('the site client with the types shade-types writes (KA17b)', () => {
+  interface ShadeCollections {
+    'team-members': { name: string }
+  }
+  const env = { SHADE_API_URL: 'https://admin.example.com', SHADE_API_TOKEN: 'token' }
+
+  it('knows each collection\'s data by its slug, from createSiteClient and shadeFromEnv, and still finds pages', () => {
+    const made = createSiteClient<ShadeCollections>({ baseUrl: env.SHADE_API_URL, token: env.SHADE_API_TOKEN })
+    expectTypeOf(made.collection('team-members').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<{ name: string }>()
+    const fromEnv = shadeFromEnv<ShadeCollections>(env)
+    expectTypeOf(fromEnv.collection('team-members').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<{ name: string }>()
+    expectTypeOf(shadeFromEnv(env).collection('team-members').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<Record<string, unknown>>()
+    expectTypeOf(findPage).toBeCallableWith(fromEnv, ['about'])
   })
 })
