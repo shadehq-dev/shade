@@ -197,8 +197,15 @@ is preparation. Several instances stay one client's; one instance never holds se
    - which migrations are pending is asked once, over core and every plugin (`pendingMigrations`, `kernel/upgrades`);
    - every upgrade is written down: the migrating container records each start that applied a migration or runs
      another SHADE or plugin version than the last record, in `upgrade_history` (versions before and after, the
-     migrations applied, the container that ran it, `<role>@<host>`, and when; migration 0064). No person starts an
-     upgrade today; the preflight (U1) will name the admin who does.
+     migrations applied, the container that ran it, `<role>@<host>`, the backup taken before its migrations, and
+     when). No person starts an upgrade: an operator deploys the image;
+   - an update is previewed before it is taken (batch UP1, `shade/features/upgrades`): each release attaches a release
+     file (`shade-<version>.release.json`: its migrations with a line each and the operator steps of every release,
+     kept in `docs/releases/operator-steps.json`), and an admin uploads it on Settings, Updates, or an operator runs
+     `update-preview`, to see the steps for the releases in between, the migrations it will run, the installed plugins
+     that won't run after it and the background tasks not done. The upload is untrusted data (a strict schema, a size
+     cap); previewing runs nothing and the admin's preview is audited. The same card shows the upgrade history, and a
+     plugin update's consent screen shows the plugin's changelog since the installed version.
 
    **Until 0.1.0** (Dimitri, 17 November 2026; batch K0): no instance is live, so there is no data to protect. A
    schema change is a plain migration `db:generate` writes from the tables in code. An old name is renamed in place,
@@ -941,3 +948,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 17 November 2026: the manifest part `dataTasks` (the earlier name of `dataMigrations`) is removed from the code, the SDK's contract and the docs, batch K2 (mess review rank 2).
 - 18 November 2026: principles review (Dimitri): point 1 says one instance is one business, with no Postgres or Redis server shared between instances, and replaces "anywhere Docker runs" with the image or the flake, frontends anywhere and the instance never on a third-party edge; who hosts it is an operating choice. The title follows; the file name keeps its words.
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): Coolify is one way to run an instance, no longer "how RG Digital hosts its clients" (Context, point 2, points 5 and 15, Consequences).
+- 24 November 2026: point 6 amended (batch UP1): the update preview from a release file, the upgrade history on Settings with the backup before each upgrade, and a plugin's changelog on its update's consent screen; the preflight is built.

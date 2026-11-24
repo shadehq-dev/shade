@@ -6,3 +6,5 @@ export { exportedPlugins, pluginOwnedRows, pluginSettingsWithoutSecrets, pluginT
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from './secrets-rotation.ts'
 // What a content export's import saves of each plugin (decision 0003 point 11.12).
 export { updatePluginSettings } from './plugins.ts'
+// The installed packages as the update preview's plan needs them (decision 0002 point 6, batch UP1).
+export { installedPackagesForPlan } from './packages.ts'

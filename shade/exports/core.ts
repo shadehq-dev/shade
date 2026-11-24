@@ -201,6 +201,8 @@ export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, 
 export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../features/backups/server/index.ts'
 // Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
 export { importContent, instanceDataProducer, startContentExport, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportParts } from '../features/instance-export/server/index.ts'
+// Updates (decision 0002 point 6): the release file, the preview of an update and the update history.
+export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile } from '../features/upgrades/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { pluginFiles } from '../features/files/server/index.ts'

@@ -1,0 +1,46 @@
+{
+  "upgrades": {
+    "title": "Updates",
+    "description": "Zie wat een update voor deze omgeving betekent voordat die gebeurt, en elke update tot nu toe.",
+    "previewFailed": "De update kon niet worden bekeken",
+    "preview": {
+      "title": "Een update bekijken",
+      "choose": "Releasebestand kiezen",
+      "help": "Bij elke release hoort een releasebestand (een naam die eindigt op .release.json). Kies er een om te zien wat updaten naar die versie hier betekent. Er verandert niets.",
+      "versions": "SHADE {from} naar {to}",
+      "direction": {
+        "same": "Deze omgeving draait deze versie al.",
+        "older": "Deze release is ouder dan de versie die deze omgeving draait. Teruggaan is een herstel uit een back-up, en dat laat dit overzicht niet zien."
+      },
+      "ready": "Klaar: elke geïnstalleerde plugin draait na deze update.",
+      "notReady": "Niet klaar: sommige plugins zouden stoppen. Werk ze eerst bij.",
+      "steps": "Stappen voor de beheerder",
+      "noSteps": "Geen stappen voor de beheerder.",
+      "withPlugins": "(alleen met {plugins})",
+      "migrations": "Wijzigingen in de database",
+      "noMigrations": "Geen wijzigingen in de database.",
+      "plugins": "Plugins",
+      "allPluginsRun": "Elke geïnstalleerde plugin draait.",
+      "openTasks": "Achtergrondtaken die nog niet klaar zijn",
+      "notStarted": "Niet begonnen"
+    },
+    "history": {
+      "title": "Updategeschiedenis",
+      "none": "Nog geen updates vastgelegd.",
+      "shade": "SHADE {from} naar {to}",
+      "shadeAt": "SHADE {version}",
+      "installed": "{name} {version} geïnstalleerd",
+      "removed": "{name} {version} verwijderd",
+      "updated": "{name} {from} naar {to}",
+      "migrations": "Geen wijzigingen in de database. | 1 wijziging in de database. | {count} wijzigingen in de database.",
+      "backup": "Back-up ervoor: {backup}",
+      "noBackup": "Er is geen back-up gemaakt ervoor.",
+      "ranBy": "Uitgevoerd door {by}"
+    },
+    "errors": {
+      "tooLarge": "Een releasebestand is hoogstens {kb} KB.",
+      "notJson": "Dit is geen releasebestand: het is geen JSON.",
+      "notRelease": "Dit is geen releasebestand dat SHADE kan lezen."
+    }
+  }
+}

@@ -16,7 +16,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   tags not yet applied (a plugin only when it lacks any); `countPending` and `firstPending` (`shop: 0003_x`) are for
   messages. A database holding more than a folder carries lacks nothing: releases only add. Exported as
   `@shadestack/core/upgrades`.
-- **The backup port** (`backup.ts`): `UpgradeBackup.before(pending)`. Start-up asks it before core's migrations
+- **The backup port** (`backup.ts`): `UpgradeBackup.before(pending)`, and `taken()`, the backup this start took, for the history row. Start-up asks it before core's migrations
   (`apps/api/src/bootstrap/start.ts`) and the plugin loader before the plugins' (`loadPlugins`'s `backup` option, once
   every check passed; when it throws nothing is migrated). The API's implementation is `upgradeBackupFor`
   (`apps/api/src/bootstrap/backups.ts`, on `features/backups`' `runBackup`): one backup per start at most, none for a
@@ -27,7 +27,8 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   answers what it applied (`LoadedPlugins.migrated`).
 - **History** (`history.sql.ts`, `history.ts`): the table `upgrade_history`: SHADE's version before
   and after, every loaded plugin's version before and after, the migrations applied (`{ core, plugins }`), who ran it
-  (`<container role>@<host>`) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
+  (`<container role>@<host>`), the backup taken before its migrations (`backup_id`, from the port's `taken()`; batch
+  UP1) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
   container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal.
 - **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataMigration`, `DataMigrationBatch`, `DataMigrationInput`),
@@ -39,7 +40,8 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   first install.
 - **The plan** (`plan.ts`): `upgradePlan(target, state)`, pure: the migrations the target will run, the plugins that will
   not fit (`shade` range, `requires`), the data migrations still open and the `contractAfter` marks that block, and
-  `ready`. The update preview (U1) and the native module (decision 0052 point 5) feed it.
+  `ready`; a plugin left out for its range is not there for those that require it. The update preview
+  (`features/upgrades`, batch UP1) and the native module (decision 0052 point 5) feed it.
 - **The order** (`order.ts`): the steps of an upgrade written once; `upgradeInOrder(steps)` runs the backup, core's
   migrations, the plugins' (load) and the history row, as `apps/api/src/bootstrap/start.ts` calls it.
 

@@ -223,7 +223,9 @@ describe('plugin packages with full access (decision 0007)', () => {
       newAdminPlaces: {},
       // It builds on no other plugin (decision 0009).
       requires: [],
-      sharedUses: []
+      sharedUses: [],
+      // A new install: nothing changed since an installed version (batch UP1).
+      changelog: []
     })
     // A capability this SHADE doesn't know could not be shown: refused, even when signed (decision 0008: strict).
     await expect(inspectPluginPackage(ctx(), signed({ capabilities: { http, mindReading: { need: 'required', params: {}, lines: [] } } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })

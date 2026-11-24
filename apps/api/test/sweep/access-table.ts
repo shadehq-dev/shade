@@ -183,6 +183,7 @@ GET /api/tokens                                                    401       401
 GET /api/tokens/:id/requests                                       401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/tokens/actions                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/trash                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
+GET /api/upgrades                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/accounts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/accounts/:id/roles                                        401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/accounts/roles                                            401       401  403    403    401  401   401  401       401         401 401       401        200
@@ -353,6 +354,7 @@ POST /api/team/groups                                              401       401
 POST /api/tokens                                                   401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/trash/entries/:slug/:id/restore                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/trash/media/:id/restore                                  401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/upgrades/preview                                         401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/accounts/:id/password-link                               401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/accounts/:id/resend-confirmation                         401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/accounts/:id/roles                                       401       401  403    403    401  401   401  401       401         401 401       401        422

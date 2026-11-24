@@ -10,6 +10,8 @@
 **/.env.*
 !**/.env.example
 docs
+# The operator steps of every release: the image builds its release file from them (decision 0002 point 6).
+!docs/releases/operator-steps.json
 *.log
 # Test runs: signed-in test sessions and their results.
 e2e/.auth

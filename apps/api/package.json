@@ -19,6 +19,7 @@
     "settings": "node --env-file-if-exists=../../.env src/console/settings.ts",
     "rotate-secrets": "node --env-file-if-exists=../../.env src/console/rotate-secrets.ts",
     "doctor": "node --env-file-if-exists=../../.env src/console/doctor.ts",
+    "update-preview": "node --env-file-if-exists=../../.env src/console/update-preview.ts",
     "env:new": "node src/console/new-env-file.ts",
     "openapi:export": "node src/console/openapi.ts",
     "api:contract": "node src/console/api-contract.ts",

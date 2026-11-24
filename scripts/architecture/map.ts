@@ -124,6 +124,8 @@ export const PARTS: Record<string, Part> = {
   'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },
   // Exporting an instance (decision 0003 point 11): what plugins hold by default comes from the plugin manager.
   'instance-export': { layer: 'management', uses: ['plugin-manager'], role: 'exporting an instance: its content as one readable .tar, beside the encrypted backup' },
+  // Updates (decision 0002 point 6): the preview from a release file and the history; the installed packages from the plugin manager.
+  'upgrades': { layer: 'management', uses: ['audit', 'data-migrations', 'plugin-manager'], role: 'updates: the release file, the preview of an update before it and the update history' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },

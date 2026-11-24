@@ -114,7 +114,17 @@ export const CORE_ACTIONS = [
    * Load a content export into an empty instance (decision 0003 point 11.12), from the console only. The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
-  'instance.import'
+  'instance.import',
+  /**
+   * See the update history: SHADE's and the plugins' versions over time, the migrations and the backup before each
+   * (decision 0002 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'upgrades.read',
+  /**
+   * Preview an update from a release file: the operator steps, the migrations and the plugins that won't run after it
+   * (decision 0002 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'upgrades.preview'
 ] as const
 
 export type CoreAction = (typeof CORE_ACTIONS)[number]
@@ -174,7 +184,9 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
   'programs.manage': ['admin', 'in-person'],
   'backups.download': ['admin', 'in-person', 'reauth'],
   'instance.export': ['admin', 'in-person', 'reauth'],
-  'instance.import': ['admin', 'in-person']
+  'instance.import': ['admin', 'in-person'],
+  'upgrades.read': ['admin', 'in-person'],
+  'upgrades.preview': ['admin', 'in-person']
 }
 
 /**

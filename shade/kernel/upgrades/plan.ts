@@ -77,7 +77,8 @@ export function upgradePlan(target: UpgradeTarget, state: UpgradeState): Upgrade
     if (plugin.shade !== undefined && !satisfiesVersion(target.shade, plugin.shade)) plugins.push({ name: plugin.name, version: plugin.version, problem: `works with SHADE ${plugin.shade}, not ${target.shade}` })
   }
   const outOfRange = new Set(plugins.map(plugin => plugin.name))
-  for (const { plugin, problem } of requirementProblems(after, outOfRange)) {
+  // A plugin left out for its range is not there for those that build on it, as at start.
+  for (const { plugin, problem } of requirementProblems(after.filter(plugin => !outOfRange.has(plugin.name)), outOfRange)) {
     plugins.push({ name: plugin, version: byName.get(plugin)?.version ?? '', problem })
   }
 

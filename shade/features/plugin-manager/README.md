@@ -102,6 +102,14 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   an approval) the admin types its name; a sandbox package is confirmed with a checkbox (`plugin-install-accept`). Test
   ids `plugin-install-*` (e2e `plugins-packages`, `plugins-approvals`, `plugins-untrusted`); texts under
   `pluginManager.install`.
+- **What changed, on an update** (batch UP1): a package's optional, signed `changelog` (`shared/changelog.ts`:
+  `PluginChangelog`, at most 30 versions of 4000 characters; in server and sandbox packages), written by
+  `shade-plugin build` from the plugin's CHANGELOG.md (`changelogFromMarkdown`, `plugin-sdk/tools/package.ts`). The
+  summary (`summaryOf`) and the sandbox consent carry the versions after the installed one up to the new one
+  (`changelogBetween`), and the install screen shows them on an update (`plugin-install-changelog`). Tested in
+  `test/features/plugin-manager/shared/changelog.test.ts` and `plugin-sdk/test/tools/package.test.ts`.
+- **For the update preview** (batch UP1): `installedPackagesForPlan(db)` gives each installed server package's
+  version, `shade` range, `requires` and `contractAfter` (`features/upgrades`).
   A package's admin screens and site part (see *Writing a plugin*): `pluginPackagesAdmin`,
   `pluginPackageFile` and `pluginPackagesSite` in `packages.ts` with the names and paths in `shared/admin-host.ts`;
   the routes `GET /api/plugins/packages/admin`, `GET /api/plugins/packages/:name/:version/*` and

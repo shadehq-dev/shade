@@ -32,7 +32,8 @@ const summary: PluginPackageSummary = {
   adminPlaces: { widgets: ['cards'] },
   newAdminPlaces: { widgets: ['cards'] },
   requires: [{ name: 'shelf', range: '^1.0.0', installed: '1.2.0' }],
-  sharedUses: []
+  sharedUses: [],
+  changelog: [{ version: '1.1.0', notes: 'Cards for posts.' }]
 }
 
 const sandbox: PluginConsent = {
@@ -49,7 +50,8 @@ const sandbox: PluginConsent = {
   asksForMore: true,
   consent: capabilities('untrusted'),
   signature: { status: 'unknown', key: 'stranger' },
-  losesSignature: true
+  losesSignature: true,
+  changelog: []
 }
 
 describe('the one install screen\'s consent', () => {
@@ -61,7 +63,8 @@ describe('the one install screen\'s consent', () => {
       replacesDevelopment: true,
       uses: ['media.read'],
       requires: [{ name: 'shelf' }],
-      adminPlaces: { widgets: ['cards'] }
+      adminPlaces: { widgets: ['cards'] },
+      changelog: [{ version: '1.1.0', notes: 'Cards for posts.' }]
     })
     expect(packageInstallConsent({ ...summary, signedBy: null }, 'approval').signer).toEqual({ status: 'approval', key: null })
   })

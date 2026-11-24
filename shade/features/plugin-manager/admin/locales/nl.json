@@ -542,7 +542,11 @@
       "install": "Installeren",
       "update": "Bijwerken",
       "approve": "Goedkeuren",
-      "accept": "Ik heb gelezen wat deze plugin vraagt, en installeer hem"
+      "accept": "Ik heb gelezen wat deze plugin vraagt, en installeer hem",
+      "changelog": {
+        "title": "Wat er veranderd is sinds {version}",
+        "none": "Dit pakket heeft geen changelog."
+      }
     }
   }
 }

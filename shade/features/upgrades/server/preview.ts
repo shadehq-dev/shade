@@ -1,0 +1,76 @@
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { Database } from '../../../kernel/db/index.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { compareVersions } from '../../../kernel/plugins/compat.ts'
+import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../kernel/upgrades/migrations.ts'
+import { upgradePlan, type UpgradeState } from '../../../kernel/upgrades/plan.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { dataMigrationRecords } from '../../data-migrations/server/index.ts'
+import { installedPackagesForPlan } from '../../plugin-manager/server/index.ts'
+import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
+import { readReleaseFile } from './release-file.ts'
+
+/*
+ * The update preview (decision 0002 point 6, batch UP1): what moving this instance to a release file's version means,
+ * before anything changes. It reads the instance (core's applied migrations, the installed server packages, the data
+ * migrations' rows) and hands both to the kernel's `upgradePlan`; the operator steps are the release file's for the
+ * versions after the running one, up to the target, that apply here. Nothing is stored and nothing runs; the preview is
+ * audited (`upgrades.preview`), naming the admin who looked.
+ */
+
+/** Where the instance is, for the plan: read from its database. Sandbox packages have no SHADE range and no migrations, so they are not in it. */
+export async function upgradeState(db: Database): Promise<UpgradeState> {
+  const [core, plugins, dataMigrations] = await Promise.all([appliedStamps(db, CORE_MIGRATIONS_TABLE), installedPackagesForPlan(db), dataMigrationRecords(db)])
+  return { plugins, applied: { core: [...core], plugins: {} }, dataMigrations }
+}
+
+/** The operator steps of the releases after `from`, up to `to`, for every instance or one running a plugin they name, oldest first. */
+export function stepsBetween(file: ReleaseFile, from: string, to: string, installed: ReadonlySet<string>): UpdatePreview['steps'] {
+  return file.steps
+    .filter(release => compareVersions(release.version, from) > 0 && compareVersions(release.version, to) <= 0)
+    .sort((a, b) => compareVersions(a.version, b.version))
+    .flatMap(release => release.steps
+      .filter(step => !step.plugins || step.plugins.some(name => installed.has(name)))
+      .map(step => ({ version: release.version, text: step.text, plugins: step.plugins ?? [] })))
+}
+
+/**
+ * What updating from `current` (SHADE's running version) to the release file's means for the instance in `db`.
+ * Infrastructure, with no actor, permission check or audit entry: the console's `update-preview` runs it as the
+ * operator; the admin's is `previewUpdate`.
+ */
+export async function planUpdate(db: Database, file: ReleaseFile, current: string): Promise<UpdatePreview> {
+  const state = await upgradeState(db)
+  const plan = upgradePlan({ shade: file.shade, journal: file.migrations }, state)
+  const order = compareVersions(file.shade, current)
+  const notes = new Map(file.migrations.map(migration => [migration.tag, migration.note]))
+  return {
+    from: current,
+    to: file.shade,
+    direction: order > 0 ? 'newer' : order === 0 ? 'same' : 'older',
+    steps: stepsBetween(file, current, file.shade, new Set(state.plugins.map(plugin => plugin.name))),
+    migrations: plan.migrations.core.map(tag => ({ tag, note: notes.get(tag) ?? '' })),
+    plugins: plan.plugins,
+    openDataMigrations: plan.openDataMigrations,
+    blocking: plan.blocking,
+    ready: plan.ready
+  }
+}
+
+/**
+ * The update preview on Settings, Updates (`planUpdate`) from the text of a release file an admin uploaded, read as
+ * untrusted data (`readReleaseFile`) only after the check; audited as `upgrades.preview`. Permission: `upgrades.preview`.
+ */
+export async function previewUpdate(ctx: ServiceContext, text: string, current: string): Promise<UpdatePreview> {
+  assertCan(ctx.actor, 'upgrades.preview')
+  const file = readReleaseFile(text)
+  const preview = await planUpdate(ctx.db, file, current)
+  await recordAudit(ctx.db, ctx, {
+    action: 'upgrades.preview',
+    targetType: 'upgrade',
+    targetId: file.shade,
+    summary: `Previewed the update from SHADE ${current} to ${file.shade}`,
+    meta: { from: current, to: file.shade, migrations: preview.migrations.length, leftOut: preview.plugins.map(plugin => plugin.name), ready: preview.ready }
+  })
+  return preview
+}
