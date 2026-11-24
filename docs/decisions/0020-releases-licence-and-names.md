@@ -397,3 +397,4 @@ a submodule and save contributors little.
 - 24 November 2026: the release job and the image push written (`release.yml`), CI split into `ci.yml`, `full.yml` and
   `release.yml` with rules `pnpm ci:check` holds every repository to (point 1); switched on when the repositories are
   public.
+- 24 November 2026: the image build (`apps/api/Dockerfile`) copies and installs only the five packages it needs (the API, the admin, core with the plugin SDK, `packages/svg`); `test/scripts/dockerfile.test.ts` fails if it copies more (Context).

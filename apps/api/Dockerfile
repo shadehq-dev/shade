@@ -13,9 +13,19 @@
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
 WORKDIR /repo
-COPY . .
+# Only what the two builds need, the five workspace packages they use: the API, the admin, core (shade/, with the plugin
+# SDK inside it) and packages/svg. A package that is not copied is not installed (the filter below), and test/scripts/dockerfile.test.ts
+# fails if this stage starts copying more (packages/ beyond svg, starters/, e2e/).
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs tsconfig.base.json LICENSE NOTICE ./
+COPY scripts/install-guard.mjs scripts/
+COPY apps/api apps/api
+COPY apps/admin apps/admin
+COPY shade shade
+COPY packages/svg packages/svg
+COPY deploy/server deploy/server
+COPY docs/releases/operator-steps.json docs/releases/operator-steps.json
 # Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`.
-RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile
+RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/admin..."
 # The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
