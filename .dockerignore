@@ -1,19 +1,34 @@
+# The image build copies only what apps/api/Dockerfile names: the API, the admin, core (shade/, with the plugin SDK
+# inside it), packages/svg, the install guard, the server's compose files and the operator steps. Everything else is left
+# out of the build context (test/scripts/dockerfile.test.ts holds the Dockerfile to the same list).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.pnpmfile.cjs
+!tsconfig.base.json
+!LICENSE
+!NOTICE
+!scripts/install-guard.mjs
+!apps/api
+!apps/admin
+!shade
+!packages/svg
+!deploy/server
+# The operator steps of every release: the image builds its release file from them (decision 0002 point 6).
+!docs/releases/operator-steps.json
 **/node_modules
 **/.nuxt
 **/.output
 **/.data
 **/dist
 **/.astro
-.git
 # Secrets never go into an image, wherever they sit: the platform passes them at run time.
 **/.env
 **/.env.*
 !**/.env.example
-docs
-# The operator steps of every release: the image builds its release file from them (decision 0002 point 6).
-!docs/releases/operator-steps.json
 *.log
 # Test runs: signed-in test sessions and their results.
-e2e/.auth
-e2e/test-results
-e2e/report
+**/e2e/.auth
+**/e2e/test-results
+**/e2e/report
