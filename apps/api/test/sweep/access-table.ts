@@ -153,6 +153,8 @@ GET /api/plugins/account-probe/members/ping                        404       404
 GET /api/plugins/account-probe/notes                               404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/account-probe/ping                                404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/account-probe/tasks                               404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/plugins/setup                                             401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/plugins/setup/packages/:name                              401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/previews/frontends                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/purge-targets                                             401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/dashboard/edited-lately                                   401       401  200    200    401  401   401  401       401         401 401       403        200
@@ -337,6 +339,7 @@ POST /api/plugins/untrusted/:name/remove                           401       401
 POST /api/plugins/untrusted/check                                  401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/account-probe/notes                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/account-probe/roles                              404       404  404    404    404  404   404  404       404         404 404       404        404
+POST /api/plugins/setup/finish                                     401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/privacy/erase                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/privacy/find                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/purge-targets                                            401       401  403    403    401  401   401  401       401         401 401       403        201

@@ -12,6 +12,7 @@ import * as systemStatus from '../http/controllers/status.ts'
 import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
+import * as pluginSetup from '../http/controllers/plugin-setup.ts'
 import { pluginBodyLimit, pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
@@ -286,6 +287,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:name/kept', pluginPackages.kept)
     .post('/:name/kept', pluginPackages.switchKept)
     .get('/:name/:version/*', pluginPackages.file))
+
+  // The first-run plugin step from the operator's catalogue (decision 0007 point 10): its purposes and packages, a
+  // package's file for the usual install routes, and ending the step.
+  personal.group({ prefix: '/plugins/setup' }, group => group
+    .get('', pluginSetup.show)
+    .get('/packages/:name', pluginSetup.file)
+    .post('/finish', pluginSetup.finish))
 
   // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/plugins/capabilities' }, group => group

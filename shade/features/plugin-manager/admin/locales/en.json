@@ -502,7 +502,8 @@
       "packageTwice": "Two packages of {plugin} in one upload: choose one",
       "keptNotFound": "No kept version of this plugin",
       "keptRefused": "\"{plugin}\" can't switch to {version}: {problem}",
-      "keptChanged": "The plugin changed meanwhile: look at it again"
+      "keptChanged": "The plugin changed meanwhile: look at it again",
+      "catalogueNotFound": "The plugin catalogue has no such package"
     },
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",
@@ -571,6 +572,33 @@
         "title": "Waits for SHADE {range}",
         "help": "This package is made for a later SHADE. {version} keeps running until SHADE starts on a version this package works with; then it switches in on its own."
       }
+    },
+    "setup": {
+      "title": "Set up your site",
+      "intro": "What is this site for? Your choice preselects plugins. You can change the selection, install the plugins one by one, or skip this and add plugins later on the Plugins page.",
+      "purposes": "What the site is for",
+      "plugins": "Plugins to install",
+      "pluginsHelp": "Each plugin shows what it can do before it is installed, as an upload on the Plugins page does. Close that screen to leave a plugin out.",
+      "arrives": {
+        "trusted": "Signed with a key this instance trusts.",
+        "notTrusted": "No key this instance trusts signed it, so it can't be installed until the operator trusts its key.",
+        "approval": "No key this instance trusts signed it: it waits for an admin's approval on the Plugins page.",
+        "sandbox": "Runs as an untrusted plugin, in the sandbox."
+      },
+      "skip": "Skip",
+      "install": "Install chosen plugins ({count})",
+      "results": "What happened",
+      "outcome": {
+        "installed": "Installed",
+        "approval": "Waiting for approval",
+        "left": "Left out",
+        "failed": "Not installed"
+      },
+      "done": "Setup is finished",
+      "doneHelp": "Installed plugins start after a restart, which you can ask for on the Plugins page. Plugins start switched off until you switch them on.",
+      "toPlugins": "Go to Plugins",
+      "finishFailed": "Couldn't finish the setup",
+      "catalogueFailed": "Couldn't read the plugin catalogue"
     }
   }
 }

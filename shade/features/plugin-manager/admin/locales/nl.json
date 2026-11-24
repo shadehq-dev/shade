@@ -502,7 +502,8 @@
       "packageTwice": "Twee pakketten van {plugin} in één upload: kies er één",
       "keptNotFound": "Van deze plugin is geen versie bewaard",
       "keptRefused": "\"{plugin}\" kan niet wisselen naar {version}: {problem}",
-      "keptChanged": "De plugin is intussen veranderd: bekijk hem opnieuw"
+      "keptChanged": "De plugin is intussen veranderd: bekijk hem opnieuw",
+      "catalogueNotFound": "De plugincatalogus heeft geen pakket met die naam"
     },
     "secretsRotation": {
       "title": "APP_SECRET wordt vervangen: de vorige staat er nog",
@@ -571,6 +572,33 @@
         "title": "Wacht op SHADE {range}",
         "help": "Dit pakket is gemaakt voor een latere SHADE. {version} blijft werken tot SHADE start op een versie waar dit pakket mee werkt; dan wisselt het vanzelf."
       }
+    },
+    "setup": {
+      "title": "Je site instellen",
+      "intro": "Waar is deze site voor? Je keuze selecteert alvast plugins. Je kunt de selectie aanpassen, de plugins een voor een installeren, of dit overslaan en later plugins toevoegen op de pagina Plugins.",
+      "purposes": "Waar de site voor is",
+      "plugins": "Te installeren plugins",
+      "pluginsHelp": "Elke plugin laat zien wat hij kan voordat hij wordt geïnstalleerd, net als een upload op de pagina Plugins. Sluit dat scherm om een plugin over te slaan.",
+      "arrives": {
+        "trusted": "Ondertekend met een sleutel die deze omgeving vertrouwt.",
+        "notTrusted": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend, dus hij kan pas worden geïnstalleerd als de beheerder van de server zijn sleutel vertrouwt.",
+        "approval": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend: hij wacht op goedkeuring van een admin op de pagina Plugins.",
+        "sandbox": "Draait als niet-vertrouwde plugin, in de sandbox."
+      },
+      "skip": "Overslaan",
+      "install": "Gekozen plugins installeren ({count})",
+      "results": "Wat er gebeurde",
+      "outcome": {
+        "installed": "Geïnstalleerd",
+        "approval": "Wacht op goedkeuring",
+        "left": "Overgeslagen",
+        "failed": "Niet geïnstalleerd"
+      },
+      "done": "De instelling is klaar",
+      "doneHelp": "Geïnstalleerde plugins starten na een herstart, die je op de pagina Plugins kunt aanvragen. Plugins staan uit tot je ze aanzet.",
+      "toPlugins": "Naar Plugins",
+      "finishFailed": "De instelling kon niet worden afgerond",
+      "catalogueFailed": "De plugincatalogus kon niet worden gelezen"
     }
   }
 }
