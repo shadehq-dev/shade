@@ -139,8 +139,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 
 - **Collection service** `shade/features/entries/server/collections.ts`: `saveEntry` (→ `save`, `saveLanguage`,
   `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
-  `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
-  without the `collections.*` check, for the layout facade.
+  `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives `list`, `create`, `save`, `publish`, `unpublish`, `remove`
+  and `restore` without the `collections.*` check, for the layout facade.
 - **The plugins' cache**: an immediate subscriber of the entry events (`server/events.ts`, `cache.entries`) clears the
   tags `collection:<slug>` and `entry:<slug>:<id>` of the plugins' cache (`../cache/README.md`) right after the commit.
 - **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
