@@ -8,6 +8,8 @@ export { column, resolveModel } from './model.ts'
 export { writtenByAi } from './ai-versions.ts'
 // Core previews (C14): a version, a draft too, in the published shape, for content delivery's preview read.
 export { previewEntryVersion } from './published.ts'
+// The OpenAPI document a read token gets (KA17): every public collection's published entry.
+export { publicCollectionSchemas } from './published.ts'
 export { entryBriefs, type EntryBrief } from './briefs.ts'
 export { recentEntries, type RecentEntry } from './recent.ts'
 export { titleOf } from './title.ts'

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createShadeClient, ShadeApiError } from '../../sdk/index.ts'
 
 function mockFetch(status: number, body: unknown) {
@@ -70,5 +70,23 @@ describe('createShadeClient', () => {
     expect(url.pathname).toBe('/api/v1/content/collections/team-members')
     expect(url.searchParams.get('where')).toBe('{"seniority":{"eq":"senior"}}')
     expect(url.searchParams.get('page')).toBe('1')
+  })
+})
+
+describe('createShadeClient with the types shade-types writes (KA17)', () => {
+  interface ShadeCollections {
+    'team-members': { name: string, seniority: 'junior' | 'senior' | null }
+  }
+
+  it('knows each collection\'s data by its slug, and still takes another slug or a type given by hand', async () => {
+    const fetch = mockFetch(200, { id: 'x', collection: 'team-members', data: { name: 'Ada', seniority: null } })
+    const client = createShadeClient<ShadeCollections>({ baseUrl: 'https://admin.test', token: 't', fetch })
+    const entry = await client.collection('team-members').get('ada')
+    expectTypeOf(entry.data).toEqualTypeOf<{ name: string, seniority: 'junior' | 'senior' | null }>()
+    expect(entry.data.name).toBe('Ada')
+    expectTypeOf(client.collection('other').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<Record<string, unknown>>()
+    expectTypeOf(client.collection<{ title: string }>('other').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<{ title: string }>()
+    // Without the types, every slug is a record, as before.
+    expectTypeOf(createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch }).collection('team-members').get).returns.resolves.toHaveProperty('data').toEqualTypeOf<Record<string, unknown>>()
   })
 })

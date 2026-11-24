@@ -30,6 +30,9 @@
     "./account": "./src/account.ts",
     "./links": "./src/links.ts"
   },
+  "bin": {
+    "shade-types": "./bin/shade-types.mjs"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "node ../../scripts/test-package.mjs"

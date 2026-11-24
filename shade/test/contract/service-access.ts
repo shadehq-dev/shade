@@ -373,6 +373,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   findConsentReceipts: checks('00000000-0000-4000-8000-000000000001'),
   eraseConsentReceipts: checks('00000000-0000-4000-8000-000000000001'),
   publicAddresses: open('published addresses only, which the site shows anyway'),
+  publicCollectionSchemas: open('reads no row: the shape of the published data of the public collections the caller may read, none for a caller who may read none (KA17)'),
   pluginConnections: open(`${PLUGIN_CONTEXT}; every open checks the streams of the plugin's network capability and every address, and the host's process threads are its only callers (decision 0010 point 28)`),
   withProcessConnections: open(`${PLUGIN_CONTEXT}; sets ctx.connections on a process's own context only, where each open checks the streams of the plugin's network capability (decision 0010 point 28)`),
   callBuildHook: open(`${PLUGIN_CONTEXT}; refuses any other context, then calls through pluginFetch's checks and keeps the call in that plugin's own build-hook log (decision 0017)`),

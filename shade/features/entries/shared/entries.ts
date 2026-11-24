@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
-import type { PublishedMedia } from '../../media/shared/index.ts'
+import { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
  * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with
@@ -130,6 +130,22 @@ export const PublishEntryInput = z.object({
   note: z.string().trim().max(200).optional()
 })
 export type PublishEntryInput = z.infer<typeof PublishEntryInput>
+
+/**
+ * A published entry of the collection `slug` as the content API answers it, with `data` its published data
+ * (`publishedDataSchema`): the shape of `PublishedEntry` for the OpenAPI document an instance gives a read token (KA17).
+ */
+export function publishedEntrySchema(slug: string, data: z.ZodType): z.ZodObject {
+  return z.object({
+    id: Id,
+    collection: z.literal(slug),
+    data,
+    media: z.record(z.string(), PublishedMedia),
+    links: z.record(z.string(), z.string()),
+    publishedAt: Timestamp,
+    updatedAt: Timestamp
+  })
+}
 
 /** A published entry as the read API returns it to the site build. */
 export interface PublishedEntry<T = Record<string, unknown>> {

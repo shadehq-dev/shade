@@ -1,8 +1,8 @@
 import { and, asc, count, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
-import { columnName, propertyName } from '../shared/index.ts'
-import { EntryFilter, PublishedEntryListQuery, PublishedSummaryQuery, type PublishedEntry, type PublishedSummary } from '../shared/entries.ts'
+import { columnName, listCollections, propertyName, publishedDataSchema } from '../shared/index.ts'
+import { EntryFilter, PublishedEntryListQuery, PublishedSummaryQuery, publishedEntrySchema, type PublishedEntry, type PublishedSummary } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -251,6 +251,18 @@ export async function listPublicEntries(
   const total = await countPublished(ctx.db, model, condition)
   await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true, locale)
   return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
+}
+
+/**
+ * The published entry of every collection with a public API the actor may read, as the content API answers it
+ * (KA17): for the OpenAPI document an instance gives a read token, from which `shade-types` writes a frontend's types.
+ * Sorted by slug; a collection the token may not read is left out, as its list would be NOT_FOUND.
+ */
+export function publicCollectionSchemas(ctx: ServiceContext): { slug: string, entry: z.ZodObject }[] {
+  return listCollections()
+    .filter(collection => collection.publicApi && checkCan(ctx.actor, `collections.${collection.slug}.read` as Action))
+    .sort((a, b) => a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)
+    .map(collection => ({ slug: collection.slug, entry: publishedEntrySchema(collection.slug, publishedDataSchema(collection)) }))
 }
 
 /** A plain field of `model` by its path (`seo.noindex`, through groups), or null. */

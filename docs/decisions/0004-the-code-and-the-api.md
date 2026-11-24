@@ -271,6 +271,18 @@ What changed against the old records:
     the document. No dependency, and a route cannot drift from its description. The public and user routes of enabled
     trusted plugins are in it (old 0053); untrusted plugins' routes stay out. Responses are described in words until
     their types become Zod schemas.
+
+    With a token the content API takes (on the `public` container role a read token only), the document also gives
+    the answers of the collection reads (`/api/v1/content/collections/{slug}` and `/{slug}/{idOrSlug}`, KA17): the
+    published entry of each collection with a public API that token may read, from the schema its data is checked
+    with (`publishedDataSchema`: only `publicApi.fields`; a relation an id or, with `depth`, the related entry, null
+    when not published), told apart by `collection`, answered `private, no-store`; an invalid token is 401. Without a
+    token the document stays as it was and shows no instance's content model: the field names of an instance's
+    collections are shown only to a token that may read them. A frontend's types are
+    written from it by `shade-types`, the command of `@shadestack/client` (`--url`, `--token` or `SHADE_API_URL` and
+    `SHADE_TOKEN`), as `ShadeCollections` for `createShadeClient<ShadeCollections>(…)`; no new dependency, and no
+    `shade types` command in the container, since a frontend's developer seldom has a shell on the instance. The
+    contract snapshot (point 15) holds core's collections only, and core has none built in, so it does not change.
 17. **The architecture rules** (`AGENTS.md`), unchanged: thin routes; every service takes a `ServiceContext` and checks
     permission first; input validated with Zod; writes in one transaction with an audit entry; errors as `ShadeError`
     codes; deny by default.
@@ -721,3 +733,4 @@ What changed against the old records:
 - 18 November 2026: point 5 gets the business layer between foundation and content ([0055](0055-the-business-layer.md)); the map follows with its first batch (Dimitri).
 - 18 November 2026: forms left core for the forms plugin: no `forms` feature (so no switch, route or queue for it in point 20.5), no forms intake on `routes/user.ts`, and the entries part's `forms` table is no longer referenceable (batch E3a).
 - 24 November 2026: the `publishing` feature and layer are `content-delivery` (batch S5, point 18; the layer list in point 5 follows).
+- 24 November 2026: point 16 gives a read token the collection reads' answers, from which `shade-types` writes a frontend's types (KA17); without a token the document is unchanged.

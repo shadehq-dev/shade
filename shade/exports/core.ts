@@ -124,6 +124,7 @@ export * from '../features/ai/server/ai-changes.ts'
 export * from '../features/audit/server/audit.ts'
 export * from '../features/audit/server/refusals.ts'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'
+export { publicCollectionSchemas } from '../features/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
   createEntry,

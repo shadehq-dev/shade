@@ -20,7 +20,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`), and
     `listPublishedSummaries`, the light read for lists of addresses: id, slug, title, dates and named plain fields
     in one query per collection and language, without populate, media or links (read and publish speed RP2;
-    `shade/test/features/entries/server/published.test.ts`).
+    `shade/test/features/entries/server/published.test.ts`). `publicCollectionSchemas` gives the published entry
+    of each public collection an actor may read, for the OpenAPI document a read token gets (KA17, decision 0004
+    point 16), from `publishedDataSchema` (`shared/zod.ts`: only `publicApi.fields`; a relation an id or the
+    populated entry) and `publishedEntrySchema` (`shared/entries.ts`); `@shadestack/client`'s `shade-types` writes a
+    frontend's types from it.
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
     read in, the row lock) and `validate.ts` (entry data, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).

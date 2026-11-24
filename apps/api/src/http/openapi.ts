@@ -125,6 +125,29 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
   }
 }
 
+const COLLECTION_LIST = '/api/v1/content/collections/{slug}'
+const COLLECTION_ENTRY = '/api/v1/content/collections/{slug}/{idOrSlug}'
+
+/**
+ * The document as a read token gets it (KA17, decision 0004 point 16): the content API's collection reads answer the
+ * published entry of each public collection the token may read (`publicCollectionSchemas`), told apart by
+ * `collection`, so a frontend's types can be written from it (`shade-types`). A copy: the document without a token,
+ * which shows no instance's content model, is kept as it is.
+ */
+export function withCollections(document: JsonSchema, collections: readonly { slug: string, entry: z.ZodObject }[]): JsonSchema {
+  const [first, ...rest] = collections.map(collection => collection.entry)
+  if (!first) return document
+  const entry = rest.length ? z.discriminatedUnion('collection', [first, ...rest]) : first
+  const list = z.object({ items: z.array(entry), total: z.number().int(), page: z.number().int(), perPage: z.number().int() })
+  const paths = document.paths as Record<string, Record<string, JsonSchema>>
+  const answering = (path: string, schema: z.ZodType) => {
+    const operation = paths[path]!.get!
+    const responses = { ...operation.responses as JsonSchema, '2XX': { description: 'Done', content: { 'application/json': { schema: answerSchemaOf(schema) } } } }
+    return { ...paths[path], get: { ...operation, responses } }
+  }
+  return { ...document, paths: { ...paths, [COLLECTION_LIST]: answering(COLLECTION_LIST, list), [COLLECTION_ENTRY]: answering(COLLECTION_ENTRY, entry) } }
+}
+
 let cached: DescribedRoute[] | null = null
 /** The last document, and what it was built for: the plugins loaded and which of them are described (on, not untrusted). */
 let lastDocument: { plugins: readonly ShadePlugin[], described: string, document: JsonSchema } | null = null

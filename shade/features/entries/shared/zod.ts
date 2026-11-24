@@ -59,6 +59,44 @@ export function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.Zo
   return withPresence(result.value.nullable(), mode, field.defaultValue ?? null)
 }
 
+/** A related entry as `depth` gives it in the content API: its id, its collection and its published data. */
+const PopulatedEntry = z.object({ id: Id, collection: z.string(), data: z.record(z.string(), z.unknown()) })
+
+/**
+ * The data of a published entry as the content API answers it (KA17, decision 0004 point 16), for the OpenAPI
+ * document an instance gives a read token: only `publicApi.fields` (every field when it names none), as checked when
+ * published. A relation is the related entry's id or, with `depth`, the entry itself (`{ id, collection, data }`);
+ * one that is not published reads null.
+ */
+export function publishedDataSchema(collection: Pick<CollectionConfig, 'fields' | 'publicApi'>): z.ZodType {
+  const shown = collection.publicApi && collection.publicApi.fields ? new Set<string>(collection.publicApi.fields) : null
+  return publishedObject(collection.fields.filter(field => !shown || shown.has(field.name)), false)
+}
+
+function publishedObject(fields: readonly FieldDescriptor[], withId: boolean): z.ZodType {
+  const shape: Record<string, z.ZodType> = {}
+  for (const field of fields) shape[field.name] = publishedField(field)
+  if (withId) shape.id = Id.optional()
+  return z.strictObject(shape)
+}
+
+function publishedField(field: FieldDescriptor): z.ZodType {
+  if (field.kind === 'relation') {
+    const related = z.union([Id, PopulatedEntry])
+    return field.many ? z.array(related) : related.nullable()
+  }
+  const result = fieldType(field).schema(field, {
+    mode: 'publish',
+    required: !!field.required,
+    object: fields => publishedObject(fields, false),
+    item: fields => publishedObject(fields, true),
+    presence: (schema, fallback) => withPresence(schema, 'publish', fallback)
+  })
+  if ('complete' in result) return result.complete
+  if (result.list || field.required) return result.value
+  return result.value.nullable()
+}
+
 /**
  * Missing values: `patch` leaves them missing; otherwise they take `fallback` (copied per parse, so defaults are
  * never shared between entries). The fallback is validated like a provided value (`prefault`), so a missing
