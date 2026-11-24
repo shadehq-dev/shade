@@ -279,6 +279,11 @@ const Env = z.object({
    */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
   /**
+   * The plugin catalogue (decision 0007 point 10): a folder in the image with plugin packages and `purposes.json`, from
+   * which a new instance's first-run step asks what the site is for. Empty: no such step.
+   */
+  SHADE_PLUGIN_CATALOGUE: z.string().default(''),
+  /**
    * Usage limits per instance (decision 0002 point 17): the operator's, read only from the environment so no admin raises their
    * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
    * month and never refused.
@@ -471,6 +476,8 @@ export interface Config extends Env {
    * packages are left out at start (reason `approval`).
    */
   pluginApprovals: boolean
+  /** `SHADE_PLUGIN_CATALOGUE`: the plugin catalogue's folder (decision 0007 point 10), or null when it isn't set. */
+  pluginCatalogue: string | null
   /** Where visitors reach `/api/v1/account`, without trailing slash: SHADE_ACCOUNT_URL, else SHADE_API_URL. */
   accountUrl: string
   /** `SHADE_ACCOUNT_COOKIE_DOMAIN`: the parent domain of the user cookie, or undefined for the user address's host only. */
@@ -830,6 +837,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
+    pluginCatalogue: value.SHADE_PLUGIN_CATALOGUE || null,
     limits: Object.fromEntries(Object.entries({
       'storage': value.SHADE_LIMIT_STORAGE_MB,
       'database': value.SHADE_LIMIT_DATABASE_MB,

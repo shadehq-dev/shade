@@ -47,6 +47,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0033_editorial_out` | Drops `scheduled_publications`, `review_requests`, `releases`, `release_entries` and `entry_outdated_translations` | Scheduled publish, review requests, releases and translation state leave core for the editorial plugin, which keeps its own tables, prefixed `editorial_` (decision 0049 point 3, batch E4, 19 November 2026): a step of its own, so neither step is a rename |
 | `0034_upgrades_backup_id` | `upgrade_history.backup_id`: the backup taken before the upgrade's migrations, or null | The Updates card's history shows each upgrade with its backup (decision 0002 point 6, batch UP1, 24 November 2026) |
 | `0035_plugin_staged_and_previous_packages` | New tables `plugin_staged_packages` (a package made for a later SHADE, with what was agreed to) and `plugin_previous_packages` (the version an update or a switch replaced, with its capability states) | Plugin updates: staged builds switched in at SHADE's start, and switching back one version while its data still fits (decision 0002 point 6, batch UP2, 24 November 2026) |
+| `0036_plugin_manager_setup` | `plugin_setup`: one row once the first-run plugin step was gone through or skipped | The first-run step asks what the site is for once (decision 0007 point 10, batch RL1, 24 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

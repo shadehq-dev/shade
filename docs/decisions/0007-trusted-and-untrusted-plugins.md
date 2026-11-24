@@ -313,6 +313,18 @@ What changed against the old records:
    A trusted plugin could still patch the API's process from its own code; that freedom is kept on purpose (14
    November 2026).
 
+10. **A plugin catalogue for the first run.** The operator may put a folder of plugin packages in the image
+   (`SHADE_PLUGIN_CATALOGUE`): one `<name>.json` per package and `purposes.json`, which names what a site may be for,
+   the packages each purpose preselects and the packages always offered. While no plugin is installed, the admin's
+   dashboard leads an admin to a first-run step (`/setup`) that asks what the site is for, preselects those packages
+   and lets the admin change them. Each chosen package then goes the way a manual upload of its file goes, one at a
+   time, after the chosen ones it requires: the same check, consent screen and trust, so an untrusted package shows as
+   it would on upload, never hidden. Skipping, or going through it, ends the step for good (`plugin_setup`). Core
+   reads only the folder (no outside call) and names no plugin: the names and the purposes' texts are the
+   catalogue's. The SHADE workspace's release step builds the catalogue from the official plugins' signed packages
+   (`scripts/plugin-catalogue.mjs`: content, a shop and bookings, with one package always offered; the plan's "Decided ahead",
+   row Release, 18 November 2026), not yet wired into a release (batch RL1, 24 November 2026).
+
 **Prior art: Cloudflare's EmDash** (MIT, Astro-based, 1.0 in September 2026), which also runs on Node without
 Cloudflare's services: native plugins in the main process with full access, shipped with a redeploy; sandboxed plugins
 installed from the admin with only the capabilities approved in a consent dialog (new ones in an update approved again),
@@ -383,6 +395,7 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | A switched-off plugin's schedules still running | Schedules of a plugin that is off wait | `shade/test/kernel/schedules/scheduler.test.ts`: "skips schedules of plugins that are off" |
 | Someone other than an admin installing, switching or removing plugins | `plugins.manage`, admins only, no custom role, never a plugin | `plugins.test.ts`: "leaves plugin management to admins" |
 | One failing plugin leaving others half-registered | Loading is all or nothing per plugin, and keeps those loaded before | `loader.test.ts`: "is all-or-nothing: a failing plugin leaves nothing registered", "keeps the plugins loaded before when registering fails halfway" |
+| A catalogue package installing without its checks or consent | The step fetches each file as the operator put it there and sends it through the upload's routes: the same check, consent and trust; only a name the folder lists is read, never a path from the request | `shade/test/features/plugin-manager/server/catalogue.test.ts`: "lists each package with the path a manual upload of it takes", "gives a package’s file exactly as it is, and only one the folder lists"; e2e `plugin-setup.spec.ts`: "a new instance asks what the site is for, preselects plugins and installs each through its install screen" |
 
 Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 
@@ -445,3 +458,5 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   C6): the Status says built, and point 7's list no longer names them as to be built.
 - 18 November 2026: principles review (Dimitri): point 3 adds that a provider is named only in its driver.
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): no key is trusted by default; the official plugins' public key is published, and any operator may sign a build with a key of their own.
+- 24 November 2026: point 10 added, the plugin catalogue and the first-run step (batch RL1; the plan's "Decided ahead",
+  row Release).

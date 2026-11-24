@@ -8,6 +8,16 @@ const confirm = useConfirm()
 
 useSeoMeta({ title: () => t('app.dashboard.title') })
 
+// A new instance's first-run plugin step (decision 0007 point 10): while it is to come, the dashboard leads there. A
+// catalogue that can't be read is said, and the dashboard still opens.
+if (can('plugins.manage')) {
+  try {
+    if (await $fetch<unknown>('/api/plugins/setup')) await navigateTo('/setup', { replace: true })
+  } catch (error) {
+    toast.add({ title: t('pluginManager.setup.catalogueFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
 /**
  * The dashboard (decision 0009 point 22): the editor's layout of modules (their own, else the instance's default, else the
  * built-in one: the greeting, then every module in the default layout), on a 12-column grid. Customize (step D2)

@@ -187,6 +187,7 @@ export * from '../features/plugin-manager/server/packages.ts'
 export { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../features/plugin-manager/server/package-versions.ts'
 export * from '../features/plugin-manager/server/plugin-pages.ts'
 export * from '../features/plugin-manager/server/admin-parts.ts'
+export { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue, type CatalogueConfig } from '../features/plugin-manager/server/catalogue.ts'
 export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info.ts'
 // The approval flow (decision 0007 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
 export { approvalPasskeyOptions, approvalReview, approvePluginPackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokePluginApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../features/plugin-manager/server/approvals.ts'

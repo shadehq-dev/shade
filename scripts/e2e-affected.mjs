@@ -69,7 +69,7 @@ export const FEATURE_SPECS = {
   // Numbering (decision 0055 point 7.7): no screen; commerce's checkout and invoices use it.
   'numbering': [],
   'paths': ['entries', 'frontends'],
-  'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
+  'plugin-manager': ['plugin-setup', 'plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
   'presence': ['presence'],
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
@@ -104,7 +104,7 @@ export const CONTROLLER_FEATURES = {
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
-  'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'],
+  'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'], 'plugin-setup': ['plugin-setup'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
   'programs': ['programs'], 'settings': ['settings'], 'status': ['status'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']

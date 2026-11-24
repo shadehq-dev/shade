@@ -253,6 +253,13 @@
       "when": 1795523437195,
       "tag": "0035_plugin_staged_and_previous_packages",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795528173076,
+      "tag": "0036_plugin_manager_setup",
+      "breakpoints": true
     }
   ]
 }
