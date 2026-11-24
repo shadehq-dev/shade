@@ -21,12 +21,12 @@
     "@shadestack/tree": "workspace:*"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^6.0.0",
-    "@sveltejs/kit": "3.1.1",
+    "@sveltejs/adapter-node": "^6.0.4",
+    "@sveltejs/kit": "3.3.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.6",
     "svelte": "^5.57.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.8"
   }
 }

@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "astro": "^7.4.6",
+    "astro": "^7.4.12",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

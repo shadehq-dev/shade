@@ -12,12 +12,12 @@
     "test": "node --test test/"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.11",
+    "@astrojs/node": "^11.1.13",
     "@shadestack/astro": "workspace:*",
     "@shadestack/client": "workspace:*",
     "@shadestack/expressions": "workspace:*",
     "@shadestack/render": "workspace:*",
-    "astro": "^7.4.6"
+    "astro": "^7.4.12"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
