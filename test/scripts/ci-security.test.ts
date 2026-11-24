@@ -4,18 +4,20 @@ import { describe, expect, it } from 'vitest'
 import { GITLEAKS, TRIVY } from '../../scripts/security-scan.mjs'
 
 /*
- * The CI jobs of decision 0019 (.github/workflows/ci.yml, `security` and `image`), read as text: GitHub Actions
- * cannot run them while it is off, so what they must keep is checked here. A job is the block under its two-space
- * key, a step each `- ` at six spaces in it.
+ * The CI jobs of decision 0019 (`security` in .github/workflows/ci.yml, `image` in full.yml), read as text: GitHub
+ * Actions cannot run them while it is off, so what they must keep is checked here. A job is the block under its
+ * two-space key, a step each `- ` at six spaces in it.
  */
 
 // Git may check the file out with CRLF line ends on Windows.
-const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/ci.yml', import.meta.url)), 'utf8').replaceAll('\r\n', '\n')
+const read = (file: string) => readFileSync(fileURLToPath(new URL(`../../.github/workflows/${file}`, import.meta.url)), 'utf8').replaceAll('\r\n', '\n')
+const workflows = { security: read('ci.yml'), image: read('full.yml') }
 
 /** The steps of a job, each as its text. */
-function steps(job: string): string[] {
+function steps(job: keyof typeof workflows): string[] {
+  const workflow = workflows[job]
   const start = workflow.search(new RegExp(`^  ${job}:\\s*$`, 'm'))
-  if (start < 0) throw new Error(`No job ${job} in ci.yml`)
+  if (start < 0) throw new Error(`No job ${job}`)
   const rest = workflow.slice(start + 1)
   const end = rest.search(/^ {2}[a-z][\w-]*:\s*$/m)
   const block = end < 0 ? rest : rest.slice(0, end)

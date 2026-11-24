@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 /*
  * The image build (apps/api/Dockerfile, decision 0020) copies only the five workspace packages it needs: the API, the
- * admin, core (shade/, with the plugin SDK inside it) and packages/svg. The frontend kit (packages/), the starters and
- * the browser tests (e2e/) stay out of the build context, so they can move or change without touching the image.
+ * admin, core (shade/, with the plugin SDK inside it) and packages/svg. The browser tests (e2e/) stay out of the build
+ * context, and so would any other package or a starter (the frontend kit's are in shade-frontend, decision 0020 point 5),
+ * so they can move or change without touching the image.
  */
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
