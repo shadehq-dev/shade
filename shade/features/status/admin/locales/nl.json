@@ -1,0 +1,49 @@
+{
+  "status": {
+    "title": "Systeemstatus",
+    "intro": "Hoe deze omgeving ervoor staat: achtergrondwerk, de wachtrijen, de ruimte die ze gebruikt, back-ups en de e-mails van vandaag.",
+    "refresh": "Vernieuwen",
+    "collectedAt": "Opgehaald {when}.",
+    "worker": {
+      "title": "Achtergrondwerk",
+      "running": "Draait",
+      "stopped": "Draait niet",
+      "here": "Draait in deze container.",
+      "lastSeen": "Laatste hartslag {when} van {worker}.",
+      "never": "Geen workercontainer heeft de afgelopen dag geantwoord. Start een container met SHADE_API_ROLE=worker."
+    },
+    "queues": {
+      "title": "Wachtrijen",
+      "help": "Taken die nu wachten, en de taken die het de afgelopen 7 dagen opgaven.",
+      "waiting": "{count} wachtend",
+      "oldest": "oudste aan de beurt {when}",
+      "failed": "{count} opgegeven deze week",
+      "none": "Er zijn geen wachtrijen."
+    },
+    "space": {
+      "title": "Gebruikte ruimte",
+      "database": "Database",
+      "storage": "Media en bestanden",
+      "of": "{used} van {max}",
+      "noLimit": "{used}, geen limiet",
+      "help": "Media en bestanden worden geteld uit wat SHADE opslaat; de schijven van de server bewaakt wie hem beheert."
+    },
+    "backups": {
+      "title": "Laatste back-up",
+      "off": "Er is geen back-updoel ingesteld, dus SHADE maakt geen back-ups. Wie je server beheert stelt er een in.",
+      "none": "Er is nog geen back-up gemaakt.",
+      "ok": "Gelukt",
+      "failed": "Mislukt",
+      "at": "Klaar {when}.",
+      "lastGood": "Laatste goede back-up {when}.",
+      "stale": "Er is de afgelopen 26 uur geen back-up gelukt.",
+      "settings": "Back-upinstellingen"
+    },
+    "emails": {
+      "title": "E-mails vandaag",
+      "sent": "Verstuurd",
+      "bounced": "Gebounced",
+      "help": "Sinds middernacht in de tijdzone van de site, lijstmail meegeteld. Een gebouncede e-mail is ook verstuurd."
+    }
+  }
+}

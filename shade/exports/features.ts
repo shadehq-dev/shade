@@ -40,6 +40,7 @@ import presence from '../features/presence/feature.ts'
 import preview from '../features/preview/feature.ts'
 import privacy from '../features/privacy/feature.ts'
 import programs from '../features/programs/feature.ts'
+import status from '../features/status/feature.ts'
 import providers from '../features/providers/feature.ts'
 import contentDelivery from '../features/content-delivery/feature.ts'
 import queue from '../features/queue/feature.ts'
@@ -94,6 +95,7 @@ registerFeatures({
   preview,
   privacy,
   programs,
+  status,
   providers,
   'content-delivery': contentDelivery,
   queue,

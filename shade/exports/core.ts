@@ -197,6 +197,8 @@ export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability
 export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
 // Usage limits per instance (decision 0002 point 17): the operator's limits, the Usage card and the counts.
 export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../features/limits/server/index.ts'
+// The System status page (decision 0019 point 11.8): one collector over queues, the worker, sizes, backups and emails.
+export { getSystemStatus, type SystemStatusOptions } from '../features/status/server/index.ts'
 // Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
 export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../features/backups/server/index.ts'
 // Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.

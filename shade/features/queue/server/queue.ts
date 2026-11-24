@@ -383,6 +383,16 @@ export async function failedJobsOfFeature(db: DbOrTx, feature: string, since: Da
 }
 
 /**
+ * How many jobs gave up since `since`, per queue, for the System status page (decision 0019 point 11.8). Bounded by the
+ * outbox's retention (7 days by default).
+ */
+export async function failedJobsByQueue(db: DbOrTx, since: Date): Promise<{ queue: string, failed: number }[]> {
+  return db.select({ queue: queueOutbox.queue, failed: count() }).from(queueOutbox)
+    .where(and(eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
+    .groupBy(queueOutbox.queue)
+}
+
+/**
  * Whether the event whose id is `eventId` (a column of the caller's query) still has a delivery waiting or running
  * (decision 0051 point 4): the events' retention keeps such an event until it is delivered or given up.
  */

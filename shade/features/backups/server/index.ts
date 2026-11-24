@@ -5,7 +5,7 @@ import './alerts.ts'
 
 export { applyRetention, runBackup, type BackupOptions, type BackupTarget } from './backup.ts'
 export { backupSchedules, isBackupDue, BACKUPS_CHECK_EVERY_MS, BACKUPS_DUE_EVERY_MS, REHEARSAL_EVERY_MS, type BackupScheduleOptions } from './schedules.ts'
-export { checkBackups, getBackupStatus } from './status.ts'
+export { checkBackups, getBackupStatus, readBackupStatus } from './status.ts'
 export { provideManualBackup, requestBackupNow } from './manual.ts'
 export { getBackupOverview, readBackupSettings, updateBackupSettings, type BackupEnvironment } from './settings.ts'
 export { runRehearsal, type RehearsalOptions } from './rehearsal.ts'

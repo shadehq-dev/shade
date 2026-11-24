@@ -69,6 +69,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   takeDataResult: checks({ kind: 'backup', action: 'backups.download' }, {}, {}),
   getBackupOverview: checks({ enabled: true, rehearsalEnabled: false, defaults: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } }),
   getBackupStatus: checks(true),
+  getSystemStatus: checks({ here: false, backups: false }),
   runBackup: checks({}),
   runRehearsal: checks({}),
   updateBackupSettings: checks({}, { enabled: true, rehearsalEnabled: false, defaults: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } }),
