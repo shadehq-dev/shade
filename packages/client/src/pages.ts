@@ -34,8 +34,8 @@ export interface SiteReads {
   canvas(token: string): Promise<PublishedPage>
 }
 
-/** Core's read client with the site's pages. */
-export type SiteClient = Omit<ShadeClient, 'site'> & SiteReads
+/** Core's read client with the site's pages; `Collections`: the collection types `shade-types` writes (KA17). */
+export type SiteClient<Collections extends object = Record<never, never>> = Omit<ShadeClient<Collections>, 'site'> & SiteReads
 
 export interface SiteClientOptions extends ShadeClientOptions {
   /** The plugin whose read models give the site's pages: the official website plugin unless they come from another. */
@@ -45,10 +45,13 @@ export interface SiteClientOptions extends ShadeClientOptions {
 /** The plugin that gives a site its pages when the client is not told another (`pagesPlugin`). */
 const DEFAULT_PAGES_PLUGIN = 'website'
 
-/** The site's read client: core's (`createShadeClient`) and the reads of the plugin that keeps its pages. */
-export function createSiteClient(options: SiteClientOptions): SiteClient {
+/**
+ * The site's read client: core's (`createShadeClient`) and the reads of the plugin that keeps its pages.
+ * `Collections`: the types `shade-types` writes, so `collection(slug)` knows each collection's data.
+ */
+export function createSiteClient<Collections extends object = Record<never, never>>(options: SiteClientOptions): SiteClient<Collections> {
   const { pagesPlugin, ...rest } = options
-  const client = createShadeClient(rest)
+  const client = createShadeClient<Collections>(rest)
   const at = `/${encodeURIComponent(pagesPlugin ?? DEFAULT_PAGES_PLUGIN)}` as const
   return {
     ...client,
@@ -63,12 +66,12 @@ export function createSiteClient(options: SiteClientOptions): SiteClient {
   }
 }
 
-/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */
-export function shadeFromEnv(env: Record<string, string | undefined>): SiteClient {
+/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only; `Collections` as `createSiteClient`'s. */
+export function shadeFromEnv<Collections extends object = Record<never, never>>(env: Record<string, string | undefined>): SiteClient<Collections> {
   const baseUrl = env.SHADE_API_URL
   const token = env.SHADE_API_TOKEN
   if (!baseUrl || !token) throw new Error('Set SHADE_API_URL and SHADE_API_TOKEN (an API token with read scope)')
-  return createSiteClient({ baseUrl, token })
+  return createSiteClient<Collections>({ baseUrl, token })
 }
 
 /**

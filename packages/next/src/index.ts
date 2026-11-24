@@ -31,9 +31,10 @@ export type { PreviewRead } from '@shadestack/client/preview'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 
-/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */
-export function shadeFromEnv(env: Record<string, string | undefined> = process.env): SiteClient {
-  return fromEnv(env)
+/** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only.
+ * `Collections`: the collection types `shade-types` writes (`shadeFromEnv<ShadeCollections>()`). */
+export function shadeFromEnv<Collections extends object = Record<never, never>>(env: Record<string, string | undefined> = process.env): SiteClient<Collections> {
+  return fromEnv<Collections>(env)
 }
 
 /**
