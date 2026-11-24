@@ -50,7 +50,12 @@ export class ShadeApiError extends Error {
   }
 }
 
-export interface ShadeClient {
+/**
+ * `Collections`: the collections a frontend reads, by slug, each with its published data
+ * (`{ 'team-members': { name: string, … } }`), as `shade-types` (`@shadestack/client`) writes them from the instance's
+ * OpenAPI document; none by default.
+ */
+export interface ShadeClient<Collections extends object = Record<never, never>> {
   /**
    * Settings, navigation and footer, in a language (the default when `locale` is missing), with what the plugins that
    * are on add (the website plugin's theme: `@shadestack/render`'s `PublishedTheme`).
@@ -64,9 +69,11 @@ export interface ShadeClient {
    */
   data(source: string, parameters?: Record<string, unknown>, locale?: string, page?: string): Promise<DataResult>
   /**
-   * Published entries of a collection with `publicApi`. Type the data with the collection definition:
-   * `shade.collection<EntryData<typeof teamMembers>>('team-members')`.
+   * Published entries of a collection with `publicApi`. A client given the types `shade-types` writes knows each
+   * collection's data by its slug (`shade.collection('team-members')`); otherwise type it with the collection
+   * definition (`shade.collection<EntryData<typeof teamMembers>>('team-members')`) or leave it a record.
    */
+  collection<Slug extends keyof Collections & string>(slug: Slug): CollectionClient<Collections[Slug]>
   collection<T = Record<string, unknown>>(slug: string): CollectionClient<T>
   /**
    * Full-text search over the published entries of the collections with a public API (decision 0005 point 12): word endings,
@@ -117,8 +124,11 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublishedEntry<T>>
 }
 
-/** Thin typed client for SHADE's content API (`/api/v1/content`). */
-export function createShadeClient(options: ShadeClientOptions): ShadeClient {
+/**
+ * Thin typed client for SHADE's content API (`/api/v1/content`). `Collections`: the types `shade-types` wrote for the
+ * instance's collections, so `collection(slug)` knows each one's data.
+ */
+export function createShadeClient<Collections extends object = Record<never, never>>(options: ShadeClientOptions): ShadeClient<Collections> {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch
 

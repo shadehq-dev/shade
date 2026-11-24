@@ -123,9 +123,13 @@ export function withSession(options: SessionOptions = {}): MiddlewareHandler<App
  * reports builds, and a program's token stay on the `admin` role, as the data API and MCP do. After `withToken('content')`.
  */
 export const readTokenOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const actor = c.var.ctx.actor
-  if (actor?.token?.kind !== 'read') throw unauthorized({ key: 'api.errors.readTokenRequired' }, 'A read token is required here')
+  assertReadToken(c.var.ctx)
   await next()
+}
+
+/** UNAUTHORIZED unless the context's actor is a read token (`readTokenOnly`; the OpenAPI document on the `public` role). */
+export function assertReadToken(ctx: ServiceContext): void {
+  if (ctx.actor?.token?.kind !== 'read') throw unauthorized({ key: 'api.errors.readTokenRequired' }, 'A read token is required here')
 }
 
 /** Token routes (site build read API, MCP): sets `ctx` from the bearer token, else 401. No cookies are read. */
