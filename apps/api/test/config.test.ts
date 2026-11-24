@@ -49,6 +49,14 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
 
+  it('reads SHADE_UPDATE_FEED_URL as no feed by default, and only an https address (batch UP3)', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).updateFeedUrl).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, SHADE_UPDATE_FEED_URL: '' }).updateFeedUrl).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, SHADE_UPDATE_FEED_URL: 'https://updates.example.org/shade.json' }).updateFeedUrl).toBe('https://updates.example.org/shade.json')
+    expect(refusal({ ...BASE, ...redis, SHADE_UPDATE_FEED_URL: 'http://updates.example.org/shade.json' }).join(' ')).toMatch(/SHADE_UPDATE_FEED_URL/)
+  })
+
   it('reads SHADE_SMTP_ALLOW_INTERNAL as off by default: an SMTP host inside the network is refused (security review S7)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).SHADE_SMTP_ALLOW_INTERNAL).toBe(false)

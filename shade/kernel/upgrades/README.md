@@ -30,7 +30,9 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   (`<container role>@<host>`), the backup taken before its migrations (`backup_id`, from the port's `taken()`; batch
   UP1) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
-  container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal.
+  container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal. A row whose
+  SHADE or plugin versions changed asks for one rebuild (`updateRebuildReason`, decision 0002 point 5, batch UP3):
+  `start.ts` passes its reason to the rebuild trigger; none for the first start or a start that only migrated.
 - **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataMigration`, `DataMigrationBatch`, `DataMigrationInput`),
   registry (`registerDataMigration`, `registerPluginDataMigration`, `registeredDataMigration(s)`, `dataMigrationIds`) and version rule
   (`queuesAgain`, `batchVersion`); the runner stays on the queue (`features/data-migrations`). A plugin's `contractAfter`
@@ -52,7 +54,9 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
 - `shade/test/kernel/upgrades/migrations.test.ts`: journals, core's and a plugin's pending migrations, an older image
   on a newer database, a database that never migrated, the history table names.
 - `shade/test/kernel/upgrades/history.test.ts`: the first row, no row for a plain restart, rows for a new SHADE or
-  plugin version, a plugin removed or a migration applied, one row for two containers at once.
+  plugin version, a plugin removed or a migration applied, one row for two containers at once; the rebuild reason
+  after an update (SHADE, plugins installed, updated and removed, none for the first start or migrations only, 200
+  characters at most).
 - `shade/test/kernel/upgrades/data-migrations.test.ts` (the version rule, `contractAfter`), `plan.test.ts` and
   `order.test.ts`; `shade/test/features/plugin-manager/server/packages.test.ts` (an update refused until its data
   migration is done), `apps/api/test/bootstrap/plugin-loading.test.ts` (left out at start) and

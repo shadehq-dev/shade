@@ -10,7 +10,8 @@ import { z } from 'zod'
 /** The largest release file read, in bytes. */
 export const MAX_RELEASE_FILE_BYTES = 512 * 1024
 
-const Version = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'Use a version such as 0.2.0').max(40)
+/** A SHADE or plugin version: 0.2.0, 1.0.0-beta.1. */
+export const Version = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'Use a version such as 0.2.0').max(40)
 const PluginName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40)
 
 /** One step an operator takes for a release: in English, as the changelog; for every instance, or only those running one of `plugins`. */

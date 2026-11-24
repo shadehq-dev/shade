@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import { listUpgrades, recordUpgrade, type UpgradeReport } from '../../../kernel/upgrades/index.ts'
+import { listUpgrades, recordUpgrade, updateRebuildReason, type UpgradeRecord, type UpgradeReport } from '../../../kernel/upgrades/index.ts'
 
 describe('the upgrade history (decision 0002 point 6)', () => {
   let test: TestDatabase
@@ -61,5 +61,41 @@ describe('the upgrade history (decision 0002 point 6)', () => {
     await recordUpgrade(test.db, report())
     const rows = await Promise.all([recordUpgrade(test.db, report({ shadeVersion: '0.2.0' })), recordUpgrade(test.db, report({ shadeVersion: '0.2.0' }))])
     expect(rows.filter(Boolean)).toHaveLength(1)
+  })
+})
+
+describe('the rebuild after an update (decision 0002 point 5)', () => {
+  const row = (over: Partial<UpgradeRecord> = {}): UpgradeRecord => ({
+    id: 'row-1',
+    shadeFrom: '0.1.0',
+    shadeTo: '0.1.0',
+    pluginsFrom: { shop: '1.0.0' },
+    pluginsTo: { shop: '1.0.0' },
+    migrations: { core: [], plugins: {} },
+    ranBy: 'admin@abc123',
+    backupId: null,
+    ranAt: new Date('2026-11-24T12:00:00Z'),
+    ...over
+  })
+
+  it('asks for a rebuild when the SHADE version changed, naming both versions', () => {
+    expect(updateRebuildReason(row({ shadeTo: '0.2.0' }))).toBe('update: SHADE 0.1.0 to 0.2.0')
+  })
+
+  it('asks for a rebuild when a plugin was installed, updated or removed', () => {
+    expect(updateRebuildReason(row({ pluginsFrom: { shop: '1.0.0', forms: '1.0.0' }, pluginsTo: { shop: '1.1.0', website: '2.0.0' } })))
+      .toBe('update: shop 1.0.0 to 1.1.0, website 2.0.0 installed, forms 1.0.0 removed')
+  })
+
+  it('asks for none on the first start or when only migrations ran', () => {
+    expect(updateRebuildReason(row({ shadeFrom: null, pluginsFrom: {} }))).toBeNull()
+    expect(updateRebuildReason(row({ migrations: { core: ['0036_x'], plugins: {} } }))).toBeNull()
+  })
+
+  it('keeps the reason to one line of at most 200 characters', () => {
+    const many = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`plugin-${index}`, '1.0.0']))
+    const reason = updateRebuildReason(row({ pluginsFrom: {}, pluginsTo: many }))
+    expect(reason?.length).toBeLessThanOrEqual(200)
+    expect(reason).toMatch(/^update: plugin-0 1\.0\.0 installed, /)
   })
 })

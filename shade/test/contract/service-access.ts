@@ -595,6 +595,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // The update preview and history (decision 0002 point 6, batch UP1): `upgrades.preview` and `upgrades.read`.
   listUpgradeHistory: checks(),
   previewUpdate: checks('{}', '0.1.0'),
+  updateNotice: checks({ feedUrl: null, current: '0.1.0' }),
   queueDataMigrations: open(`${CORE_WORK}: the worker queues the background data migrations it has not run, or has at a lower version, when it starts (decision 0002 point 6.1)`),
   relayOutbox: internal(`${CORE_WORK}: the worker's relay sends the outbox's jobs to the queue (decision 0010 point 19)`),
   featureErrorHours: internal('the errors of the schedules and jobs of each feature, for their measured health, read by the health service after its own check (decision 0004 point 20.6)'),

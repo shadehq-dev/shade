@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MAX_RELEASE_FILE_BYTES, type UpdatePreview, type UpgradeView } from '../../shared'
+import { MAX_RELEASE_FILE_BYTES, type UpdateNotice, type UpdatePreview, type UpgradeView } from '../../shared'
 
 /**
  * Settings card: updates (decision 0002 point 6, batch UP1). An admin chooses a release file
@@ -7,13 +7,18 @@ import { MAX_RELEASE_FILE_BYTES, type UpdatePreview, type UpgradeView } from '..
  * operator's steps for the releases in between, the migrations it will run, the installed plugins that won't run after
  * it, and the background tasks not done (POST /api/upgrades/preview; nothing changes, the preview is audited). Below it,
  * the update history (GET /api/upgrades): each update with its versions, the plugins that changed, the migrations
- * applied and the backup taken before them. Admins only (`upgrades.read`, `upgrades.preview`).
+ * applied and the backup taken before them. Above both, the update notice (batch UP3; GET /api/upgrades/notice): when
+ * the operator set a feed, whether it lists a newer SHADE; it only tells, nothing is downloaded or installed. Admins
+ * only (`upgrades.read`, `upgrades.preview`).
  */
 const { t } = useI18n()
 const toast = useToast()
 const can = useCan()
 
 const { data: history } = await useFetch<UpgradeView[]>('/api/upgrades', { default: () => [] })
+const { data: notice } = await useFetch<UpdateNotice>('/api/upgrades/notice')
+/** When the feed was last asked, as the notice's lines say it. */
+const checked = computed(() => (notice.value?.checkedAt ? formatDate(notice.value.checkedAt) : ''))
 const preview = ref<UpdatePreview | null>(null)
 const checking = ref(false)
 const input = ref<HTMLInputElement | null>(null)
@@ -53,6 +58,46 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
     variant="subtle"
     data-testid="upgrades"
   >
+    <section
+      v-if="notice"
+      class="flex flex-col gap-2 text-sm"
+      data-testid="upgrades-notice"
+      aria-live="polite"
+    >
+      <p v-if="!notice.feed" class="text-muted">
+        {{ t('upgrades.notice.off') }}
+      </p>
+      <UAlert
+        v-else-if="notice.newer"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-circle-arrow-up"
+        :title="t('upgrades.notice.newer', { version: notice.newer.version })"
+        :description="notice.newer.date ? t('upgrades.notice.released', { date: formatDay(notice.newer.date) }) : t('upgrades.notice.operator')"
+        data-testid="upgrades-notice-newer"
+      >
+        <template v-if="notice.newer.notes" #actions>
+          <UButton
+            :to="notice.newer.notes"
+            target="_blank"
+            rel="noopener noreferrer"
+            external
+            color="neutral"
+            variant="outline"
+            size="sm"
+            trailing-icon="i-lucide-external-link"
+            :label="t('upgrades.notice.notes')"
+          />
+        </template>
+      </UAlert>
+      <p v-else-if="notice.problem" class="text-muted" data-testid="upgrades-notice-problem">
+        {{ t(`upgrades.notice.problem.${notice.problem}`, { checked }) }}
+      </p>
+      <p v-else class="text-muted" data-testid="upgrades-notice-current">
+        {{ t('upgrades.notice.current', { checked }) }}
+      </p>
+    </section>
+
     <section v-if="can('upgrades.preview')" class="flex flex-col gap-3" :aria-labelledby="'upgrades-preview-title'">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 id="upgrades-preview-title" class="text-sm font-medium text-highlighted">

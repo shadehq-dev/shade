@@ -188,6 +188,7 @@ GET /api/tokens/:id/requests                                       401       401
 GET /api/tokens/actions                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/trash                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/upgrades                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/upgrades/notice                                           401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/accounts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/accounts/:id/roles                                        401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/accounts/roles                                            401       401  403    403    401  401   401  401       401         401 401       401        200
