@@ -12,7 +12,7 @@ import {
   setPluginSwitch,
   type TestDatabase
 } from '@shadestack/plugin-sdk/testing'
-import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, type Entry, type ServiceContext, type ShadePlugin } from '@shadestack/plugin-sdk/server'
+import { createEntry, getEntry, publishEntry, saveEntry, type Entry, type ServiceContext, type ShadePlugin } from '@shadestack/plugin-sdk/server'
 import type { CollectionConfig } from '@shadestack/plugin-sdk/shared'
 import entryProbe from './plugin.ts'
 import { PAGES, probeCollections } from './shared/collections.ts'
@@ -79,10 +79,6 @@ export async function getPage(ctx: ServiceContext, id: string): Promise<ProbePag
 
 export async function publishPage(ctx: ServiceContext, id: string, input: Parameters<typeof publishEntry>[3]): Promise<ProbePage> {
   return pageOf(await publishEntry(ctx, PAGES, id, input))
-}
-
-export async function deletePage(ctx: ServiceContext, id: string): Promise<void> {
-  await deleteEntry(ctx, PAGES, id)
 }
 
 /** Saves new content on a page's draft; returns the new version. */
