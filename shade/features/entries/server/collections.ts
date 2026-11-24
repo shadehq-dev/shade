@@ -1,7 +1,7 @@
 import { buildEntrySchema, columnName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
-import type { ListQuery, Paginated, ValidationIssue } from '../../../kernel/common.ts'
+import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
 import { and, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
@@ -27,7 +27,7 @@ import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prec
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
-import { listVersions, readVersion, readVersionIn } from './versions.ts'
+import { readVersion } from './versions.ts'
 import { populate } from './published.ts'
 import { trash } from './trash.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
@@ -740,26 +740,11 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
  */
 export const uncheckedEntries = {
   list: (ctx: ServiceContext, slug: string, query: EntryListOptions) => list(ctx, resolveModel(slug), query),
-  get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number, locale?: string }) => readOne(ctx, resolveModel(slug), id, options),
-  getSingleton: (ctx: ServiceContext, slug: string, options?: { locale?: string }) => readSingleton(ctx, resolveModel(slug), options),
   create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input),
   save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input),
   publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input),
   unpublish: (ctx: ServiceContext, slug: string, id: string) => unpublish(ctx, resolveModel(slug), id),
   remove: (ctx: ServiceContext, slug: string, id: string) => trash(ctx, resolveModel(slug), id),
-  listVersions: (ctx: ServiceContext, slug: string, id: string, query: z.input<typeof ListQuery>) => listVersions(ctx, resolveModel(slug), id, query),
-  getVersion: (ctx: ServiceContext, slug: string, id: string, versionId: string) => {
-    const model = resolveModel(slug)
-    return readVersion(ctx.db, model, keyOf(model, id), versionId)
-  },
-  /** A version with its text in `locale`, as `getEntryVersion` returns it (without the translations). */
-  /** A version as stored, its translations by language, read with `db` alone (for checks without an actor). */
-  readVersion: (db: DbOrTx, slug: string, id: string, versionId: string) => {
-    const model = resolveModel(slug)
-    return readVersion(db, model, keyOf(model, id), versionId)
-  },
-  getVersionIn: (ctx: ServiceContext, slug: string, id: string, versionId: string, locale: string | undefined) =>
-    readVersionIn(ctx.db, resolveModel(slug), id, versionId, locale),
   restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>
     restore(ctx, resolveModel(slug), id, versionId, input)
 }
