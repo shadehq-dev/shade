@@ -1,7 +1,7 @@
 import { and, count, desc, eq, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
-import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../publishing/shared/index.ts'
+import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../content-delivery/shared/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'

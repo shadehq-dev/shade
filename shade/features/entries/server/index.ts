@@ -6,7 +6,7 @@ export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishP
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, listPublishedSummaries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
 export { writtenByAi } from './ai-versions.ts'
-// Core previews (C14): a version, a draft too, in the published shape, for publishing's preview read.
+// Core previews (C14): a version, a draft too, in the published shape, for content delivery's preview read.
 export { previewEntryVersion } from './published.ts'
 export { entryBriefs, type EntryBrief } from './briefs.ts'
 export { recentEntries, type RecentEntry } from './recent.ts'

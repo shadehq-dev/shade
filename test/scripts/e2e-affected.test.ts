@@ -18,7 +18,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('runs a feature\'s specs, a changed spec itself, and a controller\'s specs', () => {
-    expect(e2eScope(['shade/features/publishing/server/frontends.ts', 'e2e/tests/media.spec.ts',
+    expect(e2eScope(['shade/features/content-delivery/server/frontends.ts', 'e2e/tests/media.spec.ts',
       'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS).specs)
       .toEqual(['frontends', 'history', 'media', 'previews', 'purge-targets', 'search', 'webhooks'])
     expect(e2eScope(['shade/fields/money/shared.ts'], SPECS).specs).toEqual(['entries', 'lists'])

@@ -74,7 +74,7 @@ export const FEATURE_SPECS = {
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
   'providers': ['email', 'settings'],
-  'publishing': ['frontends', 'history', 'purge-targets', 'previews'],
+  'content-delivery': ['frontends', 'history', 'purge-targets', 'previews'],
   'queue': ['webhooks', 'channels'],
   'realtime': ['visitor-account-routes', 'presence'],
   'references': ['media'],

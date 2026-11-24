@@ -534,21 +534,21 @@ export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
  * paths registry, preview tokens, rebuilds, and its own uses of media.
  */
-export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api.ts'
-export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild.ts'
+export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/content-delivery/server/read-api.ts'
+export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/content-delivery/server/rebuild.ts'
 // After the site's builder reports a build `succeeded`: the caches in front of the site are purged (decision 0017 point 11.2).
-export { purgeSiteCaches } from '../features/publishing/server/purge-targets.ts'
+export { purgeSiteCaches } from '../features/content-delivery/server/purge-targets.ts'
 // The one build-hook path (decision 0017): a plugin that keeps a site calls its build hook, lists the calls and takes
 // its builder's report through core's delivery log of every build hook.
 export { callBuildHook } from '../features/plugin-manager/server/build-hooks.ts'
-export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/publishing/server/build-hooks.ts'
+export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/content-delivery/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
 // Version-set previews (E4 point 4; experimental): the manifest's `previewSets`, a link of one of the plugin's sets,
 // its share links, and revoking one (its maker, or the plugin in its own context after its own manage check).
-export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../features/publishing/server/previews.ts'
-export type { PreviewSet, PreviewSetItem, PreviewSets } from '../features/publishing/server/preview-sets.ts'
+export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../features/content-delivery/server/previews.ts'
+export type { PreviewSet, PreviewSetItem, PreviewSets } from '../features/content-delivery/server/preview-sets.ts'
 // A plugin's preview link at a frontend's preview route (C14), experimental until a second plugin uses it.
-export { previewLinkFor } from '../features/publishing/server/previews.ts'
+export { previewLinkFor } from '../features/content-delivery/server/previews.ts'
 export type { PreviewTokenClaims } from '../kernel/ports.ts'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server/index.ts'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest.ts'

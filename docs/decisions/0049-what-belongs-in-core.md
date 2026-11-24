@@ -68,7 +68,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 8. (to be built) **Moving a part out needs its extension point first.** A part leaves core only once the platform offers what its plugin needs
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
    events for a finished build and a deleted media file), each built as a general extension point in its own change.
-   The events are built ([0051](0051-one-event-bus.md), 16 November 2026): `publishing.build.succeeded` and
+   The events are built ([0051](0051-one-event-bus.md), 16 November 2026): `content-delivery.build.succeeded` and
    `media.file.deleted`, which the purge hears and plugins may too. For the forms plugin (E3a, 18 November 2026) a
    plugin route may declare `personal: true` (session routes only: a signed-in team member's session, never an
    automation token, as core's `personal` routes, [0006](0006-accounts-roles-and-permissions.md) point 12), built; the
@@ -283,3 +283,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 18 November 2026: point 9.7 built with batch E2: the payments plugin, called by commerce through `requires` (0053 point 3, D8, built with it); point 9.9's incoming webhook verification stable, the payments plugin its second user.
 - 19 November 2026: notify's per-person channels are renamed notification methods (`registerNotificationMethod`…), freeing "channel" for the team's chats of [0056](0056-channels.md), which amends point 9.6 (Dimitri).
 - 19 November 2026: point 3's editorial workflow left core with batch E4: scheduled publish, review requests, releases and translation state are the editorial plugin's (`shade-plugin-editorial`), with core's extension points `publishMany`, `keptVersions`, version-set previews and the admin's `entryActions`, `entryChips` and `entryColumns`; the AI-publish guarantee stays in core, and the AI changes screen publishes and reverts on its own ([0012](0012-drafts-schedules-reviews-and-releases.md) amended).
+- 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18); the event is `content-delivery.build.succeeded`.

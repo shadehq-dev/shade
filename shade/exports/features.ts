@@ -40,7 +40,7 @@ import preview from '../features/preview/feature.ts'
 import privacy from '../features/privacy/feature.ts'
 import programs from '../features/programs/feature.ts'
 import providers from '../features/providers/feature.ts'
-import publishing from '../features/publishing/feature.ts'
+import contentDelivery from '../features/content-delivery/feature.ts'
 import queue from '../features/queue/feature.ts'
 import references from '../features/references/feature.ts'
 import realtime from '../features/realtime/feature.ts'
@@ -93,7 +93,7 @@ registerFeatures({
   privacy,
   programs,
   providers,
-  publishing,
+  'content-delivery': contentDelivery,
   queue,
   references,
   realtime,

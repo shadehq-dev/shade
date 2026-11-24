@@ -33,7 +33,7 @@ export {
   type PasswordHashLine,
   type PasswordHashOptions
 } from '../kernel/passwords.ts'
-export * from '../features/publishing/server/rebuild-trigger.ts'
+export * from '../features/content-delivery/server/rebuild-trigger.ts'
 export * from '../kernel/errors.ts'
 export * from '../kernel/read-capped.ts'
 // One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
@@ -151,16 +151,16 @@ export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0005 point 15).
-export * from '../features/publishing/server/frontends.ts'
-export * from '../features/publishing/server/previews.ts'
-export * from '../features/publishing/server/purge-targets.ts'
+export * from '../features/content-delivery/server/frontends.ts'
+export * from '../features/content-delivery/server/previews.ts'
+export * from '../features/content-delivery/server/purge-targets.ts'
 export * from '../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
 // The media references in a tree (a json field's scanner), for the apps.
 export { findMediaReferences } from '../fields/references.ts'
-export * from '../features/publishing/server/public.ts'
-export * from '../features/publishing/server/read-api.ts'
-export * from '../features/publishing/server/rebuild.ts'
+export * from '../features/content-delivery/server/public.ts'
+export * from '../features/content-delivery/server/read-api.ts'
+export * from '../features/content-delivery/server/rebuild.ts'
 export * from '../features/paths/server/index.ts'
 export * from '../features/settings/server/settings.ts'
 export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, setFeature } from '../features/settings/server/features.ts'

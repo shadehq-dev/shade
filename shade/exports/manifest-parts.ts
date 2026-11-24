@@ -31,7 +31,7 @@ import '../features/notify/server/manifest.ts'
 import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
 import '../features/plugin-manager/server/manifest.ts'
-import '../features/publishing/server/manifest.ts'
+import '../features/content-delivery/server/manifest.ts'
 // Plugins' jobs and the queue capability (decision 0003 point 8).
 import '../features/queue/server/manifest.ts'
 // Plugins' background data migrations (decision 0002 point 6.1).

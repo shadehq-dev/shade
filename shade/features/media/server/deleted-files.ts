@@ -5,7 +5,7 @@ import { defineEvent, emitEvents } from '../../events/server/index.ts'
 
 /*
  * A stored file was deleted (decision 0017 point 11.3; 0049's extension point D5, decision 0051): one event per file,
- * `media.file.deleted`, with its public address. Publishing's purge subscribes, so a CDN in front of the media files
+ * `media.file.deleted`, with its public address. Content delivery's purge subscribes, so a CDN in front of the media files
  * forgets it and an erased image (decision 0018) does not stay there; plugins may hear it too. Media names no part
  * above it.
  */

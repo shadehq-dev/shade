@@ -32,7 +32,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
     check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
     checked in tree fields until 7 November 2026 (components, embeds, roles, interactions, media types).
-  - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
+  - Links (`outside.ts`, `setEntryLinks`): content delivery registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable (the entries found held
     `FOR KEY SHARE` until the save commits, so a delete under way is waited for and then found gone), and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
@@ -173,7 +173,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `collections.website-pages.*`.
 - **Events** (decision 0051): `entries.entry.saved`, `.published` and `.unpublished`, which plugins hear in `on`, an
   untrusted plugin's in their ids view, through its sandbox. Only when something changed.
-- **Rebuilds**: asked for from the entries' events by publishing (`publishing/server/rebuild-events.ts`, decision
+- **Rebuilds**: asked for from the entries' events by publishing (`content-delivery/server/rebuild-events.ts`, decision
   0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
 - **Publishing several at once** (batch E4 point 1; `@shadestack/plugin-sdk/server`, experimental): `publishMany(ctx,

@@ -2,7 +2,7 @@
  * The helpers for an address an admin enters for a call out (a build hook, a webhook), browser-safe: a mask for showing
  * it (the rest usually holds a secret token), the redirect's target and the sentence a webhook's redirect gives.
  * `postWebhook` (`kernel/post-webhook.ts`) calls the address and the admin's forms show it by these. The build hook's
- * own rule and sentence are publishing's (`features/publishing/shared/build-hooks.ts`).
+ * own rule and sentence are content delivery's (`features/content-delivery/shared/build-hooks.ts`).
  */
 
 /**

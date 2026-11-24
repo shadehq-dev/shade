@@ -113,7 +113,7 @@ describe('the architecture checks', () => {
     expect(mayUse(PARTS, 'entries', 'kernel')).toBe(true)
     expect(mayUse(PARTS, 'data', 'entries')).toBe(true)
     expect(mayUse(PARTS, 'kernel', 'entries')).toBe(false)
-    expect(mayUse(PARTS, 'entries', 'publishing')).toBe(false)
+    expect(mayUse(PARTS, 'entries', 'content-delivery')).toBe(false)
     expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
   })
 
@@ -141,15 +141,15 @@ describe('the architecture checks', () => {
   it('finds a website part in core and every import of one (decision 0013)', () => {
     expect(movedParts(graph([
       ['features/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
-      ['features/publishing/server/public.ts', 'features/layout/server/index.ts', true],
+      ['features/content-delivery/server/public.ts', 'features/layout/server/index.ts', true],
       ['features/plugin-manager/server/plugins.ts', 'features/redirects/server/index.ts'],
       ['features/entries/server/collections.ts', 'features/data/server/index.ts']
     ]))).toEqual([
       'features/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
+      'features/content-delivery/server/public.ts -> features/layout/server/index.ts',
       'features/layout/server/index.ts',
       'features/pages/server/index.ts',
       'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
-      'features/publishing/server/public.ts -> features/layout/server/index.ts',
       'features/redirects/server/index.ts'
     ])
   })
@@ -201,11 +201,11 @@ describe('the architecture checks', () => {
     const sources: Record<string, string> = {
       'kernel/identity/identity.sql.ts': 'export const teamMembers = pgTable(\'team_members\', {})\nexport const idempotencyKeys = pgTable(\'idempotency_keys\', {})',
       'features/team/server/team.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
-      'features/publishing/server/previews.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
+      'features/content-delivery/server/previews.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
       'features/retention/server/retention.ts': 'import { idempotencyKeys } from \'../../../kernel/identity/identity.sql.ts\''
     }
     expect(tableImports({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', PARTS, () => true)).toEqual([
-      'features/publishing/server/previews.ts -> teamMembers (team)',
+      'features/content-delivery/server/previews.ts -> teamMembers (team)',
       'features/retention/server/retention.ts -> idempotencyKeys (kernel)'
     ])
   })
