@@ -1,0 +1,159 @@
+name: Release
+
+# A release (decision 0020, point 1): pushing a tag `v<version>` that matches SHADE_VERSION (shade/kernel/version.ts)
+# runs the full suites, checks the code, publishes SHADE's packages to npm under @shadestack from this run with npm
+# provenance, and builds, scans, starts and pushes the image to GitHub's container registry as
+# ghcr.io/shadehq-dev/shade:<version> and its channel (stable, or next for a prerelease). Nothing is published by hand.
+# By hand the workflow is a dry run: the packages are packed and checked, nothing is pushed or published.
+#
+# Repository secret (never stored in the repository): NPM_TOKEN, an npm automation token that may publish @shadestack.
+# The registry login for the image is the run's own GITHUB_TOKEN.
+#
+# The framework adapters (next, nuxt, sveltekit) have version lines of their own (decision 0009 point 7) and are released
+# alone with `pnpm release:packages --publish --adapter <name>`, in a workflow of their own when the first one needs it.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    # The browser tests, the framework lines, the starters and Better Auth's advisories (full.yml).
+    uses: ./.github/workflows/full.yml
+    permissions:
+      contents: read
+
+  verify:
+    name: The tag, lint, typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: version
+        name: The tag matches SHADE_VERSION
+        run: |
+          version="$(node -p "/SHADE_VERSION = '([^']+)'/.exec(require('fs').readFileSync('shade/kernel/version.ts', 'utf8'))[1]")"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "The tag ${GITHUB_REF_NAME} does not match SHADE_VERSION ${version}" >&2
+            exit 1
+          fi
+          case "${version}" in *-*) channel=next ;; *) channel=stable ;; esac
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "channel=${channel}" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm lint
+
+      - run: pnpm test
+
+  packages:
+    name: Check and publish the npm packages
+    needs: [full, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # npm provenance: the signed statement of which workflow run built each package.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      # registry-url writes the .npmrc that reads the token from NODE_AUTH_TOKEN, given to the publishing step only.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          registry-url: https://registry.npmjs.org/
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Dry run
+        if: github.event_name != 'push'
+        run: pnpm release:packages
+
+      - name: Publish
+        if: github.event_name == 'push'
+        run: pnpm release:packages --publish
+        env:
+          NPM_CONFIG_PROVENANCE: 'true'
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  image:
+    name: Build, scan, start and push the image
+    needs: [full, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/shadehq-dev/shade
+      VERSION: ${{ needs.verify.outputs.version }}
+      CHANNEL: ${{ needs.verify.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # Built once: the scans, the smoke test and the push all use this one image (old decision 0017).
+      - run: >-
+          docker build -f apps/api/Dockerfile
+          --label "org.opencontainers.image.version=${VERSION}"
+          --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+          --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+          -t "${IMAGE}:${VERSION}" .
+
+      # The same Trivy as the full run's: a high or critical finding with a fix stops the release.
+      - name: Trivy (the image)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          image --disable-telemetry --skip-version-check --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
+          --exit-code 1 "${IMAGE}:${VERSION}"
+
+      - name: Trivy (misconfiguration)
+        run: >-
+          docker run --rm -v "$PWD:/src:ro"
+          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          config --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 /src
+
+      - name: Smoke test
+        run: node scripts/deploy-smoke.mjs --image "${IMAGE}:${VERSION}"
+
+      - name: Push to GitHub's container registry
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker tag "${IMAGE}:${VERSION}" "${IMAGE}:${CHANNEL}"
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:${CHANNEL}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${IMAGE}:${VERSION}")"
+          echo "Pushed ${digest} as ${VERSION} and ${CHANNEL}" >> "$GITHUB_STEP_SUMMARY"
+          docker logout ghcr.io

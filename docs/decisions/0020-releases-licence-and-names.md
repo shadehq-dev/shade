@@ -95,19 +95,27 @@ a submodule and save contributors little.
    - **`shade-plugin init`** writes a plugin that depends on `@shadestack/plugin-sdk` from npm in SHADE's range
      (`^0.1.0`), with no `.npmrc`; a plugin developed inside the SHADE workspace switches it to the workspace's own
      (`workspace:^`).
-   - (to be built) **The release job** on GitHub's runners with npm's token. Until then the packages are published by
-     hand with `pnpm release:packages --publish`.
-   - (to be built) **Images to GitHub Container Registry**, built once per release by CI, tagged by version (`1.4.0`)
-     and channel (`stable`) (old 0017); instances pull them. Signing the images, if wanted, comes with it. Waves,
-     pinning and backups before migrations are in [0002](0002-an-instance-anywhere-docker-runs.md).
-   - **CI and builds on GitHub's runners**, free for public repositories (`.github/workflows/ci.yml`). Pull requests:
-     lint, the security checks of [0019](0019-errors-alerts-and-security-testing.md), the image, and the typecheck and
-     tests of only the packages they change and those that depend on them (`pnpm test:affected`: each package's own
-     `test` script under pnpm's filter `...[origin/main]`, no other tool; a change at the root runs everything); merges
-     to `main` and every night: the full typecheck and suite and Playwright, by area side by side; every night: the
-     framework matrix ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7); (to be built) a release tag
-     (`v1.4.0`): build the image once, push it, publish the packages. Until the repositories are public, CI is off: the
-     full suite and Playwright run locally before merging, and the release steps are run by hand.
+   - **The release job** (`.github/workflows/release.yml`, written, switched on when the repositories are public): on a
+     version tag it runs the full suites, then `pnpm release:packages --publish` on GitHub's runners with npm
+     provenance (`id-token: write`, `NPM_CONFIG_PROVENANCE`) and the npm token as the repository secret `NPM_TOKEN`.
+     Nothing is published by hand once CI is on.
+   - **Images to GitHub Container Registry**, built once per release by the same workflow (scanned and started before
+     the push), tagged by version (`1.4.0`) and channel (`stable`, or `next` for a prerelease) (old 0017); instances
+     pull them. Signing the images, if wanted, comes later. Waves, pinning and backups before migrations are in
+     [0002](0002-an-instance-anywhere-docker-runs.md).
+   - **CI and builds on GitHub's runners**, free for public repositories, in every repository's `.github/workflows`
+     (`pnpm ci:check` in the workspace fails on any workflow that breaks these rules): `ci.yml` runs on pull requests
+     (drafts skipped) and pushes to `main` and only runs lint, the typecheck, the security checks of
+     [0019](0019-errors-alerts-and-security-testing.md) and the tests of only the packages a change touches and those
+     that depend on them (`pnpm test:affected`: each package's own `test` script under pnpm's filter `...[origin/main]`,
+     no other tool; a change at the root runs everything); `full.yml` runs weekly, by hand and before a release: the
+     browser tests by area side by side, the framework matrix
+     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7), the starters, the image scan and Better Auth's
+     advisories; `release.yml` runs on a version tag (`v1.4.0`): the full run, then the packages and the image. Every
+     workflow has `paths` filters, a `concurrency` group that cancels a superseded run (a release never cancels), a
+     `timeout-minutes` on every job, Ubuntu runners (the desktop app's installers aside) and a pnpm store cache;
+     Dependabot is weekly and grouped. Until the repositories are public, CI is off (each job checks
+     `!github.event.repository.private`): the full suite and Playwright run locally before merging.
    - **Release gates:** before each release, Better Auth's advisories are checked against the pinned version
      (`pnpm advisories:better-auth`, reading the repository's list and the GitHub Advisory Database; an advisory that
      names no package counts as covering `better-auth`), recorded in the release notes with the date, the version and
@@ -386,3 +394,6 @@ a submodule and save contributors little.
 - 16 November 2026: `shade-services` is renamed `shade-programs` ([0002](0002-an-instance-anywhere-docker-runs.md) point
   14).
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): point 3: every official plugin public and free (none private as signed packages), hosting SHADE for others allowed, the name and logo made by RG Digital with no trademark claim and one request in `TRADEMARKS.md`; the Context drops RG Digital's earnings; `shade-desk` joins the public list.
+- 24 November 2026: the release job and the image push written (`release.yml`), CI split into `ci.yml`, `full.yml` and
+  `release.yml` with rules `pnpm ci:check` holds every repository to (point 1); switched on when the repositories are
+  public.
