@@ -63,7 +63,7 @@ export interface OutboundSeams {
 
 export interface OutboundOptions extends OutboundSeams {
   /**
-   * Who calls, for the host's circuit breaker (decision 0019 point 13.3): a core feature (`webhooks`, `publishing`) or
+   * Who calls, for the host's circuit breaker (decision 0019 point 13.3): a core feature (`webhooks`, `content-delivery`) or
    * `plugin:<name>`.
    */
   owner: string

@@ -121,7 +121,7 @@ export interface PreviewTokens {
   verify(token: string, now?: Date): (PreviewTokenClaims & { exp: number }) | null
   /**
    * Core's own preview tokens (C14: an entry or a version set, E4), valid until `expiresAt` (at most 7 days), signed with a key
-   * of their own. Only publishing's preview service calls these.
+   * of their own. Only content delivery's preview service calls these.
    */
   signCore(claims: CorePreviewClaims, expiresAt: Date, now?: Date): { token: string, expiresAt: Date }
   /** The claims of a valid, unexpired core token; null for anything else (a plugin's token too). Never throws. */

@@ -60,7 +60,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `GET /api/media/:id`, `PATCH /api/media/:id`, `DELETE /api/media/:id` (204, 409 when used)
   - `GET /api/media/:id/usage`
   - `GET /api/v1/content/media?ids=…&locale=…` (read token, max 100 ids; `getPublicMedia` in
-    `shade/features/publishing/server/public.ts`)
+    `shade/features/content-delivery/server/public.ts`)
   - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
 - **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.trash`, `media.untrash`,
   `media.purge`. **Event**

@@ -54,7 +54,7 @@ export { deleteEntry } from './trash.ts'
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
  *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id), and the event `entries.entry.<verb>`
- *   (decision 0051: subscribers and plugins' `on` hear it; publishing asks for the rebuild when published content
+ *   (decision 0051: subscribers and plugins' `on` hear it; content delivery asks for the rebuild when published content
  *   changed, on the worker).
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the account-facing error.

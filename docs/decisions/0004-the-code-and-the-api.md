@@ -106,7 +106,7 @@ What changed against the old records:
      contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
      acceptance; above foundation and below content;
    - **content**: fields, entries, search, data, preview, paths, presence, trash;
-   - **publishing**: publishing; delivery (the content API, rebuilds, frontends); rendering;
+   - **content-delivery**: delivery (the content API, rebuilds, frontends); rendering;
    - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, programs, backups
      and the instance export;
    - **entry**: `exports`, `plugin-sdk` and `sdk`.
@@ -423,6 +423,12 @@ What changed against the old records:
     `chooseNotificationMethods`, the capability's `notify: { channels }` → `{ methods }`, the table
     `notify_channel_choices` → `notification_method_choices` (column `channel` → `method`) and `notifications.sent_via` →
     `methods` (migration 0027).
+    Batch S5 (24 November 2026; the name decided on 19 November) renamed the feature and layer `publishing` to
+    `content-delivery`, no alias: the folder `features/publishing/` → `features/content-delivery/` (its tests too), the layer
+    in the map, the event `publishing.build.succeeded` → `content-delivery.build.succeeded`, the queue and subscriber
+    `publishing.purge` → `content-delivery.purge`, `publishing.rebuild` → `content-delivery.rebuild`, the schedule and
+    system action `publishing.build-hooks.sweep` → `content-delivery.build-hooks.sweep`, the breaker owner `publishing`
+    → `content-delivery`, the admin texts `publishing.*` → `contentDelivery.*`. No table carried the name.
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**: `validation({ key: 'retention.atLeastDays', params: {
       days: 30 } }, 'At least 30 days')`. Each helper (`validation`, `forbidden`, `notFound`, `conflict`,
@@ -502,7 +508,7 @@ What changed against the old records:
       its schedules and queues already say it, and a hand-kept copy would be noise the test cannot check cheaply.
     - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data,
       webhooks, live, notify, files and search ([0005](0005-collections-fields-languages-and-media.md) point 12). Never
-      the kernel, team, audit, settings, errors, privacy, retention, entries or publishing. Off is a setting, not a
+      the kernel, team, audit, settings, errors, privacy, retention, entries or content delivery. Off is a setting, not a
       build option; its tables and rows stay. It is stored in `feature_switches` (settings part,
       `features/settings/server/features.sql.ts`, migration 0037; a feature without a row is on, and a row for one that
       is not optional is ignored). `listFeatures` and `setFeature` (`features/settings/server/features.ts`, the action
@@ -714,3 +720,4 @@ What changed against the old records:
   (point 18), batch K2 (mess review rank 2).
 - 18 November 2026: point 5 gets the business layer between foundation and content ([0055](0055-the-business-layer.md)); the map follows with its first batch (Dimitri).
 - 18 November 2026: forms left core for the forms plugin: no `forms` feature (so no switch, route or queue for it in point 20.5), no forms intake on `routes/user.ts`, and the entries part's `forms` table is no longer referenceable (batch E3a).
+- 24 November 2026: the `publishing` feature and layer are `content-delivery` (batch S5, point 18; the layer list in point 5 follows).

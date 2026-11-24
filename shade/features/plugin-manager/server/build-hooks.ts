@@ -1,8 +1,8 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { isShadeError } from '../../../kernel/errors.ts'
 import { OutboundFailure } from '../../../kernel/outbound.ts'
-import { deliverBuildHook, pluginOwner, type BuildHookBurst, type BuildHookResult } from '../../publishing/server/index.ts'
-import { buildHookRedirectMessage } from '../../publishing/shared/index.ts'
+import { deliverBuildHook, pluginOwner, type BuildHookBurst, type BuildHookResult } from '../../content-delivery/server/index.ts'
+import { buildHookRedirectMessage } from '../../content-delivery/shared/index.ts'
 import { pluginFetch } from './network.ts'
 
 /*

@@ -13,7 +13,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
  * and the error reporter. Not the OTLP exporters, process connections, Postgres or Redis (point 2).
  *
  * - One breaker per `<owner>:<host>[:port]` (point 3): the owner is the core feature that calls (`email`,
- *   `media`, `backups`, `webhooks`, `channels`, `publishing`, `errors`) or `plugin:<name>`, which keeps at most 50 keys.
+ *   `media`, `backups`, `webhooks`, `channels`, `content-delivery`, `errors`) or `plugin:<name>`, which keeps at most 50 keys.
  * - Only a timeout, a connection error, a host not found, a 5xx (not 501) and a 429 count as failures (point 4); a 4xx,
  *   a refusal by the rules and a breaker's own refusal never do.
  * - The state is shared through the `Breakers` port (Redis), set at start (`useBreakers`). This container keeps an open
@@ -26,7 +26,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 export const PLUGIN_BREAKER_KEYS = 50
 
 /** The core features that call out through a breaker (point 3); a plugin's calls are `plugin:<name>`. */
-export const CORE_BREAKER_OWNERS = ['email', 'media', 'backups', 'webhooks', 'channels', 'publishing', 'errors', 'tax'] as const
+export const CORE_BREAKER_OWNERS = ['email', 'media', 'backups', 'webhooks', 'channels', 'content-delivery', 'errors', 'tax'] as const
 
 /*
  * The metrics (point 12, decision 0019 point 11.4), per container: the owner from the code only (core's features and the

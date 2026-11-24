@@ -13,7 +13,7 @@ import { MAX_SANDBOX_SCHEDULES } from '../shared/untrusted.ts'
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `accounts` (accounts), `personalData` (privacy), `content`
- * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
+ * and `rebuild` (content-delivery), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
  * `realtime` (realtime), `notify` (notify) and `queue` (queue).
  */
 

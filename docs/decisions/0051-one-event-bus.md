@@ -93,7 +93,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
      direct `sendRealtimeUpdate` and `sendRealtimeMessage` stay for what is not an event.
    - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
      after publishing still rebuilds.
-   - **0049's extension point D5**: `publishing.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
+   - **0049's extension point D5**: `content-delivery.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
      them, and plugins can too. `onMediaFilesDeleted` goes.
    - **Form submissions** (built 18 November 2026, batch E3a; decided with Dimitri) and **payments' status** (built with E2, 18 November 2026):
      the forms plugin emits one event, `forms.submission.received`, and a subscriber filters on `form.key` itself; an
@@ -204,3 +204,4 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - 17 November 2026: a new catalog event, `team.member.email-changed` (`{ from, to }`), is how a plugin's records follow a person's address (batch C8, [0010](0010-services-shade-gives-plugins.md) point 32); no external view, as it holds personal data.
 - 18 November 2026: batch E3a built the forms adapter of point 6 differently from its first wording: the forms plugin emits `forms.submission.received` and subscribers filter on `form.key` themselves; the per-form delivery, connect and resend are not rebuilt (Dimitri).
 - 18 November 2026: point 6's payments adapter built with batch E2: the payments plugin emits `payments.payment.<status>`, commerce hears it in `on`.
+- 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18); the event is `content-delivery.build.succeeded`, the subscribers `content-delivery.purge` and `content-delivery.rebuild`.

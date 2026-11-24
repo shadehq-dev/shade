@@ -20,7 +20,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   `collection`, `entryId`, `previousVersionId`) and `revertAiChange` (restores the version before, through the collection service, based on the
   change itself; only an AI-written version that is still the latest, CONFLICT otherwise; the collection is
   required). The
-  shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/publishing/shared/ai-changes.ts`,
+  shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/content-delivery/shared/ai-changes.ts`,
   shared with the admin's screen.
 - Admin: `shade/features/ai/admin/pages/ai-changes.vue`, locales in `shade/features/ai/admin/locales`; its entry is in
   `shade/features/ai/admin/nav.ts` (the sidebar's inbox). A row's menu opens the entry in its editor, shows the changes
@@ -68,7 +68,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   are refused at `/api/mcp` (401).
 
 What reviews and releases do for people's changes is the editorial plugin's (`shade-plugin-editorial`); see
-[Publishing and preview](../publishing/README.md).
+[Publishing and preview](../content-delivery/README.md).
 
 ## Behaviour in detail
 

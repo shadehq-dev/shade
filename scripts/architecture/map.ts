@@ -6,7 +6,7 @@
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The business layer (decision 0055) sits between foundation and content: it uses foundation and the kernel, never content;
- *   content, publishing, management and entry may use it. Its parts live in `business/<name>/`.
+ *   content, content-delivery, management and entry may use it. Its parts live in `business/<name>/`.
  * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
@@ -19,7 +19,7 @@
  * named as their folders are today. Change it in a pull request like any other rule.
  */
 
-export const LAYERS = ['kernel', 'foundation', 'business', 'content', 'publishing', 'management', 'entry'] as const
+export const LAYERS = ['kernel', 'foundation', 'business', 'content', 'content-delivery', 'management', 'entry'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export interface Part {
@@ -109,7 +109,7 @@ export const PARTS: Record<string, Part> = {
   // The trash (decision 0005 point 14): above entries and media, each of which keeps its own mark, restore and delete forever.
   'trash': { layer: 'content', uses: ['entries'], role: 'the Trash screen of entries and media, emptying it, and the trash period under Retention' },
 
-  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, previews' },
+  'content-delivery': { layer: 'content-delivery', role: 'delivery: the read API and its manifest part, rebuilds, frontends, previews' },
 
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // The calendars and the user roles' memberships (decision 0011)

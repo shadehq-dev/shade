@@ -13,7 +13,7 @@ import { issueToken, peekToken, redeemToken } from './codes.ts'
  * part `links`, or a core part) says what a link shows and does, as data (`LinkView`); SHADE checks the token and
  * serves the answer on the account API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
  * on a page of its own (`/api/v1/account/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).
- * Where a link lands is the frontend's page when one declares a links path (publishing's frontends), else SHADE's page.
+ * Where a link lands is the frontend's page when one declares a links path (content delivery's frontends), else SHADE's page.
  */
 
 /** What an owner says about one purpose's links. */
@@ -45,7 +45,7 @@ export function unregisterLinkPurposes(owner: string): void {
 export const hasLinkPurpose = (owner: string, purpose: string) => purposes.has(keyOf(owner, purpose))
 
 /**
- * Where links land: a frontend's page of its own (publishing's frontends register the address of the one that
+ * Where links land: a frontend's page of its own (content delivery's frontends register the address of the one that
  * declares a links path), or null for SHADE's page.
  */
 export type LinkLanding = (db: DbOrTx) => Promise<string | null>

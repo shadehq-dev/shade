@@ -81,7 +81,7 @@ code it describes. The kernel's other parts are described where they are used (t
   The outbound rate limit (`kernel/outbound-limit.ts`, decision 0008 point 3) is checked before the breaker, which never
   sees a throttled call.
 - **Keys (13.3).** `<owner>:<host>[:port]`; the owner is `payments`, `email`, `media`, `backups`, `webhooks`,
-  `publishing`, `errors` or `plugin:<name>`. A plugin has at most 50 keys; past that its least used key is dropped.
+  `content-delivery`, `errors` or `plugin:<name>`. A plugin has at most 50 keys; past that its least used key is dropped.
   `guardedFetch` requires an `owner`; a call that follows redirects counts for the first host.
 - **Failures (13.4).** An answer over 5 MB is an answer; a call the caller stopped and an open breaker's own refusal
   are not counted. SMTP is judged by `judgeSmtp` (`features/email`): no connection, a time-out or a 421 is a failure.

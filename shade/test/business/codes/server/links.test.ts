@@ -5,7 +5,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import '../../../../features/publishing/server/frontends.ts'
+import '../../../../features/content-delivery/server/frontends.ts'
 import { issueLink, registerLinkPurpose, unregisterLinkPurposes, useLink, viewLink } from '../../../../business/codes/server/links.ts'
 import type { LinkView } from '../../../../business/codes/shared/codes.ts'
 import { log } from '../../../../kernel/log.ts'

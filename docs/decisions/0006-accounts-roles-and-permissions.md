@@ -378,7 +378,7 @@ What changed against the old records:
     - 14.2. **`systemContext(ctx, name, via)`** (`kernel/context.ts`) builds it, once, from the context it is given (as
       `asPlugin` does): the schedules' and the queue's contexts on the worker, sending core's email for a person,
       reading the site's public addresses. No context is built by hand any more. The audit log shows `system: <name>`
-      (`system: publishing.build-hooks.sweep`, `system: retention`). Made over a plugin's context it is no plugin's
+      (`system: content-delivery.build-hooks.sweep`, `system: retention`). Made over a plugin's context it is no plugin's
       (`pluginOfContext` answers null): the system's actions never mix with the plugin's checks (its email, its
       capabilities).
     - 14.3. **The email service checks a permission** like every service ([0004](0004-the-code-and-the-api.md)):
@@ -778,3 +778,4 @@ check it.
   SHADE's links are in `team_links`; Better Auth's columns moved off `team_members` and `users` into `auth_users` and
   `user_logins` (migration `0019_team_users_auth_tables_apart`); its tables stay behind each part's `auth-store.ts`
   (points 2, 3, 5 and 8).
+- 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18): the system action is `content-delivery.build-hooks.sweep`.

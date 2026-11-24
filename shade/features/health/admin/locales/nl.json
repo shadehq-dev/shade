@@ -17,7 +17,7 @@
         "media": "Mediaopslag",
         "backups": "Back-ups",
         "webhooks": "Webhooks",
-        "publishing": "Build hooks",
+        "content-delivery": "Build hooks",
         "errors": "Foutrapportage",
         "tax": "Btw-nummercontrole (VIES)"
       },

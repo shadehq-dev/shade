@@ -87,7 +87,7 @@ describe('switching optional features', () => {
   })
 
   it('refuses a feature that is not optional, and one that does not exist', async () => {
-    for (const required of ['audit', 'team', 'settings', 'errors', 'privacy', 'retention', 'entries', 'publishing', 'fields']) {
+    for (const required of ['audit', 'team', 'settings', 'errors', 'privacy', 'retention', 'entries', 'content-delivery', 'fields']) {
       await expect(setFeature(context(), required, { enabled: false })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     await expect(setFeature(context(), 'kernel', { enabled: false })).rejects.toMatchObject({ code: 'NOT_FOUND' })

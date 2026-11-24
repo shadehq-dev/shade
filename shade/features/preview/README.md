@@ -30,7 +30,7 @@ are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps onl
 - Core's own tokens (C14): `signCorePreviewToken` and `verifyCorePreviewToken` (`CorePreviewPayload` in
   `shared/preview.ts`: an entry's version or a release, the frontend, the language, the maker, a share's id), signed
   with a key of their own (`shade:preview-tokens:core`), up to 7 days; the port's `signCore` and `verifyCore`. Only
-  publishing's preview service uses them (`publishing/server/previews.ts`).
+  content delivery's preview service uses them (`content-delivery/server/previews.ts`).
 - Front door: `server/index.ts`. Nothing is stored: no table, hook or route of its own.
 
 ## Tests

@@ -240,7 +240,7 @@ const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
       { label: t('settings.settings.site.title'), icon: 'i-lucide-globe', to: '/settings#site' },
       { label: t('settings.settings.languages.title'), icon: 'i-lucide-languages', to: '/settings#languages' },
       { label: t('settings.settings.seo.title'), icon: 'i-lucide-search', to: '/settings#seo' },
-      { label: t('publishing.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
+      { label: t('contentDelivery.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
       { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
       ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
       ...(can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : []),
