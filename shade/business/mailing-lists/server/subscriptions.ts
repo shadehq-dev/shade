@@ -169,16 +169,13 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   return result.suppressed.length ? { sent: false, reason: 'suppressed' } : { sent: true }
 }
 
-/** At most this many addresses in one import call. */
-export const IMPORT_BATCH = 1000
-
 /**
  * Subscribers who agreed elsewhere (a list moved from another tool), added as `confirmed` with the proof the plugin
  * gives: the consent text they agreed to, where (`source`, such as the tool's name) and when. No confirmation mail, and
  * their contacts stay unconfirmed (SHADE saw no proof of the address). Never added: a blocked address (`blocked`), an
  * erased person's objection (`objected`, email's objections), anyone who left this list (`left`: unsubscribed, bounced
  * or complained; only a new confirmation joins them again) or who is subscribed already (`already`). Counts only, never
- * which addresses. Up to `IMPORT_BATCH` addresses a call.
+ * which addresses. Up to 1000 addresses a call.
  */
 export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBulkSubscribersInput, now = new Date()): Promise<ImportBulkSubscribersResult> {
   const plugin = await bulkPlugin(ctx)
