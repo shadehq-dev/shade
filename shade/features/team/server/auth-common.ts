@@ -29,8 +29,36 @@ export class AuthRefusal extends Error {
 /** Whether `error` is the team's sign-in refusing (`AuthRefusal`), not failing. */
 export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof AuthRefusal
 
-/** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
-export const PUBLIC_AUTH_PATHS = ['/passkey/']
+/**
+ * Better Auth endpoints the API exposes over HTTP: the passkey ceremonies run in the browser, and an identity provider
+ * sends the browser back to `/callback/<provider>` (decision 0006 point 18). Signing in through a provider starts at
+ * SHADE's own route, never at Better Auth's `/sign-in/social`.
+ */
+export const PUBLIC_AUTH_PATHS = ['/passkey/', '/callback/']
+
+/** The identity providers the team may sign in through (decision 0006 point 18): one preset each. */
+export const TEAM_OIDC_PROVIDERS = ['microsoft', 'google', 'keycloak'] as const
+export type TeamOidcProviderId = typeof TEAM_OIDC_PROVIDERS[number]
+
+/** One identity provider, as the operator set it in the environment (`SHADE_OIDC_*`). */
+export interface TeamOidcProvider {
+  id: TeamOidcProviderId
+  clientId: string
+  clientSecret: string
+  /** Microsoft Entra ID: the client's tenant (a GUID). Its issuer pins sign-in to that tenant. */
+  tenantId?: string
+  /** Keycloak: the realm's issuer, `https://<host>/realms/<realm>`. */
+  issuer?: string
+}
+
+/** Team sign-in through identity providers (decision 0006 point 18), from the environment only. */
+export interface TeamOidcOptions {
+  providers: readonly TeamOidcProvider[]
+  /** The email domains a provider's address must be in, lowercase (`SHADE_OIDC_DOMAINS`). */
+  domains: readonly string[]
+  /** `SHADE_OIDC_REQUIRED`: team members other than admins sign in only through a provider. */
+  required: boolean
+}
 
 export interface TeamAuthOptions {
   db: Database
@@ -43,6 +71,8 @@ export interface TeamAuthOptions {
   previousSecrets?: readonly string[]
   /** Where the team opens the admin (`SHADE_ADMIN_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
   baseURL: string
+  /** Sign-in through the client's identity providers (decision 0006 point 18); none when absent. */
+  oidc?: TeamOidcOptions | null
 }
 
 /** APP_SECRET and the ones before it, newest first (decision 0003 point 12). */

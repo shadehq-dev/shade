@@ -464,7 +464,13 @@
       "accountRolesRefuse": "Je accountrollen staan dit niet toe",
       "tokenOrCookie": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
       "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token",
-      "maintenance": "Deze dienst is gesloten voor onderhoud. Probeer het later opnieuw."
+      "maintenance": "Deze dienst is gesloten voor onderhoud. Probeer het later opnieuw.",
+      "oidcTenant": "SHADE_OIDC_MICROSOFT_TENANT_ID is de id van de tenant, een GUID (nooit common, organizations of consumers)",
+      "oidcIssuer": "SHADE_OIDC_KEYCLOAK_ISSUER is een https-adres zonder query, zoals https://login.example.org/realms/team",
+      "oidcDomains": "SHADE_OIDC_DOMAINS zijn e-maildomeinen gescheiden door komma's, zoals example.org,example.nl",
+      "oidcDomainsRequired": "SHADE_OIDC_DOMAINS is verplicht bij een identiteitsprovider: de e-maildomeinen waarmee het team zich aanmeldt",
+      "oidcDomainsAlone": "SHADE_OIDC_DOMAINS is ingesteld zonder identiteitsprovider",
+      "oidcRequiredAlone": "SHADE_OIDC_REQUIRED is ingesteld zonder identiteitsprovider: het team zou zich niet kunnen aanmelden"
     }
   },
   "tree": {

@@ -5,12 +5,12 @@ import './limit-counts.ts'
 import { programActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember, type TeamOidcSettings } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { changeOwnTeamPassword, checkTeamCode, checkTeamPassword, isAuthRefusal, readTeamSession, signInTeamMember, signOutTeamSession, startTeamTwoFactor, stopTeamTwoFactor, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
+import { changeOwnTeamPassword, checkTeamCode, checkTeamPassword, isAuthRefusal, readTeamSession, signInTeamMember, signOutTeamSession, startTeamOidcSignIn, startTeamTwoFactor, stopTeamTwoFactor, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashToken } from './crypto.ts'
 import { hashPassword } from '../../../kernel/passwords.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
@@ -20,15 +20,16 @@ import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { forgetPasswordLinks, sendInvitation } from './password-links.ts'
+import { forgetPasswordLinks, invitationThroughProvider, sendInvitation } from './password-links.ts'
 import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
-import { endTeamSessions, followTeamMember, removePassword, removeTwoFactor, setPasswordOf, storePasswordHash, withTwoFactor } from './auth-store.ts'
+import { endTeamSessions, followTeamMember, keepTeamLogin, removePassword, removeProviderLinks, removeTwoFactor, setPasswordOf, storePasswordHash, withTwoFactor } from './auth-store.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import './events.ts'
 import { apiTokens, teamLinks } from './team.sql.ts'
 import { currentSessionId } from './confirm-identity.ts'
 import { endPasskeyAddition, PASSKEY_ADDITION_MS } from './passkey-addition.ts'
+import type { TeamOidcOptions } from './auth-common.ts'
 import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 
@@ -150,6 +151,8 @@ export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginIn
   } catch (error) {
     if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email, method: 'password', ip: request.ip })
+      // SHADE_OIDC_REQUIRED: the password was right, and they are told where to sign in instead (decision 0006 point 18).
+      if (error.code === 'SHADE_PROVIDER_REQUIRED') throw unauthorized({ key: 'team.errors.signInThroughProvider' }, 'Sign in through your organisation\'s account')
       throw invalidLogin()
     }
     throw error
@@ -181,11 +184,47 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
 }
 
 /**
+ * Starts a sign-in through one of the team's identity providers (decision 0006 point 18). No permission check
+ * (anonymous by definition). The provider sends the browser back to the admin's home, or to its sign-in page with
+ * `?error=` when the sign-in was refused there or here. NOT_FOUND for a provider that isn't set up.
+ */
+export async function startOidcSignIn(ctx: ServiceContext, auth: TeamAuth, provider: string, headers: Headers): Promise<AuthResult<{ url: string }>> {
+  const admin = (ctx.adminUrl ?? auth.address).replace(/\/+$/, '')
+  try {
+    const started = await startTeamOidcSignIn(auth, { provider, callbackURL: `${admin}/`, errorCallbackURL: `${admin}/login` }, headers)
+    return { value: { url: started.url }, headers: started.headers }
+  } catch (error) {
+    if (isAuthRefusal(error)) throw notFound({ key: 'team.errors.providerNotFound' }, 'No such identity provider')
+    throw error
+  }
+}
+
+/**
+ * The team's identity providers for the Team screen (decision 0006 point 18): which are set, the domains and whether
+ * editors must use them, with the redirect address each provider needs. `null` when none is set. Admins only.
+ */
+export function describeTeamOidc(ctx: ServiceContext, oidc: TeamOidcOptions | null | undefined, address: string): TeamOidcSettings | null {
+  assertCan(ctx.actor, 'team.manage')
+  if (!oidc) return null
+  const admin = (ctx.adminUrl ?? address).replace(/\/+$/, '')
+  return {
+    providers: oidc.providers.map(provider => ({ id: provider.id, redirectUri: `${admin}/api/auth/callback/${provider.id}` })),
+    domains: [...oidc.domains],
+    required: oidc.required
+  }
+}
+
+/** Audits a sign-in through an identity provider that was refused (decision 0006 point 18), like a wrong password. */
+export async function oidcSignInFailed(ctx: ServiceContext, attempt: { provider: string, ip?: string | null }): Promise<void> {
+  await signInFailed(ctx, { email: null, method: 'oidc', provider: attempt.provider, ip: attempt.ip })
+}
+
+/**
  * Audits a refused sign-in (decision 0019; `recordRefusal`, every one, which the failed sign-ins' rule counts): the
  * address tried (lowercase) and the IP as a keyed hash, like a successful sign-in's. Kept for the audit log's period.
  * The refusal stands when it cannot be recorded.
  */
-async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, ip?: string | null }): Promise<void> {
+async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, provider?: string, ip?: string | null }): Promise<void> {
   await recordRefusal({ db: ctx.db }, {
     kind: 'sign-in',
     via: 'admin',
@@ -193,8 +232,8 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
     windowMs: null,
     action: 'team.login-failed',
     targetType: 'team-member',
-    summary: attempt.method === 'password' ? 'Failed sign-in' : 'Failed sign-in code',
-    meta: { email: attempt.email?.trim().toLowerCase() ?? null, ipHash: attempt.ip && ctx.vault ? ctx.vault.hash(attempt.ip) : null, method: attempt.method }
+    summary: attempt.method === 'password' || attempt.method === 'oidc' ? 'Failed sign-in' : 'Failed sign-in code',
+    meta: { email: attempt.email?.trim().toLowerCase() ?? null, ipHash: attempt.ip && ctx.vault ? ctx.vault.hash(attempt.ip) : null, method: attempt.method, ...(attempt.provider ? { provider: attempt.provider } : {}) }
   })
 }
 
@@ -533,6 +572,9 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   if (invite && (role === 'ai' || password !== undefined)) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'Only a team member without a password can be invited', key: 'team.errors.inviteHasPassword' }])
   }
+  if (invite && invitationThroughProvider(ctx.teamOidcRequired, role)) {
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'This team member signs in through the identity provider: no invitation is needed', key: 'team.errors.inviteThroughProvider' }])
+  }
   if (invite && !await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
@@ -545,6 +587,8 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
       await assertTeamRoom(tx, ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
       if (passwordHash) await storePasswordHash(tx, created!.id, passwordHash)
+      // An invited member can sign in through an identity provider before choosing a password (decision 0006 point 18).
+      else if (role !== 'ai') await keepTeamLogin(tx, created!.id)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
@@ -657,6 +701,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       const becameAi = after.role === 'ai' && before.role !== 'ai'
       if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
       if (becameAi) await removePassword(tx, memberId)
+      // An identity provider's account was linked by the address, and an AI account never signs in (decision 0006 point 18).
+      if (diff.email || becameAi) await removeProviderLinks(tx, memberId)
       if (before.role === 'ai' && after.role !== 'ai') {
         await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
       }
@@ -668,6 +714,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         .returning(publicTeamMemberColumns)
       // Better Auth's copy follows the address and name it signs in by.
       if (diff.email || diff.name) await followTeamMember(tx, memberId)
+      if (before.role === 'ai' && after.role !== 'ai') await keepTeamLogin(tx, memberId)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
         targetType: 'team-member',

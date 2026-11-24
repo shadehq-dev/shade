@@ -47,4 +47,20 @@ test.describe('login', () => {
     await expect(page).toHaveURL(/\/login/)
     await expectAccessible(page)
   })
+
+  test('offers the identity providers the operator set, goes to the one chosen, and says once when it refused (decision 0006 point 18)', async ({ page }) => {
+    // The test instance has none set: the API's answers stand in for an instance with Keycloak, editors made to use it.
+    // The sign-in itself, through to Better Auth's callback, is apps/api/test/flows/team-oidc.test.ts.
+    await page.route('**/api/auth/providers', route => route.fulfill({ json: { providers: ['keycloak'], required: true } }))
+    await page.route('**/api/auth/oidc/keycloak', route => route.fulfill({ json: { url: '/login?error=access_denied' } }))
+    await page.goto('/login')
+    await expect(page.getByText('Editors sign in through your organisation\'s account.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+    await expectAccessible(page)
+
+    await page.getByRole('button', { name: 'Sign in with your organisation\'s account' }).click()
+    await expect(page).toHaveURL(/\/login\?error=access_denied/)
+    await expect(page.getByText('Signing in through your organisation\'s account did not work.')).toBeVisible()
+    await expectAccessible(page)
+  })
 })

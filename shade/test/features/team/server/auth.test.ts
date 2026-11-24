@@ -30,7 +30,7 @@ const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url))
 const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
 
 /** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
-const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
+const EDITOR_PLUGINS = ['two-factor', 'passkey', 'generic-oauth', 'shade-sign-in']
 /** The plugins the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
@@ -46,7 +46,7 @@ interface CoreOptions {
   session?: { cookieCache?: { enabled?: boolean } }
   secondaryStorage?: unknown
   rateLimit?: { enabled?: boolean, storage?: string }
-  account?: { accountLinking?: unknown }
+  account?: { accountLinking?: unknown, updateAccountOnSignIn?: boolean }
   teamMember?: { changeEmail?: { enabled?: boolean } }
   disabledPaths?: string[]
   emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
@@ -72,7 +72,9 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
     'better-auth/api': ['APIError', 'createAuthMiddleware'],
     // Two-factor values encrypted again when APP_SECRET is rotated (decision 0003 point 12).
     'better-auth/crypto': ['SecretConfig', 'symmetricDecrypt', 'symmetricEncrypt'],
-    'better-auth/plugins': ['twoFactor']
+    'better-auth/plugins': ['twoFactor'],
+    // The team's identity providers (decision 0006 point 18).
+    'better-auth/plugins/generic-oauth': ['GenericOAuthConfig', 'genericOAuth', 'keycloak', 'microsoftEntraId']
   },
   // Its test writes values as Better Auth did before versions, and reads them back.
   'shade/test/features/team/server/secrets-rotation.test.ts': {
@@ -260,7 +262,16 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
       expect(options.session?.cookieCache?.enabled ?? false, `${who}: the session cookie cache. ${update}`).toBe(false)
       expect(options.secondaryStorage, `${who}: secondary storage. ${update}`).toBeUndefined()
       expect(options.rateLimit?.storage ?? 'memory', `${who}: rate-limit records. ${update}`).not.toBe('database')
-      expect(options.account?.accountLinking, `${who}: account linking. ${update}`).toBeUndefined()
+    }
+    // Visitors link nothing; the team links an identity provider's account only by an address SHADE's rule proved,
+    // trusting no provider by name, never to another address, and keeps none of its tokens (decision 0006 point 18).
+    expect((visitors.options as CoreOptions).account?.accountLinking, `visitors: account linking. ${update}`).toBeUndefined()
+    expect((editors.options as CoreOptions).account, `editors: account linking. ${update}`).toMatchObject({
+      accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: false, allowDifferentEmails: false, updateUserInfoOnLink: false },
+      updateAccountOnSignIn: false
+    })
+    for (const [who, auth] of [['editors', editors], ['visitors', visitors]] as const) {
+      const options = auth.options as CoreOptions
       expect(options.teamMember?.changeEmail?.enabled ?? false, `${who}: changing the address (GHSA-hwq2-v29r-p69r). ${update}`).toBe(false)
     }
     // The passkey ceremonies are checked against the admin's own origin, never the request's, and the authenticator's
@@ -284,6 +295,39 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
     expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
     expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')
     expect(typeof visitorOptions.hooks?.before, `visitors: Better Auth's reset redirect (the token in a query string) refused. ${update}`).toBe('function')
+  })
+
+  it('holds every identity provider to the reviewed options (decision 0006 point 18)', () => {
+    const withProviders = teamBetterAuth({
+      db,
+      secret: 'x'.repeat(32),
+      baseURL: 'https://admin.example.test',
+      oidc: {
+        providers: [
+          { id: 'microsoft', clientId: 'ms', clientSecret: 's', tenantId: '0d9c3c1e-6a3b-4f7e-9c51-2f1c7a4b8e90' },
+          { id: 'google', clientId: 'g', clientSecret: 's' },
+          { id: 'keycloak', clientId: 'kc', clientSecret: 's', issuer: 'https://login.example.test/realms/team' }
+        ],
+        domains: ['example.test'],
+        required: false
+      }
+    })
+    const plugin = (withProviders.options.plugins ?? []).find(candidate => candidate.id === 'generic-oauth') as { options?: { config?: Record<string, unknown>[] } } | undefined
+    const configs = plugin?.options?.config ?? []
+    expect(configs.map(config => config.providerId)).toEqual(['microsoft', 'google', 'keycloak'])
+    for (const config of configs) {
+      const id = String(config.providerId)
+      // The ID token is always verified; nobody is created; signing out leaves the provider; no refresh token.
+      expect(config, id).toMatchObject({ requireIdTokenVerification: true, disableSignUp: true, disableProviderLogout: true, overrideUserInfo: false, scopes: ['openid', 'email', 'profile'] })
+      expect(config.pkce ?? true, `${id}: PKCE`).toBe(true)
+      expect(config.disableIdTokenNonceBinding ?? false, `${id}: the nonce`).toBe(false)
+      expect(config.allowIdpInitiated ?? false, `${id}: sign-ins the provider starts`).toBe(false)
+      expect(typeof config.discoveryUrl, `${id}: discovery`).toBe('string')
+    }
+    expect(configs[0]!.discoveryUrl).toBe('https://login.microsoftonline.com/0d9c3c1e-6a3b-4f7e-9c51-2f1c7a4b8e90/v2.0/.well-known/openid-configuration')
+    // No call to Microsoft Graph: the ID token's claims only.
+    expect(configs[0]!.userInfoUrl).toBeUndefined()
+    expect(configs[2]!.discoveryUrl).toBe('https://login.example.test/realms/team/.well-known/openid-configuration')
   })
 
   it('has decision 0006 name every plugin, every file that imports Better Auth, and the reviewed version', () => {

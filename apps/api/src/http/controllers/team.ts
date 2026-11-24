@@ -1,4 +1,4 @@
-import { createApiToken, createTeamMember, listApiTokens, listTokenRequests, listAudit, listAuditActions, listAutomationActions, listGivableRoles, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, describeTeamOidc, listApiTokens, listTokenRequests, listAudit, listAuditActions, listAutomationActions, listGivableRoles, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditQuery, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -6,6 +6,8 @@ import { body, param, query } from '../input.ts'
 /** The team, API tokens and the audit log (routes/api.ts: /api/team, /api/tokens, /api/audit). */
 export const index = async (c: Ctx) => c.json(await listTeamMembers(c.var.ctx, query(c, TeamListQuery)))
 /** The custom roles the caller may give on the Team screen (plugin roles: a plugin role's holder only those it manages). */
+/** The identity providers set in the environment, read-only (decision 0006 point 18). */
+export const signInProviders = async (c: Ctx) => c.json(describeTeamOidc(c.var.ctx, c.var.runtime.config.oidc, (await c.var.runtime.auth).address))
 export const givableRoles = async (c: Ctx) => c.json(await listGivableRoles(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createTeamMember(c.var.ctx, await body(c, CreateTeamMemberInput)), 201)
 export const update = async (c: Ctx) => c.json(await updateTeamMember(c.var.ctx, param(c, 'id'), await body(c, UpdateTeamMemberInput)))

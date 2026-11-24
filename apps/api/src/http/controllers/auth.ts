@@ -8,6 +8,7 @@ import {
   getCurrentTeamMember,
   handleTeamAuth,
   log,
+  oidcSignInFailed,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
   requestEmailChange,
@@ -15,6 +16,7 @@ import {
   resetPasswordWithLink,
   signIn,
   signOut,
+  startOidcSignIn,
   startTwoFactor,
   updateOwnProfile,
   verifyTwoFactor
@@ -42,6 +44,9 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
   '/passkey/generate-authenticate-options': 'auth.passkey-options',
   '/passkey/verify-authentication': 'auth.passkey'
 }
+
+/** An identity provider's answer (decision 0006 point 18): counted like a password sign-in, as its start is. */
+const OIDC_CALLBACK = '/callback/'
 
 /*
  * Signing in and the editor's own account (routes/api.ts: /api/auth, /api/me). Sessions, passwords, two-factor
@@ -92,6 +97,23 @@ export async function confirmEmail(c: Ctx) {
   return c.json(await confirmEmailChange(c.var.ctx, input))
 }
 
+/**
+ * The team's identity providers and whether the team must use them (decision 0006 point 18), for the sign-in page.
+ * Public: the operator's environment says it, and the sign-in page shows the buttons before anyone signed in.
+ */
+export const oidcProviders = (c: Ctx) => {
+  const oidc = c.var.runtime.config.oidc
+  return c.json({ providers: (oidc?.providers ?? []).map(provider => provider.id), required: oidc?.required ?? false })
+}
+
+/** Starts a sign-in through an identity provider: where the browser goes, with the cookie that ties the answer to it. */
+export async function startOidc(c: Ctx) {
+  await signInLimit(c, 'auth.oidc')
+  const result = await startOidcSignIn(c.var.ctx, await c.var.runtime.auth, c.req.param('provider') ?? '', c.req.raw.headers)
+  forwardAuthHeaders(c, result.headers)
+  return c.json(result.value)
+}
+
 export async function logout(c: Ctx) {
   forwardAuthHeaders(c, await signOut(c.var.ctx, await c.var.runtime.auth, c.req.raw.headers))
   return c.json({ ok: true })
@@ -108,14 +130,27 @@ export async function betterAuth(c: Ctx, next: Next) {
   const path = teamAuthPath(c.req.path)
   if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
   const endpoint = path.replace(/\/+$/, '')
-  const limitName = PASSKEY_SIGN_IN_LIMITS[endpoint]
+  const limitName = endpoint.startsWith(OIDC_CALLBACK) ? 'auth.oidc-callback' : PASSKEY_SIGN_IN_LIMITS[endpoint]
   if (limitName) {
     await signInLimit(c, limitName)
   }
   const auth = await c.var.runtime.auth
   // Adding a passkey needs the password first (review F2): a session alone does not start one.
   if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed(c.var.runtime.db, auth, c.req.raw.headers)
-  return handleTeamAuth(auth, c.req.raw)
+  const response = await handleTeamAuth(auth, c.req.raw)
+  // A provider's answer that ends on the sign-in page with `?error=` was refused: audited like a wrong password.
+  if (endpoint.startsWith(OIDC_CALLBACK) && isRefusedSignIn(response, c.var.runtime.config.adminUrl)) {
+    await oidcSignInFailed(c.var.ctx, { provider: endpoint.slice(OIDC_CALLBACK.length), ip: requestMeta(c).ip })
+  }
+  return response
+}
+
+/** Whether Better Auth's answer to a provider's callback sends the browser back to the sign-in page with an error. */
+function isRefusedSignIn(response: Response, adminUrl: string): boolean {
+  const location = response.headers.get('location')
+  if (!location) return response.status >= 400
+  const url = new URL(location, adminUrl)
+  return url.pathname === '/login' && url.searchParams.has('error')
 }
 
 /** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */

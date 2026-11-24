@@ -82,6 +82,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/auth/confirm-email', auth.confirmEmail)
     .post('/auth/logout', auth.logout)
     .get('/auth/me', auth.me)
+    .get('/auth/providers', auth.oidcProviders)
+    .post('/auth/oidc/:provider', auth.startOidc)
     .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
     .put('/me/locale', auth.setLocale)
     .put('/me/profile', auth.updateProfile)
@@ -95,6 +97,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The team and API tokens.
   personal.get('/team', team.index)
     .get('/team/roles', team.givableRoles)
+    .get('/team/sign-in', team.signInProviders)
     .post('/team', team.store)
     .patch('/team/:id', team.update)
     .delete('/team/:id', team.destroy)

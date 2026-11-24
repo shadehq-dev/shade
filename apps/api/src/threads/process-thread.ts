@@ -169,6 +169,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       accountUrl: config.accountUrl,
       providerUrls: config.providerUrls,
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,
+      teamOidcRequired: config.oidc?.required ?? false,
       trustedPluginKeys: config.trustedPluginKeys,
       previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),
       get leases() {
