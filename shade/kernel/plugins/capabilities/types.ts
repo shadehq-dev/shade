@@ -104,7 +104,7 @@ export interface PluginCapabilities {
   channels?: CapabilityEntry & { kinds: Record<string, string> }
   /**
    * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
-   * only. Was `events` until 16 November 2026.
+   * only.
    */
   subscribe?: CapabilityEntry
   /**

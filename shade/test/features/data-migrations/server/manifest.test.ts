@@ -46,11 +46,6 @@ describe('the manifest part dataMigrations', () => {
     expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 120_000 } }))).toThrow('data migration "prices" has a pauseMs that is not a whole number from 0 to 60000')
     expect(() => validatePlugin(plugin({ prices: { version: 1, run, batch: 10 } }))).toThrow('data migration "prices" has keys SHADE does not know: batch')
   })
-
-  it('does not know dataTasks, its earlier name', () => {
-    const earlier = { name: 'shop', version: '1.0.0', description: 'A shop', dataTasks: { prices: { version: 1, run } } } as unknown as ShadePlugin
-    expect(() => validatePlugin(earlier)).toThrow('"dataTasks" is not a part SHADE knows')
-  })
 })
 
 describe('a plugin\'s data migrations (decision 0002 point 6.1)', () => {
