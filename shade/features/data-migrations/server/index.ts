@@ -4,5 +4,5 @@
  */
 export { DATA_MIGRATION_HAND_BACK_MS, DATA_MIGRATION_PAUSE_MS, DATA_MIGRATION_RETRIES, dataMigrationQueue, queueDataMigrations, runDataMigrationBatch, type DataMigrationJob } from './tasks.ts'
 export { dataMigrationIds, registerDataMigration, unregisterDataMigration, type DataMigration, type DataMigrationBatch, type DataMigrationInput } from '../../../kernel/upgrades/data-migrations.ts'
-export { dataMigrationRecords } from './manage.ts'
+export { dataMigrationRecords, pluginDataMigrationsRunSince } from './manage.ts'
 export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from './manage.ts'

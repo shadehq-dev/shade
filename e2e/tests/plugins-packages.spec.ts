@@ -171,6 +171,18 @@ test('a package installed with full access runs on the instance, and an update w
   // Until then, 0.0.1 keeps running.
   expect(await (await page.request.get('/api/v1/account/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
 
+  // The version it replaced is kept (batch UP2): going back to it shows its consent, since e2e/server.ts recorded no
+  // capability states for 0.0.1 that could be restored as they were; after that, 0.0.2 is the one kept.
+  const kept = panel.getByTestId('plugin-package-dev-probe').getByTestId('plugin-package-kept')
+  await expect(kept).toHaveText('Go back to 0.0.1')
+  await kept.click()
+  await expect(page.getByTestId('plugin-install')).toContainText('Signed by shade-tests-packages')
+  await page.getByTestId('plugin-install-name').fill('dev-probe')
+  await page.getByTestId('plugin-install-confirm').click()
+  await expect(toasts(page).getByText('dev-probe switches to 0.0.1 after the next restart', { exact: true })).toBeVisible()
+  await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('0.0.1')
+  await expect(kept).toHaveText('Go forward to 0.0.2')
+
   // Removing it also waits for a restart.
   await panel.getByRole('button', { name: 'Remove dev-probe' }).click()
   await expect(panel.getByTestId('plugin-package-dev-probe')).toHaveCount(0)
@@ -238,7 +250,25 @@ test('a plugin that builds on another: its consent names both plugins and the sh
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(reader).toHaveCount(0)
 
+  // Back to before shelf, then both chosen at once (batch UP2): one consent screen each, installed together.
+  await panel.getByRole('button', { name: 'Remove shelf' }).click()
+  await expect(panel.getByTestId('plugin-package-shelf')).toHaveCount(0)
+  await panel.getByTestId('plugin-packages-file').setInputFiles([fixture('shelf-1.2.0.shade-plugin.json'), fixture('reader-0.1.0.shade-plugin.json')])
+  const first = page.getByTestId('plugin-install')
+  await expect(first).toContainText('Package 1 of 2')
+  await page.getByTestId('plugin-install-name').fill('shelf')
+  await page.getByRole('button', { name: 'Agree and go on' }).click()
+  await expect(page.getByTestId('plugin-install')).toContainText('Package 2 of 2')
+  await expect(page.getByTestId('plugin-install-requires-shelf')).toContainText('shelf ^1.0.0')
+  await page.getByTestId('plugin-install-name').fill('reader')
+  await page.getByTestId('plugin-install-confirm').click()
+  await expect(toasts(page).getByText('2 packages installed', { exact: true })).toBeVisible()
+  await expect(panel.getByTestId('plugin-package-shelf')).toContainText('1.2.0')
+  await expect(panel.getByTestId('plugin-package-reader')).toContainText('0.1.0')
+
   // Back to what the other tests expect.
+  await panel.getByRole('button', { name: 'Remove reader' }).click()
+  await expect(panel.getByTestId('plugin-package-reader')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Remove shelf' }).click()
   await expect(panel.getByTestId('plugin-package-shelf')).toHaveCount(0)
 })

@@ -1,47 +1,61 @@
 <script setup lang="ts">
+import { MAX_PACKAGES_AT_ONCE } from '../../shared/capabilities'
 import { packageInstallConsent, type InstallConsent } from '../../shared/install'
-import { MAX_PLUGIN_PACKAGE_BYTES, type InstalledPluginPackage, type PluginPackageSummary } from '../../shared/packages'
+import { MAX_PLUGIN_PACKAGE_BYTES, type InstalledPluginPackage, type KeptPackageSwitch, type PluginPackageSummary } from '../../shared/packages'
 import type { UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
  * Server packages of trusted plugins (decision 0007): signed by a key this instance trusts, they run like SHADE's own
- * plugins. A chosen package is checked by the API first and shown on the install screen (PluginInstallModal), where the
- * admin installs it by typing its name, agreeing to trust it and to what the screen lists. Installs, updates and
- * removals take effect after a restart, which this panel asks for.
+ * plugins. Chosen packages (up to five at once, batch UP2) are checked by the API together and shown on the install
+ * screen one after another (PluginInstallModal), where the admin agrees to each by typing its name; they are installed
+ * together after the last. A package made for a later SHADE is staged until that SHADE starts. Installs, updates,
+ * removals and switching to a plugin's kept version take effect after a restart, which this panel asks for.
  */
 
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const confirmModal = useConfirm()
 const { data, refresh } = await useFetch<{ packages: InstalledPluginPackage[], restartPending: boolean }>('/api/plugins/packages', { default: () => ({ packages: [], restartPending: false }) })
 const { data: settings } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/untrusted/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)
-const pending = ref<{ file: unknown, consent: InstallConsent } | null>(null)
+/** The packages chosen, their consent screens, the one shown (`at`) and what was agreed to for those before it. */
+const pending = ref<{ files: unknown[], consents: InstallConsent[], at: number, accepted: { capabilities: Record<string, { on: boolean }>, uses: string[] }[] } | null>(null)
+const shown = computed(() => pending.value?.consents[pending.value.at] ?? null)
 const installing = ref(false)
 const removing = ref<string | null>(null)
 
-async function chosen(event: Event) {
-  const picked = (event.target as HTMLInputElement).files?.[0]
-  if (input.value) input.value.value = ''
-  if (!picked) return
-  if (picked.size > MAX_PLUGIN_PACKAGE_BYTES) {
-    toast.add({ title: t('pluginManager.packages.tooLarge'), color: 'error' })
-    return
+/** Each chosen file read as JSON, or a toast saying why not. */
+async function readFiles(picked: File[]): Promise<unknown[] | null> {
+  if (picked.length > MAX_PACKAGES_AT_ONCE) {
+    toast.add({ title: t('pluginManager.packages.tooMany', { count: MAX_PACKAGES_AT_ONCE }), color: 'error' })
+    return null
   }
-  let file: unknown
+  if (picked.some(file => file.size > MAX_PLUGIN_PACKAGE_BYTES)) {
+    toast.add({ title: t('pluginManager.packages.tooLarge'), color: 'error' })
+    return null
+  }
   try {
-    file = JSON.parse(await picked.text())
+    return await Promise.all(picked.map(async file => JSON.parse(await file.text()) as unknown))
   } catch {
     toast.add({ title: t('pluginManager.packages.notAPackage'), color: 'error' })
-    return
+    return null
   }
+}
+
+async function chosen(event: Event) {
+  const picked = [...(event.target as HTMLInputElement).files ?? []]
+  if (input.value) input.value.value = ''
+  if (!picked.length) return
+  const files = await readFiles(picked)
+  if (!files) return
   checking.value = true
   try {
-    const summary = await $fetch<PluginPackageSummary>('/api/plugins/packages/check', { method: 'POST', body: { file } })
-    pending.value = { file, consent: packageInstallConsent(summary, 'package') }
+    const summaries = await $fetch<PluginPackageSummary[]>('/api/plugins/packages/batch/check', { method: 'POST', body: { files } })
+    pending.value = { files, consents: summaries.map(summary => packageInstallConsent(summary, 'package')), at: 0, accepted: [] }
   } catch (error) {
     toast.add({ title: t('pluginManager.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
   } finally {
@@ -49,13 +63,20 @@ async function chosen(event: Event) {
   }
 }
 
-async function install(capabilities: Record<string, { on: boolean }>) {
-  if (!pending.value) return
+/** One package agreed to: on to the next, or, after the last, all installed together. */
+async function agreed(capabilities: Record<string, { on: boolean }>) {
+  const batch = pending.value
+  if (!batch || !shown.value) return
+  // What the admin agreed to by typing its name: trusting it, each capability the screen listed, its uses.
+  batch.accepted[batch.at] = { capabilities, uses: shown.value.uses }
+  if (batch.at < batch.consents.length - 1) {
+    batch.at += 1
+    return
+  }
   installing.value = true
   try {
-    // What the admin agreed to by typing its name: trusting it, each capability the screen listed, its uses.
-    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptTrusted: true, accepted: { capabilities, uses: pending.value.consent.uses } } })
-    toast.add({ title: t('pluginManager.packages.installed', { name: pending.value.consent.name }), color: 'success' })
+    await $fetch('/api/plugins/packages/batch', { method: 'POST', body: { acceptTrusted: true, packages: batch.files.map((file, at) => ({ file, accepted: batch.accepted[at] })) } })
+    toast.add({ title: batch.consents.length === 1 ? t('pluginManager.packages.installed', { name: batch.consents[0]!.name }) : t('pluginManager.packages.installedMany', { count: batch.consents.length }), color: 'success' })
     pending.value = null
     await refresh()
     emit('changed')
@@ -76,6 +97,52 @@ async function remove(name: string) {
     toast.add({ title: t('pluginManager.packages.removeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     removing.value = null
+  }
+}
+
+/** A plugin's kept version (batch UP2): its states restored after a yes, or its consent screen when they can't be. */
+const switching = ref<string | null>(null)
+const keptConsent = ref<{ name: string, consent: InstallConsent } | null>(null)
+async function sendSwitch(name: string, accepted?: { capabilities: Record<string, { on: boolean }>, uses: string[] }) {
+  const view = await $fetch<KeptPackageSwitch>(`/api/plugins/packages/${encodeURIComponent(name)}/kept`, { method: 'POST', body: accepted ? { accepted } : {} })
+  toast.add({ title: t('pluginManager.packages.kept.switched', { name, version: view.version }), color: 'success' })
+  keptConsent.value = null
+  await refresh()
+}
+async function switchKept(item: InstalledPluginPackage) {
+  switching.value = item.name
+  try {
+    const view = await $fetch<KeptPackageSwitch>(`/api/plugins/packages/${encodeURIComponent(item.name)}/kept`)
+    if (view.problem) {
+      toast.add({ title: t('pluginManager.packages.kept.cantTitle', { version: view.version }), description: view.problem, color: 'error' })
+      return
+    }
+    if (!view.restores && view.summary) {
+      keptConsent.value = { name: item.name, consent: packageInstallConsent(view.summary, 'package') }
+      return
+    }
+    const yes = await confirmModal({
+      title: t(view.direction === 'back' ? 'pluginManager.packages.kept.confirmBack' : 'pluginManager.packages.kept.confirmForward', { name: item.name, version: view.version }),
+      description: t('pluginManager.packages.kept.confirmHelp'),
+      confirmLabel: t(view.direction === 'back' ? 'pluginManager.packages.goBack' : 'pluginManager.packages.goForward', { version: view.version })
+    })
+    if (yes) await sendSwitch(item.name)
+  } catch (error) {
+    toast.add({ title: t('pluginManager.packages.kept.failed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    switching.value = null
+  }
+}
+async function switchWithConsent(capabilities: Record<string, { on: boolean }>) {
+  const chosenSwitch = keptConsent.value
+  if (!chosenSwitch) return
+  switching.value = chosenSwitch.name
+  try {
+    await sendSwitch(chosenSwitch.name, { capabilities, uses: chosenSwitch.consent.uses })
+  } catch (error) {
+    toast.add({ title: t('pluginManager.packages.kept.failed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    switching.value = null
   }
 }
 
@@ -109,6 +176,7 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
       <input
         ref="input"
         type="file"
+        multiple
         accept=".json,application/json"
         class="hidden"
         data-testid="plugin-packages-file"
@@ -157,6 +225,10 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
               :label="t('pluginManager.packages.revoked')"
             />
           </p>
+          <!-- A version made for a later SHADE (batch UP2): it switches in when SHADE starts on a version it fits. -->
+          <p v-if="item.staged" class="text-muted" data-testid="plugin-package-staged">
+            {{ t('pluginManager.packages.staged', { version: item.staged.version, range: item.staged.shade }) }}
+          </p>
           <!-- Left out at start: why in plain words, and the API's own details (English, as in its log). -->
           <p v-if="item.leftOut" class="mt-1 text-error" data-testid="plugin-package-left-out">
             {{ t(`pluginManager.packages.leftOutReason.${item.leftOut.reason}`) }}
@@ -168,6 +240,20 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
           :color="item.active ? 'success' : item.leftOut ? 'error' : 'warning'"
           :variant="item.leftOut ? 'outline' : 'subtle'"
           :label="item.active ? t('pluginManager.packages.active') : item.leftOut ? t('pluginManager.packages.leftOut') : t('pluginManager.packages.waiting')"
+        />
+        <!-- The version kept from before the last update or switch (batch UP2); why not, when the rule refuses it. -->
+        <UButton
+          v-if="item.kept"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :icon="item.kept.direction === 'back' ? 'i-lucide-undo-2' : 'i-lucide-redo-2'"
+          :label="t(item.kept.direction === 'back' ? 'pluginManager.packages.goBack' : 'pluginManager.packages.goForward', { version: item.kept.version })"
+          :title="item.kept.problem ?? undefined"
+          :disabled="!!item.kept.problem"
+          :loading="switching === item.name"
+          data-testid="plugin-package-kept"
+          @click="switchKept(item)"
         />
         <UButton
           color="neutral"
@@ -182,12 +268,22 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
     </ul>
 
     <PluginInstallModal
-      v-if="pending"
-      :consent="pending.consent"
-      :name="pending.consent.name"
+      v-if="pending && shown"
+      :key="pending.at"
+      :consent="shown"
+      :name="shown.name"
       :busy="installing"
+      :step="pending.consents.length > 1 ? { at: pending.at + 1, of: pending.consents.length } : null"
       @close="pending = null"
-      @confirm="install"
+      @confirm="agreed"
+    />
+    <PluginInstallModal
+      v-if="keptConsent"
+      :consent="keptConsent.consent"
+      :name="keptConsent.name"
+      :busy="switching === keptConsent.name"
+      @close="keptConsent = null"
+      @confirm="switchWithConsent"
     />
   </section>
 </template>

@@ -451,7 +451,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     const on = agreedOptional(consent.consent, agreed)
     await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordCapabilityStates(tx, ctx, plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
+    await recordCapabilityStates(tx, teamMemberIdOf(ctx), plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',

@@ -9,7 +9,8 @@ import { holdLock } from '../../../testing/locks.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
-import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
+import { listPluginPackages } from '../../../../features/plugin-manager/server/package-versions.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { InstallPluginPackageConsent, PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -188,7 +189,9 @@ describe('plugin packages with full access (decision 0007)', () => {
   it('installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares', async () => {
     await expect(inspectPluginPackage(ctx(), pkg)).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/signed with a trusted key/) })
     await expect(inspectPluginPackage(ctx(), signPluginPackage(pkg, other.privateKeyPem, 'someone'))).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/"someone", a key this instance does not trust/) })
-    await expect(inspectPluginPackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE \^99\.0\.0/) }] })
+    await expect(inspectPluginPackage(ctx(), signed({ shade: '<0.1.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE <0\.1\.0/) }] })
+    // Made for a later SHADE: staged only as an update of an installed plugin (batch UP2, package-versions.test.ts).
+    await expect(inspectPluginPackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/install it once SHADE runs a version it works with/) })
     const leftPad = signed({ files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } })
     await expect(inspectPluginPackage(ctx(), leftPad)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: expect.stringMatching(/doesn't share: left-pad/) }] })
     const tampered = { ...signed(), description: 'Changed after signing' }
@@ -202,6 +205,7 @@ describe('plugin packages with full access (decision 0007)', () => {
       version: '0.0.1',
       description: 'Loaded from a folder',
       shade: '*',
+      staged: false,
       signedBy: 'rg-digital',
       replaces: null,
       previousVersion: null,

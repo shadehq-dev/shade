@@ -207,6 +207,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
+    // Several at once, under one consent and one restart (batch UP2).
+    .post('/batch/check', pluginPackages.filesLimit, pluginPackages.checkMany)
+    .post('/batch', pluginPackages.filesLimit, pluginPackages.installMany)
 
   // Server packages for an admin to approve (decision 0007 point 6), only while the operator switched approvals on
   // (SHADE_PLUGIN_APPROVAL): otherwise none of /api/plugins/approvals exists. Uploads have the server packages' limit.
@@ -278,6 +281,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/admin', pluginPackages.admin)
     .post('/restart', pluginPackages.restart)
     .delete('/:name', pluginPackages.destroy)
+    // The version kept to switch back (or forward) to (batch UP2), before the admin files' route.
+    .get('/:name/kept', pluginPackages.kept)
+    .post('/:name/kept', pluginPackages.switchKept)
     .get('/:name/:version/*', pluginPackages.file))
 
   // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.

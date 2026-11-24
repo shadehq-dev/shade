@@ -43,7 +43,9 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   `ready`; a plugin left out for its range is not there for those that require it. The update preview
   (`features/upgrades`, batch UP1) and the native module (decision 0052 point 5) feed it.
 - **The order** (`order.ts`): the steps of an upgrade written once; `upgradeInOrder(steps)` runs the backup, core's
-  migrations, the plugins' (load) and the history row, as `apps/api/src/bootstrap/start.ts` calls it.
+  migrations, the staged plugin packages' switch (`switchStaged`, batch UP2), the plugins' (load) and the history row,
+  as `apps/api/src/bootstrap/start.ts` calls it; a container that doesn't migrate waits for the staged packages too
+  (`waitForStagedPackages`, `apps/api/src/bootstrap/migrations.ts`).
 
 ## Tests
 

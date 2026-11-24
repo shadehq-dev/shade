@@ -457,6 +457,7 @@
       "pluginNotRunning": "The plugin is not running",
       "sandboxPackageTooLarge": "The sandbox package is larger than 1 MB",
       "serverPackageTooLarge": "The server package is larger than 10 MB",
+      "serverPackagesTooLarge": "Too much at once: up to five server packages of 10 MB each",
       "idempotencyKeyReused": "This Idempotency-Key was used for a different request",
       "unknownPluginRoute": "Unknown plugin route",
       "unknownReadRoute": "Unknown read route",

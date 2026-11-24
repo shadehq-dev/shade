@@ -12,7 +12,9 @@ import { pluginUseText } from '../../shared/packages'
  * an approval), with a checkbox for a sandbox package, which stays in the sandbox (Dimitri, 17 November 2026). An
  * approval adds its checks (`checks`) and signing in again
  * (`confirm`); `notice` stands in for the consent while it loads or can't be shown. `confirm` is emitted with the
- * capabilities agreed to, required ones on and optional ones as switched.
+ * capabilities agreed to, required ones on and optional ones as switched. Several packages uploaded at once (batch UP2)
+ * are agreed to one after another (`step`), and installed together after the last; a package made for a later SHADE
+ * says it is staged until that SHADE starts.
  */
 const props = withDefaults(defineProps<{
   /** Null while it loads, or when it can't be installed now: the `notice` slot says why. */
@@ -22,7 +24,9 @@ const props = withDefaults(defineProps<{
   busy: boolean
   /** Something else the path needs before confirming (an approval's findings, its password). */
   ready?: boolean
-}>(), { ready: true })
+  /** Its place among several packages uploaded at once (batch UP2): before the last, confirming goes on to the next. */
+  step?: { at: number, of: number } | null
+}>(), { ready: true, step: null })
 const emit = defineEmits<{ close: [], confirm: [accepted: Record<string, { on: boolean }>] }>()
 
 const { t } = useI18n()
@@ -47,6 +51,13 @@ const title = computed(() => props.consent?.path === 'approval'
   : t(update.value ? 'pluginManager.install.updateTitle' : 'pluginManager.install.title', { name: props.name }))
 /** Typing its name where the plugin becomes trusted; the checkbox for a sandbox package. */
 const byName = computed(() => props.consent?.path !== 'sandbox')
+/** Before the last of several packages, confirming agrees and goes on to the next. */
+const next = computed(() => !!props.step && props.step.at < props.step.of)
+const confirmLabel = computed(() => {
+  if (next.value) return t('pluginManager.install.next')
+  if (props.consent?.path === 'approval') return t('pluginManager.install.approve')
+  return t(update.value ? 'pluginManager.install.update' : 'pluginManager.install.install')
+})
 const confirmed = computed(() => byName.value ? typedName.value.trim() === props.consent?.name : agreed.value)
 const canConfirm = computed(() => !!props.consent && !props.consent.capabilities.refused.length && props.ready && confirmed.value)
 
@@ -83,6 +94,9 @@ function confirm() {
   >
     <template #body>
       <div class="flex flex-col gap-4 text-sm" data-testid="plugin-install">
+        <p v-if="step" class="text-xs text-muted" data-testid="plugin-install-step">
+          {{ t('pluginManager.install.step', step) }}
+        </p>
         <div v-if="consent">
           <p class="font-medium text-highlighted">
             {{ consent.name }} {{ consent.version }}
@@ -115,6 +129,16 @@ function confirm() {
           </div>
         </div>
         <slot name="package" />
+        <!-- Made for a later SHADE (batch UP2): stored now, it switches in when SHADE starts on a version it fits. -->
+        <UAlert
+          v-if="consent?.staged"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-clock"
+          :title="t('pluginManager.install.staged.title', { range: consent.staged })"
+          :description="t('pluginManager.install.staged.help', { version: consent.previousVersion ?? '' })"
+          data-testid="plugin-install-staged"
+        />
 
         <slot name="notice" />
 
@@ -231,7 +255,7 @@ function confirm() {
               {{ t('pluginManager.install.places.help') }}
             </p>
           </div>
-          <p v-if="trusted" class="text-muted">
+          <p v-if="trusted && !consent.staged" class="text-muted">
             {{ t('pluginManager.install.afterRestart') }}
           </p>
 
@@ -265,7 +289,7 @@ function confirm() {
         />
         <UButton
           :color="consent?.path === 'approval' ? 'warning' : 'primary'"
-          :label="t(consent?.path === 'approval' ? 'pluginManager.install.approve' : update ? 'pluginManager.install.update' : 'pluginManager.install.install')"
+          :label="confirmLabel"
           :loading="busy"
           :disabled="!canConfirm"
           data-testid="plugin-install-confirm"

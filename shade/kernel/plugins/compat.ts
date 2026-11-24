@@ -97,3 +97,25 @@ export function satisfiesVersion(version: string, range: string): boolean {
   if (!parsed || !isVersionRange(range)) return false
   return sets(range).some(set => set.every(part => matches(parsed, part)))
 }
+
+/** The lowest version a comparator allows, and whether it is allowed itself; null for one with no floor (`<`, `<=`, `*`). */
+function floor(comparator: string): { version: Version, inclusive: boolean } | null {
+  if (comparator === '*') return null
+  const [, operator = '=', bound] = COMPARATOR.exec(comparator)!
+  if (operator === '<' || operator === '<=') return null
+  return { version: parse(bound!)!, inclusive: operator !== '>' }
+}
+
+/**
+ * Whether `range` (a plugin's `shade`) allows only versions after `version` (SHADE's running one): a package made for a
+ * later SHADE, which is staged until SHADE starts on a version it fits (decision 0002 point 6, batch UP2). Every
+ * alternative needs a floor above `version`; a range with no floor, or one `version` lies in, is not later.
+ */
+export function onlyLaterThan(range: string, version: string): boolean {
+  const parsed = parse(version)
+  if (!parsed || !isVersionRange(range)) return false
+  return sets(range).every((set) => {
+    const floors = set.map(floor).filter(found => found !== null)
+    return floors.some(({ version: bound, inclusive }) => inclusive ? compare(bound, parsed) > 0 : compare(bound, parsed) >= 0)
+  })
+}

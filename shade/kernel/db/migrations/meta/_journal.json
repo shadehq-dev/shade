@@ -246,6 +246,13 @@
       "when": 1795519568450,
       "tag": "0034_upgrades_backup_id",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795523437195,
+      "tag": "0035_plugin_staged_and_previous_packages",
+      "breakpoints": true
     }
   ]
 }

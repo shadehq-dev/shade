@@ -206,6 +206,25 @@ is preparation. Several instances stay one client's; one instance never holds se
      that won't run after it and the background tasks not done. The upload is untrusted data (a strict schema, a size
      cap); previewing runs nothing and the admin's preview is audited. The same card shows the upgrade history, and a
      plugin update's consent screen shows the plugin's changelog since the installed version.
+   - plugin updates (batch UP2, `features/plugin-manager/server/package-versions.ts`) are for server packages only;
+     sandbox packages are later work:
+     - **Staged.** A signed package whose `shade` range only fits a later SHADE is staged, with its consent, beside the
+       installed version (`plugin_staged_packages`); it needs an installed version, and installing, switching or
+       removing that plugin drops it. The upgrade order switches it in after core's migrations and before the plugins'
+       (`switchStaged`, `kernel/upgrades/order.ts`), on the migrating container only; the others wait for it. A
+       staged package that no longer checks out or whose consent no longer holds is dropped and reported, and the
+       installed version keeps running. The update preview counts staged packages as the target's plugins.
+     - **Several at once.** Up to five server packages are checked together and installed in one transaction, under
+       one restart; each gets its own consent screen, and what they require of each other counts. One that fails
+       installs none.
+     - **The kept version.** Installing or switching keeps the version it replaces, with its capability states
+       (`plugin_previous_packages`); an admin with `plugins.manage` may switch back to it, and from there forward
+       again, after a restart. Switching is allowed only when (a) the kept package still checks out (its signature
+       or approval holds now) and what it requires is installed, (b) no migration of the plugin applied to the
+       database is missing from the kept package's journal, and (c) none of the plugin's data migrations ran since
+       the running version was installed. Otherwise it is refused with the reason. The earlier capability states are
+       restored without a new consent when they fit the kept package exactly; when they don't, its consent screen is
+       shown. Each switch is audited (`plugins.switch-version`).
 
    **Until 0.1.0** (Dimitri, 17 November 2026; batch K0): no instance is live, so there is no data to protect. A
    schema change is a plain migration `db:generate` writes from the tables in code. An old name is renamed in place,
@@ -949,3 +968,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 18 November 2026: principles review (Dimitri): point 1 says one instance is one business, with no Postgres or Redis server shared between instances, and replaces "anywhere Docker runs" with the image or the flake, frontends anywhere and the instance never on a third-party edge; who hosts it is an operating choice. The title follows; the file name keeps its words.
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): Coolify is one way to run an instance, no longer "how RG Digital hosts its clients" (Context, point 2, points 5 and 15, Consequences).
 - 24 November 2026: point 6 amended (batch UP1): the update preview from a release file, the upgrade history on Settings with the backup before each upgrade, and a plugin's changelog on its update's consent screen; the preflight is built.
+- 24 November 2026: point 6 amended (batch UP2): server packages staged for a later SHADE and switched in at its start, up to five installed under one restart, and switching to a plugin's kept version under the rule (a) to (c); sandbox packages are later work.

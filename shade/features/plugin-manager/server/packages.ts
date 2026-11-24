@@ -8,7 +8,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, fromZodError, INVALID_INPUT, isShadeError, notFound, parseInput, validation, type ShadeError } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions.ts'
 import { capabilitiesBeyond, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
-import { satisfiesVersion } from '../../../kernel/plugins/compat.ts'
+import { onlyLaterThan, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 import type { ActionClass } from '../../../kernel/actions.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
@@ -22,14 +22,14 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { changelogBetween } from '../shared/changelog.ts'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host.ts'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
-import { InstallPluginPackageConsent, PackageConsentInput } from '../shared/capabilities.ts'
+import { InstallPluginPackageConsent, InstallPluginPackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason, type PluginPackageSummary } from '../shared/packages.ts'
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
 import { signatureOf, type TrustedPluginKey } from './signatures.ts'
 import { pluginApprovals } from './approvals.sql.ts'
-import { instanceRestarts, pluginPackages } from './packages.sql.ts'
+import { instanceRestarts, pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './packages.sql.ts'
 import { customRolesChanged, removePluginRoles, teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
@@ -70,8 +70,8 @@ export function importedModules(code: string): string[] {
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted plugin of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
-  const checked = checkedPackage(file, trusted)
+function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, staged: boolean } {
+  const checked = checkedPackage(file, trusted, undefined, null, { later: true })
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0007 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
@@ -80,7 +80,7 @@ function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pk
     throw checked.error
   }
   if (checked.trust.by !== 'signature') throw forbidden({ key: 'pluginManager.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
-  return { pkg: checked.pkg, signedBy: checked.trust.key }
+  return { pkg: checked.pkg, signedBy: checked.trust.key, staged: checked.later === true }
 }
 
 /**
@@ -111,12 +111,12 @@ export interface ApprovalsForTrust {
  * (`trustOf`: signed by a trusted key, or approved for exactly this hash while approvals are on); a package installed by
  * an approval (`approvalId`) that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
-function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null): { pkg: PluginPackageFile, trust: Extract<PluginTrust, { level: 'trusted' }> } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
+export function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean } = {}): { pkg: PluginPackageFile, trust: Extract<PluginTrust, { level: 'trusted' }>, later?: true } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const whole = file as Record<string, unknown>
   const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
-  const problems = packageProblems(file)
+  const problems = packageProblems(file, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
   if (trust?.level !== 'trusted' || trust.by === 'development') {
@@ -124,7 +124,7 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[], app
     return { reason: 'signature', error: signatureRefusal(whole, trusted) }
   }
   if ('error' in problems) return problems
-  return { pkg: problems.pkg, trust }
+  return { pkg: problems.pkg, trust, ...(problems.later ? { later: true as const } : {}) }
 }
 
 /** Why an approved package no longer runs, in one sentence for the log and the Plugins screen. */
@@ -140,7 +140,7 @@ function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTru
  * no trust itself, made for this SHADE, importing only what SHADE shares. Approving checks the same as signing (decision
  * 0007 point 6).
  */
-export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
+export function packageProblems(file: unknown, options: { later?: boolean } = {}): { pkg: PluginPackageFile, later?: true } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
@@ -152,6 +152,9 @@ export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { r
     return { reason: 'invalid', error: validation(INVALID_INPUT, 'Invalid input', claimed.map((key, at) => ({ path: key, message: claims[at]! }))) }
   }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
+    // Made for a later SHADE, while installing: staged (batch UP2). Which modules it may import is that SHADE's to say,
+    // so the start that switches it in checks them.
+    if (options.later && onlyLaterThan(pkg.shade, SHADE_VERSION)) return { pkg, later: true }
     return { reason: 'shade', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
   const foreign = importedModules(pkg.files['plugin.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
@@ -162,7 +165,7 @@ export function packageProblems(file: unknown): { pkg: PluginPackageFile } | { r
 }
 
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
-const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
+export const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
 /** Where a stored package lists it shows in the admin (decision 0009); none when the list doesn't parse. */
 const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces => {
@@ -182,13 +185,25 @@ export async function assertNoUntrustedNamed(db: DbOrTx, name: string): Promise<
   if (untrusted) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${name} plugin is installed; remove it first` }])
 }
 
+/** How a package is installed beside others: the packages of the same upload, and whether it is staged for a later SHADE (batch UP2). */
+export interface InstallAlongside {
+  /** The other packages installed with it, under one consent and one restart: what it builds on is checked with them in place. */
+  alongside?: readonly PluginPackageFile[]
+  /** Made for a later SHADE: it waits for that SHADE's start, and is checked against the plugins as they will be then. */
+  staged?: boolean
+}
+
 /**
  * What installing `pkg` would do, for the consent screen: install and approval alike (`signedBy` null for a package an
- * admin approves). VALIDATION when an untrusted plugin of its name is installed or what it builds on doesn't hold.
+ * admin approves). VALIDATION when an untrusted plugin of its name is installed or what it builds on doesn't hold, or
+ * when a package staged for a later SHADE updates no installed plugin (it is installed once SHADE runs a version it fits).
  */
-export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null): Promise<PluginPackageSummary> {
+export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null, options: InstallAlongside = {}): Promise<PluginPackageSummary> {
   await assertNoUntrustedNamed(db, pkg.name)
   const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
+  if (options.staged && !installed) {
+    throw validation({ key: 'pluginManager.errors.stagedNotInstalled', params: { plugin: pkg.name, range: pkg.shade } }, `The ${pkg.name} package works with SHADE ${pkg.shade}, not ${SHADE_VERSION}: install it once SHADE runs a version it works with`)
+  }
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
   const capabilities = packageCapabilities(pkg)
   const uses = packageUses(pkg)
@@ -197,12 +212,13 @@ export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: st
   const consent = capabilityConsent({ plugin: pkg.name, version: pkg.version, trust: 'trusted', resolved: capabilities, installed: before, on: installed ? await optionalOn(db, pkg.name) : new Set() })
   const newUses = newOf(uses, installed ? packageUses(installed.package) : [])
   const adminPlaces = adminPlacesOfPackage(pkg)
-  const { requires, sharedUses } = await requirementsOf(db, pkg)
+  const { requires, sharedUses } = await requirementsOf(db, pkg, options)
   return {
     name: pkg.name,
     version: pkg.version,
     description: pkg.description,
     shade: pkg.shade,
+    staged: options.staged === true,
     signedBy,
     replaces: installed ? 'installed' : inDevelopment ? 'development' : null,
     previousVersion: installed?.version ?? null,
@@ -234,7 +250,7 @@ interface InstalledForRequirements {
  * The installed plugins, for the requirement checks (decision 0009): the packages (also those waiting for a restart,
  * from their signed files) and the plugins this process runs from development folders.
  */
-async function installedForRequirements(db: DbOrTx): Promise<Map<string, InstalledForRequirements>> {
+async function installedForRequirements(db: DbOrTx, options: InstallAlongside = {}): Promise<Map<string, InstalledForRequirements>> {
   const installed = new Map<string, InstalledForRequirements>()
   for (const plugin of installedPlugins()) {
     if (plugin.sandbox) continue
@@ -246,7 +262,12 @@ async function installedForRequirements(db: DbOrTx): Promise<Map<string, Install
       shares: [...plugin.shares?.collections ?? []]
     })
   }
-  for (const row of await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages)) {
+  const rows = await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages)
+  // A staged package is checked against the plugins as they will be after its SHADE's start: the other staged ones in place.
+  if (options.staged) rows.push(...await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages))
+  // The packages of the same upload replace what is installed of their names.
+  for (const pkg of options.alongside ?? []) rows.push({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown> })
+  for (const row of rows) {
     const parsed = PluginPackageFile.safeParse(row.package)
     installed.set(row.name, {
       version: row.version,
@@ -289,8 +310,8 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
  *   that shares less, or drops the collection).
  * The loader checks the same again at start, from the manifests; the API's start leaves out a plugin that fails them.
  */
-async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
-  const installed = await installedForRequirements(db)
+export async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, options: InstallAlongside = {}): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
+  const installed = await installedForRequirements(db, { ...options, alongside: (options.alongside ?? []).filter(other => other.name !== pkg.name) })
   const uses = packageUses(pkg)
   const issues: { path: string, message: string }[] = []
   const requires = Object.entries(pkg.requires ?? {}).map(([name, range]) => {
@@ -346,9 +367,28 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<
 
 /** What installing `file` would do, for the consent screen. Permission: `plugins.manage`. Errors as `checkPackage`. */
 export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): Promise<PluginPackageSummary> {
+  const [summary] = await inspectPluginPackages(ctx, [file])
+  return summary!
+}
+
+/**
+ * What installing `files` together would do (batch UP2), one summary each, in their order: each checked with the others
+ * in place. VALIDATION when two are of one plugin. Permission: `plugins.manage`. Errors as `checkPackage`.
+ */
+export async function inspectPluginPackages(ctx: ServiceContext, files: readonly unknown[]): Promise<PluginPackageSummary[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
-  return summaryOf(ctx.db, pkg, signedBy)
+  const checked = checkedUpload(ctx, files)
+  const summaries: PluginPackageSummary[] = []
+  for (const { pkg, signedBy, staged } of checked) summaries.push(await summaryOf(ctx.db, pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }))
+  return summaries
+}
+
+/** Each file of one upload checked (`checkPackage`), refusing two of one plugin. */
+function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: PluginPackageFile, signedBy: string, staged: boolean }[] {
+  const checked = files.map(file => checkPackage(file, ctx.trustedPluginKeys ?? []))
+  const twice = checked.map(({ pkg }) => pkg.name).filter((name, at, names) => names.indexOf(name) !== at)
+  if (twice.length) throw validation({ key: 'pluginManager.errors.packageTwice', params: { plugin: twice[0]! } }, `Two packages of ${twice[0]} in one upload: choose one`)
+  return checked
 }
 
 /**
@@ -361,37 +401,61 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
  *   on, unless it asks again). `consent.uses` must cover every action its own actor may perform that the installed
  *   version's could not. Otherwise VALIDATION: an update that asks for more is consented to again.
  * - Records the capabilities' states (`plugin_capabilities`) in the same transaction.
- * - Audit `plugins.install`, with the capabilities and uses, the plugins it requires and the shared collections it
- *   uses (0009).
+ * - A package made for a later SHADE is staged instead (batch UP2, `storePackage`).
+ * - Audit `plugins.install` (or `plugins.stage`), with the capabilities and uses, the plugins it requires and the shared
+ *   collections it uses (0009).
  */
 export async function installPluginPackage(ctx: ServiceContext, file: unknown, consent: InstallPluginPackageConsent): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
-  const accepted = parseInput(PackageConsentInput, parseInput(InstallPluginPackageConsent, consent).accepted ?? {})
-  const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
+  const { accepted, ...rest } = parseInput(InstallPluginPackageConsent, consent)
+  const [summary] = await installPluginPackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] })
+  return summary!
+}
+
+/**
+ * Installs several server packages at once (batch UP2), under one consent and one restart: each as
+ * `installPluginPackage` installs one, checked with the others in place (one may require another's new version), in one
+ * transaction, so all are stored or none. An audit entry each.
+ */
+export async function installPluginPackages(ctx: ServiceContext, input: InstallPluginPackagesInput): Promise<PluginPackageSummary[]> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { packages } = parseInput(InstallPluginPackagesInput, input)
+  const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
+  const checked = checkedUpload(ctx, packages.map(item => item.file))
+  const alongside = checked.map(({ pkg }) => pkg)
   return ctx.db.transaction(async (tx) => {
     // One install at a time, so the version consented against is the one replaced.
     await advisoryLock(tx, 'plugin-packages')
-    const { summary, on } = await storePackage(tx, ctx, { pkg, file: file as Record<string, unknown>, signedBy, approvalId: null, accepted })
-    await recordAudit(tx, ctx, {
-      action: 'plugins.install',
-      targetType: 'plugin',
-      targetId: pkg.name,
-      summary: summary.previousVersion
-        ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (trusted, signed by ${signedBy})`
-        : `Installed the ${pkg.name} package ${pkg.version} (trusted, signed by ${signedBy})`,
-      meta: {
-        version: pkg.version,
-        signedBy,
-        replaces: summary.replaces,
-        capabilities: summary.consent.capabilities.map(item => ({ name: item.name, need: item.need, on: item.need === 'required' || on.has(item.name), lines: item.lines })),
-        asksAgain: summary.consent.capabilities.filter(item => item.asksAgain).map(item => item.name),
-        uses: summary.uses,
-        newUses: summary.newUses,
-        requires: pkg.requires ?? {},
-        sharedUses: summary.sharedUses
-      }
-    })
-    return summary
+    const summaries: PluginPackageSummary[] = []
+    for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
+      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
+      const words = `${pkg.version} (trusted, signed by ${signedBy})`
+      await recordAudit(tx, ctx, {
+        action: staged ? 'plugins.stage' : 'plugins.install',
+        targetType: 'plugin',
+        targetId: pkg.name,
+        summary: staged
+          ? `Staged the ${pkg.name} package ${words}, for SHADE ${pkg.shade}`
+          : summary.previousVersion
+            ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${words}`
+            : `Installed the ${pkg.name} package ${words}`,
+        meta: {
+          version: pkg.version,
+          signedBy,
+          replaces: summary.replaces,
+          ...(staged ? { shade: pkg.shade } : {}),
+          ...(checked.length > 1 ? { with: checked.filter(other => other.pkg.name !== pkg.name).map(other => other.pkg.name) } : {}),
+          capabilities: summary.consent.capabilities.map(item => ({ name: item.name, need: item.need, on: item.need === 'required' || on.has(item.name), lines: item.lines })),
+          asksAgain: summary.consent.capabilities.filter(item => item.asksAgain).map(item => item.name),
+          uses: summary.uses,
+          newUses: summary.newUses,
+          requires: pkg.requires ?? {},
+          sharedUses: summary.sharedUses
+        }
+      })
+      summaries.push(summary)
+    }
+    return summaries
   })
 }
 
@@ -400,9 +464,9 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, c
  * uses agreed to, what it builds on holding. Reads only: the approval runs it before taking the sign-in-again ticket,
  * and `storePackage` again under the lock. VALIDATION otherwise.
  */
-export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
+export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>, options: InstallAlongside = {}): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
   await assertContractMet(db, pkg)
-  const summary = await summaryOf(db, pkg, signedBy)
+  const summary = await summaryOf(db, pkg, signedBy, options)
   const on = agreedOptional(summary.consent, accepted.capabilities)
   const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
   if (unaccepted.length) {
@@ -425,16 +489,49 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<PluginPackageFile,
 /**
  * Stores a checked package as the installed one, inside the caller's transaction under the `shade:plugin-packages`
  * lock: the consent checked against what is installed (every capability that asks again, the new uses), the row
- * written (signed, or with its approval) and the capabilities' states recorded. Install and approval alike.
+ * written (signed, or with its approval) and the capabilities' states recorded. Install and approval alike. The
+ * version it replaces is kept, with its states, to switch back to (`keepReplaced`); a package staged for its plugin
+ * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
+ * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: PluginPackageFile, file: Record<string, unknown>, signedBy: string | null, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> }): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
-  const { pkg, file, signedBy, approvalId, accepted } = input
-  const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted)
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: PluginPackageFile, file: Record<string, unknown>, signedBy: string | null, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
+  const { pkg, file, signedBy, approvalId, accepted, alongside, staged } = input
+  const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged })
+  if (staged) {
+    if (!signedBy) throw forbidden({ key: 'pluginManager.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
+    const values = { version: pkg.version, package: file, signedBy, accepted: accepted as Record<string, unknown>, stagedBy: teamMemberIdOf(ctx), createdAt: new Date() }
+    await tx.insert(pluginStagedPackages).values({ name: pkg.name, ...values })
+      .onConflictDoUpdate({ target: pluginStagedPackages.name, set: values })
+    return { summary, on }
+  }
+  await keepReplaced(tx, pkg.name, pkg.version)
+  await tx.delete(pluginStagedPackages).where(eq(pluginStagedPackages.name, pkg.name))
   const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
-  await recordCapabilityStates(tx, ctx, pkg.name, summary.consent, summary.capabilities, on)
+  await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
   return { summary, on }
+}
+
+/**
+ * Keeps the installed package of `name` as its previous version, with its capabilities' states, before `version`
+ * replaces it (batch UP2); one is kept per plugin. Reinstalling the same version keeps what was kept before.
+ */
+export async function keepReplaced(tx: DbOrTx, name: string, version: string): Promise<void> {
+  const [installed] = await tx.select().from(pluginPackages).where(eq(pluginPackages.name, name))
+  if (!installed || installed.version === version) return
+  const states = await tx.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
+  const values = {
+    version: installed.version,
+    package: installed.package,
+    signedBy: installed.signedBy,
+    approvalId: installed.approvalId,
+    installedBy: installed.installedBy,
+    capabilities: states.map(row => ({ capability: row.capability, state: row.state, reason: row.reason, params: row.params, agreedBy: row.agreedBy, agreedAt: row.agreedAt.toISOString() })),
+    replacedAt: new Date()
+  }
+  await tx.insert(pluginPreviousPackages).values({ name, ...values })
+    .onConflictDoUpdate({ target: pluginPreviousPackages.name, set: values })
 }
 
 /**
@@ -455,6 +552,9 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
     if (!removed) throw notFound({ key: 'pluginManager.errors.packageNotFound' }, 'Package not found')
+    // The version kept to switch back to and one staged go with it (batch UP2): installed again, it starts afresh.
+    await tx.delete(pluginPreviousPackages).where(eq(pluginPreviousPackages.name, name))
+    await tx.delete(pluginStagedPackages).where(eq(pluginStagedPackages.name, name))
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
@@ -472,9 +572,10 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
  * The server packages, and whether this process runs a different set (`loaded`: name → version it loaded at
  * start), in which case a restart is pending. A package this process left out at start (`leftOut`: name → the version
  * and why) says why while that version is still the one installed; a restart would leave it out again, so it asks for
- * none. Permission: `plugins.read`.
+ * none. Permission: `plugins.read`. The Plugins screen's list adds their other versions (`listPluginPackages`,
+ * `package-versions.ts`).
  */
-export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
+export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: Omit<InstalledPluginPackage, 'staged' | 'kept'>[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
   const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
   // An approved package's approval (decision 0007 point 6): who approved it, when, and whether it was revoked since.
@@ -565,7 +666,15 @@ const PlanFields = PluginPackageFile.pick({ shade: true, requires: true, contrac
  * No permission check: the caller's (`previewUpdate`) checked `upgrades.preview`.
  */
 export async function installedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
-  const rows = await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name)
+  return planPackagesOf(await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name))
+}
+
+/** The staged packages as the update preview's plan needs them (batch UP2): the target's `plugins`, which replace the installed ones. */
+export async function stagedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  return planPackagesOf(await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name))
+}
+
+function planPackagesOf(rows: { name: string, version: string, package: Record<string, unknown> }[]) {
   return rows.map(({ name, version, package: stored }) => {
     const pkg = PlanFields.parse(stored)
     return { name, version, shade: pkg.shade, ...(pkg.requires ? { requires: pkg.requires } : {}), ...(pkg.contractAfter ? { contractAfter: pkg.contractAfter } : {}) }

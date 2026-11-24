@@ -140,6 +140,7 @@ GET /api/plugins/oauth/callback                                    403       403
 GET /api/plugins/outbound                                          401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/packages                                          401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/plugins/packages/:name/:version/*                         401       401  404    404    401  401   401  401       401         401 401       401        404
+GET /api/plugins/packages/:name/kept                               401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/plugins/packages/admin                                    401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/plugins/processes                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/sandbox-probe/open                                404       404  404    404    404  404   404  404       404         404 404       404        404
@@ -320,6 +321,9 @@ POST /api/plugins/catalog/:name/uninstall                          401       401
 POST /api/plugins/content-probe/posts                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/content-probe/posts/:id/publish                  404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/packages                                         401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/plugins/packages/:name/kept                              401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/plugins/packages/batch                                   401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/plugins/packages/batch/check                             401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/packages/check                                   401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/oauth/:plugin/:provider/start                    401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/plugins/packages/restart                                 401       401  403    403    401  401   401  401       401         401 401       401        202

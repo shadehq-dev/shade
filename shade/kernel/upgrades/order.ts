@@ -8,7 +8,8 @@ import type { PendingMigrations } from './migrations.ts'
  * 1. preflight: `upgradePlan(target)`, before the new image or package is taken (the update preview, `features/upgrades`);
  * 2. the backup, through the kernel's port, before anything migrates;
  * 3. core's migrations;
- * 4. the plugins' migrations (the backup port asked again, taking none when step 2 took one);
+ * 4. the plugin packages staged for this SHADE switch in (batch UP2), then the plugins' migrations (the backup port asked
+ *    again, taking none when step 2 took one);
  * 5. the plugins load, then the content model;
  * 6. ready: `/health` turns up;
  * 7. data migrations, queued by the worker once it started (`queueDataMigrations`);
@@ -26,6 +27,8 @@ export interface UpgradeSteps<Loaded> {
   backup: UpgradeBackup
   /** Applies core's migrations. */
   migrateCore: () => Promise<void>
+  /** Switches in the plugin packages staged for this SHADE, so the plugins load and migrate in their new versions. */
+  switchStaged: () => Promise<void>
   /** Loads the plugins, applying their migrations after asking the same `backup` (`loadPlugins`' option); answers what it loaded and applied. */
   loadPlugins: () => Promise<{ loaded: Loaded, migrated: Readonly<Record<string, string[]>> }>
   /** Writes the history row: what was applied, with the loaded result for the versions and the backup taken before, or null. */
@@ -37,6 +40,7 @@ export async function upgradeInOrder<Loaded>(steps: UpgradeSteps<Loaded>): Promi
   const pending = await steps.pendingCore()
   await steps.backup.before(pending)
   await steps.migrateCore()
+  await steps.switchStaged()
   const { loaded, migrated } = await steps.loadPlugins()
   await steps.record({ core: pending.core, plugins: { ...migrated } }, loaded, steps.backup.taken())
   return loaded

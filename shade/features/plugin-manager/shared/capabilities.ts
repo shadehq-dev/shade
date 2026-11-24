@@ -207,6 +207,24 @@ export const InstallPluginPackageConsent = z.strictObject({
 })
 export type InstallPluginPackageConsent = z.input<typeof InstallPluginPackageConsent>
 
+/** How many server packages one upload installs at most, under one consent and one restart (batch UP2). */
+export const MAX_PACKAGES_AT_ONCE = 5
+
+/**
+ * Installing several server packages at once (batch UP2): the admin agrees to trust them all (`acceptTrusted`), with
+ * what the consent screen listed for each (`accepted`, by the package's place in `packages`). Each file is checked as
+ * one installed alone is.
+ */
+export const InstallPluginPackagesInput = z.strictObject({
+  acceptTrusted: InstallPluginPackageConsent.shape.acceptTrusted,
+  packages: z.array(z.strictObject({ file: z.unknown(), accepted: PackageConsentInput.optional() })).min(1).max(MAX_PACKAGES_AT_ONCE)
+})
+export type InstallPluginPackagesInput = z.input<typeof InstallPluginPackagesInput>
+
+/** Switching a plugin to the version it kept (batch UP2): what the consent screen listed, only when its states can't be restored as they were. */
+export const SwitchKeptPackageInput = z.strictObject({ accepted: PackageConsentInput.optional() })
+export type SwitchKeptPackageInput = z.input<typeof SwitchKeptPackageInput>
+
 /** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
 export function isCapabilityData(value: unknown): value is CapabilityData {
   return CapabilityDataSchema.safeParse(value).success

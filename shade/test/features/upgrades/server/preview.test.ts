@@ -87,6 +87,17 @@ describe('the update preview and history (decision 0002 point 6)', () => {
     expect(preview.openDataMigrations).toEqual([{ id: 'core:fill', version: 1, state: 'running' }])
   })
 
+  it('counts a package staged for the target in place of the installed one, so it is not listed among those that won\'t run (batch UP2)', async () => {
+    await install('shop', '^0.1.0')
+    await test.db.insert(tables.pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
+    const preview = await planUpdate(test.db, await nextRelease(), '0.1.0')
+    expect(preview.plugins).toEqual([])
+    expect(preview.ready).toBe(true)
+    // A package staged for another SHADE than the target's does not count.
+    await test.db.update(tables.pluginStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
+    expect((await planUpdate(test.db, await nextRelease(), '0.1.0')).plugins.map(plugin => plugin.name)).toEqual(['shop'])
+  })
+
   it('is ready when every plugin fits, and says when the file is this version or an older one', async () => {
     await install('forms', '>=0.1.0')
     const file = await nextRelease()

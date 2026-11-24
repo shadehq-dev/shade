@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
-import { compareVersions, isRangeWithinMajor, isVersionRange, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
+import { compareVersions, isRangeWithinMajor, isVersionRange, onlyLaterThan, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 
 const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { version: string }).version
 
@@ -105,5 +105,15 @@ describe('compareVersions', () => {
       .toEqual(['1.9.3', '1.10.0', '2.0.0-canary.2', '2.0.0-canary.12', '2.0.0-rc.1', '2.0.0'])
     expect(compareVersions('1.2.3', '1.2.3')).toBe(0)
     expect(() => compareVersions('1.2', '1.2.3')).toThrow('Not a version: 1.2')
+  })
+})
+
+describe('onlyLaterThan', () => {
+  it('says a range allows only versions after the running one: a package made for a later SHADE, staged (decision 0002 point 6)', () => {
+    for (const range of ['^0.2.0', '~0.1.1', '>=0.2.0', '>0.1.0', '0.1.1', '>=0.2.0 <0.3.0', '^0.2.0 || ^1.0.0']) expect(onlyLaterThan(range, '0.1.0'), range).toBe(true)
+  })
+
+  it('is false for a range the running version lies in, an earlier one, one with no floor, and one that is no range', () => {
+    for (const range of ['^0.1.0', '*', '<0.3.0', '>=0.0.1', '^0.0.9', '^0.2.0 || ^0.1.0', 'soon']) expect(onlyLaterThan(range, '0.1.0'), range).toBe(false)
   })
 })

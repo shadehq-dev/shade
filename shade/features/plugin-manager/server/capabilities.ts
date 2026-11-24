@@ -126,12 +126,12 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
  * capability active or skipped with the reason (`trust`, `unavailable`, `invalid`, or `admin` for an optional one left
  * off), with the parameters agreed to; those it no longer declares are forgotten.
  */
-export async function recordCapabilityStates(tx: DbOrTx, ctx: ServiceContext, plugin: string, consent: CapabilityConsent, resolved: ResolvedCapabilities, on: ReadonlySet<CapabilityName>): Promise<void> {
+export async function recordCapabilityStates(tx: DbOrTx, agreedBy: string | null, plugin: string, consent: CapabilityConsent, resolved: ResolvedCapabilities, on: ReadonlySet<CapabilityName>): Promise<void> {
   const names = consent.capabilities.map(item => item.name)
   await tx.delete(pluginCapabilities).where(names.length ? and(eq(pluginCapabilities.plugin, plugin), notInArray(pluginCapabilities.capability, names)) : eq(pluginCapabilities.plugin, plugin))
   for (const item of consent.capabilities) {
     const skipped: CapabilitySkipReason | null = item.skipped ?? (item.need === 'optional' && !on.has(item.name) ? 'admin' : null)
-    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
+    const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy, agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: item.name, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
   }
