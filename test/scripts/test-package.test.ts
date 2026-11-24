@@ -6,10 +6,10 @@ import { testPackage } from '../../scripts/test-package.mjs'
 
 describe('a package\'s own tests (scripts/test-package.mjs)', () => {
   const repo = mkdtempSync(join(tmpdir(), 'shade-test-package-'))
-  for (const folder of ['test', 'packages/render/test', 'packages/empty']) mkdirSync(join(repo, folder), { recursive: true })
+  for (const folder of ['test', 'packages/svg/test', 'packages/empty']) mkdirSync(join(repo, folder), { recursive: true })
 
   it('names a package by its path from the root, the root as .', () => {
-    expect(testPackage(join(repo, 'packages', 'render'), repo)).toBe('packages/render')
+    expect(testPackage(join(repo, 'packages', 'svg'), repo)).toBe('packages/svg')
     expect(testPackage(repo, repo)).toBe('.')
   })
 

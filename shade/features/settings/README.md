@@ -98,7 +98,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   `apps/admin/app/pages/maintenance.vue` ("back soon"), `apps/admin/app/composables/useMaintenance.ts`, and
   `features/team/admin/composables/useSession.ts` (the refusal at sign-in).
 - **Frontends**: the islands' runtime says `closed` for a route call or a form sent while it is on
-  (`packages/render/src/island.ts`, `packages/tree/src/events.ts`); `ShadeApiError.key` and `isMaintenance`
+  (shade-frontend's `packages/render/src/island.ts`, shade-frontend's `packages/tree/src/events.ts`); `ShadeApiError.key` and `isMaintenance`
   (`shade/sdk/index.ts`).
 
 ### Tests
@@ -109,7 +109,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 - `apps/api/test/http/middleware/maintenance.test.ts`, `apps/api/test/bootstrap/readiness.test.ts`,
   `apps/api/test/console/maintenance.test.ts`, `apps/api/test/console/restore.test.ts`, the access sweep
   (`apps/api/test/sweep/access-table.ts`)
-- `packages/render/test/island.test.ts`
+- shade-frontend's `packages/render/test/island.test.ts`
 - `e2e/tests/maintenance.spec.ts`
 
 ## Usage limits

@@ -7,10 +7,9 @@ import { testWorkers } from './scripts/test-workers.mjs'
 
 // Tests live in a `test/` folder per package root, mirroring the source path (engineering-principles.md): core's is
 // `shade/test/` and the plugin SDK's `shade/plugin-sdk/test/`; the repository's own scripts' are `test/scripts/`.
-const INCLUDE = ['shade/test/**/*.test.ts', 'shade/plugin-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx', 'test/**/*.test.ts']
-// The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
+const INCLUDE = ['shade/test/**/*.test.ts', 'shade/plugin-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'test/**/*.test.ts']
 // `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/test/blocks/**', 'packages/astro/test/tree/**', 'packages/astro/test/site/Image.test.ts', 'packages/astro/test/site/consent.test.ts', '**/node_modules/**', '**/.data/**']
+const EXCLUDE = ['**/node_modules/**', '**/.data/**']
 
 /**
  * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file
@@ -21,21 +20,18 @@ const needsDatabase = (file: string) => /createTestDatabase|testInstance\(|TEST_
 const database = files.filter(needsDatabase)
 
 /**
- * One package's tests only: its folder (`packages/render`, `.` for the repository's scripts) in SHADE_TEST_PACKAGE,
+ * One package's tests only: its folder (`shade/plugin-sdk`, `.` for the repository's scripts) in SHADE_TEST_PACKAGE,
  * which its `test` script sets (scripts/test-package.mjs). Each project then takes only the files in its `test/`.
  */
 const only = process.env.SHADE_TEST_PACKAGE
 const tests = only === undefined ? '' : only === '.' ? 'test/' : `${only}/test/`
-// The packages with a Vitest project of their own (their vitest.config.ts).
-const ownProjects = ['packages/sveltekit', 'packages/astro']
 
 /*
- * Four projects, all run by `pnpm test`:
+ * Two projects, both run by `pnpm test`:
  * - `unit`: no database, seconds (`pnpm test:unit`);
  * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL, and the Redis
- *   driver's, on the test Redis or SHADE_TEST_REDIS_URL;
- * - `sveltekit`: the SvelteKit package;
- * - `astro`: the Astro package's components (the block parity test, the node tree's conformance suite, the site's `Image`).
+ *   driver's, on the test Redis or SHADE_TEST_REDIS_URL.
+ * The frontend kit's tests are shade-frontend's (decision 0020 point 5.6).
  * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
  * `pnpm test:changed`. One package: `pnpm --filter <name> test`; the packages a branch changed and those that depend on
  * them: `pnpm test:affected` (scripts/test-affected.mjs).
@@ -44,12 +40,12 @@ export default defineConfig({
   test: {
     // About half the cores, so Docker and a second session keep room; SHADE_TEST_WORKERS sets it (scripts/test-workers.mjs).
     maxWorkers: testWorkers(),
-    // `pnpm coverage`: what the tests run of core, the plugin SDK, the API and the packages, reported in coverage/
+    // `pnpm coverage`: what the tests run of core, the plugin SDK, the API and svg, reported in coverage/
     // (a summary in the terminal, the details in coverage/index.html). Reported, not enforced: no thresholds. The admin's
     // screens are left out: the browser tests cover them.
     coverage: {
       provider: 'v8',
-      include: ['shade/**/*.ts', 'apps/api/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
+      include: ['shade/**/*.ts', 'apps/api/src/**/*.ts', 'packages/*/src/**/*.ts'],
       exclude: ['**/test/**', '**/node_modules/**', '**/*.d.ts', '**/*.config.ts', '**/admin/**'],
       reporter: ['text-summary', 'html', 'json-summary'],
       reportsDirectory: 'coverage'
@@ -80,6 +76,6 @@ export default defineConfig({
         globalSetup: ['scripts/test-database-setup.ts', 'scripts/test-redis-setup.ts'],
         env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl(), SHADE_TEST_REDIS_URL: testRedisUrl(), SHADE_TEST_SLOT: String(testSlot()) }
       }
-    }, ...ownProjects.filter(folder => only === undefined || folder === only).map(folder => `${folder}/vitest.config.ts`)]
+    }]
   }
 })

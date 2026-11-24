@@ -47,7 +47,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     `shade-media-tile-size`). Tiles in the library and the picker, and the list's thumbnails, show the whole image
     (`object-contain` on the tile's background), never a crop; the focal point is shown where crops are: the detail
     panel's previews and the image field.
-  - The responsive image is `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
+  - The responsive image is shade-frontend's `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
 - **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0004),
   answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
   `missingReferenceIssues` for publishing); trees are scanned by `findMediaReferences`
@@ -69,7 +69,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - **Deleted files** (`server/deleted-files.ts`): `mediaFilesDeleted(ctx, keys)` writes `media.file.deleted` (data and
   external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0051).
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
-- **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
+- **Site build**: shade-frontend's `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
 - Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 - **A content export's import** (decision 0003 point 11.12): `importMedia` in `server/media.ts`, an item's original through every check of an upload (`storeUpload`, which `uploadMedia` is), its id, name and time kept, then its alt text per language. Permission `media.upload`. Tested in `shade/test/features/instance-export/server/import.test.ts`.
@@ -102,7 +102,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `shade/test/features/media/server/files/s3.test.ts`: against an in-memory S3 (signing, path-style and
   virtual-host addressing, prefix, cache header, errors without credentials); against a real server when
   `SHADE_TEST_S3_ENDPOINT` is set (not in CI).
-- `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+- shade-frontend's `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   a missing file fails the build.
 - `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
   filter on *Documents (PDF)* and see it kept as a document.
@@ -110,7 +110,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   remembered and deleted by `deleteOrphanedFiles` once the storage works again.
 - `collections.test.ts` (Postgres): a PDF in an image field or as a tree's image is
   refused.
-- `packages/astro/test/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
+- shade-frontend's `packages/astro/test/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
   downloaded again.
 - `e2e/tests/media.spec.ts` also: the upload text, and a PDF's details without image facts; the list view and sort
   (remembered after a reload), replacing a file (same id and alt text, new storage key) and cropping it.
@@ -119,7 +119,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   that item).
 - `media.test.ts` also: an SVG stored byte for byte with its size, no variants, alt text needed, never cropped,
   replaced by a photo and back; a hostile one refused by key with its name and line, nothing stored. `s3.test.ts`: an
-  SVG gets `Content-Disposition: attachment`. `packages/astro/test/static-host/files.test.ts`: `_headers` gives
+  SVG gets `Content-Disposition: attachment`. shade-frontend's `packages/astro/test/static-host/files.test.ts`: `_headers` gives
   `/media/*.svg` the SVG policy.
 - `shade/test/features/media/admin/utils/media-library.test.ts`: a remembered view or tile size is read back;
   nothing stored, an unknown value or blocked storage gives the default.
@@ -187,8 +187,8 @@ Facts the guide used to give, kept here for developers.
   (`/media/*.svg`); on S3 an SVG is stored with `Content-Disposition: attachment`.
 - On the site: images are rendered by `@shadestack/render` as a `<picture>` with a source per generated format, a
   `srcset` of every generated width and the original as the `<img>` with width and height; header, footer and settings
-  images use `packages/astro/src/site/Image.astro`. SVGs only as `<img>` or CSS background. The `staticMedia`
-  integration (`packages/astro/src/integrations/static-media.ts`, `copyMediaIntoBuild`) finds every URL starting with
+  images use shade-frontend's `packages/astro/src/site/Image.astro`. SVGs only as `<img>` or CSS background. The `staticMedia`
+  integration (shade-frontend's `packages/astro/src/integrations/static-media.ts`, `copyMediaIntoBuild`) finds every URL starting with
   the media base URL in the built HTML, XML, JSON, CSS and text files, downloads each once (6 at a time, 2 retries)
   into `/media/<key>` and rewrites references; a missing file fails the build. Keys are random and never rewritten, so
   the site runner keeps a media cache between builds (`<builds>/media-cache`, `SITE_MEDIA_CACHE`) and a rebuild

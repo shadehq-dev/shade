@@ -3,26 +3,14 @@ name: Full
 # What a pull request does not run (decision 0020), weekly, by hand, and before a release (release.yml calls this
 # workflow on a version tag):
 # - the browser tests by area (the admin's in two shards), side by side, on an admin and API built once;
-# - the framework adapters against their framework's current major and its next one (`pnpm test:frameworks`, decision
-#   0009 point 7); by hand, one adapter with `framework` and `version`;
-# - the template sites Desk copies into a new site (`pnpm test:starters`);
 # - the image, scanned and started as the deployment template runs it (the release builds and pushes it once more);
 # - Better Auth's security advisories (decision 0006).
-# Never on a pull request. Off while the repository is private.
+# Never on a pull request. Off while the repository is private. The frontend kit's framework lines and starters are
+# shade-frontend's (decision 0020 point 5).
 on:
   schedule:
     - cron: '41 2 * * 1'
   workflow_dispatch:
-    inputs:
-      framework:
-        description: 'An adapter to run alone against another version of its framework; empty: everything'
-        type: choice
-        options: ['', next, nuxt, sveltekit]
-        default: ''
-      version:
-        description: 'Its framework version: current, next (the next major) or an exact version'
-        type: string
-        default: next
   workflow_call:
 
 concurrency:
@@ -35,7 +23,7 @@ permissions:
 jobs:
   e2e-build:
     name: Build for the browser tests
-    if: ${{ !github.event.repository.private && !inputs.framework }}
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -66,7 +54,7 @@ jobs:
   e2e:
     name: Browser tests (${{ matrix.area }} ${{ matrix.shard }})
     needs: e2e-build
-    if: ${{ !github.event.repository.private && !inputs.framework }}
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     # By area, side by side (E2E_AREA, e2e/playwright.config.ts): every spec is in exactly one. The admin area, the
@@ -78,7 +66,6 @@ jobs:
           - { area: admin, shard: 1/2 }
           - { area: admin, shard: 2/2 }
           - { area: plugins, shard: 1/1 }
-          - { area: render, shard: 1/1 }
     # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
     steps:
       - uses: actions/checkout@v7
@@ -116,101 +103,12 @@ jobs:
             e2e/test-results
           retention-days: 7
 
-  starters:
-    name: The starter sites, built
-    if: ${{ !github.event.repository.private && !inputs.framework }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # The template sites Desk copies into a new site (starters/): a change to a package they use can't leave them behind.
-      - run: pnpm test:starters
-
-  framework-lines:
-    name: The framework lines to run
-    # Every adapter's current line and, where its framework has one, the next major's; by hand: one line.
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      lines: ${{ steps.lines.outputs.lines }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-
-      # `list` reads the version each adapter's folder has installed, and npm's registry for the next major.
-      - run: pnpm install --frozen-lockfile
-
-      # By hand, the line given is checked by the script (current, next or a version) before anything is installed.
-      - id: lines
-        run: |
-          if [ -n "$FRAMEWORK" ]; then
-            echo "lines=[{\"framework\":\"$FRAMEWORK\",\"line\":\"$VERSION\"}]" >> "$GITHUB_OUTPUT"
-          else
-            echo "lines=$(node scripts/framework-matrix.mjs list)" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          FRAMEWORK: ${{ inputs.framework }}
-          VERSION: ${{ inputs.version }}
-
-  frameworks:
-    name: ${{ matrix.framework }} (${{ matrix.version || matrix.line }})
-    needs: framework-lines
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.framework-lines.outputs.lines) }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-
-      # The lockfile's versions first; the line then installs its framework version into the adapter's folder alone, on
-      # this runner's checkout, never committed (scripts/framework-matrix.mjs refuses to outside CI).
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm --filter @shadestack/e2e exec playwright install --with-deps chromium
-
-      # The browser tests run against the built admin and API, as `pnpm test:e2e` builds them.
-      - run: node scripts/e2e-build.mjs
-
-      # The adapter's typecheck and tests (with the conformance suite), then the render bundles' browser tests.
-      - run: pnpm test:frameworks "$FRAMEWORK" "$LINE" --e2e
-        env:
-          FRAMEWORK: ${{ matrix.framework }}
-          LINE: ${{ matrix.version || matrix.line }}
-          E2E_WORKERS: '2'
-
   image:
     name: The image, scanned and started as the deployment template runs it
     # Decision 0019: Trivy on the image (OS and Node packages; a high or critical finding with a fix fails) and on the
     # Dockerfile, then the smoke test with deploy/compose.yml's settings (pnpm deploy:smoke). Not on a release, which
     # builds, scans, starts and pushes its own image.
-    if: ${{ !github.event.repository.private && !inputs.framework && github.event_name != 'push' }}
+    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -247,7 +145,7 @@ jobs:
     name: Better Auth's security advisories
     # Decision 0006: fails when an advisory covers an installed Better Auth version and 0006 doesn't name it (exit 1),
     # or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work. Also a release gate (0020).
-    if: ${{ !github.event.repository.private && !inputs.framework }}
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

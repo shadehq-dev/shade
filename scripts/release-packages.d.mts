@@ -69,13 +69,7 @@ export function tarballLicence(packed: Map<string, string>): { field: string | n
 /** What is wrong with a packed package's files: a licence other than SHADE's, LICENSE or NOTICE missing, TypeScript source. */
 export function tarballProblems(name: string, packed: Map<string, string>): string[]
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
-export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, adapters?: readonly string[], log?: (message: string) => void, contracts?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
-export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string, adapters: string[] }
-/** Whether a package has a version line of its own (a framework adapter: `versioning: 'own'`), not SHADE's. */
-export function ownVersionLine(manifest: Record<string, unknown>): boolean
-/** What is wrong with an adapter's version, its peers on SHADE's packages and its changelog. */
-export function adapterProblems(pkg: WorkspacePackage, workspace: WorkspacePackage[], version: string, repo?: string): string[]
-/** The packages a release publishes: SHADE's, or only the adapters named. */
-export function publishSelection(manifests: Record<string, unknown>[], adapters?: readonly string[]): string[]
+export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void, contracts?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
+export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string }
 /** What stops a release in the contracts: the API snapshot against the routes; after a release, both contracts against its tag's. */
 export function releaseContractProblems(repo?: string, options?: { show?: (repo: string, ref: string, path: string) => string | null, checkApi?: (repo: string) => string | null }): string[]

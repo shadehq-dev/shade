@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serverMessageKeys as keysIn, serverMessages as messagesIn } from '../../../shade/plugin-sdk/tools/texts.ts'
@@ -25,8 +26,10 @@ export function serverMessageKeys(): string[] {
 const SKIP = ['node_modules', 'admin', 'site', 'locales', 'fixtures', 'conformance', 'testing', '.output', '.nuxt', '.data']
 
 function serverDirs(): string[] {
-  // The packages whose checks plugins pass on to the admin (a component's tree, styles, interactions): the website
-  // plugin's refusals carry them.
-  const packages = ['tree', 'styles', 'expressions', 'interactions'].map(name => join(root, 'packages', name, 'src'))
+  // The frontend kit's packages whose checks plugins pass on to the admin (a component's tree, styles, interactions):
+  // the website plugin's refusals carry them. They are in shade-frontend (decision 0020 point 5), read where the SHADE
+  // workspace has it beside this checkout (`frontend/`); a checkout of SHADE alone checks core's and the API's only.
+  const kit = join(root, '../frontend/packages')
+  const packages = existsSync(kit) ? ['tree', 'styles', 'expressions', 'interactions'].map(name => join(kit, name, 'src')) : []
   return [join(root, 'shade'), join(root, 'apps/api/src'), ...packages]
 }

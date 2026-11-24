@@ -13,15 +13,6 @@ node_modules
 # Astro
 dist
 .astro
-# Site parts of server packages, fetched by @shadestack/astro before each build (a site's .shade folder).
-.shade/
-
-# The starters' other frameworks (starters/)
-.next
-next-env.d.ts
-.svelte-kit
-starters/sveltekit/build
-
 # Misc
 # Claude Code's local files (launch configurations, own permissions, worktrees); .claude's skills, agents, hooks and
 # settings.json are shared.

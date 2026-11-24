@@ -36,11 +36,14 @@ code.
 | `apps/api` | The API (Hono, decision 0004); serves the admin's built files too. One image, roles `admin` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
-| `packages/` | For frontends (decision 0017): `@shadestack/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |
+| `packages/` | `@shadestack/svg`, the SVG allow-list core's media library checks uploads against. |
 | `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 
-SHADE's own website is a frontend in its own repository (decision 0017), and the official plugins live in theirs.
+The packages for frontends (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, the website editor's packages)
+and the starters are the frontend kit, in its own repository,
+[`shadehq-dev/shade-frontend`](https://github.com/shadehq-dev/shade-frontend) (decision 0020 point 5). SHADE's own
+website is a frontend in its own repository (decision 0017), and the official plugins live in theirs.
 
 ## Developing
 
@@ -67,7 +70,7 @@ pnpm lint         # style and the folder rules (no server code in shared/admin p
 pnpm test         # unit and Postgres tests (on a test Postgres container it starts itself)
 pnpm test:unit    # only the tests without a database, in seconds; test:db the Postgres ones; test:changed since main
 pnpm coverage     # the full run, with a coverage report in coverage/ (reported, not enforced)
-pnpm --filter @shadestack/render test   # one package's own tests; pnpm test:affected those a branch changed and their dependents
+pnpm --filter @shadestack/svg test   # one package's own tests; pnpm test:affected those a branch changed and their dependents
 pnpm test:e2e     # builds the admin and the API when they changed, then runs the Playwright tests in e2e/ on fresh `shade_e2e` databases
 pnpm test:e2e:run tests/pages.spec.ts   # one spec (or --last-failed, -g "name") without rebuilding
 ```

@@ -40,7 +40,7 @@ body:
         - Admin app
         - API
         - Plugin SDK or plugins
-        - Framework packages (client, astro, next, nuxt, sveltekit)
+        - The frontend kit (client, astro, next, nuxt, sveltekit): better in shadehq-dev/shade-frontend
         - Setup, deployment or Docker image
         - Other or not sure
     validations:

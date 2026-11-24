@@ -6,7 +6,9 @@ record. Where to start, and the principles in one list, are in [0001](0001-what-
 
 ## The records
 Each record is accepted. Its Status line says what of it is built; in the body, a point that is not built starts with
-"(to be built)" or "(when a client asks)".
+"(to be built)" or "(when a client asks)". The frontend kit's folders (`packages/` but `svg`, and `starters/`) have been
+in `shadehq-dev/shade-frontend` since 24 November 2026 ([0020](0020-releases-licence-and-names.md) point 5): records
+name them by their paths there.
 
 | Record | Title | Status | In one line |
 | --- | --- | --- | --- |
@@ -29,7 +31,7 @@ Each record is accepted. Its Status line says what of it is built; in the body, 
 | [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except Caddy's `CDN-Cache-Control` | One rendering core held to a conformance suite; server islands; purging on publish |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built, except the bookkeeping connector and its switch for commerce's invoices | Dutch and English; personal data registered, kept for a period and erasable; consent; VAT; outside calls only by choice |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings | An error log and alerts in core; logs, traces and metrics for the operator; the audit export; breakers; security tests |
-| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job and the frontend kit's repository | npm and GHCR releases; the docs beside the code; Apache-2.0, every official plugin public; the name with a request, not a claim |
+| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job (from GitHub Actions, after going public) | npm and GHCR releases; the docs beside the code; Apache-2.0, every official plugin public; the name with a request, not a claim |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro | The editor works on the real frontend through a canvas protocol |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built | The website editor's roles, enforced by the tree check on every save |
 | [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); applied batch by batch | Product features are plugins; primitives built ahead of plugins, never without a user |
@@ -53,7 +55,6 @@ Decided, and waiting for what each names:
   ([0008](0008-one-capabilities-declaration.md) point 11, built 17 November 2026), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, built 18 November 2026) and the islands' sockets
   ([0011](0011-visitors-routes-and-groups.md) point 21.6).
-- **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
 - **With phase C and the moves of phase E**: how official plugins connect, and one contact per person
   ([0053](0053-plugins-stay-apart-and-connect.md)).
 - **After phase C, its own batch (M4)**: organisations ([0054](0054-organisations-group-accounts.md)).

@@ -217,7 +217,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
 - `e2e/tests/entries.spec.ts` also: the conflict dialog, with drafts (overwrite with mine) and without (reload theirs).
 - Not covered by an e2e test: Restore in the panel, unpublish.
-- `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
+- shade-frontend's `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
 - `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a plugin waits to publish

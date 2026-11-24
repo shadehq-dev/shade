@@ -117,7 +117,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   secret settings; forged, changed, stale and unsigned calls 401 and audited; the previous secret only while it is
   set; every call refused while no secret is. `e2e/tests/incoming-webhooks.spec.ts`: an admin enters the secrets on the
   plugin's settings page, deliveries are taken once, a forged one shows in the audit log.
-- `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
+- `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, shade-frontend's `packages/astro/test/integrations/content-security.test.ts`:
   inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and account API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
@@ -276,7 +276,7 @@ Facts the guide used to give, kept here for developers.
   plugins declare, never any other `https:` page; the admin can't be framed (`frame-ancestors 'none'`,
   `X-Frame-Options: DENY`); plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Icons served by
   the API (`/_nuxt_icon`, installed Lucide set), never the Iconify API. Site
-  (`packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
+  (shade-frontend's `packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
   http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
   scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, its `<style>` blocks by hash, calls to the site and SHADE's
   account API (`SHADE_ACCOUNT_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the

@@ -91,4 +91,4 @@ Facts the guide used to give, kept here for developers.
   versions, `publicApi.fields` when set), each entry with `data`, a `media` map (`mediaId` → public media details) and
   a `links` map (linked entry id → path); relations are ids unless `depth` (0–2), then `{ id, collection, data }` of
   published targets, unpublished targets null or left out. Rich text is rendered through the whitelist in
-  `packages/render/src/richtext.ts`.
+  shade-frontend's `packages/render/src/richtext.ts`.

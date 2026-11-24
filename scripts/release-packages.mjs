@@ -1,18 +1,12 @@
-// Publishes the plugin SDK and the framework packages to npm, public, under @shadestack (decision 0020):
+// Publishes core, the plugin SDK and svg to npm, public, under @shadestack (decision 0020):
 //
 //   pnpm release:packages [--dry-run]                       → packs every package and checks it, publishes nothing
-//   pnpm release:packages --publish [--registry <https URL>] → the same, then publishes SHADE's packages (the release
-//                                                              runner only)
-//   pnpm release:packages --publish --adapter <next|nuxt|sveltekit> [--adapter …] → the same, then publishes only those
-//                                                              framework adapters, at their own versions
+//   pnpm release:packages --publish [--registry <https URL>] → the same, then publishes them (the release runner only)
 //
-// Two version lines (decision 0009 point 7, amended 7 November 2026): SHADE's packages carry SHADE's version and are
-// published together; the framework adapters (a package.json with `versioning: 'own'`: `@shadestack/next`, `nuxt`,
-// `sveltekit`) have versions of their own and are published alone, so a framework's new major can ship as an adapter
-// release without a SHADE release. An adapter takes SHADE's packages as peers, with one range of SHADE versions
-// (`^0.1.0`), which must hold the SHADE version in the workspace (the one its tests ran against), and its CHANGELOG.md
-// has a section for its version. Every run packs and checks every package, so a SHADE release whose version an
-// adapter's range leaves out stops until that adapter has a release that takes it.
+// One version line (decision 0009 point 7): core (`shade/`), the plugin SDK (`shade/plugin-sdk`) and `packages/svg`
+// carry SHADE's version (`SHADE_VERSION`) and are published together. The frontend kit, with the framework adapters'
+// own version lines, is released from shadehq-dev/shade-frontend by its own copy of this script (decision 0020
+// point 5.8).
 //
 // Nothing is published without --publish. The registry is npm's public one unless --registry names another (https
 // only); its token comes from the npm configuration the release runner has (`//registry.npmjs.org/:_authToken=…` in
@@ -30,7 +24,7 @@
 //   the repository, and the imports between the files are rewritten to their places;
 // - its dependencies are what its files import, at the versions their own package.json gives (`workspace:` → that
 //   package's version);
-// - then it is packed with pnpm, and the tarball is checked: the version is SHADE's (an adapter's its own, above), no
+// - then it is packed with pnpm, and the tarball is checked: the version is SHADE's, no
 //   `workspace:` is left, every relative import resolves inside the package and every other import is a dependency, a
 //   peer, Node's own or the framework's (`astro:`, `$app/`, `#imports`); it holds no file of another published package, and every file it
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
@@ -54,43 +48,9 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { contractChanges, contractMessage } from '../apps/api/src/http/api-contract.ts'
-import { isVersionRange, satisfiesVersion } from '../shade/kernel/plugins/compat.ts'
 import { lastRelease, releasedContractProblems } from '../shade/plugin-sdk/contract.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-
-/** Whether a package has a version line of its own (a framework adapter, decision 0009 point 7), not SHADE's. */
-export const ownVersionLine = manifest => manifest.versioning === 'own'
-
-const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-
-/**
- * What is wrong with an adapter's version line: a version that is no version; a SHADE package it takes as a dependency
- * instead of a peer; peers on SHADE's packages with different ranges, or a range that leaves out SHADE's version (the
- * one its tests ran against); and a CHANGELOG.md without a section (`## <version>`) for its version.
- */
-export function adapterProblems({ folder, manifest }, workspace, version, repo = root) {
-  const problems = []
-  const { name } = manifest
-  if (!VERSION.test(manifest.version ?? '')) problems.push(`${name}: its version ${JSON.stringify(manifest.version)} is no version`)
-  const shadePackages = new Set(workspace.filter(each => each.manifest.publishConfig && !ownVersionLine(each.manifest)).map(each => each.manifest.name))
-  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-    if (shadePackages.has(dependency)) problems.push(`${name} depends on ${dependency}; an adapter takes SHADE's packages as peers, with the SHADE versions it supports`)
-  }
-  const ranges = new Map(Object.entries(manifest.peerDependencies ?? {}).filter(([dependency]) => shadePackages.has(dependency)))
-  if (!ranges.size) problems.push(`${name}: no peer on SHADE's packages says which SHADE versions it supports`)
-  const distinct = [...new Set(ranges.values())]
-  if (distinct.length > 1) problems.push(`${name}: its peers on SHADE's packages have different ranges (${[...ranges].map(([dependency, range]) => `${dependency} ${range}`).join(', ')}); give them one`)
-  for (const range of distinct) {
-    if (!isVersionRange(range)) problems.push(`${name}: ${JSON.stringify(range)} is no range of SHADE versions`)
-    else if (!satisfiesVersion(version, range)) problems.push(`${name} supports SHADE ${range}, which leaves out SHADE ${version}: release it with a range that holds ${version}`)
-  }
-  const changelog = join(repo, folder, 'CHANGELOG.md')
-  const sections = existsSync(changelog) ? [...readFileSync(changelog, 'utf8').matchAll(/^## (\S+)/gm)].map(match => match[1]) : null
-  if (!sections) problems.push(`${name}: it has no CHANGELOG.md`)
-  else if (!sections.includes(manifest.version)) problems.push(`${name}: its CHANGELOG.md has no section for ${manifest.version} (## ${manifest.version})`)
-  return problems
-}
 
 /** The folders that hold workspace packages (pnpm-workspace.yaml), without the apps and tests. */
 const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join(repo, 'packages')) ? readdirSync(join(repo, 'packages')).map(name => `packages/${name}`) : [])]
@@ -458,8 +418,7 @@ export function stagePlan({ folder, manifest }, workspace, version, registry, re
   }
   if (!manifest.license) problems.push(`${manifest.name}: its package.json has no license`)
   if (manifest.publishConfig?.access !== 'public') problems.push(`${manifest.name}: its publishConfig says access ${JSON.stringify(manifest.publishConfig?.access)}, not "public": frontends and plugins install it from npm`)
-  if (ownVersionLine(manifest)) problems.push(...adapterProblems({ folder, manifest }, workspace, version, repo))
-  else if (manifest.version !== version) problems.push(`${manifest.name} is ${manifest.version}; SHADE is ${version}, and its packages move with it`)
+  if (manifest.version !== version) problems.push(`${manifest.name} is ${manifest.version}; SHADE is ${version}, and its packages move with it`)
   for (const [name, spec] of Object.entries({ ...dependencies, ...peerDependencies })) {
     if (!spec || String(spec).startsWith('workspace:')) problems.push(`${manifest.name}: no version for ${name}`)
     const workspacePackage = workspace.find(each => each.manifest.name === name)
@@ -777,15 +736,13 @@ export function nodeLoadProblems(results, work, workspace, repo = root) {
 }
 
 /**
- * Stages, packs and checks every package to publish; unless it is a dry run, publishes SHADE's packages, or with
- * `adapters` (`next` or `@shadestack/next`) only those adapters. Returns what it did.
+ * Stages, packs and checks every package to publish; unless it is a dry run, publishes them. Returns what it did.
  */
-export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, adapters = [], log = console.info, contracts = repo === root } = {}) {
+export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, log = console.info, contracts = repo === root } = {}) {
   if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
   const version = shadeVersion(repo)
   const workspace = workspacePackages(repo)
   const releasing = workspace.filter(each => each.manifest.publishConfig)
-  const publishing = publishSelection(releasing.map(each => each.manifest), adapters)
   const work = mkdtempSync(join(tmpdir(), 'shade-release-'))
   const results = []
   const problems = []
@@ -825,14 +782,13 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       problems.push(...tarballProblems(each.manifest.name, packed))
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: published.dependencies, peerDependencies: published.peerDependencies, exports: published.exports, bin: published.bin })
-      const line = ownVersionLine(each.manifest) ? ` (its own version line, for SHADE ${plan.packageJson.peerDependencies?.['@shadestack/client']})` : ''
-      log(`${each.manifest.name}@${plan.packageJson.version}${line}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
+      log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
     }
     if (!problems.length) problems.push(...nodeLoadProblems(results, work, workspace, repo))
     if (problems.length) throw new Error(`Not ready to publish:\n- ${problems.join('\n- ')}`)
-    if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published; --publish would publish ${publishing.join(', ')}.`)
+    if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published; --publish would publish ${results.map(each => each.name).join(', ')}.`)
     else {
-      for (const result of results.filter(each => publishing.includes(each.name))) {
+      for (const result of results) {
         pnpm(['publish', result.tarball, '--registry', registry, '--no-git-checks'], repo)
         log(`Published ${result.name}@${result.version} to ${registry}`)
       }
@@ -906,40 +862,21 @@ export function releaseContractProblems(repo = root, { show = gitShow, checkApi 
 }
 
 /**
- * The packages a release publishes: SHADE's (every package on SHADE's version line), or, given adapters by their short
- * name (`next`) or full one, only those. Throws for a name that is no adapter of the workspace.
- */
-export function publishSelection(manifests, adapters = []) {
-  if (!adapters.length) return manifests.filter(manifest => !ownVersionLine(manifest)).map(manifest => manifest.name)
-  const own = manifests.filter(ownVersionLine).map(manifest => manifest.name)
-  return [...new Set(adapters.map((adapter) => {
-    const name = own.find(each => each === adapter || each.split('/').pop() === adapter)
-    if (!name) throw new Error(`${adapter} is no framework adapter (${own.join(', ')})`)
-    return name
-  }))]
-}
-
-/**
  * The options of `pnpm release:packages` from its arguments: a dry run unless `--publish` is given; the registry from
- * `--registry`, else npm's public one; the adapters to publish alone from each `--adapter`. Throws on an argument it
- * does not know, on `--registry` or `--adapter` without a value, and on `--publish` with `--dry-run`.
+ * `--registry`, else npm's public one. Throws on an argument it does not know, on `--registry` without a value, and on
+ * `--publish` with `--dry-run`.
  */
 export function releaseOptions(args) {
-  const known = new Set(['--dry-run', '--publish', '--registry', '--adapter'])
-  const adapters = []
+  const known = new Set(['--dry-run', '--publish', '--registry'])
   for (let i = 0; i < args.length; i++) {
-    if (!known.has(args[i])) throw new Error(`Unknown argument ${args[i]}: use [--dry-run] or --publish [--registry <https URL>] [--adapter <name>]`)
+    if (!known.has(args[i])) throw new Error(`Unknown argument ${args[i]}: use [--dry-run] or --publish [--registry <https URL>]`)
     if (args[i] === '--registry') i++
-    else if (args[i] === '--adapter') {
-      if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error('--adapter needs an adapter\'s name: next, nuxt or sveltekit')
-      adapters.push(args[++i])
-    }
   }
   const publish = args.includes('--publish')
   if (publish && args.includes('--dry-run')) throw new Error('Give --publish or --dry-run, not both')
   const at = args.indexOf('--registry')
   if (at >= 0 && !args[at + 1]) throw new Error('--registry needs an https:// address')
-  return { dryRun: !publish, registry: at >= 0 ? args[at + 1] : NPM_REGISTRY, adapters }
+  return { dryRun: !publish, registry: at >= 0 ? args[at + 1] : NPM_REGISTRY }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

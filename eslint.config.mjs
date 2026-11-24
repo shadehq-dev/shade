@@ -38,7 +38,7 @@ const TEST_FOLDERS = ['shade/test/**', 'shade/plugin-sdk/test/**']
 const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
 /*
  * The website editor's engine is the website plugin's (decision 0013 point 14): core, its tests and the plugin SDK
- * never import it. Its packages and the frontends' (packages/, e2e/) do, outside shade/.
+ * never import it. Its packages are shade-frontend's (decision 0020 point 5).
  */
 const NO_ENGINE = {
   regex: '^@shadestack/(tree|styles|expressions|render|interactions|a11y)($|/)',
@@ -81,20 +81,13 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
 /*
  * Type-aware rules (engineering-principles.md, "Type safety"): nothing typed `any` flows on unchecked, and no promise is
  * left unhandled. They need each file's TypeScript project, so they run on the TypeScript files a package's tsconfig
- * holds; the browser parts of features (typechecked by the admin's Nuxt project), the starters (their frameworks
- * generate their types) and the scripts outside any tsconfig are left out.
+ * holds; the browser parts of features (typechecked by the admin's Nuxt project) and the scripts outside any tsconfig
+ * are left out.
  */
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
   'shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/fields/*/admin/**',
-  'shade/test/testing/fixtures/plugins/*/site/**', 'shade/plugin-sdk/site.ts',
-  // packages/astro/tsconfig.json leaves these to `astro check` (tsconfig.astro.json).
-  'packages/astro/src/blocks/index.ts', 'packages/astro/src/blocks/components.ts', 'packages/astro/src/blocks/code.ts',
-  'packages/astro/test/blocks/code.test.ts', 'packages/astro/src/site/index.ts', 'packages/astro/test/blocks/parity.test.ts',
-  'packages/astro/src/tree/index.ts', 'packages/astro/test/tree/tree.test.ts', 'packages/astro/test/site/Image.test.ts',
-  'packages/astro/test/site/consent.test.ts',
-  // packages/nuxt/tsconfig.json holds its source only.
-  'packages/nuxt/test/**'
+  'shade/test/testing/fixtures/plugins/*/site/**', 'shade/plugin-sdk/site.ts'
 ]
 const typeAware = [{
   files: TYPED_FILES,
@@ -127,9 +120,7 @@ export default createConfigForNuxt({
 }).append(
   {
     ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
-      'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**',
-      // What the starters' frameworks generate and build (starters/).
-      'starters/next/.next/**', 'starters/next/next-env.d.ts', 'starters/nuxt/.nuxt/**', 'starters/sveltekit/.svelte-kit/**', 'starters/sveltekit/build/**']
+      'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {
     plugins: { shade: { rules: { ...pluginNamesPlugin.rules, ...importExtensionsPlugin.rules } } },
@@ -144,10 +135,6 @@ export default createConfigForNuxt({
     files: ['**/*.ts', '**/*.tsx'],
     rules: { 'shade/import-extensions': 'error' }
   },
-  // A SvelteKit route's types are `./$types`, a module SvelteKit generates beside the route, never a file there.
-  { files: ['starters/sveltekit/src/routes/**'], rules: { 'shade/import-extensions': 'off' } },
-  // A Nuxt page is named by its path (`index.vue`, `[...slug].vue`), as Nuxt's own lint config allows.
-  { files: ['starters/nuxt/app/pages/**/*.vue'], rules: { 'vue/multi-word-component-names': 'off' } },
   // Everywhere first; the groups below each repeat it with their own patterns.
   { rules: restrict() },
   {
@@ -199,17 +186,6 @@ export default createConfigForNuxt({
     rules: {
       'no-restricted-imports': ['error', { paths: [{ name: '@playwright/test', message: 'Import from ../test: it points each worker at its own server (e2e/servers.ts).' }], patterns: [NO_REDIS] }]
     }
-  },
-  // Sites read content through the sdk over HTTP, never core or the database: the Astro package's components too.
-  // (SHADE's own site, `shade-site`, checks the same in its own repository.) Of core, the packages use only its read
-  // client and the shapes it reads (`sdk`, `schema`), never the plugin SDK or the test instance: that is all the
-  // frontend kit may depend on once it has its own repository (decision 0020 point 5.4).
-  {
-    files: ['packages/**', 'starters/**'],
-    rules: restrict({
-      regex: '^(@shadestack/(core(?!/(schema|sdk)$)|plugin-sdk|e2e)($|/.*)|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
-      message: 'Sites read content through the sdk over HTTP: of core, only @shadestack/core/sdk and /schema, never the database or the plugin SDK (AGENTS.md, decision 0020 point 5).'
-    })
   },
   // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis
   // helper and the test of the messages between containers connect to the real one.

@@ -22,7 +22,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   `retry: 5000`, then `changed` events). `apps/api/src/http/controllers/plugins.ts` streams instead of answering when a
   realtime route is asked for `text/event-stream` and its plugin's optional `realtime` capability is not skipped.
 - On the website plugin's pages (the website editor's packages, which core doesn't use): `@shadestack/tree`
-  (`events.ts`): `repeat.realtime` on a `callRoute` action, and the `socket` state with the actions `listenSocket` and `sendSocket` (decision 0011 point 21.6, `render/src/socket.ts` the reconnecting client, loaded as a chunk of its own; `findVisitorSocket` in `sockets.ts` is what `validateTree`'s `visitorSockets` takes; tests `packages/render/test/socket.test.ts`, `packages/tree/test/events.test.ts`). `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
+  (`events.ts`): `repeat.realtime` on a `callRoute` action, and the `socket` state with the actions `listenSocket` and `sendSocket` (decision 0011 point 21.6, `render/src/socket.ts` the reconnecting client, loaded as a chunk of its own; `findVisitorSocket` in `sockets.ts` is what `validateTree`'s `visitorSockets` takes; tests shade-frontend's `packages/render/test/socket.test.ts`, shade-frontend's `packages/tree/test/events.test.ts`). `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
   default `listenForChanges` (also in `@shadestack/render/island`). A frontend of its own listens with
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendRealtimeUpdate`.
@@ -74,7 +74,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   as usual while the optional capability is off; at most 10 streams per address; `sendRealtimeUpdate` only from a
   plugin's own context with a topic of the allowed letters.
 - `shade/test/kernel/plugins/loader.test.ts`: which routes may have realtime updates, and the capability's lines.
-- `packages/render/test/island.test.ts`: a realtime repeating call asks again at once, skips the scheduled call, and stops
+- shade-frontend's `packages/render/test/island.test.ts`: a realtime repeating call asks again at once, skips the scheduled call, and stops
   listening when it is done or fails.
 - The shop: `shade-plugin-commerce` `test/server/service.test.ts` ("tells the pages that show an order's status when it
   changes") and `e2e/site/shop.spec.ts` ("the order page shows the payment as soon as it comes in"), with the fake

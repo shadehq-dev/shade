@@ -39,7 +39,7 @@ export const FEATURE_SPECS = {
   // Contacts (decision 0053 point 6): privacy finds and erases by them; the People screen has no spec of its own yet.
   'contacts': ['privacy'],
   'dashboard': ['dashboard'],
-  'data': ['entries', 'lists', 'render-dom'],
+  'data': ['entries', 'lists'],
   'data-migrations': ['data-migrations'],
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
@@ -144,17 +144,15 @@ export const FULL_SUITE_SPECS = ['gallery', 'login', 'password-links', 'security
  */
 export const SMOKE_SPECS = ['entries', 'login', 'plugins', 'plugins-untrusted']
 
-/** What the renderers' specs cover, for a change in the frontend packages. */
-const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']
+/** What covers @shadestack/svg (packages/svg), which core's media library checks every uploaded SVG with. */
+const SVG_SPECS = ['media']
 
 /** Paths that need no browser test: docs, decisions, unit and integration tests, and scripts the e2e harness doesn't run. */
 const NONE = [
   /\.md$/,
   /^docs\//,
-  // The template sites, built by `pnpm test:starters`; no browser test uses them.
-  /^starters\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
   /^api-contract\.json$/, /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
 ]
@@ -179,7 +177,7 @@ const FULL = [
 
 /** What the site reads: changed, the site's own browser tests must run too. */
 const SITE = [
-  /^packages\//, /^shade\/sdk\//, /^shade\/exports\/schema\.ts$/,
+  /^shade\/sdk\//, /^shade\/exports\/schema\.ts$/,
   /^shade\/features\/entries\/server\/published\.ts$/, /^shade\/features\/publishing\/server\/public/,
   /^apps\/api\/src\/routes\/(content|account)\.ts$/
 ]
@@ -249,13 +247,14 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       else reasons.add(`${file}: the controller "${controller}" has no specs listed (CONTROLLER_FEATURES)`)
       continue
     }
-    if (/^packages\//.test(file)) {
-      RENDER_SPECS.forEach(name => picked.add(name))
+    if (/^packages\/svg\//.test(file)) {
+      SVG_SPECS.forEach(name => picked.add(name))
       continue
     }
-    // Core's texts for visitors (decision 0018; ES2): the renderers, the consent banner and the site show them.
+    // Core's texts for visitors (decision 0018; ES2): the consent banner and the site show them (the renderers' own
+    // browser tests are shade-frontend's, decision 0020 point 5.6).
     if (/^shade\/locales\/[^/]+\.json$/.test(file)) {
-      [...RENDER_SPECS, 'privacy'].forEach(name => picked.add(name))
+      picked.add('privacy')
       site = true
       continue
     }

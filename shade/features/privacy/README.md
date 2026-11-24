@@ -36,7 +36,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   before the accounts (`contacts: true`; `shade/business/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
-  (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (`packages/render/src/account.ts`, `downloadData`).
+  (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).
 - Admin: `shade/features/privacy/admin/pages/privacy.vue`.
 
 ## Tests

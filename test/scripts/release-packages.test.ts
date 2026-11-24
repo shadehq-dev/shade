@@ -4,10 +4,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
- * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
+ * The release of core, the SDK and svg (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
  * npm's token, so what is tested is how a package is staged and checked: on a small repository of its own
  * here, and on SHADE's own packages by the dry run (`pnpm release:packages --dry-run`).
  */
@@ -21,7 +21,7 @@ function write(path: string, text: string) {
 }
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-// A core with a feature, an SDK inside it that reaches into core, and a framework package on core.
+// A core with a feature, an SDK inside it that reaches into core, and a package in packages/ on core.
 write('shade/kernel/version.ts', 'export const SHADE_VERSION = \'0.4.0\'\n')
 write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './blocks': './blocks.ts' }, publishConfig: { access: 'public' }, dependencies: { 'zod': '^4.0.0', '@x/sdk': 'workspace:*' }, devDependencies: { vitest: '^5.0.0' } }))
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
@@ -39,8 +39,8 @@ write('shade/plugin-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nr
 write('shade/plugin-sdk/cli.ts', 'import { readFileSync } from \'node:fs\'\nexport const theme = readFileSync(new URL(\'./theme.css\', import.meta.url), \'utf8\')\n')
 write('shade/plugin-sdk/theme.css', ':root { color: red }\n')
 write('shade/plugin-sdk/CHANGELOG.md', '# Changelog\n')
-write('packages/client/package.json', json({ name: '@x/client', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
-write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const pad = async () => (await import(\'left-pad\')).default\n')
+write('packages/svg/package.json', json({ name: '@x/svg', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
+write('packages/svg/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const pad = async () => (await import(\'left-pad\')).default\n')
 write('packages/unpublished/package.json', json({ name: '@x/unpublished', version: '0.0.1', private: true, exports: { '.': './index.ts' } }))
 write('packages/unpublished/index.ts', 'export {}\n')
 
@@ -158,7 +158,7 @@ describe('staging a package to publish', () => {
     const workspace = workspacePackages(shadeRepo)
     const version = shadeVersion(shadeRepo)
     // The SDK and the packages it imports through: reading their files with TypeScript takes seconds.
-    const releasing = workspace.filter(each => ['@shadestack/core', '@shadestack/plugin-sdk', '@shadestack/astro'].includes(each.manifest.name as string))
+    const releasing = workspace.filter(each => ['@shadestack/core', '@shadestack/plugin-sdk'].includes(each.manifest.name as string))
     const plans = stagePlans(releasing, workspace, version, undefined, shadeRepo)
     const sdk = plans.get('@shadestack/plugin-sdk')!
     expect(sdk.problems).toEqual([])
@@ -178,27 +178,27 @@ describe('staging a package to publish', () => {
     expect(shade.files.map(file => file.to)).toEqual(['blocks.ts', 'features/helper.ts'])
     expect(shade.packageJson.dependencies).toEqual({ zod: '^4.0.0' })
 
-    const client = stagePlan(workspace.find(each => each.manifest.name === '@x/client')!, workspace, '0.4.0', undefined, repo)
-    expect(client.packageJson.dependencies).toEqual({ '@x/shade': '0.4.0' })
-    expect(client.problems).toEqual(['packages/client/src/index.ts imports left-pad, which @x/client does not depend on (only a devDependency, or none)'])
+    const svgPlan = stagePlan(workspace.find(each => each.manifest.name === '@x/svg')!, workspace, '0.4.0', undefined, repo)
+    expect(svgPlan.packageJson.dependencies).toEqual({ '@x/shade': '0.4.0' })
+    expect(svgPlan.problems).toEqual(['packages/svg/src/index.ts imports left-pad, which @x/svg does not depend on (only a devDependency, or none)'])
   })
 
   it('refuses a package that is not public, a version other than SHADE’s, a dependency that is not published, and a staged import that leaves the package', () => {
-    write('packages/client/package.json', json({ name: '@x/client', version: '0.3.9', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: {}, dependencies: { '@x/shade': 'workspace:*', '@x/unpublished': 'workspace:*' } }))
-    write('packages/client/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport * from \'@x/unpublished\'\n')
+    write('packages/svg/package.json', json({ name: '@x/svg', version: '0.3.9', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: {}, dependencies: { '@x/shade': 'workspace:*', '@x/unpublished': 'workspace:*' } }))
+    write('packages/svg/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport * from \'@x/unpublished\'\n')
     const workspace = workspacePackages(repo)
-    expect(stagePlan(workspace.find(each => each.manifest.name === '@x/client')!, workspace, '0.4.0', undefined, repo).problems).toEqual([
-      '@x/client: its publishConfig says access undefined, not "public": frontends and plugins install it from npm',
-      '@x/client is 0.3.9; SHADE is 0.4.0, and its packages move with it',
-      '@x/client depends on @x/unpublished, which is not published (no publishConfig)'
+    expect(stagePlan(workspace.find(each => each.manifest.name === '@x/svg')!, workspace, '0.4.0', undefined, repo).problems).toEqual([
+      '@x/svg: its publishConfig says access undefined, not "public": frontends and plugins install it from npm',
+      '@x/svg is 0.3.9; SHADE is 0.4.0, and its packages move with it',
+      '@x/svg depends on @x/unpublished, which is not published (no publishConfig)'
     ])
     const stage = join(repo, 'staged')
     mkdirSync(join(stage, 'src'), { recursive: true })
     writeFileSync(join(stage, 'src/index.ts'), 'export * from \'../../elsewhere\'\nimport \'undeclared\'\n')
-    expect(stagedProblems(stage, { name: '@x/client', dependencies: { zod: 'workspace:*' } })).toEqual([
-      '@x/client: src/index.ts imports ../../elsewhere, which is not in the package',
-      '@x/client: src/index.ts imports undeclared, which it does not depend on',
-      '@x/client: its package.json still says workspace:'
+    expect(stagedProblems(stage, { name: '@x/svg', dependencies: { zod: 'workspace:*' } })).toEqual([
+      '@x/svg: src/index.ts imports ../../elsewhere, which is not in the package',
+      '@x/svg: src/index.ts imports undeclared, which it does not depend on',
+      '@x/svg: its package.json still says workspace:'
     ])
   })
 
@@ -223,69 +223,20 @@ describe('staging a package to publish', () => {
   })
 
   it('is a dry run unless told to publish', () => {
-    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY, adapters: [] })
-    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY, adapters: [] })
-    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/', adapters: [] })
-    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY, adapters: [] })
-    expect(releaseOptions(['--publish', '--adapter', 'next', '--adapter', '@shadestack/nuxt'])).toEqual({ dryRun: false, registry: NPM_REGISTRY, adapters: ['next', '@shadestack/nuxt'] })
+    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
+    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
+    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
+    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY })
     expect(() => releaseOptions(['--publish', '--registry'])).toThrow('--registry needs an https:// address')
-    expect(() => releaseOptions(['--publish', '--adapter'])).toThrow('--adapter needs an adapter\'s name')
-    expect(() => releaseOptions(['--adapter', '--publish'])).toThrow('--adapter needs an adapter\'s name')
     expect(() => releaseOptions(['--publish', '--dry-run'])).toThrow('not both')
+    expect(() => releaseOptions(['--adapter', 'next'])).toThrow('Unknown argument --adapter')
     expect(() => releaseOptions(['--pubish'])).toThrow('Unknown argument --pubish')
-  })
-})
-
-describe('a framework adapter\'s own version line (decision 0009 point 7)', () => {
-  const adapter = (fields: Record<string, unknown>) => json({ name: '@x/next', version: '2.3.0', versioning: 'own', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, peerDependencies: { '@x/shade': '^0.4.0', 'fw': '^1.0.0' }, devDependencies: { '@x/shade': 'workspace:*' }, ...fields })
-  const plan = () => {
-    const workspace = workspacePackages(repo)
-    return stagePlan(workspace.find(each => each.manifest.name === '@x/next')!, workspace, '0.4.0', undefined, repo)
-  }
-  write('packages/next/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const framework = () => import(\'fw\')\n')
-
-  it('stages an adapter at its own version, with SHADE\'s packages as peers in the range it supports', () => {
-    write('packages/next/package.json', adapter({}))
-    write('packages/next/CHANGELOG.md', '# @x/next\n\n## 2.3.0\n\n- For fw 1.\n\n## 2.2.0\n')
-    const staged = plan()
-    expect(staged.problems).toEqual([])
-    expect(staged.packageJson).toMatchObject({ version: '2.3.0', dependencies: {}, peerDependencies: { '@x/shade': '^0.4.0', 'fw': '^1.0.0' } })
-    expect(staged.packageJson).not.toHaveProperty('versioning')
-    expect(staged.files.map(file => file.to)).toEqual(['src/index.ts', 'CHANGELOG.md'])
-  })
-
-  it('refuses an adapter that depends on SHADE\'s packages, gives them different ranges, leaves out SHADE\'s version, or has no changelog section for its version', () => {
-    write('packages/next/package.json', adapter({ version: '2.4.0', dependencies: { '@x/shade': 'workspace:*' }, peerDependencies: { fw: '^1.0.0' } }))
-    expect(plan().problems).toEqual([
-      '@x/next depends on @x/shade; an adapter takes SHADE\'s packages as peers, with the SHADE versions it supports',
-      '@x/next: no peer on SHADE\'s packages says which SHADE versions it supports',
-      '@x/next: its CHANGELOG.md has no section for 2.4.0 (## 2.4.0)'
-    ])
-    write('packages/next/package.json', adapter({ peerDependencies: { '@x/shade': '^0.3.0', '@x/sdk': '^0.4.0', 'fw': '^1.0.0' } }))
-    expect(plan().problems).toEqual([
-      '@x/next: its peers on SHADE\'s packages have different ranges (@x/shade ^0.3.0, @x/sdk ^0.4.0); give them one',
-      '@x/next supports SHADE ^0.3.0, which leaves out SHADE 0.4.0: release it with a range that holds 0.4.0'
-    ])
-    write('packages/next/package.json', adapter({ version: 'next', peerDependencies: { '@x/shade': 'latest', 'fw': '^1.0.0' } }))
-    rmSync(join(repo, 'packages/next/CHANGELOG.md'))
-    expect(plan().problems).toEqual([
-      '@x/next: its version "next" is no version',
-      '@x/next: "latest" is no range of SHADE versions',
-      '@x/next: it has no CHANGELOG.md'
-    ])
-  })
-
-  it('publishes SHADE\'s packages together, and an adapter only alone', () => {
-    const manifests = [{ name: '@x/shade' }, { name: '@x/sdk' }, { name: '@x/next', versioning: 'own' }, { name: '@x/nuxt', versioning: 'own' }]
-    expect(publishSelection(manifests)).toEqual(['@x/shade', '@x/sdk'])
-    expect(publishSelection(manifests, ['next', '@x/nuxt', 'next'])).toEqual(['@x/next', '@x/nuxt'])
-    expect(() => publishSelection(manifests, ['shade'])).toThrow('shade is no framework adapter (@x/next, @x/nuxt)')
   })
 })
 
 describe('licences (decision 0020)', () => {
   const shadeRepo = fileURLToPath(new URL('../..', import.meta.url))
-  // A workspace of its own: the root, core, the SDK inside it, a framework package, an app.
+  // A workspace of its own: the root, core, the SDK inside it, a package in packages/, an app.
   const licensed = mkdtempSync(join(tmpdir(), 'shade-licence-test-'))
   afterAll(() => rmSync(licensed, { recursive: true, force: true }))
   const put = (path: string, text: string) => {
@@ -302,17 +253,17 @@ describe('licences (decision 0020)', () => {
     put('shade/package.json', json({ name: '@x/shade', license: 'Apache-2.0' }))
     put('apps/api/package.json', json({ name: '@x/api', license: 'Apache-2.0' }))
     put('shade/plugin-sdk/package.json', json({ name: '@x/sdk', license: 'Apache-2.0' }))
-    put('packages/client/package.json', json({ name: '@x/client', license: 'Apache-2.0' }))
+    put('packages/svg/package.json', json({ name: '@x/svg', license: 'Apache-2.0' }))
   }
 
   it('finds every package Apache-2.0 under the repository\'s LICENSE and NOTICE, and refuses another field or file', () => {
     setUp()
     expect(licenceProblems(licensed)).toEqual([])
-    put('packages/client/package.json', json({ name: '@x/client', license: 'MIT' }))
+    put('packages/svg/package.json', json({ name: '@x/svg', license: 'MIT' }))
     put('shade/package.json', json({ name: '@x/shade' }))
     put('shade/plugin-sdk/LICENSE.md', 'MIT License\n')
     expect(licenceProblems(licensed)).toEqual([
-      '@x/client (packages/client): its package.json says license "MIT", not Apache-2.0',
+      '@x/svg (packages/svg): its package.json says license "MIT", not Apache-2.0',
       '@x/shade (shade): its package.json says license undefined, not Apache-2.0',
       '@x/sdk (shade/plugin-sdk): it has its own LICENSE.md; packages carry the repository\'s LICENSE and NOTICE'
     ])
@@ -333,15 +284,15 @@ describe('licences (decision 0020)', () => {
   // (`pnpm release:packages --dry-run`, and before every `--publish`), not here: packing them all takes over a minute.
   it('refuses a tarball without LICENSE and NOTICE, with another licence, or with TypeScript source', () => {
     const packed = (files: Record<string, string>) => new Map(Object.entries(files).map(([path, text]) => [`package/${path}`, text]))
-    const good = { 'package.json': json({ name: '@x/client', license: LICENCE }), 'LICENSE': apache, 'NOTICE': 'SHADE\nCopyright\n', 'index.js': '', 'index.d.ts': '' }
+    const good = { 'package.json': json({ name: '@x/svg', license: LICENCE }), 'LICENSE': apache, 'NOTICE': 'SHADE\nCopyright\n', 'index.js': '', 'index.d.ts': '' }
     expect(tarballLicence(packed(good))).toEqual({ field: LICENCE, file: LICENCE, notice: true })
-    expect(tarballProblems('@x/client', packed(good))).toEqual([])
+    expect(tarballProblems('@x/svg', packed(good))).toEqual([])
     const { LICENSE: _licence, NOTICE: _notice, ...bare } = good
-    expect(tarballProblems('@x/client', packed({ ...bare, 'package.json': json({ name: '@x/client', license: 'MIT' }) }))).toEqual([
-      '@x/client: packed with license MIT, LICENSE missing or not the Apache License and no NOTICE of SHADE\'s, not Apache-2.0 with both (decision 0020)'
+    expect(tarballProblems('@x/svg', packed({ ...bare, 'package.json': json({ name: '@x/svg', license: 'MIT' }) }))).toEqual([
+      '@x/svg: packed with license MIT, LICENSE missing or not the Apache License and no NOTICE of SHADE\'s, not Apache-2.0 with both (decision 0020)'
     ])
-    expect(tarballProblems('@x/client', packed({ ...good, 'src/index.ts': '', 'cli.mts': '' }))).toEqual([
-      '@x/client: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0020)'
+    expect(tarballProblems('@x/svg', packed({ ...good, 'src/index.ts': '', 'cli.mts': '' }))).toEqual([
+      '@x/svg: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0020)'
     ])
   })
 })

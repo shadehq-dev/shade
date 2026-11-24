@@ -28,7 +28,7 @@ describe('SHADE’s layer map for Haunt', () => {
     expect(map.partOf('shade/kernel/errors.ts')).toBe('kernel')
     expect(map.partOf('shade/features/entries/server/model.ts')).toBe('entries')
     expect(map.partOf('apps/api/src/server.ts')).toBeNull()
-    expect(map.partOf('packages/tree/src/index.ts')).toBeNull()
+    expect(map.partOf('packages/svg/src/index.ts')).toBeNull()
   })
 
   it('judges imports as the architecture test does, with the baseline’s breaks known', () => {

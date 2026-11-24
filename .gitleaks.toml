@@ -6,7 +6,8 @@ useDefault = true
 [allowlist]
 description = "Test fixtures shaped like keys"
 paths = [
-  # Tests moved into each package's test/ folder in November 2026; the old paths stay for the history gitleaks scans.
+  # Tests moved into each package's test/ folder in November 2026; the old paths stay for the history gitleaks scans. The
+  # client's are in shade-frontend since 24 November 2026 (decision 0020 point 5), and stay here for this history.
   '''shade/test/features/errors/server/fingerprint\.test\.ts''',
   '''packages/client/test/user\.test\.ts''',
   '''packages/client/test/visitor\.test\.ts''',
@@ -19,4 +20,7 @@ paths = [
   '''shade/kernel/fixtures/outbound-tls\.ts''',
   # The public keys the e2e plugin packages are signed with (their private keys are not kept).
   '''e2e/fixtures/trusted-keys\.ts''',
+  # Made-up idempotency keys and island secret in the kit's tests, in shade-frontend since 24 November 2026.
+  '''packages/client/test/account\.test\.ts''',
+  '''e2e/tests/render-deferred\.spec\.ts''',
 ]

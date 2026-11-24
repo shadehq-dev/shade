@@ -115,7 +115,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   the routes `GET /api/plugins/packages/admin`, `GET /api/plugins/packages/:name/:version/*` and
   `GET /api/v1/content/plugin-sites`; in the admin `app/plugin-host.ts`, `composables/usePluginPackages.ts` (called by
   `middleware/auth.global.ts`), the sidebar in `layouts/default.vue` and the component map in
-  `modules/shade-plugins.ts`; on the site `packages/astro/src/integrations/plugin-sites.ts` and
+  `modules/shade-plugins.ts`; on the site shade-frontend's `packages/astro/src/integrations/plugin-sites.ts` and
   `site/src/plugins.ts`; the compiler `shade/plugin-sdk/tools/admin.ts`.
   Packaging: `shade/plugin-sdk/tools/package.ts` and the `shade-plugin` command (`tools/cli.ts`,
   `bin/shade-plugin.mjs`): build and sign a plugin's package, `format: 2` (see *Writing a plugin*).
@@ -465,7 +465,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `shade/test/testing/fixtures/plugins/package-probe` by `e2e/fixtures/make-packages.ts`, signed with a key that is not
   kept (`e2e/fixtures/trusted-keys.ts`).
 - `site/e2e/site.spec.ts`: the same package's head part, fetched by the site build and rendered in every page's head.
-- `packages/astro/test/integrations/plugin-sites.test.ts`: fetching the site parts with the token (none from an older
+- shade-frontend's `packages/astro/test/integrations/plugin-sites.test.ts`: fetching the site parts with the token (none from an older
   API), writing each into its own emptied folder, never outside it, and the virtual module.
 - `apps/admin/test/app/plugin-host.test.ts`: the admin's host provides exactly the names pages are compiled against;
   `shade/plugin-sdk/test/tools/admin-theme.test.ts`: the SDK's copy of the admin theme equals the admin's.

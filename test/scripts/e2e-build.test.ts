@@ -27,7 +27,7 @@ const SOURCES = {
   'apps/admin/LICENSE': 'MIT',
   'apps/api/src/server.ts': 'export {}',
   'shade/features/media/server/media.ts': 'export {}',
-  'packages/render/src/index.ts': 'export {}',
+  'packages/svg/src/index.ts': 'export {}',
   // What no build reads.
   'docs/decisions/0001.md': '# 1',
   'e2e/tests/media.spec.ts': 'test()',
@@ -46,7 +46,7 @@ describe('building the admin and the API only when what they are built from chan
   it('reads the sources, committed or not, and leaves out what no build reads, ignored files and the other app', () => {
     const root = checkout(SOURCES)
     write(root, { 'shade/features/media/server/new.ts': 'export {}', 'apps/admin/node_modules/x/index.js': '' })
-    const common = ['.gitignore', 'package.json', 'packages/render/src/index.ts', 'pnpm-lock.yaml', 'shade/features/media/server/media.ts', 'shade/features/media/server/new.ts']
+    const common = ['.gitignore', 'package.json', 'packages/svg/src/index.ts', 'pnpm-lock.yaml', 'shade/features/media/server/media.ts', 'shade/features/media/server/new.ts']
     expect(buildInputs(root, 'admin')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', ...common].sort())
     expect(buildInputs(root, 'api')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', 'apps/api/src/server.ts', ...common].sort())
   })
@@ -62,7 +62,7 @@ describe('building the admin and the API only when what they are built from chan
     expect(inputHash(root, 'admin')).not.toBe(before)
     // A deleted source counts too.
     const changed = inputHash(root, 'admin')
-    rmSync(join(root, 'packages/render/src/index.ts'))
+    rmSync(join(root, 'packages/svg/src/index.ts'))
     expect(inputHash(root, 'admin')).not.toBe(changed)
   })
 

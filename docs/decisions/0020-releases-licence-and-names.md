@@ -1,9 +1,8 @@
 # 0020 — Releases, docs, licence, names and the frontend kit's repository
 
-**Status: Accepted** (21 October 2026). Built, except the release job on GitHub's runners (publishing to npm and
-pushing the image to GitHub's container registry, and signing images if wanted; until then `pnpm release:packages
---publish` is run by hand, point 1) and the frontend kit's own repository, which waits for the first publish (point
-5). Consolidates how SHADE is released, documented, licensed and named: old records 0023 (licence and ownership), old
+**Status: Accepted** (21 October 2026). Built, except the release job on GitHub Actions (publishing to npm with
+provenance and pushing the image to GitHub's container registry, and signing images if wanted; point 1), which comes
+after the repositories are public and CI runs; nothing is published by hand. Consolidates how SHADE is released, documented, licensed and named: old records 0023 (licence and ownership), old
 0073 (public at the first stable release), old 0024 (the rename to SHADE), old 0074 (the names shadehq.dev, @shadestack,
 shadehq-dev), old 0045 (the docs repository), old 0046 (release infrastructure, replaced), old 0057 (point 5: the
 release script, the registry, `init --registry`), old 0069 (point 3: the advisory check before each release), old 0017
@@ -65,23 +64,25 @@ a submodule and save contributors little.
 
 ## Decision
 1. **Releases** (replacing old 0046):
-   - **Packages to npm under `@shadestack`** (owned): the plugin SDK, `@shadestack/core`, `@shadestack/svg` and the
-     framework packages with what they use (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, `render`,
-     `tree`, `expressions`, `styles`, `interactions`, `a11y`): every package whose `package.json` has `publishConfig`.
-     They carry SHADE's version and move with it, but for the framework adapters (`next`, `nuxt`, `sveltekit`), which
-     have version lines of their own and are released alone ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)
-     point 7). Point 5 later gives the kit a version line of its own.
+   - **Packages to npm under `@shadestack`** (owned): from `shade`, the plugin SDK, `@shadestack/core` and
+     `@shadestack/svg`, every package whose `package.json` has `publishConfig`; they carry SHADE's version and move
+     with it. The frontend kit (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, `cloudflare`, `render`,
+     `tree`, `expressions`, `styles`, `interactions`, `a11y`) is published from its own repository, `shade-frontend`,
+     on a version line of its own (point 5); the framework adapters (`next`, `nuxt`, `sveltekit`) have lines of
+     their own inside it and are released alone ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7).
    - **`pnpm release:packages`** (`scripts/release-packages.mjs`, old 0057 point 5) stages each package as its folder
      with exactly the files its entry points reach, its dependencies at their versions (`workspace:` becomes that
-     package's version), packs it with pnpm and checks the tarball: SHADE's version (an adapter's own, with a range of
-     SHADE versions that holds SHADE's and a changelog section for it), no `workspace:` left, every relative import
+     package's version), packs it with pnpm and checks the tarball: the repository's version (SHADE's in `shade`, the kit's in
+     `shade-frontend`, where an adapter has its own, with a range of kit versions that holds the kit's and a changelog
+     section for it), no `workspace:` left, every relative import
      inside the package, every other import declared, the licence (point 3). The SDK depends on `@shadestack/core` at
      SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which core has only as
      published), never carrying core's files. Every package is `publishConfig.access: 'public'` (the script refuses
      another): frontends and plugins install them from npm, and each one's `@shadestack` dependencies must be
      installable too. The registry is npm's public one unless `--registry` names another (https only); the token comes
      from the release runner's npm configuration, never the repository. It is a dry run unless given `--publish`, which
-     publishes SHADE's packages; `--publish --adapter <name>` publishes only that adapter. The packages stay `private`
+     publishes the repository's packages; in `shade-frontend`, `--publish --adapter <name>` publishes only that
+     adapter. Each of the two repositories has its own copy of the script (point 5.8). The packages stay `private`
      in the workspace (all at 0.1.0, none published yet), so a stray `pnpm publish` refuses them.
    - **Built, not source**: the packages are TypeScript in the repository, but each goes to npm as JavaScript with its
      declaration files, built by the release script where the package is staged (one TypeScript program per package,
@@ -98,7 +99,8 @@ a submodule and save contributors little.
    - **The release job** (`.github/workflows/release.yml`, written, switched on when the repositories are public): on a
      version tag it runs the full suites, then `pnpm release:packages --publish` on GitHub's runners with npm
      provenance (`id-token: write`, `NPM_CONFIG_PROVENANCE`) and the npm token as the repository secret `NPM_TOKEN`.
-     Nothing is published by hand once CI is on.
+     Nothing is published by hand. The order is: the repositories go public, then CI runs on them, then the first
+     publish comes from Actions.
    - **Images to GitHub Container Registry**, built once per release by the same workflow (scanned and started before
      the push), tagged by version (`1.4.0`) and channel (`stable`, or `next` for a prerelease) (old 0017); instances
      pull them. Signing the images, if wanted, comes later. Waves, pinning and backups before migrations are in
@@ -109,9 +111,9 @@ a submodule and save contributors little.
      [0019](0019-errors-alerts-and-security-testing.md) and the tests of only the packages a change touches and those
      that depend on them (`pnpm test:affected`: each package's own `test` script under pnpm's filter `...[origin/main]`,
      no other tool; a change at the root runs everything); `full.yml` runs weekly, by hand and before a release: the
-     browser tests by area side by side, the framework matrix
-     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7), the starters, the image scan and Better Auth's
-     advisories; `release.yml` runs on a version tag (`v1.4.0`): the full run, then the packages and the image. Every
+     browser tests by area side by side, the image scan and Better Auth's advisories (the framework matrix,
+     [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7, and the starters are `shade-frontend`'s, point
+     5.6); `release.yml` runs on a version tag (`v1.4.0`): the full run, then the packages and the image. Every
      workflow has `paths` filters, a `concurrency` group that cancels a superseded run (a release never cancels), a
      `timeout-minutes` on every job, Ubuntu runners (the desktop app's installers aside) and a pnpm store cache;
      Dependabot is weekly and grouped. Until the repositories are public, CI is off (each job checks
@@ -227,28 +229,33 @@ a submodule and save contributors little.
      plugins' package names (`shade-plugin-*`), and history: the old archive in git and the dated plans keep the names
      they were written with.
    - Names follow the wording rule: no category word for SHADE, and no name that repeats a word.
-5. **The frontend kit in its own repository** (to be built). The move happens after SHADE's first publish to npm and
-   the GitHub container registry (roadmap, "Releases from public registries") and before the repositories go public
-   (roadmap, "Public repositories and CI"). The pull request that moves the kit also amends
+5. **The frontend kit in its own repository** (built 24 November 2026). The kit moved before the first publish: the
+   release order is public repositories, then CI, then npm with provenance from Actions (point 1), so the move could
+   not wait for a publish. Until `@shadestack/core` is on npm, `shade-frontend` installs and checks inside the SHADE
+   workspace only, with no lockfile of its own. The pull request that moved the kit also amended
    [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (which packages share SHADE's version) and
    [0017](0017-frontends-and-the-rendering-core.md) (where the frontend packages live).
    1. **A new repository, `shadehq-dev/shade-frontend`** (workspace folder `frontend/`), holds the frontend kit:
       `client`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`, `astro`, `next`, `nuxt` and
-      `sveltekit`. The folders keep their names under `packages/`. History moves with them (`git filter-repo` on those
-      paths), scanned for secrets first (`pnpm security:scan`).
+      `sveltekit`, with `cloudflare` (the adapter for Cloudflare's runtime) and the starters. The folders keep their
+      names under `packages/` and `starters/`. Its history starts from a copy of those folders at `shade`'s commit
+      `934bb880`, which its first commit names; the earlier history stays in `shade`. The copy was scanned for secrets
+      before the first push (`pnpm security:scan secrets`).
    2. **What the image is built from stays in `shade`:** `apps/api`, `apps/admin`, core, the plugin SDK,
       `@shadestack/svg` and `@shadestack/e2e`. `svg` stays because core checks every uploaded SVG with it, so the image
       would otherwise depend on another repository. The image never installs a package of the kit. Kit code still runs
       in instances through the website plugin: plugin server packages are bundled (`shade-plugin build`), so the
       plugin's signed package carries `tree`, `expressions`, `styles`, `interactions`, `render` and `a11y` into the
       API's process. That path is the website plugin's to guard (see *Threat model*).
-   3. **The kit gets one version line of its own**, shared by its eleven packages. The three adapters keep their own
+   3. **The kit gets one version line of its own**, shared by its packages. The three adapters keep their own
       lines inside it, as today. SHADE's version stops covering the kit. `SHADE_VERSION` then covers core, the plugin
-      SDK and `svg`, and the equal-versions test covers only those.
-   4. **The kit names the SHADE versions it works with.** `@shadestack/client` depends on the published
-      `@shadestack/core` within one range (`^0.1.0` to start). It reads only the versioned APIs (`/api/v1/*`,
+      SDK and `svg`, and the equal-versions test covers only those (`shade/test/kernel/plugins/compat.test.ts`). The
+      kit's line starts at 0.1.0, in `shade-frontend`'s root `package.json`.
+   4. **The kit names the SHADE versions it works with.** `@shadestack/client` (and `astro`) depends on the
+      published `@shadestack/core` within one range (`^0.1.0` to start; `workspace:^0.1.0` in the workspace, packed as
+      `^0.1.0`). It reads only the versioned APIs (`/api/v1/*`,
       [0004](0004-the-code-and-the-api.md)), so a kit release works with every SHADE release in its range. The kit's
-      changelog states the range on every release, as the website plugin's does
+      changelog (`CHANGELOG.md`) states the range on every release, as the website plugin's does
       ([0013](0013-website-editing-is-an-official-plugin.md)).
    5. **Moving the read client is not part of this step.** `createShadeClient` stays in `@shadestack/core/sdk` and the
       client keeps re-exporting it. A later step may move it into the client, together with a small types-only entry
@@ -261,9 +268,14 @@ a submodule and save contributors little.
         instance from the source pinned there, as the site's browser tests do today. `@shadestack/e2e` stays private
         and in `shade`: publishing it would make a test harness a public API to keep stable. The kit's own repository
         runs its unit tests and the conformance suite.
-      - The nightly framework matrix moves to the kit's repository.
+      - The renderer's browser tests that need no instance (render-dom, render-deferred, render-frameworks,
+        render-preview, interactions) moved with the kit and run on its own Playwright (`e2e/` in `shade-frontend`);
+        the one that needs an instance (slots) stays in `shade`.
+      - The nightly framework matrix moved to the kit's repository (`scripts/framework-matrix.mjs`); its workflow comes
+        with the kit's CI, once core is on npm.
       - A test in `shade` refuses any `@shadestack/*` dependency of `apps/api`, `apps/admin`, core or the plugin SDK
-        other than core, the plugin SDK and `svg`. This is the rule that keeps the image free of the kit.
+        other than core, the plugin SDK and `svg` (`test/checks/image-packages.test.ts`). This is the rule that keeps
+        the image free of the kit. The plugin SDK's site entry stopped giving the Astro `Image` for it.
    7. **The workspace keeps working as one.** `shade-workspace` adds `frontend/` as a submodule and lists its packages
       in `pnpm-workspace.yaml`. The site and the plugins keep using the kit's source through the workspace, and one
       `pnpm dev` still runs everything. A change that touches both repositories lands as a pull request in each,
@@ -271,7 +283,7 @@ a submodule and save contributors little.
    8. **Releases.** `pnpm release:packages` is split. `shade` publishes core, the plugin SDK and `svg`, and builds the
       image. `shade-frontend` publishes the kit. A kit release needs no SHADE release, and a SHADE release needs no kit
       release unless its API changed in a way the kit uses.
-   9. **When.** After the first publish and before going public, as above. `shade-frontend` then goes public with the
+   9. **When.** Before the first publish and before going public (24 November 2026), as above. `shade-frontend` then goes public with the
       others under Apache-2.0 (point 3).
    10. **Docs.** The developer pages for frontends name the new repository. The contributing page gets a "which
        repository" table: API, admin, core, SDK → `shade`; renderers, adapters, editor engine → `shade-frontend`;
@@ -308,8 +320,10 @@ a submodule and save contributors little.
   Many small repositories would turn most changes into several pull requests.
 - **Move `svg` into the kit as well** (point 5). It would put the kit's code in the image through core. Keeping it in
   `shade` keeps the rule simple: what the image needs lives in `shade`.
-- **Split the kit out now, before npm** (point 5). The new repository could only build from the workspace, so
-  contributors would still clone everything. The work would be done twice: once now, and again when publishing starts.
+- **Publish by hand first, then split the kit, then go public** (points 1 and 5; the order until 24 November 2026).
+  The kit's repository could then have installed from npm from its first day. But a hand publish carries no provenance
+  and needs a maintainer's npm token outside CI, and CI is only free once the repositories are public; so the kit moved
+  first and installs from the workspace until core is on npm.
 
 ## Threat model
 | Threat | Defence | Proven by |
@@ -327,10 +341,10 @@ a submodule and save contributors little.
 | A tampered image pulled by an instance | Images built once by CI from a tag and pulled by version | To be built: the GHCR release job (and signing images, if wanted) |
 | A security fix visible in public code before clients have it | Fixes reach clients in waves quickly ([0002](0002-an-instance-anywhere-docker-runs.md)) | Process, not code |
 | Client names, addresses or internal servers in public docs or records | Internal pages live in a private repository of their own | Review of each docs PR; not a test |
-| A compromised kit release reaches every instance through the image (point 5) | The image never installs a package of the kit (point 5.2) | To be built: the dependency rule test in `shade` (point 5.6) |
+| A compromised kit release reaches every instance through the image (point 5) | The image never installs a package of the kit (point 5.2) | `test/checks/image-packages.test.ts` (point 5.6) |
 | A compromised kit release reaches instances through the website plugin's next package, which bundles six kit packages and runs trusted in the API's process (point 5) | The plugin pins exact kit versions in its lockfile and moves them only in a reviewed pull request; the dependency audit covers the plugin; its package records every bundled package as `name@version`, so a signed release says what it carries | The bundled-package list in the server package is built (`shade/plugin-sdk/tools/package.ts`, `bundled`); to be built: the exact pins and the plugin's audit |
-| History moved to the new repository carries a secret into the open (point 5) | History is scanned before the move and before going public | `pnpm security:scan` (gitleaks) is built; to be run on the new repository at the move |
-| A kit release breaks against an older or newer SHADE (point 5) | The kit names a SHADE range and reads only `/api/v1/*` | Browser tests in the workspace, against the SHADE pinned there (point 5.6): built for the site, to be moved; the range's older releases are covered by `/api/v1/*` staying stable, not by a test |
+| History moved to the new repository carries a secret into the open (point 5) | History is scanned before the move and before going public | `pnpm security:scan secrets` (gitleaks) run on the copy before its first push (24 November 2026), and again before going public |
+| A kit release breaks against an older or newer SHADE (point 5) | The kit names a SHADE range and reads only `/api/v1/*` | Browser tests in the workspace, against the SHADE pinned there (point 5.6): built for the site; the range's older releases are covered by `/api/v1/*` staying stable, not by a test |
 | An unpublished SHADE change is used by the kit before it is released (point 5) | The kit depends on published `@shadestack/core` only; the workspace link is for development | To be built: the kit's CI installs from npm, not the workspace |
 
 ## Consequences
@@ -349,6 +363,8 @@ a submodule and save contributors little.
 - (point 5) Renderer, adapter and editor-engine contributors clone a smaller repository and run its tests without
   Docker. The image build no longer installs the eleven kit packages or their dependencies (framework peers, Prism,
   Lucide).
+- (point 5) Until `@shadestack/core` is on npm, `shade-frontend` has no lockfile and no CI of its own: it is installed and
+  checked only inside the workspace.
 - (point 5) Changes that span the API and a renderer (for example a new read model and its rendering) take two pull
   requests. The workspace and the paired-PR rule keep that workable, as with the plugins.
 - (point 5) SHADE's version and the kit's version drift apart. The changelogs carry the ranges. The pull request that
@@ -398,3 +414,8 @@ a submodule and save contributors little.
   `release.yml` with rules `pnpm ci:check` holds every repository to (point 1); switched on when the repositories are
   public.
 - 24 November 2026: the image build (`apps/api/Dockerfile`) copies and installs only the five packages it needs (the API, the admin, core with the plugin SDK, `packages/svg`); `test/scripts/dockerfile.test.ts` fails if it copies more (Context).
+- 24 November 2026: the frontend kit moved to `shade-frontend` (point 5), with `cloudflare` and the starters, before
+  the first publish. The release order is now: the repositories go public, then CI, then npm with provenance from
+  GitHub Actions, with no publishing by hand (point 1); it replaces "publish, then split, then public". The kit's
+  version line starts at 0.1.0, `SHADE_VERSION` covers core, the plugin SDK and `svg`, and the plugin SDK's site entry
+  no longer gives `Image`.
