@@ -63,7 +63,8 @@ What changed from the old records:
    colours, keywords, `var()` references, fluid sizes, font stacks, shadows, images, linear gradients, grid tracks and
    placements, grid areas, ratios, filters, clip shapes, and a pseudo-element's `content`. Each CSS property comes from
    an **allow-list** (`properties.ts`) that says which kinds, units, keywords, ranges and variable types it takes. So:
-   - no at-rule (`@import`, `@font-face`), custom property or vendor hack is a property;
+   - no at-rule (`@import`, `@font-face`), custom property or vendor hack is a property. A prefixed name is written
+     only where CSS has no other, for an allow-listed property whose entry names it (`css`): the text outline below;
    - no `url()` but a media library image (resolved when compiling and checked again) or a path on the site, with no dot
      segment, plain or percent-escaped (`%2e`), and no escaped `/` or `\` either. A media library image's address may
      be http as well as https, as an image's in the tree ([0017](0017-frontends-and-the-rendering-core.md)): it comes
@@ -99,7 +100,17 @@ What changed from the old records:
    - `clip-path` (`clip`: `inset()` with four sides and rounded corners, `circle()`, `ellipse()` with radii (a length,
      `closest-side` or `farthest-side`) and a centre, `polygon()` with 3–24 points; every length a length or a
      percentage);
-   - `text-wrap`, `text-underline-offset` and `text-decoration-thickness`.
+   - `text-wrap`, `text-underline-offset` and `text-decoration-thickness`;
+   - a text outline, beside `color` in the typography group: `text-stroke-width` (pixels 0–8, or a size variable that
+     comes to that in every mode) and `text-stroke-color` (a colour or colour variable, so it follows the modes), both
+     inherited, written `-webkit-text-stroke-width` and `-webkit-text-stroke-color`: that prefixed form is the one every
+     current browser supports (it is in the WHATWG compatibility standard) and no unprefixed property exists. The
+     accessibility check ([0016](0016-accessibility-blocks-only-wcag-failures.md)) reads text whose colour is
+     transparent by its outline's colour, at 4.5:1 (3:1 large), and refuses such text with an outline under 2px
+     (`text-outline-thin`, a 1.4.3 failure the colours alone don't show) unless it is decoration: `aria-hidden` on it
+     or around it, and every word of it shown in a text elsewhere on the page that isn't hidden. The two properties are
+     **experimental** (`experimental` in their entries, named so by the MCP tools) until a second, different use adopts
+     them: until then their names and ranges may change in a minor version.
 
    `transform` itself is not on it: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing
    and moving. Two pairs overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with
@@ -486,3 +497,5 @@ The accessibility checker reading the interactions to warn about content that st
   a page is not.
 - 19 November 2026 (HT1): local styles' short hook `data-s` (point 8); the theme's collection left to the frontend
   (point 5).
+- 25 November 2026: the text outline, `text-stroke-width` and `text-stroke-color`, written with the `-webkit-` prefix
+  CSS knows them by, with its accessibility rules; experimental until a second use adopts it (point 3).
