@@ -22,7 +22,7 @@ export type PurgeResult
     | { ok: false, error: PurgeError, status: number | null, open?: OutboundFailure }
 
 /** A target as its driver sends to it: the settings and the token opened from the vault. */
-export interface PurgeCredentials {
+interface PurgeCredentials {
   /** Cloudflare's zone, Fastly's service or Netlify's site. */
   cdnId: string | null
   url: string | null
@@ -35,7 +35,7 @@ export interface PurgeDriver {
 }
 
 /** SHADE's word for an answer that is not a success. */
-export function errorOfStatus(status: number): PurgeError {
+function errorOfStatus(status: number): PurgeError {
   if (status >= 300 && status < 400) return 'redirect'
   if (status === 401 || status === 403) return 'token'
   if (status === 429) return 'limited'

@@ -7,7 +7,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
  * resolve to nothing, as on an instance without a site.
  */
 
-export interface EntryLinks {
+interface EntryLinks {
   /** Whether entries of `collection` have public addresses (pages; collections with an item template). */
   linkable: (collection: string) => boolean
   /** The public path of each linked entry in a language, by id; entries that are not public there are left out. */

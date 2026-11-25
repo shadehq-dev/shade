@@ -26,7 +26,7 @@ import { titleOf } from './title.ts'
  */
 
 /** The groups of each entry of `slug` among `ids`, by entry id (none: an empty list). */
-export async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly string[]): Promise<Map<string, string[]>> {
+async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly string[]): Promise<Map<string, string[]>> {
   const found = new Map<string, string[]>(ids.map(id => [id, []]))
   if (!ids.length) return found
   const rows = await db.select().from(entryGroups).where(and(eq(entryGroups.collection, slug), inArray(entryGroups.entryId, [...ids])))

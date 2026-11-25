@@ -157,7 +157,7 @@ export async function purgeEntry(ctx: ServiceContext, slug: string, id: string):
 }
 
 /** An entry in the trash, for the Trash screen (`features/trash`). */
-export interface TrashedEntry {
+interface TrashedEntry {
   collection: string
   id: string
   title: string

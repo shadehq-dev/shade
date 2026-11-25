@@ -9,7 +9,7 @@ export interface ImageField<N extends string = string> extends BaseField<N> {
 }
 
 /** Table of the media library, which image and file columns reference. */
-export const MEDIA_TABLE = 'media'
+const MEDIA_TABLE = 'media'
 
 /** Image and file fields: one `<name>_id` column referencing the media library, `{ mediaId }` as value. */
 export const mediaLike = {

@@ -11,7 +11,7 @@ import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan.
  */
 
 /** Built by the engine for one field's Zod schema (features/entries/shared/zod.ts). */
-export interface SchemaContext {
+interface SchemaContext {
   mode: EntrySchemaMode
   /** Publishing a required field: empty values must fail. */
   required: boolean
@@ -30,7 +30,7 @@ export interface SchemaContext {
  * `value`: the schema of a present value; the engine adds nullability, defaults and required-ness (lists, flagged
  * with `list`, default to `[]` and are never null). `complete`: the type handled all of that itself.
  */
-export type FieldSchema = { value: z.ZodType, list?: boolean } | { complete: z.ZodType }
+type FieldSchema = { value: z.ZodType, list?: boolean } | { complete: z.ZodType }
 
 /** Built by the table planner for one field (features/entries/shared/plan.ts). */
 export interface PlanContext {
@@ -57,7 +57,7 @@ export interface PlanContext {
 }
 
 /** Built by `validateCollections` for one field (features/entries/shared/registry.ts). */
-export interface ValidateContext {
+interface ValidateContext {
   /** `collection "x", field "a.b"`, for messages. */
   label: string
   problems: string[]

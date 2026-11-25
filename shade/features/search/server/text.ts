@@ -8,7 +8,7 @@ import type { SearchPart } from './search.sql.ts'
 
 /** The most text one field and one document put in the index (a tsvector holds a megabyte). */
 export const MAX_PART_CHARS = 50_000
-export const MAX_DOCUMENT_CHARS = 400_000
+const MAX_DOCUMENT_CHARS = 400_000
 
 const BEST_FIRST = ['A', 'B', 'C', 'D'] as const
 
@@ -53,7 +53,7 @@ export function richTextToPlain(node: unknown): string {
 /** What a json field's plugin makes of its value, or null when nothing does. */
 export type JsonText = (field: JsonField, value: unknown) => Promise<string | null>
 
-export interface PartsOptions {
+interface PartsOptions {
   /** The top-level field that is the entry's title. */
   titleField: string | null
   /** The top-level fields the public API gives; null: every field (a draft's text, or a public API without a list). */

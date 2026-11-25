@@ -9,7 +9,7 @@ import { fieldGuardOf, visibleModel } from './field-rules.ts'
 import { column, resolveModel } from './model.ts'
 
 /** An entry as a list of recent changes shows it: its title, and who changed it last and when. */
-export interface RecentEntry {
+interface RecentEntry {
   collection: string
   id: string
   /** From the collection's title field; null when it has none or the entry has no title. */

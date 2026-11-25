@@ -22,7 +22,7 @@ export interface EntrySearchRequest {
 }
 
 /** The ids that match, best first (a few hundred at most); null when search is not available and the list uses its own filter. */
-export type EntrySearcher = (db: DbOrTx, request: EntrySearchRequest) => Promise<string[] | null>
+type EntrySearcher = (db: DbOrTx, request: EntrySearchRequest) => Promise<string[] | null>
 
 let searcher: EntrySearcher | null = null
 
@@ -32,7 +32,7 @@ export function registerEntrySearch(search: EntrySearcher): void {
 }
 
 /** The ids matching a list's `search`, best first, or null when the list filters on its own. */
-export async function searchedIds(db: DbOrTx, request: EntrySearchRequest): Promise<string[] | null> {
+async function searchedIds(db: DbOrTx, request: EntrySearchRequest): Promise<string[] | null> {
   return searcher ? searcher(db, request) : null
 }
 

@@ -19,7 +19,7 @@ import { publicPaths } from './paths.sql.ts'
  */
 
 /** The moves one `paths.addresses.moved` carries: a template's slug may move thousands, and an event is at most 64 KB. */
-export const MOVES_PER_EVENT = 100
+const MOVES_PER_EVENT = 100
 
 const AddressMoveData = z.strictObject({ collection: z.string(), id: z.string(), locale: z.string(), title: z.string(), from: z.string().nullable(), to: z.string() })
 

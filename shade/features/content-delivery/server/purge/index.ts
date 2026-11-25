@@ -11,4 +11,4 @@ import { webhook } from './webhook.ts'
  */
 export const PURGE_DRIVERS: Readonly<Record<PurgeDriverName, PurgeDriver>> = { cloudflare, fastly, netlify, webhook }
 
-export type { PurgeCredentials, PurgeDriver, PurgeRequest, PurgeResult } from './send.ts'
+export type { PurgeRequest, PurgeResult } from './send.ts'

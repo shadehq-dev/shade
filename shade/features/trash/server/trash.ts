@@ -18,7 +18,7 @@ import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/tra
  */
 
 /** Retention's kind for the trash, and how long it waits by default. */
-export const TRASH_RETENTION = 'trash'
+const TRASH_RETENTION = 'trash'
 const DAY_MS = 24 * 60 * 60 * 1000
 /** The most items one "Empty trash" deletes; the rest stay for the next. */
 const EMPTY_AT_ONCE = 500
