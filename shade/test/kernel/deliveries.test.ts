@@ -1,8 +1,8 @@
 import { eq, sql } from 'drizzle-orm'
-import { integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
-import { settleDelivery, sweepDeliveries } from '../../kernel/deliveries.ts'
+import { claimDelivery, deliveryPage, giveUpDelivery, SENDING_CUT_OFF_MS, settleDelivery, settleTry, shownStatus, sweepDeliveries } from '../../kernel/deliveries.ts'
 
 /** A delivery table as webhooks, forms and email keep one: a status and the count of tries. */
 const deliveries = pgTable('test_deliveries', {
@@ -70,5 +70,99 @@ describe('settleDelivery (state machines audit, S2)', () => {
     // Settled once: a second sweep finds nothing, and a late try changes nothing either.
     expect(await sweepDeliveries(test.db, deliveries, stale, { status: 'failed' }, ['sending', 'retrying'])).toBe(0)
     expect(await settleDelivery(test.db, deliveries, eq(deliveries.id, 'cut-off'), { status: 'delivered' })).toBe(false)
+  })
+})
+
+/** A delivery table as webhooks and channels keep one: also the last answer, when it was made and when it last changed. */
+const tried = pgTable('test_tried_deliveries', {
+  id: text('id').primaryKey(),
+  owner: text('owner').notNull(),
+  status: text('status').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  responseStatus: integer('response_status'),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
+})
+
+describe('the tries of a delivery sent over the network', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await test.db.execute(sql`create table test_tried_deliveries (id text primary key, owner text not null, status text not null, attempts integer not null default 0, response_status integer, error text, created_at timestamptz not null default now(), at timestamptz not null default now())`)
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const row = async (id: string) => (await test.db.select().from(tried).where(eq(tried.id, id)))[0]
+  const add = (id: string, status: string, values: Partial<typeof tried.$inferInsert> = {}) => test.db.insert(tried).values({ id, owner: 'a', status, ...values })
+  const cutOff = () => new Date(Date.now() - SENDING_CUT_OFF_MS - 1000)
+
+  it('claims a delivery in one of the given statuses, or cut off while sending, and counts the try', async () => {
+    await add('queued', 'queued')
+    await add('retrying', 'retrying', { attempts: 2 })
+    await add('cut-off', 'sending', { attempts: 1, at: cutOff() })
+    const claimed = await claimDelivery(test.db, tried, 'queued', ['queued'])
+    expect(claimed).toMatchObject({ id: 'queued', owner: 'a', status: 'sending', attempts: 1 })
+    expect(await claimDelivery(test.db, tried, 'retrying', ['queued', 'retrying'])).toMatchObject({ status: 'sending', attempts: 3 })
+    expect(await claimDelivery(test.db, tried, 'cut-off', ['queued'])).toMatchObject({ status: 'sending', attempts: 2 })
+  })
+
+  it('does not claim a delivery sending now, delivered, failed or gone', async () => {
+    await add('sending', 'sending', { attempts: 1 })
+    await add('delivered', 'delivered', { attempts: 1 })
+    await add('failed', 'failed', { attempts: 6 })
+    for (const id of ['sending', 'delivered', 'failed', 'gone']) expect(await claimDelivery(test.db, tried, id, ['queued'])).toBeNull()
+    expect(await row('sending')).toMatchObject({ status: 'sending', attempts: 1 })
+    expect(await row('failed')).toMatchObject({ status: 'failed', attempts: 6 })
+  })
+
+  it('shows a delivery cut off while sending as queued', async () => {
+    expect(shownStatus({ status: 'sending', at: cutOff() })).toBe('queued')
+    expect(shownStatus({ status: 'sending', at: new Date() })).toBe('sending')
+    expect(shownStatus({ status: 'failed', at: cutOff() })).toBe('failed')
+  })
+
+  it('settles a try: delivered, queued for the next try, or failed on the last', async () => {
+    await add('ok', 'sending', { attempts: 1 })
+    await add('again', 'sending', { attempts: 1 })
+    await add('last', 'sending', { attempts: 6 })
+    expect(await settleTry(test.db, tried, { id: 'ok', attempts: 1 }, { ok: true, status: 200, error: 'ignored' }, false)).toBe('delivered')
+    expect(await settleTry(test.db, tried, { id: 'again', attempts: 1 }, { ok: false, status: 500, error: 'Server error' }, false)).toBe('queued')
+    expect(await settleTry(test.db, tried, { id: 'last', attempts: 6 }, { ok: false, status: null, error: 'Timed out' }, true)).toBe('failed')
+    expect(await row('ok')).toMatchObject({ status: 'delivered', responseStatus: 200, error: null })
+    expect(await row('again')).toMatchObject({ status: 'queued', responseStatus: 500, error: 'Server error' })
+    expect(await row('last')).toMatchObject({ status: 'failed', responseStatus: null, error: 'Timed out' })
+  })
+
+  it('settles nothing for a try cut off and claimed again', async () => {
+    await add('a', 'sending', { attempts: 2 })
+    expect(await settleTry(test.db, tried, { id: 'a', attempts: 1 }, { ok: false, status: null, error: 'late' }, true)).toBeNull()
+    expect(await row('a')).toMatchObject({ status: 'sending', attempts: 2, error: null })
+  })
+
+  it('gives up a delivery that was not delivered, with the error\'s message', async () => {
+    await add('sending', 'sending', { attempts: 6 })
+    await add('queued', 'queued', { attempts: 3 })
+    await add('delivered', 'delivered', { attempts: 1 })
+    expect(await giveUpDelivery(test.db, tried, 'sending', new Error('Timed out'))).toMatchObject({ id: 'sending', owner: 'a', status: 'failed', error: 'Timed out' })
+    expect(await giveUpDelivery(test.db, tried, 'queued', 'not an error')).toMatchObject({ status: 'failed', error: 'It stopped part way' })
+    expect(await giveUpDelivery(test.db, tried, 'delivered', new Error('Timed out'))).toBeNull()
+    expect(await giveUpDelivery(test.db, tried, 'gone', new Error('Timed out'))).toBeNull()
+    expect(await row('delivered')).toMatchObject({ status: 'delivered', error: null })
+  })
+
+  it('gives a page of one owner\'s deliveries, newest first, with how many there are', async () => {
+    for (let i = 1; i <= 5; i++) await add(`a${i}`, 'delivered', { createdAt: new Date(Date.UTC(2026, 0, i)) })
+    await add('b1', 'delivered', { owner: 'b' })
+    const of = eq(tried.owner, 'a')
+    const first = await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 1, 2)
+    expect(first.rows.map(item => item.id)).toEqual(['a5', 'a4'])
+    expect(first.total).toBe(5)
+    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 3, 2)).rows.map(item => item.id)).toEqual(['a1'])
+    // A page below 1 or not whole is read as the page it rounds down to, at least the first.
+    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 0, 2)).rows.map(item => item.id)).toEqual(['a5', 'a4'])
+    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 2.7, 2)).rows.map(item => item.id)).toEqual(['a3', 'a2'])
   })
 })

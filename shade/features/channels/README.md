@@ -28,7 +28,8 @@ webhook. Core owns the transport; a plugin owns its message. A foundation part, 
   - `sendChannelMessage(ctx, kind, message)` (the SDK's, experimental): only from a plugin's own context with the
     `channels` capability and `kind` in it; one `queued` delivery per channel that is on and takes `<plugin>.<kind>`,
     in the caller's transaction, and a job of `channels.deliver` for each. Answers `{ channels }`, how many.
-  - `channelQueue` (`channels.deliver`, core's queue): each try claims its delivery, draws the message for its chat
+  - `channelQueue` (`channels.deliver`, core's queue): each try claims its delivery (`shade/kernel/deliveries.ts`, the
+    delivery machine webhooks use too: `claimDelivery`, `settleTry`, `giveUpDelivery`, `deliveryPage`), draws the message for its chat
     (`requestFor`) and sends it with `postWebhook` (breaker owner `channels`; https only, public addresses only, no
     redirects; Matrix by PUT with the delivery's id as the transaction id and the token as a Bearer). A failed try goes
     back to `queued`, the last (`CHANNEL_RETRIES` 5 after the first, `CHANNEL_BACKOFF_MS` a minute) to `failed`, in
@@ -41,7 +42,9 @@ webhook. Core owns the transport; a plugin owns its message. A foundation part, 
 - `server/kept-data.ts`: privacy finds and erases the deliveries whose message names an address
   (`channel-deliveries`), and retention purges the log (30 days by default, at least 7).
 - `server/secrets-rotation.ts`: `countOldChannelSecrets` and `resealChannelSecrets` for `rotate-secrets`.
-- The admin screen: `admin/pages/channels.vue` (Settings, Connections, Channels), texts under `channels.*`.
+- The admin screen: `admin/pages/channels.vue` (Settings, Connections, Channels), texts under `channels.*`. Its delivery log, status cells,
+  copying a secret, reloading the form and removing a channel are the admin's `useDeliveryLog`
+  (`apps/admin/app/composables/useDeliveryLog.ts`), shared with Webhooks.
 - API (`apps/api/src/http/controllers/channels.ts`, mounted at `/api/channels`): `GET /kinds`, `GET /`, `POST /`,
   `PUT /:id`, `DELETE /:id`, `POST /:id/test`, `GET /:id/deliveries?page=`,
   `POST /:id/deliveries/:delivery/resend`.

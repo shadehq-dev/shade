@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { Channel, ChannelCreated, ChannelDelivery, ChannelDeliveryPage, ChannelKind, ChannelTransport } from '../../shared/channels'
+import type { Channel, ChannelCreated, ChannelDelivery, ChannelKind, ChannelTransport } from '../../shared/channels'
 
 /**
  * Channels (decision 0056): the team's chats plugins' messages go to. An admin adds a Slack or Discord channel (its
@@ -14,14 +14,14 @@ definePageMeta({ can: 'plugins.manage' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('channels.title') })
 
-const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: list, error, refresh } = await useFetch<Channel[]>('/api/channels', { default: () => [] })
 const { data: kinds } = await useFetch<ChannelKind[]>('/api/channels/kinds', { default: () => [] })
+const deliveryLog = useDeliveryLog<Channel, ChannelDelivery>('/api/channels', 'channels', list, refresh)
+const { logOf, log, logPage, loadingLog, loadLog, openLog, resend, lastDeliveryCell, statusCell, copySecret, remove } = deliveryLog
 
 const TRANSPORTS: ChannelTransport[] = ['slack', 'discord', 'matrix', 'webhook']
 const transportItems = computed(() => TRANSPORTS.map(value => ({ value, label: t(`channels.transports.${value}`) })))
@@ -96,40 +96,9 @@ const { busy: saving, run: save } = useApiAction(async () => {
   await refresh()
 }, { failed: 'channels.saveFailed' })
 
-async function reloadForm() {
-  const id = editing.value?.id
-  await refresh()
-  const current = list.value.find(channel => channel.id === id)
-  if (current) openForm(current)
-  else formOpen.value = false
-}
-
-async function copySecret() {
-  try {
-    await navigator.clipboard.writeText(created.value!.secret!)
-    toast.add({ title: t('channels.copied'), color: 'success' })
-  } catch {
-    toast.add({ title: t('channels.copyFailed'), color: 'warning' })
-  }
-}
-
-async function remove(channel: Channel) {
-  const ok = await confirm({
-    title: t('channels.removeTitle', { name: channel.name }),
-    description: t('channels.removeDescription'),
-    confirmLabel: t('channels.remove'),
-    danger: true
-  })
-  if (!ok) return
-  try {
-    await $fetch(`/api/channels/${channel.id}`, { method: 'DELETE' })
-    if (logOf.value?.id === channel.id) logOf.value = null
-    await refresh()
-    toast.add({ title: t('channels.removed'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('channels.removeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+const reloadForm = () => deliveryLog.reloadForm(editing.value?.id, openForm, () => {
+  formOpen.value = false
+})
 
 async function sendTest(channel: Channel) {
   try {
@@ -141,43 +110,6 @@ async function sendTest(channel: Channel) {
     toast.add({ title: t('channels.testFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
-
-// ─── the delivery log ────────────────────────────────────────────────────────────────────────────────────────
-
-const logOf = ref<Channel | null>(null)
-const log = ref<ChannelDeliveryPage | null>(null)
-const logPage = ref(1)
-const loadingLog = ref(false)
-
-async function loadLog() {
-  if (!logOf.value) return
-  loadingLog.value = true
-  try {
-    log.value = await $fetch<ChannelDeliveryPage>(`/api/channels/${logOf.value.id}/deliveries`, { query: { page: logPage.value } })
-  } catch (error) {
-    toast.add({ title: t('channels.log.loadFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    loadingLog.value = false
-  }
-}
-function openLog(channel: Channel) {
-  logOf.value = channel
-  logPage.value = 1
-  void loadLog()
-}
-watch(logPage, () => void loadLog())
-
-async function resend(delivery: ChannelDelivery) {
-  try {
-    await $fetch(`/api/channels/${logOf.value!.id}/deliveries/${delivery.id}/resend`, { method: 'POST' })
-    toast.add({ title: t('channels.log.resent'), color: 'success' })
-    await Promise.all([loadLog(), refresh()])
-  } catch (error) {
-    toast.add({ title: t('channels.log.resendFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
-
-const statusColor = { delivered: 'success', failed: 'error', queued: 'neutral', sending: 'neutral' } as const
 
 const columns = computed<TableColumn<Channel>[]>(() => [
   {
@@ -192,13 +124,7 @@ const columns = computed<TableColumn<Channel>[]>(() => [
   {
     accessorKey: 'lastDelivery',
     header: t('channels.columns.last'),
-    cell: ({ row }) => {
-      if (!row.original.enabled) return h(UBadge, { color: 'neutral', variant: 'outline' }, () => t('channels.off'))
-      const last = row.original.lastDelivery
-      return last
-        ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => [`${t(`channels.status.${last.status}`)} · `, h(RelativeTime, { value: last.at })])
-        : h('span', { class: 'text-muted text-sm' }, t('channels.noneYet'))
-    }
+    cell: ({ row }) => lastDeliveryCell(row.original)
   },
   {
     id: 'actions',
@@ -206,7 +132,7 @@ const columns = computed<TableColumn<Channel>[]>(() => [
       h(UButton, { 'label': t('channels.test'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('channels.test')}: ${row.original.name}`, 'onClick': () => sendTest(row.original) }),
       h(UButton, { 'label': t('channels.log.open'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('channels.log.open')}: ${row.original.name}`, 'onClick': () => openLog(row.original) }),
       h(UButton, { 'label': t('channels.edit'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('channels.edit')}: ${row.original.name}`, 'onClick': () => openForm(row.original) }),
-      h(UButton, { 'label': t('channels.remove'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('channels.remove')}: ${row.original.name}`, 'onClick': () => remove(row.original) })
+      h(UButton, { 'label': t('channels.remove'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('channels.remove')}: ${row.original.name}`, 'onClick': () => remove(row.original, t('channels.removeTitle', { name: row.original.name })) })
     ])
   }
 ])
@@ -221,14 +147,7 @@ const logColumns = computed<TableColumn<ChannelDelivery>[]>(() => [
   {
     accessorKey: 'status',
     header: t('channels.log.status'),
-    cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
-      h(UBadge, { color: statusColor[row.original.status], variant: row.original.status === 'failed' ? 'outline' : 'subtle' }, () => t(`channels.status.${row.original.status}`)),
-      h('span', { class: 'text-xs text-muted' }, [
-        t('channels.log.tries', row.original.attempts),
-        row.original.responseStatus ? ` · ${t('channels.log.answered', { status: row.original.responseStatus })}` : '',
-        row.original.error ? ` · ${serverMessage(row.original.error)}` : ''
-      ].join(''))
-    ])
+    cell: ({ row }) => statusCell(row.original)
   },
   {
     id: 'actions',
@@ -327,7 +246,7 @@ const logColumns = computed<TableColumn<ChannelDelivery>[]>(() => [
                   variant="ghost"
                   :aria-label="t('channels.copy')"
                   :title="t('channels.copy')"
-                  @click="copySecret"
+                  @click="copySecret(created.secret ?? '')"
                 />
               </template>
             </UInput>

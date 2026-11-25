@@ -26,7 +26,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     new), and a job of `webhooks.deliver` for each. No delivery is written for an event no enabled address takes
     (`wants`). `listWebhookEvents` offers the catalog's: core's, and the plugins' that are on, with `drafts` and
     `personal`; an address with a drafts event and no `sendDrafts` is VALIDATION `webhooks.errors.draftsNotAsked`.
-  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
+  - The delivery machine is `shade/kernel/deliveries.ts`, shared with channels: `claimDelivery` (a `queued` delivery, or one cut off while `sending` for longer than `SENDING_CUT_OFF_MS`, becomes `sending` with its try counted), `settleTry` (through `settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`), `giveUpDelivery` (the queue's last word), `deliveryPage` (the log) and `shownStatus` (a delivery cut off shows as `queued`). A try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
     message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0019 point 13: while the address's host has its
     breaker open nothing is sent, the delivery goes back to `queued` with its try not counted and the job waits;
@@ -47,7 +47,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   `0023_webhooks` and `0070_webhooks_send_drafts_and_event_id`.
 - The capability (`features/plugin-manager`): `webhooks: {}` sends the events the plugin `emits` with an external view,
   each a line of the consent (given by the `emits` part); it takes no parameters.
-- The admin screen: `shade/features/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`.
+- The admin screen: `shade/features/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`. Its delivery log, status cells, copying the secret, reloading the form and removing an address are the admin's `useDeliveryLog` (`apps/admin/app/composables/useDeliveryLog.ts`), shared with Channels.
 - API (`apps/api/src/http/controllers/webhooks.ts`, mounted at `/api/webhooks`):
   - `GET /api/webhooks/events`, `GET /api/webhooks`, `POST /api/webhooks`, `PUT /api/webhooks/:id`,
     `DELETE /api/webhooks/:id`

@@ -1,5 +1,5 @@
-import { and, eq, inArray, type SQL } from 'drizzle-orm'
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { and, count, desc, eq, getTableColumns, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm'
+import type { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
 import type { DbOrTx } from './db/index.ts'
 
 /**
@@ -49,4 +49,90 @@ export async function sweepDeliveries<T extends DeliveryTable>(
     .where(and(stale, Array.isArray(claimed) ? inArray(table.status, claimed) : eq(table.status, claimed as string)))
     .returning({ status: table.status })
   return swept.length
+}
+
+/** A column whose values are `D`: what the helpers below write into a table they do not know. */
+type Column<D> = PgColumn & { _: { data: D } }
+
+/**
+ * A table of deliveries sent over the network and tried again (webhooks, channels): a row per delivery with its `id`,
+ * its `status` (`queued` → `sending` → `delivered` / `failed`), the count of tries in `attempts`, the last answer's
+ * `responseStatus` and `error`, when it was made (`createdAt`) and when its status last changed (`at`).
+ */
+export type TriedDeliveryTable = PgTable & {
+  id: Column<string>
+  status: Column<string>
+  attempts: Column<number>
+  responseStatus: Column<number>
+  error: Column<string>
+  createdAt: Column<Date>
+  at: Column<Date>
+}
+
+/** A `sending` delivery older than this was cut off (its worker stopped): the queue gives it again. */
+export const SENDING_CUT_OFF_MS = 60_000
+
+/** How a delivery's status is shown: one cut off while `sending` is `queued`, as the queue gives it again. */
+export function shownStatus(row: { status: string, at: Date }, now = Date.now()): string {
+  return row.status === 'sending' && row.at.getTime() < now - SENDING_CUT_OFF_MS ? 'queued' : row.status
+}
+
+/**
+ * Claims delivery `id` for a try: while it is in one of `from` (or was cut off while `sending`) it becomes `sending`,
+ * its try counted in `attempts`. The row as claimed, or null when it is not waiting (sent again, delivered, gone).
+ */
+export async function claimDelivery<T extends TriedDeliveryTable>(db: DbOrTx, table: T, id: string, from: readonly string[]) {
+  // Drizzle checks what an update sets against a table it knows; `T` is known here only by the shape above.
+  const deliveries: TriedDeliveryTable = table
+  const [claimed] = await db.update(deliveries)
+    .set({ status: 'sending', attempts: sql`${table.attempts} + 1`, at: new Date() })
+    .where(and(eq(table.id, id), or(
+      inArray(table.status, [...from]),
+      and(eq(table.status, 'sending'), lt(table.at, new Date(Date.now() - SENDING_CUT_OFF_MS)))
+    )))
+    .returning(getTableColumns(table))
+  return claimed ?? null
+}
+
+/**
+ * Records how a try went: `delivered`, or after a failure `queued` for the next try or `failed` on the `last`. Only
+ * while the delivery is still in this try's claim (`row.attempts`): a try cut off and claimed again changes nothing.
+ * The status written, or null when nothing was.
+ */
+export async function settleTry(
+  db: DbOrTx,
+  table: TriedDeliveryTable,
+  row: { id: string, attempts: number },
+  result: { ok: boolean, status: number | null, error: string | null },
+  last: boolean
+): Promise<'delivered' | 'queued' | 'failed' | null> {
+  const status = result.ok ? 'delivered' : last ? 'failed' : 'queued'
+  const settled = await settleDelivery(db, table, eq(table.id, row.id), { status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }, { attempts: row.attempts })
+  return settled ? status : null
+}
+
+/**
+ * A queue's last word on delivery `id`, past its tries without one of its own (it stopped part way): `failed` with
+ * `error`'s message, so it can be sent again, unless it was delivered. The row given up, or null.
+ */
+export async function giveUpDelivery<T extends TriedDeliveryTable>(db: DbOrTx, table: T, id: string, error: unknown) {
+  const deliveries: TriedDeliveryTable = table
+  const [row] = await db.update(deliveries).set({ status: 'failed', error: error instanceof Error ? error.message : 'It stopped part way', at: new Date() })
+    .where(and(eq(table.id, id), ne(table.status, 'delivered')))
+    .returning(getTableColumns(table))
+  return row ?? null
+}
+
+/**
+ * Page `page` (from 1) of the deliveries `of` picks, newest first, `size` a page, with how many there are in all.
+ * `rows` is the part's own select of its table as a dynamic query (`db.select().from(table).$dynamic()`), so the rows
+ * keep their table's type.
+ */
+export async function deliveryPage<Q extends PgSelect>(db: DbOrTx, table: TriedDeliveryTable, rows: Q, of: SQL, page: number, size: number) {
+  const offset = (Math.max(1, Math.floor(page)) - 1) * size
+  const [items, [total]] = await Promise.all([
+    rows.where(of).orderBy(desc(table.createdAt)).limit(size).offset(offset),
+    db.select({ value: count() }).from(table).where(of)
+  ])
+  return { rows: items, total: total?.value ?? 0 }
 }
