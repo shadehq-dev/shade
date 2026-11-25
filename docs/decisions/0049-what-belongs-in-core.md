@@ -172,6 +172,12 @@ part and hook by the web need it serves, the safety core adds and its planned us
 10. **Paused work is judged by this record.** KA15–KA17, KA4, the quick wins, the update and fleet items and the
     AI-native pass resume only after each is checked against points 1–3.
 
+11. **Core's entry points are named lists.** `@shadestack/core` gives each entry point (`/services`, `/schema`,
+    `/tables` and the others) as a list of names, never `export *`; names only tests use are in `/testing` (and
+    `/db/testing`), and the full sets core's own tests need stay internal. A name is exported only when something
+    outside core imports it through that entry point (the API, the admin, the kit, the site, scripts), or the docs name
+    it. Plugins never count: they reach core through the SDK ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 1).
+
 ## Rejected alternatives
 - **Freezing or removing what no plugin uses today** (the first review): it judged primitives by current users, while
   core's job is to have the common web's protocols ready and safe before a plugin needs them (Dimitri,
@@ -284,3 +290,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 19 November 2026: notify's per-person channels are renamed notification methods (`registerNotificationMethod`…), freeing "channel" for the team's chats of [0056](0056-channels.md), which amends point 9.6 (Dimitri).
 - 19 November 2026: point 3's editorial workflow left core with batch E4: scheduled publish, review requests, releases and translation state are the editorial plugin's (`shade-plugin-editorial`), with core's extension points `publishMany`, `keptVersions`, version-set previews and the admin's `entryActions`, `entryChips` and `entryColumns`; the AI-publish guarantee stays in core, and the AI changes screen publishes and reverts on its own ([0012](0012-drafts-schedules-reviews-and-releases.md) amended).
 - 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18); the event is `content-delivery.build.succeeded`.
+- 25 November 2026: point 11 written: core's entry points are named lists with a `/testing` entry (inventory refactor, step 4, batches C1 to C6).

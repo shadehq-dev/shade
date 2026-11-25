@@ -290,6 +290,10 @@ a submodule and save contributors little.
    10. **Docs.** The developer pages for frontends name the new repository. The contributing page gets a "which
        repository" table: API, admin, core, SDK → `shade`; renderers, adapters, editor engine → `shade-frontend`;
        plugins → their own repositories; the site → `shade-site`.
+   11. **Public surface.** Every entry of a kit package is a named list, never `export *`; what only tests use sits in
+       the package's `/testing` entry, and the full sets its own tests need stay internal. A name is exported only when
+       something outside the package imports it through that entry (an adapter, the site, a plugin through the
+       website SDK, the other kit packages) or the docs name it.
 
 ## Rejected alternatives
 - **Releases from RG Digital's own server** (old 0046: Verdaccio, Docker's `registry` and a self-hosted runner as
@@ -422,3 +426,4 @@ a submodule and save contributors little.
   version line starts at 0.1.0, `SHADE_VERSION` covers core, the plugin SDK and `svg`, and the plugin SDK's site entry
   no longer gives `Image`.
 - 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) points 2.5 and 6): `TRADEMARKS.md` is renamed `BRAND.md` (point 3); the full name is spelled out on the "Our approach" page only (point 4).
+- 25 November 2026: point 5.11 written: the kit's entries are named lists with `/testing` entries (inventory refactor, step 4, batches F1 to F7).
