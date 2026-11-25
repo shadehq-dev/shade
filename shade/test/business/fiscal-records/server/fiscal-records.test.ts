@@ -2,7 +2,6 @@
 import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../business/contacts/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
 import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../../../business/fiscal-records/server/fiscal-records.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
@@ -10,8 +9,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('fiscal records (decision 0055 point 7.9)', () => {
   let test: TestDatabase
@@ -28,17 +26,7 @@ describe('fiscal records (decision 0055 point 7.9)', () => {
     setFeatureSwitch([])
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
   const ctx = (plugin = 'shop') => forPlugin(base(), plugin)
   const pdf = (text: string) => new TextEncoder().encode(`%PDF ${text}`)
   const issue = (plugin = 'shop', extra: Partial<Parameters<typeof issueFiscalRecord>[1]> = {}) =>

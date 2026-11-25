@@ -11,7 +11,6 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../business/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
@@ -19,8 +18,7 @@ import { recordSuppression } from '../../../../features/email/server/suppression
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions
 /** A subscription with its contact's address, as the tests read it. */
@@ -60,16 +58,7 @@ describe('bulk mail rules', () => {
     await test.drop()
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const base = (): ServiceContext => testContext(test.db, {
     vault,
     mail: {
       send: async (message) => {

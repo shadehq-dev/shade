@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { EU_VAT_RATES_AS_OF } from '../../../../business/tax/shared/rates.ts'
 import { ossCsv, ossReport, registerTaxSales, unregisterTaxSales, type TaxSale } from '../../../../business/tax/server/oss.ts'
 import { listVatRates, setVatRate, vatRatesAt } from '../../../../business/tax/server/rates.ts'
@@ -8,9 +7,8 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { forgetOpenBreakers } from '../../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('tax (decision 0055 point 7.6)', () => {
   let test: TestDatabase
@@ -26,17 +24,7 @@ describe('tax (decision 0055 point 7.6)', () => {
     for (const table of [tables.vatRates, tables.taxSettings, tables.auditLog]) await test.db.delete(table)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
   const actions = async () => (await test.db.select().from(tables.auditLog)).map(entry => [entry.action, entry.summary])
   const german = async (now?: Date) => (await listVatRates(ctx(), now)).countries.find(entry => entry.country === 'DE')!.standard
 

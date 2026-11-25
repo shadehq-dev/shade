@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules } from '../../../../business/time-rules/server/time-rules.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('time rules (decision 0055 point 7.4)', () => {
   let test: TestDatabase
@@ -20,17 +18,7 @@ describe('time rules (decision 0055 point 7.4)', () => {
     await test.db.delete(tables.timeRules)
   })
 
-  const core = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
   const ctx = (plugin = 'salon'): ServiceContext => forPlugin(core(), plugin)
   const day = [{ from: '09:00', to: '17:00' }]
   const now = new Date('2026-11-18T10:00:00Z')

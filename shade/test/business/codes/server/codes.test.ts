@@ -5,14 +5,12 @@ import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { CODE_ALPHABET } from '../../../../business/codes/shared/codes.ts'
 import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken, releaseCode } from '../../../../business/codes/server/codes.ts'
 import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
 import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 const OLD_SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const NEW_SECRET = 'another-test-secret-long-enough-to-use-too'
@@ -32,18 +30,7 @@ describe('codes and signed links (decision 0055 point 7.8)', () => {
     for (const table of [tables.codes, tables.contacts, tables.providerSettings]) await test.db.delete(table)
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    vault,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const base = (): ServiceContext => testContext(test.db, { vault, actor: testActor('admin', 'System') })
   const plugin = (name = 'bookings') => asPlugin(base(), name)
   const HOUR = 60 * 60_000
 

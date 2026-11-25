@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { nextNumber } from '../../../../business/numbering/server/numbering.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('numbering (decision 0055 point 7.7)', () => {
   let test: TestDatabase
@@ -20,17 +18,7 @@ describe('numbering (decision 0055 point 7.7)', () => {
     await test.db.delete(tables.numberSeries)
   })
 
-  const ctx = (plugin = 'shop'): ServiceContext => forPlugin({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  }, plugin)
+  const ctx = (plugin = 'shop'): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), plugin)
 
   const take = (series: string, options: Parameters<typeof nextNumber>[2] = {}, plugin = 'shop') =>
     inTransaction(ctx(plugin), tx => nextNumber(tx, series, options))

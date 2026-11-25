@@ -15,8 +15,7 @@ import { BULK_PER_DAY, confirmBulkSubscription, requestBulkSubscription, sendBul
 import { listBulkLists, listBulkSubscribers } from '../../../../business/mailing-lists/server/lists.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions
 /** A subscription with its contact's address, as the tests read it. */
@@ -53,16 +52,8 @@ describe('the Lists screen', () => {
     await test.drop()
   })
 
-  const base = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const base = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     vault,
     mail: { send: async (message) => {
       sent.push(message)

@@ -13,12 +13,10 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail } from '../../../../business/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions
 /** A subscription with its contact's address, as the tests read it. */
@@ -53,16 +51,11 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
   })
 
   function admin(): ServiceContext {
-    return {
-      db: test.db, log, trace, vault, via: 'admin',
-      actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    return testContext(test.db, {
+      vault,
       accountUrl: 'https://example.org',
-      get files(): never {
-        throw new Error('unused')
-      },
-      rebuild: { request: () => {}, flush: async () => {} },
       mail: { send: async message => void sent.push(message) }
-    }
+    })
   }
   /** Calls one of the probe's routes as the dispatcher does: as the plugin. */
   async function call(method: string, path: string, request: Partial<PluginRequest> = {}) {

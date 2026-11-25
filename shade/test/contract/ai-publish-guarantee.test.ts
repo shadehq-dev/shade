@@ -7,14 +7,13 @@ import type { ServiceContext } from '../../kernel/context.ts'
 import type { Actor } from '../../kernel/actor.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { dataTokenActions, decide } from '../../kernel/permissions.ts'
-import { log } from '../../kernel/log.ts'
-import { trace } from '../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../features/audit/server/audit.ts'
 import { createTeamMember } from '../../features/team/server/team.ts'
 import type { TeamMember } from '../../features/team/shared/auth.ts'
 import { precheckPublish, publishEntryPrechecked } from '../../features/entries/server/collections.ts'
 import { publishMany } from '../../features/entries/server/publish-many.ts'
 import { runQueuedJobs } from '../../features/queue/server/index.ts'
+import { testContext } from '../testing/context.ts'
 
 describe('the AI never publishes, and no token does for it (decision 0049 point 3)', () => {
   let test: TestDatabase
@@ -37,17 +36,7 @@ describe('the AI never publishes, and no token does for it (decision 0049 point 
   })
 
   function context(actor: Actor): ServiceContext {
-    return {
-      db: test.db,
-      log,
-      trace,
-      actor,
-      via: 'admin',
-      get files(): never {
-        throw new Error('unused')
-      },
-      rebuild: { request: () => {}, flush: async () => {} }
-    }
+    return testContext(test.db, { actor })
   }
   function system() {
     return context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
