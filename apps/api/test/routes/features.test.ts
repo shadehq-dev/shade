@@ -1,4 +1,4 @@
-import { setFeatureSwitch } from '@shadestack/core/plugins'
+import { setFeatureSwitch } from '@shadestack/core/testing'
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppEnv } from '../../src/http/env.ts'

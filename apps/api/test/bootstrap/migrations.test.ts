@@ -1,6 +1,6 @@
 import type { Database } from '@shadestack/core/db'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { pluginStagedPackages } from '@shadestack/core/tables'
+import { pluginStagedPackages } from '@shadestack/core/testing'
 import { readJournal } from '@shadestack/core/upgrades'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'

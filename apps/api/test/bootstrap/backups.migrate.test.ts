@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
-import { auditLog, backupRuns } from '@shadestack/core/tables'
+import { auditLog, backupRuns } from '@shadestack/core/testing'
 import { sql } from 'drizzle-orm'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

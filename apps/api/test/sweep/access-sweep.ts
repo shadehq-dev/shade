@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { roleGrants } from '@shadestack/core/permissions'
+import { roleGrants, setPluginSwitch } from '@shadestack/core/testing'
 import {
   createApiToken,
   createCustomRole,
@@ -15,7 +15,7 @@ import {
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadDevPlugins, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

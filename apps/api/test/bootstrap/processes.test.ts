@@ -1,20 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import {
-  listProcessStatus,
-  manualClock,
-  requestProcessRestart,
-  setOptionalCapability,
-  setPluginEnabled,
-  SYSTEM_ACTOR_ID,
-  type ManualClock,
-  type ProcessThread,
-  type ProcessThreadSpec,
-  type ServiceContext,
-  type ThreadFactory
-} from '@shadestack/core/services'
+import { listProcessStatus, requestProcessRestart, setOptionalCapability, setPluginEnabled, SYSTEM_ACTOR_ID, type ProcessThread, type ProcessThreadSpec, type ServiceContext, type ThreadFactory } from '@shadestack/core/services'
+import { manualClock, type ManualClock, definePlugin } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'

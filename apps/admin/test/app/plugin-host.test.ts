@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIELD_TYPES } from '@shadestack/core/fields'
-import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '@shadestack/core/schema'
+import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '@shadestack/core/testing'
 import { describe, expect, it } from 'vitest'
 
 /*

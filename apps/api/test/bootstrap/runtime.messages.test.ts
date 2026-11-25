@@ -1,27 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import {
-  createCustomRole,
-  customRoleOf,
-  latestRestartRequest,
-  manualClock,
-  requestRestart,
-  resetPermissions,
-  SAFETY_REREAD_MS,
-  setCustomRoles,
-  setFeature,
-  setPluginEnabled,
-  SYSTEM_ACTOR_ID,
-  updateSettings,
-  log,
-  trace,
-  type ManualClock,
-  type ServiceContext
-} from '@shadestack/core/services'
-import { definePlugin, isFeatureOn, isPluginOn, loadPlugins, setFeatureSwitch, setPluginSwitch } from '@shadestack/core/plugins'
+import { createCustomRole, latestRestartRequest, requestRestart, setFeature, setPluginEnabled, SYSTEM_ACTOR_ID, updateSettings, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setFeatureSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
+import { isFeatureOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
-import { roleGrants } from '@shadestack/core/permissions'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { followRestartRequests } from '../../src/bootstrap/restart.ts'

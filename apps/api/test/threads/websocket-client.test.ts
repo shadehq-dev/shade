@@ -5,15 +5,8 @@ import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../../shade/test/testing/fixtures/outbound-tls.ts'
-import {
-  ConnectionLimitError,
-  ConnectionManager,
-  localConnectionLimiter,
-  sharedConnectionLimiter,
-  type ConnectionManagerOptions,
-  type ConnectionOptions,
-  type ConnectionStatus
-} from '@shadestack/core/services'
+import { sharedConnectionLimiter, type ConnectionStatus } from '@shadestack/core/services'
+import { ConnectionLimitError, ConnectionManager, localConnectionLimiter, type ConnectionManagerOptions, type ConnectionOptions } from '@shadestack/core/testing'
 import { connectWebSocket } from '../../src/threads/websocket-client.ts'
 
 const OPCODE = { text: 1, binary: 2, close: 8, ping: 9, pong: 10 } as const

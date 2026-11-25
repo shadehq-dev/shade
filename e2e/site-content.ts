@@ -7,26 +7,9 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import {
-  createApiToken,
-  createLocalFiles,
-  createPreviewTokens,
-  createVault,
-  updateEmailSettings,
-  createAccountAuth,
-  signUpAccount,
-  updateAccountSettings,
-  createTeamMember,
-  registerCollectionActions,
-  SYSTEM_ACTOR_ID,
-  updateMedia,
-  updateSettings,
-  uploadMedia,
-  log,
-  trace,
-  type ServiceContext
-} from '@shadestack/core/services'
-import { builtinCollections, registerCollections } from '@shadestack/core/collections'
+import { createApiToken, createLocalFiles, createPreviewTokens, createVault, updateEmailSettings, createAccountAuth, signUpAccount, updateAccountSettings, createTeamMember, SYSTEM_ACTOR_ID, updateMedia, updateSettings, uploadMedia, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
+import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 import { installE2ePlugins, type E2ePlugin } from './plugins.ts'

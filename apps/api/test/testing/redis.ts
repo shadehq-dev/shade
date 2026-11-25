@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import { memoryCoordination, type CoordinationClock, type MemoryCoordination } from '@shadestack/core/services'
+import type { CoordinationClock } from '@shadestack/core/services'
+import { memoryCoordination, type MemoryCoordination } from '@shadestack/core/testing'
 import { createRedisPorts, type RedisPorts } from '../../src/redis/driver.ts'
 
 /*

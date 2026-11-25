@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { assertCan, untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
-import { definePlugin } from '@shadestack/core/plugins'
+import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
+import { assertCan, definePlugin } from '@shadestack/core/testing'
 // The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
 import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import type { Actor } from './access-table.ts'

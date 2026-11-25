@@ -1,4 +1,5 @@
-import { setMaintenance, setMaintenanceForced } from '@shadestack/core/plugins'
+import { setMaintenanceForced } from '@shadestack/core/plugins'
+import { setMaintenance } from '@shadestack/core/testing'
 import { createTeamMember } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'

@@ -1,6 +1,7 @@
 import { useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { eq } from 'drizzle-orm'
-import { memoryCoordination, type Counters } from '@shadestack/core/services'
+import type { Counters } from '@shadestack/core/services'
+import { memoryCoordination } from '@shadestack/core/testing'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

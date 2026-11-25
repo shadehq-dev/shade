@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { createVault, getEmailSettings, updateEmailSettings } from '@shadestack/core/services'
-import { auditLog } from '@shadestack/core/tables'
+import { auditLog } from '@shadestack/core/testing'
 import { parseSettingsArgs, runSettings, type SettingsDeps } from '../../src/console/settings.ts'
 import { consoleContext } from '../../src/console/context.ts'
 

@@ -1,4 +1,5 @@
-import { checkAlerts, listAlerts, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
+import { listAlerts, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
+import { checkAlerts } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'

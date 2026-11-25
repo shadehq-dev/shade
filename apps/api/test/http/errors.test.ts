@@ -1,4 +1,5 @@
-import { assertCan, breakerUnavailable, conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
+import { conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
+import { assertCan, breakerUnavailable } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

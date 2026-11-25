@@ -1,4 +1,4 @@
-import { definePlugin, setPluginSwitch } from '@shadestack/core/plugins'
+import { definePlugin, setPluginSwitch } from '@shadestack/core/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apiDocument } from '../../src/http/openapi.ts'
 import { testConfig } from '../testing/runtime.ts'

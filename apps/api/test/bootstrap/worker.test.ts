@@ -1,4 +1,5 @@
-import { backgroundWorkStatus, manualClock, relayOutbox, type ManualClock, type ServiceContext } from '@shadestack/core/services'
+import { backgroundWorkStatus, relayOutbox, type ServiceContext } from '@shadestack/core/services'
+import { manualClock, type ManualClock } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'

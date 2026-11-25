@@ -1,7 +1,6 @@
-import { roleGrants } from '@shadestack/core/permissions'
+import { roleGrants, setFeatureSwitch } from '@shadestack/core/testing'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
-import { setFeatureSwitch } from '@shadestack/core/plugins'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'
