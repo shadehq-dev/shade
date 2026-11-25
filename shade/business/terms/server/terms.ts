@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { inArray, lt } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../../features/privacy/server/index.ts'
@@ -45,8 +45,7 @@ export interface TermsAcceptance {
  * made for a plugin: the acceptance is that plugin's. VALIDATION for a malformed name, text, contact or kind of sale.
  */
 export async function acceptTerms(ctx: ServiceContext, input: AcceptTermsInput): Promise<TermsAcceptance> {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error('acceptTerms needs the context SHADE gave the plugin’s code: not one made up')
+  const owner = requirePluginOfContext(ctx, 'acceptTerms')
   const invalid = (path: string, message: string, key: string) => validation(undefined, [{ path, message, key }])
   if (typeof input.terms !== 'string' || !NAME.test(input.terms)) throw invalid('terms', 'The terms are named with small letters, digits and hyphens', 'terms.errors.name')
   const text = typeof input.text === 'string' ? input.text.trim() : ''

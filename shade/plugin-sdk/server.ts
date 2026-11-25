@@ -9,7 +9,7 @@ import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables-all.ts'
-import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
+import { asPlugin, pluginOfContext, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
 import { groupIdsOf } from '../features/team/server/index.ts'
@@ -113,8 +113,7 @@ export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
  * Where a unique index can hold the rule, prefer the index: it holds against a writer that forgot the lock too.
  */
 export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('lockKey needs the context SHADE gave the plugin’s code: not one made up')
+  const plugin = requirePluginOfContext(ctx, 'lockKey')
   if (typeof key !== 'string' || !key) throw new Error('lockKey needs a key')
   if (!(ctx.db instanceof PgTransaction)) throw new Error('lockKey needs a transaction (inTransaction, or withDb on one): on the database handle the lock is released at once')
   await advisoryLock(ctx.db, `plugin:${plugin}:${key}`)
@@ -576,8 +575,7 @@ export async function getPublicMediaById(ctx: ServiceContext, ids: readonly stri
  * plugin's own code, with the context SHADE gave it. Never throws; the error log keeps nothing of the browser's.
  */
 export async function reportError(ctx: ServiceContext, error: unknown, scope?: string, options: { level?: ErrorLevel } = {}): Promise<void> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
+  const plugin = requirePluginOfContext(ctx, 'reportError')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error, level: options.level === 'warning' ? 'warning' : 'error' })
 }
 export { findEntryLinks, findMediaReferences } from '../fields/references.ts'

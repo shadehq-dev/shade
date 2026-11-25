@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { localParts } from '../../../kernel/time.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { numberSeries } from './numbering.sql.ts'
@@ -36,8 +36,7 @@ export interface TakenNumber {
  * plugin's own. A plugin's series stay when it is removed, so a plugin installed again never repeats a number.
  */
 export async function nextNumber(ctx: ServiceContext, series: string, options: NextNumberOptions = {}): Promise<TakenNumber> {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error('nextNumber needs the context SHADE gave the plugin’s code: not one made up')
+  const owner = requirePluginOfContext(ctx, 'nextNumber')
   if (typeof series !== 'string' || !SERIES.test(series)) throw new Error(`A series is named with small letters, digits and hyphens: "${String(series)}" is not`)
   const digits = options.digits ?? 4
   if (!Number.isInteger(digits) || digits < 1 || digits > 12) throw new Error('A number has 1 to 12 digits')

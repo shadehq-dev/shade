@@ -84,6 +84,6 @@ describe('lockKey', () => {
     await expect(lockKey(ctxOf('shop'), 'skus')).rejects.toThrow('lockKey needs a transaction')
     await expect(inTransaction(ctxOf('shop'), tx => lockKey(tx, ''))).rejects.toThrow('lockKey needs a key')
     // A context of core's own, or one made up that says it is the plugin's.
-    await expect(test.db.transaction(tx => lockKey(withDb({ ...base(), plugin: 'shop' }, tx), 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave')
+    await expect(test.db.transaction(tx => lockKey(withDb({ ...base(), plugin: 'shop' }, tx), 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave the plugin’s code: not one made up')
   })
 })

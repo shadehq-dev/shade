@@ -147,6 +147,16 @@ export function pluginOfContext(ctx: object): string | null {
 }
 
 /**
+ * The plugin core made `ctx` for (`pluginOfContext`), or an error naming `what`: the services that are always a plugin's
+ * own (holds, numbering, terms, locks) refuse core's own contexts and any a plugin's code made up.
+ */
+export function requirePluginOfContext(ctx: object, what: string): string {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
+  return plugin
+}
+
+/**
  * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
  * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
  * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`).

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm'
-import { inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { isShadeError } from '../../../kernel/errors.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
@@ -72,12 +72,6 @@ const toClaim = (row: ClaimRow): Claim => ({
   createdAt: toIso(row.createdAt)
 })
 
-function ownerOf(ctx: ServiceContext, what: string): string {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
-  return owner
-}
-
 function assertKey(value: unknown, what: string): asserts value is string {
   if (typeof value !== 'string' || !KEY.test(value)) throw new Error(`${what} is 1 to 200 characters: "${String(value)}" is not`)
 }
@@ -106,7 +100,7 @@ async function positionOf(ctx: ServiceContext, row: ClaimRow): Promise<number> {
  * offered) on the same resource and range gets that one back. With the claim's place in line (1 for the first).
  */
 export async function claim(ctx: ServiceContext, input: ClaimInput): Promise<Claim & { position: number }> {
-  const owner = ownerOf(ctx, 'claim')
+  const owner = requirePluginOfContext(ctx, 'claim')
   const quantity = input.quantity ?? 1
   assertKey(input.resource, 'A resource')
   assertKey(input.holder, 'A holder')
@@ -138,7 +132,7 @@ export async function claim(ctx: ServiceContext, input: ClaimInput): Promise<Cla
  * the first that doesn't fit. Under the resource's lock, so offers and holds never take the same room. The offers made.
  */
 export async function offerNext(ctx: ServiceContext, resource: string, options: OfferOptions, now = new Date()): Promise<Offer[]> {
-  const owner = ownerOf(ctx, 'offerNext')
+  const owner = requirePluginOfContext(ctx, 'offerNext')
   assertKey(resource, 'A resource')
   if (!Number.isSafeInteger(options.offerMinutes) || options.offerMinutes < 1) throw new Error('An offer lasts a whole number of minutes, at least 1')
   return inTransaction(ctx, async (inTx) => {
@@ -175,7 +169,7 @@ export async function offerNext(ctx: ServiceContext, resource: string, options: 
  * key. Null when it can't: not offered, the offer lapsed, unknown or another plugin's.
  */
 export async function acceptOffer(ctx: ServiceContext, id: string, now = new Date()): Promise<Hold | null> {
-  const owner = ownerOf(ctx, 'acceptOffer')
+  const owner = requirePluginOfContext(ctx, 'acceptOffer')
   return inTransaction(ctx, async (inTx) => {
     const [row] = await inTx.db.select().from(holdClaims).where(and(ownClaim(owner, id), eq(holdClaims.status, 'offered'))).for('update')
     if (!row?.offerHoldId) return null
@@ -188,7 +182,7 @@ export async function acceptOffer(ctx: ServiceContext, id: string, now = new Dat
 
 /** Takes a waiting or offered claim out of line, releasing its offer. The claim, or null when none was running. */
 export async function withdrawClaim(ctx: ServiceContext, id: string, now = new Date()): Promise<Claim | null> {
-  const owner = ownerOf(ctx, 'withdrawClaim')
+  const owner = requirePluginOfContext(ctx, 'withdrawClaim')
   return inTransaction(ctx, async (inTx) => {
     const [row] = await inTx.db.update(holdClaims).set({ status: 'withdrawn', holder: null, endedAt: now })
       .where(and(ownClaim(owner, id), inArray(holdClaims.status, ['waiting', 'offered']))).returning()
@@ -200,7 +194,7 @@ export async function withdrawClaim(ctx: ServiceContext, id: string, now = new D
 
 /** The plugin's claims of `group`, in any status, oldest first. */
 export async function groupClaims(ctx: ServiceContext, group: string): Promise<Claim[]> {
-  const owner = ownerOf(ctx, 'groupClaims')
+  const owner = requirePluginOfContext(ctx, 'groupClaims')
   assertKey(group, 'A group')
   const rows = await ctx.db.select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.group, group))).orderBy(asc(holdClaims.createdAt), asc(holdClaims.id))
   return rows.map(toClaim)
