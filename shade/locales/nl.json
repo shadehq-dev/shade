@@ -167,7 +167,19 @@
       "always": "Altijd toestaan: {label}"
     }
   },
+  "mailingLists": {
+    "footer": "Je krijgt deze mail omdat je je hebt aangemeld. Afmelden: {link}"
+  },
+  "invalidLink": {
+    "title": "Deze link werkt niet",
+    "text": "De link is verlopen of klopt niet. Gebruik de link uit je laatste e-mail, of antwoord op die e-mail."
+  },
   "organisationInvite": {
+    "ranks": {
+      "owner": "eigenaar",
+      "manager": "beheerder",
+      "member": "lid"
+    },
     "title": "Word lid van {organisation}",
     "text": "Je bent uitgenodigd voor {organisation} als {membership}, met het adres {email}.",
     "account": "Aannemen voegt het account met dit adres toe aan de organisatie. Je hebt een account met dit adres nodig, bevestigd.",

@@ -77,7 +77,7 @@ describe('bulk mail rules', () => {
   const confirmTokenOf = (message: { text: string }) => new URL(/https:\S+/.exec(message.text)![0]).searchParams.get('token')!
   const rowOf = async (address: string, list = 'launch', plugin = 'news') => (await test.db.select(withAddress).from(subs)
     .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(contactEmail(subs.contactId), address))))[0]!
-  const bulk = (to: string, list = 'launch', ctx = news()) => sendBulkEmail(ctx, { list, to, subject: 'Launch day', text: 'We are live.', unsubscribeUrl: URLS.unsubscribeUrl })
+  const bulk = (to: string, list = 'launch', ctx = news()) => sendBulkEmail(ctx, { list, to, subject: 'Launch day', text: 'We are live.', language: 'en', unsubscribeUrl: URLS.unsubscribeUrl })
   /** A subscriber who went through the whole double opt-in. */
   async function subscribe(address: string, list = 'launch', ctx = news()) {
     await signUp(address, list, ctx)
@@ -146,9 +146,15 @@ describe('bulk mail rules', () => {
     expect(sent[0]!.text).toBe(`We are live.\n\n--\nYou receive this email because you subscribed. Unsubscribe: ${link}`)
     expect(await test.db.select({ kind: tables.emailLog.kind, source: tables.emailLog.source, status: tables.emailLog.status }).from(tables.emailLog))
       .toEqual([{ kind: 'transactional', source: 'news', status: 'sent' }, { kind: 'bulk', source: 'news', status: 'sent' }])
-    // Dutch footer on request.
+    // Left out, the footer is in the site's default language (Dutch in these tests); or Dutch on request.
+    await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Lancering', text: 'We zijn live.', unsubscribeUrl: URLS.unsubscribeUrl })
+    expect(sent.at(-1)!.text).toContain('Afmelden: ')
     await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Lancering', text: 'We zijn live.', language: 'nl', unsubscribeUrl: URLS.unsubscribeUrl })
     expect(sent.at(-1)!.text).toContain('Afmelden: ')
+    // A language without a footer text (German here) takes the site's default language's (Dutch here), else English; it is accepted as any content language.
+    await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Live', text: 'Wir sind live.', language: 'de', unsubscribeUrl: URLS.unsubscribeUrl })
+    expect(sent.at(-1)!.text).toContain('Afmelden: ')
+    await expect(sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Live', text: 'x', language: 'Deutsch', unsubscribeUrl: URLS.unsubscribeUrl })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('unsubscribes with one click, only that list and that address, and stops the mail', async () => {

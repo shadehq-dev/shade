@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { ListQuery } from '../../../kernel/common.ts'
 import { EmailSubject } from '../../../features/email/shared/index.ts'
+import { LanguageCode } from '../../../features/settings/shared/index.ts'
 
 /*
  * The mailing lists (decision 0010 point 31, batch C4 of 0049; a business part since decision 0055 point 7.12, keyed to
@@ -61,8 +62,8 @@ export const SendBulkEmailInput = z.strictObject({
   text: z.string().max(100_000),
   /** The plugin's public unsubscribe route; SHADE adds `?token=…`, puts it in the headers and in the footer. */
   unsubscribeUrl: BulkLinkBase,
-  /** The language of the footer SHADE adds. */
-  language: z.enum(['en', 'nl']).default('en')
+  /** The language of the footer SHADE adds: any content language; one without a footer text shows the site's default language's, else English. The site's default language when left out. */
+  language: LanguageCode.optional()
 })
 export type SendBulkEmailInput = z.input<typeof SendBulkEmailInput>
 

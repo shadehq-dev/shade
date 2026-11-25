@@ -19,7 +19,7 @@ addresses and erased people's objections; the lists plug into it through email's
 - `server/subscriptions.ts`: `requestBulkSubscription` (the address's contact found or added, a `pending` row, a
   confirmation mail, a cooldown of an hour a subscription and 200 an hour a plugin), `confirmBulkSubscription` (also
   confirms the contact: the person proved the address), `unsubscribeBulk` (`one-click` or `link`), `sendBulkEmail` (one
-  confirmed subscriber, `List-Unsubscribe` and `List-Unsubscribe-Post`, a footer in English or Dutch, a cap of
+  confirmed subscriber, `List-Unsubscribe` and `List-Unsubscribe-Post`, a footer in the language asked for, from core's visitor texts, a cap of
   `BULK_PER_DAY` a plugin) and `importBulkSubscribers` (people who agreed elsewhere, `confirmed` with the plugin's proof,
   their contacts added unconfirmed; never a blocked address, an objection or anyone who left). Plugins' only, with the
   `email` capability. A plugin names people by address; the lists keep their contact.

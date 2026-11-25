@@ -79,4 +79,15 @@ describe('signed links served by SHADE (decision 0055 point 7.8)', () => {
     expect(await useLink(base(), { ...link, token: fresh.token })).toMatchObject(invalid)
     expect(done).toEqual(['b1:ill'])
   })
+
+  it('answers an invalid link in the language of the site, or in English when that language has no visitor texts yet', async () => {
+    const link = { owner: 'bookings', purpose: 'booking-cancel', token: 'wrong' }
+    const withDefault = async (code: string) => {
+      await test.db.delete(tables.settings)
+      await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: code, others: [] }, defaultSeo: { titleTemplate: '%s' } } })
+      return viewLink(base(), link)
+    }
+    expect(await withDefault('nl-BE')).toMatchObject({ status: 'invalid', language: 'nl', title: 'Deze link werkt niet' })
+    expect(await withDefault('de')).toMatchObject({ status: 'invalid', language: 'en', title: 'This link does not work' })
+  })
 })

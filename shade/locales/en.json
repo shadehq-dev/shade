@@ -167,7 +167,19 @@
       "always": "Always allow: {label}"
     }
   },
+  "mailingLists": {
+    "footer": "You receive this email because you subscribed. Unsubscribe: {link}"
+  },
+  "invalidLink": {
+    "title": "This link does not work",
+    "text": "The link has run out or is not right. Use the link in your latest email, or reply to that email."
+  },
   "organisationInvite": {
+    "ranks": {
+      "owner": "owner",
+      "manager": "manager",
+      "member": "member"
+    },
     "title": "Join {organisation}",
     "text": "You are invited to join {organisation} as {membership}, with the address {email}.",
     "account": "Accepting adds the account with this address to the organisation. You need an account with this address, confirmed.",
