@@ -2,14 +2,20 @@
 
 # SHADE
 
-SHADE (Self-Hosted Adaptive Data Engine) is the base a small business runs its own systems on. It is open source
-under the Apache License 2.0. Each instance runs on its own server with its own database: the team works in an admin
-app, plugins add what the business needs (appointments, a shop, forms, its own records), and frontends in any framework
-(Astro, Next.js, Nuxt, SvelteKit, or plain HTTP) read it over the API. SHADE is self-hosted.
+**Hosted by you or for you, shaped to fit, and always yours.** Start with a website, a shop or bookings, and add what
+you need as you go.
 
-Anyone may host it, run it and change it. The business owns its instance outright: no licence keys, no outside
-service it needs, and it is never tied to RG Digital, which built SHADE, or to any other provider. Read
-[how SHADE is built with AI](AI_USE.md).
+SHADE is the system a business or organisation runs on: its website, its shop, its bookings and the admin behind them,
+in one place. Usually a developer or a host sets it up, but it's the business's from the first day. Its data lives in
+its own setup, on a server it chooses, and if it ever switches developer or host, it takes everything with it. SHADE
+is open source under the Apache License 2.0, built in the Netherlands with European rules in mind, and it works
+wherever you are.
+
+For the people who set it up: SHADE is self-hosted. Each instance runs on its own server with its own database. The
+team works in an admin app, plugins add what the business needs (appointments, a shop, forms, its own records), and
+frontends in any framework (Astro, Next.js, Nuxt, SvelteKit, or plain HTTP) read it over the API. Anyone may host it,
+run it and change it, and nothing ties a business to RG Digital, which built SHADE, or to any other provider. We're
+open about [how SHADE is built with AI](AI_USE.md).
 
 > **Status: pre-release.** SHADE is under active development and not ready for production use yet. Data formats,
 > APIs and the plugin SDK may still change between versions.
@@ -22,7 +28,7 @@ For help with SHADE itself, go to the project: the documentation, and GitHub Dis
 ## Documentation
 
 The documentation lives in its own repository, [`shadehq-dev/shade-docs`](https://github.com/shadehq-dev/shade-docs)
-(Markdown in `content/`): getting started and setting up an instance, the guide (every feature: what users can do, who
+(Markdown in `content/`): getting started and setting SHADE up, the guide (every feature: what users can do, who
 may do it, the rules), the developer pages (architecture, collections, plugins, frameworks, reading the code) and the
 roadmap and known issues.
 
