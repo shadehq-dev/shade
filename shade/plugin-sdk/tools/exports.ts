@@ -24,7 +24,7 @@ export function sdkEntryFiles(packageJson: { name: string, exports: Record<strin
     .map(([path, file]) => [`${packageJson.name}${path.replace(/^\./, '')}`, file.replace(/^\.\//, '')]))
 }
 
-export interface ExportedName {
+interface ExportedName {
   /** `value`: the plugin's code gets something at runtime (maybe also a type); `type`: a type only. */
   kind: 'value' | 'type'
   /** Its declaration carries a `@deprecated` tag, so editors and type checks flag its use. */

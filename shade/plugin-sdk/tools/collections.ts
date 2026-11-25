@@ -13,7 +13,7 @@ import type { ShadePlugin } from '../../kernel/plugins/define.ts'
  */
 
 /** Where the file goes, relative to the plugin's folder. */
-export const COLLECTIONS_FILE = 'server/collections.generated.sql.ts'
+const COLLECTIONS_FILE = 'server/collections.generated.sql.ts'
 
 /** An empty lookup, so a plugin that imports the file loads before it was first generated. */
 const EMPTY = 'export const collectionTables = {} as const\n'

@@ -86,6 +86,19 @@ where plugins add modules.
    `sdk.test.ts` holds the SDK to it with `contractProblems`: a name the SDK has that the contract does not list fails,
    so does one of another kind, and so does a listed name that is gone without a deprecation; an entry point that is
    gone counts as all its names gone. The first contract is SHADE 0.1.0's: every name, `since: "0.1.0"`.
+
+   `/contract` exports the contract and the plugin warnings: the data (`SDK_CONTRACT`, `SdkContract`, `ContractName`),
+   the contract's `lastRelease` and the warnings about a plugin (`sdkImportsOf`, `deprecatedUses`,
+   `deprecationWarning`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
+   `deprecatedHostNamesIn`), for tools outside SHADE such as a plugin hub or a CI linter. SHADE's release guards are
+   internal (`contract-guards.ts`, read by the release script, the changelog writer
+   and the tests): `contractProblems`, `releasedContractProblems`, `earliestRemoval` and `changelogOf`.
+
+   The 0.1.0 surface was reviewed export by export (25 November 2026). `TEST_DATABASE_URL` and the release guards
+   became internal, and every other export stays public: the business helpers (the withdrawal right, opening hours'
+   `withoutPast`, `toTranslation`, `sendEmailInLanguages`) and the shape types (`PeekedCode`, `RedeemedCode`,
+   `DataMigrationBatch`, `DataMigrationInput`, `UnsubscribeBulkInput`, `CapabilityNeed`) stay a plugin's toolbox, as
+   the business layer is ([0055](0055-the-business-layer.md)), even where no official plugin uses them yet.
 6. **A name goes only after a deprecation kept for a minor version, from the first release.** 0.1.0 has no release
    date. Until it is released, SDK names change directly in `contract.json` with a release note, without deprecations.
    From the first release, a name gets `deprecated: { in, use?, note? }` in the contract and a `@deprecated` tag on its
@@ -611,3 +624,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   ([0020](0020-releases-licence-and-names.md) point 5): SHADE's version covers the SDK, core and `svg`; the adapters'
   ranges, changelogs, release and framework matrix are the kit's (point 7); the SDK's `/site` no longer gives `Image`
   and the SDK no longer depends on `@shadestack/astro` (point 9).
+- 25 November 2026: public surface review (inventory refactor, step 4): `/contract` exports the contract and the plugin
+  warnings, while SHADE's release guards are internal; `TEST_DATABASE_URL` left `/testing`; the rest stays public (point 5).

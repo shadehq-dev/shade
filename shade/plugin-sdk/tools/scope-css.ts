@@ -137,7 +137,7 @@ const unquote = (text: string) => text.trim().replace(/^(["'])(.*)\1$/, '$2')
  * What the plugin wrote or bundles (its `<style>` blocks, the CSS its pages import), minified, may only define global
  * names with its own prefix, and has no other global at-rule (see above). Each problem names the plugin and the rule.
  */
-export function ownStylesheetProblems(css: string, plugin: string): string[] {
+function ownStylesheetProblems(css: string, plugin: string): string[] {
   pluginRootSelector(plugin)
   const problems = escapeProblems(css, plugin)
   const prefix = `${plugin}-`

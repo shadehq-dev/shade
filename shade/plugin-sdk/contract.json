@@ -835,7 +835,6 @@
       "ProcessRunOnce": { "since": "0.1.0", "kind": "type" },
       "packIpCountries": { "since": "0.1.0", "kind": "value", "experimental": true },
       "setPluginSettings": { "since": "0.1.0", "kind": "value" },
-      "TEST_DATABASE_URL": { "since": "0.1.0", "kind": "value" },
       "TestDatabase": { "since": "0.1.0", "kind": "type" },
       "TestInstance": { "since": "0.1.0", "kind": "type" },
       "TestInstanceOptions": { "since": "0.1.0", "kind": "type" },
@@ -909,22 +908,17 @@
       "testDatabase": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/contract": {
-      "ActualNames": { "since": "0.1.0", "kind": "type" },
       "ContractName": { "since": "0.1.0", "kind": "type" },
       "DeprecatedUse": { "since": "0.1.0", "kind": "type" },
       "SDK_CONTRACT": { "since": "0.1.0", "kind": "value" },
       "SdkContract": { "since": "0.1.0", "kind": "type" },
-      "changelogOf": { "since": "0.1.0", "kind": "value" },
-      "contractProblems": { "since": "0.1.0", "kind": "value" },
       "deprecatedHostNamesIn": { "since": "0.1.0", "kind": "value" },
       "deprecatedUses": { "since": "0.1.0", "kind": "value" },
       "deprecationWarning": { "since": "0.1.0", "kind": "value" },
       "deprecationWarningsOf": { "since": "0.1.0", "kind": "value" },
-      "earliestRemoval": { "since": "0.1.0", "kind": "value" },
       "experimentalNoticeOf": { "since": "0.1.0", "kind": "value" },
       "experimentalPartsOf": { "since": "0.1.0", "kind": "value" },
       "lastRelease": { "since": "0.1.0", "kind": "value" },
-      "releasedContractProblems": { "since": "0.1.0", "kind": "value" },
       "sdkImportsOf": { "since": "0.1.0", "kind": "value" }
     },
     "manifest": {

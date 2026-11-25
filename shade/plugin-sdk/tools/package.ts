@@ -57,7 +57,7 @@ function filesUnder(root: string, folder: string): string[] {
  * them encrypted and hands them to the plugin's code (`getPluginSettings`). Environment variables are the instance's,
  * set by whoever runs it, never a plugin's.
  */
-export function environmentReaders(dir: string, inputs: readonly string[]): string[] {
+function environmentReaders(dir: string, inputs: readonly string[]): string[] {
   return inputs
     .map(input => resolve(input))
     .filter(path => path.startsWith(dir + sep) && !path.includes(`${sep}node_modules${sep}`))
@@ -77,7 +77,7 @@ const GLOBAL_FETCH = /(?:(?<![\w$.])|\bglobalThis\s*\.\s*)fetch\s*\(/
  * out to call around `pluginFetch` (decision 0007 point 9); the build tells its author, and the approval checks tell an
  * admin.
  */
-export function directNetworkCalls(dir: string, inputs: readonly string[]): string[] {
+function directNetworkCalls(dir: string, inputs: readonly string[]): string[] {
   const found: string[] = []
   for (const path of inputs.map(input => resolve(input))) {
     if (!path.startsWith(dir + sep) || path.includes(`${sep}node_modules${sep}`) || !existsSync(path)) continue
@@ -106,7 +106,7 @@ const TEST_ENTRY_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'`
  * (`sources`: the site and shared parts, the admin's). Tests (`*.test.ts`) and `e2e/` are never shipped, so never
  * among them.
  */
-export function testEntryImports(dir: string, inputs: Record<string, { imports: readonly { path: string }[] }>, sources: Record<string, string>): string[] {
+function testEntryImports(dir: string, inputs: Record<string, { imports: readonly { path: string }[] }>, sources: Record<string, string>): string[] {
   const found = new Set<string>()
   for (const [input, { imports }] of Object.entries(inputs)) {
     const path = resolve(input)
@@ -129,7 +129,7 @@ export function testEntryImports(dir: string, inputs: Record<string, { imports: 
  * them), one whose own server code reads environment variables (`environmentReaders`), and one whose shipped code
  * imports the SDK's test entries (`testEntryImports`).
  */
-export interface BuildOptions {
+interface BuildOptions {
   /**
    * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0009): the manifest's parts, the
    * SDK's names its server code imports, the admin host's names its screens use. The build goes on.
@@ -260,7 +260,7 @@ export function signPluginPackage(pkg: PluginPackage, privateKeyPem: string, key
  * parts need a capability or a line it doesn't declare, naming each ("its manifest needs the http capability for GET
  * /hello (public): add capabilities.http"); `shade-plugin capabilities` prints the declaration they need.
  */
-export function declaredCapabilities(plugin: ShadePlugin): ReturnType<typeof resolveCapabilities> {
+function declaredCapabilities(plugin: ShadePlugin): ReturnType<typeof resolveCapabilities> {
   const resolved = resolveCapabilities(plugin)
   const missing = missingCapabilityMessages(capabilitiesBeyond(derivedCapabilities(plugin), resolved))
   if (missing.length) throw new Error(`Plugin "${plugin.name}" does not declare what its manifest needs:\n- ${missing.join('\n- ')}`)
