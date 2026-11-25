@@ -36,8 +36,7 @@ import {
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { cookiesOf } from '../../../testing/team-auth.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -59,15 +58,9 @@ describe('team service', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => testContext(test.db, {
     actor,
     via,
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     },

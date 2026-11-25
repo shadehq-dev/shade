@@ -11,12 +11,10 @@ import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../testing/fixtures/outbound-
 import { localConnectionLimiter } from '../../../../kernel/connections.ts'
 import { connectionRefusal } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { connectionVerdict, pluginConnections, withProcessConnections } from '../../../../features/plugin-manager/server/connections.ts'
 import { stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
 import { NetworkParamsSchema } from '../../../../features/plugin-manager/shared/capabilities.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * `ctx.connections` for trusted plugins' processes (decision 0010 point 28): only what the `streams` of the plugin's `network`
@@ -91,17 +89,7 @@ describe('ctx.connections (decision 0010 point 28)', () => {
     await test.db.delete(tables.pluginRefusals)
   })
 
-  const as = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const as = (): ServiceContext => testContext(test.db)
   const own = (plugin = 'feeds') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'feeds') =>
     (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0

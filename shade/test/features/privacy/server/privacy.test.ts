@@ -9,10 +9,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('personal data per person', () => {
   let test: TestDatabase
@@ -27,17 +26,7 @@ describe('personal data per person', () => {
     for (const table of [tables.accounts, tables.emailLog, tables.auditLog]) await test.db.delete(table)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
 
   async function seed() {
     await test.db.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])

@@ -17,8 +17,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { loadPlugins } from '../../../../exports/plugins-all.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createTeamMember, getCurrentTeamMember, listTeamMembers, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const PASSWORD = 'a-long-enough-password'
 const unusedDb = {} as never
@@ -51,15 +50,8 @@ describe('custom roles', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }
@@ -301,15 +293,8 @@ describe('plugin roles', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }

@@ -3,11 +3,9 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, writeTokenRequests, type TokenCall } from '../../../../features/team/server/token-requests.ts'
 import { captureLog } from '../../../testing/log.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * A token's recent calls (decision 0006 point 12; KA9): written in batches off the request's path, at most a number per
@@ -34,17 +32,7 @@ describe('token requests', () => {
     await test.db.delete(tables.apiTokenRequests)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, role) })
 
   const call = (overrides: Partial<TokenCall> = {}): TokenCall => ({
     tokenId,

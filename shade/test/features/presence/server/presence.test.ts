@@ -5,13 +5,12 @@ import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/
 import type { ShadeMessage } from '../../../../kernel/ports.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_TTL_MS } from '../../../../features/presence/server/presence.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Who else has an entry open (decision 0010 point 24, KA2), on Postgres with the ports in memory.
 
@@ -42,16 +41,9 @@ describe('who else has an entry open', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => testContext(test.db, {
     actor,
     via,
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     messages: ports.messages,
     cache: ports.cache
   })

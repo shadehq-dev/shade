@@ -6,8 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { can, registerCollectionActions, resetPermissions, TOKEN_PRESETS, type TokenSurface } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createApiToken, createTeamMember, resolveApiToken, updateTeamMember } from '../../../../features/team/server/team.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Tokens as their member's grants intersected with their own (decision 0050 point 5): every kind holds what its member
@@ -28,15 +27,8 @@ describe('tokens as their member\'s grants and their own (decision 0050 point 5)
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }

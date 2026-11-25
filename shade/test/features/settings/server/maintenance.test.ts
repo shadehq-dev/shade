@@ -4,14 +4,12 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { systemContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { log } from '../../../../kernel/log.ts'
 import { isMaintenanceOn, maintenanceState, setMaintenance, setMaintenanceForced } from '../../../../kernel/maintenance.ts'
 import { can } from '../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../kernel/ports.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../../../../features/settings/server/maintenance.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * Maintenance mode's switch (decision 0002 point 16.1): one row owned by settings, audited, announced on `maintenance`, and
@@ -34,16 +32,8 @@ describe('maintenance mode\'s switch', () => {
     publish: async (channel, message) => void published.push([channel, message]),
     subscribe: async () => async () => {}
   }
-  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role === 'admin' ? 'Anna Admin' : 'Eddie Editor' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, role === 'admin' ? 'Anna Admin' : 'Eddie Editor'),
     messages
   })
   const audit = () => test.db.select().from(tables.auditLog).then(rows => rows.filter(row => row.action.startsWith('maintenance.')).map(row => [row.action, row.summary, row.actorName]))

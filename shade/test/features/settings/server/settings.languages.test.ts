@@ -2,13 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getLanguages, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
 import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('site languages', () => {
   let test: TestDatabase
@@ -21,17 +19,7 @@ describe('site languages', () => {
     await test.drop()
   })
 
-  const context = (role: 'admin' | 'editor' | 'ai'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (role: 'admin' | 'editor' | 'ai'): ServiceContext => testContext(test.db, { actor: testActor(role, role) })
 
   it('starts with Dutch only and lets editors read the languages', async () => {
     expect(await getLanguages(context('editor'))).toEqual({ default: 'nl', others: [] })

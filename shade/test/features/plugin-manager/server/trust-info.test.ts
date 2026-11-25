@@ -11,8 +11,7 @@ import { listPlugins } from '../../../../features/plugin-manager/server/plugins.
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { instanceTrust, pluginTrustView } from '../../../../features/plugin-manager/server/trust-info.ts'
 import { installSandboxPackage, listUntrustedPluginRows, untrustedPluginOf, updateUntrustedPluginSettings } from '../../../../features/plugin-manager/server/untrusted.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Trust made visible (decision 0007; plugin platform design §5 items 1 and 2): the instance's trust card and each
@@ -40,16 +39,8 @@ describe('trust on the Plugins page (decision 0007)', () => {
   const trustedPluginKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
   const config = { trustedPluginKeys, pluginApprovals: false, devPlugins: [] as string[] }
 
-  const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => testContext(test.db, {
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     trustedPluginKeys
   })
 

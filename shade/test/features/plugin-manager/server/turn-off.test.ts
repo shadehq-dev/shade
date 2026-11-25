@@ -11,14 +11,12 @@ import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { isPluginOn } from '../../../../kernel/plugins/switch.ts'
 import { holdLock } from '../../../testing/locks.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 // The capability check the plugins' subscriptions ask (subscribe), as the API loads it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The plugin switch as an event (decisions 0013 and 0051: `plugins.plugin.switched`): the plugins
@@ -60,17 +58,7 @@ describe('the plugin switch as an event', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db)
   /** The plugins' deliveries, as the worker runs them. */
   const deliver = async () => void await runQueuedJobs(admin())
 

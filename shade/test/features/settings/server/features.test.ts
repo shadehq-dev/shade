@@ -5,13 +5,11 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { featureState, isFeatureOn, offFeatures, optionalFeatures, pausedFeatures, setFeatureSwitch } from '../../../../kernel/features.ts'
-import { log } from '../../../../kernel/log.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../kernel/ports.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { systemContext } from '../../../../kernel/context.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { listFeatures, listOffFeatures, pauseFeature, refreshFeatureSwitch, resumeFeature, setFeature } from '../../../../features/settings/server/features.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * The switch per optional feature (decision 0004, point 20.5): off is a row in `feature_switches`, audited, announced to
@@ -35,16 +33,8 @@ describe('switching optional features', () => {
     publish: async (channel, message) => void published.push([channel, message]),
     subscribe: async () => async () => {}
   }
-  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, role),
     messages
   })
   const auditOf = () => test.db.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })

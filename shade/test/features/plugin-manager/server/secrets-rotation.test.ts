@@ -2,15 +2,14 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
 import { definePlugin, type AnyPlugin } from '../../../../kernel/plugins/define.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { rotateSecrets, secretsRotationStatus } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { plugins as pluginsTable } from '../../../../features/plugin-manager/server/plugins.sql.ts'
 import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
 import { webhookEndpoints } from '../../../../features/webhooks/server/webhooks.sql.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const OLD = 'the-app-secret-before-the-rotation'
 const NEW = 'the-app-secret-after-the-rotation!'
@@ -33,16 +32,9 @@ describe('rotating APP_SECRET', () => {
     await test.drop()
   })
 
-  const context = (vault: Vault, actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'system', name: 'system: rotate-secrets' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (vault: Vault, actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'system', name: 'system: rotate-secrets' }): ServiceContext => testContext(test.db, {
     actor,
     via: 'cli',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     vault
   })
 

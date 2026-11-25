@@ -16,8 +16,7 @@ import { createCustomRole, listGivableRoles, loadCustomRoles, syncPluginRoles } 
 import { changePassword, createTeamMember, deleteTeamMember, listTeamMembers, resetTwoFactor, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import type { Actor } from '../../../../features/team/shared/auth.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Plugin roles: a holder of a plugin role with `team.roles.give` (decision 0050 point 3, was `manages`) manages the members of those roles on the Team screen, and
@@ -66,16 +65,8 @@ describe('managing a plugin\'s team members', () => {
     sent = []
   })
 
-  const ctx = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const ctx = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     vault,
     adminUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }

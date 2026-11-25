@@ -5,15 +5,13 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { createWebhookEndpoint, listWebhookEvents, setWebhookSeams, updateWebhookEndpoint } from '../../../../features/webhooks/server/webhooks.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Webhooks as an adapter of the event bus (decision 0051 point 6): core's events with an external view go to the
@@ -45,18 +43,7 @@ describe('core\'s events to webhooks (decision 0051)', () => {
       }
     })
   })
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    vault,
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db, { vault })
   /** The worker's rounds: the event's delivery writes the webhook deliveries, which then go out. */
   const deliver = async () => {
     for (let round = 0; round < 6 && (await runQueuedJobs(admin())).length; round++);

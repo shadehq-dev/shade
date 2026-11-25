@@ -9,12 +9,10 @@ import { eq } from 'drizzle-orm'
 import { can, resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getPluginSettings, listEnabledPlugins, listPlugins, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 const billing = definePlugin({
   name: 'billing',
@@ -55,15 +53,8 @@ describe('plugin switch and settings', () => {
   })
   afterEach(() => setPluginSwitch([], []))
 
-  const admin = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
+  const admin = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     vault
   })

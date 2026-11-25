@@ -4,11 +4,9 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import * as tables from '../../../../exports/tables-all.ts'
 import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
 import { getPublicSettings, getSettings, readLanguages, readSiteSettings, shareSettingsRead, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its
@@ -29,15 +27,8 @@ describe('site settings', () => {
     await test.drop()
   })
 
-  const context = (role: 'admin' | 'editor' | 'ai' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
+  const context = (role: 'admin' | 'editor' | 'ai' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, role),
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} }
   })
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })

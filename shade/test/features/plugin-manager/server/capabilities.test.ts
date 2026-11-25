@@ -9,15 +9,13 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { requireCapability } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { capabilityActive, capabilityStates, hasCapability, setOptionalCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { checkSandboxPackage, installSandboxPackage, listUntrustedPluginRows, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from '../../../../features/plugin-manager/server/untrusted.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * Capability states and refusals at run time (decision 0008; plugin platform design §3.5, §8).
@@ -55,18 +53,7 @@ describe('capability states (decision 0008)', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
-  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
-    vault
-  })
+  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role), vault })
   const bridge = () => ({ db: test.db, vault }) as never
 
   /** As the runtime does after an install, with the plugins switched on: the bridge answers only a plugin that is on. */

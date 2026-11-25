@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -14,6 +12,7 @@ import { countOldTwoFactorSecrets, resealTwoFactorSecrets } from '../../../../fe
 import { teamTwoFactors } from '../../../../features/team/server/team.sql.ts'
 import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor, verifyTwoFactor } from '../../../../features/team/server/team.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const PASSWORD = 'a long enough password'
 const OLD = 'the-secret-before-'.repeat(3)
@@ -32,15 +31,8 @@ describe('two-factor secrets while APP_SECRET is rotated', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     },
