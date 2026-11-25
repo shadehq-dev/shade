@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { settleDelivery } from '../../../kernel/deliveries.ts'
+import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -40,8 +40,6 @@ import './kept-data.ts'
 
 export const CHANNEL_RETRIES = 5
 export const CHANNEL_BACKOFF_MS = 60_000
-/** A `sending` delivery older than this was cut off (its worker stopped): the queue gives it again. */
-const SENDING_GIVES_UP_MS = 60_000
 const PAGE_SIZE = 50
 /** The kind of a test message an admin sends from the Channels screen. */
 const TEST_KIND = 'test'
@@ -252,13 +250,12 @@ export async function sendChannelMessage(ctx: ServiceContext, kind: string, mess
 }
 
 function toDelivery(row: typeof channelDeliveries.$inferSelect): ChannelDelivery {
-  const cutOff = row.status === 'sending' && row.at.getTime() < Date.now() - SENDING_GIVES_UP_MS
   const message = row.message as ChannelMessage
   return {
     id: row.id,
     kind: row.kind,
     title: message.title,
-    status: cutOff ? 'queued' : row.status as ChannelDeliveryStatus,
+    status: shownStatus(row) as ChannelDeliveryStatus,
     attempts: row.attempts,
     responseStatus: row.responseStatus,
     error: row.error,
@@ -271,12 +268,8 @@ function toDelivery(row: typeof channelDeliveries.$inferSelect): ChannelDelivery
 export async function listChannelDeliveries(ctx: ServiceContext, channelId: string, page = 1): Promise<ChannelDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await channelRow(ctx.db, channelId)
-  const offset = (Math.max(1, Math.floor(page)) - 1) * PAGE_SIZE
-  const [items, [total]] = await Promise.all([
-    ctx.db.select().from(channelDeliveries).where(eq(channelDeliveries.channelId, row.id)).orderBy(desc(channelDeliveries.createdAt)).limit(PAGE_SIZE).offset(offset),
-    ctx.db.select({ value: count() }).from(channelDeliveries).where(eq(channelDeliveries.channelId, row.id))
-  ])
-  return { items: items.map(toDelivery), total: total?.value ?? 0 }
+  const { rows, total } = await deliveryPage(ctx.db, channelDeliveries, ctx.db.select().from(channelDeliveries).$dynamic(), eq(channelDeliveries.channelId, row.id), page, PAGE_SIZE)
+  return { items: rows.map(toDelivery), total }
 }
 
 /**
@@ -299,17 +292,6 @@ export async function resendChannelDelivery(ctx: ServiceContext, channelId: stri
   })
   announceJobs(ctx)
   return toDelivery(row)
-}
-
-async function claimDelivery(db: DbOrTx, id: string) {
-  const [claimed] = await db.update(channelDeliveries)
-    .set({ status: 'sending', attempts: sql`${channelDeliveries.attempts} + 1`, at: new Date() })
-    .where(and(eq(channelDeliveries.id, id), or(
-      eq(channelDeliveries.status, 'queued'),
-      and(eq(channelDeliveries.status, 'sending'), lt(channelDeliveries.at, new Date(Date.now() - SENDING_GIVES_UP_MS)))
-    )))
-    .returning()
-  return claimed ?? null
 }
 
 /** Where a failed delivery is recorded: its plugin's, or the API's for a test message. */
@@ -335,9 +317,7 @@ export function requestFor(channel: typeof channels.$inferSelect, secret: string
 }
 
 async function recordTry(ctx: ServiceContext, row: typeof channelDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
-  const status: ChannelDeliveryStatus = result.ok ? 'delivered' : last ? 'failed' : 'queued'
-  const settled = await settleDelivery(ctx.db, channelDeliveries, eq(channelDeliveries.id, row.id), { status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }, { attempts: row.attempts })
-  if (settled && !result.ok && last) {
+  if (await settleTry(ctx.db, channelDeliveries, row, result, last) === 'failed') {
     await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error: new Error(`The ${row.kind} message did not get through to its channel: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
@@ -354,7 +334,7 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
   backoffMs: CHANNEL_BACKOFF_MS,
   timeoutMs: 15_000,
   handle: async (ctx, { deliveryId }, { last }) => {
-    const row = await claimDelivery(ctx.db, deliveryId)
+    const row = await claimDelivery(ctx.db, channelDeliveries, deliveryId, ['queued'])
     if (!row) return
     const [channel] = await ctx.db.select().from(channels).where(eq(channels.id, row.channelId))
     if (!channel) return
@@ -368,15 +348,14 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
     const result = await postWebhook(request.url, { ...seams, owner: 'channels', method: request.method, redirectMessage: webhookRedirectMessage, body: request.body, headers: request.headers })
     if (result.open) {
       // The host's breaker is open (decision 0019 point 13.8): nothing was sent, so the try is not counted.
-      await ctx.db.update(channelDeliveries).set({ status: 'queued', attempts: row.attempts - 1 }).where(and(eq(channelDeliveries.id, row.id), eq(channelDeliveries.status, 'sending'), eq(channelDeliveries.attempts, row.attempts)))
+      await settleDelivery(ctx.db, channelDeliveries, eq(channelDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open
     }
     await recordTry(ctx, row, result, last)
     if (!result.ok && !last) throw new Error(result.error ?? 'The message did not get through')
   },
   giveUp: async (ctx, { deliveryId }, error) => {
-    const [row] = await ctx.db.update(channelDeliveries).set({ status: 'failed', error: error instanceof Error ? error.message : 'It stopped part way', at: new Date() })
-      .where(and(eq(channelDeliveries.id, deliveryId), ne(channelDeliveries.status, 'delivered'))).returning()
+    const row = await giveUpDelivery(ctx.db, channelDeliveries, deliveryId, error)
     if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error }).catch(() => null)
   }
 })

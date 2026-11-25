@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { settleDelivery } from '../../../kernel/deliveries.ts'
+import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, notFound, parseInput, refusedAction, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -44,8 +44,6 @@ import './kept-data.ts'
 /** Tries after the first, and the first retry's wait (then 2, 4, 8 and 16 minutes): about half an hour in all. */
 export const WEBHOOK_RETRIES = 5
 export const WEBHOOK_BACKOFF_MS = 60_000
-/** A `sending` delivery older than this was cut off (its worker stopped): the queue gives it again. */
-const SENDING_GIVES_UP_MS = 60_000
 /** Deliveries per page of an address's log. */
 const PAGE_SIZE = 50
 
@@ -193,12 +191,11 @@ export async function deleteWebhookEndpoint(ctx: ServiceContext, id: string): Pr
 }
 
 const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery => {
-  // A try cut off when its worker stopped: the queue gives it again.
-  const cutOff = row.status === 'sending' && row.at.getTime() < Date.now() - SENDING_GIVES_UP_MS
   return {
     id: row.id,
     event: row.event,
-    status: cutOff ? 'queued' : row.status as WebhookDeliveryStatus,
+    // A try cut off when its worker stopped shows as queued: the queue gives it again.
+    status: shownStatus(row) as WebhookDeliveryStatus,
     attempts: row.attempts,
     responseStatus: row.responseStatus,
     error: row.error,
@@ -211,24 +208,8 @@ const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery
 export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: string, page = 1): Promise<WebhookDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await endpointRow(ctx.db, endpointId)
-  const offset = (Math.max(1, Math.floor(page)) - 1) * PAGE_SIZE
-  const [items, [total]] = await Promise.all([
-    ctx.db.select().from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, row.id)).orderBy(desc(webhookDeliveries.createdAt)).limit(PAGE_SIZE).offset(offset),
-    ctx.db.select({ value: count() }).from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, row.id))
-  ])
-  return { items: items.map(toDelivery), total: total?.value ?? 0 }
-}
-
-/** Claims a delivery for a try (waiting, `from`, or cut off while `sending`) and counts it; null when it isn't. */
-async function claimDelivery(db: DbOrTx, id: string, from: readonly WebhookDeliveryStatus[]) {
-  const [claimed] = await db.update(webhookDeliveries)
-    .set({ status: 'sending', attempts: sql`${webhookDeliveries.attempts} + 1`, at: new Date() })
-    .where(and(eq(webhookDeliveries.id, id), or(
-      inArray(webhookDeliveries.status, [...from]),
-      and(eq(webhookDeliveries.status, 'sending'), lt(webhookDeliveries.at, new Date(Date.now() - SENDING_GIVES_UP_MS)))
-    )))
-    .returning()
-  return claimed ?? null
+  const { rows, total } = await deliveryPage(ctx.db, webhookDeliveries, ctx.db.select().from(webhookDeliveries).$dynamic(), eq(webhookDeliveries.endpointId, row.id), page, PAGE_SIZE)
+  return { items: rows.map(toDelivery), total }
 }
 
 /**
@@ -304,11 +285,9 @@ const sourceOf = (source: string) => (installedPlugins().some(plugin => plugin.n
 /** The message a delivery sends: its event, when it happened and the plugin's data. */
 const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify({ type: row.event, timestamp: row.createdAt.toISOString(), data: row.payload })
 
-/** Records how a try went: delivered, or after a failure `queued` for the next try or `failed` on the last. Only while the delivery is still in this try's claim: a try cut off and claimed again changes nothing. */
+/** Records how a try went (`settleTry`), and a delivery that failed on its last try in the error log. */
 async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
-  const status: WebhookDeliveryStatus = result.ok ? 'delivered' : last ? 'failed' : 'queued'
-  const settled = await settleDelivery(ctx.db, webhookDeliveries, eq(webhookDeliveries.id, row.id), { status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }, { attempts: row.attempts })
-  if (settled && !result.ok && last) {
+  if (await settleTry(ctx.db, webhookDeliveries, row, result, last) === 'failed') {
     await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
@@ -325,7 +304,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   backoffMs: WEBHOOK_BACKOFF_MS,
   timeoutMs: 15_000,
   handle: async (ctx, { deliveryId }, { last }) => {
-    const row = await claimDelivery(ctx.db, deliveryId, ['queued'])
+    const row = await claimDelivery(ctx.db, webhookDeliveries, deliveryId, ['queued'])
     if (!row) return
     const [endpoint] = await ctx.db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, row.endpointId))
     if (!endpoint) return
@@ -339,7 +318,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     if (result.open) {
       // The host's breaker is open (decision 0019 point 13.8): nothing was sent, so the delivery waits as it was, its try not
       // counted, and the queue puts the job back until the breaker's time.
-      await ctx.db.update(webhookDeliveries).set({ status: 'queued', attempts: row.attempts - 1 }).where(and(eq(webhookDeliveries.id, row.id), eq(webhookDeliveries.status, 'sending'), eq(webhookDeliveries.attempts, row.attempts)))
+      await settleDelivery(ctx.db, webhookDeliveries, eq(webhookDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open
     }
     await recordTry(ctx, row, result, last)
@@ -347,8 +326,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   },
   // Past its tries without a last word of its own (it stopped part way): failed, so it can be sent again.
   giveUp: async (ctx, { deliveryId }, error) => {
-    const [row] = await ctx.db.update(webhookDeliveries).set({ status: 'failed', error: error instanceof Error ? error.message : 'It stopped part way', at: new Date() })
-      .where(and(eq(webhookDeliveries.id, deliveryId), ne(webhookDeliveries.status, 'delivered'))).returning()
+    const row = await giveUpDelivery(ctx.db, webhookDeliveries, deliveryId, error)
     if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error }).catch(() => null)
   }
 })

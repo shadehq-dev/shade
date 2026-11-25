@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { WebhookDelivery, WebhookDeliveryPage, WebhookEndpoint, WebhookEndpointCreated, WebhookEvent } from '../../shared/webhooks'
+import type { WebhookDelivery, WebhookEndpoint, WebhookEndpointCreated, WebhookEvent } from '../../shared/webhooks'
 
 /**
  * Outgoing webhooks (decision 0010 point 20): the addresses events go to. An admin adds an address, picks its events
@@ -14,14 +14,29 @@ definePageMeta({ can: 'plugins.manage' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('webhooks.title') })
 
-const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: endpoints, error, refresh } = await useFetch<WebhookEndpoint[]>('/api/webhooks', { default: () => [] })
 const { data: events } = await useFetch<WebhookEvent[]>('/api/webhooks/events', { default: () => [] })
+const deliveryLog = useDeliveryLog<WebhookEndpoint, WebhookDelivery>('/api/webhooks', {
+  status: status => t(`webhooks.status.${status}`),
+  loadFailed: () => t('webhooks.log.loadFailed'),
+  resent: () => t('webhooks.log.resent'),
+  resendFailed: () => t('webhooks.log.resendFailed'),
+  off: () => t('webhooks.off'),
+  noneYet: () => t('webhooks.noneYet'),
+  tries: count => t('webhooks.log.tries', count),
+  answered: status => t('webhooks.log.answered', { status }),
+  copied: () => t('webhooks.copied'),
+  copyFailed: () => t('webhooks.copyFailed'),
+  removeDescription: () => t('webhooks.removeDescription'),
+  remove: () => t('webhooks.remove'),
+  removed: () => t('webhooks.removed'),
+  removeFailed: () => t('webhooks.removeFailed')
+}, endpoints, refresh)
+const { logOf, log, logPage, loadingLog, openLog, resend, lastDeliveryCell, statusCell, copySecret, remove } = deliveryLog
 
 // ─── adding and changing an address ─────────────────────────────────────────────────────────────────────────
 
@@ -74,78 +89,10 @@ const { busy: saving, run: save } = useApiAction(async () => {
 }, { failed: 'webhooks.saveFailed' })
 
 /** Loads the address as it is now into the form; what was changed here goes. */
-async function reloadForm() {
-  const id = editing.value?.id
-  await refresh()
-  const current = endpoints.value.find(endpoint => endpoint.id === id)
-  if (current) openForm(current)
-  else formOpen.value = false
-}
-
-async function copySecret() {
-  try {
-    await navigator.clipboard.writeText(created.value!.secret)
-    toast.add({ title: t('webhooks.copied'), color: 'success' })
-  } catch {
-    toast.add({ title: t('webhooks.copyFailed'), color: 'warning' })
-  }
-}
-
-async function remove(endpoint: WebhookEndpoint) {
-  const ok = await confirm({
-    title: t('webhooks.removeTitle', { url: endpoint.url }),
-    description: t('webhooks.removeDescription'),
-    confirmLabel: t('webhooks.remove'),
-    danger: true
-  })
-  if (!ok) return
-  try {
-    await $fetch(`/api/webhooks/${endpoint.id}`, { method: 'DELETE' })
-    if (logOf.value?.id === endpoint.id) logOf.value = null
-    await refresh()
-    toast.add({ title: t('webhooks.removed'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('webhooks.removeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
-
-// ─── the delivery log ────────────────────────────────────────────────────────────────────────────────────────
-
-/** The address whose log is open. */
-const logOf = ref<WebhookEndpoint | null>(null)
-const log = ref<WebhookDeliveryPage | null>(null)
-const logPage = ref(1)
-const loadingLog = ref(false)
-
-async function loadLog() {
-  if (!logOf.value) return
-  loadingLog.value = true
-  try {
-    log.value = await $fetch<WebhookDeliveryPage>(`/api/webhooks/${logOf.value.id}/deliveries`, { query: { page: logPage.value } })
-  } catch (error) {
-    toast.add({ title: t('webhooks.log.loadFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    loadingLog.value = false
-  }
-}
-function openLog(endpoint: WebhookEndpoint) {
-  logOf.value = endpoint
-  logPage.value = 1
-  void loadLog()
-}
-watch(logPage, () => void loadLog())
-
-async function resend(delivery: WebhookDelivery) {
-  try {
-    await $fetch(`/api/webhooks/${logOf.value!.id}/deliveries/${delivery.id}/resend`, { method: 'POST' })
-    toast.add({ title: t('webhooks.log.resent'), color: 'success' })
-    await Promise.all([loadLog(), refresh()])
-  } catch (error) {
-    toast.add({ title: t('webhooks.log.resendFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
-
-const statusColor = { delivered: 'success', failed: 'error', queued: 'neutral', sending: 'neutral' } as const
+/** Loads the address as it is now into the form; what was changed here goes. */
+const reloadForm = () => deliveryLog.reloadForm(editing.value?.id, openForm, () => {
+  formOpen.value = false
+})
 
 const columns = computed<TableColumn<WebhookEndpoint>[]>(() => [
   {
@@ -160,20 +107,14 @@ const columns = computed<TableColumn<WebhookEndpoint>[]>(() => [
   {
     accessorKey: 'lastDelivery',
     header: t('webhooks.columns.last'),
-    cell: ({ row }) => {
-      if (!row.original.enabled) return h(UBadge, { color: 'neutral', variant: 'outline' }, () => t('webhooks.off'))
-      const last = row.original.lastDelivery
-      return last
-        ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => [`${t(`webhooks.status.${last.status}`)} · `, h(RelativeTime, { value: last.at })])
-        : h('span', { class: 'text-muted text-sm' }, t('webhooks.noneYet'))
-    }
+    cell: ({ row }) => lastDeliveryCell(row.original)
   },
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
       h(UButton, { 'label': t('webhooks.log.open'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('webhooks.log.open')}: ${row.original.url}`, 'onClick': () => openLog(row.original) }),
       h(UButton, { 'label': t('webhooks.edit'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('webhooks.edit')}: ${row.original.url}`, 'onClick': () => openForm(row.original) }),
-      h(UButton, { 'label': t('webhooks.remove'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('webhooks.remove')}: ${row.original.url}`, 'onClick': () => remove(row.original) })
+      h(UButton, { 'label': t('webhooks.remove'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('webhooks.remove')}: ${row.original.url}`, 'onClick': () => remove(row.original, t('webhooks.removeTitle', { url: row.original.url })) })
     ])
   }
 ])
@@ -184,14 +125,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
   {
     accessorKey: 'status',
     header: t('webhooks.log.status'),
-    cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
-      h(UBadge, { color: statusColor[row.original.status], variant: row.original.status === 'failed' ? 'outline' : 'subtle' }, () => t(`webhooks.status.${row.original.status}`)),
-      h('span', { class: 'text-xs text-muted' }, [
-        t('webhooks.log.tries', row.original.attempts),
-        row.original.responseStatus ? ` · ${t('webhooks.log.answered', { status: row.original.responseStatus })}` : '',
-        row.original.error ? ` · ${serverMessage(row.original.error)}` : ''
-      ].join(''))
-    ])
+    cell: ({ row }) => statusCell(row.original)
   },
   {
     id: 'actions',
@@ -290,7 +224,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
                   variant="ghost"
                   :aria-label="t('webhooks.copy')"
                   :title="t('webhooks.copy')"
-                  @click="copySecret"
+                  @click="copySecret(created.secret)"
                 />
               </template>
             </UInput>
