@@ -100,6 +100,7 @@ What changed from the old records:
    | `duplicate-id` | error | Ids are unique on the rendered page: across the layout, the page and components (one used twice repeats its ids), and the items of a list. A duplicate makes a label's `for`, `aria-labelledby` or a cell's `headers` point at the wrong element (4.1.2, 1.3.1). |
    | `id-reference` | error | `aria-labelledby`, `aria-describedby`, a label's `for`, a cell's `headers` and an input's `list` name ids on the page, with an element that can show with it (1.3.1, 4.1.2). |
    | `contrast` | error | Text (and the text of an input button or a filled-in field) contrasts with its background (4.5:1, large text 3:1) in every mode, at the base, every breakpoint and container query, on hover and on keyboard focus; over a gradient at its worst point; over a background image, against the colour below the image (1.4.3). |
+   | `text-outline-thin` | error | Text whose colour is fully transparent has an outline (`text-stroke-width`) of at least 2px, and is checked for contrast by the outline's colour; a thinner one is allowed only on decoration: hidden from screen readers (`aria-hidden` on it or around it) with every word of it shown in a text elsewhere on the page that can show with it (1.4.3). |
    | `focus-removed` | error | No style takes the focus outline away (`outline-style: none`, an `outline-width` of 0, a transparent `outline-color`, in any mode or through a variable) without a focus style that shows something else, at any breakpoint (2.4.7), with or without a hover style. |
    | `input`, `too-large`, `component-missing`, `component-cycle`, `component-variant`, `internal`, `truncated` | error | The checker fails closed (point 6): a page that can't be checked can't be shown to meet WCAG. |
    | `heading-one` | warning | One `h1` on the page, its layout and components counted; none that repeats with a list. WCAG asks for no number of `h1`s. |
@@ -307,3 +308,4 @@ first) with `once: false` and no other way to reveal it ([0015](0015-styles-and-
 - 7 November 2026: warnings stay warnings, and the editor lists them after a publish (point 7).
 - 13 November 2026: statuses and paths checked against the code: the renderers run the contract fixture; reading the
   interactions is still to be built.
+- 25 November 2026: the rules table lists `text-outline-thin`, the text outline's rule (point 4).
