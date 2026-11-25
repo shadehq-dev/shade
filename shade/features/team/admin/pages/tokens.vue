@@ -22,7 +22,6 @@ const RelativeTime = resolveComponent('RelativeTime')
 
 const can = useCan()
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: tokens, error, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
 /** Every team member, page by page (the API pages by 100), for the owner names and the **Acts as** list. */
@@ -93,22 +92,20 @@ async function copyToken() {
   toast.add({ title: t('team.tokens.copied'), color: 'success' })
 }
 
-async function revoke(token: ApiToken) {
-  const ok = await confirm({
+const { run: revoke } = useConfirmedAction<ApiToken>({
+  confirm: token => ({
     title: t('team.tokens.revokeTitle', { name: token.name }),
     description: t('team.tokens.revokeDescription'),
     confirmLabel: t('team.tokens.revoke'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (token) => {
     await $fetch(`/api/tokens/${token.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('team.tokens.revoked', { name: token.name }), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('team.tokens.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: token => t('team.tokens.revoked', { name: token.name }),
+  failed: () => t('team.tokens.revokeFailed'),
+  refresh
+})
 
 watch(createOpen, (open) => {
   if (open) return

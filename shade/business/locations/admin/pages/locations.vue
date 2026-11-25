@@ -18,7 +18,6 @@ const canChange = computed(() => can('settings.update'))
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: locations, error, refresh } = await useFetch<Location[]>('/api/locations', { default: () => [] })
 
@@ -71,22 +70,20 @@ const reload = useReloadedEditor(refresh, (id: string | undefined) => locations.
 })
 const reloadForm = () => reload(editing.value?.id)
 
-async function remove(location: Location) {
-  const ok = await confirm({
+const { run: remove } = useConfirmedAction<Location>({
+  confirm: location => ({
     title: t('locations.removeTitle', { name: location.name }),
     description: t(location.main ? 'locations.removeMainDescription' : 'locations.removeDescription'),
     confirmLabel: t('locations.remove'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (location) => {
     await $fetch(`/api/locations/${location.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('locations.removed'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('locations.removeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: () => t('locations.removed'),
+  failed: () => t('locations.removeFailed'),
+  refresh
+})
 
 const columns = computed<TableColumn<Location>[]>(() => [
   {

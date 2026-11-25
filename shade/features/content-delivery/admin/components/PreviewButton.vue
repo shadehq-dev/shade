@@ -17,7 +17,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: frontends } = await useFetch<PreviewFrontend[]>('/api/previews/frontends', { key: 'preview-frontends', default: () => [] })
 
@@ -91,17 +90,15 @@ async function copy() {
   toast.add({ title: t('contentDelivery.previews.copied'), color: 'success' })
 }
 
-async function revoke(id: string) {
-  const ok = await confirm({ title: t('contentDelivery.previews.revokeTitle'), description: t('contentDelivery.previews.revokeDescription'), confirmLabel: t('contentDelivery.previews.revoke'), danger: true })
-  if (!ok) return
-  try {
+const { run: revoke } = useConfirmedAction<string>({
+  confirm: () => ({ title: t('contentDelivery.previews.revokeTitle'), description: t('contentDelivery.previews.revokeDescription'), confirmLabel: t('contentDelivery.previews.revoke'), danger: true }),
+  request: async (id) => {
     await $fetch(`/api/previews/shares/${id}` as string, { method: 'DELETE' })
-    toast.add({ title: t('contentDelivery.previews.revokedDone'), color: 'success' })
-    await loadShares()
-  } catch (error) {
-    toast.add({ title: t('contentDelivery.previews.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: () => t('contentDelivery.previews.revokedDone'),
+  failed: () => t('contentDelivery.previews.revokeFailed'),
+  refresh: loadShares
+})
 </script>
 
 <template>

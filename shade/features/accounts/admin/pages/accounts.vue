@@ -17,7 +17,6 @@ definePageMeta({ can: 'private.read' })
 const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
-const confirm = useConfirm()
 useSeoMeta({ title: () => t('accounts.title') })
 
 const { data: settings, refresh: refreshSettings } = await useFetch<AccountSettingsView>('/api/accounts/settings')
@@ -59,22 +58,20 @@ async function showOrganisations(account: Account) {
   }
 }
 
-async function remove(account: Account) {
-  const ok = await confirm({
+const { run: remove } = useConfirmedAction<Account>({
+  confirm: account => ({
     title: t('accounts.delete.title', { name: account.name }),
     description: t('accounts.delete.description'),
     confirmLabel: t('accounts.delete.confirm'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (account) => {
     await $fetch(`/api/accounts/${account.id}`, { method: 'DELETE' })
-    toast.add({ title: t('accounts.delete.done'), color: 'success' })
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('accounts.delete.failed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: () => t('accounts.delete.done'),
+  failed: () => t('accounts.delete.failed'),
+  refresh
+})
 
 /** Runs a helping action and refreshes the list; toasts what happened. */
 async function help(run: () => Promise<unknown>, done: string) {

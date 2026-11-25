@@ -57,7 +57,6 @@ const { data, status, error, refresh } = useFetch<Paginated<TeamMember>>('/api/t
 
 const { teamMember: me } = useSession()
 const toast = useToast()
-const confirm = useConfirm()
 
 const formOpen = ref(false)
 /** The form gives a role and reactivates: for a member whose plugin role went (`needsRole`, plugin roles). */
@@ -90,22 +89,20 @@ async function setActive(teamMember: TeamMember, active: boolean) {
   }
 }
 
-async function resetTwoFactor(teamMember: TeamMember) {
-  const ok = await confirm({
+const { run: resetTwoFactor } = useConfirmedAction<TeamMember>({
+  confirm: teamMember => ({
     title: t('team.list.resetTwoFactorTitle', { name: teamMember.name }),
     description: t('team.list.resetTwoFactorDescription'),
     confirmLabel: t('team.list.actions.resetTwoFactor'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (teamMember) => {
     await $fetch(`/api/team/${teamMember.id}/reset-two-factor`, { method: 'POST' })
-    toast.add({ title: t('team.list.twoFactorReset', { name: teamMember.name }), color: 'success' })
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: teamMember => t('team.list.twoFactorReset', { name: teamMember.name }),
+  failed: () => t('team.list.updateFailed'),
+  refresh
+})
 
 /** Emails a link to choose a password, valid for seven days (known issue 3.5). */
 async function invite(teamMember: TeamMember) {
@@ -118,22 +115,20 @@ async function invite(teamMember: TeamMember) {
 }
 
 /** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
-async function remove(teamMember: TeamMember) {
-  const ok = await confirm({
+const { run: remove } = useConfirmedAction<TeamMember>({
+  confirm: teamMember => ({
     title: t('team.list.deleteTitle', { name: teamMember.name }),
     description: t('team.list.deleteDescription'),
     confirmLabel: t('team.list.actions.delete'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (teamMember) => {
     await $fetch(`/api/team/${teamMember.id}`, { method: 'DELETE' })
-    toast.add({ title: t('team.list.deleted', { name: teamMember.name }), color: 'success' })
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('team.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: teamMember => t('team.list.deleted', { name: teamMember.name }),
+  failed: () => t('team.list.updateFailed'),
+  refresh
+})
 
 function rowActions(teamMember: TeamMember): DropdownMenuItem[] {
   const isMe = teamMember.id === me.value?.id

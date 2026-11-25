@@ -10,7 +10,6 @@ import type { Paginated } from '../../../../kernel/common'
  */
 const { t } = useI18n()
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: groups, error, refresh } = await useFetch<TeamGroup[]>('/api/team/groups', { default: () => [] })
 const { data: people } = await useFetch<Paginated<TeamMember>>('/api/team', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
@@ -60,17 +59,15 @@ const reload = useReloadedEditor(refresh, (id: string | undefined) => groups.val
 })
 const reloadGroup = () => reload(editing.value?.id)
 
-async function remove(group: TeamGroup) {
-  const ok = await confirm({ title: t('team.groups.deleteTitle', { name: group.name }), description: t('team.groups.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
-  if (!ok) return
-  try {
+const { run: remove } = useConfirmedAction<TeamGroup>({
+  confirm: group => ({ title: t('team.groups.deleteTitle', { name: group.name }), description: t('team.groups.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true }),
+  request: async (group) => {
     await $fetch(`/api/team/groups/${group.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('team.groups.deleted', { name: group.name }), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('team.groups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: group => t('team.groups.deleted', { name: group.name }),
+  failed: () => t('team.groups.deleteFailed'),
+  refresh
+})
 </script>
 
 <template>
