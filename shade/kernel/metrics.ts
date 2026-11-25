@@ -118,69 +118,65 @@ abstract class Metric<L extends string> implements Instrument {
   abstract render(constant: readonly string[]): string[]
 }
 
-/** A number that only goes up. */
-export class Counter<L extends string = never> extends Metric<L> {
-  readonly #series = new Map<string, { values: string[], value: number }>()
+/** A metric with one number per label combination: what a counter and a gauge share. */
+abstract class NumberMetric<L extends string> extends Metric<L> {
+  protected series = new Map<string, { values: string[], value: number }>()
 
+  protected add(labels: Labels<L> | undefined, by: number): void {
+    const values = this.labels.fold(labels)
+    const key = values.join('\0')
+    const series = this.series.get(key)
+    if (series) series.value += by
+    else this.series.set(key, { values, value: by })
+  }
+
+  /** Forgets every series (tests). */
+  reset(): void {
+    this.series.clear()
+  }
+
+  render(constant: readonly string[]): string[] {
+    const series = [...this.series.values()]
+    // A metric without labels says 0 before it has a number.
+    if (!series.length && !this.labels.names.length) series.push({ values: [], value: 0 })
+    return [...this.header(), ...series.map(one => this.line(this.name, constant, one.values, [], one.value))]
+  }
+}
+
+/** A number that only goes up. */
+export class Counter<L extends string = never> extends NumberMetric<L> {
   constructor(options: MetricOptions<L>) {
     super(options, 'counter')
   }
 
   inc(labels?: Labels<L>, by = 1): void {
     if (!(by >= 0)) return
-    const values = this.labels.fold(labels)
-    const key = values.join('\0')
-    const series = this.#series.get(key)
-    if (series) series.value += by
-    else this.#series.set(key, { values, value: by })
-  }
-
-  /** Forgets every series (tests). */
-  reset(): void {
-    this.#series.clear()
-  }
-
-  render(constant: readonly string[]): string[] {
-    const series = [...this.#series.values()]
-    // A counter without labels says 0 before it counts.
-    if (!series.length && !this.labels.names.length) series.push({ values: [], value: 0 })
-    return [...this.header(), ...series.map(one => this.line(this.name, constant, one.values, [], one.value))]
+    this.add(labels, by)
   }
 }
 
 /** A number that goes up and down. */
-export class Gauge<L extends string = never> extends Metric<L> {
-  #series = new Map<string, { values: string[], value: number }>()
-
+export class Gauge<L extends string = never> extends NumberMetric<L> {
   constructor(options: MetricOptions<L>) {
     super(options, 'gauge')
   }
 
   set(labels: Labels<L> | undefined, value: number): void {
     const values = this.labels.fold(labels)
-    this.#series.set(values.join('\0'), { values, value })
+    this.series.set(values.join('\0'), { values, value })
   }
 
   inc(labels?: Labels<L>, by = 1): void {
-    const values = this.labels.fold(labels)
-    const key = values.join('\0')
-    const series = this.#series.get(key)
-    if (series) series.value += by
-    else this.#series.set(key, { values, value: by })
+    this.add(labels, by)
   }
 
   dec(labels?: Labels<L>, by = 1): void {
     this.inc(labels, -by)
   }
 
-  /** Forgets every series. */
-  reset(): void {
-    this.#series.clear()
-  }
-
   /** Forgets one series. */
   delete(labels?: Labels<L>): void {
-    this.#series.delete(this.labels.fold(labels).join('\0'))
+    this.series.delete(this.labels.fold(labels).join('\0'))
   }
 
   /** Replaces every series with `next` (a collector's answer): the labels folded the same way. */
@@ -190,13 +186,7 @@ export class Gauge<L extends string = never> extends Metric<L> {
       const values = this.labels.fold(labels)
       series.set(values.join('\0'), { values, value })
     }
-    this.#series = series
-  }
-
-  render(constant: readonly string[]): string[] {
-    const series = [...this.#series.values()]
-    if (!series.length && !this.labels.names.length) series.push({ values: [], value: 0 })
-    return [...this.header(), ...series.map(one => this.line(this.name, constant, one.values, [], one.value))]
+    this.series = series
   }
 }
 

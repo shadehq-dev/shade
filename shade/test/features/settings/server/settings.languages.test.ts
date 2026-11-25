@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
-import { getLanguages, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
+import { checkedLocale, getLanguages, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
 import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
@@ -24,6 +24,15 @@ describe('site languages', () => {
   it('starts with Dutch only and lets editors read the languages', async () => {
     expect(await getLanguages(context('editor'))).toEqual({ default: 'nl', others: [] })
     expect(await getLanguages(context('ai'))).toEqual({ default: 'nl', others: [] })
+  })
+
+  it('checks a requested language: none or the default reads the default, another of the site\'s languages (hidden too) is kept, any other is refused', async () => {
+    await updateSettings(context('admin'), { languages: { default: 'nl', others: [{ code: 'en', visible: false }] } })
+    expect(await checkedLocale(test.db, undefined)).toBeUndefined()
+    expect(await checkedLocale(test.db, '')).toBeUndefined()
+    expect(await checkedLocale(test.db, 'nl')).toBeUndefined()
+    expect(await checkedLocale(test.db, 'en')).toBe('en')
+    await expect(checkedLocale(test.db, 'de')).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'locale', message: '"de" is not one of the site\'s languages' }] })
   })
 
   it('adds languages, hidden until made visible, each once', async () => {

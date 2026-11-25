@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { capabilityDataWords } from '../composables/capabilityDataWords'
 import { capabilityDescriptionKeys, type PluginCapabilitiesView, type PluginCapabilityView } from '../../shared/capabilities'
 
 /**
@@ -29,14 +30,6 @@ async function load() {
 watch(open, (value) => {
   if (value && !view.value) void load()
 })
-
-/** What a capability keeps, in words (decision 0018). */
-function dataWords(capability: PluginCapabilityView): string | null {
-  if (!capability.data) return null
-  const personal = t(`pluginManager.capabilities.personal.${capability.data.personal}`)
-  const kept = capability.data.retention ? `${personal}, ${t('pluginManager.capabilities.retention', { kind: capability.data.retention })}` : personal
-  return t('pluginManager.capabilities.keepsData', { purpose: capability.data.purpose, personal: kept })
-}
 
 async function toggle(capability: PluginCapabilityView, on: boolean) {
   busy.value = capability.name
@@ -107,8 +100,8 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
           <p v-if="capability.words.length" class="text-muted">
             {{ capability.words.join(' · ') }}
           </p>
-          <p v-if="dataWords(capability)" class="text-muted">
-            {{ dataWords(capability) }}
+          <p v-if="capabilityDataWords(t, capability)" class="text-muted">
+            {{ capabilityDataWords(t, capability) }}
           </p>
         </li>
       </ul>

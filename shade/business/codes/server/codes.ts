@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { conflict, parseInput } from '../../../kernel/errors.ts'
 import { confirmContact } from '../../contacts/server/index.ts'
-import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings } from '../../../features/providers/server/index.ts'
+import { derivedKey, storedDerivedKey } from '../../../features/providers/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import {
   CODE_ALPHABET, IssueCodeInput, IssueTypedCodeInput, normalizeChosenCode, normalizeCode, RedeemCodeInput, ReleaseCodeInput,
@@ -35,33 +35,19 @@ import { codes } from './codes.sql.ts'
 /** Core's state row that holds the sealed key, and the purpose label it is derived under. */
 export const CODES_ROW = 'codes'
 export const CODES_PURPOSE = 'shade:codes'
-const KEY_SECRET = 'hashKey'
 
 interface KeyContext { db: DbOrTx, vault?: ServiceContext['vault'] }
 
-/** The stored key, or null when none was made yet. Throws when one is stored that no key of the vault opens. */
-async function storedKey(ctx: KeyContext): Promise<Buffer | null> {
-  if (!(await readProviderSettings(ctx.db, CODES_ROW)).secrets[KEY_SECRET]) return null
-  const opened = (await readProviderSecrets(ctx, CODES_ROW, [KEY_SECRET]))[KEY_SECRET]
-  if (!opened) throw new Error('The key of codes and signed links is sealed with an APP_SECRET this instance does not have: put that secret in APP_SECRET_PREVIOUS')
-  return Buffer.from(opened, 'hex')
+const KEY_TEXTS = {
+  sealed: 'The key of codes and signed links is sealed with an APP_SECRET this instance does not have: put that secret in APP_SECRET_PREVIOUS',
+  noVault: 'Issuing a code needs the vault'
 }
 
+/** The stored key, or null when none was made yet. Throws when one is stored that no key of the vault opens. */
+const storedKey = (ctx: KeyContext) => storedDerivedKey(ctx, CODES_ROW, KEY_TEXTS)
+
 /** The key, made and stored the first time (under the row's lock, so two first issues at once make one). */
-async function keyToWrite(ctx: ServiceContext): Promise<Buffer> {
-  const found = await storedKey(ctx)
-  if (found) return found
-  if (!ctx.vault) throw new Error('Issuing a code needs the vault')
-  const vault = ctx.vault
-  return ctx.db.transaction(async (tx) => {
-    await lockProviderSettings(tx, CODES_ROW)
-    const again = await storedKey({ db: tx, vault })
-    if (again) return again
-    const derived = vault.hash(CODES_PURPOSE)
-    await writeProviderSettings(tx, ctx, CODES_ROW, {}, { [KEY_SECRET]: derived })
-    return Buffer.from(derived, 'hex')
-  })
-}
+const keyToWrite = (ctx: ServiceContext) => derivedKey(ctx, CODES_ROW, CODES_PURPOSE, KEY_TEXTS)
 
 const keyedHash = (key: Buffer, secret: string) => createHmac('sha256', key).update(secret).digest('hex')
 

@@ -3,10 +3,10 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { INVALID_INPUT, notFound, validation } from '../../../kernel/errors.ts'
+import { notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { readLanguages } from '../../settings/server/index.ts'
+import { checkedLocale } from '../../settings/server/index.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, type Model } from './model.ts'
 import { applyTranslation, loadTranslations, type Translations } from './translations.ts'
@@ -103,17 +103,8 @@ export function inLanguage<T extends { data: Data }>(model: Model, entry: T, loc
   return { ...entry, data: merged.data, locale, missing: merged.missing }
 }
 
-/**
- * The language to read in: `undefined` for the default language (or a request without one); VALIDATION for a code
- * that is not one of the site's languages.
- */
-export async function languageOf(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
-  if (!locale) return undefined
-  const languages = await readLanguages(db)
-  if (locale === languages.default) return undefined
-  if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
-  return locale
-}
+/** The language to read in (`checkedLocale`): `undefined` for the default language. */
+export const languageOf = checkedLocale
 
 /** Entry with `meta.locale` / `meta.missing` when read in another language. */
 export function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[] }): Entry {

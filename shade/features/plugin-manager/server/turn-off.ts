@@ -8,7 +8,6 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import type { PluginGuard, ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
@@ -17,7 +16,7 @@ import { getCollection } from '../../entries/shared/index.ts'
 import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { uncheckedEntries, resolveModel } from '../../entries/server/index.ts'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins.ts'
-import { enabledDependents, pluginInfo, switchPlugin } from './plugins.ts'
+import { enabledDependents, pluginInfo, pluginNamed, switchPlugin } from './plugins.ts'
 import { languagesOf, publicAddresses } from '../../paths/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins } from '../../team/server/index.ts'
@@ -30,12 +29,6 @@ import { log } from '../../../kernel/log.ts'
  * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
-
-function pluginNamed(name: string): ShadePlugin {
-  const plugin = installedPlugins().find(candidate => candidate.name === name)
-  if (!plugin) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  return plugin
-}
 
 async function tableCounts(db: DbOrTx, plugin: ShadePlugin): Promise<PluginImpact['data']> {
   const out: PluginImpact['data'] = []
