@@ -27,7 +27,7 @@ import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
 import { rebuildPage } from '../exports/core.ts'
 import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.ts'
 
-export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing.ts'
+export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
 export * as tables from '../exports/tables.ts'
 export { log } from '../kernel/log.ts'

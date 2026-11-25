@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { changelogOf } from '../contract.ts'
+import { changelogOf } from '../contract-guards.ts'
 
 /*
  * Writes the SDK's changelog, CHANGELOG.md, from its contract (contract.json, decision 0009): `pnpm sdk:changelog`

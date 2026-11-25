@@ -260,8 +260,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `runtime.ts` leaves out what `withRequirementsMet` refuses (reason `requires`). The consent shows them on
   the install screen (`plugin-install-requires`, texts under `pluginManager.install.requires`).
 - **The SDK's contract** (decision 0009): `shade/plugin-sdk/contract.json` and `contract.ts` (`SDK_CONTRACT`,
-  `contractProblems`, `deprecatedUses`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
-  `sdkImportsOf`, `changelogOf`; an entry's `experimental: true`, decision 0009 point 6), `CHANGELOG.md`
+  `deprecatedUses`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`, `sdkImportsOf`: the
+  `@shadestack/plugin-sdk/contract` entry) and `contract-guards.ts` (SHADE's own release guards, not an entry point:
+  `contractProblems`, `releasedContractProblems`, `lastRelease`, `changelogOf`; `earliestRemoval` is in
+  `contract-versions.ts`), and an entry's `experimental: true` (decision 0009 point 6), `CHANGELOG.md`
   (`pnpm sdk:changelog`, `tools/changelog.ts`), the names SHADE offers in `tools/contract-names.ts` and
   `tools/exports.ts` (TypeScript). Deprecation warnings: `pluginDeprecationWarnings` in
   `apps/api/src/plugin-packages.ts` (logged at start), `buildWarnings` in `tools/package.ts` (`shade-plugin build`).

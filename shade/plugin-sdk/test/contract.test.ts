@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { changelogOf, contractProblems, deprecatedUses, deprecationWarning, earliestRemoval, experimentalNoticeOf, experimentalPartsOf, lastRelease, releasedContractProblems, sdkImportsOf, type ActualNames, type SdkContract } from '../contract.ts'
+import { deprecatedUses, deprecationWarning, experimentalNoticeOf, experimentalPartsOf, sdkImportsOf, type SdkContract } from '../contract.ts'
+import { changelogOf, contractProblems, lastRelease, releasedContractProblems, type ActualNames } from '../contract-guards.ts'
+import { earliestRemoval } from '../contract-versions.ts'
 
 /*
  * The rules of the SDK's contract (decision 0009), on a small contract of their own: `sdk.test.ts` holds the real SDK

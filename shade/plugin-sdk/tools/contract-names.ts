@@ -3,7 +3,7 @@ import '../../exports/manifest-parts.ts'
 import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../features/plugin-manager/shared/admin-host.ts'
 import { CORE_PARTS } from '../../kernel/plugins/define.ts'
 import { manifestParts } from '../../kernel/plugins/manifest-parts.ts'
-import type { ActualNames } from '../contract.ts'
+import type { ActualNames } from '../contract-guards.ts'
 import { sdkExports } from './exports.ts'
 
 /*
@@ -13,10 +13,10 @@ import { sdkExports } from './exports.ts'
  */
 
 /** The contract's entries that are not entry points of the SDK. */
-export const MANIFEST_ENTRY = 'manifest'
-export const ADMIN_IMPORTS_ENTRY = 'admin host imports'
-export const ADMIN_VUE_ENTRY = 'admin host Vue imports'
-export const ADMIN_COMPONENTS_ENTRY = 'admin host components'
+const MANIFEST_ENTRY = 'manifest'
+const ADMIN_IMPORTS_ENTRY = 'admin host imports'
+const ADMIN_VUE_ENTRY = 'admin host Vue imports'
+const ADMIN_COMPONENTS_ENTRY = 'admin host components'
 
 const each = (names: readonly string[], kind: string) => Object.fromEntries([...names].sort().map(name => [name, { kind }]))
 
