@@ -59,12 +59,12 @@ describe('useConfirmedAction', () => {
 
   it('shows a failure with the API message, does not load again and is busy only while it runs', async () => {
     let busyWhileRunning: boolean | undefined
-    let flag: { value: boolean } | undefined
+    const seen: { busy?: { value: boolean } } = {}
     const { run, busy } = await setUp(async () => {
-      busyWhileRunning = flag?.value
+      busyWhileRunning = seen.busy?.value
       throw new Error('nope')
     })
-    flag = busy
+    seen.busy = busy
     expect(await run('a')).toBe(false)
     expect(busyWhileRunning).toBe(true)
     expect(busy.value).toBe(false)
@@ -74,14 +74,14 @@ describe('useConfirmedAction', () => {
 
   it('needs neither a toast nor a refresh', async () => {
     const { useConfirmedAction } = await import('../../../app/composables/useConfirmedAction.ts')
-    const { run } = useConfirmedAction<void>({
+    const { run } = useConfirmedAction<string>({
       confirm: () => ({ title: 'sure?' }),
       request: async () => {
         events.push('request')
       },
       failed: 'x.failed'
     })
-    expect(await run()).toBe(true)
+    expect(await run('a')).toBe(true)
     expect(events).toEqual(['request'])
     expect(toasts).toEqual([])
   })
