@@ -355,114 +355,29 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
 export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = plugin.sandbox ? 'untrusted' : 'trusted'): void {
   const { name } = plugin
   const problems: string[] = []
-  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
-  if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
-  else {
-    const table = coreTableUnder(name)
-    if (table) problems.push(`name "${name}" is reserved by core: its tables would start like core's ${table}`)
-  }
-  if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
   const featureParts = manifestParts()
-  const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
-  // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
-  const claims = trustClaimProblems(plugin)
-  problems.push(...claims)
-  for (const key of partsOf(plugin)) {
-    if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
-    // The foundation services became capabilities (decision 0008 point 1).
-    if (key === 'services') problems.push('services is gone: declare the email or accounts capability instead (capabilities: { email: {} })')
-    else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins-all.ts)`)
-  }
+  problems.push(...nameProblems(plugin))
+  problems.push(...partKeyProblems(plugin, featureParts.map(part => part.key)))
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
   // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.
   problems.push(...capabilityProblems(plugin, trust))
   // An untrusted plugin's parts, by what their capabilities allow (decision 0007; batch B4a of decision 0049).
   if (trust === 'untrusted') problems.push(...untrustedPartProblems(plugin, partsOf(plugin).filter(key => !(TRUST_CLAIM_KEYS as readonly string[]).includes(key))))
 
-  for (const table of Object.values(plugin.db?.tables ?? {})) {
-    const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')
-    if (problem) problems.push(problem)
-  }
-  for (const side of ['site', 'admin'] as const) {
-    const sources = plugin.allowedSources?.[side]
-    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
-  }
-
-  if (plugin.permissions !== undefined && (typeof plugin.permissions.actions !== 'object' || plugin.permissions.actions === null || Array.isArray(plugin.permissions.actions))) {
-    problems.push('permissions.actions must name each action with its classes: { "<plugin>.<action>": [] }')
-  }
-  const actions = new Set<string>(Array.isArray(plugin.permissions?.actions) ? [] : declaredActionsOf(plugin.permissions))
-  for (const action of actions) {
-    const problem = namespaceProblem(name, 'action', action, 'dot') ?? actionClassesProblem(action, (plugin.permissions!.actions as Readonly<Record<string, unknown>>)[action])
-    if (problem) problems.push(problem)
-  }
-  for (const schedule of plugin.schedules ?? []) {
-    const problem = shortKeyProblem('schedule', schedule.name)
-    if (problem) problems.push(problem)
-    problems.push(...scheduleTimingProblems(schedule))
-  }
-  problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
+  problems.push(...tableAndSourceProblems(plugin))
+  const actions = ownActionsOf(plugin)
+  problems.push(...actionProblems(plugin, actions))
+  problems.push(...scheduleProblems(plugin))
   problems.push(...processProblems(plugin, trust))
   problems.push(...threadTaskProblems(plugin, trust))
   if (plugin.health !== undefined && typeof plugin.health !== 'function') problems.push('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
-  for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
-    // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
-    if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
-    for (const action of granted ?? []) {
-      if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
-    }
-  }
+  problems.push(...grantProblems(plugin, actions))
   // Its team roles name only its own actions and its own roles (plugin roles).
   problems.push(...teamRoleProblems(name, plugin.permissions?.roles, actions))
-  if (plugin.uses !== undefined) {
-    if (!Array.isArray(plugin.uses)) problems.push('uses must be a list of actions')
-    else {
-      const uses = plugin.uses as readonly string[]
-      for (const action of uses) {
-        const problem = pluginUseProblem(name, action)
-        if (problem) problems.push(problem)
-        else if (action.startsWith(`${name}.`) && !actions.has(action)) problems.push(`"${action}" in uses is not one of the plugin's own actions`)
-      }
-      problems.push(...repeatProblems('use', uses))
-    }
-  }
+  problems.push(...usesProblems(plugin, actions))
 
   const routeKeys = new Set<string>()
-  for (const route of plugin.server?.routes ?? []) {
-    if (!route.path.startsWith('/')) problems.push(`route "${route.path}" must start with /`)
-    const key = `${route.method} ${route.path}`
-    if (routeKeys.has(key)) problems.push(`route ${key} is declared twice`)
-    routeKeys.add(key)
-    const auth = routeAuthKind(route)
-    if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
-    // Only a team member's session can be refused a token (decision 0006 point 12).
-    if (route.personal !== undefined && (route.personal !== true || auth !== 'session')) problems.push(`route ${key}: only a session route is personal (personal: true)`)
-    // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
-    for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
-    for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)
-    if (typeof route.auth === 'object' && route.auth !== null) problems.push(...accountAbilityAuthProblems(key, route.auth))
-    else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { account: '<ability>' }`)
-    // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
-    if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
-    if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
-    if (route.bodyLimit !== undefined) {
-      if (auth !== 'session') problems.push(`route ${key}: bodyLimit is for session routes only`)
-      if (typeof route.bodyLimit !== 'number' || !Number.isSafeInteger(route.bodyLimit) || route.bodyLimit < 1 || route.bodyLimit > PLUGIN_ROUTE_MAX_BODY) problems.push(`route ${key}: bodyLimit must be a whole number of bytes from 1 to ${PLUGIN_ROUTE_MAX_BODY} (10 MB)`)
-    }
-    // A webhook is called by a provider's server, never by an account's browser.
-    if (auth === 'account' && route.webhook) problems.push(`route ${key}: an account route cannot be a webhook`)
-    if (route.webhook) problems.push(...webhookProblems(key, route.webhook))
-    // A webhook is deduplicated by its delivery id, never by a key the caller picks.
-    if (route.webhook && route.idempotent) problems.push(`route ${key}: a webhook route is not idempotent by Idempotency-Key: its deliveries are kept apart by their id`)
-    if (route.answer !== undefined) {
-      if (auth !== 'account' && auth !== 'public') problems.push(`route ${key}: only public and account routes say what they answer (pages keep those answers)`)
-      else if (!(route.answer instanceof z.ZodType)) problems.push(`route ${key}: answer must be a zod schema`)
-      else {
-        const found = answerType(route.answer)
-        if ('problem' in found) problems.push(`route ${key}: ${found.problem}`)
-      }
-    }
-  }
+  for (const route of plugin.server?.routes ?? []) problems.push(...routeProblems(route, routeKeys))
 
   problems.push(...requiresShapeProblems(plugin))
   problems.push(...providesShapeProblems(plugin))
@@ -471,6 +386,165 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const part of featureParts) part.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
+}
+
+/** What is wrong with the plugin's name, and with the SHADE versions it says it works with. */
+function nameProblems(plugin: ShadePlugin): string[] {
+  const { name } = plugin
+  const problems: string[] = []
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
+  if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
+  else {
+    const table = coreTableUnder(name)
+    if (table) problems.push(`name "${name}" is reserved by core: its tables would start like core's ${table}`)
+  }
+  if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
+  return problems
+}
+
+/** The manifest keys that claim trust or that no loaded feature owns; `knownParts` are the feature parts' keys. */
+function partKeyProblems(plugin: ShadePlugin, knownParts: readonly string[]): string[] {
+  const known = new Set([...CORE_PARTS, ...knownParts])
+  // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
+  const problems = [...trustClaimProblems(plugin)]
+  for (const key of partsOf(plugin)) {
+    if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
+    // The foundation services became capabilities (decision 0008 point 1).
+    if (key === 'services') problems.push('services is gone: declare the email or accounts capability instead (capabilities: { email: {} })')
+    else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins-all.ts)`)
+  }
+  return problems
+}
+
+/** What is wrong with the plugin's table names and its `allowedSources`. */
+function tableAndSourceProblems(plugin: ShadePlugin): string[] {
+  const problems: string[] = []
+  for (const table of Object.values(plugin.db?.tables ?? {})) {
+    const problem = namespaceProblem(plugin.name, 'table', getTableName(table), 'snake')
+    if (problem) problems.push(problem)
+  }
+  for (const side of ['site', 'admin'] as const) {
+    const sources = plugin.allowedSources?.[side]
+    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
+  }
+  return problems
+}
+
+/** The actions the plugin declares, none when `permissions.actions` is a list. */
+function ownActionsOf(plugin: ShadePlugin): Set<string> {
+  return new Set<string>(Array.isArray(plugin.permissions?.actions) ? [] : declaredActionsOf(plugin.permissions))
+}
+
+/** What is wrong with the shape of `permissions.actions` and with each action's name and classes. */
+function actionProblems(plugin: ShadePlugin, actions: ReadonlySet<string>): string[] {
+  const problems: string[] = []
+  if (plugin.permissions !== undefined && (typeof plugin.permissions.actions !== 'object' || plugin.permissions.actions === null || Array.isArray(plugin.permissions.actions))) {
+    problems.push('permissions.actions must name each action with its classes: { "<plugin>.<action>": [] }')
+  }
+  for (const action of actions) {
+    const problem = namespaceProblem(plugin.name, 'action', action, 'dot') ?? actionClassesProblem(action, (plugin.permissions!.actions as Readonly<Record<string, unknown>>)[action])
+    if (problem) problems.push(problem)
+  }
+  return problems
+}
+
+/** What is wrong with the plugin's schedules: their names and timing, and a name used twice. */
+function scheduleProblems(plugin: ShadePlugin): string[] {
+  const problems: string[] = []
+  for (const schedule of plugin.schedules ?? []) {
+    const problem = shortKeyProblem('schedule', schedule.name)
+    if (problem) problems.push(problem)
+    problems.push(...scheduleTimingProblems(schedule))
+  }
+  problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
+  return problems
+}
+
+/** What is wrong with the plugin's grants to roles: never to the plugin role, only its own actions. */
+function grantProblems(plugin: ShadePlugin, actions: ReadonlySet<string>): string[] {
+  const problems: string[] = []
+  for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
+    // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
+    if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
+    for (const action of granted ?? []) {
+      if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
+    }
+  }
+  return problems
+}
+
+/** What is wrong with `uses`: a list, each action allowed, each of the plugin's own declared, none twice. */
+function usesProblems(plugin: ShadePlugin, actions: ReadonlySet<string>): string[] {
+  if (plugin.uses === undefined) return []
+  if (!Array.isArray(plugin.uses)) return ['uses must be a list of actions']
+  const problems: string[] = []
+  const uses = plugin.uses as readonly string[]
+  for (const action of uses) {
+    const problem = pluginUseProblem(plugin.name, action)
+    if (problem) problems.push(problem)
+    else if (action.startsWith(`${plugin.name}.`) && !actions.has(action)) problems.push(`"${action}" in uses is not one of the plugin's own actions`)
+  }
+  problems.push(...repeatProblems('use', uses))
+  return problems
+}
+
+/** What is wrong with one route; `seen` holds the `METHOD path` keys of the routes before it. */
+function routeProblems(route: PluginRoute, seen: Set<string>): string[] {
+  const problems: string[] = []
+  if (!route.path.startsWith('/')) problems.push(`route "${route.path}" must start with /`)
+  const key = `${route.method} ${route.path}`
+  if (seen.has(key)) problems.push(`route ${key} is declared twice`)
+  seen.add(key)
+  const auth = routeAuthKind(route)
+  problems.push(...routeAuthProblems(route, key, auth), ...routeLimitProblems(route, key, auth), ...routeWebhookProblems(route, key, auth), ...routeAnswerProblems(route, key, auth))
+  return problems
+}
+
+/** What is wrong with how a route says who may call it: cross-origin, personal, cache, realtime and the auth mode. */
+function routeAuthProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
+  const problems: string[] = []
+  if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
+  // Only a team member's session can be refused a token (decision 0006 point 12).
+  if (route.personal !== undefined && (route.personal !== true || auth !== 'session')) problems.push(`route ${key}: only a session route is personal (personal: true)`)
+  // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
+  for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
+  for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)
+  if (typeof route.auth === 'object' && route.auth !== null) problems.push(...accountAbilityAuthProblems(key, route.auth))
+  else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { account: '<ability>' }`)
+  return problems
+}
+
+/** What is wrong with a route's rate limit and body limit. */
+function routeLimitProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
+  const problems: string[] = []
+  // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
+  if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
+  if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
+  if (route.bodyLimit !== undefined) {
+    if (auth !== 'session') problems.push(`route ${key}: bodyLimit is for session routes only`)
+    if (typeof route.bodyLimit !== 'number' || !Number.isSafeInteger(route.bodyLimit) || route.bodyLimit < 1 || route.bodyLimit > PLUGIN_ROUTE_MAX_BODY) problems.push(`route ${key}: bodyLimit must be a whole number of bytes from 1 to ${PLUGIN_ROUTE_MAX_BODY} (10 MB)`)
+  }
+  return problems
+}
+
+/** What is wrong with a route that is a webhook. */
+function routeWebhookProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
+  const problems: string[] = []
+  // A webhook is called by a provider's server, never by an account's browser.
+  if (auth === 'account' && route.webhook) problems.push(`route ${key}: an account route cannot be a webhook`)
+  if (route.webhook) problems.push(...webhookProblems(key, route.webhook))
+  // A webhook is deduplicated by its delivery id, never by a key the caller picks.
+  if (route.webhook && route.idempotent) problems.push(`route ${key}: a webhook route is not idempotent by Idempotency-Key: its deliveries are kept apart by their id`)
+  return problems
+}
+
+/** What is wrong with the answer a route says it gives. */
+function routeAnswerProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
+  if (route.answer === undefined) return []
+  if (auth !== 'account' && auth !== 'public') return [`route ${key}: only public and account routes say what they answer (pages keep those answers)`]
+  if (!(route.answer instanceof z.ZodType)) return [`route ${key}: answer must be a zod schema`]
+  const found = answerType(route.answer)
+  return 'problem' in found ? [`route ${key}: ${found.problem}`] : []
 }
 
 /**
