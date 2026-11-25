@@ -14,9 +14,8 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { listEmailLog, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { composeEmail, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../../../../features/email/server/templates.ts'
 import { EMAIL_TEMPLATES, emailTextIssues, fillEmailText, placeholdersIn } from '../../../../features/email/shared/templates.ts'
-import { log } from '../../../../kernel/log.ts'
 import { configureCoreLocales, coreCatalogue } from '../../../../kernel/messages.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The wording of core's emails (decision 0010 point 30): edited per email and language, with its placeholders, reset to the
@@ -81,16 +80,8 @@ describe('email templates', () => {
     await test.drop()
   })
 
-  const context = (role: 'admin' | 'editor' = 'admin', id = adminId): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (role: 'admin' | 'editor' = 'admin', id = adminId): ServiceContext => testContext(test.db, {
     actor: { id, role, name: 'Anna' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     vault,
     mail: { send: async (message) => {
       sent.push(message)

@@ -4,9 +4,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { log } from '../../../../kernel/log.ts'
 import { dataTokenActions, setCustomRoles, type EntryLimit } from '../../../../kernel/permissions.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   createEntry,
@@ -25,6 +23,7 @@ import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.t
 import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Entry limits of custom roles and entry groups (decision 0006 point 17), enforced by the entry services. Integration
 // tests against Postgres (kernel/db/testing.ts).
@@ -58,17 +57,7 @@ describe('entry limits and entry groups (decision 0006 point 17)', () => {
     setCustomRoles([{ key: 'writer', actions: posts('read', 'create', 'update', 'delete', 'publish'), entryLimits: posted ? { [POSTS]: posted } : {} }])
   }
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const member = async (name: string): Promise<Actor> => {
     const [row] = await test.db.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor', customRole: 'writer' }).returning()

@@ -2,15 +2,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { pluginOfContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { eq } from 'drizzle-orm'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from '../../../../features/content-delivery/server/rebuild.ts'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, rebuildFrontends, updateFrontend } from '../../../../features/content-delivery/server/frontends.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * More than one frontend (decision 0017): listed by admins; their origins for CORS; their webhooks called on rebuild.
@@ -28,17 +26,7 @@ describe('frontends', () => {
     await test.db.delete(tables.frontends)
   })
 
-  const as = (role: 'admin' | 'editor'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const as = (role: 'admin' | 'editor'): ServiceContext => testContext(test.db, { actor: testActor(role) })
 
   it('is listed by admins, with the origin only, once per address', async () => {
     await expect(createFrontend(as('editor'), { name: 'App', address: 'https://app.example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })

@@ -2,14 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { configurationHash, eraseConsentReceipts, findConsentReceipts, listConsentConfigurations, RECEIPT_DAYS, recordConsentConfiguration, storeConsentReceipt } from '../../../../features/consent/server/proof.ts'
 import { eraseAccountData } from '../../../../features/privacy/server/privacy.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * Proof of consent (decision 0018 point 6, batch B3d): the banner's configuration log and the receipts of choices that
@@ -33,17 +32,7 @@ describe('proof of consent', () => {
     await test.db.delete(tables.auditLog)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
 
   it('logs each distinct configuration once, live until the next one, and none without categories', async () => {
     const first = await recordConsentConfiguration(test.db, [video, maps])

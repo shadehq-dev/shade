@@ -7,7 +7,7 @@ import { forPlugin, asPlugin, type ServiceContext } from '../../../../kernel/con
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { setOptionalCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { installSandboxPackage, listUntrustedPluginRows, removeUntrustedPlugin, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from '../../../../features/plugin-manager/server/untrusted.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
@@ -17,10 +17,9 @@ import { uninstallPlugin } from '../../../../features/plugin-manager/server/turn
 import { pluginKv } from '../../../../features/kv/server/kv.ts'
 import { purgeKvKeys } from '../../../../features/kv/server/purge.ts'
 import { writeAdminKvValue } from '../../../../features/kv/server/admin-values.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { recordSpans } from '../../../testing/trace.ts'
 import { holdLock } from '../../../testing/locks.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * kv for every plugin (decision 0010 point 18; decision 0003 point 4; plugin platform design §4.9, §8): one service for
@@ -47,18 +46,7 @@ describe('pluginKv (decision 0010)', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
-  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
-    vault
-  })
+  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role), vault })
   const bridge = () => ({ db: test.db, vault }) as never
 
   /** Trusted plugins (development folders) with these kv declarations. */

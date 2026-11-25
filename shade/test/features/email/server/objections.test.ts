@@ -9,15 +9,13 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../business/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
 import { objectedAmong, OBJECTIONS_ROW } from '../../../../features/email/server/objections.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions
 /** A subscription with its contact's address, as the tests read it. */
@@ -56,16 +54,7 @@ describe('erased people\'s objections to list mail', () => {
     await test.drop()
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const base = (): ServiceContext => testContext(test.db, {
     vault,
     mail: { send: async (message) => {
       sent.push(message)

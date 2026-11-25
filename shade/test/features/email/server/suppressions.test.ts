@@ -4,16 +4,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
 import { EmailRejectedError, type EmailDriver, type SentEmail } from '../../../../kernel/ports.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { listEmailLog, sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { blockEmailAddress, liftAfterLinkDelivery, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress, watchedSuppressionsSince } from '../../../../features/email/server/suppressions.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * Blocked addresses (decision 0010 points 29.2 to 29.5): what blocks an address and for how long, what still goes (mail with a
@@ -34,12 +32,10 @@ describe('blocked addresses', () => {
       return result
     }
   }
-  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db, log, trace, actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' }, via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }, vault, mail
+  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
+    vault,
+    mail
   })
   const settings = { driver: 'smtp' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
 

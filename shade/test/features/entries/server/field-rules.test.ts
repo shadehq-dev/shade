@@ -2,9 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { log } from '../../../../kernel/log.ts'
 import { dataTokenActions, setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   compareEntryVersions,
@@ -20,6 +18,7 @@ import {
   unpublishEntry
 } from '../../../../features/entries/server/collections.ts'
 import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Field rules of custom roles (decision 0006 point 16), enforced by the entry services. Integration tests against
 // Postgres (kernel/db/testing.ts).
@@ -50,17 +49,7 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
     setCustomRoles([{ key: 'writer', actions: [...verbs(POSTS, 'read', 'create', 'update', 'publish'), ...verbs(NOTES, 'read', 'create', 'update'), ...verbs(PAGES, 'read')], fieldRules }])
   }
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const writer = () => context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer' })
 

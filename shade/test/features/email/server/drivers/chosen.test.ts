@@ -1,14 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
-import { log } from '../../../../../kernel/log.ts'
 import type { EmailDriver } from '../../../../../kernel/ports.ts'
-import { trace } from '../../../../../kernel/trace.ts'
 import { createVault } from '../../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
 import { driverFor, isConfigured, PROVIDER, stored } from '../../../../../features/email/server/drivers/chosen.ts'
 import { providerSettings } from '../../../../../exports/tables-all.ts'
 import type { EmailSettings } from '../../../../../features/email/shared/email.ts'
+import { testContext } from '../../../../testing/context.ts'
 
 /*
  * The email settings as stored and the driver they choose (decision 0010 point 29): shared by sending and the bounces.
@@ -18,13 +16,7 @@ describe('the chosen email driver', () => {
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const smtp: EmailSettings = { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info' } }
   const brevo: EmailSettings = { ...smtp, driver: 'brevo', smtp: { ...smtp.smtp, host: '' } }
-  const ctx = (mail?: EmailDriver): ServiceContext => ({
-    db: test.db, log, trace, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }, vault, ...(mail ? { mail } : {})
-  })
+  const ctx = (mail?: EmailDriver): ServiceContext => testContext(test.db, { via: 'cli', vault, ...(mail ? { mail } : {}) })
   const save = (settings: unknown, secrets: Record<string, string> = {}) =>
     test.db.insert(providerSettings).values({ name: PROVIDER, settings: settings as Record<string, unknown>, secrets }).onConflictDoUpdate({ target: providerSettings.name, set: { settings: settings as Record<string, unknown>, secrets } })
 

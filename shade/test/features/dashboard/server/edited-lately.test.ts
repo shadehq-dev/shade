@@ -4,11 +4,10 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { editedLately } from '../../../../features/dashboard/server/edited-lately.ts'
 import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Core's dashboard module "Edited lately" (decision 0009 point 22.1): the ten entries changed last, everyone's, that the
@@ -22,17 +21,7 @@ describe('edited lately (decision 0009 point 22.1)', () => {
   const posts: string[] = []
   let page = ''
 
-  const withActor = (actor: Actor | null): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const withActor = (actor: Actor | null): ServiceContext => testContext(test.db, { actor, via: 'api' })
   const admin = () => withActor({ id: adminId, role: 'admin', name: 'Admin' })
   const ola = () => withActor({ id: olaId, role: 'admin', name: 'Ola' })
 

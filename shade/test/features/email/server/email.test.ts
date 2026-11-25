@@ -11,7 +11,6 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { emailQueue, getEmailSettings, isEmailConfigured, languageGroups, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
@@ -20,10 +19,9 @@ import '../../../../business/contacts/server/contacts.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
-import { log } from '../../../../kernel/log.ts'
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -66,16 +64,8 @@ describe('email service', () => {
     await test.drop()
   })
 
-  const context = (role: 'admin' | 'editor' = 'admin', mail = true): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const context = (role: 'admin' | 'editor' = 'admin', mail = true): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
     vault,
     ...(mail
       ? {

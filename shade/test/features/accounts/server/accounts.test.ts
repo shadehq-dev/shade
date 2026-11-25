@@ -5,7 +5,6 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import * as tables from '../../../../exports/tables-all.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
 // kv's privacy entry: what plugins keep for an account goes with their account (decision 0018).
@@ -17,8 +16,7 @@ import { confirmAccountAddress, signUpAccount, accountBetterAuth } from '../../.
 import { deleteAccount, getAccountSettings, isAccountsOn, linkLanguage, listAccounts, resendAccountConfirmation, sendAccountMail, sendAccountPasswordLink, signOutAccount, updateAccount, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { registerAccountData } from '../../../../features/privacy/server/privacy.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -39,17 +37,7 @@ describe('accounts', () => {
     await test.db.delete(tables.accounts)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role) })
 
   // Better Auth's instance itself (auth.ts): these tests hold its options to what decision 0006 relies on, through its
   // own endpoints, which SHADE never serves; the account API's routes over it are tested in apps/api.
@@ -459,18 +447,7 @@ describe('account emails', () => {
     await test.drop()
   })
 
-  const ctx = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
-    mail: { send: async message => void sent.push(message) }
-  })
+  const ctx = (): ServiceContext => testContext(test.db, { mail: { send: async message => void sent.push(message) } })
 
   it('sends the wording an admin edited in the language of the page, else the default (decision 0010 point 30)', async () => {
     sent = []

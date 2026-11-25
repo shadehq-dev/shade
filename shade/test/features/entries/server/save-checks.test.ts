@@ -6,12 +6,10 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 import type { PublishCheck } from '../../../../features/entries/server/publish-checks.ts'
 import type { SaveCheck } from '../../../../features/entries/server/save-checks.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * A plugin's save checks on its own collections (the `saveChecks` feature part, decision 0013): every write path runs them in
@@ -57,17 +55,7 @@ describe('save checks', () => {
     await test.drop()
   })
 
-  const context = (name: string): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (name: string): ServiceContext => testContext(test.db, { actor: testActor('admin', name) })
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {
     // Core's own context, as the entry routes give it: the check still runs as its plugin's code (forPlugin), with the caller's actor.

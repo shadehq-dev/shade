@@ -8,8 +8,7 @@ import { createEntry, getEntry, saveEntry } from '../../../../features/entries/s
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import { createCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /** Publishing several entries at once (E4 point 1): all or nothing, the failures named by their keys. */
 describe('publishMany', () => {
@@ -28,15 +27,8 @@ describe('publishMany', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

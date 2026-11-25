@@ -6,12 +6,10 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import type { PublishCheck, PublishPrecheck } from '../../../../features/entries/server/publish-checks.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0013): slow work a publish check needs (the
@@ -76,17 +74,7 @@ describe('publish prechecks', () => {
     await test.drop()
   })
 
-  const context = (name: string): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (name: string): ServiceContext => testContext(test.db, { actor: testActor('admin', name) })
   /** Holds the prechecks (`only`: of the page with that title) until the test lets them go. */
   const hold = (only?: string) => {
     let begin!: () => void

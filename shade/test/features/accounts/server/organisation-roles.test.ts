@@ -15,8 +15,7 @@ import { id, organisationReference } from '../../../../plugin-sdk/server.ts'
 import { addDocument, listDocuments } from '../../../testing/fixtures/plugins/organisation-probe/server/documents.ts'
 import { organisationProbeDocuments } from '../../../testing/fixtures/plugins/organisation-probe/server/documents.sql.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Roles per organisation (decision 0054 points 5 to 7) on Postgres, with core's organisation-probe fixture, a client
@@ -44,16 +43,9 @@ describe('roles per organisation (decision 0054)', () => {
   const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
-  const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => testContext(test.db, {
     actor,
-    via,
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+    via
   })
 
   const account = async (email: string) => {

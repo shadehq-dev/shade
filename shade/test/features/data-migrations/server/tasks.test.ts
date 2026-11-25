@@ -3,14 +3,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import * as tables from '../../../../exports/tables-all.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { DATA_MIGRATION_HAND_BACK_MS, DATA_MIGRATION_RETRIES, dataMigrationIds, listDataMigrations, pauseDataMigration, queueDataMigrations, registerDataMigration, resumeDataMigration, retryDataMigration, runDataMigrationBatch, unregisterDataMigration, type DataMigration } from '../../../../features/data-migrations/server/index.ts'
 import { consumedQueues, failedJobsOfFeature, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-migrations.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Background data migrations (decision 0002 point 6.1): registered, queued at the worker's start, run a batch per job with
@@ -36,17 +35,8 @@ describe('background data migrations (decision 0002 point 6.1)', () => {
     for (const id of dataMigrationIds()) unregisterDataMigration(id)
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Ada' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  } as ServiceContext)
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Ada' }): ServiceContext =>
+    testContext(test.db, { actor })
   const system = () => systemContext(context(null), 'queue.data-migrations.run')
   const row = async (id = ID) => (await test.db.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, id)))[0]
   /** The task's batch jobs not finished yet. */

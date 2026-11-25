@@ -11,8 +11,7 @@ import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, listEntries, listPublicEntries, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { getPublicSite, readPluginModel } from '../../../../features/content-delivery/server/public.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The read API's manifest part (decision 0013): a plugin's read models under its own prefix, /api/v1/content/<plugin>, and its
@@ -99,17 +98,7 @@ describe('the read slot', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor, via: 'api' })
   /** A read token's context, as the read API's middleware makes it. */
   const token = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
