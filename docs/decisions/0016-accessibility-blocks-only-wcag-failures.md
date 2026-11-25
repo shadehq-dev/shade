@@ -308,4 +308,4 @@ first) with `once: false` and no other way to reveal it ([0015](0015-styles-and-
 - 7 November 2026: warnings stay warnings, and the editor lists them after a publish (point 7).
 - 13 November 2026: statuses and paths checked against the code: the renderers run the contract fixture; reading the
   interactions is still to be built.
-- 25 November 2026: the rules table lists `text-outline-thin`, the text outline's rule (point 4).
+- 25 November 2026: `text-outline-thin` added to the rules table as an error (WCAG 1.4.3), Dimitri's choice (point 4).
