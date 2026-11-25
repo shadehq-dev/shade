@@ -1,13 +1,14 @@
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
 import { validation } from '../../../kernel/errors.ts'
-import { canonicalJson, publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } from '../../../kernel/plugins/signing.ts'
+import { canonicalJson } from '../../../kernel/canonical-json.ts'
+import { publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } from '../../../kernel/plugins/signing.ts'
 import type { PluginSignatureStatus } from '../shared/untrusted.ts'
 
 /*
  * Signed sandbox packages and server packages (decision 0007, points 5 and 7): an Ed25519 signature over the file
  * without its `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
  * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service. The canonical
- * JSON and the check of a signature are the kernel's (`kernel/plugins/signing.ts`), which `trustOf` uses too.
+ * JSON (`kernel/canonical-json.ts`) and the check of a signature (`kernel/plugins/signing.ts`) are the kernel's, which `trustOf` uses too.
  */
 
 export { canonicalJson, signedBytes, type TrustedPluginKey }

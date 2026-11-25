@@ -1,3 +1,4 @@
+import { stableJson } from '../../../kernel/canonical-json.ts'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { FieldChange } from '../shared/diff.ts'
 import { describeValueChanges } from './field-checks.ts'
@@ -26,7 +27,7 @@ export function diffEntryData(
         visit(field.fields, asRecord(old), asRecord(now), at, labelled)
         continue
       }
-      if (stable(old) === stable(now)) continue
+      if (stableJson(old) === stableJson(now)) continue
       const described = field.kind === 'json' ? describeValueChanges(field.check, old, now, locale) : null
       if (!described) changes.push({ kind: 'field', path: at, labels: labelled })
       else if (described.changes.length || described.more) changes.push({ kind: 'value', path: at, labels: labelled, ...described })
@@ -38,10 +39,3 @@ export function diffEntryData(
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-
-/** JSON with object keys sorted, so the same value compares equal whatever order its keys were read in. */
-function stable(value: unknown): string {
-  return JSON.stringify(value, (_key, inner: unknown) => inner && typeof inner === 'object' && !Array.isArray(inner)
-    ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
-    : inner)
-}
