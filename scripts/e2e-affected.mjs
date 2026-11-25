@@ -17,6 +17,7 @@ import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildForE2e } from './e2e-build.mjs'
+import { pnpm } from './pnpm.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -152,7 +153,7 @@ const NONE = [
   /\.md$/,
   /^docs\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
   /^api-contract\.json$/, /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^BRAND\.md$/
 ]
@@ -288,15 +289,6 @@ function git(args) {
   return run.stdout.split('\n').map(line => line.trim()).filter(Boolean)
 }
 
-function pnpm(args) {
-  const execPath = process.env.npm_execpath
-  const options = { cwd: root, stdio: 'inherit' }
-  if (execPath && /pnpm/i.test(execPath)) {
-    return /\.[cm]?js$/.test(execPath) ? spawnSync(process.execPath, [execPath, ...args], options) : spawnSync(execPath, args, options)
-  }
-  return spawnSync('pnpm', args, { ...options, shell: process.platform === 'win32' })
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { base, dry, targeted } = e2eAffectedOptions(process.argv.slice(2))
@@ -318,7 +310,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // The admin and the API, each built only when what it is built from changed (e2e-build.mjs).
       buildForE2e()
       const files = scope.full ? [] : scope.specs.map(name => `tests/${name}.spec.ts`)
-      process.exitCode = pnpm(['--filter', '@shadestack/e2e', 'e2e', ...files]).status ?? 1
+      process.exitCode = pnpm(['--filter', '@shadestack/e2e', 'e2e', ...files], { cwd: root, stdio: 'inherit' }).status ?? 1
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error)
