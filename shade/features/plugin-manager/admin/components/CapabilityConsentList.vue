@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { capabilityDataWords } from '../composables/capabilityDataWords'
 import { capabilityDescriptionKeys, type CapabilityConsent, type CapabilityConsentItem } from '../../shared/capabilities'
 
 /**
@@ -11,14 +12,6 @@ const props = defineProps<{ consent: CapabilityConsent, update: boolean, previou
 const on = defineModel<Record<string, boolean>>('on', { default: () => ({}) })
 
 const { t } = useI18n()
-
-/** What a capability keeps, in words (decision 0018). */
-function dataWords(item: CapabilityConsentItem): string | null {
-  if (!item.data) return null
-  const personal = t(`pluginManager.capabilities.personal.${item.data.personal}`)
-  const kept = item.data.retention ? `${personal}, ${t('pluginManager.capabilities.retention', { kind: item.data.retention })}` : personal
-  return t('pluginManager.capabilities.keepsData', { purpose: item.data.purpose, personal: kept })
-}
 
 const isNew = (item: CapabilityConsentItem, line: string) => props.update && item.newLines.includes(line)
 </script>
@@ -85,7 +78,7 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
           </span>
         </span>
         <span v-if="item.words.length" class="mt-1 block text-xs">{{ item.words.join(' · ') }}</span>
-        <span v-if="dataWords(item)" class="mt-1 block text-xs">{{ dataWords(item) }}</span>
+        <span v-if="capabilityDataWords(t, item)" class="mt-1 block text-xs">{{ capabilityDataWords(t, item) }}</span>
         <span v-if="item.need === 'optional' && !item.skipped && !item.refusal" class="mt-1 block text-xs">{{ t('pluginManager.capabilities.optionalHelp') }}</span>
         <span v-if="item.skipped" class="mt-1 block text-xs">{{ t('pluginManager.capabilities.skippedBefore', { reason: t(`pluginManager.capabilities.reason.${item.skipped}`) }) }}</span>
         <span v-if="item.refusal" class="mt-1 block text-xs text-error">{{ item.refusal }}</span>

@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm'
 import { can, resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { getPluginSettings, listEnabledPlugins, listPlugins, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
+import { getPluginSettings, listEnabledPlugins, listPlugins, pluginNamed, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -57,6 +57,11 @@ describe('plugin switch and settings', () => {
     actor: testActor(role),
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     vault
+  })
+
+  it('finds an installed plugin by name and says NOT_FOUND for any other', () => {
+    expect(pluginNamed('billing').name).toBe('billing')
+    expect(() => pluginNamed('missing')).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
   })
 
   it('lists the catalog: off, with settings to fill in', async () => {

@@ -12,7 +12,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { createPreviewToken } from '../../preview/server/index.ts'
 import type { PublishedEntry } from '../../entries/shared/index.ts'
 import { getEntry, previewEntryVersion, resolveModel } from '../../entries/server/index.ts'
-import { readLanguages } from '../../settings/server/index.ts'
+import { checkedLocale } from '../../settings/server/index.ts'
 import { readingActorOf, teamMemberNames } from '../../team/server/index.ts'
 import { ContentPreviewQuery, CreateEntryPreviewInput, CreateSetPreviewInput, type ContentPreview, type CreatePreviewInput, type PreviewFrontend, type PreviewLinkResult, type PreviewShare } from '../shared/previews.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
@@ -71,15 +71,6 @@ async function frontendFor(ctx: ServiceContext, id: string | undefined): Promise
   if (!rows.length) throw conflict({ key: 'contentDelivery.errors.noPreviewFrontend' }, 'No frontend has a preview route: add one under Settings, Other frontends')
   if (!chosen) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'frontendId', message: 'Choose a frontend with a preview route', key: 'contentDelivery.errors.choosePreviewFrontend' }])
   return { id: chosen.id, origin: chosen.origin, previewPath: chosen.previewPath! }
-}
-
-/** The language to preview: one of the site's, a hidden one too; undefined for the default. */
-async function previewLocale(ctx: ServiceContext, locale: string | undefined): Promise<string | undefined> {
-  if (!locale) return undefined
-  const languages = await readLanguages(ctx.db)
-  if (locale === languages.default) return undefined
-  if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
-  return locale
 }
 
 /** Signs the link, keeping a share's row first; audited. */
@@ -144,7 +135,7 @@ export async function createEntryPreview(ctx: ServiceContext, slug: string, id: 
   if (!versionId) throw conflict({ key: 'contentDelivery.errors.saveFirst' }, 'Save the page or entry first')
   // The version must be this entry's, and readable as the maker reads it.
   await previewEntryVersion(ctx, slug, entry.id, versionId)
-  const locale = await previewLocale(ctx, parsed.locale)
+  const locale = await checkedLocale(ctx.db, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,
@@ -170,7 +161,7 @@ async function issueSet(ctx: ServiceContext, owner: string, input: z.input<typeo
   const set = await readSet(ctx, owner, parsed.subject)
   if (!set) throw notFound({ key: 'contentDelivery.errors.previewSetGone' }, 'There is nothing to preview: it is gone')
   for (const item of set.items) assertCan(ctx.actor, readAction(item.collection))
-  const locale = await previewLocale(ctx, parsed.locale)
+  const locale = await checkedLocale(ctx.db, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,

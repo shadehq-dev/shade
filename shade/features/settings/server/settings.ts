@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { assertUnchangedSince, conflict, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -247,6 +247,18 @@ export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
 /** The site's languages without a permission check, for other services (entries read and save per language). */
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
   return (await readSiteSettings(db)).languages
+}
+
+/**
+ * The language to read in: `undefined` for the default language (or a request without one); VALIDATION for a code that
+ * is not one of the site's languages, a hidden one included.
+ */
+export async function checkedLocale(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+  if (!locale) return undefined
+  const languages = await readLanguages(db)
+  if (locale === languages.default) return undefined
+  if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
+  return locale
 }
 
 /**

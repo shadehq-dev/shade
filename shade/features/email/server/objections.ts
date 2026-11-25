@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { count, eq, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings } from '../../providers/server/index.ts'
+import { derivedKey, storedDerivedKey } from '../../providers/server/index.ts'
 import { emailObjections } from './email.sql.ts'
 
 /*
@@ -21,7 +21,6 @@ import { emailObjections } from './email.sql.ts'
 
 /** Core's state row that holds the sealed key. */
 export const OBJECTIONS_ROW = 'email-objections'
-const KEY_SECRET = 'hashKey'
 /** The purpose label the key is derived under. */
 const OBJECTIONS_PURPOSE = 'shade:email-objections'
 
@@ -30,29 +29,16 @@ interface KeyContext { db: DbOrTx, vault?: ServiceContext['vault'] }
 const normal = (address: string) => address.trim().toLowerCase()
 const keyedHash = (key: Buffer, address: string) => createHmac('sha256', key).update(normal(address)).digest('hex')
 
-/** The stored key, or null when none was made yet. Throws when one is stored that no key of the vault opens. */
-async function storedKey(ctx: KeyContext): Promise<Buffer | null> {
-  if (!(await readProviderSettings(ctx.db, OBJECTIONS_ROW)).secrets[KEY_SECRET]) return null
-  const opened = (await readProviderSecrets(ctx, OBJECTIONS_ROW, [KEY_SECRET]))[KEY_SECRET]
-  if (!opened) throw new Error('The key of erased people\'s objections is sealed with an APP_SECRET this instance does not have: put that secret in APP_SECRET_PREVIOUS')
-  return Buffer.from(opened, 'hex')
+const KEY_TEXTS = {
+  sealed: 'The key of erased people\'s objections is sealed with an APP_SECRET this instance does not have: put that secret in APP_SECRET_PREVIOUS',
+  noVault: 'Keeping an erased person\'s objection needs the vault'
 }
 
+/** The stored key, or null when none was made yet. Throws when one is stored that no key of the vault opens. */
+const storedKey = (ctx: KeyContext) => storedDerivedKey(ctx, OBJECTIONS_ROW, KEY_TEXTS)
+
 /** The key, made and stored the first time (under the row's lock, so two erasures at once make one). */
-async function keyToWrite(ctx: ServiceContext): Promise<Buffer> {
-  const found = await storedKey(ctx)
-  if (found) return found
-  if (!ctx.vault) throw new Error('Keeping an erased person\'s objection needs the vault')
-  const vault = ctx.vault
-  return ctx.db.transaction(async (tx) => {
-    await lockProviderSettings(tx, OBJECTIONS_ROW)
-    const again = await storedKey({ db: tx, vault })
-    if (again) return again
-    const derived = vault.hash(OBJECTIONS_PURPOSE)
-    await writeProviderSettings(tx, ctx, OBJECTIONS_ROW, {}, { [KEY_SECRET]: derived })
-    return Buffer.from(derived, 'hex')
-  })
-}
+const keyToWrite = (ctx: ServiceContext) => derivedKey(ctx, OBJECTIONS_ROW, OBJECTIONS_PURPOSE, KEY_TEXTS)
 
 /** Keeps the objection of an address that is being erased: its keyed hash only. Idempotent. */
 export async function keepObjection(ctx: ServiceContext, address: string, now = new Date()): Promise<void> {

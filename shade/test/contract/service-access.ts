@@ -559,6 +559,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   purgeProcessStatus: internal(CORE_WORK),
   publicLanguage: internal(SETTLED),
   readLanguages: internal(SETTLED),
+  checkedLocale: internal(`${SETTLED}: the language a read or a preview asks for, checked against the site's`),
   holdDefaultLanguage: internal('holds the default language inside the transaction of a service that checked first (creating an entry), so it cannot change meanwhile'),
   needCapability: internal('the sandbox bridge checks each call of an untrusted plugin against its capabilities (decision 0008); refuses, never shows'),
   outboundLimitOf: internal('the limit on a plugin\'s calls out, read by pluginFetch and the sandbox egress for the plugin that is calling (decision 0008 point 3)'),
