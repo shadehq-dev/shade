@@ -76,6 +76,8 @@ export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionK
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
 // Text taken clean of personal and secret data, as the logger and the error log do; `{ strict: true }` also hides IBANs, UUIDs and long numbers (decision 0019 point 11.6).
 export { scrub } from '../kernel/scrub.ts'
+// JSON text with object keys sorted at every level and `undefined` written as `null`: equal data gives equal text, for fingerprints and comparisons.
+export { stableJson } from '../kernel/canonical-json.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
 // Forwarding errors to a server the client chose, before core's own error reporting (decision 0019 point 11.5): the manifest's `errorForwarding`.
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'

@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto'
+import { canonicalJson } from '../canonical-json.ts'
 
 /*
  * What a package's signature and hash are made of (decision 0007, points 5 and 6): the canonical JSON of the file, an
@@ -11,16 +12,6 @@ import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto
 export interface TrustedPluginKey {
   name: string
   publicKey: string
-}
-
-/** JSON with object keys sorted at every level: the same bytes for the same value, whatever order it was written in. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).filter(([, member]) => member !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    return `{${entries.map(([key, member]) => `${JSON.stringify(key)}:${canonicalJson(member)}`).join(',')}}`
-  }
-  return JSON.stringify(value)
 }
 
 /** What is signed: the file without its `signature`. */

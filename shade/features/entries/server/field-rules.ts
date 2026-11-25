@@ -2,7 +2,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
 import { fieldRulesOf } from '../../../kernel/permissions.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { stable } from './entry-rows.ts'
+import { stableJson } from '../../../kernel/canonical-json.ts'
 import type { Data } from './mapping.ts'
 import type { Model } from './model.ts'
 import type { Translations } from './translations.ts'
@@ -83,7 +83,7 @@ export function keepLocked(guard: FieldGuard, sent: unknown, data: Data, kept: D
   for (const name of guard.locked) {
     if (!(name in given)) continue
     if (guard.hidden.has(name)) issues.push({ path: `data.${name}`, message: 'Your role may not see or change this field', key: 'entries.errors.fieldHidden' })
-    else if (stable(data[name]) !== stable(kept[name])) issues.push({ path: `data.${name}`, message: 'Your role may read this field, not change it', key: 'entries.errors.fieldReadOnly' })
+    else if (stableJson(data[name]) !== stableJson(kept[name])) issues.push({ path: `data.${name}`, message: 'Your role may read this field, not change it', key: 'entries.errors.fieldReadOnly' })
   }
   if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
   return keptAs(guard, data, kept)

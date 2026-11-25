@@ -9,6 +9,7 @@ import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
+import { sortedKeys } from './sorted.ts'
 import { ConsentReceiptInput, type ConsentConfigurationView, type ConsentReceiptView } from '../shared/consent.ts'
 import { consentConfigurations, consentReceipts, type LoggedConsentCategory } from './consent.sql.ts'
 
@@ -25,15 +26,9 @@ import { consentConfigurations, consentReceipts, type LoggedConsentCategory } fr
 /** How long a receipt is kept: 3 years after the choice, not changeable (Dimitri, 16 November 2026). */
 export const RECEIPT_DAYS = 3 * 365
 
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])]))
-  return value
-}
-
 /** The hash a configuration is known by: its categories in order, and SHADE's version. */
 export const configurationHash = (categories: readonly LoggedConsentCategory[]) =>
-  createHash('sha256').update(JSON.stringify(canonical({ categories, shade: SHADE_VERSION }))).digest('hex')
+  createHash('sha256').update(JSON.stringify(sortedKeys({ categories, shade: SHADE_VERSION }))).digest('hex')
 
 /**
  * The id of the configuration these categories make, logged first when it is not the one live now: the one live

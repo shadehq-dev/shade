@@ -591,6 +591,7 @@
       "runThreadTask": { "since": "0.1.0", "kind": "value" },
       "saveEntry": { "since": "0.1.0", "kind": "value" },
       "scrub": { "since": "0.1.0", "kind": "value", "experimental": true },
+      "stableJson": { "since": "0.1.0", "kind": "value" },
       "sendEmail": { "since": "0.1.0", "kind": "value" },
       "composePluginEmail": { "since": "0.1.0", "kind": "value" },
       "PluginEmailTemplate": { "since": "0.1.0", "kind": "type" },

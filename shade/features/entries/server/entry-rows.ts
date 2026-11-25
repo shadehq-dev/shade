@@ -23,14 +23,6 @@ export const can = (ctx: ServiceContext, model: Model, verb: Verb) =>
   assertCan(ctx.actor, `collections.${model.slug}.${verb}` as Action)
 export const SINGLETON_ID = 1
 
-/** JSON with sorted keys: equal data → equal strings. */
-export function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
-  }
-  return JSON.stringify(value ?? null)
-}
 /** The main-table key for a route id: `"1"` for singletons, a uuid otherwise. NOT_FOUND for anything else. */
 export function keyOf(model: Model, id: string): Key {
   if (model.singleton) {

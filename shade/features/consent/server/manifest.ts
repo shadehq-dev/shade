@@ -10,6 +10,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { pluginKey } from '../../../kernel/plugins/names.ts'
 import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
 import { ConsentCategory, ConsentExemption } from '../shared/consent.ts'
+import { sortedKeys } from './sorted.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -71,12 +72,7 @@ export function resolveConsentTexts(category: DeclaredConsentCategory, plugin: s
  * sorted, so the order a manifest or a file writes them in does not count.
  */
 export function consentCategoryVersion(category: ResolvedConsentCategory): string {
-  const canonical = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(canonical)
-    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])]))
-    return value
-  }
-  return createHash('sha256').update(JSON.stringify(canonical(category))).digest('hex').slice(0, 16)
+  return createHash('sha256').update(JSON.stringify(sortedKeys(category))).digest('hex').slice(0, 16)
 }
 
 /** The hosts of a plugin's site `allowedSources`, of every kind, without duplicates. */

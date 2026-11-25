@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import * as z from 'zod'
+import { stableJson } from '../../../kernel/canonical-json.ts'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -107,13 +108,6 @@ async function checkFiles(source: ContentImportSource, manifest: ContentManifest
   }
 }
 
-/** Stable JSON: equal declarations give equal text, whatever their keys' order. */
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
-  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
-  return JSON.stringify(value ?? null)
-}
-
 /**
  * Loads a content export into this instance (decision 0003 point 11.12).
  * - Permission: `instance.import` (the admin role only), from the console only (`via: 'cli'`): FORBIDDEN otherwise.
@@ -140,7 +134,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
   for (const slug of slugs) {
     const ours = collectionSchemaOf(slug)
     if (!ours) throw refused(`the collection ${slug} does not exist here`)
-    if (stable(ours) !== stable(await jsonOf(source, `collections/${slug}.schema.json`))) throw refused(`the collection ${slug} has other fields here than in the export`)
+    if (stableJson(ours) !== stableJson(await jsonOf(source, `collections/${slug}.schema.json`))) throw refused(`the collection ${slug} has other fields here than in the export`)
   }
   for (const collection of listCollections()) {
     if ((await entryIdsPage(ctx.db, collection.slug, null, 1)).length) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${collection.slug} has entries). Import into an empty instance.`)

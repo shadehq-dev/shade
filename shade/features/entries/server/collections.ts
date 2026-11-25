@@ -4,6 +4,7 @@ import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveE
 import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
 import { and, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
+import { stableJson } from '../../../kernel/canonical-json.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
@@ -25,7 +26,7 @@ import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
-import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
+import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { readVersion } from './versions.ts'
 import { populate } from './published.ts'
@@ -475,7 +476,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
     const translation = languageText(model, guard, raw, data!, translations![locale] ?? {})
-    if (stable(translation) !== stable(translations![locale] ?? {})) {
+    if (stableJson(translation) !== stableJson(translations![locale] ?? {})) {
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
       try {
@@ -528,8 +529,8 @@ async function saveData(
       data = keptAs(guard, data, current!)
       if (translations) translations = keptTranslations(guard, translations, currentText)
       // Nothing to save when the data, and on a restore every language's text, are as they are now.
-      const sameText = !translations || stable(currentText) === stable(translations)
-      if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
+      const sameText = !translations || stableJson(currentText) === stableJson(translations)
+      if (stableJson(current) === stableJson(data) && sameText) return toEntry(model, row, current!)
     }
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
