@@ -1,25 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../src/config.ts'
+import { refusal } from './testing/config.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
 const TENANT = '0d9c3c1e-6a3b-4f7e-9c51-2f1c7a4b8e90'
 const MICROSOFT = { SHADE_OIDC_MICROSOFT_TENANT_ID: TENANT, SHADE_OIDC_MICROSOFT_CLIENT_ID: 'ms-client', SHADE_OIDC_MICROSOFT_CLIENT_SECRET: 'ms-secret', SHADE_OIDC_DOMAINS: 'Example.org, voorbeeld.nl' }
-
-/** What loadConfig prints before it exits, for an environment it refuses. */
-function refusal(env: NodeJS.ProcessEnv): string[] {
-  const errors: string[] = []
-  const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
-  const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
-    throw new Error('exit')
-  })
-  try {
-    expect(() => loadConfig(env)).toThrow('exit')
-    return errors
-  } finally {
-    error.mockRestore()
-    exit.mockRestore()
-  }
-}
 
 describe('team sign-in through identity providers (decision 0006 point 18)', () => {
   it('is off until a provider is set', () => {

@@ -309,6 +309,24 @@ export async function fakeProgramHost(db: Database, answers: Readonly<Record<str
   return { programHost: memory.programHost, calls: memory.calls }
 }
 
+/**
+ * Rate-limit counters in memory, for a context a test builds (`extra: { counters: memoryCounters() }`): the fixed windows
+ * are counted from the first hit, as the Redis counters do, and a new one starts empty.
+ */
+export function memoryCounters(): NonNullable<ServiceContext['counters']> {
+  const counts = new Map<string, number>()
+  return {
+    hit: async (key, window) => {
+      const count = (counts.get(key) ?? 0) + 1
+      counts.set(key, count)
+      return { count, allowed: count <= window.limit, resetAt: Date.now() + window.windowMs }
+    },
+    peek: async key => counts.get(key) ?? 0,
+    reset: async key => void counts.delete(key),
+    keys: async prefix => [...counts.keys()].filter(key => key.startsWith(prefix))
+  }
+}
+
 // Two writes at once, in a set order: a table lock held in a transaction of the test's own (the plugins' concurrency tests).
 export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'
 

@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
+import { read, untar } from '../../../testing/instance-export.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -33,24 +33,6 @@ import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/f
 const NOTES = 'entry-probe-notes'
 const SMTP_SECRET = 'smtp-password-that-must-stay-home'
 const INVITE_BODY = 'Hoi {name},\n\nKlik: {link}'
-
-function untar(tar: Buffer): Map<string, Buffer> {
-  const files = new Map<string, Buffer>()
-  for (let at = 0; at + TAR_BLOCK <= tar.length;) {
-    const header = readTarHeader(tar.subarray(at, at + TAR_BLOCK))
-    if (!header) break
-    at += TAR_BLOCK
-    files.set(header.name, tar.subarray(at, at + header.size))
-    at += Math.ceil(header.size / TAR_BLOCK) * TAR_BLOCK
-  }
-  return files
-}
-
-const read = async (body: AsyncIterable<Uint8Array>) => {
-  const parts: Buffer[] = []
-  for await (const chunk of body) parts.push(Buffer.from(chunk))
-  return Buffer.concat(parts)
-}
 
 const sourceOf = (files: Map<string, Buffer>): ContentImportSource => ({
   paths: [...files.keys()],

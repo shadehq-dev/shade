@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
+import { read, untar } from '../../../testing/instance-export.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -35,25 +35,8 @@ const SMTP_SECRET = 'smtp-password-that-must-stay-home'
 const PLUGIN_SECRET = 'mollie-key-that-must-stay-home'
 const SEALED_PLUGIN_SECRET = 'sealed-plugin-secret-0044'
 
-function untar(tar: Buffer): Map<string, Buffer> {
-  const files = new Map<string, Buffer>()
-  for (let at = 0; at + TAR_BLOCK <= tar.length;) {
-    const header = readTarHeader(tar.subarray(at, at + TAR_BLOCK))
-    if (!header) break
-    at += TAR_BLOCK
-    files.set(header.name, tar.subarray(at, at + header.size))
-    at += Math.ceil(header.size / TAR_BLOCK) * TAR_BLOCK
-  }
-  return files
-}
-
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const lines = (bytes: Buffer | undefined) => (bytes?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, unknown>)
-const read = async (body: AsyncIterable<Uint8Array>) => {
-  const parts: Buffer[] = []
-  for await (const chunk of body) parts.push(Buffer.from(chunk))
-  return Buffer.concat(parts)
-}
 
 describe('a content export (decision 0003 point 11.12)', () => {
   let test: TestDatabase

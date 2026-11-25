@@ -1,21 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
-
-/** What loadConfig prints before it exits, for an environment it refuses. */
-function refusal(env: NodeJS.ProcessEnv): string[] {
-  const errors: string[] = []
-  const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
-  const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
-    throw new Error('exit')
-  })
-  try {
-    expect(() => loadConfig(env)).toThrow('exit')
-    return errors
-  } finally {
-    error.mockRestore()
-    exit.mockRestore()
-  }
-}
+import { refusal } from './testing/config.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32) }
 
