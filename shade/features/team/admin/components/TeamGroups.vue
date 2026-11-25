@@ -55,13 +55,10 @@ const { busy: saving, run: save } = useApiAction(async () => {
   await refresh()
 }, { failed: 'team.groups.saveFailed' })
 
-async function reloadGroup() {
-  const id = editing.value?.id
-  await refresh()
-  const fresh = groups.value.find(group => group.id === id)
-  if (fresh) startEdit(fresh)
-  else open.value = false
-}
+const reload = useReloadedEditor(refresh, (id: string | undefined) => groups.value.find(group => group.id === id), startEdit, () => {
+  open.value = false
+})
+const reloadGroup = () => reload(editing.value?.id)
 
 async function remove(group: TeamGroup) {
   const ok = await confirm({ title: t('team.groups.deleteTitle', { name: group.name }), description: t('team.groups.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })

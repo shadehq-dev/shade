@@ -63,13 +63,10 @@ async function save() {
 }
 
 /** Loads the frontend as it is now into the form; what was changed here goes. */
-async function reloadForm() {
-  const id = editing.value !== 'new' ? editing.value?.id : undefined
-  await refresh()
-  const current = frontends.value.find(frontend => frontend.id === id)
-  if (current) open(current)
-  else editing.value = null
-}
+const reload = useReloadedEditor(refresh, (id: string | undefined) => frontends.value.find(frontend => frontend.id === id), open, () => {
+  editing.value = null
+})
+const reloadForm = () => reload(editing.value !== 'new' ? editing.value?.id : undefined)
 
 async function remove(frontend: Frontend) {
   const ok = await confirm({ title: t('contentDelivery.frontends.removeTitle', { name: frontend.name }), description: t('contentDelivery.frontends.removeDescription'), confirmLabel: t('common.actions.delete'), danger: true })

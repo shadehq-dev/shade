@@ -131,13 +131,10 @@ const { busy: saving, run: save } = useApiAction(async () => {
 }, { failed: 'team.customRoles.saveFailed' })
 
 /** Reads the role again after someone else saved it: the changes made in the dialog go. */
-async function reloadRole() {
-  const key = editing.value?.key
-  await refresh()
-  const fresh = roles.value.find(role => role.key === key)
-  if (fresh) startEdit(fresh)
-  else open.value = false
-}
+const reload = useReloadedEditor(refresh, (key: string | undefined) => roles.value.find(role => role.key === key), startEdit, () => {
+  open.value = false
+})
+const reloadRole = () => reload(editing.value?.key)
 
 async function remove(role: CustomRole) {
   const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: roleName(role) }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })

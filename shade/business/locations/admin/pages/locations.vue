@@ -66,13 +66,10 @@ const { busy: saving, run: save } = useApiAction(async () => {
 }, { failed: 'locations.saveFailed', form })
 
 /** Loads the location as it is now into the form; what was changed here goes. */
-async function reloadForm() {
-  const id = editing.value?.id
-  await refresh()
-  const current = locations.value.find(location => location.id === id)
-  if (current) openForm(current)
-  else formOpen.value = false
-}
+const reload = useReloadedEditor(refresh, (id: string | undefined) => locations.value.find(location => location.id === id), openForm, () => {
+  formOpen.value = false
+})
+const reloadForm = () => reload(editing.value?.id)
 
 async function remove(location: Location) {
   const ok = await confirm({
