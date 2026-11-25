@@ -7,7 +7,6 @@ import * as z from 'zod'
 
 /** The sizes of a module: 4, 6 and 12 columns of a 12-column grid. The same words as a plugin widget's `WIDGET_SIZES`. */
 export const DASHBOARD_SIZES = ['small', 'medium', 'wide'] as const
-export type DashboardSize = (typeof DASHBOARD_SIZES)[number]
 
 /** At most this many modules in a layout. */
 export const MAX_DASHBOARD_MODULES = 24
