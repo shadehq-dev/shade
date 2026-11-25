@@ -68,7 +68,8 @@ wrong breaks a law, money or capacity.
       invoices (replacing its two tables), then memberships, donations and quotes.
    8. **Codes and signed links** (built, EB3): a code or link bound to one purpose, expiring, kept only as a keyed
       hash (its key sealed like a provider's secret, so codes outlive a rotation of APP_SECRET), redeemed atomically
-      under a use limit, with a readable alphabet for codes people type. A link names the contact it is sent to, and
+      under a use limit, with a readable alphabet for codes people type (or a text the owner chose, letters and digits
+      read back by case only: a shop's `SUMMER25`), and a use given back when what used it did not happen. A link names the contact it is sent to, and
       using it confirms that contact: this is the contact confirmation link of 0053 point 6.3. SHADE serves links
       itself: the owner of a purpose gives what a link shows and does as data, never HTML, and SHADE shows it on its own
       page (styled with the site's theme when a plugin gives one) or on a frontend's page of its own, which reads the

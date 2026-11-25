@@ -1,6 +1,6 @@
 // The front door of codes and signed links for other parts' server code (decision 0055 point 7.8). The plugin SDK
 // exports the plugins' part of it; the account API serves links through `viewLink` and `useLink`.
-export { issueCode, peekCode, redeemCode } from './codes.ts'
+export { issueCode, peekCode, redeemCode, releaseCode } from './codes.ts'
 export { invalidView, issueLink, linkUrl, registerLinkLanding, registerLinkPurpose, useLink, viewLink, type LinkLanding, type LinkPurpose } from './links.ts'
 export { linkPage, linkTheme, type LinkPageForm } from './landing.ts'
 export type { PluginLinks } from './manifest.ts'

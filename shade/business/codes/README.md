@@ -11,10 +11,13 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
 
 - Table: `server/codes.sql.ts`, `codes`: `owner`, `purpose`, `subject`, `hash`, `contact_id` (the contact a link was
   sent to; cascade), `expires_at`, `max_uses`, `uses`, `last_used_at`.
-- `server/codes.ts`: `issueToken` (256 random bits) and `issueCode` (the readable alphabet, 10 characters by default),
+- `server/codes.ts`: `issueToken` (256 random bits) and `issueCode` (the readable alphabet, 10 characters by default;
+  or `text`, chosen by the owner: 4 to 32 letters and digits, kept in capitals, read back by case only, CONFLICT while
+  the same text has not expired for that purpose),
   `peekToken`/`peekCode` (`{ subject, left }`, nothing used; null when wrong or expired) and `redeemToken`/`redeemCode`
   (one conditional update under the limit; null for anything that does not work, never why; a link that names a
-  contact confirms it, decision 0053 point 6.3). Only a keyed hash is kept (HMAC-SHA256): the key is derived once from
+  contact confirms it, decision 0053 point 6.3), and `releaseCode` (one use back to the subject that used it, for an
+  order never paid). A typed secret is tried as chosen first, then in the readable alphabet. Only a keyed hash is kept (HMAC-SHA256): the key is derived once from
   APP_SECRET through the vault (purpose `shade:codes`) and sealed in `provider_settings` row `codes`, which
   `rotate-secrets` reseals with the providers' secrets, so codes outlive a rotation. Retention `codes` (30 days) deletes
   expired and used-up codes.
@@ -33,13 +36,14 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   frontend's own page); rate limits `links.view` and `links.use`. The page keeps its own policy over the API's
   (`pagePolicy`).
 - `@shadestack/client/links`: `linkFromAddress`, `peekLink`, `redeemLink` for a frontend's own page.
-- SDK (`shade/plugin-sdk/server.ts`): `issueLink`, `issueCode`, `peekCode`, `redeemCode`, the manifest part `links`
+- SDK (`shade/plugin-sdk/server.ts`): `issueLink`, `issueCode`, `peekCode`, `redeemCode`, `releaseCode`, the manifest part `links`
   and its types; the testing entry's `openLink` and `followLink` show and use a link as its page would.
 
 ## Tests
 
 - `shade/test/business/codes/server/codes.test.ts` (Postgres): a keyed hash only, owner and purpose bound, expiry and
-  use limit, ten redeems at once never pass a limit of three, the contact confirmed, typed codes read forgivingly, a
+  use limit, ten redeems at once never pass a limit of three, the contact confirmed, typed codes read forgivingly,
+  chosen codes read by case only and one subject at a time until they expire, a use given back only to its subject, a
   rotation of APP_SECRET, retention.
 - `shade/test/business/codes/server/links.test.ts`: declared purposes only, the landing (SHADE's page or a frontend's),
   the owner's view and redeem, one use, anything else alike.

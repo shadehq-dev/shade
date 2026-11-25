@@ -219,9 +219,9 @@ export function ownedBy(column: PgColumn, account: Pick<PluginAccount, 'id'> | P
 export { confirmContact, findOrAddContact } from '../business/contacts/server/contacts.ts'
 // Codes and signed links (decision 0055 point 7.8), experimental until a second, different plugin uses them: a secret for
 // one purpose, expiring, kept as a hash, redeemed atomically under a use limit; and the page a link opens.
-export { issueCode, issueLink, peekCode, redeemCode } from '../business/codes/server/index.ts'
+export { issueCode, issueLink, peekCode, redeemCode, releaseCode } from '../business/codes/server/index.ts'
 export type { LinkPurpose, PluginLinks } from '../business/codes/server/index.ts'
-export type { IssueCodeInput, IssueTypedCodeInput, LinkChoice, LinkView, PeekedCode, RedeemCodeInput, RedeemedCode } from '../business/codes/shared/index.ts'
+export type { IssueCodeInput, IssueTypedCodeInput, LinkChoice, LinkView, PeekedCode, RedeemCodeInput, RedeemedCode, ReleaseCodeInput } from '../business/codes/shared/index.ts'
 // Numbering (decision 0055 point 7.7), experimental until a second, different plugin uses it: the next number of one of
 // the plugin's gap-free series per year (`2026-0001`), taken in the caller's transaction.
 export { nextNumber, type NextNumberOptions, type TakenNumber } from '../business/numbering/server/index.ts'
