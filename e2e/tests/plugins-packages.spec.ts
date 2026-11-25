@@ -58,9 +58,9 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   await page.goto('/plugins')
   const trust = page.getByTestId('instance-trust')
   // First what trusted and untrusted mean, and what runs, in plain words.
-  await expect(trust.getByTestId('instance-trust-summary')).toHaveText('Trusted plugins run with full access to this instance. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.')
+  await expect(trust.getByTestId('instance-trust-summary')).toHaveText('Trusted plugins run with full access to this setup. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.')
   await expect(trust.getByTestId('instance-trust-counts')).toHaveText(/^Running now: \d+ trusted, \d+ untrusted\.$/)
-  await expect(trust.getByTestId('instance-trust-untrusted')).toHaveText(/^Untrusted plugins are (not )?allowed on this instance\./)
+  await expect(trust.getByTestId('instance-trust-untrusted')).toHaveText(/^Untrusted plugins are (not )?allowed on this setup\./)
 
   // The keys, approvals and development folders are technical details, closed until opened.
   const [name, publicKey] = PACKAGE_TEST_KEY.split(/=(.*)/s) as [string, string]
@@ -81,10 +81,10 @@ test('shows the instance’s trust and each plugin’s trust badge', async ({ pa
   // The installed package's badge says Trusted; what that means, and who signed it, on a tap or click.
   const badge = page.getByTestId('plugin-dev-probe').getByTestId('plugin-trust')
   await expect(badge).toHaveText('Trusted')
-  await expect(badge).toHaveAccessibleName('Trusted: This plugin runs with full access to this instance.')
+  await expect(badge).toHaveAccessibleName('Trusted: This plugin runs with full access to this setup.')
   await badge.click()
   const meaning = page.getByTestId('plugin-trust-meaning')
-  await expect(meaning).toContainText('This plugin runs with full access to this instance.')
+  await expect(meaning).toContainText('This plugin runs with full access to this setup.')
   await expect(meaning).toContainText('Signed by shade-tests-packages.')
   // Only the plain sentence and who signed it: no hash in the popover.
   await expect(meaning).not.toContainText('hash')
@@ -196,7 +196,7 @@ test('an installed package the API left out at start says why, in English and in
   const item = panel.getByTestId('plugin-package-tampered-probe')
   await expect(item).toContainText('Not running')
   const why = item.getByTestId('plugin-package-left-out')
-  await expect(why).toContainText('SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.')
+  await expect(why).toContainText('SHADE left it out when it started: it is not signed with a key this setup trusts, or it was changed after it was signed.')
   // The API's own details, as in its log.
   await expect(why).toContainText('Not signed by shade-tests-packages as it is now')
   // The package that runs says nothing of the kind.

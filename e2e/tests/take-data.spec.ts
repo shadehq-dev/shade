@@ -134,7 +134,7 @@ test('an admin exports the instance after signing in again, warned that the file
 
   await page.goto('/settings')
   const card = page.getByTestId('instance-export')
-  await expect(card).toContainText('Export the instance')
+  await expect(card).toContainText('Export your setup')
   await expect(card).toContainText('It is not a backup')
   await expectAccessible(page)
 
@@ -150,7 +150,7 @@ test('an admin exports the instance after signing in again, warned that the file
   await page.getByTestId('take-data-password').fill('the password')
   await page.getByTestId('take-data-code').fill('000000')
   await confirm.click()
-  await expect(page.getByText('Could not export the instance').first()).toBeVisible()
+  await expect(page.getByText('Could not export your setup').first()).toBeVisible()
   expect(form).toBe('')
 
   await page.getByTestId('take-data-password').fill('the password')

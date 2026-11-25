@@ -1,19 +1,19 @@
 {
   "instanceExport": {
-    "title": "Export the instance",
+    "title": "Export your setup",
     "description": "All content in files any program can read, to take it to another system.",
     "holds": "One .tar file: every collection's entries with their fields, the media library with its originals, the team, accounts, the settings and each plugin's data, as JSON and NDJSON. Never a password, secret or token.",
-    "notBackup": "It is not a backup: an instance comes back from its encrypted backup, not from this file.",
+    "notBackup": "It is not a backup: a setup comes back from its encrypted backup, not from this file.",
     "start": "Export",
-    "modalTitle": "Export the instance",
-    "what": "One .tar file with all content of this instance. A large media library takes a while.",
+    "modalTitle": "Export your setup",
+    "what": "One .tar file with all content of this setup. A large media library takes a while.",
     "personalData": "The file is not encrypted and holds personal data: names and email addresses of the team and of accounts. Keep it as you would keep that data.",
     "confirm": "Export",
     "started": "The export has started",
-    "startedHelp": "Your browser saves the file. A large instance takes a while.",
-    "failed": "Could not export the instance",
+    "startedHelp": "Your browser saves the file. A large setup takes a while.",
+    "failed": "Could not export your setup",
     "errors": {
-      "notEmpty": "Not imported: this instance is not empty. Import into an empty instance."
+      "notEmpty": "Not imported: this setup is not empty. Import into an empty setup."
     }
   }
 }

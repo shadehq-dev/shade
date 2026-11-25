@@ -1,7 +1,7 @@
 {
   "programs": {
     "title": "Programs",
-    "info": "Programs are the client's own programs, in any language, that run beside this instance on its host. Each one says in its declaration what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a program hands its declaration to the host, where you start and stop it. Every start gives it a new token of its own that can do exactly those actions.",
+    "info": "Programs are the client's own programs, in any language, that run beside this setup on its host. Each one says in its declaration what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a program hands its declaration to the host, where you start and stop it. Every start gives it a new token of its own that can do exactly those actions.",
     "add": "Add a program",
     "addTitle": "Add a program",
     "declaration": "Declaration",
@@ -34,7 +34,7 @@
     "revokeFailed": "The program could not be revoked",
     "host": {
       "column": "On the host",
-      "noHost": "No host is set up for this instance, so programs can be approved here but not run. Ask whoever runs this instance to set one up.",
+      "noHost": "No host is set up, so programs can be approved here but not run. Ask whoever runs your setup to set one up.",
       "unreachable": "The host could not be reached: {error}",
       "notOnHost": "Not on the host",
       "status": {
@@ -62,7 +62,7 @@
     },
     "approval": {
       "modalTitle": "Approve {name}",
-      "warning": "Approving gives this program a token of its own. With it, the program can do the actions below on this instance, as itself.",
+      "warning": "Approving gives this program a token of its own. With it, the program can do the actions below on this setup, as itself.",
       "image": "Image",
       "digest": "Digest",
       "limits": "Limits",
@@ -132,14 +132,14 @@
       "changed": "A new declaration of {name} was added meanwhile: review it again",
       "notApproved": "{name} is not approved",
       "personalDataPort": "A program that keeps personal data serves a port, where it answers find and erase",
-      "noHost": "No host is set up for programs. Ask whoever runs this instance to set one up.",
+      "noHost": "No host is set up for programs. Ask whoever runs your setup to set one up.",
       "hostUnreachable": "The host of the programs could not be reached: {message}",
       "notOnHost": "{name} is not on the host: start it from the Programs screen",
       "hostRefused": "The host refused this for {name}: {message}",
       "programTimeout": "{name} did not answer in time",
       "programFailed": "{name} did not answer: {message}",
       "bodyTooLarge": "A call's body is at most 1 MB",
-      "personalDataNoHost": "The program {name} keeps personal data, and no host is set up to reach it. Ask whoever runs this instance to set one up.",
+      "personalDataNoHost": "The program {name} keeps personal data, and no host is set up to reach it. Ask whoever runs your setup to set one up.",
       "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again",
       "notDeclaration": "This is not a program declaration"
     },

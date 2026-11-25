@@ -46,9 +46,9 @@
       "consentReceiptsHelp": "De keuze van een bezoeker in de toestemmingsbanner waar een categorie bewijs vraagt: de categorieën en of elk werd toegestaan, geen adres of browser. Vast 3 jaar bewaard.",
       "codes": "Codes en links die niet meer werken",
       "fiscalRecords": "Fiscale stukken (facturen, creditfacturen)",
-      "fiscalRecordsHelp": "Wettelijk bewaard: zeven jaar vanaf het einde van het jaar waarin ze zijn uitgegeven, daarna verwijderd. De termijn is niet te wijzigen.",
+      "fiscalRecordsHelp": "Wettelijk bewaard en daarna verwijderd: zeven jaar vanaf het einde van het jaar waarin ze zijn uitgegeven, zoals de Nederlandse wet vraagt. Dat is de standaard voor Nederlandse omgevingen.",
       "termsAcceptances": "Geaccepteerde voorwaarden",
-      "termsAcceptancesHelp": "Bewijs dat iemand de voorwaarden van een winkel of de toestemmingstekst van een afspraak accepteerde: de tekst, de versie en wanneer. Standaard zeven jaar, de bewaartermijn van de boekhouding; minstens twee."
+      "termsAcceptancesHelp": "Bewijs dat iemand de voorwaarden van een winkel of de toestemmingstekst van een afspraak accepteerde: de tekst, de versie en wanneer. Standaard zeven jaar, de Nederlandse bewaartermijn van de boekhouding; minstens twee."
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

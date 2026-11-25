@@ -59,7 +59,7 @@
       "description": "Caches in front of this website, the other frontends, the API or the media files, such as Cloudflare, Fastly or Netlify. SHADE clears them after each publish, so visitors see a change right after the build instead of when the cached copy expires.",
       "none": "No caches to clear.",
       "noPurgeTitle": "No cache is cleared after a publish",
-      "noPurge": "This instance seems to be behind a CDN. Without a cache listed here, visitors may see old pages until the CDN’s copy expires. Add the CDN here so SHADE clears it after each build.",
+      "noPurge": "This setup seems to be behind a CDN. Without a cache listed here, visitors may see old pages until the CDN’s copy expires. Add the CDN here so SHADE clears it after each build.",
       "add": "Add a cache",
       "name": "Name",
       "frontsLabel": "In front of",

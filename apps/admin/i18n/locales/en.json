@@ -304,7 +304,7 @@
     },
     "backgroundWork": {
       "title": "Background work is not running: no worker container answers",
-      "description": "Retention, email retries, the plugins' schedules and their jobs, scheduled publishes among them, wait until a worker runs. Ask whoever runs this instance to start one.",
+      "description": "Retention, email retries, the plugins' schedules and their jobs, scheduled publishes among them, wait until a worker runs. Ask whoever runs your setup to start one.",
       "lastSeen": "The last heartbeat came in at {at}, from {worker}.",
       "technical": "A worker is a container with the worker container role: SHADE_API_ROLE=worker."
     },

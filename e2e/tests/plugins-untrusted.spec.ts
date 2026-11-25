@@ -134,11 +134,11 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
   await expect(uploads.getByTestId('plugin-uploads-signed')).toContainText('shade-tests')
   // An unsigned file is refused while untrusted plugins are off.
   await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-plugin.json')
-  await expect(page.getByText('Untrusted plugins are not allowed on this instance', { exact: true })).toBeVisible()
+  await expect(page.getByText('Untrusted plugins are not allowed on this setup', { exact: true })).toBeVisible()
 
   await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-plugin.json')
   const consent = page.getByRole('dialog', { name: 'Install greeter-signed?' })
-  await expect(consent.getByTestId('plugin-install-signature')).toContainText('Signed by shade-tests, a key this instance trusts.')
+  await expect(consent.getByTestId('plugin-install-signature')).toContainText('Signed by shade-tests, a key this setup trusts.')
   await consent.getByTestId('plugin-install-accept').click()
   await consent.getByRole('button', { name: 'Install' }).click()
 

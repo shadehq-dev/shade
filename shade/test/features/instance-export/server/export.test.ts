@@ -239,7 +239,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     const started = await exportWith(await ticket())
     for await (const chunk of started.body) void chunk
     expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: 'Export door Ann', text: expect.stringMatching(/^Ann: \d+\.\d MB, 2 teamleden\.$/) })
-    expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: the instance was exported')
+    expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: your setup was exported')
   })
 
   it('refuses until email is set up, so every admin is always told', async () => {

@@ -1,7 +1,7 @@
 {
   "status": {
     "title": "System status",
-    "intro": "How this instance is doing: background work, the queues, the space it uses, backups and today's emails.",
+    "intro": "How this setup is doing: background work, the queues, the space it uses, backups and today's emails.",
     "refresh": "Refresh",
     "collectedAt": "Collected {when}.",
     "worker": {
