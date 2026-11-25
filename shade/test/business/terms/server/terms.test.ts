@@ -2,15 +2,13 @@
 import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../business/contacts/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
 import { acceptTerms, termsVersion } from '../../../../business/terms/server/terms.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('terms acceptance (decision 0055 point 7.11)', () => {
   let test: TestDatabase
@@ -25,17 +23,7 @@ describe('terms acceptance (decision 0055 point 7.11)', () => {
     await test.db.delete(tables.contacts)
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
   const ctx = () => forPlugin(base(), 'shop')
   const text = 'Ik ga akkoord met de algemene voorwaarden.'
 

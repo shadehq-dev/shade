@@ -1,13 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { defineLifecycle } from '../../../../business/lifecycle/server/lifecycle.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /** A plugin's table with a status, as a shop's orders. */
 const parcels = pgTable('lifecycle_parcels', { id: text('id').primaryKey(), status: text('status').notNull(), note: text('note') })
@@ -29,17 +27,7 @@ describe('the lifecycle guard (decision 0055 point 7.10)', () => {
     await test.db.insert(parcels).values({ id: 'p1', status: 'packed' })
   })
 
-  const ctx = (): ServiceContext => forPlugin({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  }, 'shop')
+  const ctx = (): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), 'shop')
   const status = async () => (await test.db.select().from(parcels).where(eq(parcels.id, 'p1')))[0]!
 
   it('knows where each status may go, and refuses a jump', () => {

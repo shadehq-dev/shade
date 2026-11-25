@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
 import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { isShadeError } from '../../../../kernel/errors.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('holds (decision 0055 point 7.5)', () => {
   let test: TestDatabase
@@ -22,17 +20,7 @@ describe('holds (decision 0055 point 7.5)', () => {
     await test.db.delete(tables.holds)
   })
 
-  const core = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
   const ctx = (plugin = 'shop'): ServiceContext => forPlugin(core(), plugin)
 
   const now = new Date('2026-11-18T10:00:00Z')

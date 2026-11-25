@@ -4,12 +4,10 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import '../../../../features/content-delivery/server/frontends.ts'
 import { issueLink, registerLinkPurpose, unregisterLinkPurposes, useLink, viewLink } from '../../../../business/codes/server/links.ts'
 import type { LinkView } from '../../../../business/codes/shared/codes.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('signed links served by SHADE (decision 0055 point 7.8)', () => {
   let test: TestDatabase
@@ -42,18 +40,10 @@ describe('signed links served by SHADE (decision 0055 point 7.8)', () => {
     setPluginSwitch([], [])
   })
 
-  const base = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const base = (): ServiceContext => testContext(test.db, {
     vault: createVault('a-test-secret-that-is-long-enough-to-use', 'shade:plugin-settings'),
     apiUrl: 'https://api.example.org',
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+    actor: testActor('admin', 'System')
   })
   const plugin = () => asPlugin(base(), 'bookings')
   const HOUR = 60 * 60_000

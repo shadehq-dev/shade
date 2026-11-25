@@ -5,12 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { confirmAccountContact, confirmContact, findOrAddContact, getContact, listContacts } from '../../../../business/contacts/server/contacts.ts'
 import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('contacts (decision 0053 point 6)', () => {
   let test: TestDatabase
@@ -28,17 +26,7 @@ describe('contacts (decision 0053 point 6)', () => {
     for (const table of [tables.contacts, tables.accounts, tables.auditLog]) await test.db.delete(table)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
 
   it('finds or adds one contact per address, the same answer either way, unconfirmed and without an account', async () => {
     const first = await findOrAddContact(ctx(), { email: ' Ann@Example.org ', language: 'nl' })
