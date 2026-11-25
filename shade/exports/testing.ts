@@ -11,8 +11,9 @@ export {
   accountCredentials, accountLogins, accountRoles, accounts, apiTokens, auditLog, backupRuns, dataMigrationsTable, errorLog,
   frontends, idempotencyKeys, maintenance, media, permissionRefusals, pluginBackups, pluginCapabilities, pluginFileData,
   pluginKvData, pluginOauthGrants, pluginOauthStates, pluginOutboundLimits, pluginPackages, pluginProcessStatus,
-  pluginRefusals, pluginStagedPackages, queueOutbox, teamCredentials, teamLinks, teamSessions, untrustedPlugins
-} from './tables.ts'
+  pluginRefusals, plugins, pluginStagedPackages, providerSettings, queueOutbox, teamCredentials, teamLinks, teamMembers,
+  teamSessions, untrustedPlugins
+} from './tables-all.ts'
 
 // Permissions: the tests set the roles and the actions by hand.
 export { assertCan, customRoleOf, registerCollectionActions, resetPermissions, roleGrants, setCustomRoles } from '../kernel/permissions.ts'

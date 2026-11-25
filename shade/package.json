@@ -16,9 +16,9 @@
   "description": "Everything the admin, the API and the site share, organised by feature (features/<name>/shared|server) on top of kernel/.",
   "exports": {
     "./schema": "./exports/schema.ts",
-    "./collections": "./features/entries/shared/index.ts",
+    "./collections": "./exports/collections.ts",
     "./collections/generate": "./features/entries/server/generate/index.ts",
-    "./db": "./kernel/db/index.ts",
+    "./db": "./exports/db.ts",
     "./db/testing": "./kernel/db/testing.ts",
     "./testing": "./exports/testing.ts",
     "./upgrades": "./kernel/upgrades/index.ts",
@@ -28,7 +28,7 @@
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
-    "./fields": "./fields/shared.ts"
+    "./fields": "./exports/fields.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",

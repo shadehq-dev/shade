@@ -3,7 +3,7 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { memoryBreakers, throughBreaker, useBreakers } from '../../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { listOutsideServices, retryOutsideService } from '../../../../features/health/server/outside-services.ts'
 
 /*

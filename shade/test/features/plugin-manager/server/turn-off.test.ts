@@ -2,7 +2,7 @@
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 // The team tells email each admin's language (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import { listUpgrades, recordUpgrade, updateRebuildReason, type UpgradeRecord, type UpgradeReport } from '../../../kernel/upgrades/index.ts'
+import { listUpgrades, recordUpgrade, updateRebuildReason, type UpgradeRecord, type UpgradeReport } from '../../../kernel/upgrades/history.ts'
 
 describe('the upgrade history (decision 0002 point 6)', () => {
   let test: TestDatabase

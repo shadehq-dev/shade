@@ -294,7 +294,7 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 
 /**
  * Names a plugin may not take: core action namespaces, core's parts, built-in collections, the API's URL prefixes, and
- * the first word of every core table (`reserved-names.test.ts` holds this list to `exports/tables.ts`), since a
+ * the first word of every core table (`reserved-names.test.ts` holds this list to `exports/tables-all.ts`), since a
  * plugin's tables start with its own name.
  */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
@@ -316,7 +316,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'untrusted', 'upgrade', 'vat', 'webhook'
 ])
 
-/** Core's own table names (`registerCoreTables`, from `exports/plugins.ts`): a plugin's tables never reach into them. */
+/** Core's own table names (`registerCoreTables`, from `exports/plugins-all.ts`): a plugin's tables never reach into them. */
 const coreTables = new Set<string>()
 
 /** Tells the loader core's tables, so a plugin's table prefix (`<snake_name>_`) can't start one (`error-log` and `error_log_hours`). */
@@ -371,7 +371,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).
     if (key === 'services') problems.push('services is gone: declare the email or accounts capability instead (capabilities: { email: {} })')
-    else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
+    else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins-all.ts)`)
   }
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
   // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.

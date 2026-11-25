@@ -1,5 +1,5 @@
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Entry } from '../../../../features/entries/shared/entries.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'

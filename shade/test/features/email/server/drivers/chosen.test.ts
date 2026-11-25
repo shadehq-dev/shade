@@ -7,7 +7,7 @@ import { trace } from '../../../../../kernel/trace.ts'
 import { createVault } from '../../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
 import { driverFor, isConfigured, PROVIDER, stored } from '../../../../../features/email/server/drivers/chosen.ts'
-import { providerSettings } from '../../../../../exports/tables.ts'
+import { providerSettings } from '../../../../../exports/tables-all.ts'
 import type { EmailSettings } from '../../../../../features/email/shared/email.ts'
 
 /*

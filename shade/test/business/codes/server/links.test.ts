@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asPlugin, withDb, type ServiceContext } from '../../../../kernel/context.ts'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'

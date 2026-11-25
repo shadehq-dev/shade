@@ -4,7 +4,7 @@ import { listProcessStatus, requestProcessRestart, setOptionalCapability, setPlu
 import { manualClock, type ManualClock, definePlugin } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'

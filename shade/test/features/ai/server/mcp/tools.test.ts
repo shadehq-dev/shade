@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
-import * as tables from '../../../../../exports/tables.ts'
+import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { getCollection } from '../../../../../features/entries/shared/index.ts'

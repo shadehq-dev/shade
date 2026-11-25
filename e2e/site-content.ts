@@ -11,7 +11,7 @@ import { createApiToken, createLocalFiles, createPreviewTokens, createVault, upd
 import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
 import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { installE2ePlugins, type E2ePlugin } from './plugins.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))

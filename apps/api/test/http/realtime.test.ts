@@ -1,4 +1,4 @@
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { forPlugin, realtimeChannel, notFound } from '@shadestack/core/services'
 import { sendRealtimeUpdate, definePlugin } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'

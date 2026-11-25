@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { runMigrations } from '../../../kernel/db/migrate.ts'
-import { appliedStamps, countPending, firstPending, pendingMigrations, pluginHasMigrated, pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/index.ts'
+import { appliedStamps, countPending, firstPending, pendingMigrations, pluginHasMigrated, pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/migrations.ts'
 
 const CORE = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.url))
 const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))

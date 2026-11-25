@@ -1,19 +1,23 @@
 /*
- * `@shadestack/core/plugins`: the plugin loader, switch and catalog (kernel/plugins), with every feature's manifest part
- * loaded first (manifest-parts.ts), and the parts of features the API reads per plugin.
+ * `@shadestack/core/plugins`: exactly the names something outside core imports through this entry point (step 4 of the
+ * inventory refactor, batch C6): the API's plugin loading, routes, maintenance gate and console, and the admin's dev
+ * plugin loader. Every feature's manifest part is loaded first (`plugins-all.ts`, which core's tests and the plugin SDK
+ * import for the whole set). A name nothing outside imports stays out; a new import from outside core adds its line
+ * here. What only tests use is in `./testing.ts`.
  */
-import './manifest-parts.ts'
-import { getTableName, is } from 'drizzle-orm'
-import { PgTable } from 'drizzle-orm/pg-core'
-import { registerCoreTables } from '../kernel/plugins/loader.ts'
-import * as tables from './tables.ts'
+import './plugins-all.ts'
 
-// A plugin's tables never reach into core's (`validatePlugin`).
-registerCoreTables(Object.values(tables).filter(table => is(table, PgTable)).map(table => getTableName(table as PgTable)))
-
-export * from '../kernel/plugins/index.ts'
+// The plugin contract: routes, accounts, rate limits and the plugin type.
+export { ACCOUNT_ROUTE_IP_LIMIT, type AnyPlugin, DEFAULT_USER_RATE_LIMIT, type PluginAccount, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginRouteCache, REALTIME_TOPIC, routeAccountAbility, routeAuthKind, type ShadePlugin } from '../kernel/plugins/define.ts'
+export { abilityRef } from '../kernel/plugins/account-roles.ts'
+export { type PluginTrust, trustOf } from '../kernel/plugins/trust.ts'
+export { requiredPlugins, withRequirementsMet } from '../kernel/plugins/requires.ts'
+export { isPluginOn } from '../kernel/plugins/switch.ts'
+// The loader and dev plugins.
+export { type BackgroundSchedule, installedPlugins, type LoadedPlugins, loadPlugins, matchPluginRoute, pluginContentSources, pluginMigrationSources, RESERVED_NAMES, setUntrustedPlugins, threadTaskOf, untrustedSchedules } from '../kernel/plugins/loader.ts'
+export { type DevPlugin, devPluginFolders, devPluginsRefusal, loadDevPlugins, withDevPlugins } from '../kernel/plugins/dev.ts'
 // Which core features are on (decision 0004 point 20.5): the API's route guards and followers read it.
-export * from '../kernel/features.ts'
-export * from '../kernel/maintenance.ts'
-export * from '../kernel/tar.ts'
-export { activeMcpTools, type PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
+export { assertFeatureOn, featureState, isFeatureOn, knownFeatures } from '../kernel/features.ts'
+export { isMaintenanceForced, isMaintenanceOn, isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S, maintenanceRefusal, onMaintenanceChange, setMaintenanceForced } from '../kernel/maintenance.ts'
+export { readTarHeader, TAR_BLOCK } from '../kernel/tar.ts'
+export { activeMcpTools } from '../features/ai/server/mcp/manifest.ts'

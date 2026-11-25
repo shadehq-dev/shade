@@ -4,7 +4,7 @@ import { createCustomRole, latestRestartRequest, requestRestart, setFeature, set
 import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setFeatureSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
 import { isFeatureOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { followRestartRequests } from '../../src/bootstrap/restart.ts'

@@ -1,6 +1,6 @@
 import { createTeamAuth, createAccountAuth } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'

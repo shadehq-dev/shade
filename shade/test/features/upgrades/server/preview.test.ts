@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { listUpgradeHistory } from '../../../../features/upgrades/server/history.ts'
 import { planUpdate, previewUpdate, stepsBetween } from '../../../../features/upgrades/server/preview.ts'
 import type { ReleaseFile } from '../../../../features/upgrades/shared/release.ts'

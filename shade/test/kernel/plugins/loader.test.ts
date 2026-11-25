@@ -11,7 +11,7 @@ import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
 import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins.ts'
+import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUntrustedPlugins, validatePlugin } from '../../../exports/plugins-all.ts'
 import { isPluginOn, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from '../../../kernel/plugins/requires.ts'
 import { capabilityWords, derivedLinesOf, resolveCapabilities } from '../../../kernel/plugins/capabilities/index.ts'

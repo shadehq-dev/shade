@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
 import { createFrontend, listFrontends, reportFrontendBuild } from '../../../../features/content-delivery/server/frontends.ts'

@@ -19,7 +19,7 @@ import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { readLocales, setPluginMessages } from '../kernel/messages.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
-import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables.ts'
+import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
@@ -29,7 +29,7 @@ import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.
 
 export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
-export * as tables from '../exports/tables.ts'
+export * as tables from '../exports/tables-all.ts'
 export { log } from '../kernel/log.ts'
 export { trace } from '../kernel/trace.ts'
 /**
@@ -69,9 +69,9 @@ export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
 export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
-export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins.ts'
+export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
 // What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0018 point 6).
-export { folderProblems } from '../exports/plugins.ts'
+export { folderProblems } from '../exports/plugins-all.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
 export type { EmailDriver } from '../features/email/server/drivers/types.ts'

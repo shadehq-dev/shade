@@ -2,7 +2,7 @@ import { backgroundWorkStatus, relayOutbox, type ServiceContext } from '@shadest
 import { manualClock, type ManualClock } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'

@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { onUnhandledRejection, reportOnce, reportRecovered, sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'

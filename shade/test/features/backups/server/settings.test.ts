@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { backupSchedules, isBackupDue } from '../../../../features/backups/server/schedules.ts'
 import { getBackupOverview, updateBackupSettings, type BackupEnvironment } from '../../../../features/backups/server/settings.ts'

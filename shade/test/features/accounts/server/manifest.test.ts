@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { capabilitiesBeyond, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { withRequirementsMet } from '../../../../kernel/plugins/requires.ts'
-import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
+import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
 import { accountReference } from '../../../../plugin-sdk/server.ts'
 
 /*

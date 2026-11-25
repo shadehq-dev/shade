@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
+import { loadPlugins, validatePlugin } from '../../../exports/plugins-all.ts'
 import { runThreadTask } from '../../../kernel/plugins/thread-tasks.ts'
 import { searchTextTask } from '../../../features/search/server/search-text.ts'
 

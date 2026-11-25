@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { planCollection, renderDrizzleSchema } from '../../features/entries/server/generate/index.ts'
+import { planCollection } from '../../features/entries/shared/plan.ts'
+import { renderDrizzleSchema } from '../../features/entries/server/generate/render.ts'
 import { validateCollections } from '../../features/entries/shared/registry.ts'
 import type { ShadePlugin } from '../../kernel/plugins/define.ts'
 

@@ -14,7 +14,7 @@ export interface FeatureManifest {
   tables: readonly string[]
   /**
    * The tables of `tables` that another part's `*.sql.ts` may hold a foreign key to. A front door exports no other
-   * table of the part (`shade/exports/tables.ts` gathers them all).
+   * table of the part (`shade/exports/tables-all.ts` gathers them all).
    */
   referenceable?: readonly string[]
   /**

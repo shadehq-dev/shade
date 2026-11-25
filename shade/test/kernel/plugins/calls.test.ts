@@ -5,7 +5,7 @@ import { pluginActor, systemActor } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { definePluginCalls, providesShapeProblems } from '../../../kernel/plugins/calls.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { callPlugin, loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
+import { callPlugin, loadPlugins, validatePlugin } from '../../../exports/plugins-all.ts'
 import { setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 import { resetPermissions } from '../../../kernel/permissions.ts'
 
