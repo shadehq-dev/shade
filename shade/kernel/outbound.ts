@@ -115,7 +115,7 @@ export async function checkedAddress(url: URL, internal: boolean, options: Outbo
  * The addresses to connect to, in the resolver's order: every address of the host must be public, unless the policy
  * allowed an internal one. Each of them may be connected to, since all were checked.
  */
-export async function checkedAddresses(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string[]> {
+async function checkedAddresses(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string[]> {
   const host = url.hostname.replace(/^\[|\]$/g, '')
   let addresses: string[]
   if (isIP(host)) {

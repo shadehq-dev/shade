@@ -14,7 +14,7 @@ import { createRegistry, type Registry } from '../registry.ts'
  * is taken; and `reset` forgets what the part registered, so the catalog can load again.
  */
 
-export interface ManifestPart {
+interface ManifestPart {
   /** The manifest key it owns (`retention`, `mcp`, …). */
   key: string
   /** Adds what is wrong with the plugin's part to `problems` (every problem is listed at once). Registers nothing. */

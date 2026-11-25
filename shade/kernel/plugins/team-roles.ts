@@ -35,7 +35,7 @@ export interface PluginTeamRole<A extends string = string> {
 }
 
 /** A plugin's team role as core keeps it: the actions it holds, always and by default, and the roles it gives. */
-export interface DeclaredTeamRole {
+interface DeclaredTeamRole {
   label: string
   description?: string
   required: string[]
@@ -45,12 +45,12 @@ export interface DeclaredTeamRole {
 }
 
 /** The keys a role may have; any other is refused, never ignored. */
-export const TEAM_ROLE_KEYS: readonly string[] = ['label', 'description', 'required', 'actions']
+const TEAM_ROLE_KEYS: readonly string[] = ['label', 'description', 'required', 'actions']
 
 const TEAM_ROLES_GIVE = 'team.roles.give'
 
 /** How much a manifest may declare. */
-export const TEAM_ROLE_LIMITS = { roles: 50, labelLength: 120, descriptionLength: 300 } as const
+const TEAM_ROLE_LIMITS = { roles: 50, labelLength: 120, descriptionLength: 300 } as const
 
 const SHORT_KEY = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 

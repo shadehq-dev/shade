@@ -10,8 +10,6 @@ import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, ty
  * test never shares an object with what it stored.
  */
 
-export { systemClock, type CoordinationClock } from './leases.ts'
-
 /** A clock that only moves when a test moves it. */
 export interface ManualClock extends CoordinationClock {
   /** Moves the time on by `ms`, running each timer that comes due in order, and lets what they started settle. */
@@ -79,7 +77,7 @@ export function checkDedupeKey(key: string | undefined): string | undefined {
 }
 
 /** The longest `data` a message carries (a socket message, decision 0011 point 21: 64 KB of JSON, with its envelope). */
-export const MESSAGE_DATA_MAX = 66_000
+const MESSAGE_DATA_MAX = 66_000
 
 /**
  * A message as it travels: `kind` and `version` (a re-read signal, never the truth), and for a socket topic's message

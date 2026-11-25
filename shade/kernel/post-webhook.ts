@@ -10,7 +10,7 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
  * status only, never the other side's text.
  */
 
-export interface WebhookResult {
+interface WebhookResult {
   ok: boolean
   status: number | null
   /** Why it failed, in SHADE's words; null when it worked. */

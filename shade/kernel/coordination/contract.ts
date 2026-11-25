@@ -12,7 +12,7 @@ import { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_MAX_OPEN_MS } from './br
  */
 
 /** One implementation, fresh for a case. */
-export interface CoordinationHarness {
+interface CoordinationHarness {
   ports: CoordinationPorts
   /** Lets `ms` pass: real time on Redis, the test clock on the memory ports. */
   wait(ms: number): Promise<void>

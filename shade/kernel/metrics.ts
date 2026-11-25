@@ -24,13 +24,13 @@ export interface MetricOptions<L extends string> {
   labels?: Record<L, LabelValues>
 }
 
-export interface HistogramOptions<L extends string> extends MetricOptions<L> {
+interface HistogramOptions<L extends string> extends MetricOptions<L> {
   /** Upper bounds, ascending; `+Inf` is added. */
   buckets: readonly number[]
 }
 
 /** The value a label takes when what was given is not one of its values. */
-export const OTHER = 'other'
+const OTHER = 'other'
 const MAX_LABEL_LENGTH = 100
 const NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/
 const LABEL = /^[a-zA-Z_][a-zA-Z0-9_]*$/
@@ -77,7 +77,7 @@ const escapeHelp = (text: string) => text.replaceAll('\\', '\\\\').replaceAll('\
 const escapeValue = (text: string) => text.replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll('"', '\\"')
 
 /** A sample's number as the format writes it. */
-export function formatNumber(value: number): string {
+function formatNumber(value: number): string {
   if (Number.isNaN(value)) return 'NaN'
   if (value === Infinity) return '+Inf'
   if (value === -Infinity) return '-Inf'
@@ -248,7 +248,7 @@ export class Histogram<L extends string = never> extends Metric<L> {
 }
 
 /** What a collector may set: a gauge it owns, with the labels of that gauge. */
-export type CollectorSet = <L extends string>(gauge: Gauge<L>, labels: Labels<L> | undefined, value: number) => void
+type CollectorSet = <L extends string>(gauge: Gauge<L>, labels: Labels<L> | undefined, value: number) => void
 
 export interface CollectorOptions {
   /** Its name, as `shade_collector_up{collector="…"}` shows it (a word of the code's own). */
@@ -261,7 +261,7 @@ export interface CollectorOptions {
   timeoutMs?: number
 }
 
-export interface RenderOptions {
+interface RenderOptions {
   /** Called for a collector that failed or ran out of time, with its name. */
   onError?: (collector: string, error: unknown) => void
 }

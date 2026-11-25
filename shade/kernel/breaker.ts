@@ -69,7 +69,7 @@ async function step<T>(work: (breakers: Breakers) => Promise<T>): Promise<T> {
 }
 
 /** The key's host part: the address's host with its port when it has one (`smtp.example.com:587`). */
-export function breakerHostOf(target: string | URL): string {
+function breakerHostOf(target: string | URL): string {
   if (target instanceof URL) return target.host
   try {
     return new URL(target).host || target

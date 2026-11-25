@@ -13,7 +13,7 @@ export interface Backoff {
 }
 
 /** The first wait of a crashed process, in milliseconds. */
-export const BACKOFF_FIRST_MS = 1_000
+const BACKOFF_FIRST_MS = 1_000
 /** A crashed process's longest wait before jitter, in milliseconds (five minutes). */
 export const BACKOFF_MAX_MS = 300_000
 /** The most jitter added, as a share of the wait. */
