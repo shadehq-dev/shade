@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { serverMessageKeys, serverMessages } from '../../scripts/messages.ts'
+import { serverMessageKeys, serverMessages } from './messages.ts'
 import { localeDirs } from '../testing/locales.ts'
 
 describe('API error messages in English and Dutch (known issue 3.3, decision 0004 point 19)', () => {
