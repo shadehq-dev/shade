@@ -67,10 +67,6 @@ export function notificationMethod(name: string): NotificationMethod | undefined
   return methods.get(name)
 }
 
-export function notificationMethodNames(): string[] {
-  return methods.names()
-}
-
 /** Whether a notification method is registered and its provider ready now. */
 export async function isMethodReady(db: DbOrTx, name: string): Promise<boolean> {
   const method = methods.get(name)
