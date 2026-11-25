@@ -13,7 +13,6 @@ const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const passkeys = usePasskeyAssertion()
 const open = ref(true)
 watch(open, (value) => {
   if (value) return
@@ -23,11 +22,10 @@ watch(open, (value) => {
 
 const factors = ref<ProgramSecondFactors | null>(null)
 const loadError = ref<string | null>(null)
-const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
-const code = ref('')
 const typedName = ref('')
 const busy = ref(false)
+const { method, code, secondFactor } = useSecondFactor('/api/programs/approve/options', () => t('programs.approval.passkeyFailed'))
 /** The token, shown once after approving. */
 const token = ref<string | null>(null)
 
@@ -47,18 +45,6 @@ const personalData = computed(() => declaration.value.capabilities.personalData)
 const hasSecondFactor = computed(() => !!factors.value && (factors.value.twoFactor || factors.value.passkey))
 const canApprove = computed(() => hasSecondFactor.value && typedName.value.trim() === props.program.name && !!password.value
   && (method.value === 'passkey' || !!code.value.trim()))
-
-/** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
-async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
-  if (method.value === 'code') return { code: code.value.trim() }
-  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>('/api/programs/approve/options', { method: 'POST' })
-  const assertion = await passkeys.assert(options)
-  if (!assertion) {
-    toast.add({ title: t('programs.approval.passkeyFailed'), color: 'error' })
-    return null
-  }
-  return { passkey: assertion }
-}
 
 async function approve() {
   busy.value = true
