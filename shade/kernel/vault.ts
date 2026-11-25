@@ -76,7 +76,7 @@ export function createVault(secret: string, purpose = 'shade:secrets', previous:
   const current = keys[0]!
   const hmac = (key: VaultKey, value: string) => createHmac('sha256', key.hashKey).update(value).digest('hex')
   const decrypt = (key: VaultKey, iv: string, tag: string, data: string) => {
-    const decipher = createDecipheriv('aes-256-gcm', key.key, Buffer.from(iv, 'base64url'))
+    const decipher = createDecipheriv('aes-256-gcm', key.key, Buffer.from(iv, 'base64url'), { authTagLength: 16 })
     decipher.setAuthTag(Buffer.from(tag, 'base64url'))
     return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8')
   }

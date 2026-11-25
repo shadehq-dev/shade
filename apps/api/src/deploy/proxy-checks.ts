@@ -149,6 +149,8 @@ export function clockCheck(state: string): ProxyCheck {
 /** The real probes, over the network. */
 export const networkProbes: ProxyProbes = {
   certificate: (host, port, domain) => new Promise((resolve, reject) => {
+    // Not verifying on connect is the point: the check reads the certificate and reports `authorized` itself.
+    // nosemgrep: problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification
     const socket = connectTls({ host, port, servername: domain, rejectUnauthorized: false, timeout: TIMEOUT_MS }, () => {
       const peer = socket.getPeerCertificate()
       const validTo = peer.valid_to ? new Date(peer.valid_to) : undefined
@@ -160,6 +162,7 @@ export const networkProbes: ProxyProbes = {
   }),
   get: (host, port, domain, path) => new Promise((resolve, reject) => {
     // The certificate is the certificates check's: this one is about routing, so it answers either way.
+    // nosemgrep: problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification
     const req = request({ host, port, servername: domain, path, headers: { host: domain }, rejectUnauthorized: false, timeout: TIMEOUT_MS }, (res) => {
       let body = ''
       res.setEncoding('utf8')

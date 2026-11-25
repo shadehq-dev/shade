@@ -4,6 +4,7 @@ name: Full
 # workflow on a version tag):
 # - the browser tests by area (the admin's in two shards), side by side, on an admin and API built once;
 # - the image, scanned and started as the deployment template runs it (the release builds and pushes it once more);
+# - the lockfiles, the code and the Dockerfiles scanned: OSV-Scanner, Semgrep and hadolint (decision 0019);
 # - Better Auth's security advisories (decision 0006).
 # Never on a pull request. Off while the repository is private. The frontend kit's framework lines and starters are
 # shade-frontend's (decision 0020 point 5).
@@ -140,6 +141,41 @@ jobs:
       - name: Smoke test
         if: ${{ !cancelled() }}
         run: node scripts/deploy-smoke.mjs --image shade:ci
+
+  scans:
+    name: Lockfiles, code and Dockerfiles scanned
+    # Decision 0019: OSV-Scanner, Semgrep and hadolint over the whole repository, as ci.yml runs them for what a pull
+    # request changes (the images pinned by digest, as scripts/security-scan.mjs pins them). Also a release gate (0020).
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: OSV-Scanner
+        run: >-
+          docker run --rm -v "$PWD:/src:ro"
+          ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+          scan source --recursive /src
+
+      # These run even when an earlier scan fails, so every finding is reported (the job still fails).
+      - name: Semgrep
+        if: ${{ !cancelled() }}
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
+          semgrep scan --metrics=off --disable-version-check --config p/javascript --config p/typescript --config p/nodejs
+          --config p/xss --config p/jwt --severity ERROR --error
+
+      - name: hadolint
+        if: ${{ !cancelled() }}
+        run: >-
+          git ls-files | grep -E '(^|/)(Dockerfile(\.[^/]+)?|[^/]+\.Dockerfile)$' | xargs
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+          hadolint
 
   advisories:
     name: Better Auth's security advisories
