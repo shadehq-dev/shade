@@ -91,7 +91,7 @@ where plugins add modules.
    the contract's `lastRelease` and the warnings about a plugin (`sdkImportsOf`, `deprecatedUses`,
    `deprecationWarning`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
    `deprecatedHostNamesIn`), for tools outside SHADE such as a plugin hub or a CI linter. SHADE's release guards are
-   internal (`contract-guards.ts`, read by the release script, the API's `api:contract` command, the changelog writer
+   internal (`contract-guards.ts`, read by the release script, the changelog writer
    and the tests): `contractProblems`, `releasedContractProblems`, `earliestRemoval` and `changelogOf`.
 
    The 0.1.0 surface was reviewed export by export (25 November 2026). `TEST_DATABASE_URL` and the release guards
