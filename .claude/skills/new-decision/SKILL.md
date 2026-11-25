@@ -50,8 +50,9 @@ The rules are in `docs/decisions/index.md`, "How records change". Read it first;
    history file, `../0004-…`).
 4. **Index row** in `docs/decisions/index.md`, in number order:
    `| [NNNN](NNNN-<slug>.md) | <Title> | Proposed (<date>) | <what it decides, in one line> |`. Add it to "Not built yet" when nothing of it is built.
-5. **Wording** (decision 0001, AGENTS.md): no category word for SHADE, "self-hosted" in its own sentence, plain words,
-   short sentences; the glossary's words (AGENTS.md, "Glossary").
+5. **Wording** (decision 0001 point 9, AGENTS.md): no category word for SHADE, "self-hosted" in its own sentence, no
+   hype; the voice of decision 0057 point 14 (mixed sentence lengths, a concrete example over a claim, no formulas);
+   the glossary's words (AGENTS.md, "Glossary").
 6. **Check:** `node scripts/decisions.mjs` (every cited number has a record, every cited point is in its record,
    every record a row, every link resolves).
    Fix what it reports.
