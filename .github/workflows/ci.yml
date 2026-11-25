@@ -129,7 +129,7 @@ jobs:
     # Decision 0019: OSV-Scanner over every lockfile (the image pinned by digest, as scripts/security-scan.mjs pins it);
     # any known vulnerability fails unless osv-scanner.toml gives its reason.
     needs: changes
-    if: ${{ !github.event.repository.private && needs.changes.outputs.deps == 'true' }}
+    if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.deps == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,7 +148,7 @@ jobs:
     # Decision 0019: Semgrep's registry rules for JavaScript, TypeScript and Node, metrics off; a finding of an ERROR
     # rule fails. What it leaves out is in .semgrepignore, a finding that doesn't apply a `nosemgrep` comment with why.
     needs: changes
-    if: ${{ !github.event.repository.private && needs.changes.outputs.code == 'true' }}
+    if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -167,7 +167,7 @@ jobs:
     name: The Dockerfiles
     # Decision 0019: hadolint on every Dockerfile the repository tracks; any finding fails.
     needs: changes
-    if: ${{ !github.event.repository.private && needs.changes.outputs.dockerfile == 'true' }}
+    if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.dockerfile == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
