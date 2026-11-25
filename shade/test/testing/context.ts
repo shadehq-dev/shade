@@ -29,8 +29,3 @@ export function testContext(db: Database, overrides: Partial<ServiceContext> = {
   }
   return Object.defineProperties(context, Object.getOwnPropertyDescriptors(overrides))
 }
-
-/** The context of the system admin (named `name`) calling through the admin. */
-export function adminContext(db: Database, name = 'CLI'): ServiceContext {
-  return testContext(db, { actor: testActor('admin', name) })
-}
