@@ -10,12 +10,15 @@ import { withContentSources, type ContentSources } from '@shadestack/core/schema
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
 
-/** `'sha256-…'` sources for the page's inline scripts. JSON data blocks are not run, so they need no hash. */
+/**
+ * `'sha256-…'` sources for the page's inline scripts, with their line breaks as the browser reads them (its parser turns
+ * `\r\n` and `\r` into `\n` before it hashes). JSON data blocks are not run, so they need no hash.
+ */
 export function inlineScriptHashes(html: string): string[] {
   const hashes = new Set<string>()
   for (const [, attributes = '', body = ''] of html.matchAll(INLINE_SCRIPT)) {
     if (/type=["']?application\/(ld\+)?json/i.test(attributes)) continue
-    hashes.add(`'sha256-${createHash('sha256').update(body).digest('base64')}'`)
+    hashes.add(`'sha256-${createHash('sha256').update(body.replace(/\r\n?/g, '\n')).digest('base64')}'`)
   }
   return [...hashes]
 }
