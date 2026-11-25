@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import { createCustomRole, latestRestartRequest, requestRestart, setFeature, setPluginEnabled, SYSTEM_ACTOR_ID, updateSettings, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { createCustomRole, latestRestartRequest, requestRestart, setFeature, setPluginEnabled, updateSettings, type ServiceContext } from '@shadestack/core/services'
 import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setFeatureSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
 import { isFeatureOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
@@ -12,6 +12,7 @@ import { UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../../src/bootstrap/ru
 import { createRedisPorts, type RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
+import { testActor, testContext } from '../../../../shade/test/testing/context.ts'
 
 /*
  * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7, §8): what one container changes
@@ -50,16 +51,8 @@ function container(test: TestDatabase, redis: RedisPorts, clock?: ManualClock): 
 }
 
 /** An admin's request on `runtime`'s container: its database and its messages. */
-const adminOn = (runtime: Runtime): ServiceContext => ({
-  db: runtime.db,
-  actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Test' },
-  via: 'admin',
-  get files(): never {
-    throw new Error('unused')
-  },
-  rebuild: { request: () => {}, flush: async () => {} },
-  log,
-  trace,
+const adminOn = (runtime: Runtime): ServiceContext => testContext(runtime.db, {
+  actor: testActor('admin', 'Test'),
   messages: runtime.redis.ports.messages
 })
 
