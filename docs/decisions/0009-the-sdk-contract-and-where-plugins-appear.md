@@ -99,6 +99,11 @@ where plugins add modules.
    `withoutPast`, `toTranslation`, `sendEmailInLanguages`) and the shape types (`PeekedCode`, `RedeemedCode`,
    `DataMigrationBatch`, `DataMigrationInput`, `UnsubscribeBulkInput`, `CapabilityNeed`) stay a plugin's toolbox, as
    the business layer is ([0055](0055-the-business-layer.md)), even where no official plugin uses them yet.
+
+   **Public surface.** Every entry point is a named list, never `export *`: what only tests use sits in `/testing`
+   (and `/test-database`), and SHADE's own guards stay internal. The website plugin's SDK names its builders the same
+   way. A name is exported when a plugin, starter or the docs use it through that entry, or when it belongs to the
+   business toolbox above; a name only the SDK's own tests need is not.
 6. **A name goes only after a deprecation kept for a minor version, from the first release.** 0.1.0 has no release
    date. Until it is released, SDK names change directly in `contract.json` with a release note, without deprecations.
    From the first release, a name gets `deprecated: { in, use?, note? }` in the contract and a `@deprecated` tag on its
@@ -626,3 +631,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
   and the SDK no longer depends on `@shadestack/astro` (point 9).
 - 25 November 2026: public surface review (inventory refactor, step 4): `/contract` exports the contract and the plugin
   warnings, while SHADE's release guards are internal; `TEST_DATABASE_URL` left `/testing`; the rest stays public (point 5).
+- 26 November 2026: the public surface rule written into point 5: named lists, test-only names in `/testing`, a name exported when something outside uses it or the docs name it; the website plugin's SDK became named lists (step 4, F6).
