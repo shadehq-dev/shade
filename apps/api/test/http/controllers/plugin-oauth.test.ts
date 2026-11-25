@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createTeamMember, createVault, rotateSecrets, stubPluginNetwork, uninstallPlugin, updatePluginSettings, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, createVault, rotateSecrets, uninstallPlugin, updatePluginSettings, type ServiceContext } from '@shadestack/core/services'
+import { stubPluginNetwork } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'

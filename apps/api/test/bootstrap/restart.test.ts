@@ -1,4 +1,4 @@
-import { manualClock, memoryCoordination, SAFETY_REREAD_MS } from '@shadestack/core/services'
+import { manualClock, memoryCoordination, SAFETY_REREAD_MS } from '@shadestack/core/testing'
 import { describe, expect, it } from 'vitest'
 import { followRestartRequests } from '../../src/bootstrap/restart.ts'
 

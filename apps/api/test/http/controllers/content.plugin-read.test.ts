@@ -1,6 +1,7 @@
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, type LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedPlugins } from '@shadestack/core/plugins'
+import { definePlugin } from '@shadestack/core/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // A plugin with read models only, loaded with core's entry-probe fixture as the other API tests load plugins.
 import { loadEntryProbe, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'

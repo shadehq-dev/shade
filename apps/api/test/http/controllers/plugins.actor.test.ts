@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { memoryCoordination } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).

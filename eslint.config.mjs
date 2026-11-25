@@ -180,6 +180,13 @@ export default createConfigForNuxt({
   { files: ['shade/test/testing/fixtures/plugins/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
   { files: ['shade/test/testing/fixtures/plugins/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
   { files: ['shade/test/testing/fixtures/plugins/*/admin/**', 'shade/test/testing/fixtures/plugins/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  // The API's sources never import the test-only entry points: `@shadestack/core/testing` carries what only tests use
+  // (tables for fixtures, test clocks, switches set by hand), `/db/testing` the test databases (step 4, batch C3).
+  {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/redis/**'],
+    rules: restrict({ group: ['@shadestack/core/testing', '@shadestack/core/db/testing'], message: 'Test-only entry points: production code never imports them.' })
+  },
   // Browser tests run on several servers at once: each spec takes `test` from e2e/test.ts, which picks its worker's.
   {
     files: ['e2e/tests/**/*.spec.ts'],

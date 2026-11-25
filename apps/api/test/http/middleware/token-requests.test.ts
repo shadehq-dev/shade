@@ -1,4 +1,5 @@
-import { clientKey, createApiToken, type TokenCall } from '@shadestack/core/services'
+import { clientKey, createApiToken } from '@shadestack/core/services'
+import type { TokenCall } from '@shadestack/core/testing'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'

@@ -1,4 +1,5 @@
-import { currentTraceId, currentTraceParent, span } from '@shadestack/core/services'
+import { span } from '@shadestack/core/services'
+import { currentTraceId, currentTraceParent } from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { inMemoryOtel } from '../testing/otel.ts'
 

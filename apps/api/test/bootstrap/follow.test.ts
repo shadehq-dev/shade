@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { manualClock, memoryCoordination, SAFETY_REREAD_MS, type Follower, type ManualClock, type MemoryCoordination } from '@shadestack/core/services'
+import type { Follower } from '@shadestack/core/services'
+import { manualClock, memoryCoordination, SAFETY_REREAD_MS, type ManualClock, type MemoryCoordination } from '@shadestack/core/testing'
 import { followChanges, UNTRUSTED_SWITCH_REREAD_MS } from '../../src/bootstrap/follow.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { captureLog } from '../testing/log.ts'

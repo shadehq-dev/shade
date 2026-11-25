@@ -1,4 +1,5 @@
-import { createTeamAuth, createAccountAuth, type AccountMail } from '@shadestack/core/services'
+import { createTeamAuth, createAccountAuth } from '@shadestack/core/services'
+import type { AccountMail } from '@shadestack/core/testing'
 import type { TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { createApp } from '../../src/bootstrap/app.ts'

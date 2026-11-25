@@ -1,4 +1,5 @@
-import { createTeamAuth, createTeamMember, createAccountAuth, hashPassword, sendAccountMail, SYSTEM_ACTOR_ID, type AccountMail } from '@shadestack/core/services'
+import { createTeamAuth, createTeamMember, createAccountAuth, sendAccountMail, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { hashPassword, type AccountMail } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'

@@ -14,7 +14,7 @@ export { configureCoreLocales } from '../kernel/messages.ts'
 export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
 export { Counter, DURATION_BUCKETS, Gauge, Histogram, metrics, MetricsRegistry, type CollectorOptions, type LabelValues, type MetricOptions } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'
-export { activeSpan, configureTrace, currentTraceId, currentTraceParent, isTracing, parseTraceParent, span, trace, traceFor, type ActiveSpan, type SpanAttributes, type SpanHandle, type SpanOptions, type SpanValue, type TraceDriver, type TraceFn, type TraceLevel, type TraceParent } from '../kernel/trace.ts'
+export { activeSpan, configureTrace, parseTraceParent, span, trace, traceFor, type ActiveSpan, type SpanAttributes, type SpanHandle, type SpanOptions, type SpanValue, type TraceDriver, type TraceFn, type TraceLevel, type TraceParent } from '../kernel/trace.ts'
 export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor.ts'
@@ -22,13 +22,9 @@ export { pluginActor, pluginReader } from '../kernel/actor.ts'
 export { systemActor } from '../kernel/actor.ts'
 export * from '../features/team/server/auth-loader.ts'
 // Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
-export { generateToken, hashToken } from '../features/team/server/crypto.ts'
+export { generateToken } from '../features/team/server/crypto.ts'
 export {
-  DEFAULT_PASSWORD_HASH_CONCURRENCY,
-  hashPassword,
   limitPasswordHashing,
-  PASSWORD_HASH_LINE,
-  passwordHashing,
   verifyPassword,
   type PasswordHashLine,
   type PasswordHashOptions
@@ -37,10 +33,10 @@ export * from '../features/content-delivery/server/rebuild-trigger.ts'
 export * from '../kernel/errors.ts'
 export * from '../kernel/read-capped.ts'
 // One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
-export { INTERNAL_NETWORKS, isOwnNetwork } from '../kernel/internal-networks.ts'
+export { isOwnNetwork } from '../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundPolicy, type OutboundSeams, type OutboundVerdict } from '../kernel/outbound.ts'
 export { networkRefusal, type NetworkRefusalReason } from '../kernel/plugins/capabilities/index.ts'
-export { isDeclaredHost, pluginFetch, stubPluginNetwork, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
+export { isDeclaredHost, pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export * from '../features/media/server/images.ts'
 export * from '../kernel/permissions.ts'
 export * from '../kernel/protection/protection.ts'
@@ -52,20 +48,20 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
-export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
-export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, freeConnectionSlot, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
+export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
+export { CONNECTION_MAX_PER_PLUGIN, freeConnectionSlot, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
 export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0019 point 13).
 // The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
 export { clearEveryPluginCache, settleContentClears } from '../features/cache/server/index.ts'
 export { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, OUTBOUND_LIMIT_WINDOW_MS, OUTBOUND_THROTTLED_WINDOW_MS, useOutboundCounters, type OutboundUse } from '../kernel/outbound-limit.ts'
-export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, breakerUnavailable, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
+export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
-export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMessage, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory.ts'
+export { checkDedupeKey, DEDUPE_TTL_MS, readMessage } from '../kernel/coordination/memory.ts'
 // Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
-export { follow, SAFETY_REREAD_MS, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow.ts'
+export { follow, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow.ts'
 // The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
 export { CRON_RECHECK_MS, dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler.ts'
 export { nextRun, parseCron, timeZoneProblem, type CronSchedule } from '../kernel/schedules/cron.ts'
@@ -105,7 +101,6 @@ export {
 export {
   HEALTH_CHECK_TIMEOUT_MS,
   listPluginHealth,
-  pluginHealth,
   pluginHealthSchedule,
   runHealthChecks,
   type HealthCheckHost
@@ -168,7 +163,7 @@ export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, set
 export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../features/settings/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
 export * from '../features/team/server/team.ts'
-export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenCall, type TokenRequestLog } from '../features/team/server/token-requests.ts'
+export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export * from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
 export { teamMemberNames } from '../features/team/server/directory.ts'
@@ -249,7 +244,7 @@ export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgr
 // The host of the client's programs (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export { ProgramHostError, type HostedProgram, type HostedProgramStatus, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '../kernel/ports.ts'
 // Realtime updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
-export { matchSocket, realtimeChannel, sendRealtimeMessage, sendRealtimeUpdate, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/index.ts'
+export { matchSocket, realtimeChannel, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/index.ts'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
 export * from '../features/retention/server/retention.ts'
 export * from '../features/dashboard/server/dashboard.ts'

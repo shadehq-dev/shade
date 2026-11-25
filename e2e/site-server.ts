@@ -18,7 +18,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { followPublicPaths, resetPermissions } from '@shadestack/core/services'
+import { followPublicPaths, resetPermissions } from '@shadestack/core/testing'
 import { createDb } from '@shadestack/core/db'
 import { copyOfTemplate } from '@shadestack/core/db/testing'
 

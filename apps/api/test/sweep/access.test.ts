@@ -1,4 +1,4 @@
-import { manualClock, type ManualClock } from '@shadestack/core/services'
+import { manualClock, type ManualClock } from '@shadestack/core/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'

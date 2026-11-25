@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { dataMigrationsTable } from '@shadestack/core/tables'
+import { dataMigrationsTable } from '@shadestack/core/testing'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { unmetContracts } from '../../src/bootstrap/plugin-loading.ts'

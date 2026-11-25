@@ -1,4 +1,4 @@
-import { isTracing } from '@shadestack/core/services'
+import { isTracing } from '@shadestack/core/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startTelemetry, type Telemetry } from '../../src/telemetry/start.ts'
 

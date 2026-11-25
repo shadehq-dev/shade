@@ -1,4 +1,5 @@
-import { createTeamAuth, createTeamMember, createAccountAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { createTeamAuth, createTeamMember, createAccountAuth, limitPasswordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, PASSWORD_HASH_LINE, passwordHashing } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'

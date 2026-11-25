@@ -1,4 +1,4 @@
-import { memoryCoordination, type MemoryCoordination } from '@shadestack/core/services'
+import { memoryCoordination, type MemoryCoordination } from '@shadestack/core/testing'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'

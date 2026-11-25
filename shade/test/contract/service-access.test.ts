@@ -6,6 +6,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
 import * as sdk from '../../plugin-sdk/server.ts'
 import * as core from '../../exports/core.ts'
+import * as testing from '../../exports/testing.ts'
 import { registerCollectionTables, unregisterCollectionTables } from '../../features/entries/server/model.ts'
 import { collectionTables } from '../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
@@ -23,9 +24,9 @@ import { SERVICE_ACCESS } from './service-access.ts'
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
-const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../plugin-sdk/server.ts') } as const
+const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../plugin-sdk/server.ts'), testing: resolve(here, '../../exports/testing.ts') } as const
 type Entry = keyof typeof ENTRIES
-const MODULES: Record<Entry, Record<string, unknown>> = { core, sdk }
+const MODULES: Record<Entry, Record<string, unknown>> = { core, sdk, testing }
 
 interface Found {
   /** `service`: its first parameter carries an actor; `handle`: a database, or a context with one but no actor. */

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { captureLog } from '../testing/log.ts'
 import { describe, expect, it } from 'vitest'
-import { INTERNAL_NETWORKS } from '@shadestack/core/services'
+import { INTERNAL_NETWORKS } from '@shadestack/core/testing'
 import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from '../../src/http/client-ip.ts'
 import { requestMeta } from '../../src/http/middleware/auth.ts'
 import type { AppEnv } from '../../src/http/env.ts'
