@@ -154,7 +154,7 @@ const NONE = [
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
   /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|security-scan|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
-  /^api-contract\.json$/, /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
+  /^api-contract\.json$/, /^dependency-audit\.json$/, /^\.pnpmfile\.cjs$/, /^\.github\//, /^LICENSE|^NOTICE|^BRAND\.md$/
 ]
 
 /**
