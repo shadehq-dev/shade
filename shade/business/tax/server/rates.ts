@@ -33,7 +33,7 @@ function settled(row: Pick<Row, 'rate' | 'pendingRate' | 'pendingFrom'>, at: Dat
 }
 
 /** The rates in force at `at`, from the business's rows over the defaults. */
-export function ratesInForce(rows: readonly Pick<Row, 'country' | 'kind' | 'rate' | 'pendingRate' | 'pendingFrom'>[], at: Date, timeZone: string): VatRateTable {
+function ratesInForce(rows: readonly Pick<Row, 'country' | 'kind' | 'rate' | 'pendingRate' | 'pendingFrom'>[], at: Date, timeZone: string): VatRateTable {
   const table = Object.fromEntries(EU_COUNTRIES.map(country => [country, { ...EU_VAT_RATES[country] }])) as Record<EuCountry, Record<VatKind, number>>
   for (const row of rows) {
     const rate = settled(row, at, timeZone).rate

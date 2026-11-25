@@ -19,7 +19,7 @@ import { taxSettings } from './tax.sql.ts'
  */
 
 /** VIES's REST service: one POST per number. */
-export const VIES_URL = 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number'
+const VIES_URL = 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number'
 const VIES_HOST = new URL(VIES_URL).host
 /** VIES answers slowly at times; a checkout waits this long at most before the format decides. */
 const VIES_TIMEOUT_MS = 5000
@@ -31,7 +31,7 @@ export function setTaxSeams(given: OutboundSeams): void {
 }
 
 /** Whether VAT numbers are checked in VIES. */
-export async function viesOn(db: DbOrTx): Promise<boolean> {
+async function viesOn(db: DbOrTx): Promise<boolean> {
   const [row] = await db.select({ vies: taxSettings.vies }).from(taxSettings)
   return row?.vies ?? false
 }

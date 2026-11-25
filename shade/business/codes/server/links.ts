@@ -42,7 +42,7 @@ export function unregisterLinkPurposes(owner: string): void {
 }
 
 /** Whether `owner` declared `purpose`. */
-export const hasLinkPurpose = (owner: string, purpose: string) => purposes.has(keyOf(owner, purpose))
+const hasLinkPurpose = (owner: string, purpose: string) => purposes.has(keyOf(owner, purpose))
 
 /**
  * Where links land: a frontend's page of its own (content delivery's frontends register the address of the one that
