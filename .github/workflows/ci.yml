@@ -101,3 +101,83 @@ jobs:
       # Reads pnpm-lock.yaml and asks the registry; nothing to install. A high or critical advisory with no reason in
       # dependency-audit.json fails.
       - run: pnpm security:audit
+
+  changes:
+    name: Which scans the change needs
+    # Decision 0019: OSV-Scanner when a lockfile changes, Semgrep when code does, hadolint when a Dockerfile does; all
+    # three on main and by hand (scripts/security-scan.mjs `changed`, which needs only Node's own modules).
+    if: ${{ !github.event.repository.private && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deps: ${{ steps.changed.outputs.deps }}
+      code: ${{ steps.changed.outputs.code }}
+      dockerfile: ${{ steps.changed.outputs.dockerfile }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          persist-credentials: false
+
+      - id: changed
+        run: node scripts/security-scan.mjs changed ${BASE:+"origin/$BASE"} >> "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.base_ref }}
+
+  dependencies:
+    name: Known vulnerabilities in the lockfiles
+    # Decision 0019: OSV-Scanner over every lockfile (the image pinned by digest, as scripts/security-scan.mjs pins it);
+    # any known vulnerability fails unless osv-scanner.toml gives its reason.
+    needs: changes
+    if: ${{ !github.event.repository.private && needs.changes.outputs.deps == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: OSV-Scanner
+        run: >-
+          docker run --rm -v "$PWD:/src:ro"
+          ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+          scan source --recursive /src
+
+  code:
+    name: Unsafe code patterns
+    # Decision 0019: Semgrep's registry rules for JavaScript, TypeScript and Node, metrics off; a finding of an ERROR
+    # rule fails. What it leaves out is in .semgrepignore, a finding that doesn't apply a `nosemgrep` comment with why.
+    needs: changes
+    if: ${{ !github.event.repository.private && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Semgrep
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
+          semgrep scan --metrics=off --disable-version-check --config p/javascript --config p/typescript --config p/nodejs
+          --config p/xss --config p/jwt --severity ERROR --error
+
+  dockerfile:
+    name: The Dockerfiles
+    # Decision 0019: hadolint on every Dockerfile the repository tracks; any finding fails.
+    needs: changes
+    if: ${{ !github.event.repository.private && needs.changes.outputs.dockerfile == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: hadolint
+        run: >-
+          git ls-files | grep -E '(^|/)(Dockerfile(\.[^/]+)?|[^/]+\.Dockerfile)$' | xargs
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+          hadolint

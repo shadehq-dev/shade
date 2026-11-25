@@ -24,7 +24,9 @@ COPY shade shade
 COPY packages/svg packages/svg
 COPY deploy/server deploy/server
 COPY docs/releases/operator-steps.json docs/releases/operator-steps.json
-# Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`.
+# Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`. hadolint
+# cannot see that version through `$(…)`, so DL3016 (pin versions in npm) is off for this line only.
+# hadolint ignore=DL3016
 RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/admin..."
 # The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
@@ -37,7 +39,7 @@ RUN pnpm --filter @shadestack/admin build \
  && SHARP=$(node -p "require('./apps/api/node_modules/sharp/package.json').version") \
  && WORKERD=$(node -p "require('./apps/api/node_modules/workerd/package.json').version") \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
- && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
+ && npm install --prefix /out/app --omit=dev --no-audit --no-fund
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
 # The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0003 point 9): the major version of the database
@@ -45,10 +47,15 @@ FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
 # published fingerprint. Build with --build-arg POSTGRES_CLIENT_MAJOR=17 for a database of another major version.
 ARG POSTGRES_CLIENT_MAJOR=18
+# bash with pipefail, so a failing step before a pipe fails the build (hadolint DL4006).
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
 # Debian's security fixes released since the digest above (decision 0019: Trivy fails the image on fixable ones).
 # npm and yarn come with the Node image (corepack too before Node 25) but nothing runs them here (the build stage
 # installed every package), so they go, with the advisories of the packages they bundle.
+# Debian's package versions are not pinned (hadolint DL3008): a pinned version disappears from the mirrors once Debian
+# replaces it with a security fix, and the digest above with `apt-get upgrade` already fixes what a build installs.
+# hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
@@ -87,6 +94,9 @@ COPY --from=build /repo/deploy/server ./deploy
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data
 VOLUME ["/app/data"]
 
+# By name, as the smoke test checks (scripts/deploy-smoke.mjs); node is uid 1000 in the Node images, the uid the
+# deployment template's tmpfs mounts use, so hadolint's note on a user by name (DL3066) is off here.
+# hadolint ignore=DL3066
 USER node
 EXPOSE 4000
 # Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0002 point 15): 200 only when Postgres and Redis

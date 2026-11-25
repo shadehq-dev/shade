@@ -1,0 +1,44 @@
+# Known vulnerabilities OSV-Scanner finds in pnpm-lock.yaml that don't reach SHADE (decision 0019 point 9;
+# `pnpm security:scan deps`). Each names why and is reviewed every 3 months, as dependency-audit.json's reasons are:
+# after `ignoreUntil` the scan fails again until someone checks it and moves the date. Remove an entry once the
+# advisory is gone from the scan.
+
+# Nuxt 4.6.4 has the fixes. Each advisory also lists Nuxt 3 (and @nuxt/nitro-server 3) from 3.0.0 with no fixed
+# version, and OSV matches 4.6.4 against that open range too; npm audit reads the 4.x range and finds nothing.
+[[IgnoredVulns]]
+id = "GHSA-f3x9-2chm-73c8"
+ignoreUntil = 2027-02-25
+reason = "Fixed in nuxt and @nuxt/nitro-server 4.6.4, which the admin uses; OSV matches 4.6.4 against the advisory's open-ended 3.x range. Reviewed 25 November 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-hf59-9xwc-2g4p"
+ignoreUntil = 2027-02-25
+reason = "Fixed in nuxt and @nuxt/nitro-server 4.6.4, which the admin uses; OSV matches 4.6.4 against the advisory's open-ended 3.x range. Reviewed 25 November 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-vjh5-4x84-xrqp"
+ignoreUntil = 2027-02-25
+reason = "Fixed in nuxt and @nuxt/nitro-server 4.6.2; the admin uses 4.6.4, and OSV matches it against the advisory's open-ended 3.x range. Reviewed 25 November 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-96x6-fvhx-49hg"
+ignoreUntil = 2027-02-25
+reason = "Fixed in nuxt 4.6.4, which the admin uses; OSV matches 4.6.4 against the advisory's open-ended 3.x range. Besides, the admin is a static single-page app with no server rendering. Reviewed 25 November 2026."
+
+# esbuild 0.18.20 comes with drizzle-kit (through @esbuild-kit/esm-loader), which loads drizzle.config.ts for
+# `pnpm db:generate` on a developer's machine. The advisory is about esbuild's development server (`esbuild serve`),
+# which drizzle-kit never starts, and drizzle-kit is in neither the API's bundle nor the image. Only drizzle-kit 1.0,
+# still a release candidate, drops @esbuild-kit.
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-02-25
+reason = "esbuild 0.18.20 only loads drizzle-kit's config in development; the advisory is esbuild's dev server, which nothing starts. Not in the image. Reviewed 25 November 2026."
+
+# minimatch 10.2.6 comes with ESLint (@eslint/config-array and its plugins), matching the patterns of SHADE's own lint
+# configuration; no input from outside reaches it, and it is in neither the API's bundle nor the image. The override in
+# pnpm-workspace.yaml moves typescript-estree's copy to 11; not every copy, since eslint-plugin-import-x imports
+# `makeRe`, which minimatch 11 removed.
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-02-25
+reason = "minimatch 10.2.6 only runs in ESLint over SHADE's own lint patterns; not in the image. Minimatch 11 breaks eslint-plugin-import-x (makeRe). Reviewed 25 November 2026."
