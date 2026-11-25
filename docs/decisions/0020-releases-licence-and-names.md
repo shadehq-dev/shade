@@ -426,4 +426,4 @@ a submodule and save contributors little.
   version line starts at 0.1.0, `SHADE_VERSION` covers core, the plugin SDK and `svg`, and the plugin SDK's site entry
   no longer gives `Image`.
 - 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) points 2.5 and 6): `TRADEMARKS.md` is renamed `BRAND.md` (point 3); the full name is spelled out on the "Our approach" page only (point 4).
-- 26 November 2026: point 5.11 written: the kit's entries are named lists with `/testing` entries (inventory refactor, step 4, batches F1 to F7).
+- 25 November 2026: point 5.11 written: the kit's entries are named lists with `/testing` entries (inventory refactor, step 4, batches F1 to F7).
