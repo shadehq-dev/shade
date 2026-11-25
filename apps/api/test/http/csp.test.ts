@@ -8,7 +8,8 @@ const page = [
   '<script type="importmap">{"imports":{}}</script>',
   '<script>window.__NUXT__={}</script>',
   '<script type="module" src="/_nuxt/entry.js" crossorigin></script>',
-  '<script type="application/json" id="__NUXT_DATA__">[1]</script>'
+  '<script type="application/json" id="__NUXT_DATA__">[1]</script>',
+  '<script type="application/ld+json">{"@type":"WebSite"}</script>'
 ].join('')
 
 describe('admin content security policy', () => {
