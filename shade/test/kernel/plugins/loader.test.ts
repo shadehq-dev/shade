@@ -335,6 +335,48 @@ describe('validatePlugin', () => {
   })
 })
 
+describe('validatePlugin: one problem at a time', () => {
+  /** The lines `validatePlugin` lists for a plugin, in order; empty when it is valid. */
+  function problemsOf(plugin: ShadePlugin, trust?: 'trusted' | 'untrusted'): string[] {
+    try {
+      validatePlugin(plugin, trust)
+      return []
+    } catch (error) {
+      return (error as Error).message.split('\n- ').slice(1)
+    }
+  }
+
+  const claim = (key: string) => `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`
+  const actionsMessage = 'permissions.actions must name each action with its classes: { "<plugin>.<action>": [] }'
+
+  const cases: ReadonlyArray<readonly [string, ShadePlugin, string[]]> = [
+    ['a name whose tables would start like a core table', testPlugin('error-log'), ['name "error-log" is reserved by core: its tables would start like core\'s error_log']],
+    ['a manifest that claims trust: listed once, not also as an unknown part', testPlugin('claims-trust', { trust: 'trusted' } as never), [claim('trust')]],
+    ['a manifest that claims approval', testPlugin('claims-approval', { approval: { id: 'a1' } } as never), [claim('approval')]],
+    ['permissions.actions as a list', testPlugin('actions-list', { permissions: { actions: [] } as never }), [actionsMessage]],
+    ['permissions.actions as null', testPlugin('actions-null', { permissions: { actions: null } as never }), [actionsMessage]],
+    ['a route path without a leading slash', testPlugin('route-slash', { server: { routes: [{ method: 'GET', path: 'items', handler: async () => [] }] } }), ['route "items" must start with /']],
+    ['a grant that is not one of the plugin’s own actions', testPlugin('grant-other', { permissions: { actions: { 'grant-other.items.read': [] } as never, grants: { editor: ['media.read'] as never[] } } }), ['grant of "media.read" to editor is not one of the plugin\'s own actions']]
+  ]
+
+  it.each(cases)('lists %s', (_label, plugin, problems) => {
+    expect(problemsOf(plugin)).toEqual(problems)
+  })
+
+  it('takes the plugin’s trust from `sandbox` when the caller gives none, and from the caller when it does', () => {
+    const processes = [{ name: 'tick', run: async () => {} }] as never
+    const refusal = 'processes are for trusted plugins only: an untrusted plugin cannot keep work running'
+    expect(problemsOf(testPlugin('boxed-default', { sandbox: true, processes } as never))).toContain(refusal)
+    expect(problemsOf(testPlugin('boxed-trusted', { sandbox: true, processes } as never), 'trusted')).not.toContain(refusal)
+    expect(problemsOf(testPlugin('plain-untrusted', { processes } as never), 'untrusted')).toContain(refusal)
+  })
+
+  it('skips a role granted nothing', () => {
+    const grants = { editor: undefined, ai: [] } as never
+    expect(problemsOf(testPlugin('grant-none', { permissions: { actions: { 'grant-none.items.read': [] } as never, grants } }))).toEqual([])
+  })
+})
+
 describe('publish checks and uploaded plugins (architecture review, bug 3)', () => {
   const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'my-shop-items': { main: {} } } }
   const check = async () => []
