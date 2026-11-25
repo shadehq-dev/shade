@@ -1,4 +1,19 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { createDb } from '@shadestack/core/db'
+import { testDatabaseUrl } from '../scripts/test-database.mjs'
+import { e2eDatabaseName } from './servers.ts'
+
+/** Runs SQL on this worker's database: what a test cannot wait for or reach through the API (a delivery that gave up, an email link's effect). */
+export async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) => Promise<T>): Promise<T> {
+  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
+  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
+  const db = createDb(url.toString(), { max: 1 })
+  try {
+    return await run(db.$client)
+  } finally {
+    await db.$client.end()
+  }
+}
 
 /** Email, set up to a host that does not exist: what plugins and password links need before they work. */
 export async function setUpEmail(request: APIRequestContext) {

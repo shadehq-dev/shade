@@ -1,20 +1,6 @@
-import { createDb } from '@shadestack/core/db'
 import { expect, test } from '../test.ts'
+import { onDatabase } from '../helpers.ts'
 import { expectAccessible } from '../a11y.ts'
-import { testDatabaseUrl } from '../../scripts/test-database.mjs'
-import { e2eDatabaseName } from '../servers.ts'
-
-/** Runs SQL on this worker's database: the worker's health round would pause a feature, which a test cannot wait for. */
-async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) => Promise<T>): Promise<T> {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
-  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
-  const db = createDb(url.toString(), { max: 1 })
-  try {
-    return await run(db.$client)
-  } finally {
-    await db.$client.end()
-  }
-}
 
 /*
  * The switch per optional feature (decision 0004 point 20.5): an admin switches Webhooks off on the Settings screen, after a

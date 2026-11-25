@@ -1,21 +1,6 @@
-import { createDb } from '@shadestack/core/db'
 import { expectAccessible } from '../a11y.ts'
 import { expect, test, type APIRequestContext } from '../test.ts'
-import { createTeamMember, signIn } from '../helpers.ts'
-import { testDatabaseUrl } from '../../scripts/test-database.mjs'
-import { e2eDatabaseName } from '../servers.ts'
-
-/** Runs SQL on this worker's database: a delivery that gave up after all its tries takes half an hour to make. */
-async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) => Promise<T>): Promise<T> {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
-  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
-  const db = createDb(url.toString(), { max: 1 })
-  try {
-    return await run(db.$client)
-  } finally {
-    await db.$client.end()
-  }
-}
+import { createTeamMember, signIn, onDatabase } from '../helpers.ts'
 
 /** The site's origin, from the Site URL setting: the only origin the site error endpoint takes reports from. */
 async function siteOrigin(request: APIRequestContext): Promise<string> {

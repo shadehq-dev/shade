@@ -10,7 +10,7 @@ import { manualClock, memoryCoordination } from '../../../../kernel/coordination
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, mayHold } from '../../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
+import { read, untar } from '../../../testing/instance-export.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -52,26 +52,8 @@ const PROVIDER_SECRET = 'smtp-password-that-must-stay-home'
 const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
   db.transaction(tx => writeProviderSettings(tx, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: PROVIDER_SECRET }))
 
-/** Every file of a tar, by name. */
-function untar(tar: Buffer): Map<string, Buffer> {
-  const files = new Map<string, Buffer>()
-  for (let at = 0; at + TAR_BLOCK <= tar.length;) {
-    const header = readTarHeader(tar.subarray(at, at + TAR_BLOCK))
-    if (!header) break
-    at += TAR_BLOCK
-    files.set(header.name, tar.subarray(at, at + header.size))
-    at += Math.ceil(header.size / TAR_BLOCK) * TAR_BLOCK
-  }
-  return files
-}
-
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const lines = (bytes: Buffer | undefined) => (bytes?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, unknown>)
-const read = async (body: AsyncIterable<Uint8Array>) => {
-  const parts: Buffer[] = []
-  for await (const chunk of body) parts.push(Buffer.from(chunk))
-  return Buffer.concat(parts)
-}
 
 describe('exporting an instance (decision 0003 point 11)', () => {
   let test: TestDatabase

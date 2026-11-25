@@ -1,19 +1,5 @@
-import { createDb } from '@shadestack/core/db'
 import { expect, test } from '../test.ts'
-import { testDatabaseUrl } from '../../scripts/test-database.mjs'
-import { e2eDatabaseName } from '../servers.ts'
-
-/** Runs SQL on this worker's database: an email to the person, as the email log keeps them. */
-async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) => Promise<T>): Promise<T> {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
-  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
-  const db = createDb(url.toString(), { max: 1 })
-  try {
-    return await run(db.$client)
-  } finally {
-    await db.$client.end()
-  }
-}
+import { onDatabase } from '../helpers.ts'
 
 test('an admin looks up, downloads and deletes the personal data of one person', async ({ page }) => {
   // An email sent to the person, as the email log keeps it.
