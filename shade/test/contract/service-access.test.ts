@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builtinCollections, clearCollections, registerCollections } from '../../features/entries/shared/index.ts'
 import { registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
 import * as sdk from '../../plugin-sdk/server.ts'
+import * as all from './all-services.ts'
 import * as core from '../../exports/core.ts'
 import * as testing from '../../exports/testing.ts'
 import { registerCollectionTables, unregisterCollectionTables } from '../../features/entries/server/model.ts'
@@ -17,16 +18,17 @@ import { SERVICE_ACCESS } from './service-access.ts'
  * with a permission check). The services are the functions `@shadestack/core/services` and the plugin SDK's server
  * entry export whose first parameter is a context or a database, found by the type checker (so a `{ db }`, a `Pick` of
  * the context, a generic `C extends ServiceContext` or a re-export under another name are found too), so a new one is
- * found without anyone listing it. Each is held to its line in `service-access.ts`.
+ * found without anyone listing it. `all-services.ts` adds what `/services` exported before it became a named list, so the
+ * services nothing outside core imports are held to their lines too. Each is held to its line in `service-access.ts`.
  *
  * A service that should refuse is called with a context whose database, storage, rebuild trigger, hooks and vault
  * throw when touched: it must refuse first, with nothing read or written.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
-const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../plugin-sdk/server.ts'), testing: resolve(here, '../../exports/testing.ts') } as const
+const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../plugin-sdk/server.ts'), testing: resolve(here, '../../exports/testing.ts'), all: resolve(here, './all-services.ts') } as const
 type Entry = keyof typeof ENTRIES
-const MODULES: Record<Entry, Record<string, unknown>> = { core, sdk, testing }
+const MODULES: Record<Entry, Record<string, unknown>> = { core, sdk, testing, all }
 
 interface Found {
   /** `service`: its first parameter carries an actor; `handle`: a database, or a context with one but no actor. */
@@ -150,10 +152,10 @@ describe('every service checks who calls it (decision 0019)', () => {
   })
 
   it('holds a name both entry points export to one function, so one line covers both', () => {
-    const both = [...discovered.core.keys()].filter(name => discovered.sdk.has(name))
+    const both = [...discovered.all.keys()].filter(name => discovered.sdk.has(name))
     expect(both.length, 'names both entry points export').toBeGreaterThan(10)
     const different = both.filter(name =>
-      discovered.core.get(name)!.declaration !== discovered.sdk.get(name)!.declaration || exportedFrom(name, 'core') !== exportedFrom(name, 'sdk'))
+      discovered.all.get(name)!.declaration !== discovered.sdk.get(name)!.declaration || exportedFrom(name, 'all') !== exportedFrom(name, 'sdk'))
     expect(different, 'names the two entry points export as different functions').toEqual([])
   })
 
