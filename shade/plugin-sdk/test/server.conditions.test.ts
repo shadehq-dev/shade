@@ -2,12 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../exports/tables-all.ts'
 import type { ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
-import { log } from '../../kernel/log.ts'
-import { trace } from '../../kernel/trace.ts'
 import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
 import { createTeamGroup } from '../../features/team/server/groups.ts'
 import { conditionsOf, SYSTEM_ACTOR_ID } from '../server.ts'
 import { pluginActor } from '../../kernel/actor.ts'
+import { testContext } from '../../test/testing/context.ts'
 
 /*
  * `conditionsOf` (decision 0050 point 8, experimental): the `entries` condition of the caller's grant of a plugin's own
@@ -26,15 +25,8 @@ describe('conditionsOf (decision 0050 point 8)', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }
