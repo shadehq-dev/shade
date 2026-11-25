@@ -3,8 +3,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor, programActor } from '../../../../kernel/actor.ts'
 import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
 import { requestRebuild } from '../../../../features/content-delivery/server/rebuild.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
@@ -15,17 +14,10 @@ describe('requestRebuild', () => {
 
   const requests: [string, string | null | undefined][] = []
   const context = (actor: ServiceContext['actor'], plugin?: string): ServiceContext => {
-    const ctx = {
-      db: undefined as never,
-      log,
-      trace,
+    const ctx = testContext(undefined as never, {
       actor,
-      via: 'admin',
-      get files(): never {
-        throw new Error('unused')
-      },
       rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} }
-    } as ServiceContext
+    })
     return plugin ? forPlugin(ctx, plugin) : ctx
   }
   const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor' as const, name: 'Ed' }

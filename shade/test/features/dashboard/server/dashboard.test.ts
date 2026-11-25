@@ -8,8 +8,7 @@ import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '.
 import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
 import { loadEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const module = (id: string, extra: Partial<DashboardModule> = {}): DashboardModule => ({ module: id, size: 'small', ...extra })
 
@@ -52,17 +51,7 @@ describe('dashboard layouts', () => {
     await test.db.delete(tables.auditLog)
   })
 
-  const withActor = (actor: Actor | null): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const withActor = (actor: Actor | null): ServiceContext => testContext(test.db, { actor, via: 'api' })
   const as = (id: string, role: 'admin' | 'editor') => withActor({ id, role, name: role })
   const admin = () => as(adminId, 'admin')
   const editor = () => as(editorId, 'editor')

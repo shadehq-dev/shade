@@ -30,8 +30,7 @@ import { erasePersonalData, findPersonalData } from '../../../../features/privac
 import '../../../../business/codes/server/organisation-invites.ts'
 import { useLink, viewLink } from '../../../../business/codes/server/links.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Organisations (decision 0054) on Postgres: the team and accounts acting on them as far as their Membership goes,
@@ -62,19 +61,12 @@ describe('organisations (decision 0054)', () => {
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role, name: 'CLI' }, 'admin')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
-  const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => testContext(test.db, {
     vault: createVault('a-test-secret-that-is-long-enough-to-use', 'shade:plugin-settings'),
     apiUrl: 'https://api.example.org',
     counters,
     actor,
     via,
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     mail: { send: async message => void sent.push(message) }
   })
   const TEAM: OrganisationActor = { team: true }

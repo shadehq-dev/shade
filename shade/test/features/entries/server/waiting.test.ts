@@ -3,13 +3,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, lockLatestVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 import type { SaveCheck } from '../../../../features/entries/server/save-checks.ts'
 import { conflict } from '../../../../kernel/errors.ts'
 import { versionsAwaitingPublish } from '../../../../features/entries/server/waiting.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
@@ -29,17 +27,7 @@ describe('versions waiting to be published', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db)
 
   it('names what plugins wait to publish, for as long as they are loaded, each version once', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Summer', slug: 'summer' } })

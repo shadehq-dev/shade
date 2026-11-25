@@ -4,18 +4,16 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { permissionRefused } from '../../../../kernel/errors.ts'
-import { log } from '../../../../kernel/log.ts'
 import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { emit, PLUGIN_SUBSCRIPTION_MAX, subscribersOf } from '../../../../features/events/server/index.ts'
 import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * Plugins' subscriptions (decision 0051 point 5): `on` hears core's and other plugins' events. Each is durable: written with the change, run on the worker as the plugin's own actor (never the
@@ -58,16 +56,8 @@ describe('plugins\' subscriptions (decision 0051)', () => {
   afterEach(async () => {
     await test.drop()
   })
-  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: role === 'admin' ? 'CLI' : 'Redacteur' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, role === 'admin' ? 'CLI' : 'Redacteur')
   })
   const deliver = () => runQueuedJobs(context())
 

@@ -11,8 +11,7 @@ import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createFrontend } from '../../../../features/content-delivery/server/frontends.ts'
 import { createEntryPreview, createSetPreview, listPreviewShares, listSetPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/content-delivery/server/previews.ts'
 import { createPreviewTokens, readPreviewToken } from '../../../../features/preview/server/preview.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /* Core previews of entries and version sets (C14; sets E4 point 4): links, share links, and the content API's read of them. */
 
@@ -32,17 +31,9 @@ describe('core previews (C14)', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    previews: createPreviewTokens(SECRET),
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+    previews: createPreviewTokens(SECRET)
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** A site's read token, as the content API's caller. */

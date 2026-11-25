@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
 import { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, setLimits, takeUsageSnapshot } from '../../../../features/limits/server/limits.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
+import { testContext } from '../../../testing/context.ts'
 import '../../../../features/email/server/limit-counts.ts'
 
 describe('limit maxima', () => {
@@ -35,17 +34,7 @@ describe('usage limits', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const snapshot = (limit: string, used: number, takenAt = new Date()) => test.db.insert(limitUsage).values({ limit, period: '', used, takenAt })
 

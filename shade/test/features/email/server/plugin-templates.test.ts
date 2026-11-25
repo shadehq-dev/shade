@@ -12,9 +12,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { composePluginEmail, listEmailTemplates, resetEmailTemplate, updateEmailTemplate } from '../../../../features/email/server/templates.ts'
-import { log } from '../../../../kernel/log.ts'
 import { pluginCatalogue, setPluginMessages } from '../../../../kernel/messages.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * A plugin's editable emails (decision 0010 point 32, batch C8): declared in the manifest's `emailTemplates`, edited on the
@@ -65,18 +64,7 @@ describe('plugins\' editable emails', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    vault,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db, { vault })
   const asShop = () => asPlugin(admin(), 'shop')
   const values = { name: 'Ann', number: 'SH-1001', note: 'Thanks!' }
 

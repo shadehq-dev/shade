@@ -6,8 +6,7 @@ import { loadEntryProbe, NOTES, PAGES, POSTS, probeCollections, probePosts, rese
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { listPublishedSummaries } from '../../../../features/entries/server/published.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // The light published read (read and publish speed RP2): what lists of addresses need, without populate, media or links.
 describe('listPublishedSummaries', () => {
@@ -30,17 +29,7 @@ describe('listPublishedSummaries', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db)
 
   const page = async (title: string, slug: string, noindex = false) => {
     const created = await createEntry(admin(), PAGES, { data: { title, slug, seo: { noindex } } })

@@ -29,8 +29,7 @@ import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -76,15 +75,8 @@ describe('collection service', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} }
   })
   const admin = () => context()

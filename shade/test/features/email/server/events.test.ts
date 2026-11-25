@@ -5,15 +5,14 @@ import { manualClock, memoryCoordination } from '../../../../kernel/coordination
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { EmailRateLimitedError, type EmailDriver, type EmailEvent } from '../../../../kernel/ports.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo.ts'
 import { getEmailSettings, renewEmailWebhook, sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { checkEmailEvents, EMAIL_EVENTS_SCHEDULE, handleEmailWebhook } from '../../../../features/email/server/events.ts'
 import { suppressedAmong } from '../../../../features/email/server/suppressions.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { holdLock } from '../../../testing/locks.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Bounces and complaints from Brevo (decision 0010 point 29.1): the webhook only hints, Brevo's API confirms, soft bounces
@@ -103,13 +102,12 @@ describe('the webhook, its confirmation and the hourly run', () => {
       return confirmed
     }
   }
-  const context = (): ServiceContext => ({
-    db: test.db, log, trace, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }, vault, mail,
-    cache: ports.cache, messages: ports.messages, accountUrl: 'https://www.example.org'
+  const context = (): ServiceContext => testContext(test.db, {
+    vault,
+    mail,
+    cache: ports.cache,
+    messages: ports.messages,
+    accountUrl: 'https://www.example.org'
   })
   let token = ''
 

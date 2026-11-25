@@ -18,9 +18,8 @@ import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { forgetAccountRolesOf } from '../../../../features/accounts/server/index.ts'
 import { accountProbeTasks } from '../../../testing/fixtures/plugins/account-probe/server/places.sql.ts'
 import { assignAccountRoleAs, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../../../features/accounts/server/roles.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Account roles (decision 0011) on Postgres, with core's account-probe fixture: helpers of a place read its tasks,
@@ -79,16 +78,8 @@ describe('account roles (decision 0011)', () => {
     await test.db.delete(accountProbeTasks)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: admin.id, role, name: 'Anna' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: { id: admin.id, role, name: 'Anna' }
   })
   /** What a plugin's account route gets: its own actor, in a context core made for it. */
   const pluginCtx = (plugin: string) => forPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)

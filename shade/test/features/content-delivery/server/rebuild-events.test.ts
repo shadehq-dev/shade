@@ -3,15 +3,13 @@ import '../../../../exports/manifest-parts.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The rebuild as a durable subscriber (decision 0051 point 6): the entries' changes ask for it on the worker, and a
@@ -51,17 +49,7 @@ describe('the rebuild as a subscriber (decision 0051)', () => {
   afterEach(async () => {
     await test.drop()
   })
-  const context = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: trigger
-  })
+  const context = (): ServiceContext => testContext(test.db, { rebuild: trigger })
   const settle = () => new Promise(resolve => setTimeout(resolve, 100))
 
   it('builds a publish with addresses only once its moves\' redirects are written', async () => {

@@ -7,10 +7,8 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { configureCoreLocales } from '../../../../kernel/messages.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getPublicSite, siteWords } from '../../../../features/content-delivery/server/public.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * The words the frontend packages show, sent with the site data in its language (batch ES2b): core's `site.*` texts,
@@ -69,16 +67,9 @@ describe('the site data\'s words', () => {
     configureCoreLocales(CORE_LOCALES)
     await test.drop()
   })
-  const token = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } },
-    via: 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const token = (): ServiceContext => testContext(test.db, {
+    actor: { ...testActor('admin', 'Site build'), token: { kind: 'read', actions: [] } },
+    via: 'api'
   })
 
   it('are in the site data\'s language: German from a de.json in core', async () => {

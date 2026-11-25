@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { listAudit, listAuditActions, recordAudit } from '../../../../features/audit/server/audit.ts'
 
@@ -16,17 +15,8 @@ describe('listing the audit log', () => {
     await test.drop()
   })
 
-  const as = (role: 'admin' | 'ai'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: '00000000-0000-4000-8000-000000000001', role, name: 'Someone' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  } as unknown as ServiceContext)
+  const as = (role: 'admin' | 'ai'): ServiceContext =>
+    testContext(test.db, { actor: { id: '00000000-0000-4000-8000-000000000001', role, name: 'Someone' } })
 
   const at = (createdAt: string, action: string) => ({ action, targetType: 'user', summary: createdAt, via: 'admin' as const, createdAt: new Date(createdAt) })
 
