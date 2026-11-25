@@ -6,9 +6,9 @@
 // runs the tests of the packages changed since origin/main and of every package that depends on them. A change at the
 // root (vitest.config.ts, the test setup, tsconfig.base.json, pnpm-lock.yaml, the scripts) reaches every package, and
 // the root's own `test` is the full run: then this runs `pnpm test` (or `pnpm typecheck`) alone, never both.
-import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pnpm } from './pnpm.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -33,15 +33,6 @@ export function affectedOptions(args) {
 /** pnpm's arguments: the full run when the root changed, else the changed packages and their dependents. */
 export function affectedCommand({ base, script, rootChanged }) {
   return rootChanged ? [script] : ['--filter', `...[${base}]`, script]
-}
-
-/** Runs pnpm: the one running this script, else the one on the path. */
-function pnpm(args, options) {
-  const execPath = process.env.npm_execpath
-  if (execPath && /pnpm/i.test(execPath)) {
-    return /\.[cm]?js$/.test(execPath) ? spawnSync(process.execPath, [execPath, ...args], options) : spawnSync(execPath, args, options)
-  }
-  return spawnSync('pnpm', args, { ...options, shell: process.platform === 'win32' })
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
