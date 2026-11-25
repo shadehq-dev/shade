@@ -1,4 +1,4 @@
-import { pluginOfContext, type ServiceContext } from '../context.ts'
+import { requirePluginOfContext, type ServiceContext } from '../context.ts'
 import { currentRequestId } from '../log-context.ts'
 import { span } from '../trace.ts'
 import type { ThreadTaskResult } from '../ports.ts'
@@ -33,8 +33,7 @@ const errorText = (error: unknown, fallback: string) => (error instanceof Error 
  * plugin (`forPlugin`, `asPlugin`), a task the plugin's manifest doesn't have, or a budget out of range.
  */
 export async function runThreadTask(ctx: ServiceContext, task: string, input: unknown, options: { timeoutMs: number, memoryMb?: number }): Promise<ThreadTaskResult> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('runThreadTask runs a plugin\'s own task: call it with the context SHADE gave the plugin')
+  const plugin = requirePluginOfContext(ctx, 'runThreadTask')
   const run = loadedThreadTask(plugin, task)
   if (!run) throw new Error(`The ${plugin} plugin has no thread task named ${task} (a trusted plugin's manifest lists them in threadTasks)`)
   const { timeoutMs, memoryMb = THREAD_TASK_MEMORY_MB } = options

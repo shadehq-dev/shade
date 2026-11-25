@@ -1,7 +1,7 @@
 import { and, eq, getTableName } from 'drizzle-orm'
 import type * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, changedMeanwhile, parseInput } from '../../../kernel/errors.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
@@ -32,12 +32,6 @@ export type SaveTimeRulesInput = z.input<typeof SaveTimeRulesInput>
 
 const KEY = /^[a-z0-9][a-z0-9:_-]{0,99}$/
 
-function ownerOf(ctx: ServiceContext, what: string): string {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
-  return owner
-}
-
 function assertKey(key: unknown): asserts key is string {
   if (typeof key !== 'string' || !KEY.test(key)) throw new Error(`Time rules are named with small letters, digits and :_-: "${String(key)}" is not`)
 }
@@ -52,7 +46,7 @@ const toRecord = (row: typeof timeRules.$inferSelect, timeZone: string): TimeRul
 
 /** The plugin's rules named `key`, or null when it has none of that name (a location without hours of its own). */
 export async function findTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord | null> {
-  const owner = ownerOf(ctx, 'findTimeRules')
+  const owner = requirePluginOfContext(ctx, 'findTimeRules')
   assertKey(key)
   const [row] = await ctx.db.select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
   return row ? toRecord(row, (await readSiteSettings(ctx.db)).timeZone) : null
@@ -60,7 +54,7 @@ export async function findTimeRules(ctx: ServiceContext, key: string): Promise<T
 
 /** The plugin's rules named `key`, created closed (open no time) the first time. Safe when two calls race. */
 export async function ensureTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord> {
-  const owner = ownerOf(ctx, 'ensureTimeRules')
+  const owner = requirePluginOfContext(ctx, 'ensureTimeRules')
   assertKey(key)
   const { timeZone } = await readSiteSettings(ctx.db)
   await ctx.db.insert(timeRules).values({ owner, key, rules: closedRules() }).onConflictDoNothing()
@@ -75,7 +69,7 @@ export async function ensureTimeRules(ctx: ServiceContext, key: string): Promise
  * overwritten (CONFLICT `common.errors.changedMeanwhile`).
  */
 export async function saveTimeRules(ctx: ServiceContext, key: string, input: SaveTimeRulesInput, now = new Date()): Promise<TimeRulesRecord> {
-  const owner = ownerOf(ctx, 'saveTimeRules')
+  const owner = requirePluginOfContext(ctx, 'saveTimeRules')
   assertKey(key)
   const { baseUpdatedAt, ...parsed } = parseInput(SaveTimeRulesInput, input)
   const { timeZone } = await readSiteSettings(ctx.db)
@@ -96,7 +90,7 @@ export async function saveTimeRules(ctx: ServiceContext, key: string, input: Sav
 
 /** Removes the plugin's rules named `key` (a location that is gone). Whether there were any. */
 export async function deleteTimeRules(ctx: ServiceContext, key: string): Promise<boolean> {
-  const owner = ownerOf(ctx, 'deleteTimeRules')
+  const owner = requirePluginOfContext(ctx, 'deleteTimeRules')
   assertKey(key)
   return (await ctx.db.delete(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).returning({ id: timeRules.id })).length > 0
 }

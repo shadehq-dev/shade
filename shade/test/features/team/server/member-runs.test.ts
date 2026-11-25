@@ -88,7 +88,7 @@ describe('member runs (decision 0050 point 11)', () => {
     setUntrustedPlugins([definePlugin({ name: 'shadow', version: '0.1.0', shade: '*', description: 'Untrusted' })])
     await expect(startMemberRun(session('shadow'))).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunUntrusted' })
     await expect(actAsTeamMember(job('shadow'), run)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunUntrusted' })
-    await expect(actAsTeamMember(base(null), run)).rejects.toThrow('needs the context SHADE gave')
+    await expect(actAsTeamMember(base(null), run)).rejects.toThrow('actAsTeamMember needs the context SHADE gave the plugin’s code: not one made up')
   })
 
   it('forgets a plugin\'s runs when it is uninstalled, and a member\'s when they are deleted', async () => {

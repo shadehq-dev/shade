@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, asc, eq, getTableName, gt, inArray, or, sql, type SQL } from 'drizzle-orm'
-import { afterCommit, inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
@@ -114,12 +114,6 @@ const toHold = (row: HoldRow): Hold => ({
 })
 
 /** The plugin SHADE made `ctx` for: holds are always a plugin's own. */
-function ownerOf(ctx: ServiceContext, what: string): string {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
-  return owner
-}
-
 function assertKey(value: unknown, what: string): asserts value is string {
   if (typeof value !== 'string' || !KEY.test(value)) throw new Error(`${what} is 1 to 200 characters: "${String(value)}" is not`)
 }
@@ -175,7 +169,7 @@ async function countHeld(db: DbOrTx, owner: string, resource: string, options: C
  * `during` (widened by `bufferMinutes`) when given. The plugin's free count is its capacity minus this.
  */
 export async function heldCount(ctx: ServiceContext, resource: string, options: CountOptions = {}): Promise<number> {
-  const owner = ownerOf(ctx, 'heldCount')
+  const owner = requirePluginOfContext(ctx, 'heldCount')
   assertKey(resource, 'A resource')
   assertRange(options.during)
   return countHeld(ctx.db, owner, resource, options)
@@ -193,7 +187,7 @@ export interface HeldRange {
  * earliest first: one read for a page of free times, which the plugin counts per slot itself.
  */
 export async function heldRanges(ctx: ServiceContext, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
-  const owner = ownerOf(ctx, 'heldRanges')
+  const owner = requirePluginOfContext(ctx, 'heldRanges')
   assertKey(resource, 'A resource')
   assertRange(options.during)
   const rows = await ctx.db.select({ start: holds.startsAt, end: holds.endsAt, quantity: holds.quantity }).from(holds).where(and(
@@ -210,7 +204,7 @@ export async function heldRanges(ctx: ServiceContext, resource: string, options:
  * none. No time ranges: for counts.
  */
 export async function heldCounts(ctx: ServiceContext, resources: readonly string[], options: { at?: Date } = {}): Promise<Map<string, number>> {
-  const owner = ownerOf(ctx, 'heldCounts')
+  const owner = requirePluginOfContext(ctx, 'heldCounts')
   for (const resource of resources) assertKey(resource, 'A resource')
   const counts = new Map(resources.map(resource => [resource, 0]))
   if (!resources.length) return counts
@@ -229,7 +223,7 @@ export async function heldCounts(ctx: ServiceContext, resources: readonly string
  * `available`). Programming errors (a bad name, an expiry in the past) throw plain errors.
  */
 export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date()): Promise<Hold> {
-  const owner = ownerOf(ctx, 'hold')
+  const owner = requirePluginOfContext(ctx, 'hold')
   const quantity = input.quantity ?? 1
   const holders = [...new Set(input.holders ?? [])].sort()
   assertKey(input.resource, 'A resource')
@@ -291,7 +285,7 @@ const ownHold = (owner: string, id: string): SQL => and(eq(holds.owner, owner), 
  * released, taken already, unknown or another plugin's.
  */
 export async function confirmHold(ctx: ServiceContext, id: string, options: { taken?: boolean } = {}, now = new Date()): Promise<Hold | null> {
-  const owner = ownerOf(ctx, 'confirmHold')
+  const owner = requirePluginOfContext(ctx, 'confirmHold')
   const from = or(and(eq(holds.status, 'held'), gt(holds.expiresAt, now)), options.taken ? eq(holds.status, 'confirmed') : undefined)
   const [row] = await ctx.db.update(holds).set({
     status: options.taken ? 'taken' : 'confirmed',
@@ -318,13 +312,13 @@ async function release(ctx: ServiceContext, owner: string, where: SQL, now: Date
 
 /** Releases one of the plugin's held or confirmed holds. Null when there was none to release (ended, unknown, another plugin's). */
 export async function releaseHold(ctx: ServiceContext, id: string, now = new Date()): Promise<Hold | null> {
-  const owner = ownerOf(ctx, 'releaseHold')
+  const owner = requirePluginOfContext(ctx, 'releaseHold')
   return (await release(ctx, owner, ownHold(owner, id), now))[0] ?? null
 }
 
 /** Releases every held or confirmed hold of the plugin's `group`; the ones it released. */
 export async function releaseGroup(ctx: ServiceContext, group: string, now = new Date()): Promise<Hold[]> {
-  const owner = ownerOf(ctx, 'releaseGroup')
+  const owner = requirePluginOfContext(ctx, 'releaseGroup')
   assertKey(group, 'A group')
   return release(ctx, owner, eq(holds.group, group), now)
 }
@@ -335,7 +329,7 @@ export async function releaseGroup(ctx: ServiceContext, group: string, now = new
  * it moved.
  */
 export async function extendGroup(ctx: ServiceContext, group: string, expiresAt: Date, now = new Date()): Promise<Hold[]> {
-  const owner = ownerOf(ctx, 'extendGroup')
+  const owner = requirePluginOfContext(ctx, 'extendGroup')
   assertKey(group, 'A group')
   if (!(expiresAt > now)) throw new Error('extendGroup needs an expiry in the future')
   const rows = await ctx.db.update(holds).set({ expiresAt })
@@ -345,7 +339,7 @@ export async function extendGroup(ctx: ServiceContext, group: string, expiresAt:
 
 /** The plugin's holds of `group`, in any status, by resource. */
 export async function groupHolds(ctx: ServiceContext, group: string): Promise<Hold[]> {
-  const owner = ownerOf(ctx, 'groupHolds')
+  const owner = requirePluginOfContext(ctx, 'groupHolds')
   assertKey(group, 'A group')
   const rows = await ctx.db.select().from(holds).where(and(eq(holds.owner, owner), eq(holds.group, group))).orderBy(asc(holds.resource), asc(holds.createdAt))
   return rows.map(toHold)

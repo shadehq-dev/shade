@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, requirePluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 
 describe('a context on a transaction', () => {
@@ -103,5 +103,22 @@ describe('systemContext over a plugin’s context', () => {
       expect(pluginOfContext(withDb(system, base.db))).toBeNull()
       expect(pluginOfContext(pluginCtx)).toBe('shop')
     }
+  })
+})
+
+describe('requirePluginOfContext', () => {
+  const base = { actor: null, via: 'test' } as unknown as ServiceContext
+
+  it('gives the plugin a context was made for, also on one derived from it', () => {
+    const ctx = asPlugin(base, 'shop')
+    expect(requirePluginOfContext(ctx, 'nextNumber')).toBe('shop')
+    expect(requirePluginOfContext(Object.create(ctx) as ServiceContext, 'nextNumber')).toBe('shop')
+  })
+
+  it('refuses the contexts core made for itself and one a plugin made up, naming what asked', () => {
+    const message = (what: string) => `${what} needs the context SHADE gave the plugin’s code: not one made up`
+    expect(() => requirePluginOfContext(base, 'nextNumber')).toThrow(message('nextNumber'))
+    expect(() => requirePluginOfContext({ ...base, plugin: 'shop' }, 'lockKey')).toThrow(message('lockKey'))
+    expect(() => requirePluginOfContext(systemContext(asPlugin(base, 'shop'), 'sweep'), 'hold')).toThrow(message('hold'))
   })
 })

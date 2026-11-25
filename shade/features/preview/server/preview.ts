@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { pluginOfContext } from '../../../kernel/context.ts'
+import { requirePluginOfContext } from '../../../kernel/context.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { CorePreviewClaims, PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports.ts'
@@ -118,9 +118,7 @@ export function createPreviewTokens(secret: string, previous: readonly string[] 
 
 /** The plugin core made `ctx` for, or an error: preview tokens are always a plugin's own. */
 function issuerOf(ctx: ServiceContext): string {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('Preview tokens are issued and read by a plugin\'s code, with the context SHADE gave it')
-  return plugin
+  return requirePluginOfContext(ctx, 'Preview tokens')
 }
 
 const previewsOf = (ctx: ServiceContext): PreviewTokens => {

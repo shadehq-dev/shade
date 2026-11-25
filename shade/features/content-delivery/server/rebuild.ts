@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { pluginOfContext } from '../../../kernel/context.ts'
+import { requirePluginOfContext } from '../../../kernel/context.ts'
 import { forbidden, unauthorized } from '../../../kernel/errors.ts'
 import { can } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
@@ -54,8 +54,7 @@ const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason
  *   (decision 0002 point 14) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('requestRebuild is called by a plugin\'s code, with the context SHADE gave it')
+  const plugin = requirePluginOfContext(ctx, 'requestRebuild')
   const { actor } = ctx
   if (!actor) throw unauthorized()
   if (actor.role === 'plugin' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.token?.kind === 'read' || actor.token?.kind === 'build') {

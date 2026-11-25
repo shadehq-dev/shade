@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { pluginOfContext, requestMemberOf, type ServiceContext } from '../../../kernel/context.ts'
+import { requestMemberOf, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden } from '../../../kernel/errors.ts'
 import { isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -21,8 +21,7 @@ import { teamMemberRuns } from './member-runs.sql.ts'
 
 /** The plugin `ctx` was made for, which must be a trusted one. */
 function trustedPlugin(ctx: ServiceContext, use: string): string {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error(`${use} needs the context SHADE gave the plugin's code`)
+  const plugin = requirePluginOfContext(ctx, use)
   if (isUntrustedPlugin(plugin)) throw forbidden({ key: 'team.errors.memberRunUntrusted' }, 'Only trusted plugins act for a team member')
   return plugin
 }

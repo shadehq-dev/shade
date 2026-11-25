@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, eq, inArray, lte } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, validation } from '../../../kernel/errors.ts'
 import { isFeatureOn } from '../../../kernel/features.ts'
@@ -75,8 +75,7 @@ const keptUntilOf = (year: number, timeZone: string): Date => zonedInstant(`${ye
  * document.
  */
 export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalRecordInput): Promise<IssuedFiscalRecord> {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error('issueFiscalRecord needs the context SHADE gave the plugin’s code: not one made up')
+  const owner = requirePluginOfContext(ctx, 'issueFiscalRecord')
   if (!isFeatureOn('files')) throw notFound({ key: 'fiscalRecords.errors.filesOff' }, 'Private files are switched off, and fiscal records with them')
   if (typeof input.kind !== 'string' || !KIND.test(input.kind)) throw validation({ key: 'fiscalRecords.errors.kind' }, 'A fiscal record’s kind is small letters, digits and hyphens')
   if (typeof input.contentType !== 'string' || !CONTENT_TYPE.test(input.contentType)) throw validation({ key: 'files.errors.contentType' }, 'A file needs its content type, such as application/pdf')
@@ -107,8 +106,7 @@ export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalR
 
 /** One of the plugin's own fiscal records with its document, or null when there is none (or it is another's). */
 export async function fiscalRecordFile(ctx: ServiceContext, id: string): Promise<FiscalRecordFile | null> {
-  const owner = pluginOfContext(ctx)
-  if (!owner) throw new Error('fiscalRecordFile needs the context SHADE gave the plugin’s code: not one made up')
+  const owner = requirePluginOfContext(ctx, 'fiscalRecordFile')
   const key = normalizeUuid(id)
   if (!key) return null
   const [row] = await ctx.db.select().from(fiscalRecords).where(and(eq(fiscalRecords.id, key), eq(fiscalRecords.owner, owner)))

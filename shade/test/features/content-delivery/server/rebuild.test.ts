@@ -46,7 +46,7 @@ describe('requestRebuild', () => {
     expect(() => requestRebuild(context({ ...editor, token: { kind: 'read', actions: [] } }, 'site-builder'), 'x')).toThrow(/A read token changes nothing/)
     expect(() => requestRebuild(context(null, 'site-builder'), 'x')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     // Only from a plugin's code, with the context SHADE gave it.
-    expect(() => requestRebuild(context(editor), 'x')).toThrow(/called by a plugin's code/)
+    expect(() => requestRebuild(context(editor), 'x')).toThrow('requestRebuild needs the context SHADE gave the plugin’s code: not one made up')
   })
 
   it('needs rebuild.request in the uses of a program calling a plugin’s route with its token (decision 0002 point 14)', () => {
