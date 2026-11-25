@@ -20,7 +20,22 @@ const toast = useToast()
 
 const { data: list, error, refresh } = await useFetch<Channel[]>('/api/channels', { default: () => [] })
 const { data: kinds } = await useFetch<ChannelKind[]>('/api/channels/kinds', { default: () => [] })
-const deliveryLog = useDeliveryLog<Channel, ChannelDelivery>('/api/channels', 'channels', list, refresh)
+const deliveryLog = useDeliveryLog<Channel, ChannelDelivery>('/api/channels', {
+  status: status => t(`channels.status.${status}`),
+  loadFailed: () => t('channels.log.loadFailed'),
+  resent: () => t('channels.log.resent'),
+  resendFailed: () => t('channels.log.resendFailed'),
+  off: () => t('channels.off'),
+  noneYet: () => t('channels.noneYet'),
+  tries: count => t('channels.log.tries', count),
+  answered: status => t('channels.log.answered', { status }),
+  copied: () => t('channels.copied'),
+  copyFailed: () => t('channels.copyFailed'),
+  removeDescription: () => t('channels.removeDescription'),
+  remove: () => t('channels.remove'),
+  removed: () => t('channels.removed'),
+  removeFailed: () => t('channels.removeFailed')
+}, list, refresh)
 const { logOf, log, logPage, loadingLog, loadLog, openLog, resend, lastDeliveryCell, statusCell, copySecret, remove } = deliveryLog
 
 const TRANSPORTS: ChannelTransport[] = ['slack', 'discord', 'matrix', 'webhook']

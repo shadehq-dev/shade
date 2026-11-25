@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import type { DeliveryLogTexts } from '../../../app/composables/useDeliveryLog.ts'
 
 interface Target { id: string, enabled: boolean, lastDelivery: null }
 interface Delivery { id: string, status: 'failed', attempts: number, responseStatus: number | null, error: string | null }
@@ -14,7 +15,6 @@ beforeEach(() => {
   fetches.length = 0
   confirmed = true
   answer = () => ({ items: [], total: 0 })
-  vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
   vi.stubGlobal('useToast', () => ({ add: (toast: { title: string, color: string }) => toasts.push(toast) }))
   vi.stubGlobal('useConfirm', () => async () => confirmed)
   vi.stubGlobal('apiErrorMessage', (error: unknown) => (error instanceof Error ? error.message : 'failed'))
@@ -25,11 +25,30 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+// The screen's `t`: the key, whatever it is given with it.
+const t = (...args: [key: string, values?: unknown]) => args[0]
+const TEXTS: DeliveryLogTexts = {
+  status: status => t(`webhooks.status.${status}`),
+  loadFailed: () => t('webhooks.log.loadFailed'),
+  resent: () => t('webhooks.log.resent'),
+  resendFailed: () => t('webhooks.log.resendFailed'),
+  off: () => t('webhooks.off'),
+  noneYet: () => t('webhooks.noneYet'),
+  tries: count => t('webhooks.log.tries', count),
+  answered: status => t('webhooks.log.answered', { status }),
+  copied: () => t('webhooks.copied'),
+  copyFailed: () => t('webhooks.copyFailed'),
+  removeDescription: () => t('webhooks.removeDescription'),
+  remove: () => t('webhooks.remove'),
+  removed: () => t('webhooks.removed'),
+  removeFailed: () => t('webhooks.removeFailed')
+}
+
 async function setUp() {
   const { useDeliveryLog } = await import('../../../app/composables/useDeliveryLog.ts')
   const list = ref<Target[]>([{ id: 'a', enabled: true, lastDelivery: null }, { id: 'b', enabled: true, lastDelivery: null }])
   const refresh = vi.fn(async () => {})
-  return { list, refresh, log: useDeliveryLog<Target, Delivery>('/api/webhooks', 'webhooks', list, refresh) }
+  return { list, refresh, log: useDeliveryLog<Target, Delivery>('/api/webhooks', TEXTS, list, refresh) }
 }
 
 describe('useDeliveryLog', () => {

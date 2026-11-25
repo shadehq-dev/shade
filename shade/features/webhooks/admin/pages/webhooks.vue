@@ -20,7 +20,22 @@ const toast = useToast()
 
 const { data: endpoints, error, refresh } = await useFetch<WebhookEndpoint[]>('/api/webhooks', { default: () => [] })
 const { data: events } = await useFetch<WebhookEvent[]>('/api/webhooks/events', { default: () => [] })
-const deliveryLog = useDeliveryLog<WebhookEndpoint, WebhookDelivery>('/api/webhooks', 'webhooks', endpoints, refresh)
+const deliveryLog = useDeliveryLog<WebhookEndpoint, WebhookDelivery>('/api/webhooks', {
+  status: status => t(`webhooks.status.${status}`),
+  loadFailed: () => t('webhooks.log.loadFailed'),
+  resent: () => t('webhooks.log.resent'),
+  resendFailed: () => t('webhooks.log.resendFailed'),
+  off: () => t('webhooks.off'),
+  noneYet: () => t('webhooks.noneYet'),
+  tries: count => t('webhooks.log.tries', count),
+  answered: status => t('webhooks.log.answered', { status }),
+  copied: () => t('webhooks.copied'),
+  copyFailed: () => t('webhooks.copyFailed'),
+  removeDescription: () => t('webhooks.removeDescription'),
+  remove: () => t('webhooks.remove'),
+  removed: () => t('webhooks.removed'),
+  removeFailed: () => t('webhooks.removeFailed')
+}, endpoints, refresh)
 const { logOf, log, logPage, loadingLog, openLog, resend, lastDeliveryCell, statusCell, copySecret, remove } = deliveryLog
 
 // ─── adding and changing an address ─────────────────────────────────────────────────────────────────────────

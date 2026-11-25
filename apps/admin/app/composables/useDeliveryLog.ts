@@ -18,22 +18,44 @@ export interface LoggedDelivery {
   error: string | null
 }
 
+/**
+ * A screen's texts for the log, each a function giving the text (as `useApiAction`'s `failed`), so the screen writes
+ * its keys out as `t('webhooks.log.resent')` and the locales check sees each one.
+ */
+export interface DeliveryLogTexts {
+  status: (status: DeliveryStatus) => string
+  loadFailed: () => string
+  resent: () => string
+  resendFailed: () => string
+  /** A target switched off, in the list's last-delivery cell. */
+  off: () => string
+  noneYet: () => string
+  tries: (count: number) => string
+  /** The answer's HTTP status. */
+  answered: (status: number) => string
+  copied: () => string
+  copyFailed: () => string
+  removeDescription: () => string
+  remove: () => string
+  removed: () => string
+  removeFailed: () => string
+}
+
 const statusColor = { delivered: 'success', failed: 'error', queued: 'neutral', sending: 'neutral' } as const
 
 /**
  * A screen of targets that each keep a delivery log (Webhooks, Channels): the log of one target, opened below the list
  * and paged, with Send again for a delivery that failed; the status cells of both tables; copying a secret shown once;
  * loading a target changed meanwhile into its form; and removing a target. `base` is the API's path
- * (`/api/webhooks`), `texts` the screen's translation keys (`webhooks`: `webhooks.log.resent` and so on), `list` and
+ * (`/api/webhooks`), `texts` the screen's texts (`DeliveryLogTexts`), `list` and
  * `refresh` the targets' `useFetch`.
  */
 export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends LoggedDelivery>(
   base: string,
-  texts: string,
+  texts: DeliveryLogTexts,
   list: Ref<Target[]>,
   refresh: () => Promise<void>
 ) {
-  const { t } = useI18n()
   const toast = useToast()
   const confirm = useConfirm()
   const UBadge = resolveComponent('UBadge')
@@ -51,7 +73,7 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
     try {
       log.value = await $fetch<{ items: Delivery[], total: number }>(`${base}/${logOf.value.id}/deliveries`, { query: { page: logPage.value } })
     } catch (error) {
-      toast.add({ title: t(`${texts}.log.loadFailed`), description: apiErrorMessage(error), color: 'error' })
+      toast.add({ title: texts.loadFailed(), description: apiErrorMessage(error), color: 'error' })
     } finally {
       loadingLog.value = false
     }
@@ -66,29 +88,29 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
   async function resend(delivery: Delivery) {
     try {
       await $fetch(`${base}/${logOf.value!.id}/deliveries/${delivery.id}/resend`, { method: 'POST' })
-      toast.add({ title: t(`${texts}.log.resent`), color: 'success' })
+      toast.add({ title: texts.resent(), color: 'success' })
       await Promise.all([loadLog(), refresh()])
     } catch (error) {
-      toast.add({ title: t(`${texts}.log.resendFailed`), description: apiErrorMessage(error), color: 'error' })
+      toast.add({ title: texts.resendFailed(), description: apiErrorMessage(error), color: 'error' })
     }
   }
 
   /** The list's cell for how a target's last delivery went (or that it is off). */
   function lastDeliveryCell(target: Target) {
-    if (!target.enabled) return h(UBadge, { color: 'neutral', variant: 'outline' }, () => t(`${texts}.off`))
+    if (!target.enabled) return h(UBadge, { color: 'neutral', variant: 'outline' }, () => texts.off())
     const last = target.lastDelivery
     return last
-      ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => [`${t(`${texts}.status.${last.status}`)} · `, h(RelativeTime, { value: last.at })])
-      : h('span', { class: 'text-muted text-sm' }, t(`${texts}.noneYet`))
+      ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => [`${texts.status(last.status)} · `, h(RelativeTime, { value: last.at })])
+      : h('span', { class: 'text-muted text-sm' }, texts.noneYet())
   }
 
   /** The log's cell for a delivery's status, its tries and the last answer. */
   function statusCell(delivery: Delivery) {
     return h('div', { class: 'flex flex-col items-start gap-1' }, [
-      h(UBadge, { color: statusColor[delivery.status], variant: delivery.status === 'failed' ? 'outline' : 'subtle' }, () => t(`${texts}.status.${delivery.status}`)),
+      h(UBadge, { color: statusColor[delivery.status], variant: delivery.status === 'failed' ? 'outline' : 'subtle' }, () => texts.status(delivery.status)),
       h('span', { class: 'text-xs text-muted' }, [
-        t(`${texts}.log.tries`, delivery.attempts),
-        delivery.responseStatus ? ` · ${t(`${texts}.log.answered`, { status: delivery.responseStatus })}` : '',
+        texts.tries(delivery.attempts),
+        delivery.responseStatus ? ` · ${texts.answered(delivery.responseStatus)}` : '',
         delivery.error ? ` · ${serverMessage(delivery.error)}` : ''
       ].join(''))
     ])
@@ -97,9 +119,9 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
   async function copySecret(secret: string) {
     try {
       await navigator.clipboard.writeText(secret)
-      toast.add({ title: t(`${texts}.copied`), color: 'success' })
+      toast.add({ title: texts.copied(), color: 'success' })
     } catch {
-      toast.add({ title: t(`${texts}.copyFailed`), color: 'warning' })
+      toast.add({ title: texts.copyFailed(), color: 'warning' })
     }
   }
 
@@ -113,15 +135,15 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
 
   /** Removes a target and its log once confirmed; `title` is the question, naming it. */
   async function remove(target: Target, title: string) {
-    const ok = await confirm({ title, description: t(`${texts}.removeDescription`), confirmLabel: t(`${texts}.remove`), danger: true })
+    const ok = await confirm({ title, description: texts.removeDescription(), confirmLabel: texts.remove(), danger: true })
     if (!ok) return
     try {
       await $fetch(`${base}/${target.id}`, { method: 'DELETE' })
       if (logOf.value?.id === target.id) logOf.value = null
       await refresh()
-      toast.add({ title: t(`${texts}.removed`), color: 'success' })
+      toast.add({ title: texts.removed(), color: 'success' })
     } catch (error) {
-      toast.add({ title: t(`${texts}.removeFailed`), description: apiErrorMessage(error), color: 'error' })
+      toast.add({ title: texts.removeFailed(), description: apiErrorMessage(error), color: 'error' })
     }
   }
 
