@@ -4,7 +4,7 @@
  * API's `api:contract` command, the release script, `shade-plugin`'s changelog writer and the tests import this file
  * directly. The contract's data and the warnings about a plugin are `@shadestack/plugin-sdk/contract`.
  */
-import { SDK_CONTRACT, type ContractName, type SdkContract } from './contract.ts'
+import { lastRelease, SDK_CONTRACT, type ContractName, type SdkContract } from './contract.ts'
 import { compareVersions, earliestRemoval, parseVersion } from './contract-versions.ts'
 
 /** True while `name` is part of SHADE `version`: added by then, and not removed yet. */
@@ -79,12 +79,6 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
     }
   }
   return problems
-}
-
-/** The last SHADE version released: the newest with a `date` in `releases`; null before the first release. */
-export function lastRelease(contract: SdkContract = SDK_CONTRACT): string | null {
-  const released = Object.entries(contract.releases).filter(([version, release]) => release.date && parseVersion(version)).map(([version]) => version)
-  return released.sort(compareVersions).pop() ?? null
 }
 
 /**

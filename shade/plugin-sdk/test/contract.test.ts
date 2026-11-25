@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deprecatedUses, deprecationWarning, experimentalNoticeOf, experimentalPartsOf, sdkImportsOf, type SdkContract } from '../contract.ts'
-import { changelogOf, contractProblems, lastRelease, releasedContractProblems, type ActualNames } from '../contract-guards.ts'
+import { deprecatedUses, deprecationWarning, experimentalNoticeOf, experimentalPartsOf, lastRelease, sdkImportsOf, type SdkContract } from '../contract.ts'
+import { changelogOf, contractProblems, releasedContractProblems, type ActualNames } from '../contract-guards.ts'
 import { earliestRemoval } from '../contract-versions.ts'
 
 /*

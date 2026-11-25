@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { SHADE_VERSION } from '@shadestack/core/services'
-import { SDK_CONTRACT } from '@shadestack/plugin-sdk/contract'
-import { lastRelease } from '../../../../shade/plugin-sdk/contract-guards.ts'
+import { lastRelease, SDK_CONTRACT } from '@shadestack/plugin-sdk/contract'
 import { apiContractOf, CONTRACT_FILE, contractChanges, contractMessage, type ApiContract } from '../http/api-contract.ts'
 import { openApiJson } from './openapi.ts'
 

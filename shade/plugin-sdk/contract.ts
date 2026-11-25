@@ -16,7 +16,7 @@
  *   deprecation kept for a minor version. SHADE tells a plugin that uses one (`experimentalNoticeOf`).
  */
 import data from './contract.json' with { type: 'json' }
-import { earliestRemoval } from './contract-versions.ts'
+import { compareVersions, earliestRemoval, parseVersion } from './contract-versions.ts'
 
 /** What the contract says of one name. */
 export interface ContractName {
@@ -46,6 +46,12 @@ export interface SdkContract {
 
 /** The contract as this SHADE ships it. */
 export const SDK_CONTRACT: SdkContract = data as SdkContract
+
+/** The last SHADE version released: the newest with a `date` in `releases`; null before the first release. */
+export function lastRelease(contract: SdkContract = SDK_CONTRACT): string | null {
+  const released = Object.entries(contract.releases).filter(([version, release]) => release.date && parseVersion(version)).map(([version]) => version)
+  return released.sort(compareVersions).pop() ?? null
+}
 
 /** A plugin's use of a deprecated name. */
 export interface DeprecatedUse {

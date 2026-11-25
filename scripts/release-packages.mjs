@@ -48,7 +48,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { contractChanges, contractMessage } from '../apps/api/src/http/api-contract.ts'
-import { lastRelease, releasedContractProblems } from '../shade/plugin-sdk/contract-guards.ts'
+import { lastRelease } from '../shade/plugin-sdk/contract.ts'
+import { releasedContractProblems } from '../shade/plugin-sdk/contract-guards.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 

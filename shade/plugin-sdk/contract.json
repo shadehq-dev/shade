@@ -918,6 +918,7 @@
       "deprecationWarningsOf": { "since": "0.1.0", "kind": "value" },
       "experimentalNoticeOf": { "since": "0.1.0", "kind": "value" },
       "experimentalPartsOf": { "since": "0.1.0", "kind": "value" },
+      "lastRelease": { "since": "0.1.0", "kind": "value" },
       "sdkImportsOf": { "since": "0.1.0", "kind": "value" }
     },
     "manifest": {

@@ -87,12 +87,12 @@ where plugins add modules.
    so does one of another kind, and so does a listed name that is gone without a deprecation; an entry point that is
    gone counts as all its names gone. The first contract is SHADE 0.1.0's: every name, `since: "0.1.0"`.
 
-   `/contract` exports the contract and the plugin warnings: the data (`SDK_CONTRACT`, `SdkContract`, `ContractName`) and
-   the warnings about a plugin (`sdkImportsOf`, `deprecatedUses`, `deprecationWarning`, `deprecationWarningsOf`,
-   `experimentalPartsOf`, `experimentalNoticeOf`, `deprecatedHostNamesIn`), for tools outside SHADE such as a plugin hub
-   or a CI linter. SHADE's release guards are internal (`contract-guards.ts`, read by the release script, the API's
-   `api:contract` command, the changelog writer and the tests): `contractProblems`, `releasedContractProblems`,
-   `lastRelease`, `earliestRemoval` and `changelogOf`.
+   `/contract` exports the contract and the plugin warnings: the data (`SDK_CONTRACT`, `SdkContract`, `ContractName`),
+   the contract's `lastRelease` and the warnings about a plugin (`sdkImportsOf`, `deprecatedUses`,
+   `deprecationWarning`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
+   `deprecatedHostNamesIn`), for tools outside SHADE such as a plugin hub or a CI linter. SHADE's release guards are
+   internal (`contract-guards.ts`, read by the release script, the API's `api:contract` command, the changelog writer
+   and the tests): `contractProblems`, `releasedContractProblems`, `earliestRemoval` and `changelogOf`.
 
    The 0.1.0 surface was reviewed export by export (25 November 2026). `TEST_DATABASE_URL` and the release guards
    became internal, and every other export stays public: the business helpers (the withdrawal right, opening hours'
