@@ -100,11 +100,11 @@ a plugin can usually add it. If it can't, open an issue: that's
 something we want to know.
 
 The licence allows it, but please don't rebrand SHADE and sell it
-as your own product. See TRADEMARKS.md.
+as your own product. See BRAND.md.
 
 ## Licence
 
 SHADE is under the Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). You may use, change and host it,
 also commercially.
 
-RG Digital made the name SHADE and its logo. See [TRADEMARKS.md](TRADEMARKS.md).
+RG Digital made the name SHADE and its logo. See [BRAND.md](BRAND.md).

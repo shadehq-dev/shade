@@ -44,7 +44,7 @@
       "title": "Over SHADE",
       "version": "SHADE {version}",
       "licence": "SHADE mag je vrij gebruiken, aanpassen en hosten, ook commercieel, onder de Apache License 2.0.",
-      "brand": "RG Digital heeft de naam SHADE en het logo gemaakt. De licentie staat het toe, maar breng SHADE alsjeblieft niet onder een andere naam als je eigen product op de markt: zie TRADEMARKS.md in de repository van SHADE.",
+      "brand": "RG Digital heeft de naam SHADE en het logo gemaakt. De licentie staat het toe, maar breng SHADE alsjeblieft niet onder een andere naam als je eigen product op de markt: zie BRAND.md in de repository van SHADE.",
       "notice": "Vermelding",
       "noNotice": "Deze build heeft geen NOTICE-bestand. De Apache License vraagt elke kopie van SHADE, aangepast of niet, het te bewaren.",
       "thirdParty": "Software van derden",

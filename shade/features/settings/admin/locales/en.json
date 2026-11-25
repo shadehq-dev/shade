@@ -44,7 +44,7 @@
       "title": "About SHADE",
       "version": "SHADE {version}",
       "licence": "SHADE is free to use, change and host, also commercially, under the Apache License 2.0.",
-      "brand": "RG Digital made the name SHADE and its logo. The licence allows it, but please don't rebrand SHADE and sell it as your own product: see TRADEMARKS.md in SHADE's repository.",
+      "brand": "RG Digital made the name SHADE and its logo. The licence allows it, but please don't rebrand SHADE and sell it as your own product: see BRAND.md in SHADE's repository.",
       "notice": "Notice",
       "noNotice": "This build has no NOTICE file. The Apache License asks every copy of SHADE, changed or not, to keep it.",
       "thirdParty": "Third-party software",

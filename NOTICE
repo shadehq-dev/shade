@@ -13,4 +13,4 @@ is made from it by `pnpm data:countries`, repacked: neighbouring ranges of one c
 IPv6 ranges kept by their first 64 bits, gaps marked unknown.
 
 RG Digital made the SHADE name and logo: the brand files in apps/admin/public/brand/ and the
-favicons beside it. See TRADEMARKS.md.
+favicons beside it. See BRAND.md.
