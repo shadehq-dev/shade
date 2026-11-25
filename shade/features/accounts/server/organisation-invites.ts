@@ -6,6 +6,7 @@ import { toAccountId, type OrganisationId } from '../../../kernel/identity/ids.t
 import { recordAudit } from '../../audit/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
+import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { settingsIn } from '../../settings/shared/index.ts'
 import { ORGANISATION_INVITE_DAYS, type OrganisationRank } from '../shared/organisations.ts'
@@ -84,9 +85,8 @@ export async function sendInvite(ctx: ServiceContext, invite: IssuedInvite): Pro
 }
 
 /** The Membership's word for an email or a link's page. */
-export const rankWord = (language: string, rank: OrganisationRank): string => (language.startsWith('nl')
-  ? { owner: 'eigenaar', manager: 'beheerder', member: 'lid' }
-  : { owner: 'owner', manager: 'manager', member: 'member' })[rank]
+export const rankWord = (language: string, rank: OrganisationRank): string =>
+  messagesFrom(coreCatalogue(), language, language, 'SHADE').t(`organisationInvite.ranks.${rank}`)
 
 /** What an invitation's link shows: null when it was withdrawn, replaced or has expired. */
 export async function inviteForLink(db: DbOrTx, inviteId: string, now = new Date()): Promise<{ organisation: string, email: string, rank: OrganisationRank } | null> {

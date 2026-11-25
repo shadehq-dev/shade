@@ -2,6 +2,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { asPlugin, pluginOfContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput } from '../../../kernel/errors.ts'
+import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
@@ -89,16 +90,11 @@ export async function issueLink(ctx: ServiceContext, input: IssueCodeInput, now 
   return { token, url: await linkUrl(ctx, { owner, purpose, token }) }
 }
 
-const INVALID_WORDS: Record<'nl' | 'en', { title: string, text: string }> = {
-  nl: { title: 'Deze link werkt niet', text: 'De link is verlopen of klopt niet. Gebruik de link uit je laatste e-mail, of antwoord op die e-mail.' },
-  en: { title: 'This link does not work', text: 'The link has run out or is not right. Use the link in your latest email, or reply to that email.' }
-}
-
 /** The answer for a link that does not work, the same for every reason, in the site's language. */
 export async function invalidView(ctx: ServiceContext): Promise<LinkView> {
   const language = (await readSiteSettings(ctx.db)).languages.default
-  const words = INVALID_WORDS[language.startsWith('nl') ? 'nl' : 'en']
-  return { status: 'invalid', language, title: words.title, text: [words.text] }
+  const words = messagesFrom(coreCatalogue(), language, language, 'SHADE')
+  return { status: 'invalid', language: words.language, title: words.t('invalidLink.title'), text: [words.t('invalidLink.text')] }
 }
 
 /** The owner's purpose, its context and what the token opens; null when any of it does not work. */

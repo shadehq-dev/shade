@@ -3,8 +3,10 @@ import { and, count, eq, gte, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { forbidden, notFound, parseInput } from '../../../kernel/errors.ts'
+import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { confirmContact, contactEmail, contactIdOf, findOrAddContacts } from '../../contacts/server/index.ts'
+import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { bulkSentPerPlugin, deliverEmail, liftObjection, objectedAmong, suppressedAmong } from '../../../features/email/server/index.ts'
 import {
   BulkTokenInput, CONFIRM_URL_PLACEHOLDER, ImportBulkSubscribersInput, RequestBulkSubscriptionInput, SendBulkEmailInput, UnsubscribeBulkInput,
@@ -157,9 +159,11 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   if ((await objectedAmong(ctx, [to])).size) return { sent: false, reason: 'suppressed' }
   if (((await bulkSentPerPlugin(ctx.db, now, plugin)).get(plugin) ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
   const link = linkWith(unsubscribeUrl, row.unsubscribeToken)
-  const footer = language === 'nl'
-    ? `\n\n--\nJe krijgt deze mail omdat je je hebt aangemeld. Afmelden: ${link}`
-    : `\n\n--\nYou receive this email because you subscribed. Unsubscribe: ${link}`
+  const siteDefault = (await readSiteSettings(ctx.db)).languages.default
+  const footer = `
+
+--
+${messagesFrom(coreCatalogue(), language ?? siteDefault, siteDefault, 'SHADE').t('mailingLists.footer', { link })}`
   const result = await deliverEmail(ctx, { to: [to], subject, text: text + footer }, {}, {
     plugin,
     list,
