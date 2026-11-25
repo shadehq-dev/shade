@@ -1,5 +1,6 @@
 import { isMaintenanceForced, isMaintenanceOn, maintenanceRefusal } from '@shadestack/core/plugins'
-import { can, type ServiceContext } from '@shadestack/core/services'
+import { can } from '@shadestack/core/permissions'
+import type { ServiceContext } from '@shadestack/core/services'
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 

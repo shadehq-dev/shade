@@ -24,7 +24,7 @@ import { withProcessConnections } from '../features/plugin-manager/server/connec
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
-import { rebuildPage } from '../exports/core.ts'
+import { rebuildPage } from '../features/search/server/index.ts'
 import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.ts'
 
 export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
@@ -101,8 +101,6 @@ export {
   purgeExpired,
   refreshPluginSwitch,
   resolveDataSource,
-  sendDueNotifications,
-  setChannelSeams,
   setPluginEnabled,
   turnOffPlugin,
   uninstallPlugin,
@@ -112,7 +110,11 @@ export {
 
 // What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
-export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core.ts'
+export { createPreviewTokens, getPublicSite, readPluginModel, updateSettings, uploadMedia } from '../exports/core.ts'
+export { followPublicPaths } from '../features/paths/server/moves.ts'
+export { pluginReader } from '../kernel/actor.ts'
+export { sendDueNotifications } from '../features/notify/server/index.ts'
+export { setChannelSeams } from '../features/channels/server/index.ts'
 
 // A plugin's jobs (decision 0003 point 8.4) run in its tests as the worker runs them: every due job, one try each.
 export { runQueuedJobs } from '../features/queue/server/queue.ts'

@@ -8,117 +8,171 @@ import '../features/team/server/member-runs.ts'
 import '../features/accounts/server/alerts.ts'
 import '../features/health/server/alerts.ts'
 
-export * from '../kernel/context.ts'
+/*
+ * `@shadestack/core/services`: exactly the names something outside core imports through this entry point (step 4 of the
+ * inventory refactor, batch C4): the API, the admin's server parts, the browser tests' servers and the scripts. Core's own
+ * files and the plugin SDK reach what they need by path. A name nothing outside imports stays out; a new import from
+ * outside core adds its line here. What only tests use is in `./testing.ts`, and the permissions are in
+ * `@shadestack/core/permissions`.
+ */
+export {
+  asPlugin,
+  bindRequestAccount,
+  bindRequestMember,
+  forPlugin,
+  systemContext,
+  type ServiceContext
+} from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0019 point 11).
 export { configureCoreLocales } from '../kernel/messages.ts'
-export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
-export { Counter, DURATION_BUCKETS, Gauge, Histogram, metrics, MetricsRegistry, type CollectorOptions, type LabelValues, type MetricOptions } from '../kernel/metrics.ts'
+export { configureLog, log, loggerFor } from '../kernel/log.ts'
+export { DURATION_BUCKETS, metrics, MetricsRegistry } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'
-export { activeSpan, configureTrace, parseTraceParent, span, trace, traceFor, type ActiveSpan, type SpanAttributes, type SpanHandle, type SpanOptions, type SpanValue, type TraceDriver, type TraceFn, type TraceLevel, type TraceParent } from '../kernel/trace.ts'
-export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
+export {
+  configureTrace,
+  parseTraceParent,
+  span,
+  trace,
+  type SpanOptions,
+  type TraceDriver,
+  type TraceLevel
+} from '../kernel/trace.ts'
+export { acceptRequestId, currentRequestId, newRequestId, runWithRequestId } from '../kernel/log-context.ts'
 // The actor a plugin acts as when no editor started its work (decision 0008).
-export { pluginActor, pluginReader } from '../kernel/actor.ts'
+export { pluginActor } from '../kernel/actor.ts'
 // The actor of core's own work that no person started (decision 0006 point 14); contexts come from `systemContext`.
 export { systemActor } from '../kernel/actor.ts'
-export * from '../features/team/server/auth-loader.ts'
-// Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
-export { generateToken } from '../features/team/server/crypto.ts'
 export {
-  limitPasswordHashing,
-  verifyPassword,
-  type PasswordHashLine,
-  type PasswordHashOptions
-} from '../kernel/passwords.ts'
-export * from '../features/content-delivery/server/rebuild-trigger.ts'
-export * from '../kernel/errors.ts'
-export * from '../kernel/read-capped.ts'
+  createTeamAuth,
+  handleTeamAuth,
+  PUBLIC_AUTH_PATHS,
+  type TeamAuth,
+  type TeamOidcOptions,
+  type TeamOidcProvider,
+  type TeamOidcProviderId
+} from '../features/team/server/auth-loader.ts'
+export { limitPasswordHashing } from '../kernel/passwords.ts'
+export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
+export {
+  conflict,
+  forbidden,
+  INVALID_INPUT,
+  isShadeError,
+  notFound,
+  parseInput,
+  rateLimited,
+  refusedAction,
+  refusedPlugin,
+  refusedReason,
+  serviceUnavailable,
+  ShadeError,
+  unauthorized,
+  validation
+} from '../kernel/errors.ts'
+export { readCapped } from '../kernel/read-capped.ts'
 // One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
 export { isOwnNetwork } from '../kernel/internal-networks.ts'
-export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundPolicy, type OutboundSeams, type OutboundVerdict } from '../kernel/outbound.ts'
-export { networkRefusal, type NetworkRefusalReason } from '../kernel/plugins/capabilities/index.ts'
-export { isDeclaredHost, pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
-export * from '../features/media/server/images.ts'
-export * from '../kernel/permissions.ts'
-export * from '../kernel/protection/protection.ts'
-export * from '../kernel/protection/webhooks.ts'
-export * from '../features/preview/server/index.ts'
-// Trusted plugins' thread tasks (decision 0010 point 26): run through the context's port, made by the API.
-export { runThreadTask, THREAD_TASK_MAX_MEMORY_MB, THREAD_TASK_MAX_TIMEOUT_MS, THREAD_TASK_MEMORY_MB, THREAD_TASK_MIN_MEMORY_MB } from '../kernel/plugins/thread-tasks.ts'
-export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTaskRun, ThreadTasks } from '../kernel/ports.ts'
+export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundVerdict } from '../kernel/outbound.ts'
+export { networkRefusal } from '../kernel/plugins/capabilities/index.ts'
+
+export {
+  abandonIdempotent,
+  clientKey,
+  finishIdempotent,
+  hitRateLimit,
+  RATE_LIMIT_UNAVAILABLE,
+  startIdempotent
+} from '../kernel/protection/protection.ts'
+export { verifyWebhook, type WebhookScheme } from '../kernel/protection/webhooks.ts'
+export { createPreviewTokens } from '../features/preview/server/index.ts'
+export type { ErrorReporter, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTasks } from '../kernel/ports.ts'
 // The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
-export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
-export { CONNECTION_MAX_PER_PLUGIN, freeConnectionSlot, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
-export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
-export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
-// Circuit breakers for outside services (decision 0019 point 13).
+export type { ConnectionStatus } from '../kernel/ports.ts'
+export {
+  freeConnectionSlot,
+  sharedConnectionLimiter,
+  type WebSocketConnector,
+  type WebSocketPeer
+} from '../kernel/connections.ts'
+export { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
+export type {
+  Breakers,
+  BreakerState,
+  BreakerStatus,
+  Cache,
+  CoordinationPorts,
+  Counters,
+  Messages,
+  QueuedJob,
+  ShadeChannel,
+  ShadeMessage,
+  WorkQueue
+} from '../kernel/ports.ts'
 // The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
 export { clearEveryPluginCache, settleContentClears } from '../features/cache/server/index.ts'
-export { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, OUTBOUND_LIMIT_WINDOW_MS, OUTBOUND_THROTTLED_WINDOW_MS, useOutboundCounters, type OutboundUse } from '../kernel/outbound-limit.ts'
-export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
+export { useOutboundCounters } from '../kernel/outbound-limit.ts'
+// Circuit breakers for outside services (decision 0019 point 13).
+export {
+  BREAKER_FIRST_OPEN_MS,
+  BREAKER_JITTER,
+  BREAKER_KEEP_MS,
+  BREAKER_MAX_OPEN_MS,
+  BREAKER_MIN_FAILURES,
+  BREAKER_WINDOW_MS,
+  forgetOpenBreakers,
+  openBreakerIn,
+  throughBreaker,
+  useBreakers
+} from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
 export { checkDedupeKey, DEDUPE_TTL_MS, readMessage } from '../kernel/coordination/memory.ts'
 // Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
-export { follow, type Follower, type FollowOptions, type RereadCause } from '../kernel/coordination/follow.ts'
+export { follow, type Follower, type RereadCause } from '../kernel/coordination/follow.ts'
 // The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
-export { CRON_RECHECK_MS, dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, SCHEDULER_STOP_WAIT_MS, type ScheduledWork, type SchedulerOptions } from '../kernel/schedules/scheduler.ts'
-export { nextRun, parseCron, timeZoneProblem, type CronSchedule } from '../kernel/schedules/cron.ts'
+export { Scheduler, type ScheduledWork } from '../kernel/schedules/scheduler.ts'
+export { parseCron, timeZoneProblem } from '../kernel/schedules/cron.ts'
 // Plugins' processes (decision 0010 point 16): the worker container role's supervisor, and their status for the
 // Plugins page with an admin's Restart.
 export {
-  noMemoryLeft,
-  PROCESS_DEFAULTS,
-  PROCESS_HEARTBEAT_MS,
-  PROCESS_LEASE_TTL_MS,
-  processLeaseName,
   ProcessSupervisor,
   withProcessDefaults,
-  type PluginProcess,
   type ProcessCrash,
-  type ProcessStatus,
-  type ProcessStatusChange,
   type ProcessThread,
   type ProcessThreadSpec,
-  type SupervisorOptions,
   type ThreadFactory,
   type WantedProcess
 } from '../kernel/processes/supervisor.ts'
 export type { ProcessParams } from '../kernel/plugins/capabilities/index.ts'
 export {
   listProcessStatus,
-  PROCESS_STATUS_PURGE_SCHEDULE,
   PROCESS_STATUS_TOUCH_MS,
-  processHealthOf,
   processRestartRequests,
-  purgeProcessStatus,
   recordProcessStatus,
   requestProcessRestart,
-  touchProcessStatus,
-  type ProcessStatusView
+  touchProcessStatus
 } from '../features/plugin-manager/server/process-status.ts'
-export {
-  HEALTH_CHECK_TIMEOUT_MS,
-  listPluginHealth,
-  pluginHealthSchedule,
-  runHealthChecks,
-  type HealthCheckHost
-} from '../features/plugin-manager/server/health.ts'
+export { listPluginHealth, pluginHealthSchedule } from '../features/plugin-manager/server/health.ts'
 // Core features' health and the outside services (decision 0004 point 20.6, decision 0019 point 13.10).
-export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../features/health/server/measures.ts'
-export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/health/server/feature-health.ts'
+export { recordScheduleRun } from '../features/health/server/measures.ts'
+export { featureHealthSchedule, listFeatureHealth } from '../features/health/server/feature-health.ts'
 // The OAuth2 client (decision 0049 point 9.9, batch C2): the admin's connect, callback and disconnect.
-export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../features/plugin-manager/server/oauth.ts'
-export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/plugin-manager/server/oauth.ts'
+export {
+  rotateSecrets,
+  secretsRotationStatus,
+  RESEAL_BATCH_SIZE,
+  type RotateSecretsResult
+} from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
-export type { HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
-export type { FeatureHealth } from '../features/health/shared/health.ts'
-export * from '../features/ai/server/ai-changes.ts'
-export * from '../features/audit/server/audit.ts'
-export * from '../features/audit/server/refusals.ts'
-export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'
+
+export { listAiChanges, revertAiChange } from '../features/ai/server/ai-changes.ts'
+export { listAudit, listAuditActions, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export { recordRefusal } from '../features/audit/server/refusals.ts'
+
 export { publicCollectionSchemas } from '../features/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
@@ -135,99 +189,344 @@ export {
   publishEntry,
   restoreEntryVersion,
   saveEntry,
-  unpublishEntry,
-  type EntryListOptions,
-  type PublishedEntryListOptions
+  unpublishEntry
 } from '../features/entries/server/collections.ts'
 // Who else has an entry open (decision 0010 point 24): the admin's editors, on team members' screens.
-export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../features/presence/server/presence.ts'
+export {
+  entryPresence,
+  entrySavedBy,
+  heartbeatEntry,
+  leaveEntry,
+  presenceChannel,
+  type PresentMember
+} from '../features/presence/server/presence.ts'
 // The trash (decision 0005 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
 export { purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
 export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
-// Importing entries into one collection (decision 0005 point 15).
-export * from '../features/content-delivery/server/frontends.ts'
-export * from '../features/content-delivery/server/previews.ts'
-export * from '../features/content-delivery/server/purge-targets.ts'
-export * from '../features/media/server/media.ts'
+export {
+  createFrontend,
+  deleteFrontend,
+  frontendOrigins,
+  listFrontends,
+  reportFrontendBuild,
+  updateFrontend
+} from '../features/content-delivery/server/frontends.ts'
+export {
+  createEntryPreview,
+  listPreviewShares,
+  previewFrontends,
+  readContentPreview,
+  revokePreviewShare
+} from '../features/content-delivery/server/previews.ts'
+export {
+  clearCachesNow,
+  createPurgeTarget,
+  deletePurgeTarget,
+  listPurgeTargets,
+  testPurgeTarget
+} from '../features/content-delivery/server/purge-targets.ts'
+export {
+  cropMedia,
+  getMedia,
+  getMediaUsage,
+  listMedia,
+  replaceMedia,
+  updateMedia,
+  uploadMedia
+} from '../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
-// The media references in a tree (a json field's scanner), for the apps.
-export { findMediaReferences } from '../fields/references.ts'
-export * from '../features/content-delivery/server/public.ts'
-export * from '../features/content-delivery/server/read-api.ts'
-export * from '../features/content-delivery/server/rebuild.ts'
-export * from '../features/paths/server/index.ts'
-export * from '../features/settings/server/settings.ts'
-export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, setFeature } from '../features/settings/server/features.ts'
-export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../features/settings/server/maintenance.ts'
+export { getPublicMedia, getPublicSite, readPluginModel } from '../features/content-delivery/server/public.ts'
+export {
+  matchPluginRead,
+  pluginReadPath,
+  pluginReadRoutes,
+  READ_CONTENT_TYPES
+} from '../features/content-delivery/server/read-api.ts'
+
+export {
+  getLanguages,
+  getPublicSettings,
+  getSettings,
+  readSiteSettings,
+  updateSettings,
+  withSettingsRead
+} from '../features/settings/server/settings.ts'
+export { listFeatures, refreshFeatureSwitch, resumeFeature, setFeature } from '../features/settings/server/features.ts'
+export {
+  getMaintenance,
+  refreshMaintenance,
+  setMaintenanceMode,
+  switchMaintenanceAsSystem
+} from '../features/settings/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
-export * from '../features/team/server/team.ts'
-export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenRequestLog } from '../features/team/server/token-requests.ts'
-export * from '../features/team/server/roles.ts'
+export {
+  allowPasskeyAddition,
+  assertPasskeyAdditionAllowed,
+  changePassword,
+  confirmTwoFactor,
+  createApiToken,
+  createTeamMember,
+  deleteTeamMember,
+  describeTeamOidc,
+  disableTwoFactor,
+  getCurrentTeamMember,
+  listApiTokens,
+  listAutomationActions,
+  listTeamMembers,
+  oidcSignInFailed,
+  resetTwoFactor,
+  resolveApiTokenUse,
+  resolveSession,
+  revokeApiToken,
+  setOwnLocale,
+  signIn,
+  signOut,
+  startOidcSignIn,
+  startTwoFactor,
+  teamSessionId,
+  updateOwnProfile,
+  updateTeamMember,
+  verifyTwoFactor
+} from '../features/team/server/team.ts'
+export { createTokenRequestLog, listTokenRequests, type TokenRequestLog } from '../features/team/server/token-requests.ts'
+export {
+  createCustomRole,
+  deleteCustomRole,
+  explainPermission,
+  listAssignableActions,
+  listBuiltInRoles,
+  listCustomRoles,
+  listGivableRoles,
+  loadCustomRoles,
+  syncPluginRoles,
+  updateCustomRole
+} from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
 export { teamMemberNames } from '../features/team/server/directory.ts'
-export * from '../features/team/server/password-links.ts'
+export {
+  confirmEmailChange,
+  requestEmailChange,
+  requestPasswordReset,
+  resetPasswordWithLink,
+  sendInvitation
+} from '../features/team/server/password-links.ts'
 // The one way a copy of the instance's data leaves it (decision 0003 point 10), and its producers (`backupDataProducer`).
-export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../features/team/server/take-data.ts'
-export { auditDataProducer, AUDIT_EXPORTS_PER_DAY } from '../features/team/server/audit-export.ts'
-export * from '../features/media/server/files/index.ts'
+export {
+  confirmTakeData,
+  dataProducerOf,
+  startTakeData,
+  takeDataFactors,
+  takeDataPasskeyOptions,
+  takeDataResult,
+  type DataProducer
+} from '../features/team/server/take-data.ts'
+export { auditDataProducer } from '../features/team/server/audit-export.ts'
+export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../features/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/plugin-manager/server/outbound-limits.ts'
-export * from '../features/plugin-manager/server/plugins.ts'
-export * from '../kernel/vault.ts'
-export * from '../features/plugin-manager/server/turn-off.ts'
-export * from '../features/plugin-manager/server/untrusted.ts'
-export * from '../features/plugin-manager/server/signatures.ts'
-export * from '../features/plugin-manager/server/packages.ts'
-export { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../features/plugin-manager/server/package-versions.ts'
-export * from '../features/plugin-manager/server/plugin-pages.ts'
-export * from '../features/plugin-manager/server/admin-parts.ts'
-export { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue, type CatalogueConfig } from '../features/plugin-manager/server/catalogue.ts'
-export { instanceTrust, pluginTrustView, type InstanceTrustConfig } from '../features/plugin-manager/server/trust-info.ts'
+export {
+  getSwitches,
+  listPlugins,
+  readPluginSettings,
+  refreshPluginSwitch,
+  updatePluginSettings
+} from '../features/plugin-manager/server/plugins.ts'
+export { createVault, openSealed, type Vault } from '../kernel/vault.ts'
+export {
+  deletePluginBackup,
+  exportPluginData,
+  getPluginBackup,
+  getPluginImpact,
+  listPluginBackups,
+  setPluginEnabled,
+  turnOffPlugin,
+  uninstallPlugin
+} from '../features/plugin-manager/server/turn-off.ts'
+export {
+  allowedHostsOf,
+  checkSandboxPackage,
+  exportUntrustedPluginData,
+  getUntrustedPluginSettings,
+  installSandboxPackage,
+  listUntrustedPluginRows,
+  removeUntrustedPlugin,
+  sandboxCall,
+  stopUntrustedPlugin,
+  untrustedPluginOf,
+  untrustedPluginsVersion,
+  untrustedSwitchState,
+  updateUntrustedPluginSettings,
+  type BridgeContext,
+  type SandboxCaller,
+  type SandboxRouteRequest
+} from '../features/plugin-manager/server/untrusted.ts'
+export {
+  generatePluginKeys,
+  parseTrustedKeys,
+  signPluginFile,
+  type TrustedPluginKey
+} from '../features/plugin-manager/server/signatures.ts'
+export {
+  describeUnlisted,
+  hasUnlistedCapabilities,
+  inspectPluginPackage,
+  inspectPluginPackages,
+  installPluginPackage,
+  installPluginPackages,
+  latestRestartRequest,
+  pluginPackageFile,
+  pluginPackagesAdmin,
+  pluginPackagesForStart,
+  pluginPackagesSite,
+  removePluginPackage,
+  requestRestart,
+  unlistedAdminPlaces,
+  unlistedCapabilities,
+  type LoadedPluginPackage
+} from '../features/plugin-manager/server/packages.ts'
+export {
+  keptPackageSwitch,
+  listPluginPackages,
+  stagedToSwitchIn,
+  switchInStagedPackages,
+  switchToKeptPackage,
+  type PackageTrustSettings
+} from '../features/plugin-manager/server/package-versions.ts'
+export {
+  getUntrustedPluginPage,
+  listUntrustedPluginPages,
+  saveUntrustedPluginPage
+} from '../features/plugin-manager/server/plugin-pages.ts'
+export { adminFrameOrigins, pluginHasAdminPart } from '../features/plugin-manager/server/admin-parts.ts'
+export { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue } from '../features/plugin-manager/server/catalogue.ts'
+export { instanceTrust } from '../features/plugin-manager/server/trust-info.ts'
 // The approval flow (decision 0007 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
-export { approvalPasskeyOptions, approvalReview, approvePluginPackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokePluginApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../features/plugin-manager/server/approvals.ts'
-export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../features/plugin-manager/server/approval-checks.ts'
-export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories.ts'
+export {
+  approvalPasskeyOptions,
+  approvalReview,
+  approvePluginPackage,
+  discardPendingApproval,
+  listPendingApprovals,
+  reauthenticateForApproval,
+  revokePluginApproval,
+  submitForApproval,
+  teamIdentity
+} from '../features/plugin-manager/server/approvals.ts'
+
 // Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
-export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities.ts'
-// Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
-export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
+export {
+  capabilityActive,
+  capabilityStates,
+  declaredCapabilities,
+  setOptionalCapability
+} from '../features/plugin-manager/server/capabilities.ts'
 // Usage limits per instance (decision 0002 point 17): the operator's limits, the Usage card and the counts.
-export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../features/limits/server/index.ts'
+export { countRequest, getUsage, setLimits, usageForMetrics } from '../features/limits/server/index.ts'
 // The System status page (decision 0019 point 11.8): one collector over queues, the worker, sizes, backups and emails.
-export { getSystemStatus, type SystemStatusOptions } from '../features/status/server/index.ts'
+export { getSystemStatus } from '../features/status/server/index.ts'
 // Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
-export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../features/backups/server/index.ts'
+export { backupDataProducer, listDownloadableBackups } from '../features/backups/server/index.ts'
 // Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
-export { importContent, instanceDataProducer, startContentExport, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportParts } from '../features/instance-export/server/index.ts'
+export {
+  importContent,
+  instanceDataProducer,
+  startContentExport,
+  type ContentExportParts,
+  type ContentImportResult,
+  type ContentImportSource,
+  type InstanceExport
+} from '../features/instance-export/server/index.ts'
 // Updates (decision 0002 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
 export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../features/upgrades/server/index.ts'
-export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
-// Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
-export { pluginFiles } from '../features/files/server/index.ts'
-// Notifications (decision 0010 point 25): at once or at a set time; the worker sends what is due.
-export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '../features/notify/server/index.ts'
-export * from '../features/data/server/sources.ts'
-export * from '../features/email/server/email.ts'
-export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../features/email/server/events.ts'
-export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../features/email/server/templates.ts'
-export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
+export {
+  backupSchedules,
+  checkBackup,
+  requestBackupNow,
+  emptyDatabase,
+  erasuresSince,
+  getBackupOverview,
+  getBackupStatus,
+  isDatabaseEmpty,
+  listBackups,
+  missingMediaKeys,
+  parseBackupKey,
+  readMediaKeys,
+  restoreBackup,
+  runBackup,
+  updateBackupSettings,
+  verifyRestored,
+  type BackupEnvironment,
+  type BackupOptions,
+  type BackupTarget,
+  type RehearsalOptions,
+  type RestoredChecks,
+  type RestoreSource
+} from '../features/backups/server/index.ts'
+export { dataSourceShape, resolveDataSource } from '../features/data/server/sources.ts'
+export {
+  getEmailSettings,
+  listEmailLog,
+  renewEmailWebhook,
+  sendTestEmail,
+  updateEmailSettings
+} from '../features/email/server/email.ts'
+export { handleEmailWebhook } from '../features/email/server/events.ts'
+export {
+  listEmailTemplates,
+  resetEmailTemplate,
+  sendEmailTemplateTest,
+  updateEmailTemplate
+} from '../features/email/server/templates.ts'
+export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
-export * from '../business/time-rules/server/time-rules.ts'
-export * from '../features/accounts/server/accounts.ts'
-export * from '../features/accounts/server/auth-loader.ts'
+
+export {
+  deleteAccount,
+  getAccountSettings,
+  isAccountsOn,
+  listAccounts,
+  resendAccountConfirmation,
+  sendAccountMail,
+  sendAccountPasswordLink,
+  signOutAccount,
+  updateAccount,
+  updateAccountSettings
+} from '../features/accounts/server/accounts.ts'
+export {
+  confirmAccountAddress,
+  createAccountAuth,
+  deleteOwnAccount,
+  readAccountSession,
+  requestAccountPasswordReset,
+  resetAccountPassword,
+  resolveAccountSession,
+  sendAccountConfirmation,
+  signInAccount,
+  signOutAccountSession,
+  signUpAccount,
+  type AccountAuth
+} from '../features/accounts/server/auth-loader.ts'
 export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../features/accounts/server/organisations.ts'
-export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../features/accounts/server/roles.ts'
-export { confirmContact, findOrAddContact, getContact, listContacts } from '../business/contacts/server/contacts.ts'
+export {
+  changeOrganisationRole,
+  organisationRoles,
+  giveAccountRole,
+  listAccountRoleOptions,
+  listAccountRoleGrants,
+  takeAccountRole,
+  accountRolesFor
+} from '../features/accounts/server/roles.ts'
+export { getContact, listContacts } from '../business/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0055 point 7.3): the Locations screen's services.
-export { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../business/locations/server/locations.ts'
+export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'
 // Tax (decision 0055 point 7.6): the VAT rates screen's services, the VIES switch and the One-Stop-Shop report.
-export { listVatRates, setVatRate, vatRatesAt } from '../business/tax/server/rates.ts'
-export { checkVatNumber, setTaxSeams, setVatNumberCheck } from '../business/tax/server/vies.ts'
+export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
+export { setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0005 point 12).
-export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
+export { rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 // Background data migrations (decision 0002 point 6.1): the worker queues them at start; Settings shows and steers them.
@@ -236,24 +535,91 @@ export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue
 // The event bus's failed deliveries, which admins send again (decision 0051 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
 // Channels (decision 0056): the Channels screen's services, and a plugin's messages to the team's chats.
-export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../features/channels/server/index.ts'
+export {
+  createChannel,
+  deleteChannel,
+  listChannelDeliveries,
+  listChannelKinds,
+  listChannels,
+  resendChannelDelivery,
+  sendTestMessage,
+  updateChannel
+} from '../features/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
-export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
+export {
+  createWebhookEndpoint,
+  deleteWebhookEndpoint,
+  listWebhookDeliveries,
+  listWebhookEndpoints,
+  listWebhookEvents,
+  resendWebhookDelivery,
+  updateWebhookEndpoint
+} from '../features/webhooks/server/index.ts'
 // The client's programs (decision 0002 point 14): the Programs screen's programs, and their tokens.
-export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../features/programs/server/index.ts'
+export {
+  approveProgram,
+  listPrograms,
+  registerProgram,
+  revokeProgram,
+  programApprovalFactors,
+  programHostState,
+  programLogs,
+  programMetrics,
+  programPasskeyOptions,
+  startProgram,
+  stopProgram
+} from '../features/programs/server/index.ts'
 // The host of the client's programs (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
-export { ProgramHostError, type HostedProgram, type HostedProgramStatus, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '../kernel/ports.ts'
+export {
+  ProgramHostError,
+  type HostedProgram,
+  type PersonalDataSubject,
+  type ProgramHost,
+  type ProgramHostCall,
+  type ProgramHostErrorCode,
+  type ProgramMetricSample
+} from '../kernel/ports.ts'
 // Realtime updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
-export { matchSocket, realtimeChannel, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/index.ts'
-export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
-export * from '../features/retention/server/retention.ts'
-export * from '../features/dashboard/server/dashboard.ts'
+export {
+  matchSocket,
+  realtimeChannel,
+  socketChannel,
+  socketEnvelope,
+  SOCKET_CLOSE,
+  SOCKET_LIMITS,
+  type PluginSocket,
+  type SocketConnection,
+  type SocketRequest
+} from '../features/realtime/server/index.ts'
+export { QueueConsumer } from '../kernel/queue/consumer.ts'
+export { getRetention, previewPurge, purgeExpired, updateRetention } from '../features/retention/server/retention.ts'
+export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../features/dashboard/server/dashboard.ts'
 export { editedLately } from '../features/dashboard/server/edited-lately.ts'
-export * from '../features/consent/server/consent.ts'
-export { eraseConsentReceipts, findConsentReceipts, listConsentConfigurations, RECEIPT_DAYS, storeConsentReceipt } from '../features/consent/server/proof.ts'
-export * from '../features/privacy/server/privacy.ts'
-export * from '../features/errors/server/errors.ts'
-export * from '../features/errors/server/alerts.ts'
-export * from '../features/errors/server/background.ts'
+
+export {
+  eraseConsentReceipts,
+  findConsentReceipts,
+  listConsentConfigurations,
+  storeConsentReceipt
+} from '../features/consent/server/proof.ts'
+export { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../features/privacy/server/privacy.ts'
+export {
+  countErrorGroupsOpenedSince,
+  listErrors,
+  recordError,
+  recordPermissionRefusal,
+  reportPluginPartError,
+  reportSiteError,
+  setErrorResolved,
+  type ErrorReport
+} from '../features/errors/server/errors.ts'
+export { burst, getAlertRules, listAlerts, registerAlertRule, updateAlertRules } from '../features/errors/server/alerts.ts'
+export {
+  backgroundWorkStatus,
+  reportMissingWorker,
+  WORKER_HEARTBEAT_EVERY_MS,
+  workerHeartbeatFresh,
+  writeWorkerHeartbeat
+} from '../features/errors/server/background.ts'
 // Core's own schedules, registered by each feature (review kernel 3), for the worker.
-export { coreSchedules, registerCoreSchedule, type CoreScheduleEnvironment } from '../kernel/schedules/registry.ts'
+export { coreSchedules } from '../kernel/schedules/registry.ts'
