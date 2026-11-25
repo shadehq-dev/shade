@@ -53,14 +53,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
   }
 }, { failed: 'contentDelivery.purge.saveFailed' })
 
-async function copySecret() {
-  try {
-    await navigator.clipboard.writeText(secret.value ?? '')
-    toast.add({ title: t('contentDelivery.purge.copied'), color: 'success' })
-  } catch {
-    toast.add({ title: t('contentDelivery.purge.copyFailed'), color: 'warning' })
-  }
-}
+const copySecret = useCopy(secret, { copied: () => t('contentDelivery.purge.copied'), failed: () => t('contentDelivery.purge.copyFailed') })
 
 /** The target being tested, for its button's spinner. */
 const testing = ref<string | null>(null)

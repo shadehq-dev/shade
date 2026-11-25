@@ -17,7 +17,6 @@ useSeoMeta({ title: () => t('programs.title') })
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const toast = useToast()
-const confirm = useConfirm()
 const can = useCan()
 
 const { data: programs, error, refresh: refreshPrograms } = await useFetch<ProgramView[]>('/api/programs', { default: () => [] })
@@ -96,22 +95,20 @@ async function approved() {
   await refresh()
 }
 
-async function revoke(program: ProgramView) {
-  const ok = await confirm({
+const { run: revoke } = useConfirmedAction<ProgramView>({
+  confirm: program => ({
     title: t('programs.revokeTitle', { name: program.name }),
     description: t('programs.revokeDescription'),
     confirmLabel: t('programs.revoke'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (program) => {
     await $fetch(`/api/programs/${encodeURIComponent(program.name)}/revoke`, { method: 'POST' })
-    toast.add({ title: t('programs.revoked', { name: program.name }), color: 'success' })
-    await refresh()
-  } catch (failure) {
-    toast.add({ title: t('programs.revokeFailed'), description: apiErrorMessage(failure), color: 'error' })
-  }
-}
+  },
+  done: program => t('programs.revoked', { name: program.name }),
+  failed: () => t('programs.revokeFailed'),
+  refresh
+})
 
 /** The program whose log and use are open. */
 const watching = ref<string | null>(null)

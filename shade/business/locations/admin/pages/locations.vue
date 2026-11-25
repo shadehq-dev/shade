@@ -18,7 +18,6 @@ const canChange = computed(() => can('settings.update'))
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const toast = useToast()
-const confirm = useConfirm()
 
 const { data: locations, error, refresh } = await useFetch<Location[]>('/api/locations', { default: () => [] })
 
@@ -66,30 +65,25 @@ const { busy: saving, run: save } = useApiAction(async () => {
 }, { failed: 'locations.saveFailed', form })
 
 /** Loads the location as it is now into the form; what was changed here goes. */
-async function reloadForm() {
-  const id = editing.value?.id
-  await refresh()
-  const current = locations.value.find(location => location.id === id)
-  if (current) openForm(current)
-  else formOpen.value = false
-}
+const reload = useReloadedEditor(refresh, (id: string | undefined) => locations.value.find(location => location.id === id), openForm, () => {
+  formOpen.value = false
+})
+const reloadForm = () => reload(editing.value?.id)
 
-async function remove(location: Location) {
-  const ok = await confirm({
+const { run: remove } = useConfirmedAction<Location>({
+  confirm: location => ({
     title: t('locations.removeTitle', { name: location.name }),
     description: t(location.main ? 'locations.removeMainDescription' : 'locations.removeDescription'),
     confirmLabel: t('locations.remove'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (location) => {
     await $fetch(`/api/locations/${location.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('locations.removed'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('locations.removeFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: () => t('locations.removed'),
+  failed: () => t('locations.removeFailed'),
+  refresh
+})
 
 const columns = computed<TableColumn<Location>[]>(() => [
   {

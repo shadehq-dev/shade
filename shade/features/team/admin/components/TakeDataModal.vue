@@ -32,7 +32,6 @@ const emit = defineEmits<{ close: [], factors: [TakeDataFactors] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const passkeys = usePasskeyAssertion()
 const open = ref(true)
 watch(open, (value) => {
   if (!value) emit('close')
@@ -41,10 +40,9 @@ watch(open, (value) => {
 const base = computed(() => `/api/instance/data/${encodeURIComponent(props.kind)}`)
 const factors = ref<TakeDataFactors | null>(null)
 const loadError = ref<string | null>(null)
-const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
-const code = ref('')
 const busy = ref(false)
+const { method, code, secondFactor } = useSecondFactor(() => `${base.value}/options`, () => t('team.takeData.passkeyFailed'))
 const done = ref<TakeDataResult | null>(null)
 
 onMounted(async () => {
@@ -59,18 +57,6 @@ onMounted(async () => {
 
 const hasSecondFactor = computed(() => !!factors.value && (factors.value.twoFactor || factors.value.passkey))
 const ready = computed(() => hasSecondFactor.value && !props.blocked && !!password.value && (method.value === 'passkey' || !!code.value.trim()))
-
-/** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
-async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
-  if (method.value === 'code') return { code: code.value.trim() }
-  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>(`${base.value}/options`, { method: 'POST' })
-  const assertion = await passkeys.assert(options)
-  if (!assertion) {
-    toast.add({ title: t('team.takeData.passkeyFailed'), color: 'error' })
-    return null
-  }
-  return { passkey: assertion }
-}
 
 /** A form post the browser answers with a file to save: the copy streams to disk instead of into memory. */
 function saveWith(ticket: string) {

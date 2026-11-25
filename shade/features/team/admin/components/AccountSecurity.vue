@@ -10,7 +10,6 @@ import type { Passkey } from '../composables/usePasskeys'
  */
 const { t } = useI18n()
 const toast = useToast()
-const confirm = useConfirm()
 const { teamMember, fetch: refreshUser } = useSession()
 const passkeys = usePasskeys()
 
@@ -153,21 +152,17 @@ async function saveRename(key: Passkey) {
   }
 }
 
-async function removeKey(key: Passkey) {
-  const ok = await confirm({
+const { run: removeKey } = useConfirmedAction<Passkey>({
+  confirm: key => ({
     title: t('team.security.removePasskeyTitle', { name: key.name || t('team.security.defaultPasskeyName') }),
     description: t('team.security.removePasskeyDescription'),
     confirmLabel: t('common.actions.remove'),
     danger: true
-  })
-  if (!ok) return
-  try {
-    await passkeys.remove(key.id)
-    await loadKeys()
-  } catch (error) {
-    toast.add({ title: t('team.security.passkeyRemoveFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  }),
+  request: key => passkeys.remove(key.id),
+  failed: () => t('team.security.passkeyRemoveFailed'),
+  refresh: loadKeys
+})
 
 onMounted(async () => {
   await Promise.all([loadKeys(), refreshUser({ force: true })])

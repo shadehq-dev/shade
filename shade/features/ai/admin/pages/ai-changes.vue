@@ -15,7 +15,6 @@ definePageMeta({ can: 'content.read' })
  */
 const { t } = useI18n()
 const toast = useToast()
-const confirm = useConfirm()
 const can = useCan()
 const { bySlug } = useCollections()
 useSeoMeta({ title: () => t('ai.changes.title') })
@@ -59,22 +58,20 @@ async function publish(change: AiChange) {
   }
 }
 
-async function revert(change: AiChange) {
-  const ok = await confirm({
+const { run: revert } = useConfirmedAction<AiChange>({
+  confirm: change => ({
     title: t('ai.changes.revert.title', { title: change.title }),
     description: t('ai.changes.revert.description'),
     confirmLabel: t('ai.changes.actions.revert'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (change) => {
     await $fetch(`/api/ai-changes/${change.versionId}/revert`, { method: 'POST', query: { collection: change.collection } })
-    toast.add({ title: t('ai.changes.revert.done'), color: 'success' })
-    await refresh()
-  } catch (error) {
-    toast.add({ title: t('ai.changes.revert.failed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: () => t('ai.changes.revert.done'),
+  failed: () => t('ai.changes.revert.failed'),
+  refresh
+})
 
 function rowActions(change: AiChange): DropdownMenuItem[] {
   return [

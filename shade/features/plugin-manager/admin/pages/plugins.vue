@@ -118,22 +118,19 @@ async function onUninstalled() {
   await Promise.all([refresh(), refreshBackups()])
 }
 
-const confirm = useConfirm()
-async function deleteBackup(backup: PluginBackupSummary) {
-  const ok = await confirm({
+const { run: deleteBackup } = useConfirmedAction<PluginBackupSummary>({
+  confirm: backup => ({
     title: t('pluginManager.backups.deleteTitle', { name: titleNamed(backup.plugin) }),
     description: t('pluginManager.backups.deleteDescription'),
     confirmLabel: t('common.actions.delete'),
     danger: true
-  })
-  if (!ok) return
-  try {
+  }),
+  request: async (backup) => {
     await $fetch(`/api/plugins/catalog/backups/${backup.id}`, { method: 'DELETE' })
-    await refreshBackups()
-  } catch (error) {
-    toast.add({ title: t('pluginManager.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  failed: () => t('pluginManager.backups.deleteFailed'),
+  refresh: refreshBackups
+})
 
 /** Where a capability is set up: its screen, named after it (accounts: `/accounts`). */
 const settingsPath = (capability: string) => (capability === 'accounts' ? '/accounts' : `/${capability}`)

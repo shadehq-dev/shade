@@ -28,7 +28,6 @@ const roleName = useRoleName()
 const nameOf = useActionLabel()
 const text = (value: string) => (te(value) ? t(value) : value)
 const toast = useToast()
-const confirm = useConfirm()
 
 useSeoMeta({ title: () => t('team.customRoles.pageTitle') })
 
@@ -131,25 +130,20 @@ const { busy: saving, run: save } = useApiAction(async () => {
 }, { failed: 'team.customRoles.saveFailed' })
 
 /** Reads the role again after someone else saved it: the changes made in the dialog go. */
-async function reloadRole() {
-  const key = editing.value?.key
-  await refresh()
-  const fresh = roles.value.find(role => role.key === key)
-  if (fresh) startEdit(fresh)
-  else open.value = false
-}
+const reload = useReloadedEditor(refresh, (key: string | undefined) => roles.value.find(role => role.key === key), startEdit, () => {
+  open.value = false
+})
+const reloadRole = () => reload(editing.value?.key)
 
-async function remove(role: CustomRole) {
-  const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: roleName(role) }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
-  if (!ok) return
-  try {
+const { run: remove } = useConfirmedAction<CustomRole>({
+  confirm: role => ({ title: t('team.customRoles.deleteTitle', { name: roleName(role) }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true }),
+  request: async (role) => {
     await $fetch(`/api/roles/${role.key}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('team.customRoles.deleted', { name: roleName(role) }), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('team.customRoles.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
-}
+  },
+  done: role => t('team.customRoles.deleted', { name: roleName(role) }),
+  failed: () => t('team.customRoles.deleteFailed'),
+  refresh
+})
 
 // "Why can't they?": a member and an action, answered by the API with `decide`'s reason.
 // The team searched on the server as the admin types (name or email), 20 at a time.

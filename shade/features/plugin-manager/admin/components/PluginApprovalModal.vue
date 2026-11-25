@@ -24,15 +24,13 @@ const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const passkeys = usePasskeyAssertion()
 
 const review = ref<Review | null>(null)
 const loadError = ref<string | null>(null)
 const acknowledged = ref<string[]>([])
-const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
-const code = ref('')
 const busy = ref(false)
+const { method, code, secondFactor } = useSecondFactor('/api/plugins/approvals/reauthenticate/options', () => t('pluginManager.approval.passkeyFailed'))
 
 onMounted(async () => {
   try {
@@ -50,18 +48,6 @@ const findingWords = (finding: ApprovalFinding) => t(`pluginManager.approval.fin
 const findingItems = computed(() => (review.value?.checks.findings ?? []).map(finding => ({ label: findingWords(finding), value: finding.id })))
 const allAcknowledged = computed(() => (review.value?.checks.findings ?? []).every(finding => acknowledged.value.includes(finding.id)))
 const ready = computed(() => allAcknowledged.value && !!password.value && (method.value === 'passkey' || !!code.value.trim()))
-
-/** The second factor: the code typed, or a passkey assertion for a fresh challenge. */
-async function secondFactor(): Promise<{ code: string } | { passkey: Record<string, unknown> } | null> {
-  if (method.value === 'code') return { code: code.value.trim() }
-  const options = await $fetch<Parameters<typeof passkeys.assert>[0]>('/api/plugins/approvals/reauthenticate/options', { method: 'POST' })
-  const assertion = await passkeys.assert(options)
-  if (!assertion) {
-    toast.add({ title: t('pluginManager.approval.passkeyFailed'), color: 'error' })
-    return null
-  }
-  return { passkey: assertion }
-}
 
 async function approve(capabilities: Record<string, { on: boolean }>) {
   if (!review.value?.summary) return

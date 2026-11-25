@@ -10,7 +10,6 @@ import type { Paginated } from '../../../../kernel/common'
  */
 const { t } = useI18n()
 const toast = useToast()
-const confirm = useConfirm()
 const page = ref(1)
 const { data, error, refresh } = await useFetch<Paginated<EmailSuppression>>('/api/email/suppressions', {
   query: computed(() => ({ page: page.value, perPage: 20 })),
@@ -33,21 +32,19 @@ async function block() {
   }
 }
 
-async function unblock(entry: EmailSuppression) {
-  const sure = await confirm({
+const { run: unblock } = useConfirmedAction<EmailSuppression>({
+  confirm: entry => ({
     title: t('email.suppressions.unblockTitle', { address: entry.address }),
     description: t(entry.reason === 'complaint' ? 'email.suppressions.unblockComplaint' : 'email.suppressions.unblockDescription'),
     confirmLabel: t('email.suppressions.unblock')
-  })
-  if (!sure) return
-  try {
+  }),
+  request: async (entry) => {
     await $fetch(`/api/email/suppressions/${entry.id}`, { method: 'DELETE' })
-    toast.add({ title: t('email.suppressions.unblocked'), color: 'success' })
-    await refresh()
-  } catch (failure) {
-    toast.add({ title: t('email.suppressions.unblockFailed'), description: apiErrorMessage(failure), color: 'error' })
-  }
-}
+  },
+  done: () => t('email.suppressions.unblocked'),
+  failed: () => t('email.suppressions.unblockFailed'),
+  refresh
+})
 
 const UButton = resolveComponent('UButton')
 const reasonOf = (row: EmailSuppression) => t(`email.suppressions.reasons.${row.reason}`)

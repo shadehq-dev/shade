@@ -57,7 +57,6 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
   refresh: () => Promise<void>
 ) {
   const toast = useToast()
-  const confirm = useConfirm()
   const UBadge = resolveComponent('UBadge')
   const RelativeTime = resolveComponent('RelativeTime')
 
@@ -116,35 +115,31 @@ export function useDeliveryLog<Target extends DeliveryTarget, Delivery extends L
     ])
   }
 
-  async function copySecret(secret: string) {
-    try {
-      await navigator.clipboard.writeText(secret)
-      toast.add({ title: texts.copied(), color: 'success' })
-    } catch {
-      toast.add({ title: texts.copyFailed(), color: 'warning' })
-    }
+  const secret = ref('')
+  const copy = useCopy(secret, { copied: texts.copied, failed: texts.copyFailed })
+  function copySecret(value: string) {
+    secret.value = value
+    return copy()
   }
 
   /** Loads target `id` as it is now into its form (`open`); `close` when it was removed meanwhile. */
-  async function reloadForm(id: string | undefined, open: (target: Target) => void, close: () => void) {
-    await refresh()
-    const current = list.value.find(target => target.id === id)
-    if (current) open(current)
-    else close()
+  function reloadForm(id: string | undefined, open: (target: Target) => void, close: () => void) {
+    return useReloadedEditor(refresh, (found: string | undefined) => list.value.find(target => target.id === found), open, close)(id)
   }
 
   /** Removes a target and its log once confirmed; `title` is the question, naming it. */
-  async function remove(target: Target, title: string) {
-    const ok = await confirm({ title, description: texts.removeDescription(), confirmLabel: texts.remove(), danger: true })
-    if (!ok) return
-    try {
+  const removal = useConfirmedAction<{ target: Target, title: string }>({
+    confirm: ({ title }) => ({ title, description: texts.removeDescription(), confirmLabel: texts.remove(), danger: true }),
+    request: async ({ target }) => {
       await $fetch(`${base}/${target.id}`, { method: 'DELETE' })
       if (logOf.value?.id === target.id) logOf.value = null
-      await refresh()
-      toast.add({ title: texts.removed(), color: 'success' })
-    } catch (error) {
-      toast.add({ title: texts.removeFailed(), description: apiErrorMessage(error), color: 'error' })
-    }
+    },
+    done: () => texts.removed(),
+    failed: texts.removeFailed,
+    refresh
+  })
+  async function remove(target: Target, title: string) {
+    await removal.run({ target, title })
   }
 
   return { logOf, log, logPage, loadingLog, loadLog, openLog, resend, lastDeliveryCell, statusCell, copySecret, reloadForm, remove }
