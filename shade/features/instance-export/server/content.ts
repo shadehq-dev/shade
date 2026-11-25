@@ -83,7 +83,7 @@ function partsOf(plan: ExportPlan, plugins: string[]): ContentExportParts {
 }
 
 /** The content export's README: what each file holds, and that no person and no secret is in it. */
-export function contentExportReadme(address: string | null, siteName: string, createdAt: string): string {
+function contentExportReadme(address: string | null, siteName: string, createdAt: string): string {
   return `# A content export of a SHADE instance
 
 ${siteName}${address ? ` (${address})` : ''}, exported on ${createdAt} by SHADE ${SHADE_VERSION}.

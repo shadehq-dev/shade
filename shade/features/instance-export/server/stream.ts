@@ -15,7 +15,7 @@ import type { PluginExportBody } from './manifest.ts'
  */
 
 /** A file as the first pass found it; `sha256` null for a media original, hashed only while it streams. */
-export interface PlannedFile {
+interface PlannedFile {
   path: string
   bytes: number
   rows: number | null

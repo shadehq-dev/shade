@@ -136,7 +136,7 @@ function partsOf(plan: ExportPlan, plugins: readonly ExportedPlugin[]): Instance
 }
 
 /** The `.tar`'s README: what each file holds, and that nothing secret is in it. */
-export function exportReadme(address: string | null, siteName: string, createdAt: string): string {
+function exportReadme(address: string | null, siteName: string, createdAt: string): string {
   return `# An export of a SHADE instance
 
 ${siteName}${address ? ` (${address})` : ''}, exported on ${createdAt} by SHADE ${SHADE_VERSION}.

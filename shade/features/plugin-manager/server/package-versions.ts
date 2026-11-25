@@ -131,7 +131,7 @@ async function keptProblem(db: Database, kept: PreviousRow, installed: Installed
 const directionOf = (kept: string, installed: string): KeptPluginPackage['direction'] => compareVersions(kept, installed) < 0 ? 'back' : 'forward'
 
 /** Each installed plugin's kept version, by name, with why it can't be switched to now (`keptProblem`). No permission check: the caller's. */
-export async function keptPackages(db: Database, settings: PackageTrustSettings): Promise<Map<string, KeptPluginPackage>> {
+async function keptPackages(db: Database, settings: PackageTrustSettings): Promise<Map<string, KeptPluginPackage>> {
   const kept = new Map<string, KeptPluginPackage>()
   const installed = new Map((await db.select().from(pluginPackages)).map(row => [row.name, row]))
   for (const row of await db.select().from(pluginPreviousPackages).orderBy(pluginPreviousPackages.name)) {
@@ -143,7 +143,7 @@ export async function keptPackages(db: Database, settings: PackageTrustSettings)
 }
 
 /** The staged packages, by name: their version and the SHADE versions they wait for. No permission check: the caller's. */
-export async function stagedPackages(db: DbOrTx): Promise<Map<string, { version: string, shade: string }>> {
+async function stagedPackages(db: DbOrTx): Promise<Map<string, { version: string, shade: string }>> {
   const rows = await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages)
   return new Map(rows.map(row => [row.name, { version: row.version, shade: typeof row.package.shade === 'string' ? row.package.shade : '' }]))
 }

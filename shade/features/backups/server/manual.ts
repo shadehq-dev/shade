@@ -26,7 +26,7 @@ const JOB_KEY = 'manual'
 const RUNNING_STALE_MS = 24 * 3_600_000
 
 /** Takes a backup as `reason: manual` on this worker (`backupSchedules` gives it the engine's settings). */
-export type ManualBackupRunner = (ctx: ServiceContext, signal: AbortSignal) => Promise<unknown>
+type ManualBackupRunner = (ctx: ServiceContext, signal: AbortSignal) => Promise<unknown>
 
 let runner: ManualBackupRunner | null = null
 

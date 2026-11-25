@@ -51,7 +51,7 @@ export type PluginTrustView
  * A known vulnerability on the advisory list shipped inside each SHADE release (decisions 0007 point 6, 0019): the
  * npm package and the versions it affects, as a range (`<4.17.21`).
  */
-export interface Advisory {
+interface Advisory {
   /** The npm package's name. */
   package: string
   /** The affected versions (the ranges `satisfiesVersion` reads). */

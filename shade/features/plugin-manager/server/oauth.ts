@@ -334,7 +334,7 @@ const REFRESH_WAIT_MS = OUTBOUND_TIMEOUT_MS + 2_000
 const REFRESH_LOOK_MS = 100
 
 /** The lease's name for one account. */
-export const refreshLeaseName = (grantId: string) => `oauth-refresh:${grantId}`
+const refreshLeaseName = (grantId: string) => `oauth-refresh:${grantId}`
 
 const unavailable = (provider: string) =>
   serviceUnavailable({ key: 'pluginManager.errors.oauthUnavailable', params: { provider } }, `${provider} did not answer; try again later`)
