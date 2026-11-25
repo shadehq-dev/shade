@@ -34,10 +34,10 @@
     "access": "public"
   },
   "dependencies": {
-    "@tailwindcss/node": "^4.3.3",
-    "@tailwindcss/oxide": "^4.3.3",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
     "esbuild": "^0.28.2",
-    "tailwindcss": "^4.3.4",
+    "tailwindcss": "^4.3.5",
     "vue": "^3.5.45"
   }
 }
