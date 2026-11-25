@@ -11,14 +11,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getRetention, previewPurge, purgeExpired, registerRetention, updateRetention } from '../../../../features/retention/server/retention.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { contextBeforeQuery } from '../../../testing/interleave.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-10-12T10:00:00Z')
@@ -37,16 +36,9 @@ describe('retention', () => {
     for (const table of [tables.emailLog, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.db.delete(table)
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name },
-    via: 'cli',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, name),
+    via: 'cli'
   })
 
   const email = (createdAt: Date) => test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })

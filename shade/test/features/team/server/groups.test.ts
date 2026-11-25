@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTeamGroup, deleteTeamGroup, groupIdsOf, listTeamGroups, updateTeamGroup } from '../../../../features/team/server/groups.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Team groups (decision 0006 point 17). Integration tests against Postgres.
 
@@ -19,15 +18,8 @@ describe('team groups (decision 0006 point 17)', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }

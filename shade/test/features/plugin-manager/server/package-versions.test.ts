@@ -8,9 +8,8 @@ import { generatePluginKeys } from '../../../../features/plugin-manager/server/s
 import type { PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * A plugin's other versions (decision 0002 point 6, batch UP2): a package staged for a later SHADE and switched in at its
@@ -27,16 +26,8 @@ describe('plugin updates (batch UP2)', () => {
   const settings: PackageTrustSettings = { trustedKeys: trusted, approvalsOn: false }
   const memberId = '00000000-0000-4000-8000-0000000000a1'
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
     actor: { id: memberId, role, name: 'Ada' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     trustedPluginKeys: trusted
   })
   const signed = (changes: Partial<PluginPackage> = {}) => signPluginPackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')

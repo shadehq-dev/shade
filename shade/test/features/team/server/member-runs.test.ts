@@ -4,11 +4,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { bindRequestMember, forPlugin, sessionRouteContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
 import { definePlugin, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { actAsTeamMember, endMemberRun, startMemberRun } from '../../../../features/team/server/member-runs.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Work a team member starts in a trusted plugin's session route and the plugin finishes later as them (decision 0050
 // point 11). Integration tests against Postgres.
@@ -27,15 +26,8 @@ describe('member runs (decision 0050 point 11)', () => {
   })
   afterAll(() => setUntrustedPlugins([]))
 
-  const base = (actor: ServiceContext['actor']): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const base = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
     get rebuild(): never {
       throw new Error('unused')
     }

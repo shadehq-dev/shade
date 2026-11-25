@@ -17,8 +17,7 @@ import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../../../features/plugin-manager/server/outbound-limits.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isDeclaredHost, networkVerdict, pluginFetch, providerUrl, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * `pluginFetch` for trusted plugins (decision 0008 point 3; plugin platform design §4.9): only what the plugin's
@@ -133,18 +132,7 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     for (const table of [tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.pluginOutboundLimits]) await test.db.delete(table)
   })
 
-  const as = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
-    vault
-  })
+  const as = (): ServiceContext => testContext(test.db, { vault })
   const own = (plugin = 'fetcher') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'fetcher') =>
     (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0

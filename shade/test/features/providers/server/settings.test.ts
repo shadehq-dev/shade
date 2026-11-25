@@ -3,12 +3,10 @@ import * as z from 'zod'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
 import { readCoreSettings, readProviderSecrets, readProviderSettings, writeCoreSettings, writeProviderSettings } from '../../../../features/providers/server/settings.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The store of providers' settings (decision 0010 point 4): settings in the clear, secrets sealed with the vault and
@@ -25,16 +23,7 @@ describe('provider settings storage', () => {
     await test.drop()
   })
 
-  const context = (withVault: Vault | null = vault): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const context = (withVault: Vault | null = vault): ServiceContext => testContext(test.db, {
     ...(withVault ? { vault: withVault } : {})
   })
   const write = (secrets: Record<string, string | null | undefined>, settings: Record<string, unknown> = { host: 'smtp.example.org' }, ctx = context()) =>

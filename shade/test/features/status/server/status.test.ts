@@ -2,13 +2,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { writeWorkerHeartbeat } from '../../../../features/errors/server/background.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { getSystemStatus } from '../../../../features/status/server/status.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * The System status page's collector (decision 0019 point 11.8): queues and the jobs that gave up this week, the
@@ -30,16 +28,8 @@ describe('system status (decision 0019 point 11.8)', () => {
   })
   afterEach(() => setLimits())
 
-  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const context = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role, 'Admin'),
     cache: coordination.cache
   })
   const now = new Date('2026-11-24T12:00:00Z')

@@ -9,7 +9,6 @@ import { holdLock } from '../../../testing/locks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
@@ -34,11 +33,10 @@ import {
 } from '../../../../features/plugin-manager/server/untrusted.ts'
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
-import { log } from '../../../../kernel/log.ts'
 import { inTransaction } from '../../../../kernel/context.ts'
 import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 const builtIn = definePlugin({
   name: 'billing',
@@ -165,16 +163,8 @@ describe('uploaded plugins', () => {
     await test.db.delete(tables.untrustedPluginSettings)
   })
 
-  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
     vault,
     trustedPluginKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }]
   })

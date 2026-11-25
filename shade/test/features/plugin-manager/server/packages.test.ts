@@ -7,14 +7,12 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { listPluginPackages } from '../../../../features/plugin-manager/server/package-versions.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { InstallPluginPackageConsent, PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /** The admin's consent to trust a package, with what its consent screen listed. */
 const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
@@ -92,16 +90,8 @@ describe('a package’s list of what it can do, against its manifest (decision 0
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
   let loaded: LoadedPluginPackage[]
-  const as = (role: 'admin' | 'editor' | 'plugin' | null): ServiceContext => ({
-    db: undefined as never,
-    log,
-    trace,
-    actor: role === 'plugin' ? pluginActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const as = (role: 'admin' | 'editor' | 'plugin' | null): ServiceContext => testContext(undefined as never, {
+    actor: role === 'plugin' ? pluginActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null
   })
 
   beforeAll(async () => {
@@ -164,16 +154,8 @@ describe('plugin packages with full access (decision 0007)', () => {
   const other = generatePluginKeys()
   const trustedPluginKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
 
-  const ctx = (role: 'admin' | 'editor' = 'admin', trusted = trustedPluginKeys): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const ctx = (role: 'admin' | 'editor' = 'admin', trusted = trustedPluginKeys): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
     trustedPluginKeys: trusted
   })
   const signed = (changes: Partial<PluginPackage> = {}) => signPluginPackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')

@@ -8,15 +8,13 @@ import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { probeAddresses } from '../../../testing/fixtures/plugins/entry-probe/server/addresses.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
 import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
@@ -61,17 +59,7 @@ describe('moved addresses', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db)
   // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0051): the
   // deliveries run as the worker would run them, round after round while one writes more.
   const deliver = async () => {

@@ -6,8 +6,7 @@ import type { ProcessStatusChange } from '../../../../kernel/processes/superviso
 import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { listProcessStatus, processHealthOf, processRestartRequests, purgeProcessStatus, recordProcessStatus, requestProcessRestart, touchProcessStatus } from '../../../../features/plugin-manager/server/process-status.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Plugins' processes as the workers run them (`plugin_process_status`, decision 0010 point 16; plugin platform design
@@ -29,16 +28,8 @@ describe('process status (decision 0010 point 16)', () => {
   })
 
   const coordination = memoryCoordination()
-  const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => testContext(test.db, {
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     messages: coordination.messages
   })
 

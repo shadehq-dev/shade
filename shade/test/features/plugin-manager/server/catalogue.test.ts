@@ -6,14 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { desc, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue, readPluginCatalogue } from '../../../../features/plugin-manager/server/catalogue.ts'
 import { pluginSetup } from '../../../../features/plugin-manager/server/catalogue.sql.ts'
 import { pluginPackages } from '../../../../features/plugin-manager/server/packages.sql.ts'
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
  * The plugin catalogue and the first-run step (decision 0007 point 10): the operator's folder of packages and
@@ -38,16 +36,8 @@ describe('the plugin catalogue (decision 0007 point 10)', () => {
   const trustedPluginKeys = [{ name: 'official', publicKey: keys.publicKey }]
   const config = () => ({ catalogue: dir, approvalsOn: false })
 
-  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
+  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
+    actor: testActor(role),
     trustedPluginKeys
   })
 

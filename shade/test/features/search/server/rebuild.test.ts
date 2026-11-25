@@ -4,14 +4,13 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { indexEntry, REBUILD_PAGE } from '../../../../features/search/server/index.ts'
 import { rebuildSearchIndex, searchRebuildStatus } from '../../../../features/search/server/rebuild.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * Building the search index again from Settings (decision 0005 point 12.4): an admin queues a build of every collection
@@ -34,16 +33,8 @@ describe('rebuilding the search index (decision 0005 point 12.4)', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => testContext(test.db, {
+    actor
   })
   const admin = () => context()
   const editor = () => context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eva' })

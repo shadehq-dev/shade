@@ -5,11 +5,9 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
 import { listPluginBackups, setPluginEnabled, turnOffPlugin, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /*
  * The plugin's lifecycle hooks (decision 0007; C10, the sweep of capabilities and manifest parts without a test):
@@ -56,17 +54,7 @@ describe('the plugin lifecycle hooks', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
-  })
+  const admin = (): ServiceContext => testContext(test.db)
 
   it('runs onEnable when switched on, onDisable when switched off, and onUninstall when uninstalled, once each', async () => {
     await setPluginEnabled(admin(), 'hooked', { enabled: true })

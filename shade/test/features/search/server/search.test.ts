@@ -5,8 +5,6 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../../../../features/search/server/index.ts'
@@ -16,6 +14,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -37,16 +36,8 @@ describe('search (decision 0005 point 12)', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
-    actor,
-    via: 'admin',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} }
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => testContext(test.db, {
+    actor
   })
   const admin = () => context()
   /** A read token's actor: it reads published content (`content.read`) and the collections' published entries. */

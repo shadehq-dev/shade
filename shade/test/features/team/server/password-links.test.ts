@@ -12,9 +12,8 @@ import { verifyPassword } from '../../../../kernel/passwords.ts'
 import { confirmEmailChange, requestEmailChange, requestPasswordReset, resetPasswordWithLink, sendInvitation } from '../../../../features/team/server/password-links.ts'
 import { changePassword, createTeamMember, getCurrentTeamMember, resetTwoFactor, updateOwnProfile, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { log } from '../../../../kernel/log.ts'
-import { trace } from '../../../../kernel/trace.ts'
 import { meanwhile } from '../../../testing/meanwhile.ts'
+import { testContext } from '../../../testing/context.ts'
 
 const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
@@ -36,16 +35,9 @@ describe('password links', () => {
     for (const table of [tables.teamLinks, tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
   })
 
-  const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
-    db: test.db,
-    log,
-    trace,
+  const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => testContext(test.db, {
     actor,
     via: actor ? 'admin' : 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
     counters: ports.counters,
     vault,
     adminUrl: 'https://admin.example.org',
