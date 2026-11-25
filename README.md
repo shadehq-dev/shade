@@ -95,18 +95,14 @@ privately, never in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Forks and contributions
 
-SHADE is free to use, change and host. That includes commercial use.
+Most changes don't need a fork. When SHADE doesn't do what a business needs, a plugin can usually add it, and when a
+plugin can't, an issue shows where SHADE falls short, which is something we want to hear about.
 
-If you improve something, please send it back as a pull request.
-It helps everyone who runs SHADE, including you, because you won't
-have to maintain your own changes.
+If you do change SHADE itself, please send the change back as a pull request. Everyone who runs SHADE gains from it, and
+so do you: a change that lives in SHADE is one you no longer carry along through every update.
 
-Most changes don't need a fork. If SHADE doesn't do what you need,
-a plugin can usually add it. If it can't, open an issue: that's
-something we want to know.
-
-The licence allows it, but please don't rebrand SHADE and sell it
-as your own product. See BRAND.md.
+You may fork SHADE, commercially too. The one request is in [BRAND.md](BRAND.md): please don't rebrand it and sell it
+as your own product.
 
 ## Licence
 
