@@ -93,8 +93,8 @@
       }
     },
     "alerts.instance-exported": {
-      "subject": "{siteName}: the instance was exported",
-      "body": "{who} exported this instance from the admin: {size}, with {entries} entries, {media} media items, {teamMembers} team members and {accounts} accounts.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
+      "subject": "{siteName}: your setup was exported",
+      "body": "{who} exported this setup from the admin: {size}, with {entries} entries, {media} media items, {teamMembers} team members and {accounts} accounts.\n\nThe file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin's password.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",

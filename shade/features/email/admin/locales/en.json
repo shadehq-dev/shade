@@ -178,8 +178,8 @@
             "description": "Sent to the admins when someone downloads a backup."
           },
           "instance-exported": {
-            "title": "Instance exported",
-            "description": "Sent to the admins when someone exports the instance."
+            "title": "Setup exported",
+            "description": "Sent to the admins when someone exports your setup."
           },
           "audit-exported": {
             "title": "Audit log exported",

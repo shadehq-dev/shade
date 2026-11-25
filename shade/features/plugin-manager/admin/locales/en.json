@@ -88,7 +88,7 @@
       },
       "confirmName": "Type {name} to confirm",
       "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.",
-      "signedOnly": "Untrusted plugins are off, but sandbox packages signed with a key this instance trusts can be installed ({keys}).",
+      "signedOnly": "Untrusted plugins are off, but sandbox packages signed with a key this setup trusts can be installed ({keys}).",
       "uploadSigned": "Upload a signed plugin",
       "page": {
         "save": "Save",
@@ -99,9 +99,9 @@
     },
     "packages": {
       "title": "Trusted plugins",
-      "help": "Server packages signed with a key this instance trusts, such as SHADE's own plugins and those made for you. They run like SHADE itself, and take effect after a restart.",
+      "help": "Server packages signed with a key this setup trusts, such as SHADE's own plugins and those made for you. They run like SHADE itself, and take effect after a restart.",
       "install": "Install a server package",
-      "noKeys": "No trusted keys are set up for this instance, so no server package can be installed. Ask whoever runs this instance to add one.",
+      "noKeys": "No trusted keys are set up, so no server package can be installed. Ask whoever runs your setup to add one.",
       "tooLarge": "The server package is larger than 10 MB",
       "notAPackage": "This is not a SHADE server package",
       "installed": "{name} is installed. It runs after a restart.",
@@ -115,12 +115,12 @@
       "leftOut": "Not running",
       "leftOutReason": {
         "invalid": "SHADE left it out when it started: the stored file is not a package this version of SHADE can read.",
-        "signature": "SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.",
+        "signature": "SHADE left it out when it started: it is not signed with a key this setup trusts, or it was changed after it was signed.",
         "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
         "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
         "capabilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
         "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code.",
-        "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this instance, the approval was revoked, or the stored file is not the one approved.",
+        "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this setup, the approval was revoked, or the stored file is not the one approved.",
         "load": "SHADE left it out when it started: its code failed to load, or is not the plugin its package names. Ask its maker for a new build.",
         "contract": "SHADE left it out when it started: a background task of this plugin must be done first. Check Settings, Background tasks, or install the version you had before."
       },
@@ -173,10 +173,10 @@
     "none": "No plugins are installed yet.",
     "trust": {
       "title": "Trust",
-      "summary": "Trusted plugins run with full access to this instance. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.",
+      "summary": "Trusted plugins run with full access to this setup. Untrusted plugins run in a sandbox and can only do what you agreed to when installing them.",
       "running": "Running now: {trusted} trusted, {untrusted} untrusted.",
-      "untrustedAllowed": "Untrusted plugins are allowed on this instance.",
-      "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance. An admin can allow them below.",
+      "untrustedAllowed": "Untrusted plugins are allowed on this setup.",
+      "untrustedNotAllowed": "Untrusted plugins are not allowed on this setup. An admin can allow them below.",
       "technical": {
         "title": "Technical details",
         "help": "For checking who signed a plugin, or why a plugin is not trusted.",
@@ -199,9 +199,9 @@
         "trusted": "Trusted",
         "untrusted": "Untrusted",
         "meaning": {
-          "signature": "This plugin runs with full access to this instance.",
-          "approval": "This plugin runs with full access to this instance, because an admin approved it.",
-          "development": "This plugin runs with full access to this instance, loaded from a folder on a developer’s computer.",
+          "signature": "This plugin runs with full access to this setup.",
+          "approval": "This plugin runs with full access to this setup, because an admin approved it.",
+          "development": "This plugin runs with full access to this setup, loaded from a folder on a developer’s computer.",
           "untrusted": "This plugin runs in a sandbox and can only do what you agreed to when installing it."
         },
         "signedBy": "Signed by {name}.",
@@ -487,7 +487,7 @@
       "approvalRevokedAlready": "This approval was revoked already",
       "notSandboxPackage": "This is not a valid SHADE sandbox package",
       "typeNameToConfirm": "Type the plugin's name to confirm",
-      "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance",
+      "untrustedNotAllowed": "Untrusted plugins are not allowed on this setup",
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
       "oauthNoAddress": "Connecting an account needs SHADE_API_URL (or SHADE_ADMIN_URL)",
       "oauthNoProvider": "The plugin connects to no such provider",
@@ -508,9 +508,9 @@
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",
       "left": "1 stored secret is still sealed with the previous APP_SECRET. | {count} stored secrets are still sealed with the previous APP_SECRET.",
-      "noneLeft": "Every stored secret is sealed with the new APP_SECRET. Ask whoever runs this instance to remove the previous one.",
-      "notFinished": "Every stored secret SHADE counts is sealed with the new APP_SECRET, but rotate-secrets has not finished with it yet, for the plugins' own secrets too. Ask whoever runs this instance to run it.",
-      "technical": "Whoever runs this instance runs node console/rotate-secrets.mjs, then removes APP_SECRET_PREVIOUS from the environment and restarts the containers. Changing APP_SECRET signed everyone out once."
+      "noneLeft": "Every stored secret is sealed with the new APP_SECRET. Ask whoever runs your setup to remove the previous one.",
+      "notFinished": "Every stored secret SHADE counts is sealed with the new APP_SECRET, but rotate-secrets has not finished with it yet, for the plugins' own secrets too. Ask whoever runs your setup to run it.",
+      "technical": "Whoever runs your setup runs node console/rotate-secrets.mjs, then removes APP_SECRET_PREVIOUS from the environment and restarts the containers. Changing APP_SECRET signed everyone out once."
     },
     "outsideServices": {
       "onPlugin": "SHADE stopped calling {host} for this plugin for a while, after repeated failures. Next try {next}. This does not make the plugin unhealthy."
@@ -524,9 +524,9 @@
       "author": "By {author}",
       "noAuthor": "No author given",
       "signer": {
-        "trusted": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
+        "trusted": "Signed by {key}, a key this setup trusts. That says who made it, not what it may do: check what it asks for below.",
         "approval": "Approved by you on this screen, for exactly this file: you vouch for it. That says who checked it, not what it may do: check what it asks for below.",
-        "unknown": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
+        "unknown": "Signed with a key this setup does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
         "unsigned": "Nobody has checked this plugin's code. Install it only if you trust where it comes from."
       },
       "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
@@ -580,9 +580,9 @@
       "plugins": "Plugins to install",
       "pluginsHelp": "Each plugin shows what it can do before it is installed, as an upload on the Plugins page does. Close that screen to leave a plugin out.",
       "arrives": {
-        "trusted": "Signed with a key this instance trusts.",
-        "notTrusted": "No key this instance trusts signed it, so it can't be installed until the operator trusts its key.",
-        "approval": "No key this instance trusts signed it: it waits for an admin's approval on the Plugins page.",
+        "trusted": "Signed with a key this setup trusts.",
+        "notTrusted": "No key this setup trusts signed it, so it can't be installed until the operator trusts its key.",
+        "approval": "No key this setup trusts signed it: it waits for an admin's approval on the Plugins page.",
         "sandbox": "Runs as an untrusted plugin, in the sandbox."
       },
       "skip": "Skip",

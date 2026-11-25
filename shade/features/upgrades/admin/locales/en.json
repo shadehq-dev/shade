@@ -1,7 +1,7 @@
 {
   "upgrades": {
     "title": "Updates",
-    "description": "See what an update would mean for this instance before it happens, and every update so far.",
+    "description": "See what an update would mean for this setup before it happens, and every update so far.",
     "previewFailed": "The update could not be previewed",
     "notice": {
       "off": "Update notices are off: no update feed is set, so SHADE asks no one about newer versions. The operator can set one (SHADE_UPDATE_FEED_URL).",
@@ -9,7 +9,7 @@
       "released": "Released on {date}. Updating is the operator's step: nothing is downloaded or installed here.",
       "operator": "Updating is the operator's step: nothing is downloaded or installed here.",
       "notes": "Release notes",
-      "current": "This instance runs the newest version in the update feed. Checked {checked}.",
+      "current": "This setup runs the newest version in the update feed. Checked {checked}.",
       "problem": {
         "unreachable": "The update feed could not be reached. Checked {checked}.",
         "invalid": "The update feed did not answer in the expected format. Checked {checked}."
@@ -21,8 +21,8 @@
       "help": "Each release comes with a release file (a name ending in .release.json). Choose one to see what updating to it means here. Nothing changes.",
       "versions": "SHADE {from} to {to}",
       "direction": {
-        "same": "This instance runs this version already.",
-        "older": "This release is older than the version this instance runs. Going back is a restore from a backup, which this preview does not cover."
+        "same": "This setup runs this version already.",
+        "older": "This release is older than the version this setup runs. Going back is a restore from a backup, which this preview does not cover."
       },
       "ready": "Ready: every installed plugin will run after this update.",
       "notReady": "Not ready: some plugins would stop running. Update them first.",

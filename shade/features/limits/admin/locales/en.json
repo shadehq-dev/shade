@@ -1,7 +1,7 @@
 {
   "limits": {
     "title": "Usage",
-    "description": "What this instance uses of the limits whoever runs your server set. At a limit, new things are refused; nothing is deleted, and deleting makes room.",
+    "description": "What this setup uses of the limits whoever runs your server set. At a limit, new things are refused; nothing is deleted, and deleting makes room.",
     "names": {
       "storage": "Storage",
       "database": "Database",

@@ -61,5 +61,5 @@ test('warns on Settings while APP_SECRET_PREVIOUS is set, with what is left to s
 
   await page.route('**/api/health/secrets', route => route.fulfill({ json: { previousKeys: 1, oldValues: 0, finished: true } }))
   await page.reload()
-  await expect(page.getByTestId('secrets-rotation-left')).toHaveText('Every stored secret is sealed with the new APP_SECRET. Ask whoever runs this instance to remove the previous one.')
+  await expect(page.getByTestId('secrets-rotation-left')).toHaveText('Every stored secret is sealed with the new APP_SECRET. Ask whoever runs your setup to remove the previous one.')
 })

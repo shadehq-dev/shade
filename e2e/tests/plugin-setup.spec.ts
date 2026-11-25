@@ -78,7 +78,7 @@ test('a new instance asks what the site is for, preselects plugins and installs 
   await expect(greeter).not.toBeChecked()
   await greeter.click()
   // How each would arrive, as its upload would.
-  await expect(page.getByTestId('setup-plugin-shelf')).toContainText('Signed with a key this instance trusts.')
+  await expect(page.getByTestId('setup-plugin-shelf')).toContainText('Signed with a key this setup trusts.')
   await expect(page.getByTestId('setup-plugin-greeter-signed')).toContainText('Runs as an untrusted plugin, in the sandbox.')
 
   await page.getByRole('button', { name: 'Install chosen plugins (2)' }).click()

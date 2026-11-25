@@ -423,7 +423,7 @@
       "loading": "Loading…",
       "needsSecondFactor": "This needs two-factor or a passkey. Set one up on your account page first.",
       "accountPage": "My profile",
-      "needsEmail": "Set up email first: every admin is emailed about each copy of the instance's data.",
+      "needsEmail": "Set up email first: every admin is emailed about each copy of your setup's data.",
       "emailPage": "Open Email",
       "reauthenticate": "Sign in again",
       "password": "Password",
@@ -433,9 +433,9 @@
       "useCode": "Use a code instead",
       "passkeyFailed": "The passkey did not confirm",
       "errors": {
-        "noKind": "There is no copy of the instance's data called {kind}",
-        "needsSecondFactor": "Set up two-factor or a passkey on your account page before you take a copy of the instance's data",
-        "emailNotSetUp": "Set up email first: every admin is emailed when a copy of the instance's data is taken",
+        "noKind": "There is no copy of your setup's data called {kind}",
+        "needsSecondFactor": "Set up two-factor or a passkey on your account page before you take a copy of your setup's data",
+        "emailNotSetUp": "Set up email first: every admin is emailed when a copy of your setup's data is taken",
         "confirmationLapsed": "Sign in again: that confirmation was used, has expired, or is for another session or copy",
         "running": "Another copy of this kind is being made. Try again when it is done.",
         "perDay": "At most {count} copies of this kind can be taken a day. Try again tomorrow.",
@@ -446,7 +446,7 @@
     },
     "signIn": {
       "title": "Sign-in through identity providers",
-      "intro": "Set by whoever runs this instance, in its environment. Each team member still needs an invitation, with the address they have at the provider.",
+      "intro": "Set by whoever runs your setup, in its environment. Each team member still needs an invitation, with the address they have at the provider.",
       "providers": {
         "microsoft": "Microsoft Entra ID",
         "google": "Google Workspace",
