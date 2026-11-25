@@ -110,7 +110,14 @@ What changed from the old records:
      (`text-outline-thin`, a 1.4.3 failure the colours alone don't show) unless it is decoration: `aria-hidden` on it
      or around it, and every word of it shown in a text elsewhere on the page that isn't hidden. The two properties are
      **experimental** (`experimental` in their entries, named so by the MCP tools) until a second, different use adopts
-     them: until then their names and ranges may change in a minor version.
+     them: until then their names and ranges may change in a minor version;
+   - 3D transforms, in the effects group: `perspective` (`none`, a length from 0 to 10000 without a percentage, or a
+     size variable) and `perspective-origin` (a position) for a parent, `transform-style` (`flat`, `preserve-3d`) and
+     `backface-visibility` (`visible`, `hidden`). `rotate` takes, besides an angle, a list of an axis and an angle
+     (`axis` in its entry: `x`, `y` or `z`, written `rotate: x 55deg`): one axis, as CSS's `rotate` has it. `translate`
+     takes a third value, a depth (`depth` in its entry): a length without a percentage or `calc()`, from -10000 to
+     10000. The four new properties are **experimental** as the text outline is, and so are the axis and the depth
+     (the MCP tools say so for each).
 
    `transform` itself is not on it: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing
    and moving. Two pairs overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with
@@ -228,20 +235,21 @@ What changed from the old records:
     - **`targets`**: 1–16 element nodes of the same tree;
     - **`animation`**: `keyframes` with one timing, or a `timeline` of up to 16 steps, each with its own targets (among
       the interaction's), start (`at`), keyframes and timing. A keyframe animates opacity, the transform parts
-      `translateX`, `translateY`, `scale` and `rotate`, `blur`, and `color` or `backgroundColor` through the styles'
-      colour variables only. A timing has a duration, a delay, an easing from a fixed list (`EASINGS`: the CSS keywords
+      `translateX`, `translateY`, `translateZ` (no percentage), `scale`, and one turn of `rotate`, `rotateX` and
+      `rotateY` (one keyframe takes one rotation axis, written as `rotate`'s axis; the 3D parts experimental, as the
+      styles' are), `blur`, and `color` or `backgroundColor` through the styles' colour variables only. A timing has a duration, a delay, an easing from a fixed list (`EASINGS`: the CSS keywords
       and five cubic curves), 1–10 iterations or `infinite` (for a loading spinner, a marquee, a pulsing badge; held by
       points 15 and 17) and a direction (`normal`, `alternate`);
     - **`scope`**: the base and the styles' breakpoints it plays at, each meaning the widths where it is the one that
       applies (desktop-first with 991 and 767: the base above 991, the 991 one above 767 up to 991, the 767 one up to
       767);
     - **`reducedMotion`**: under reduced motion nothing animates over time. `opacity` (the default) keeps opacity and
-      colour changes, drops translate, scale, rotate and blur, and goes straight to the end state; `end` goes straight
+      colour changes, drops translate, scale, rotate and blur on every axis, and goes straight to the end state; `end` goes straight
       to the whole end state; `skip` plays nothing. There is no choice that ignores the visitor's setting. When reduced
       motion leaves keyframes out, the others keep their offsets.
 14. **No free text.** Values are typed as the styles' (`LengthValue`, `AngleValue`, `TimeValue`, `NumberValue`,
     `VarValue`), each with the units and ranges its part takes. There is no CSS string anywhere: no free easing, no
-    `cubic-bezier()`, no hex colour (a colour follows the site's modes), no property outside the keyframe's nine keys.
+    `cubic-bezier()`, no hex colour (a colour follows the site's modes), no property outside the keyframe's twelve keys.
 15. **`validateTreeInteractions(treeId, interactions, options)` is the gate**, run when a tree is saved, against the
     site's validated trees and styles, and it gives back the plain copy it checked. Interactions are validated a tree at
     a time, never a site's as one document.
@@ -499,3 +507,6 @@ The accessibility checker reading the interactions to warn about content that st
   (point 5).
 - 25 November 2026: the text outline, `text-stroke-width` and `text-stroke-color`, written with the `-webkit-` prefix
   CSS knows them by, with its accessibility rules; experimental until a second use adopts it (point 3).
+- 25 November 2026: 3D transforms: `perspective`, `perspective-origin`, `transform-style` and `backface-visibility`,
+  `rotate` about an axis and `translate` with a depth (point 3); keyframes gain `rotateX`, `rotateY` and `translateZ`,
+  one rotation axis per keyframe (point 13); all experimental until a second use adopts them.
