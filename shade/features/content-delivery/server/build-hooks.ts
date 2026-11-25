@@ -26,7 +26,7 @@ import { buildHookDeliveries } from './build-hooks.sql.ts'
  * on these sources. The builder's report does not change `status`; it is accepted from `pending` too (`REPORTABLE`),
  * because a fast builder may report before the call's answer is written.
  */
-export const BUILD_HOOK_TRANSITIONS = {
+const BUILD_HOOK_TRANSITIONS = {
   sent: ['pending'],
   failed: ['pending']
 } as const satisfies Partial<Record<BuildHookStatus, readonly BuildHookStatus[]>>
@@ -42,7 +42,7 @@ const INTERRUPTED_AFTER_MS = 60_000
 export const INTERRUPTED_ERROR = 'Interrupted: SHADE stopped during the webhook call'
 
 /** Whose build hook: a frontend's, or a plugin's. */
-export type BuildHookOwner = { frontendId: string } | { plugin: string }
+type BuildHookOwner = { frontendId: string } | { plugin: string }
 
 /** How a call of a build hook went: the answer's status only, never the other side's text. */
 export interface BuildHookResult {

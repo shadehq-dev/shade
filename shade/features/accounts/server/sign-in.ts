@@ -5,7 +5,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
  * contact of the address and links it to the account). Registered by those parts, so accounts imports none of them.
  */
 
-export type SignInListener = (db: DbOrTx, account: { id: string, email: string }) => Promise<void>
+type SignInListener = (db: DbOrTx, account: { id: string, email: string }) => Promise<void>
 
 const listeners: SignInListener[] = []
 

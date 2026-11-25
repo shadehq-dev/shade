@@ -23,7 +23,7 @@ const made = new WeakMap<object, { raw: object, plugin: string }>()
 const OPERATION = /^\s*\(?\s*(select|insert|update|delete|with)\b/i
 
 /** The statement's kind: its first word if it is one of the usual ones, else `other`. Nothing else of the SQL leaves. */
-export const operationOf = (sql: string): string => {
+const operationOf = (sql: string): string => {
   const word = OPERATION.exec(sql)?.[1]?.toLowerCase()
   return word === 'with' || !word ? 'other' : word
 }

@@ -19,9 +19,9 @@ import { configSql, normalizeSql } from './language.ts'
  */
 
 /** How long a search may run in the database. */
-export const SEARCH_TIMEOUT_MS = 3_000
+const SEARCH_TIMEOUT_MS = 3_000
 /** The most matches a list takes from the index (the admin's lists and the collection list of the content API). */
-export const LIST_MATCHES = 500
+const LIST_MATCHES = 500
 /**
  * How many of a query's newest matches are ranked. Ranking reads every match's vector, so a common word on a large site
  * ranked thousands before the limit (the performance review of 14 November 2026: 150 to 290 ms at 4,500 posts).

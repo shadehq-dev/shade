@@ -36,7 +36,7 @@ export const QUEUE_VISIBILITY_MS = 60_000
 /** How often each queue is claimed from when nothing wakes it. */
 export const QUEUE_POLL_MS = 5_000
 /** How long `stop` waits for the jobs under way before giving them back, unless the options say otherwise. */
-export const QUEUE_STOP_WAIT_MS = 25_000
+const QUEUE_STOP_WAIT_MS = 25_000
 /** How long a job waits out open breakers without counting tries (decision 0019 point 13.8): a day. */
 export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
@@ -83,7 +83,7 @@ export interface QueueConsumerOptions {
 }
 
 /** The longest wait between a job's tries, before jitter: an hour. */
-export const QUEUE_BACKOFF_MAX_MS = 60 * 60_000
+const QUEUE_BACKOFF_MAX_MS = 60 * 60_000
 
 /** The wait before try `attempt + 1`: the queue's `backoffMs` doubling to an hour, with up to 20 % jitter (`backoffDelay`). */
 export const retryDelay = (backoffMs: number, attempt: number, random: () => number = Math.random): number =>

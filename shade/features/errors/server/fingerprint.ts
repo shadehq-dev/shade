@@ -13,14 +13,14 @@ import { scrub } from '../../../kernel/scrub.ts'
  */
 
 /** How many stack frames decide the group. */
-export const FINGERPRINT_FRAMES = 5
+const FINGERPRINT_FRAMES = 5
 
 export { scrub }
 
 /** The longest message, stack and path the log keeps. */
 export const MAX_MESSAGE = 2000
 export const MAX_STACK = 10_000
-export const MAX_PATH = 500
+const MAX_PATH = 500
 
 /** A path as the log keeps it: no query string or hash, scrubbed, at most MAX_PATH characters. */
 export function cleanPath(path: string): string {

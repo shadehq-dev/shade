@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
  * team's tables are the team's alone (decision 0004, point 20.2). Until the team registers, nobody is known.
  */
 
-export interface TeamPeople {
+interface TeamPeople {
   /** The addresses of the active admins. */
   adminEmails: (db: DbOrTx) => Promise<string[]>
   /** The id of the account with this (lowercase) address, or null. */

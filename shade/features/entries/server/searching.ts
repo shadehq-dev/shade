@@ -21,7 +21,7 @@ export interface SearchVersion {
   byLanguage: Record<string, Data>
 }
 
-export interface EntrySearchSource {
+interface EntrySearchSource {
   /** The working copy: what the admin sees. */
   working: SearchVersion
   /** The published version, null when there is none. */

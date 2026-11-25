@@ -45,7 +45,7 @@ import { organisationInvites, organisationMembers, organisations } from './organ
 export type OrganisationActor = { team: true } | { account: AccountId }
 
 /** A signed-in account as the account API hands it over (`resolveAccountSession`). */
-export interface SignedInOrganisationAccount { id: string, email: string }
+interface SignedInOrganisationAccount { id: string, email: string }
 
 /** At most this many organisations an account starts in a day. */
 const CREATE_LIMIT = { limit: 5, windowMs: 24 * 60 * 60 * 1000 }

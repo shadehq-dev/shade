@@ -10,7 +10,7 @@ import { createHash, randomBytes } from 'node:crypto'
 export const OAUTH_STATE_TTL_MS = 10 * 60_000
 
 /** An access token this close to its end is refreshed before it is used. */
-export const OAUTH_REFRESH_MARGIN_MS = 60_000
+const OAUTH_REFRESH_MARGIN_MS = 60_000
 
 /** A provider's name in the manifest part `oauth`, and an account's name under it. */
 export const OAUTH_NAME = /^[a-z][a-z0-9-]{0,31}$/
@@ -19,7 +19,7 @@ export const OAUTH_NAME = /^[a-z][a-z0-9-]{0,31}$/
 export const OAUTH_RESERVED_PARAMS: readonly string[] = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method']
 
 /** A PKCE pair: the verifier kept on the server, the challenge sent with the person to the provider. */
-export interface PkcePair {
+interface PkcePair {
   verifier: string
   challenge: string
 }
@@ -41,7 +41,7 @@ export function oauthState(): string {
 }
 
 /** What the authorization address is made of. */
-export interface AuthorizationRequest {
+interface AuthorizationRequest {
   authorizeUrl: string
   clientId: string
   redirectUri: string
@@ -85,7 +85,7 @@ export interface OAuthTokens {
  * (another error the provider named, such as `invalid_client`), `malformed` (an answer that is no token answer) or
  * `unavailable` (a server error, a timeout, no answer: try again later).
  */
-export type OAuthFailureReason = 'invalid_grant' | 'refused' | 'malformed' | 'unavailable'
+type OAuthFailureReason = 'invalid_grant' | 'refused' | 'malformed' | 'unavailable'
 
 /** A token endpoint call that gave no tokens. The message never holds a token. */
 export class OAuthTokenError extends Error {

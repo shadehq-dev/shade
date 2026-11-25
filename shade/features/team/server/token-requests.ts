@@ -50,7 +50,7 @@ export async function writeTokenRequests(db: DbOrTx, calls: readonly TokenCall[]
   return rows.length
 }
 
-export interface TokenRequestLogOptions {
+interface TokenRequestLogOptions {
   db: Database
   /** How long a call waits at most before it is written. Default 5 000 ms. */
   flushMs?: number

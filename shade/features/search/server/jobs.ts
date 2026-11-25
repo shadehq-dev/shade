@@ -32,7 +32,7 @@ for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {
 }
 
 /** One page of a collection's build. */
-export interface RebuildJob {
+interface RebuildJob {
   collection: string
   /** Where the last page ended; null for the first. */
   after: string | null

@@ -50,10 +50,10 @@ export function effectiveOutboundLimit(declared?: number | null, admin?: number 
 }
 
 /** The counter's key for a plugin's calls to a host. */
-export const outboundKey = (plugin: string, host: string) => `${plugin}:${host}`
+const outboundKey = (plugin: string, host: string) => `${plugin}:${host}`
 
 /** A plugin's name from an owner (`plugin:shop`), or null for a core caller. */
-export const pluginOfOwner = (owner: string) => owner.startsWith('plugin:') ? owner.slice('plugin:'.length) : null
+const pluginOfOwner = (owner: string) => owner.startsWith('plugin:') ? owner.slice('plugin:'.length) : null
 
 async function step<T>(work: (counters: Counters) => Promise<T>): Promise<T> {
   if (shared) {

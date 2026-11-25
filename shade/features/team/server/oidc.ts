@@ -7,7 +7,7 @@ import type { TeamOidcProvider } from './auth-common.ts'
  */
 
 /** Why the provider's claims are not a verified address in an allowed domain, or null when they are. */
-export type OidcAddressProblem = 'no-email' | 'domain' | 'not-verified' | 'tenant' | 'hosted-domain'
+type OidcAddressProblem = 'no-email' | 'domain' | 'not-verified' | 'tenant' | 'hosted-domain'
 
 /** A claim that says true, as providers write it (a boolean, or the string "true"). */
 const isTrue = (value: unknown) => value === true || value === 'true'

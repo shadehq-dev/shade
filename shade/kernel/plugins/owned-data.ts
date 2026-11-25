@@ -11,7 +11,7 @@ import { createRegistry } from '../registry.ts'
  * outlive the plugin, as the audit log does.
  */
 
-export interface PluginOwnedData {
+interface PluginOwnedData {
   /** `kv`, `files`, `holds`, `time-rules`, `notifications`, `jobs`, `account-roles`. */
   key: string
   /** The plugin's rows, by table name, for the uninstall's backup; none when nothing is worth keeping. */

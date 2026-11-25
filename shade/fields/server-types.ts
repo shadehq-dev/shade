@@ -20,7 +20,7 @@ export interface FoundReferences {
 export const MEDIA_TARGET = '#media'
 
 /** Row access for one field: `prop()` is its column's Drizzle property, `prop('id')` that of `<name>_id`. */
-export interface ColumnAccess {
+interface ColumnAccess {
   prop: (suffix?: string) => string
 }
 

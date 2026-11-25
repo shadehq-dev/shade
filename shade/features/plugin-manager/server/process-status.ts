@@ -21,13 +21,13 @@ import { pluginProcessStatus } from './process-status.sql.ts'
 export type { ProcessStatusView }
 
 /** How long the last error and the note may be, as stored. */
-export const PROCESS_ERROR_MAX = 500
-export const PROCESS_NOTE_MAX = 200
+const PROCESS_ERROR_MAX = 500
+const PROCESS_NOTE_MAX = 200
 /** A worker touches its rows this often while it runs; rows not touched for `PROCESS_SEEN_MS` are of a worker that is gone. */
 export const PROCESS_STATUS_TOUCH_MS = 60_000
-export const PROCESS_SEEN_MS = 3 * 60_000
+const PROCESS_SEEN_MS = 3 * 60_000
 /** Rows of workers not seen for a day are deleted (`PROCESS_STATUS_PURGE_SCHEDULE`). */
-export const PROCESS_STATUS_KEEP_MS = 86_400_000
+const PROCESS_STATUS_KEEP_MS = 86_400_000
 
 const toIso = (value: Date | null) => value?.toISOString() ?? null
 const fromEpoch = (value: number | null) => (value === null ? null : new Date(value))

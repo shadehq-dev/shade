@@ -21,7 +21,7 @@ import { fiscalRecords } from './fiscal-records.sql.ts'
  */
 
 /** Seven years in the Netherlands, counted from the end of the year it was issued. */
-export const FISCAL_RETENTION_YEARS = 7
+const FISCAL_RETENTION_YEARS = 7
 /** A document is at most 25 MB, as a private file. */
 const MAX_BYTES = 25 * 1024 * 1024
 const KIND = /^[a-z][a-z0-9-]{0,39}$/

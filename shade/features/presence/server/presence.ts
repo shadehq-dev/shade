@@ -24,7 +24,7 @@ export { PRESENCE_HEARTBEAT_MS, type PresentMember }
 /** How long a member stays without a heartbeat: one missed, and the next one late. */
 export const PRESENCE_TTL_MS = 20_000
 /** The most members kept on one entry; past it the one heard from longest ago gives way. */
-export const PRESENCE_MAX = 50
+const PRESENCE_MAX = 50
 
 /** What the cache keeps per entry: each member's name and until when they count as there. */
 type Kept = Record<string, { name: string, until: number }>

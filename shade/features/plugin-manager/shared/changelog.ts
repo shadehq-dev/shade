@@ -12,7 +12,7 @@ import { compareVersions } from '../../../kernel/plugins/compat.ts'
 export const MAX_CHANGELOG_VERSIONS = 30
 export const MAX_CHANGELOG_NOTES = 4000
 
-export const PluginChangelogEntry = z.object({
+const PluginChangelogEntry = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   notes: z.string().max(MAX_CHANGELOG_NOTES)
 }).strict()

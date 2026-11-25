@@ -11,7 +11,7 @@ import type { Actor } from '../shared/auth.ts'
  */
 
 /** Everyone, for an admin; or a plugin role's members, for a holder of a role that gives them. */
-export type TeamScope = { all: true } | { all: false, plugin: string, gives: readonly string[] }
+type TeamScope = { all: true } | { all: false, plugin: string, gives: readonly string[] }
 
 /**
  * The caller's scope, decided before anything is read. An admin's when it may perform `action` (`team.manage`, or

@@ -15,8 +15,8 @@ import type { JsonText } from './text.ts'
 export type SearchText = (value: unknown, context: { language: string }) => string
 
 /** `searchText` budget of one field in one language. */
-export const SEARCH_TEXT_TIMEOUT_MS = 5_000
-export const SEARCH_TEXT_MEMORY_MB = 128
+const SEARCH_TEXT_TIMEOUT_MS = 5_000
+const SEARCH_TEXT_MEMORY_MB = 128
 
 /** The thread task name of a plugin's `searchText` for a field check (`threadTasks` stays the plugin's own list). */
 export const searchTextTask = (name: string): string => `searchText:${name}`

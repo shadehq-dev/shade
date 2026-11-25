@@ -16,7 +16,7 @@ export const BACKUPS_CHECK_EVERY_MS = 10 * 60_000
 /** How often the worker looks whether a backup is due (the cron is the admin's to change, so it is read at each look). */
 export const BACKUPS_DUE_EVERY_MS = 5 * 60_000
 /** How often it looks whether a rehearsal is due, and how long between two. */
-export const REHEARSAL_DUE_EVERY_MS = 60 * 60_000
+const REHEARSAL_DUE_EVERY_MS = 60 * 60_000
 export const REHEARSAL_EVERY_MS = 7 * 86_400_000
 
 /** When the last run of a kind started, or null. */

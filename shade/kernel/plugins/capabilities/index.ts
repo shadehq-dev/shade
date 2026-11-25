@@ -15,8 +15,8 @@
 
 export { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityDefinition, type CapabilityUntrusted, type CapabilityEntry, type CapabilityEnvironment, type CapabilityName, type CapabilityNeed, type CapabilityRefusalReason, type CapabilitySkipReason, type CapabilityValidation, type PluginCapabilities, type ProcessParams, type QueueParams, type ResolvedCapabilities, type ResolvedCapability } from './types.ts'
 export { capabilityDefinition, capabilityNames, grewBy, registerCapability } from './registry.ts'
-export { derivedCapabilities, derivedLinesOf, linesWith, routeLine, scheduleLine } from './lines.ts'
+export { derivedCapabilities, derivedLinesOf, linesWith } from './lines.ts'
 export { capabilitiesBeyond, capabilityDeclarationProblems, describeCapabilities, hasCapabilities, missingCapabilityMessages, resolveCapabilities } from './resolve.ts'
-export { DEFAULT_CAPABILITY_ENVIRONMENT, UNTRUSTED_OPEN_PARTS, capabilityProblems, dataProblems, judgeCapability, untrustedPartProblems, validateCapabilities, type CapabilityVerdict } from './judge.ts'
+export { DEFAULT_CAPABILITY_ENVIRONMENT, UNTRUSTED_OPEN_PARTS, capabilityProblems, dataProblems, judgeCapability, untrustedPartProblems, validateCapabilities } from './judge.ts'
 export { asksForMore, capabilityRefusal, connectionRefusal, networkRefusal, settingsOfCapabilities, widerCapabilityData, type NetworkRefusalReason } from './updates.ts'
-export { capabilityWords, pluginOf, requireCapability, requirePluginCapability, setCapabilityCheck, type CapabilityCheck } from './run-time.ts'
+export { capabilityWords, pluginOf, requireCapability, requirePluginCapability, setCapabilityCheck } from './run-time.ts'

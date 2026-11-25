@@ -11,7 +11,7 @@ import type { CapabilityName, ResolvedCapabilities } from './types.ts'
  * 22): `GET /card.svg (public, cached 300 s)` or `GET /card.svg (public, cached 300 s, stale 60 s)`, so a changed cache
  * is a new line and asks again.
  */
-export function routeLine(route: { method: string, path: string, auth?: unknown, cache?: unknown }): string {
+function routeLine(route: { method: string, path: string, auth?: unknown, cache?: unknown }): string {
   const kind = routeAuthKind(route as never)
   if (kind === 'account') {
     const ability = routeAccountAbility(route as never)
@@ -38,7 +38,7 @@ function accountRouteLine(route: { method: string, path: string, auth?: unknown 
  * `report (cron 0 3 * * * in Europe/Amsterdam)` or, without a time zone, `report (cron 0 3 * * * in the site's time
  * zone)`. A changed interval, expression or time zone is a new line, so an update asks again.
  */
-export function scheduleLine(schedule: { name: string, intervalMs?: number | undefined, cron?: string | undefined, timeZone?: string | undefined }): string {
+function scheduleLine(schedule: { name: string, intervalMs?: number | undefined, cron?: string | undefined, timeZone?: string | undefined }): string {
   if (schedule.cron !== undefined) {
     return `${schedule.name} (cron ${schedule.cron.trim().split(/\s+/).join(' ')} in ${schedule.timeZone ?? 'the site\'s time zone'})`
   }

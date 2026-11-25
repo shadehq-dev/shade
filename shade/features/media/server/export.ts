@@ -12,7 +12,7 @@ import { media, mediaLocales } from './media.sql.ts'
 
 const PAGE = 500
 
-export interface ExportedMedia {
+interface ExportedMedia {
   id: string
   filename: string
   type: string

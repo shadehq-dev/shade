@@ -208,7 +208,7 @@ const needsSetup = (name: CapabilityName, env: CapabilityEnvironment) => name ==
  * This instance as the capabilities see it at run time: provider settings (plugin platform design §3.4) read from
  * the services, so `accounts` is set up only while accounts' accounts (`accounts`) are on.
  */
-export async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
+async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvironment> {
   return { ...DEFAULT_CAPABILITY_ENVIRONMENT, accountsOn: (await providerStatus(db, 'accounts')).ready }
 }
 

@@ -7,12 +7,12 @@ import { createHash, createHmac } from 'node:crypto'
  * memory), so nothing is signed as UNSIGNED-PAYLOAD.
  */
 
-export interface S3Credentials {
+interface S3Credentials {
   accessKeyId: string
   secretAccessKey: string
 }
 
-export interface SignInput {
+interface SignInput {
   method: string
   url: URL
   /** Headers to send besides the signed ones SHADE adds (`host`, `x-amz-date`, `x-amz-content-sha256`). */

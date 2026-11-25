@@ -60,7 +60,7 @@ export function sandboxCapabilitiesOf(manifest: SandboxManifest): ResolvedCapabi
 }
 
 /** What a sandbox package's own parts need: its routes (`http`), events, schedules and admin pages. */
-export function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
+function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
   const derived = derivedCapabilities(linePlugin(manifest))
   for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['adminPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
   const ordered: ResolvedCapabilities = {}

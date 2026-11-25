@@ -17,7 +17,7 @@ import { postPurge, type PurgeDriver } from './send.ts'
  * background).
  */
 
-export const NETLIFY_API = 'https://api.netlify.com/api/v1'
+const NETLIFY_API = 'https://api.netlify.com/api/v1'
 
 export const netlify: PurgeDriver = {
   async purge(target, request, seams) {

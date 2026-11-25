@@ -20,7 +20,7 @@ import { childTable, column, type Side } from './model.ts'
  */
 
 /** Text of one language, shaped like entry data but with translatable fields only. */
-export type Translation = Data
+type Translation = Data
 /** Every language other than the default: language code → translation. */
 export type Translations = Record<string, Translation>
 

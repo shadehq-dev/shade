@@ -13,10 +13,10 @@ export interface EmailsField<N extends string = string> extends BaseField<N> {
 }
 
 /** At most this many addresses unless the field says fewer. */
-export const EMAILS_DEFAULT_MAX = 20
+const EMAILS_DEFAULT_MAX = 20
 
 /** The addresses as they are kept: trimmed, lowercased, each once, in the order given. */
-export const emailsValue = (max: number) => z.array(z.string().trim().toLowerCase().pipe(z.email().max(254)))
+const emailsValue = (max: number) => z.array(z.string().trim().toLowerCase().pipe(z.email().max(254)))
   .transform(addresses => [...new Set(addresses)])
   .pipe(z.array(z.string()).max(max))
 

@@ -38,7 +38,7 @@ import { processHealthOf } from './process-status.ts'
 /** How long the worker gives each `health` check (every `HEALTH_CHECK_INTERVAL_MS`, the health feature's round). */
 export const HEALTH_CHECK_TIMEOUT_MS = 10_000
 /** How long a plugin's own note, or its check's error, may be as stored. */
-export const HEALTH_NOTE_MAX = 200
+const HEALTH_NOTE_MAX = 200
 
 const unhealthyKey = (plugin: string) => `plugin-unhealthy:${plugin}`
 

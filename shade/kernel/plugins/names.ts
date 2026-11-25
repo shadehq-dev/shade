@@ -7,7 +7,7 @@
  *   (`orders`) and registered as `<name>.<key>` (`commerce.orders`).
  */
 
-export type NameForm = 'dot' | 'dash' | 'snake'
+type NameForm = 'dot' | 'dash' | 'snake'
 
 /** The plugin name as a prefix of table and MCP tool names: `my-shop` → `my_shop`. */
 export const snakeName = (plugin: string): string => plugin.replaceAll('-', '_')
@@ -26,7 +26,7 @@ export function namespaceProblem(plugin: string, what: string, id: string, form:
 }
 
 /** A short key as written in a manifest: lowercase letters, digits and dashes, no prefix of its own. */
-export const isShortKey = (key: string): boolean => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(key)
+const isShortKey = (key: string): boolean => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(key)
 
 /** The problem with a short key, or null. `what` names it: `retention kind "x"`. */
 export function shortKeyProblem(what: string, key: string): string | null {

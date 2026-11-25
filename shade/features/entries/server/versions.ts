@@ -33,7 +33,7 @@ export async function listEntryVersions(
   return listVersions(ctx, model, id, query)
 }
 
-export async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
+async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
   const key = keyOf(model, id)
   const parsed = parseInput(ListQuery, query)
   const [row] = await ctx.db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]

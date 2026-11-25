@@ -17,7 +17,7 @@ export async function ownersOf(db: DbOrTx, organisationId: OrganisationId): Prom
 }
 
 /** What else goes when accounts leave an organisation (decision 0054 point 5: the roles scoped to it). */
-export type LeaveListener = (db: DbOrTx, organisationId: OrganisationId, accountIds: readonly string[]) => Promise<void>
+type LeaveListener = (db: DbOrTx, organisationId: OrganisationId, accountIds: readonly string[]) => Promise<void>
 const leaveListeners: LeaveListener[] = []
 export function onOrganisationLeave(listener: LeaveListener): void {
   if (!leaveListeners.includes(listener)) leaveListeners.push(listener)

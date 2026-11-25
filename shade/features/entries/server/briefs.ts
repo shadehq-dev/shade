@@ -11,7 +11,7 @@ import { column, resolveModel } from './model.ts'
  */
 
 /** An entry as a list or a check needs to know it. */
-export interface EntryBrief {
+interface EntryBrief {
   id: string
   /** From the collection's title field; null when it has none or the entry has no title. */
   title: string | null

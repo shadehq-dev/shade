@@ -25,7 +25,7 @@ export const underData = (error: z.ZodError): ValidationIssue[] =>
   (fromZodError(error).issues ?? []).map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' }))
 
 /** Which entry a write is for, and how its stored data is read (absent: a publish, which checks a saved version again). */
-export interface ValidateOptions {
+interface ValidateOptions {
   /** The entry's id; absent or null: a new entry. */
   entryId?: string | null
   /** The entry's data as it is stored, which a json field's check may read (`undefined` for a new entry). */

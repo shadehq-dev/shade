@@ -5,7 +5,7 @@ import { checkedAddress, OutboundRefusal, type OutboundSeams } from '../../../..
 import { EmailRejectedError } from '../../../../kernel/ports.ts'
 import type { EmailDriver } from './types.ts'
 
-export interface SmtpOptions {
+interface SmtpOptions {
   host: string
   port: number
   /** TLS from the start (465). Otherwise STARTTLS is required, never plain text. */

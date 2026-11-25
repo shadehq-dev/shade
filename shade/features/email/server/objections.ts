@@ -23,7 +23,7 @@ import { emailObjections } from './email.sql.ts'
 export const OBJECTIONS_ROW = 'email-objections'
 const KEY_SECRET = 'hashKey'
 /** The purpose label the key is derived under. */
-export const OBJECTIONS_PURPOSE = 'shade:email-objections'
+const OBJECTIONS_PURPOSE = 'shade:email-objections'
 
 interface KeyContext { db: DbOrTx, vault?: ServiceContext['vault'] }
 

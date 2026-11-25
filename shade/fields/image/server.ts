@@ -2,7 +2,7 @@ import type { FieldDescriptor, FieldOf } from '../descriptor.ts'
 import { MEDIA_TARGET, type ServerFieldType } from '../server-types.ts'
 
 /** What an image field takes. */
-export const IMAGES = ['image/*'] as const
+const IMAGES = ['image/*'] as const
 
 /** Image and file fields: `<name>_id` ↔ `{ mediaId }`; an image field takes images, a file field its `accept`. */
 export const mediaServer: ServerFieldType = {

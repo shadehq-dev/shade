@@ -12,7 +12,7 @@ import { capabilityRefusal } from './updates.ts'
 export const DEFAULT_CAPABILITY_ENVIRONMENT: CapabilityEnvironment = {}
 
 /** What `judgeCapability` decides for one capability: active, skipped (optional) or refused (required), and why. */
-export type CapabilityVerdict
+type CapabilityVerdict
   = | { state: 'active' }
     | { state: 'skipped', reason: Exclude<CapabilitySkipReason, 'admin'>, sentences: string[] }
     | { state: 'refused', reason: Exclude<CapabilitySkipReason, 'admin'>, sentences: string[] }

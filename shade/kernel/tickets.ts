@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { Cache } from './ports.ts'
 
 /** A ticket given out, and when it lapses. */
-export interface IssuedTicket {
+interface IssuedTicket {
   ticket: string
   expiresAt: string
 }

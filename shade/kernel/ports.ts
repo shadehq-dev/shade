@@ -310,7 +310,7 @@ export interface WorkQueue {
  * lives (`declare module '<path>/kernel/ports' { interface ShadeChannels { mine: true } }`), as manifest parts extend
  * `ShadePlugin`, instead of the kernel listing every feature's.
  */
-export interface ShadeChannels {
+interface ShadeChannels {
   plugins: true
   /** Which optional core features are switched off (decision 0004 point 20.5, `kernel/features.ts`). */
   features: true

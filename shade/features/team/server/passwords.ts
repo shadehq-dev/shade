@@ -11,7 +11,7 @@ import { recordRefusal } from '../../audit/server/index.ts'
  * session alone, a stolen cookie, must not become a way to guess the password; Better Auth's own limiter doesn't count
  * calls made through `auth.api`. As when signing in again (`AUDIT_EXPORT_ATTEMPTS`), every try counts, right or wrong.
  */
-export const PASSWORD_CHECKS = { limit: 5, windowMs: 15 * 60_000 } as const
+const PASSWORD_CHECKS = { limit: 5, windowMs: 15 * 60_000 } as const
 
 /** Counts one password check for the member, before it is made; RATE_LIMITED past `PASSWORD_CHECKS`, as signing in again. */
 export async function countPasswordCheck(ctx: ServiceContext, memberId: string): Promise<void> {

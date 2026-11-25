@@ -8,7 +8,7 @@ import type { CapabilityName } from './types.ts'
  * refuses (FORBIDDEN) a plugin that does not have the capability active, and otherwise gives the parameters the plugin
  * declared for it (normalised, as resolved), or null for core's own contexts.
  */
-export type CapabilityCheck = (ctx: ServiceContext, capability: CapabilityName) => Promise<Record<string, unknown> | null>
+type CapabilityCheck = (ctx: ServiceContext, capability: CapabilityName) => Promise<Record<string, unknown> | null>
 
 let capabilityCheck: CapabilityCheck | null = null
 

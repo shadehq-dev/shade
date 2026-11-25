@@ -20,7 +20,7 @@ import { readVersion } from './versions.ts'
  * live for an unpublish; null in a collection without drafts), the language a translation was saved in, and its
  * status and title then. Its subject is `{ type: <collection>, id: <entry id> }`.
  */
-export const EntryEventData = z.strictObject({
+const EntryEventData = z.strictObject({
   collection: z.string(),
   versionId: z.string().nullable(),
   locale: z.string().optional(),
@@ -72,7 +72,7 @@ declare module '../../events/shared/events' {
 }
 
 /** An entry event's full view: its stored data, and the entry as it was in that version (null once purged). */
-export type EntryEventView = EntryEventData & { entry: Entry | null }
+type EntryEventView = EntryEventData & { entry: Entry | null }
 
 const common = { source: 'entries', data: EntryEventData, full: fullEntry, external: EntryEventExternal }
 
@@ -82,7 +82,7 @@ defineEvent({ ...common, name: 'entries.entry.unpublished', description: 'An ent
 defineEvent({ ...common, name: 'entries.entry.deleted', description: 'An entry was moved to the trash' })
 
 /** The verbs of the entry events. */
-export type EntryEventVerb = 'saved' | 'published' | 'unpublished' | 'deleted'
+type EntryEventVerb = 'saved' | 'published' | 'unpublished' | 'deleted'
 
 /**
  * Emits `entries.entry.<verb>` for `entry` in the transaction `ctx` is on (`withDb(ctx, tx)`), about `versionId`

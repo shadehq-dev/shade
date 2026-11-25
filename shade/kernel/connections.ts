@@ -35,13 +35,13 @@ import { scrub } from './scrub.ts'
  * the connection. No file here is reachable from the admin's browser bundle (`context.ts` imports only types).
  */
 
-export const CONNECTION_MAX_MESSAGE_BYTES = 1024 * 1024
-export const CONNECTION_IDLE_MS = 120_000
-export const CONNECTION_PING_MS = 30_000
-export const CONNECTION_BACKLOG_BYTES = 1024 * 1024
-export const CONNECTION_BACKLOG_GRACE_MS = 10_000
-export const CONNECTION_STABLE_MS = 60_000
-export const CONNECTION_CLOSE_GRACE_MS = 1_000
+const CONNECTION_MAX_MESSAGE_BYTES = 1024 * 1024
+const CONNECTION_IDLE_MS = 120_000
+const CONNECTION_PING_MS = 30_000
+const CONNECTION_BACKLOG_BYTES = 1024 * 1024
+const CONNECTION_BACKLOG_GRACE_MS = 10_000
+const CONNECTION_STABLE_MS = 60_000
+const CONNECTION_CLOSE_GRACE_MS = 1_000
 export const CONNECTION_MAX_PER_PLUGIN = 8
 /** More than this waiting to be written to a WebSocket and `send` says no. */
 const MAX_SEND_BACKLOG_BYTES = 4 * 1024 * 1024

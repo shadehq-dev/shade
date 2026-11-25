@@ -138,12 +138,12 @@ export interface SupervisorOptions {
 
 /** Heartbeats come every 5 s; 3 missed (15 s) and the thread is terminated, counted as a crash. */
 export const PROCESS_HEARTBEAT_MS = 5_000
-export const PROCESS_MISSED_HEARTBEATS = 3
+const PROCESS_MISSED_HEARTBEATS = 3
 /** After 10 minutes of running a process counts as stable, and its restarts go back to 0. */
 export const PROCESS_STABLE_MS = 600_000
 /** A singleton's lease: 30 s, renewed every 10 s; a worker in standby tries again every 10 s. */
 export const PROCESS_LEASE_TTL_MS = 30_000
-export const PROCESS_STANDBY_RETRY_MS = 10_000
+const PROCESS_STANDBY_RETRY_MS = 10_000
 /** A process's parameters when it gives none (the `process` capability, decision 0010 point 16). */
 export const PROCESS_DEFAULTS = { memoryMb: 64, stopTimeoutMs: 10_000, maxRestarts: 10 } as const
 

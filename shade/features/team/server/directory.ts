@@ -12,7 +12,7 @@ import { apiTokens } from './team.sql.ts'
  */
 
 /** The fields of a team member other parts show or decide on. */
-export interface TeamMemberBrief {
+interface TeamMemberBrief {
   id: string
   name: string
   role: TeamRole

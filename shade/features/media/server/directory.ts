@@ -9,7 +9,7 @@ import { media } from './media.sql.ts'
  */
 
 /** What a check needs to know about a file in the library. */
-export interface MediaBrief {
+interface MediaBrief {
   id: string
   filename: string
   mime: string

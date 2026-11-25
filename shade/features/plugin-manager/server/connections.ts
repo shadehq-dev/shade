@@ -35,7 +35,7 @@ export interface PluginConnections extends Connections {
   statuses(): ConnectionStatus[]
 }
 
-export interface PluginConnectionsOptions {
+interface PluginConnectionsOptions {
   /** The plugin's open count, shared by its processes' threads (default: this thread's own). */
   limiter?: ConnectionLimiter
   /** Every change of the connections' states (the thread tells the supervisor). */

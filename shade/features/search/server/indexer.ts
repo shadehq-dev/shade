@@ -81,7 +81,7 @@ async function rowFor(ctx: ServiceContext, model: Model, id: string, kind: 'publ
 }
 
 /** Removes every row of an entry. */
-export async function removeEntry(db: DbOrTx, collection: string, id: string): Promise<void> {
+async function removeEntry(db: DbOrTx, collection: string, id: string): Promise<void> {
   await db.delete(searchDocuments).where(and(eq(searchDocuments.collection, collection), eq(searchDocuments.entryId, id)))
 }
 

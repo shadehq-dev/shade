@@ -13,9 +13,9 @@ import { batches, postPurge, type PurgeDriver } from './send.ts'
  * `urls`: these addresses. Any 2xx answer is done. At most `PER_CALL` addresses in one message.
  */
 
-export const PURGE_WEBHOOK_TYPE = 'cache.purge'
+const PURGE_WEBHOOK_TYPE = 'cache.purge'
 /** Addresses per message. */
-export const WEBHOOK_PER_CALL = 500
+const WEBHOOK_PER_CALL = 500
 
 export const webhook: PurgeDriver = {
   async purge(target, request, seams) {

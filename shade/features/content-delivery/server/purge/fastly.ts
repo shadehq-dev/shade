@@ -20,7 +20,7 @@ import { batches, postPurge, type PurgeDriver, type PurgeResult } from './send.t
  * with it. Any 2xx answer is done: Fastly's reference shows no answer body to check.
  */
 
-export const FASTLY_API = 'https://api.fastly.com'
+const FASTLY_API = 'https://api.fastly.com'
 /** Surrogate keys per call: "Up to 256 surrogate keys can be purged in one batch request". */
 export const FASTLY_KEYS_PER_CALL = 256
 /** URLs purged one by one; past this many in one purge, the service is purged whole instead. */

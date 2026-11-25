@@ -91,7 +91,7 @@ export async function issueToken(ctx: ServiceContext, input: IssueCodeInput, now
 }
 
 /** A random code in the readable alphabet, for a person to type (a ticket's, an invite's). */
-export function randomCode(length: number): string {
+function randomCode(length: number): string {
   // 256 is a multiple of 32: every byte gives one character without bias.
   return [...randomBytes(length)].map(byte => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('')
 }

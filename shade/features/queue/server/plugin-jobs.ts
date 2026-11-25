@@ -20,7 +20,7 @@ import { assertRoom } from '../../limits/server/index.ts'
  */
 
 /** One try of a plugin's job: its data, the try (from 1), whether it is the last, and a signal for its time limit. */
-export type PluginJobRun<T = unknown> = (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
+type PluginJobRun<T = unknown> = (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
 
 /** A kind of job of a plugin (manifest part `jobs`). */
 export interface PluginJob<T = unknown> {
@@ -33,7 +33,7 @@ export interface PluginJob<T = unknown> {
 }
 
 /** A queue's parameters in the `queue` capability. */
-export interface PluginQueueParams {
+interface PluginQueueParams {
   retries: number
   backoffMs: number
   concurrency: number
@@ -41,10 +41,10 @@ export interface PluginQueueParams {
 }
 
 /** How long a job of a plugin that is off waits before it is looked at again. */
-export const PLUGIN_OFF_WAIT_MS = 60_000
+const PLUGIN_OFF_WAIT_MS = 60_000
 
 /** A try's time limit when the capability names none. */
-export const PLUGIN_JOB_TIMEOUT_MS = 30_000
+const PLUGIN_JOB_TIMEOUT_MS = 30_000
 
 /** A plugin's job's queue name. */
 export const pluginJobQueue = (plugin: string, job: string) => `plugin:${plugin}:${job}`

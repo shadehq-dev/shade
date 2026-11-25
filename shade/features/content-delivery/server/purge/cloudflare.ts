@@ -7,7 +7,7 @@ import { batches, postPurge, type PurgeDriver } from './send.ts'
  * each, the smallest limit across Cloudflare's plans.
  */
 
-export const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4'
+const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4'
 /** Values per call: Cloudflare's limit for URLs, tags and hosts on its smaller plans. */
 export const CLOUDFLARE_PER_CALL = 30
 
