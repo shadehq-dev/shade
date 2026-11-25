@@ -166,7 +166,7 @@ a submodule and save contributors little.
      pull request helps everyone who runs SHADE; a licence that limits use pushes people towards forks instead. Any use
      is allowed, hosting SHADE for others included.
    - **What keeps the attribution:** the `NOTICE` file, which a fork must keep under the Apache License (its section
-     4(d)); `TRADEMARKS.md`, a short note with one request (point 3's name paragraph); and the admin's About screen, which shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`), so it
+     4(d)); `BRAND.md`, a short note with one request (point 3's name paragraph); and the admin's About screen, which shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`), so it
      stays visible in a running fork.
    - `package.json` `license` is `Apache-2.0` everywhere. Each repository has the Apache License as `LICENSE` and
      SHADE's `NOTICE`. `pnpm release:packages` refuses a package with another `license` or a licence file of its own,
@@ -192,14 +192,16 @@ a submodule and save contributors little.
      and public; no feature is paywalled ([0057](0057-an-open-project-for-the-business.md) point 4). A provider's own
      contracts and terms are its business documents, kept outside SHADE's repositories.
    - **The name and the logo:** RG Digital made the name SHADE, the logo and the brand files (`shade-brand`, and the
-     brand files in the code repositories). No trademark is registered or planned. `TRADEMARKS.md` asks, as a request
+     brand files in the code repositories). No trademark is registered or planned. `BRAND.md` asks, as a request
      and not a rule, that no one rebrands SHADE and sells it as their own product
      ([0057](0057-an-open-project-for-the-business.md) points 5 and 6).
    - **No legal entity of SHADE's own yet:** RG Digital holds the copyright; an external penetration test comes before
      the first release ([0019](0019-errors-alerts-and-security-testing.md) point 10).
 4. **Names** (old 0024, old 0074):
    - **SHADE**, renamed from its first name in October 2026 as a clean break: no fallbacks for old names. The full name
-     is Self-Hosted Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
+     is Self-Hosted Adaptive Data Engine, spelled out on the "Our approach" page and nowhere under a headline
+     ([0057](0057-an-open-project-for-the-business.md) point 2.5). How SHADE is described (no category word) is in
+     [0001](0001-what-shade-is.md).
    - **The words for SHADE's parts were revised on 21 October 2026** (team and users, trusted and untrusted plugins,
      capabilities, manifest parts, schedules and processes, the content API, rebuild and build, the layers). The
      glossary in shade-docs (`content/1.start/3.glossary.md`) lists each with its Dutch admin word and what it
@@ -419,3 +421,4 @@ a submodule and save contributors little.
   GitHub Actions, with no publishing by hand (point 1); it replaces "publish, then split, then public". The kit's
   version line starts at 0.1.0, `SHADE_VERSION` covers core, the plugin SDK and `svg`, and the plugin SDK's site entry
   no longer gives `Image`.
+- 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) points 2.5 and 6): `TRADEMARKS.md` is renamed `BRAND.md` (point 3); the full name is spelled out on the "Our approach" page only (point 4).

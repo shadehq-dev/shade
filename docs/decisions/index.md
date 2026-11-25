@@ -12,7 +12,7 @@ name them by their paths there.
 
 | Record | Title | Status | In one line |
 | --- | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built | SHADE is the base a small business runs its own systems on; each business adds plugins and a frontend; the wording rule; the principles in one list |
+| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built | SHADE is the base businesses and organisations run their own systems on; each business adds plugins and a frontend; the wording rule; the principles in one list |
 | [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one business, one image, Postgres and Redis, and how it is run | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks; the host of client code built, not yet released | One instance is one business; container roles, updates, programs beside it, limits, maintenance mode |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress | What lives where; the queue; backups with a tested restore; the readable export |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart | Layers and front doors held by a test; each feature owns its tables; the versioned API |
@@ -42,7 +42,7 @@ name them by their paths there.
 | [0054](0054-organisations-group-accounts.md) | Organisations group accounts: a small core part, one scope kind, never tenancy | Accepted (17 November 2026); built in M4 (M4a, M4b; 19 November 2026) | Organisations group a business's customers inside its instance |
 | [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); contacts and money built, the rest in phase E | Contacts, money, locations, time rules, holds, tax, numbering, codes and fiscal records, kept once |
 | [0056](0056-channels.md) | Channels: core sends plugins' messages to the team's chats, plugins write them | Accepted (19 November 2026); built in FO6a | Slack, Discord, Matrix and webhook channels an admin adds; plugins declare kinds, core draws and sends their messages |
-| [0057](0057-an-open-project-for-the-business.md) | An open project for the business: free to host, a name with no claim, help from the project | Accepted (19 November 2026); wording and repositories, no code | Anyone may host SHADE; every official plugin public; RG Digital one provider among others; AI use stated |
+| [0057](0057-an-open-project-for-the-business.md) | An open project for the business: free to host, a name with no claim, help from the project | Accepted (19 November 2026, amended 24 November 2026); wording and repositories, no code | For businesses and organisations, set up by a developer or host; anyone may host SHADE; every official plugin public; RG Digital one provider among others; AI use stated; the voice; built in Europe first |
 
 ## Not built yet
 Decided, and waiting for what each names:

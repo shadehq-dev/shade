@@ -9,7 +9,9 @@ point 2 (visitor tables covered by personal data sources), 0070 (memberships are
 providers).
 
 ## Context
-Most clients are Dutch businesses; SHADE aims at the European market. That shapes the admin's language, privacy,
+SHADE is built in the Netherlands, for Europe first, and runs anywhere: EU rules are the baseline for everyone, and
+what differs per country can be swapped ([0057](0057-an-open-project-for-the-business.md) point 15). That shapes the
+admin's language, privacy,
 accessibility and the providers behind SHADE's capabilities. The GDPR asks for personal data to be kept no longer than
 needed and to be found, exported and erased on request; Dutch law asks for bookkeeping records (orders, paid payments)
 to be kept seven years. The European Accessibility Act applies to e-commerce and other consumer services.
@@ -156,6 +158,8 @@ What changed against the old records:
    | Analytics: recognising a visitor (plugin `analytics.visitors`) | 1, fixed | — | the day |
    | Analytics counts (plugin `analytics.counts`) | 730 | 90 | the day |
 
+   - The defaults follow Dutch law, the default for Dutch setups; a business elsewhere follows its own law. A set of
+     defaults per country is to be built ([0057](0057-an-open-project-for-the-business.md) point 15).
    - Admins change periods in **Settings → Data retention** (`settings.update`), never below the minimum; the change
      is audited.
    - Core and plugins register their kinds (`registerRetention`; a plugin's manifest `retention`, keys prefixed with the
@@ -321,7 +325,7 @@ What changed against the old records:
      does, can count. So the site owner confirms the position with their own counsel, and the plugin has a setting,
      *Ask for consent* (`askConsent`, off by default), that puts its counting behind the category `analytics.statistics`
      through `consent.askWhen` (point 6): while it is on, nothing is counted until a visitor allows it.
-8. **EU-first providers** behind SHADE's capabilities ([0010](0010-services-shade-gives-plugins.md)): Mollie for
+8. **EU-first providers** behind SHADE's capabilities, swappable per country ([0010](0010-services-shade-gives-plugins.md)): Mollie for
    payments (Dutch; card data never touches the instance), SMTP as the default email (any EU host, Microsoft 365,
    Scaleway TEM) with Brevo (France) as a second driver, and error forwarding only to a server the client picks
    ([0019](0019-errors-alerts-and-security-testing.md) points 8 and 11.5): the official plugin
@@ -544,3 +548,4 @@ What changed against the old records:
 - 18 November 2026: the audit log export and the instance export leave the instance the one way every copy of its data does (point 3; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10, F4b and F4c).
 - 18 November 2026 (ES2, Dimitri): point 6: the consent texts follow the page's language, else English, from the plugins'
   locale files; a third language is a file, not code. Core's email defaults come from its own locale files too.
+- 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) point 15): the Context says built in Europe first and usable anywhere; point 4's defaults follow Dutch law as the default for Dutch setups, with defaults per country to be built; point 8's providers are swappable per country.

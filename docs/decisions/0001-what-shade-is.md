@@ -32,7 +32,7 @@ with.
 SHADE started as a website editor, under another name, and was renamed SHADE in October 2026 (old 0024). The full name
 is Self-Hosted Adaptive Data Engine.
 
-A small business's systems (bookings, a shop, forms, internal tools) each need the same base: sign-in, accounts and
+A business's or an organisation's systems (bookings, a shop, forms, internal tools) each need the same base: sign-in, accounts and
 roles, stored data, an API, email, a place to run background work (old 0043 context). Most of them need systems and
 extensions, not only a website (Dimitri, 18 October 2026, platform plan). SHADE grew into that base step by step:
 - it worked headless from old 0041 and old 0042, for other frontends and without a website;
@@ -63,7 +63,7 @@ What changed against the old records:
   [0004](0004-the-code-and-the-api.md) point 18.
 
 ## Decision
-1. **SHADE is the base a small business runs its own systems on.** It is an open project of its own, free under
+1. **SHADE is the base businesses and organisations run their own systems on.** It is an open project of its own, free under
    Apache-2.0 ([0057](0057-an-open-project-for-the-business.md)). Sign-in, accounts, permissions, the admin, the API, the
    audit log, the error log, privacy and security are built in. Each business adds the official plugins it needs,
    optionally one plugin of its own, and a frontend of its own. The frontend and the business's own plugin hold only
@@ -120,18 +120,21 @@ What changed against the old records:
    the instance without RG Digital or any other provider. Any competent developer must be able to take an instance
    over: plain TypeScript, a familiar layout, no licence keys and no outside service that
    SHADE needs to run (point 10).
-8. **Who it is for:** the small business that runs on SHADE, first; the docs, the site and onboarding speak to it
-   before developers and operators ([0057](0057-an-open-project-for-the-business.md) point 2). One instance is one business
+8. **Who it is for:** businesses and organisations, with the owner first; the developer, agency or host who sets
+   SHADE up is the second audience ([0057](0057-an-open-project-for-the-business.md) point 2). The site and the docs'
+   opening pages speak to the owner; the developer pages to the person setting it up. One instance is one business
    ([0002](0002-an-instance-anywhere-docker-runs.md) point 1). Tenancy is never in scope: organisations group a business's customers inside
    its instance ([0054](0054-organisations-group-accounts.md) point 2), and a product that serves several businesses runs an instance
    for each.
 9. **The wording rule** (old 0074, Dimitri), for the admin, emails, the docs, the README, `AGENTS.md`, code comments and
    these records:
    - SHADE gets no category word. Never "CMS", "platform", "engine" or "headless platform" for SHADE itself. Say what it
-     does: it is the base a small business runs its own systems on.
+     does: it is the system your website, shop and bookings run on, and that stays yours.
    - "Self-hosted" goes in its own sentence ("SHADE is self-hosted."), never as an adjective in front of a category.
    - The full name appears at most once per page.
-   - Plain words, short sentences, no hype.
+   - The voice of [0057](0057-an-open-project-for-the-business.md) point 14: mixed sentence lengths, paragraphs for
+     what people read through, a concrete example over a claim, no formulas, no hype. It replaces "plain words, short
+     sentences" (24 November 2026).
    - Names follow it too: no `cms` in a name, and no name that repeats a word (`@shadestack/core`, not
      `@shadestack/shade`; [0020](0020-releases-licence-and-names.md)).
    - History keeps its words: the old records and the archive in git, and the dated plans (`plans/` in the private
@@ -223,3 +226,4 @@ This record has no checks of its own. The rules that keep it true are in other r
 - 18 November 2026: the forms intake left core for the official forms plugin; content in core no longer includes it, and a frontend's forms post to the plugin's route on the user API (batch E3a).
 - 19 November 2026: positioning ([0057](0057-an-open-project-for-the-business.md)): point 1 says SHADE is the base a small business runs its own systems on, an open project of its own; point 8 puts that business first; the wording rule's example follows; point 7 drops the client contract; the Context and Revisit when no longer tie SHADE to RG Digital's client work or hosting.
 - 24 November 2026: point 10 records its one exception, the update notice (batch UP3): opt-in, off by default, a feed the operator chooses, never a download.
+- 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) points 2 and 14): point 1 and the Context say businesses and organisations; point 8 names the owner first and the person who sets SHADE up second; the wording rule's example follows, and its voice replaces "plain words, short sentences".
