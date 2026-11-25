@@ -12,7 +12,7 @@ EB1). Browser-safe: the server, the admin, plugins and frontends use the same co
   (`addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`, `multiplyMoney`, `compareMoney`, `isZeroMoney`,
   `scaleMoney`, `allocateMoney`, `divideRounded`), `formatMoney` and `parseMoney`, with half-up or half-even rounding.
   The VAT helpers (`rateTenths`, `vatInGross`, `netOfGross`, `vatOnNet`) are tax's (`business/tax`, batch EB4).
-- `shared/index.ts`: the front door, also the package export `@shadestack/core/money` for browser code.
+- `shared/index.ts`: the front door for core and the plugin SDK, which import it by path (it is not a package export).
 - The plugin SDK re-exports it from `@shadestack/plugin-sdk/shared` (experimental); the money field
   (`shade/fields/money/shared.ts`) formats with it.
 - No tables, no feature switch (`feature.ts`: business parts are always on).

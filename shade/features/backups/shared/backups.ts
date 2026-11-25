@@ -53,7 +53,6 @@ export interface BackupKeep {
   weekly: number
   monthly: number
 }
-export const DEFAULT_BACKUP_KEEP: BackupKeep = { daily: 7, weekly: 4, monthly: 6 }
 
 /** A backup older than this without a good one after it is a problem (decision 0003 point 9.8). */
 export const BACKUP_STALE_HOURS = 26
