@@ -100,7 +100,7 @@ is preparation. Several instances stay one client's; one instance never holds se
    (a CDN's workers or functions), since it holds the database, the secrets and the personal data. No instance holds
    two businesses, and no instance shares a Postgres or Redis (Valkey) server with another: each has its own database,
    uploads, secrets and backups, and businesses' data is never combined in one database or process (old 0005). Who
-   hosts an instance (the business itself, RG Digital, an EU community host) is an operating choice (point 2). Every
+   hosts an instance (the business itself, a developer, an agency or a host) is an operating choice (point 2). Every
    instance has Redis; there is no instance without it
    ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 2. **Nothing in core assumes a host.** No code, setting or check in core names Coolify or another orchestrator. The
@@ -977,3 +977,4 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 24 November 2026: point 6 amended (batch UP1): the update preview from a release file, the upgrade history on Settings with the backup before each upgrade, and a plugin's changelog on its update's consent screen; the preflight is built.
 - 24 November 2026: point 6 amended (batch UP2): server packages staged for a later SHADE and switched in at its start, up to five installed under one restart, and switching to a plugin's kept version under the rule (a) to (c); sandbox packages are later work.
 - 24 November 2026: point 5 amended (batch UP3): the rebuild after an update is built (any SHADE or plugin version change), and the opt-in update notice from the operator's feed is added.
+- 24 November 2026: positioning update ([0057](0057-an-open-project-for-the-business.md) point 2.1): point 1's hosts are the business itself, a developer, an agency or a host; RG Digital is not named.
