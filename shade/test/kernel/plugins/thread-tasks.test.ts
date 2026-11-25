@@ -4,7 +4,7 @@ import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/contex
 import { runWithRequestId } from '../../../kernel/log-context.ts'
 import type { ThreadTaskRun, ThreadTasks } from '../../../kernel/ports.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
+import { loadPlugins, validatePlugin } from '../../../exports/plugins-all.ts'
 import { runThreadTask } from '../../../kernel/plugins/thread-tasks.ts'
 import { recordSpans } from '../../testing/trace.ts'
 import taskProbe from '../../testing/fixtures/plugins/task-probe/plugin.ts'

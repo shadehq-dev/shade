@@ -10,7 +10,7 @@ import { pluginActor, type Actor } from '../../kernel/actor.ts'
 import { setCustomRoles } from '../../kernel/permissions.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
-import * as tables from '../../exports/tables.ts'
+import * as tables from '../../exports/tables-all.ts'
 import { resolveDataSource } from '../../features/data/server/sources.ts'
 import { runQueuedJobs } from '../../features/queue/server/index.ts'
 import {

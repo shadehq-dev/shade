@@ -5,7 +5,7 @@ import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.t
 import { trace } from '../../kernel/trace.ts'
 import { log } from '../../kernel/log.ts'
 import { recordSpans } from '../testing/trace.ts'
-import * as tables from '../../exports/tables.ts'
+import * as tables from '../../exports/tables-all.ts'
 
 /*
  * Spans on the context (decision 0019 point 11.3): a transaction is a span, and so is every query a plugin's `ctx.db` runs, with

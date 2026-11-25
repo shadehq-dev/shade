@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

@@ -238,7 +238,7 @@ describe('Better Auth kept within bounds (decision 0006)', () => {
 
   it('keeps SHADE\'s own use of Better Auth\'s tables to each part\'s auth.ts and auth-store.ts (batch AU1)', () => {
     const offending: string[] = []
-    for (const file of walk(join(ROOT, 'shade'), []).filter(path => !path.includes('/test/') && !path.endsWith('.sql.ts') && path !== 'shade/exports/tables.ts')) {
+    for (const file of walk(join(ROOT, 'shade'), []).filter(path => !path.includes('/test/') && !path.endsWith('.sql.ts') && path !== 'shade/exports/tables-all.ts')) {
       if (AUTH_MODULES.includes(file)) continue
       for (const match of readFileSync(join(ROOT, file), 'utf8').matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'[^']*\.sql\.ts'/g)) {
         const names = match[1]!.split(',').map(name => name.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!)

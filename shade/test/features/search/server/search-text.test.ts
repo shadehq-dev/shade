@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadPlugins } from '../../../../exports/plugins.ts'
+import { loadPlugins } from '../../../../exports/plugins-all.ts'
 import type { JsonField } from '../../../../fields/index.ts'
 import { hasSearchText, jsonTextIn } from '../../../../features/search/server/search-text.ts'
 

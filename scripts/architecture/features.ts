@@ -10,7 +10,7 @@ import { FRONT_DOORS, OPEN_PARTS, PARTS, type Part } from './map.ts'
  * - `needs` lists the parts whose front doors the feature imports, exactly (the kernel is every part's);
  * - `tables` lists the tables the feature owns (declared in its `*.sql.ts` files, or given to it by `TABLE_OWNERS`), exactly;
  * - another part's `*.sql.ts` holds a foreign key only to a table the owner lists in `referenceable`;
- * - a front door exports no table that its owner does not list in `referenceable` (`shade/exports/tables.ts` gathers them all).
+ * - a front door exports no table that its owner does not list in `referenceable` (`shade/exports/tables-all.ts` gathers them all).
  * The kernel has no manifest: it is the base everything plugs into, not a feature, and it is never switched off.
  * Nothing here goes in the baseline: a finding is fixed, not listed.
  */

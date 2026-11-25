@@ -11,7 +11,7 @@
 import { SYSTEM_ACTOR_ID } from '../../shade/features/audit/server/audit.ts'
 import * as events from '../../shade/features/events/server/index.ts'
 import { followPublicPaths } from '../../shade/features/paths/server/moves.ts'
-import * as tables from '../../shade/exports/tables.ts'
+import * as tables from '../../shade/exports/tables-all.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../shade/kernel/context.ts'
 import { createTestDatabase } from '../../shade/kernel/db/testing.ts'
 import { log } from '../../shade/kernel/log.ts'

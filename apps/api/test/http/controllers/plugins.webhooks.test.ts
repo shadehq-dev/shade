@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { SYSTEM_ACTOR_ID, updatePluginSettings } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'

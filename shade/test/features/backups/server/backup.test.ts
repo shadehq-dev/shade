@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { applyRetention, runBackup, type BackupOptions, type BackupTarget } from '../../../../features/backups/server/backup.ts'
 import { decryptStream } from '../../../../features/backups/server/crypto.ts'

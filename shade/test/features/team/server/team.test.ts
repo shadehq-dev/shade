@@ -1,4 +1,4 @@
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { TeamRole, TeamMember } from '../../../../features/team/shared/auth.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'

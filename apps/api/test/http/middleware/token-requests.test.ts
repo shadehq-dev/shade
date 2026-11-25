@@ -1,6 +1,6 @@
 import { clientKey, createApiToken } from '@shadestack/core/services'
 import type { TokenCall } from '@shadestack/core/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

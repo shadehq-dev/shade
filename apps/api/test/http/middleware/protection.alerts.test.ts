@@ -1,7 +1,7 @@
 import { listAlerts, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
 import { checkAlerts } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RATE_LIMITED_REPEAT } from '../../../src/http/middleware/protection.ts'
 

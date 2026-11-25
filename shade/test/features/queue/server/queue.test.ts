@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'

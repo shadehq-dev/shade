@@ -1,4 +1,4 @@
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { testRedis, type TestRedis } from '../testing/redis.ts'

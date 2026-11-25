@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { recordError } from '@shadestack/core/services'
 import { memoryCoordination } from '@shadestack/core/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { captureLog } from '../testing/log.ts'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'

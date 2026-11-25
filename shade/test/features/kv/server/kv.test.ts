@@ -2,7 +2,7 @@
 import '../../../../exports/manifest-parts.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'

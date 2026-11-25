@@ -1,8 +1,8 @@
 import { getTableName, is } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import { RESERVED_NAMES, validatePlugin } from '../../exports/plugins.ts'
-import * as tables from '../../exports/tables.ts'
+import { RESERVED_NAMES, validatePlugin } from '../../exports/plugins-all.ts'
+import * as tables from '../../exports/tables-all.ts'
 
 const coreTables = Object.values(tables).filter(table => is(table, PgTable)).map(table => getTableName(table as PgTable))
 

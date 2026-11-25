@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../exports/plugins.ts'
+import { validatePlugin } from '../../../../exports/plugins-all.ts'
 import type { PluginOAuthProvider } from '../../../../features/plugin-manager/shared/oauth.ts'
 import { oauthRedirectUri } from '../../../../features/plugin-manager/server/oauth.ts'
 

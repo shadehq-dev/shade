@@ -148,7 +148,7 @@ export const OPEN_PARTS: readonly string[] = ['kernel']
 export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
 
 /** Files that gather every table for the plugin SDK, the apps and the tests, never for core's parts (decision 0004 point 20). */
-export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts']
+export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts', 'exports/tables-all.ts']
 
 /**
  * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website plugin's since

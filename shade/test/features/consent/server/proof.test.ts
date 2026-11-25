@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { configurationHash, eraseConsentReceipts, findConsentReceipts, listConsentConfigurations, RECEIPT_DAYS, recordConsentConfiguration, storeConsentReceipt } from '../../../../features/consent/server/proof.ts'
 import { eraseAccountData } from '../../../../features/privacy/server/privacy.ts'

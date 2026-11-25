@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isBackupBusy, provideManualBackup, requestBackupNow } from '../../../../features/backups/server/manual.ts'
 import { consumedQueues } from '../../../../features/queue/server/queue.ts'

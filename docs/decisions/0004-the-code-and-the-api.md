@@ -483,7 +483,7 @@ What changed against the old records:
       `purgeIdempotencyKeys`). Two things stay allowed:
       - **a foreign key** from another part's `*.sql.ts` to a table's primary key, so the database keeps the reference
         whole, to a table the owner lists as `referenceable` (team: `teamMembers`, `customRoles`, `apiTokens`);
-      - **`shade/exports/tables.ts`** (`TABLE_GATHERERS`), which gathers every table for the plugin SDK, the apps and
+      - **`shade/exports/tables-all.ts`** (`TABLE_GATHERERS`), which gathers every table for the plugin SDK, the apps and
         the tests, never for core's parts.
       An import of another part's table outside a `*.sql.ts` file is a finding however it is reached (the name is
       followed through `export … from`, `export *` and import-then-export); the baseline's `table` section is empty and

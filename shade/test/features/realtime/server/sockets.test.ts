@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
+import { setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 import { matchSocket, socketEnvelope, SOCKET_LIMITS, type PluginSocket } from '../../../../features/realtime/server/sockets.ts'
 

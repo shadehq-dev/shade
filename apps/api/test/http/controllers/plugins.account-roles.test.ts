@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { giveAccountRole, takeAccountRole, type ServiceContext } from '@shadestack/core/services'
 import { toAccountId } from '@shadestack/core/schema'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'

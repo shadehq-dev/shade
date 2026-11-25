@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../../../../features/plugin-manager/server/package-versions.ts'
 import { inspectPluginPackages, installPluginPackage, installPluginPackages, removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'

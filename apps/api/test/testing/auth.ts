@@ -1,6 +1,6 @@
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import type { TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { eq } from 'drizzle-orm'
 import { expect } from 'vitest'
 import { cookieOf, postJson, type Send } from './http.ts'

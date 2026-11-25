@@ -1,7 +1,7 @@
 import { toAccountId } from '@shadestack/core/schema'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { forbidden, forPlugin, giveAccountRole, takeAccountRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
 import { inTransaction, sendRealtimeMessage, definePlugin, setFeatureSwitch, setPluginSwitch } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'

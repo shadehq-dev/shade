@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { createApiToken, createTeamMember, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'

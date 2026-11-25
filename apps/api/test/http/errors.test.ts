@@ -1,7 +1,7 @@
 import { conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
 import { assertCan, breakerUnavailable } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'

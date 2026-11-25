@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import * as tables from '../../../../exports/tables.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleGrants, roleView } from '../../../../kernel/permissions.ts'
@@ -14,7 +14,7 @@ import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/
 import { createCustomRole, deleteCustomRole, explainPermission, listAssignableActions, listBuiltInRoles, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { loadPlugins } from '../../../../exports/plugins.ts'
+import { loadPlugins } from '../../../../exports/plugins-all.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createTeamMember, getCurrentTeamMember, listTeamMembers, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'

@@ -1,5 +1,5 @@
 import { createApiToken, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'

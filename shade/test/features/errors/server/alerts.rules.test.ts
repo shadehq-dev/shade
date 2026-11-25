@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { alertRuleNames, registerAlertRule } from '../../../../features/errors/server/alerts.ts'
 import '../../../../exports/core.ts'
 import { fileURLToPath } from 'node:url'
-import { loadPlugins, validatePlugin } from '../../../../exports/plugins.ts'
+import { loadPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 
 /* The security alerts' rules register themselves, with their texts (review foundation 9, plan F2c). */

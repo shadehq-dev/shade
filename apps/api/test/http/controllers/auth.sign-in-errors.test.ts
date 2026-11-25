@@ -1,7 +1,7 @@
 import { createTeamAuth, createTeamMember, createAccountAuth, limitPasswordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, PASSWORD_HASH_LINE, passwordHashing } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
+import * as tables from '@shadestack/core/testing'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
