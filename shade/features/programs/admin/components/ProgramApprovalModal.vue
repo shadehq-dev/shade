@@ -88,14 +88,7 @@ async function approve() {
   }
 }
 
-async function copyToken() {
-  try {
-    await navigator.clipboard.writeText(token.value!)
-    toast.add({ title: t('programs.approval.copied'), color: 'success' })
-  } catch {
-    toast.add({ title: t('programs.approval.copyFailed'), color: 'warning' })
-  }
-}
+const copyToken = useCopy(token, { copied: () => t('programs.approval.copied'), failed: () => t('programs.approval.copyFailed') })
 </script>
 
 <template>
