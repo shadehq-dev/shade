@@ -11,7 +11,7 @@ export interface CopyTexts {
  * `text` is the text or a ref or getter for it, read when copying.
  *
  * ```ts
- * const copySecret = useCopy(() => created.value?.secret, { copied: () => t('hooks.copied'), failed: () => t('hooks.copyFailed') })
+ * const copySecret = useCopy(() => created.value?.secret, { copied: () => t('webhooks.copied'), failed: () => t('webhooks.copyFailed') })
  * ```
  */
 export function useCopy(text: MaybeRefOrGetter<string | null | undefined>, texts: CopyTexts) {

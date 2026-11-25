@@ -13,8 +13,8 @@ export interface ConfirmedActionOptions<Subject> {
   confirm: (subject: Subject) => ConfirmedActionAsk
   /** The request, once confirmed. */
   request: (subject: Subject) => Promise<unknown>
-  /** What shows after it, in the order: request, `refresh`, this toast. */
-  done?: (subject: Subject) => string
+  /** What shows after it, in the order: request, `refresh`, this toast: its title, or the title with a description. */
+  done?: (subject: Subject) => string | { title: string, description?: string }
   /** The failure's title, as `useApiAction`'s `failed`: a translation key, or a function giving the text. */
   failed: string | (() => string)
   /** Loads the screen's data again after the request. */
@@ -30,10 +30,10 @@ export interface ConfirmedActionOptions<Subject> {
  *
  * ```ts
  * const { run: remove } = useConfirmedAction<Role>({
- *   confirm: role => ({ title: t('roles.deleteTitle', { name: role.name }), confirmLabel: t('roles.delete'), danger: true }),
+ *   confirm: role => ({ title: t('team.customRoles.deleteTitle', { name: role.name }), confirmLabel: t('common.actions.delete'), danger: true }),
  *   request: role => $fetch(`/api/roles/${role.key}`, { method: 'DELETE' }),
- *   done: role => t('roles.deleted', { name: role.name }),
- *   failed: () => t('roles.deleteFailed'),
+ *   done: role => t('team.customRoles.deleted', { name: role.name }),
+ *   failed: () => t('team.customRoles.deleteFailed'),
  *   refresh
  * })
  * ```
@@ -44,7 +44,10 @@ export function useConfirmedAction<Subject = void>(options: ConfirmedActionOptio
   const action = useApiAction(async (subject: Subject) => {
     await options.request(subject)
     await options.refresh?.()
-    if (options.done) toast.add({ title: options.done(subject), color: 'success' })
+    if (options.done) {
+      const shown = options.done(subject)
+      toast.add({ ...(typeof shown === 'string' ? { title: shown } : shown), color: 'success' })
+    }
     return true
   }, { failed: options.failed, busy: options.busy })
 

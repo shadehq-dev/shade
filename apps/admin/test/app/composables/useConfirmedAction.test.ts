@@ -72,6 +72,18 @@ describe('useConfirmedAction', () => {
     expect(toasts).toEqual([{ title: 'delete failed', description: 'nope', color: 'error' }])
   })
 
+  it('shows a description with the success toast when done gives one', async () => {
+    const { useConfirmedAction } = await import('../../../app/composables/useConfirmedAction.ts')
+    const { run } = useConfirmedAction<string>({
+      confirm: () => ({ title: 'sure?' }),
+      request: async () => {},
+      done: name => ({ title: `removed ${name}`, description: 'the site will rebuild' }),
+      failed: 'x.failed'
+    })
+    expect(await run('a')).toBe(true)
+    expect(toasts).toEqual([{ title: 'removed a', description: 'the site will rebuild', color: 'success' }])
+  })
+
   it('needs neither a toast nor a refresh', async () => {
     const { useConfirmedAction } = await import('../../../app/composables/useConfirmedAction.ts')
     const { run } = useConfirmedAction<string>({
