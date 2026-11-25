@@ -10,11 +10,19 @@ const toasts: { title: string, color: string }[] = []
 let confirmed = true
 const fetches: { url: string, options: unknown }[] = []
 let answer: () => unknown = () => ({ items: [], total: 0 })
-beforeEach(() => {
+beforeEach(async () => {
   toasts.length = 0
   fetches.length = 0
   confirmed = true
   answer = () => ({ items: [], total: 0 })
+  // The helpers the composable builds on, as the app auto-imports them.
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
+  vi.stubGlobal('apiFormErrors', () => [])
+  vi.stubGlobal('useApiAction', (await import('../../../app/composables/useApiAction.ts')).useApiAction)
+  vi.stubGlobal('useConfirmedAction', (await import('../../../app/composables/useConfirmedAction.ts')).useConfirmedAction)
+  vi.stubGlobal('useCopy', (await import('../../../app/composables/useCopy.ts')).useCopy)
+  vi.stubGlobal('useReloadedEditor', (await import('../../../app/composables/useReloadedEditor.ts')).useReloadedEditor)
   vi.stubGlobal('useToast', () => ({ add: (toast: { title: string, color: string }) => toasts.push(toast) }))
   vi.stubGlobal('useConfirm', () => async () => confirmed)
   vi.stubGlobal('apiErrorMessage', (error: unknown) => (error instanceof Error ? error.message : 'failed'))
