@@ -7,7 +7,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { CODE_ALPHABET } from '../../../../business/codes/shared/codes.ts'
-import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken } from '../../../../business/codes/server/codes.ts'
+import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken, releaseCode } from '../../../../business/codes/server/codes.ts'
 import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
 import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
@@ -113,6 +113,55 @@ describe('codes and signed links (decision 0055 point 7.8)', () => {
     expect(await redeemCode(plugin(), { purpose: 'invite', secret: typed })).toEqual({ subject: 'o1' })
     expect(await redeemCode(plugin(), { purpose: 'invite', secret: code })).toBeNull()
     await expect(issueCode(plugin(), { purpose: 'invite', subject: 'o1', expiresInMs: HOUR, length: 5 })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('issues a code its owner chose, read back by case only, one subject at a time until it expires', async () => {
+    const now = new Date()
+    expect(await issueCode(plugin(), { purpose: 'discount', subject: 'p1', expiresInMs: HOUR, maxUses: 5, text: 'Summer25' }, now)).toBe('SUMMER25')
+    expect(await peekCode(plugin(), { purpose: 'discount', secret: ' summer25 ' }, now)).toEqual({ subject: 'p1', left: 5 })
+    // U is a letter of a chosen code, and an O stays an O.
+    expect(await issueCode(plugin(), { purpose: 'discount', subject: 'p2', expiresInMs: HOUR, text: 'WOLU' }, now)).toBe('WOLU')
+    expect(await redeemCode(plugin(), { purpose: 'discount', secret: 'wolu' }, now)).toEqual({ subject: 'p2' })
+    expect(await redeemCode(plugin(), { purpose: 'discount', secret: 'W01U' }, now)).toBeNull()
+    // Spaces or hyphens inside are another text.
+    expect(await peekCode(plugin(), { purpose: 'discount', secret: 'SUMMER-25' }, now)).toBeNull()
+
+    // The same text is CONFLICT while it has not expired, also used up; another purpose or owner may have it.
+    await expect(issueCode(plugin(), { purpose: 'discount', subject: 'p3', expiresInMs: HOUR, text: 'wolu' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await issueCode(plugin('other'), { purpose: 'discount', subject: 'x', expiresInMs: HOUR, text: 'WOLU' }, now)).toBe('WOLU')
+    const later = new Date(now.getTime() + HOUR)
+    expect(await issueCode(plugin(), { purpose: 'discount', subject: 'p3', expiresInMs: HOUR, text: 'WOLU' }, later)).toBe('WOLU')
+    expect(await peekCode(plugin(), { purpose: 'discount', secret: 'wolu' }, later)).toEqual({ subject: 'p3', left: 1 })
+
+    // A random code still reads forgivingly beside the chosen ones.
+    const random = await issueCode(plugin(), { purpose: 'discount', subject: 'p4', expiresInMs: HOUR }, now)
+    expect(random).toHaveLength(10)
+    expect(await peekCode(plugin(), { purpose: 'discount', secret: random.toLowerCase().replace(/0/g, 'o') }, now)).toEqual({ subject: 'p4', left: 1 })
+
+    for (const text of ['abc', 'with space', 'é1234', 'x'.repeat(33)]) {
+      await expect(issueCode(plugin(), { purpose: 'discount', subject: 'p5', expiresInMs: HOUR, text }, now)).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+    await expect(issueCode(plugin(), { purpose: 'discount', subject: 'p5', expiresInMs: HOUR, text: 'ABCD', length: 8 }, now)).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('gives a use back to the subject that used it, never past what was used', async () => {
+    const now = new Date()
+    const code = await issueCode(plugin(), { purpose: 'discount', subject: 'p1', expiresInMs: HOUR, text: 'ONCE2026' }, now)
+    expect(await redeemCode(plugin(), { purpose: 'discount', secret: code }, now)).toEqual({ subject: 'p1' })
+    expect(await redeemCode(plugin(), { purpose: 'discount', secret: code }, now)).toBeNull()
+    // Another subject, purpose or owner gives nothing back.
+    expect(await releaseCode(plugin(), { purpose: 'discount', secret: code, subject: 'p2' })).toBe(false)
+    expect(await releaseCode(plugin(), { purpose: 'other', secret: code, subject: 'p1' })).toBe(false)
+    expect(await releaseCode(plugin('other'), { purpose: 'discount', secret: code, subject: 'p1' })).toBe(false)
+    expect(await releaseCode(plugin(), { purpose: 'discount', secret: 'once2026', subject: 'p1' })).toBe(true)
+    expect(await releaseCode(plugin(), { purpose: 'discount', secret: code, subject: 'p1' })).toBe(false)
+    expect(await redeemCode(plugin(), { purpose: 'discount', secret: code }, now)).toEqual({ subject: 'p1' })
+
+    // A random code, typed forgivingly.
+    const random = await issueCode(plugin(), { purpose: 'discount', subject: 'p3', expiresInMs: HOUR }, now)
+    await redeemCode(plugin(), { purpose: 'discount', secret: random }, now)
+    expect(await releaseCode(plugin(), { purpose: 'discount', secret: random.toLowerCase(), subject: 'p3' })).toBe(true)
+    expect(await peekCode(plugin(), { purpose: 'discount', secret: random }, now)).toEqual({ subject: 'p3', left: 1 })
   })
 
   it('refuses a malformed purpose or lifetime', async () => {

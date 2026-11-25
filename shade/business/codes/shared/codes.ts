@@ -25,10 +25,18 @@ export const IssueCodeInput = z.strictObject({
 })
 export type IssueCodeInput = z.input<typeof IssueCodeInput>
 
+/** A code's text chosen by a person (`SUMMER25`): 4 to 32 letters and digits, kept in capitals. */
+export const ChosenCodeText = z.string().regex(/^[A-Za-z0-9]{4,32}$/, 'A chosen code: 4 to 32 letters and digits')
+
 export const IssueTypedCodeInput = IssueCodeInput.extend({
   /** Characters of the readable alphabet: 10 by default (50 bits), at least 6. */
-  length: z.number().int().min(6).max(32).default(10)
-})
+  length: z.number().int().min(6).max(32).optional(),
+  /**
+   * The code's text, chosen instead of a random one: any letters and digits, U too, read back by case only (no O as 0).
+   * It guesses more easily than a random code, so its owner's route limits tries as for any code.
+   */
+  text: ChosenCodeText.optional()
+}).refine(input => input.text === undefined || input.length === undefined, { message: 'A chosen code has no length', params: { key: 'codes.errors.chosenLength' }, path: ['length'] })
 export type IssueTypedCodeInput = z.input<typeof IssueTypedCodeInput>
 
 export const RedeemCodeInput = z.strictObject({
@@ -37,6 +45,10 @@ export const RedeemCodeInput = z.strictObject({
   secret: z.string().max(200)
 })
 export type RedeemCodeInput = z.input<typeof RedeemCodeInput>
+
+/** Giving a use back: the code as before, and the subject it was used for, so a code issued again later is not touched. */
+export const ReleaseCodeInput = RedeemCodeInput.extend({ subject: z.string().min(1).max(200) })
+export type ReleaseCodeInput = z.input<typeof ReleaseCodeInput>
 
 /** What a working code or link opens. */
 export interface RedeemedCode { subject: string }
@@ -57,6 +69,12 @@ export const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 export function normalizeCode(input: string): string | null {
   const text = input.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
   return text && [...text].every(char => CODE_ALPHABET.includes(char)) ? text : null
+}
+
+/** A chosen code as stored: as typed, in capitals (spaces around it dropped). Null when it cannot be one. */
+export function normalizeChosenCode(input: string): string | null {
+  const text = input.trim()
+  return ChosenCodeText.safeParse(text).success ? text.toUpperCase() : null
 }
 
 /*

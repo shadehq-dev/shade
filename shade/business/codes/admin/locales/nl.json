@@ -1,0 +1,8 @@
+{
+  "codes": {
+    "errors": {
+      "inUse": "Deze code is al in gebruik",
+      "chosenLength": "Een gekozen code heeft geen lengte"
+    }
+  }
+}

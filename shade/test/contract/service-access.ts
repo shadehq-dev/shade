@@ -465,6 +465,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   issueCode: open('as issueLink, a code people type, bound to its owner\'s purpose (decision 0055 point 7.8)'),
   peekCode: open('the owner\'s own codes only, in its context; null for anything that does not work (decision 0055 point 7.8)'),
   redeemCode: open('the owner\'s own codes only, atomically under the use limit; the owner\'s route limits how often one is tried (decision 0055 point 7.8)'),
+  releaseCode: open('the owner\'s own codes only, and only the use of the subject it names; nothing for a visitor to call (decision 0055 point 7.8)'),
   viewLink: open('the account API\'s link routes, open to every visitor on purpose and rate limited: the token is the permission, checked before the owner\'s view (decision 0055 point 7.8)'),
   useLink: open('as viewLink: the token is the permission, used once under its limit in the owner\'s transaction (decision 0055 point 7.8)'),
   invalidView: open('the words for a link that does not work, in the site\'s language; reads nothing about the link (decision 0055 point 7.8)'),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODE_ALPHABET, normalizeCode } from '../../../../business/codes/shared/codes.ts'
+import { CODE_ALPHABET, normalizeChosenCode, normalizeCode } from '../../../../business/codes/shared/codes.ts'
 
 describe('the readable alphabet of typed codes (decision 0055 point 7.8)', () => {
   it('has 32 characters without I, L, O and U', () => {
@@ -14,5 +14,12 @@ describe('the readable alphabet of typed codes (decision 0055 point 7.8)', () =>
     expect(normalizeCode('abcu')).toBeNull()
     expect(normalizeCode('ab!')).toBeNull()
     expect(normalizeCode(' - ')).toBeNull()
+  })
+
+  it('reads a chosen code back by case only', () => {
+    expect(normalizeChosenCode(' Summer25 ')).toBe('SUMMER25')
+    expect(normalizeChosenCode('wolu')).toBe('WOLU')
+    expect(normalizeChosenCode('SUMMER-25')).toBeNull()
+    expect(normalizeChosenCode('abc')).toBeNull()
   })
 })
