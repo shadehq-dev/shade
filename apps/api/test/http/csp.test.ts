@@ -17,6 +17,10 @@ describe('admin content security policy', () => {
     expect(inlineScriptHashes(page)).toEqual([sha('{"imports":{}}'), sha('window.__NUXT__={}')])
   })
 
+  it('hashes a script with its line breaks as the browser reads them', () => {
+    expect(inlineScriptHashes('<script>a()\r\nb()\rc()</script>')).toEqual([sha('a()\nb()\nc()')])
+  })
+
   it('allows the media origin, the site preview, and no framing of the admin', () => {
     const policy = adminPolicy({ html: page, mediaBaseUrl: 'https://media.example/bucket', frameOrigins: ['https://www.example'] })
     const directives = Object.fromEntries(policy.split('; ').map(part => [part.split(' ')[0], part.split(' ').slice(1)]))
