@@ -1,6 +1,6 @@
 /*
- * JSON text with object keys sorted at every level, so equal data gives equal bytes whatever order it was written in
- * (step 5, batch 1). Two exports because two jobs need two rules for `undefined`:
+ * JSON text with object keys sorted at every level, so equal data gives equal bytes whatever order it was written in.
+ * Two exports because two jobs need two rules for `undefined`:
  * - `canonicalJson` drops members that are `undefined`: what is signed and hashed in a plugin package.
  * - `stableJson` turns `undefined` into `null`: comparisons and the fingerprints stored with entries, imports and texts.
  * Neither can change without changing stored bytes. Both sort keys by code unit (the default sort), never by locale.
