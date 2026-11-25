@@ -107,7 +107,7 @@ export async function purgeExpiredSignIns(db: DbOrTx, before: Date): Promise<num
 }
 
 /** A two-factor row's encrypted values (secret and backup codes), as `twoFactorValuesToReseal` reads them. */
-export interface TwoFactorValues {
+interface TwoFactorValues {
   id: string
   secret: string
   backupCodes: string

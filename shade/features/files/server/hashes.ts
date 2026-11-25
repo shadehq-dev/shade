@@ -8,7 +8,7 @@ import { pluginFileData } from './files.sql.ts'
  * by Postgres, so no file's bytes travel.
  */
 
-export interface FileHash {
+interface FileHash {
   plugin: string
   key: string
   size: number

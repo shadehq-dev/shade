@@ -26,7 +26,7 @@ export type AuditFilter
     | { any: readonly AuditFilter[] }
 
 /** A filter, and the window of time (`after` exclusive, `until` inclusive) the entries were recorded in. */
-export interface AuditQuery {
+interface AuditQuery {
   filter?: AuditFilter
   after?: Date
   until?: Date

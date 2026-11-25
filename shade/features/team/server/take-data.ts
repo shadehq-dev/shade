@@ -34,11 +34,11 @@ export const TAKE_DATA_TICKET_TTL_MS = 5 * 60_000
 /** Copies of one kind per instance in 24 hours, unless the kind says otherwise. */
 export const TAKE_DATA_PER_DAY = 5
 /** Tries at signing in again, per admin in 15 minutes, for every kind together. */
-export const TAKE_DATA_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as const
+const TAKE_DATA_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as const
 /** The lease one copy holds while it is made and streams; renewed while it goes on, so a broken stream frees it within this. */
 const LEASE_TTL_MS = 60_000
 
-export const NEEDS_SECOND_FACTOR_TO_TAKE_DATA = { key: 'team.takeData.errors.needsSecondFactor' }
+const NEEDS_SECOND_FACTOR_TO_TAKE_DATA = { key: 'team.takeData.errors.needsSecondFactor' }
 
 /** Who asks, as the team's Better Auth knows the request. */
 export interface TakeDataIdentity {

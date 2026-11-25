@@ -16,7 +16,7 @@ import { screenFilter, toAuditEntry } from './audit.ts'
 export const AUDIT_EXPORT_PAGE = 500
 
 /** The fields of a file, in their order (decision 0019 point 12.3). */
-export const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', 'actorPlugin', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'] as const
+const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', 'actorPlugin', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'] as const
 
 /** The entry with its fields in the file's order. */
 function ordered(entry: AuditEntry): Record<(typeof AUDIT_EXPORT_FIELDS)[number], unknown> {
@@ -35,7 +35,7 @@ export function exportLine(format: AuditExportFormat, entry: AuditEntry): string
 }
 
 /** What a file starts with: the byte order mark and the header row for CSV, nothing for NDJSON. */
-export function exportHeader(format: AuditExportFormat): string {
+function exportHeader(format: AuditExportFormat): string {
   return format === 'csv' ? `\uFEFF${AUDIT_EXPORT_FIELDS.join(',')}\r\n` : ''
 }
 

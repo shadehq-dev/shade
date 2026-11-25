@@ -27,7 +27,7 @@ export type DurableHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise
 /** An immediate subscriber's handler: the event as stored, after the commit, without a database. */
 export type ImmediateHandler = (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>
 
-export type SubscribeOptions
+type SubscribeOptions
   = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView }
     | { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }
 
@@ -46,10 +46,10 @@ export type Subscription
 /** Which declared events a subscription to many hears (`subscribeAll`). */
 export type EventMatch = (declaration: EventDeclaration) => boolean
 /** Whether it wants this one now, asked in the emitting transaction: no delivery is written for nobody (no address takes it). */
-export type EventWanted = (db: DbOrTx, name: string) => Promise<boolean>
+type EventWanted = (db: DbOrTx, name: string) => Promise<boolean>
 
 /** What a delivery's job carries: the event's id. The event itself is read when it runs. */
-export interface DeliveryJob {
+interface DeliveryJob {
   event: string
 }
 

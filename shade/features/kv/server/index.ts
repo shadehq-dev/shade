@@ -4,5 +4,4 @@
  */
 export * from './kv.ts'
 export { readAdminKvValue, writeAdminKvValue } from './admin-values.ts'
-export { KV_PURGE_SCHEDULE, purgeExpiredKv, purgeKv, purgeKvKeys } from './purge.ts'
-export { KvParamsSchema, kvCapability, type KvParams } from './manifest.ts'
+export { KV_PURGE_SCHEDULE } from './purge.ts'

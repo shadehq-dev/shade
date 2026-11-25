@@ -18,14 +18,14 @@ import { forgetKvOfAccounts, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV
  */
 
 /** The `kv` capability's parameters (as in `PluginCapabilities.kv`, without `need`). */
-export type KvParams = z.infer<typeof KvParamsSchema>
+type KvParams = z.infer<typeof KvParamsSchema>
 
 /**
  * The `kv` capability's strict parameters: `maxKeys` (default 10 000, at most 100 000), `maxValueBytes` (default 256 KB,
  * at most 1 MB), and `data`, what it keeps (§3.6). The data rules that need the rest of the manifest (a retention kind
  * of the plugin's own, a personal data source named `kv`) are `dataProblems`'.
  */
-export const KvParamsSchema = z.strictObject({
+const KvParamsSchema = z.strictObject({
   maxKeys: z.number().int().min(1).max(KV_MAX_MAX_KEYS).optional(),
   maxValueBytes: z.number().int().min(1).max(KV_MAX_MAX_VALUE_BYTES).optional(),
   data: CapabilityDataSchema
@@ -43,7 +43,7 @@ const kvWords = (params: KvParams): string[] => [
  * - Untrusted plugins keep nothing about a person in kv: they have no account routes to scope keys to an account, and no
  *   retention or personal data parts to declare it with.
  */
-export function kvCapability(): CapabilityDefinition<KvParams> {
+function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
     sandboxName: 'kv',
@@ -69,7 +69,7 @@ let privacyRegistered = false
  * Registers kv's privacy entry (decision 0018): the keys a plugin keeps for an account (`forAccount`, `personal: 'account'`) are
  * found and exported with the person, erased on their request, and deleted when their account is. Once.
  */
-export function registerKvPrivacy(): void {
+function registerKvPrivacy(): void {
   if (privacyRegistered) return
   privacyRegistered = true
   registerAccountData({

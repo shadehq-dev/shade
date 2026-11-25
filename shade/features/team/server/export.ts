@@ -11,7 +11,7 @@ import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 
 const PAGE = 500
 
-export interface ExportedTeamMember {
+interface ExportedTeamMember {
   id: string
   name: string
   email: string

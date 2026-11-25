@@ -10,7 +10,7 @@ export interface Passkey {
 }
 
 /** A ceremony that failed. `details` is Better Auth's own text, in English: for the console, never the text a screen shows. */
-export interface PasskeyFailure {
+interface PasskeyFailure {
   details: string
 }
 

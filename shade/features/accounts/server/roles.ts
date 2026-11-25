@@ -91,7 +91,7 @@ export function registerAccountRoles(plugin: { name: string, accounts?: unknown,
  * before its scope was removed gives nothing (routes, `inScope`, `accounts.roles.give`): an update never widens what an existing
  * member may do. The admin sees it marked, and can take it.
  */
-export function membershipFits(role: Pick<RegisteredRole, 'scope'>, row: { scope: string | null, scopeTable: string | null }): boolean {
+function membershipFits(role: Pick<RegisteredRole, 'scope'>, row: { scope: string | null, scopeTable: string | null }): boolean {
   return role.scope ? row.scope !== null && row.scopeTable === role.scope.name : row.scope === null && row.scopeTable === null
 }
 
@@ -230,7 +230,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
 }
 
 /** The change a plugin asks for through `assignAccountRole` (decision 0011). */
-export const AssignAccountRoleInput = z.strictObject({
+const AssignAccountRoleInput = z.strictObject({
   account: z.union([z.strictObject({ id: z.string().max(100) }), z.strictObject({ email: z.string().trim().max(320) })]),
   role: z.string().min(1).max(200),
   scope: z.string().max(200).nullable().optional(),
@@ -414,7 +414,7 @@ export async function forgetAccountRolesOf(db: DbOrTx, plugin: string): Promise<
 }
 
 /** A plugin's memberships, for the backup an uninstall makes. */
-export async function accountRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown[]> {
+async function accountRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown[]> {
   return db.select().from(accountRoles).where(sql`${accountRoles.role} like ${`${plugin}:%`}`)
 }
 

@@ -23,7 +23,7 @@ const WARN_EVERY_MS = 60_000
 export type ErrorForwardAnswer = 'sent' | 'kept' | 'declined'
 
 /** The function a trusted plugin offers as `errorForwarding.forward` (manifest.ts). */
-export type ErrorForwarder = (ctx: ServiceContext, error: ReportedError) => Promise<ErrorForwardAnswer>
+type ErrorForwarder = (ctx: ServiceContext, error: ReportedError) => Promise<ErrorForwardAnswer>
 
 const forwarders = new Map<string, ErrorForwarder>()
 
@@ -58,7 +58,7 @@ function within<T>(work: Promise<T>, what: string): Promise<T> {
 }
 
 /** The scrubbed fields of a stored group that may leave the instance. */
-export function reportedError(group: ErrorGroup, occurrence: ReportedError['occurrence']): ReportedError {
+function reportedError(group: ErrorGroup, occurrence: ReportedError['occurrence']): ReportedError {
   return {
     groupId: group.id,
     source: group.source,

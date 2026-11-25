@@ -54,7 +54,7 @@ export function limitMax(limit: LimitName): number | null {
 /** What a part counts for a limit: its share, now. Storage is counted by media and by files, the rest by one part each. */
 export type UsageCount = (db: DbOrTx, now: Date) => Promise<number>
 /** When the period a count covers began (emails today: midnight in the site's time zone); a snapshot from before it is stale. */
-export type UsagePeriodStart = (db: DbOrTx, now: Date) => Promise<Date>
+type UsagePeriodStart = (db: DbOrTx, now: Date) => Promise<Date>
 const COUNTS = createRegistry<{ limit: LimitName, count: UsageCount, periodStart?: UsagePeriodStart }>('usage count', 'refuse')
 
 /**

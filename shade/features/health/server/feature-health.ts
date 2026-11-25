@@ -40,7 +40,7 @@ const HOUR_MS = 60 * 60_000
 const hourOf = (date: Date) => new Date(Math.floor(date.getTime() / HOUR_MS) * HOUR_MS)
 
 /** The schedules the health needs to know: their names, and the feature each belongs to. */
-export type FeatureSchedules = readonly Pick<BackgroundSchedule, 'name' | 'feature'>[]
+type FeatureSchedules = readonly Pick<BackgroundSchedule, 'name' | 'feature'>[]
 
 /** Measures every feature at once: one query for the errors of all, one for each feature that has queues. */
 async function measureAll(db: DbOrTx, cache: Cache | undefined, schedules: FeatureSchedules, now: Date): Promise<FeatureHealth[]> {

@@ -94,7 +94,7 @@ export async function purgeMedia(ctx: ServiceContext, id: string): Promise<void>
 }
 
 /** A media item in the trash, as the Trash screen lists it. */
-export interface TrashedMedia {
+interface TrashedMedia {
   id: string
   filename: string
   deletedAt: Date

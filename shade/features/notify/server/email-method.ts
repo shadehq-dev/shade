@@ -13,7 +13,7 @@ import { registerNotificationMethod } from './methods.ts'
  * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the plugin needs
  * no `email` of its own.
  */
-export const methodContext = (ctx: ServiceContext): ServiceContext => ({
+const methodContext = (ctx: ServiceContext): ServiceContext => ({
   db: ctx.db,
   actor: systemActor('notify'),
   via: ctx.via,

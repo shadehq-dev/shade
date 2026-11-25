@@ -24,15 +24,15 @@ import { keepObjection } from './objections.ts'
  * whole answer.
  */
 
-export const SOFT_BOUNCES_TO_BLOCK = 3
-export const SOFT_WINDOW_MS = 7 * 24 * 60 * 60_000
+const SOFT_BOUNCES_TO_BLOCK = 3
+const SOFT_WINDOW_MS = 7 * 24 * 60 * 60_000
 const DAY_MS = 24 * 60 * 60_000
 
 /** Which reason wins when an address has more than one: a complaint is never undone by a bounce. */
 const STRENGTH: Record<SuppressionReason, number> = { soft: 0, hard: 1, manual: 2, complaint: 3 }
 
 /** What came in: a confirmed event from a provider, or an admin's block. */
-export interface SuppressionEvent {
+interface SuppressionEvent {
   kind: SuppressionReason
   address: string
   source: 'brevo' | 'smtp' | 'admin'
@@ -120,7 +120,7 @@ export async function markLogEntry(db: DbOrTx, messageId: string, kind: 'hard' |
  * register here, and the `email-suppressed` alert asks. Each answers with a label per address it knows, never the
  * address itself ("the team member Ann").
  */
-export type AddressWatcher = (db: DbOrTx, addresses: readonly string[]) => Promise<{ address: string, label: string }[]>
+type AddressWatcher = (db: DbOrTx, addresses: readonly string[]) => Promise<{ address: string, label: string }[]>
 const WATCHERS = createRegistry<AddressWatcher>('address watcher', 'refuse')
 
 export function registerAddressWatcher(name: string, watcher: AddressWatcher): void {

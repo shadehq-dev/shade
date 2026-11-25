@@ -35,13 +35,13 @@ declare module '../../../kernel/plugins/define' {
 }
 
 /** A category with its defaults filled in, as kept per plugin. */
-export type DeclaredConsentCategory = z.output<typeof ConsentCategory>
+type DeclaredConsentCategory = z.output<typeof ConsentCategory>
 
 /** A category as kept per plugin: its key as `<plugin>.<key>`, and whether it gates the plugin's site head part. */
 export type RegisteredConsentCategory = DeclaredConsentCategory & { head: boolean }
 
 /** A plugin's consent as kept: its categories (keys `<plugin>.<key>`), and when they apply if the plugin decides. */
-export interface RegisteredConsent {
+interface RegisteredConsent {
   categories: readonly RegisteredConsentCategory[]
   askWhen?: (ctx: ServiceContext) => boolean | Promise<boolean>
 }
@@ -80,7 +80,7 @@ export function consentCategoryVersion(category: ResolvedConsentCategory): strin
 }
 
 /** The hosts of a plugin's site `allowedSources`, of every kind, without duplicates. */
-export function siteSourceHosts(plugin: Pick<ShadePlugin, 'allowedSources'>): string[] {
+function siteSourceHosts(plugin: Pick<ShadePlugin, 'allowedSources'>): string[] {
   const site = plugin.allowedSources?.site ?? {}
   return [...new Set(CONTENT_SOURCE_KINDS.flatMap(kind => site[kind] ?? []))]
 }

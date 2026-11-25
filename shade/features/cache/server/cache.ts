@@ -62,8 +62,8 @@ export interface PluginCache {
   wrap<T extends CacheValue>(key: string, read: () => T | Promise<T>, options?: CacheOptions): Promise<T>
 }
 
-export const CACHE_DEFAULT_TTL_MS = 60 * 60 * 1000
-export const CACHE_MAX_TTL_MS = 24 * 60 * 60 * 1000
+const CACHE_DEFAULT_TTL_MS = 60 * 60 * 1000
+const CACHE_MAX_TTL_MS = 24 * 60 * 60 * 1000
 const MIN_TTL_MS = 1000
 export const CACHE_DEFAULT_MAX_KEYS = 1000
 export const CACHE_MAX_MAX_KEYS = 10_000

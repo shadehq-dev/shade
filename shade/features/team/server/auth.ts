@@ -31,7 +31,7 @@ interface PasskeyConfirmation {
 const passkeyConfirmation = new AsyncLocalStorage<PasskeyConfirmation>()
 
 /** Runs `verify` (Better Auth's passkey verification) as a confirmation for `memberId`: true when it confirmed them. */
-export async function confirmWithPasskey(memberId: string, verify: () => Promise<unknown>): Promise<boolean> {
+async function confirmWithPasskey(memberId: string, verify: () => Promise<unknown>): Promise<boolean> {
   const check: PasskeyConfirmation = { memberId, confirmed: false }
   try {
     await passkeyConfirmation.run(check, verify)

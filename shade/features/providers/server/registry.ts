@@ -16,7 +16,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
  * transaction. Two admins switching accounts on and unconfiguring email at once then cannot both pass.
  */
 
-export interface ProviderSetup {
+interface ProviderSetup {
   /** `email`, `payments`, `accounts`: also its row in `provider_settings`. */
   name: string
   /** Its settings are complete: it can work. One without settings is always configured. */
@@ -32,7 +32,7 @@ export interface ProviderSetup {
   importSettings?: (ctx: ServiceContext, settings: Record<string, unknown>) => Promise<unknown>
 }
 
-export interface ProviderStatus {
+interface ProviderStatus {
   configured: boolean
   enabled: boolean
   /** Configured and on: what it promises works. */

@@ -9,7 +9,7 @@ import { emailLog, emailSuppressions } from './email.sql.ts'
  * registry it asks the lists who is still on one, and tells them when an address is blocked.
  */
 
-export interface BulkLists {
+interface BulkLists {
   /** The addresses among `addresses` (lower case) with a confirmed subscription to the list. */
   confirmedAmong: (db: DbOrTx, list: { plugin: string, list: string }, addresses: readonly string[]) => Promise<string[]>
   /** An address was blocked for a hard bounce or a complaint (decision 0010 point 29): its subscriptions end. */

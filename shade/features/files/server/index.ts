@@ -6,4 +6,4 @@
 import './purge.ts'
 
 export * from './files.ts'
-export { readFileHashes, sampleFileHashes, type FileHash } from './hashes.ts'
+export { readFileHashes, sampleFileHashes } from './hashes.ts'

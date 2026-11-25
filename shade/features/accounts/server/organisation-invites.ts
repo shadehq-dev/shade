@@ -25,7 +25,7 @@ import { organisationInvites, organisationMembers, organisations } from './organ
 const INVITE_MS = ORGANISATION_INVITE_DAYS * 24 * 60 * 60 * 1000
 
 /** How an invitation's link is issued: codes registers it (business layer), so accounts never imports it. */
-export interface InviteLinks {
+interface InviteLinks {
   /** A signed link for the invitation, for `expiresInMs` and one use, in the caller's transaction; null without the API's address. */
   issue: (ctx: ServiceContext, inviteId: string, expiresInMs: number) => Promise<string | null>
 }
@@ -37,7 +37,7 @@ export function useInviteLinks(issuer: InviteLinks): void {
 }
 
 /** An invitation ready to be emailed. */
-export interface IssuedInvite {
+interface IssuedInvite {
   email: string
   organisation: string
   rank: OrganisationRank
@@ -97,7 +97,7 @@ export async function inviteForLink(db: DbOrTx, inviteId: string, now = new Date
 }
 
 /** What accepting an invitation did. */
-export type AcceptedInvite
+type AcceptedInvite
   = | { outcome: 'joined' | 'member-already', organisation: string, rank: OrganisationRank }
   /** No account has the invited address confirmed yet: nothing changed, the link still works. */
     | { outcome: 'no-account', organisation: string, email: string }

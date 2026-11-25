@@ -12,7 +12,7 @@ import { providerSettings } from './providers.sql.ts'
  * server code that needs them (`readProviderSecrets`).
  */
 
-export interface StoredProviderSettings {
+interface StoredProviderSettings {
   settings: Record<string, unknown>
   /** Secret name → whether one is stored. */
   secrets: Record<string, boolean>

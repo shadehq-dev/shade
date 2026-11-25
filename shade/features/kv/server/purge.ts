@@ -18,7 +18,7 @@ import { ADMIN_KV_PREFIX } from './admin-values.ts'
  * Deletes a plugin's keys not written since `before` (by `updated_at`); returns how many. An admin's own values for the
  * plugin's admin page stay: they are core's, not the plugin's data (review F3).
  */
-export async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
+async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
   return (await db.delete(pluginKvData).where(and(
     eq(pluginKvData.plugin, plugin),
     lt(pluginKvData.updatedAt, before),
@@ -27,7 +27,7 @@ export async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise
 }
 
 /** Deletes every plugin's expired keys; returns how many. */
-export async function purgeExpiredKv(db: DbOrTx, now = new Date()): Promise<number> {
+async function purgeExpiredKv(db: DbOrTx, now = new Date()): Promise<number> {
   return (await db.delete(pluginKvData).where(lte(pluginKvData.expiresAt, now)).returning({ key: pluginKvData.key })).length
 }
 

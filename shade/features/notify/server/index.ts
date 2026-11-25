@@ -4,5 +4,4 @@
  */
 export * from './notify.ts'
 // Its notification methods (decision 0049 point 9.6) and each person's own choice of them.
-export { isMethodReady, registerNotificationMethod, type NotificationMethod } from './methods.ts'
 export { chooseNotificationMethods, notifyChoices, type NotificationMethodChoice } from './preferences.ts'

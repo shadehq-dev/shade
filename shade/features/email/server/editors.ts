@@ -8,7 +8,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 /** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0018). */
 export type EmailLanguage = string
 
-export interface EditorLanguages {
+interface EditorLanguages {
   /** The chosen language of each address that belongs to an editor who chose one, by lowercase address. */
   byEmail: (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
   /** The chosen language of one editor, or null. */
@@ -27,7 +27,7 @@ export function setEditorLanguages(registered: EditorLanguages): void {
 export const editorLanguages = (): EditorLanguages => editors
 
 /** The language each address that belongs to a contact with one stored was last used in (`nl`, `en-GB`), by lowercase address. */
-export type ContactLanguages = (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
+type ContactLanguages = (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
 
 let contacts: ContactLanguages = async () => new Map()
 
