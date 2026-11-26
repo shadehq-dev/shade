@@ -70,6 +70,26 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     expect(problems([socket({ rateLimit: 5 as never })])).toMatch(/rateLimit.windowMs must be a whole number of at least 1000/)
   })
 
+  it('refuses too many sockets or message types, a socket without a path and messages that are no object', () => {
+    const problems = (sockets: unknown) => {
+      try {
+        validatePlugin(plugin(sockets))
+        return ''
+      } catch (error) {
+        return (error as Error).message
+      }
+    }
+    const many = Array.from({ length: SOCKET_LIMITS.sockets + 1 }, (_, at) => socket({ path: `/rooms/${at}` }))
+    expect(problems(many)).toMatch(new RegExp(`realtime\\.sockets: at most ${SOCKET_LIMITS.sockets} sockets`))
+    expect(problems(many.slice(0, SOCKET_LIMITS.sockets))).toBe('')
+    expect(problems(['/rooms'])).toMatch(/each socket must be \{ path, auth, messages, topics, message \}/)
+    expect(problems([{ ...socket(), path: 3 }])).toMatch(/each socket must be \{ path, auth, messages, topics, message \}/)
+    expect(problems([socket({ messages: 'say' as never })])).toMatch(/messages must name each message type/)
+    const types = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, at) => [`type${at}`, z.string()]))
+    expect(problems([socket({ messages: types(SOCKET_LIMITS.messageTypes + 1) })])).toMatch(new RegExp(`at most ${SOCKET_LIMITS.messageTypes} message types`))
+    expect(problems([socket({ messages: types(SOCKET_LIMITS.messageTypes) })])).toBe('')
+  })
+
   it('refuses a realtime part that is not { sockets }', () => {
     expect(() => validatePlugin(plugin(undefined, { realtime: [] as never }))).toThrow(/realtime must be \{ sockets \}/)
     expect(() => validatePlugin(plugin(undefined, { realtime: { sockets: [], updates: true } as never }))).toThrow(/realtime: "updates" is not sockets/)
