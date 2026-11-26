@@ -674,8 +674,10 @@ redirects checked, 10 seconds, 5 MB).
 - **Exporting every table as it is** (point 11): it would carry hashes and secrets, and a new column would leak by
   default.
 - **The audit log and entry history in the export** (point 11): the backup holds them; the export is current content.
-- **A `.zip` export** (point 11): it needs a zip library; a `.tar` opens on Windows and macOS too, and SHADE writes it
-  itself.
+- **A `.zip` export** (point 11): a tar is written front to back as the snapshot streams, each file's size known
+  before it, while a zip keeps its directory at the end and is read from there; a `.tar` opens on Windows and macOS
+  too. Not for want of a library: SHADE writes its own zip code for the website plugin's site templates, which people
+  open and edit ([website:0004](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0004-site-templates.md), proposed).
 - **An import by upload in the admin, now** (point 11.7): gigabytes through the admin time out, and filling an instance
   is not for a stolen session.
 - **The WordPress importer in core** (point 11.8): core would name the website plugin's collections, which
