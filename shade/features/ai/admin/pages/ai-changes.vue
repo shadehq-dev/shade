@@ -2,6 +2,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../content-delivery/shared'
 import type { FieldChange } from '../../../entries/shared'
+import { aiChangeTitle } from '../utils/ai-change-title.ts'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'content.read' })
@@ -17,6 +18,8 @@ const { t } = useI18n()
 const toast = useToast()
 const can = useCan()
 const { bySlug } = useCollections()
+/** The change's title; a singleton's is its collection's label, in the admin's language. */
+const titleOf = (change: AiChange) => aiChangeTitle(change, bySlug.get(change.collection)?.labels.singular)
 useSeoMeta({ title: () => t('ai.changes.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -51,7 +54,7 @@ const canPublish = (change: AiChange) => can(`collections.${change.collection}.p
 async function publish(change: AiChange) {
   try {
     await $fetch(`${apiOf(change)}/publish`, { method: 'POST', body: { versionId: change.versionId, note: 'Approved AI change' } })
-    toast.add({ title: t('ai.changes.published', { title: change.title }), color: 'success' })
+    toast.add({ title: t('ai.changes.published', { title: titleOf(change) }), color: 'success' })
     await refresh()
   } catch (error) {
     toast.add({ title: t('ai.changes.publishFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -60,7 +63,7 @@ async function publish(change: AiChange) {
 
 const { run: revert } = useConfirmedAction<AiChange>({
   confirm: change => ({
-    title: t('ai.changes.revert.title', { title: change.title }),
+    title: t('ai.changes.revert.title', { title: titleOf(change) }),
     description: t('ai.changes.revert.description'),
     confirmLabel: t('ai.changes.actions.revert'),
     danger: true
@@ -101,7 +104,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
     accessorKey: 'title',
     header: t('ai.changes.columns.page'),
     cell: ({ row }) => h('div', { class: 'flex flex-col' }, [
-      h(resolveComponent('NuxtLink'), { to: editorOf(row.original), class: 'font-medium text-highlighted hover:underline' }, () => row.original.title || '—'),
+      h(resolveComponent('NuxtLink'), { to: editorOf(row.original), class: 'font-medium text-highlighted hover:underline' }, () => titleOf(row.original) || '—'),
       h('span', { class: 'text-xs text-muted' }, bySlug.get(row.original.collection)?.labels.singular ?? row.original.collection)
     ])
   },
@@ -120,7 +123,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('ai.changes.actions.label', { title: row.original.title }) })
+      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('ai.changes.actions.label', { title: titleOf(row.original) }) })
     ))
   }
 ])
@@ -167,7 +170,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
       <USlideover v-model:open="diffOpen" :title="t('ai.changes.diffTitle')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <p class="mb-4 text-sm text-muted">
-            {{ diffChange?.previousVersionId ? t('ai.changes.comparing', { title: diffChange?.title ?? '' }) : t('ai.changes.createdByAi') }}
+            {{ diffChange?.previousVersionId ? t('ai.changes.comparing', { title: diffChange ? titleOf(diffChange) : '' }) : t('ai.changes.createdByAi') }}
           </p>
           <ListLoading v-if="diff === null" />
           <p v-else-if="!diff.length" class="text-sm">

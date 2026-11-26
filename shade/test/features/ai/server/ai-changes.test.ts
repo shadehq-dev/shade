@@ -129,10 +129,10 @@ describe('AI changes', () => {
 
   it('titles a singleton change, which has no title of its own, with the collection\'s label', async () => {
     const saved = await saveEntry(asAi(), MENU, '1', { data: { items: [], note: null }, baseVersionId: null })
-    expect((await listAiChanges(admin(), { collection: MENU })).items).toMatchObject([{ versionId: saved.meta.latestVersionId, collection: MENU, title: 'Menu' }])
-    // A title the entry does have still wins.
+    expect((await listAiChanges(admin(), { collection: MENU })).items).toMatchObject([{ versionId: saved.meta.latestVersionId, collection: MENU, title: 'Menu', titleFromLabel: true }])
+    // A title the entry does have still wins, and is not marked as a label for the admin to translate.
     await saveEntry(asAi(), MENU, '1', { data: { items: [], note: 'Contact' }, baseVersionId: saved.meta.latestVersionId })
-    expect((await listAiChanges(admin(), { collection: MENU })).items[0]).toMatchObject({ title: 'Contact' })
+    expect((await listAiChanges(admin(), { collection: MENU })).items[0]).toMatchObject({ title: 'Contact', titleFromLabel: false })
   })
 
   it('treats a published AI change as reviewed', async () => {
