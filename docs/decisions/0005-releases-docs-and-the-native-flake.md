@@ -1,6 +1,6 @@
 # 0005 — Releases, docs and the native flake
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except the release job on GitHub Actions (publishing to npm with provenance and pushing the image to GitHub's container registry, and signing images if wanted; point 1), which comes after the repositories are public and CI runs; nothing is published by hand. Native on NixOS (points 3 to 10) is not built yet, and experimental in 0.1; the image stays the reference way to run SHADE. Changes: [history](history/0005.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except the release job on GitHub Actions (publishing to npm with provenance and pushing the image to GitHub's container registry, and signing images if wanted; point 1), which comes after the repositories are public and CI runs; nothing is published by hand. Native on NixOS (points 3 to 10) is built (`flake.nix`, `nix/`) and experimental in 0.1; its VM test (point 8) passes, run by hand under QEMU's software emulation until CI runs it; the image stays the reference way to run SHADE. Changes: [history](history/0005.md).
 
 ## Context
 Every client runs the same SHADE image ([0004](0004-an-instance.md)); plugins are installed
@@ -191,7 +191,9 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
      (`autoPatchelfHook`), so the sandbox for untrusted plugins (0011) runs the same version as in the image. `sharp`
      is handled the same way.
    - The Postgres client is nixpkgs' `postgresql_18` (the server's major version, as the image's build argument).
-   - The output holds `server.mjs`, `console/`, `admin/` and the two native packages, as `/app` does in the image.
+   - The output holds `server.mjs`, `console/`, `admin/` and the two native packages, as `/app` does in the image
+     (without `console/install`, which sets up Docker Compose); `SHADE_WORKERD_PATH` names the patched `workerd`.
+   - The admin's typefaces, Geist and Geist Mono, which the image's build downloads, come from nixpkgs' `geist-font`.
 6. **The module: `services.shade.instances.<name>`.** Several instances may share one NixOS host, as several share a
    server today (0004 point 15), each with:
    - `roles`: `admin`, `public` and `worker` as systemd services (`shade-<name>-admin`…), or `[ "all" ]` for the small
@@ -199,10 +201,12 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
    - its own system user, its own state folder `/var/lib/shade/<name>` in place of `/app/data`, its own Postgres
      database (`services.postgresql`) and its own Redis server (`services.redis.servers.<name>`, Valkey as package);
    - `apiUrl`, `adminUrl` and `settings` (any further environment variable, as in `config.ts`);
-   - `environmentFile` for secrets (the database and Redis passwords, Better Auth's secret, the vault key), read at
-     start, never written into the Nix store, which every user of the host can read;
-   - an optional proxy (`proxy = "caddy"`) with the template's routing (`/api/v1/content` to `public`, the rest to
-     `admin`); without it the operator routes the ports themselves;
+   - `environmentFile` for secrets (`APP_SECRET`, which seals the vault and signs Better Auth's sessions, and the
+     backup and provider secrets), and the Redis password in a file of its own (`redis.passwordFile`, which the Redis
+     server reads too); the database needs none, reached over the local socket as the instance's own system user. Both
+     read at start, never written into the Nix store, which every user of the host can read;
+   - an optional proxy (`proxy = "caddy"`) with the template's routing (`/api/v1/account` to `public`, the rest to
+     `admin`, as `deploy/compose.yml` says); without it the operator routes the ports themselves;
    - systemd hardening on every service: `ProtectSystem=strict` with only the state folder writable, `PrivateTmp`,
      `NoNewPrivileges`, no capabilities, memory limits from the small-server budget (0004 point 10); never
      `MemoryDenyWriteExecute`, which V8 (Node and `workerd`) cannot run under;
@@ -295,10 +299,10 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Secrets end up in the world-readable Nix store | Secrets only through `environmentFile`; the module takes no secret as a string option | (to be built) a module check that refuses secret settings |
-| The patched `workerd` behaves unlike the image's | The same pinned version; the VM test runs an untrusted plugin | (to be built) the VM test |
-| A service gets more rights than it needs | One system user per instance, systemd hardening, only the state folder writable | (to be built) the VM test checks the units' settings |
-| A stale dependency hash ships old packages | The fixed-output hash is checked against `pnpm-lock.yaml` by the release script | (to be built) a release script check |
+| Secrets end up in the world-readable Nix store | Secrets only through `environmentFile` and `redis.passwordFile`, named by a path outside the store; `settings` refuses a secret's name | `nix/module-check.nix` (`checks.<system>.module`): "refuses APP_SECRET in settings", "refuses a secret file in the Nix store" and the other cases; the VM test: no secret in the units |
+| The patched `workerd` behaves unlike the image's | The same pinned version; the VM test runs an untrusted plugin | `nix/test.nix` (`checks.<system>.nixos`): "an untrusted plugin runs in the sandbox"; the package's install check starts it; `apps/api/test/sandbox/host.test.ts`: "starts workerd from the path it is given…" |
+| A service gets more rights than it needs | One system user per instance, systemd hardening, only the state folder writable | `nix/test.nix`: "each service runs as the instance's user, hardened, and no secret is in its unit" |
+| A stale dependency hash ships old packages | The fixed-output download is pinned by its hash, so a changed `pnpm-lock.yaml` fails the build until the hash is updated; the release script builds it where Nix is | `pnpm release:gates`, gate `nix` (`nix flake check`; advisory while experimental): `test/scripts/release-gates.test.ts`, "runs nix flake check where Nix is, and says it skipped it where Nix is not" |
 | A rollback runs old code on a migrated database | Removals come a release later (0004 point 6); a backup before every migration (B1) | `pnpm migrations:check` today; (to be built) a rollback step in the VM test |
 
 ## Consequences

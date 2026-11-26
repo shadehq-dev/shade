@@ -16,7 +16,7 @@ there. An official plugin's own decisions are in its repository's `docs/decision
 | [0002](0002-what-belongs-in-core.md) | What belongs in core: the platform, its primitives and the business layer | Built, except an outbound limit per plugin and host, and the bookkeeping connector | Product features are plugins; core keeps the content model, its guarantees, the plugin platform, safe primitives and the business layer |
 | [0003](0003-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, locked boxes and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart | Layers and front doors held by a test; each feature owns its tables; the versioned API |
 | [0004](0004-an-instance.md) | An instance: one business, one image, Postgres and Redis, and how it runs | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks | One instance is one business; container roles, updates, limits, maintenance mode |
-| [0005](0005-releases-docs-and-the-native-flake.md) | Releases, docs and the native flake | Built, except the release job (from GitHub Actions, after going public); native on NixOS not built yet | npm and GHCR releases; the docs beside the code; the same release run natively from a flake |
+| [0005](0005-releases-docs-and-the-native-flake.md) | Releases, docs and the native flake | Built, except the release job (from GitHub Actions, after going public); native on NixOS built, experimental | npm and GHCR releases; the docs beside the code; the same release run natively from a flake |
 | [0006](0006-programs-and-shade-desk.md) | Programs beside an instance, and Shade Desk | Built; the host of client code not yet released | No side containers; programs beside an instance run client code; Shade Desk is a developer tool |
 | [0007](0007-postgres-and-redis.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress | What lives where; the queue; backups with a tested restore; the readable export |
 | [0008](0008-content.md) | Content: collections, fields, languages, media, drafts and versions | Built, except live data sources and parts of search | Collections compile to real tables; languages in the base; media and S3; search in Postgres; drafts and versions |
@@ -39,7 +39,7 @@ Decided, and waiting for what each names:
 - **With each plugin's first use**: the islands' sockets ([0014](0014-one-event-bus-and-realtime.md) point 15.6),
   panels across plugins, MCP tools for the plugins without them, and commerce's order status and appointments'
   booking as headless helpers ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 27, 28 and 29).
-- **Experimental in 0.1, not built yet**: native on NixOS ([0005](0005-releases-docs-and-the-native-flake.md)).
+- **Once CI runs**: the native install's checks on every change ([0005](0005-releases-docs-and-the-native-flake.md) point 8); they pass today, run by hand.
 - **Waiting for a decision**: an outbound limit per plugin and host, where it is per plugin today
   ([0002](0002-what-belongs-in-core.md) point 9.9).
 - **When a client asks**: importing an export and importing from WordPress ([0007](0007-postgres-and-redis.md) points 11.7 to
