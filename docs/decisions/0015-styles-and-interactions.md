@@ -166,8 +166,16 @@ What changed from the old records:
      previewing one section in light inside a dark page). Each mode's block also declares every variable that refers to
      one in that block, directly or through others (an alias `accent` of `brand`), since a custom property holding
      `var()` is resolved on the element that declares it.
+   - **Typed colours:** every colour variable of every collection is registered before `:root`, as
+     `@property --<name>{syntax:"\3c color\3e ";inherits:true;initial-value:<hex>}`, starting at its default mode's
+     colour (an alias followed); `themeToCss` registers the theme's colours the same way, since the publish leaves the
+     theme's collection to it. The syntax's `<` and `>` are hex escapes, the same string to CSS, so the output still
+     holds no `<`. Typed, a variable can be transitioned: `transition-property` takes colour variables, written by
+     name (`--color-background`), with up to 16 items, so what is drawn from a variable inside a gradient, a mask or a
+     filter fades with the page when the mode switches instead of jumping. A browser test pauses such a transition
+     halfway and reads the variables and a gradient between the two modes' colours.
    - **The last check** (`cssProblem`) on the output refuses anything the compiler should never write: a `<`, an at-rule
-     but its `@media` and `@container` queries and its `@supports` tests (one property, checked against the allow-list
+     but its `@media` and `@container` queries, a colour's `@property` exactly as written above, and its `@supports` tests (one property, checked against the allow-list
      by name, with a value whose parentheses close inside the test), `expression(`, a `url()` but a quoted safe address, a backslash but a
      hex escape, a `!` (so no `!important`), unbalanced braces, and any block outside the compiler's grammar (a head
      that isn't one of its selectors (`:root`, a mode's, a class or a node's local styles with a listed state in
@@ -486,7 +494,7 @@ The accessibility checker reading the interactions to warn about content that st
 - Renaming a variable changes the name every reference uses; the editor rewrites references when it renames.
   Inheritance from ancestors is only flagged (`inherits`).
 - Web fonts (`@font-face`) stay the theme's until the website plugin owns fonts; the compiler writes no at-rule but
-  `@media`, `@container` and `@supports`.
+  `@media`, `@container`, `@supports` and a colour's `@property`.
 - While an interaction holds its end (`fill: both`) its values win over the styles' for the properties it animates on
   its targets, as an inline animation does in CSS.
 - A component's interaction that joins two of its root nodes reaches the matching nodes of every instance that shares
@@ -542,3 +550,6 @@ The accessibility checker reading the interactions to warn about content that st
 - 26 November 2026: visitors' settings (`forced-colors`, `reduced-motion`) and typed feature tests (`@supports`) as
   style conditions, one condition per rule, ranked after the container queries (points 2, 5, 6, 7); `holding` for the
   canvas; the Pinned scene starter laid out as on a phone under reduced motion.
+- 26 November 2026: colour variables registered as typed `<color>`s (`@property`), in the compiled styles and the
+  theme's CSS, and colour variables by name in `transition-property` (up to 16 items), so a transition fades the
+  variables themselves (point 5).
