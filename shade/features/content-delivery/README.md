@@ -217,7 +217,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 - **Integrations**: shade-frontend's `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
   shade-frontend's `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
 - **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for
-  parts per visitor); `resolveLink` and `resolveImage` in `shade/features/content-delivery/shared/site-values.ts`; the theme
+  parts per visitor); `resolveImage` in `shade/features/content-delivery/shared/site-values.ts`; the theme
   as CSS (`themeToCss`, `fontFacesCss`) in `@shadestack/styles` (also given by `@shadestack/render`); the theme itself
   (`ThemeTokens`) is the website plugin's, and core keeps none.
 - **Site parts**: `@shadestack/astro/site` (shade-frontend's `packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,

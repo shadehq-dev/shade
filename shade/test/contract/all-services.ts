@@ -53,7 +53,7 @@ export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView
 // The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
 export { clearEveryPluginCache, settleContentClears } from '../../features/cache/server/index.ts'
 export { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, OUTBOUND_LIMIT_WINDOW_MS, OUTBOUND_THROTTLED_WINDOW_MS, useOutboundCounters, type OutboundUse } from '../../kernel/outbound-limit.ts'
-export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../../kernel/breaker.ts'
+export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, listBreakers, resetBreaker, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../../kernel/coordination/leases.ts'
 export { checkDedupeKey, DEDUPE_TTL_MS, readMessage } from '../../kernel/coordination/memory.ts'
