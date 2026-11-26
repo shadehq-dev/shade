@@ -113,6 +113,13 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ entryChips: [{ ...chip, collections: [] }] }))).toThrow(/admin\.entryChips\.0\.collections/)
   })
 
+  it.each([
+    ['a column without a filter', { id: 'plain', label: 'Plain', route: '/plain', requires: 'slot-test.read' }],
+    ['a column with a filter of distinct options', { id: 'plain', label: 'Plain', route: '/plain', requires: 'slot-test.read', filter: { label: 'State', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] } }]
+  ])('accepts %s', (_name, column) => {
+    expect(() => validatePlugin(withAdmin({ entryColumns: [column] }))).not.toThrow()
+  })
+
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
     expect(() => validatePlugin(withAdmin({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
     expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
