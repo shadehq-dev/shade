@@ -186,7 +186,8 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
   `versionsAwaitingPublish` and `publishPrechecks` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - The website's theme shares it too: it is the `website-theme` entry, a singleton with drafts
   ([0013](0013-website-editing-is-an-official-plugin.md) point 5), so it is saved as a draft, published and kept in its
-  history like a page, and the editorial plugin schedules it and puts it in a release.
+  history like a page, and the editorial plugin schedules it and puts it in a release (its tests use the singleton's
+  id `1` for both). A release's preview on the site shows the home page in the release's theme version.
 - The guide's entries and pages describe scheduling, reviews and releases, as the editorial plugin's.
 - The AI changes screen stays in core: it shows the AI's changes, and a person publishes them from it (as themselves) or
   reverts them (old 0037).
@@ -224,3 +225,5 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
   (`admin.editorRoute`), else to its form (point 14).
 - 26 November 2026: the website's theme is an entry with drafts and shares this workflow; releases of the theme left
   *Not now* and *Revisit when* (Consequences).
+- 26 November 2026: the editorial plugin's tests schedule the theme and release it with pages through the singleton's
+  id, and the site's preview route shows a release's theme version (Consequences; theme batch T3).
