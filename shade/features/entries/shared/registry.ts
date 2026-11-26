@@ -40,6 +40,174 @@ const CAMEL = /^[a-z][a-zA-Z0-9]*$/
 /** Field kinds whose value is text a search can weigh. */
 const SEARCHABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug', 'richtext', 'email', 'emails', 'url', 'json'])
 
+/** What is checked of one collection: its name for the messages, its top-level fields, and the problems found so far. */
+interface Check {
+  collection: CollectionConfig
+  where: string
+  top: ReadonlyMap<string, FieldDescriptor>
+  problems: string[]
+}
+
+/** The slugs: kebab-case, unique, not a core table. Returns the collections by slug. */
+function checkSlugs(collections: readonly CollectionConfig[], problems: string[]): Map<string, CollectionConfig> {
+  const bySlug = new Map<string, CollectionConfig>()
+  for (const collection of collections) {
+    const where = `Collection "${collection.slug}"`
+    if (!KEBAB.test(collection.slug)) problems.push(`${where}: slug must be kebab-case`)
+    if (bySlug.has(collection.slug)) problems.push(`${where}: duplicate slug`)
+    bySlug.set(collection.slug, collection)
+    const table = tableName(collection.slug)
+    if (CORE_TABLES.has(table) || RESERVED_NAMES.has(table)) problems.push(`${where}: slug "${collection.slug}" is reserved`)
+  }
+  return bySlug
+}
+
+/** A field's name: camelCase, not reserved once snake_cased, and its column not taken in the table. */
+function checkFieldName(label: string, field: FieldDescriptor, prefix: readonly string[], columns: Set<string>, problems: string[]): void {
+  if (!CAMEL.test(field.name)) problems.push(`${label}: name must be camelCase`)
+  if (RESERVED_NAMES.has(snakeCase(field.name))) problems.push(`${label}: "${snakeCase(field.name)}" is a reserved name`)
+  const column = columnName(...prefix, field.name)
+  if (columns.has(column)) problems.push(`${label}: name clashes with another field ("${column}")`)
+  columns.add(column)
+}
+
+/** A search weight (decision 0005 point 12) belongs to a field that holds text; `false` turns any field, group or repeater off. */
+function checkSearch(label: string, field: FieldDescriptor, problems: string[]): void {
+  if (field.search === undefined || field.search === false) return
+  if (!SEARCH_WEIGHTS.includes(field.search)) problems.push(`${label}: search must be A, B, C, D or false`)
+  else if (!SEARCHABLE_KINDS.has(field.kind)) problems.push(`${label}: a ${field.kind} field holds no text to search: use search: false or leave it out`)
+}
+
+/** What a field's kind allows: index and unique, translation, a search weight, `required` and its default. */
+function checkFieldKind(label: string, field: FieldDescriptor, type: SharedFieldType, problems: string[]): void {
+  if ((field.index || field.unique) && !type.scalar) {
+    problems.push(`${label}: index/unique is only allowed on scalar fields`)
+  }
+
+  if (field.translatable && type.translatable === undefined) problems.push(`${label}: ${field.kind} fields cannot be translated`)
+  checkSearch(label, field, problems)
+  // A group is never empty and a toggle is always true or false: `required` would promise a check that never runs.
+  if (field.required && (field.kind === 'group' || field.kind === 'toggle')) problems.push(`${label}: required has no effect on a ${field.kind} field`)
+  // A default must be a valid value, or every new entry would fail on its first save.
+  if (field.defaultValue !== undefined && !fieldSchema(field, 'draft').safeParse(field.defaultValue).success) {
+    problems.push(`${label}: defaultValue is not a valid ${field.kind} value`)
+  }
+}
+
+/** `prefix`: enclosing group names within the current table; `columns`: names taken in that table. */
+function checkFields(check: Check, bySlug: ReadonlyMap<string, CollectionConfig>, fields: readonly FieldDescriptor[], path: string[], prefix: string[], columns: Set<string>): void {
+  const { where, problems } = check
+  for (const field of fields) {
+    const label = `${where}, field "${[...path, field.name].join('.')}"`
+    checkFieldName(label, field, prefix, columns, problems)
+    const type = fieldType(field)
+    checkFieldKind(label, field, type, problems)
+    type.validate?.(field, { label, problems, collections: bySlug })
+    const nested = type.nested?.(field)
+    if (nested?.table === 'same') checkFields(check, bySlug, nested.fields, [...path, field.name], [...prefix, field.name], columns)
+    else if (nested) checkFields(check, bySlug, nested.fields, [...path, field.name], [], new Set())
+  }
+}
+
+/** A top-level field named by `titleField` or `slugField`: it exists, and its type allows that use. */
+function checkTopField(check: Check, name: string | undefined, what: string, allowed: (type: SharedFieldType) => boolean | undefined): FieldDescriptor | undefined {
+  if (name === undefined) return undefined
+  const field = check.top.get(name)
+  if (!field) check.problems.push(`${check.where}: ${what} "${name}" is not a top-level field`)
+  else if (!allowed(fieldType(field))) check.problems.push(`${check.where}: ${what} "${name}" must be a text or slug field`)
+  return field
+}
+
+/** `titleField` and `slugField` (which should be unique). */
+function checkNamedFields(check: Check): void {
+  const { collection, where, problems } = check
+  checkTopField(check, collection.titleField, 'titleField', type => type.title)
+  const slugField = checkTopField(check, collection.slugField, 'slugField', type => type.slugSource)
+  if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
+}
+
+/** The admin's list columns: top-level fields and the entry's own dates and status. */
+function checkListColumns(check: Check): void {
+  const listable = new Set([...check.top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
+  for (const name of check.collection.admin?.listColumns ?? []) {
+    if (!listable.has(name)) check.problems.push(`${check.where}: listColumns references unknown field "${name}"`)
+  }
+}
+
+/** Indexes and their partial `where`: top-level scalar fields, and values of text, number or on/off. */
+function checkIndexes(check: Check): void {
+  const { collection, where, top, problems } = check
+  for (const definition of collection.indexes ?? []) {
+    for (const name of definition.fields) {
+      const field = top.get(name)
+      if (!field || !fieldType(field).scalar) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
+    }
+    for (const [name, value] of Object.entries(definition.where ?? {})) {
+      const field = top.get(name)
+      if (!field || !fieldType(field).scalar) problems.push(`${where}: an index's where references "${name}", which is not a top-level scalar field`)
+      if (!['string', 'boolean'].includes(typeof value) && !Number.isFinite(value)) problems.push(`${where}: an index's where gives "${name}" a value that is not a text, a number or on/off`)
+    }
+  }
+}
+
+/** The public API's fields are top-level fields. */
+function checkPublicApi(check: Check): void {
+  const { collection, where, top, problems } = check
+  if (!collection.publicApi) return
+  for (const name of collection.publicApi.fields ?? []) {
+    if (!top.has(name)) problems.push(`${where}: publicApi.fields references unknown field "${name}"`)
+  }
+}
+
+/** Item pages, item templates (decision 0013) and linkable: what each needs of the collection. */
+function checkPages(check: Check): void {
+  const { collection, where, top, problems } = check
+  if (collection.itemPages && (!collection.slugField || !collection.publicApi || collection.singleton)) {
+    problems.push(`${where}: itemPages needs a slugField and publicApi, and no singleton`)
+  }
+  // Item templates (decision 0013): the collection's own top-level fields, a text and a slug.
+  if (collection.templates) {
+    const { collection: forField, path } = collection.templates
+    if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
+    if (top.get(path)?.kind !== 'slug') problems.push(`${where}: templates.path "${path}" must be a top-level slug field`)
+  }
+  if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
+}
+
+/** The `ai` option: writes need drafts, and both need the grants in `access.ai`. */
+function checkAi(check: Check): void {
+  const { collection, where, problems } = check
+  if (collection.ai && collection.ai.write && collection.drafts === false) {
+    problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
+  }
+  if (collection.ai) {
+    const granted = new Set<string>(collection.access?.ai ?? [])
+    const needed = [...(collection.ai.read ? ['read'] : []), ...(collection.ai.write ? ['create', 'update'] : [])]
+    const missing = needed.filter(verb => !granted.has(verb))
+    if (missing.length) problems.push(`${where}: the ai option needs access.ai to grant ${missing.join(', ')}`)
+  }
+}
+
+/** A table and its child tables take their names: unique across the whole model, and not a core table. */
+function claimTable(check: Check, tableOwners: Map<string, string>, table: TablePlan): void {
+  const owner = tableOwners.get(table.name)
+  if (owner) check.problems.push(`${check.where}: table "${table.name}" clashes with collection "${owner}"`)
+  else if (CORE_TABLES.has(table.name)) check.problems.push(`${check.where}: table "${table.name}" clashes with a core table`)
+  tableOwners.set(table.name, check.collection.slug)
+  for (const child of table.children) claimTable(check, tableOwners, child)
+}
+
+/** Table names: unique across the whole model (a child table may not shadow another collection's table). */
+function claimTables(check: Check, tableOwners: Map<string, string>): void {
+  try {
+    const plan = planCollection(check.collection)
+    claimTable(check, tableOwners, plan.main)
+    if (plan.versions) claimTable(check, tableOwners, plan.versions)
+  } catch (error) {
+    check.problems.push((error as Error).message)
+  }
+}
+
 /**
  * Checks a whole content model before it is registered or generated. Throws one Error listing every problem:
  * - slugs: kebab-case, unique, not a core table (`accounts`, `media`, …); every planned table name unique across
@@ -57,122 +225,19 @@ const SEARCHABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug
  */
 export function validateCollections(collections: readonly CollectionConfig[]): void {
   const problems: string[] = []
-  const bySlug = new Map<string, CollectionConfig>()
+  const bySlug = checkSlugs(collections, problems)
   const tableOwners = new Map<string, string>()
 
   for (const collection of collections) {
-    const where = `Collection "${collection.slug}"`
-    if (!KEBAB.test(collection.slug)) problems.push(`${where}: slug must be kebab-case`)
-    if (bySlug.has(collection.slug)) problems.push(`${where}: duplicate slug`)
-    bySlug.set(collection.slug, collection)
-    const table = tableName(collection.slug)
-    if (CORE_TABLES.has(table) || RESERVED_NAMES.has(table)) problems.push(`${where}: slug "${collection.slug}" is reserved`)
-  }
-
-  for (const collection of collections) {
-    const where = `Collection "${collection.slug}"`
-    const top = new Map(collection.fields.map(field => [field.name, field]))
-
-    /** `prefix`: enclosing group names within the current table; `columns`: names taken in that table. */
-    const visit = (fields: readonly FieldDescriptor[], path: string[], prefix: string[], columns: Set<string>) => {
-      for (const field of fields) {
-        const label = `${where}, field "${[...path, field.name].join('.')}"`
-        if (!CAMEL.test(field.name)) problems.push(`${label}: name must be camelCase`)
-        if (RESERVED_NAMES.has(snakeCase(field.name))) problems.push(`${label}: "${snakeCase(field.name)}" is a reserved name`)
-        const column = columnName(...prefix, field.name)
-        if (columns.has(column)) problems.push(`${label}: name clashes with another field ("${column}")`)
-        columns.add(column)
-        const type = fieldType(field)
-        if ((field.index || field.unique) && !type.scalar) {
-          problems.push(`${label}: index/unique is only allowed on scalar fields`)
-        }
-
-        if (field.translatable && type.translatable === undefined) problems.push(`${label}: ${field.kind} fields cannot be translated`)
-        // A search weight (decision 0005 point 12) belongs to a field that holds text; `false` turns any field, group or repeater off.
-        if (field.search !== undefined && field.search !== false) {
-          if (!SEARCH_WEIGHTS.includes(field.search)) problems.push(`${label}: search must be A, B, C, D or false`)
-          else if (!SEARCHABLE_KINDS.has(field.kind)) problems.push(`${label}: a ${field.kind} field holds no text to search: use search: false or leave it out`)
-        }
-        // A group is never empty and a toggle is always true or false: `required` would promise a check that never runs.
-        if (field.required && (field.kind === 'group' || field.kind === 'toggle')) problems.push(`${label}: required has no effect on a ${field.kind} field`)
-        // A default must be a valid value, or every new entry would fail on its first save.
-        if (field.defaultValue !== undefined && !fieldSchema(field, 'draft').safeParse(field.defaultValue).success) {
-          problems.push(`${label}: defaultValue is not a valid ${field.kind} value`)
-        }
-        type.validate?.(field, { label, problems, collections: bySlug })
-        const nested = type.nested?.(field)
-        if (nested?.table === 'same') visit(nested.fields, [...path, field.name], [...prefix, field.name], columns)
-        else if (nested) visit(nested.fields, [...path, field.name], [], new Set())
-      }
-    }
-    visit(collection.fields, [], [], new Set())
-
-    const checkTop = (name: string | undefined, what: string, allowed: (type: SharedFieldType) => boolean | undefined) => {
-      if (name === undefined) return undefined
-      const field = top.get(name)
-      if (!field) problems.push(`${where}: ${what} "${name}" is not a top-level field`)
-      else if (!allowed(fieldType(field))) problems.push(`${where}: ${what} "${name}" must be a text or slug field`)
-      return field
-    }
-    checkTop(collection.titleField, 'titleField', type => type.title)
-    const slugField = checkTop(collection.slugField, 'slugField', type => type.slugSource)
-    if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
-
-    const listable = new Set([...top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
-    for (const name of collection.admin?.listColumns ?? []) {
-      if (!listable.has(name)) problems.push(`${where}: listColumns references unknown field "${name}"`)
-    }
-    for (const definition of collection.indexes ?? []) {
-      for (const name of definition.fields) {
-        const field = top.get(name)
-        if (!field || !fieldType(field).scalar) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
-      }
-      for (const [name, value] of Object.entries(definition.where ?? {})) {
-        const field = top.get(name)
-        if (!field || !fieldType(field).scalar) problems.push(`${where}: an index's where references "${name}", which is not a top-level scalar field`)
-        if (!['string', 'boolean'].includes(typeof value) && !Number.isFinite(value)) problems.push(`${where}: an index's where gives "${name}" a value that is not a text, a number or on/off`)
-      }
-    }
-    if (collection.publicApi) {
-      for (const name of collection.publicApi.fields ?? []) {
-        if (!top.has(name)) problems.push(`${where}: publicApi.fields references unknown field "${name}"`)
-      }
-    }
-    if (collection.itemPages && (!collection.slugField || !collection.publicApi || collection.singleton)) {
-      problems.push(`${where}: itemPages needs a slugField and publicApi, and no singleton`)
-    }
-    // Item templates (decision 0013): the collection's own top-level fields, a text and a slug.
-    if (collection.templates) {
-      const { collection: forField, path } = collection.templates
-      if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
-      if (top.get(path)?.kind !== 'slug') problems.push(`${where}: templates.path "${path}" must be a top-level slug field`)
-    }
-    if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
-    if (collection.ai && collection.ai.write && collection.drafts === false) {
-      problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
-    }
-    if (collection.ai) {
-      const granted = new Set<string>(collection.access?.ai ?? [])
-      const needed = [...(collection.ai.read ? ['read'] : []), ...(collection.ai.write ? ['create', 'update'] : [])]
-      const missing = needed.filter(verb => !granted.has(verb))
-      if (missing.length) problems.push(`${where}: the ai option needs access.ai to grant ${missing.join(', ')}`)
-    }
-
-    // Table names: unique across the whole model (a child table may not shadow another collection's table).
-    try {
-      const plan = planCollection(collection)
-      const claim = (table: TablePlan) => {
-        const owner = tableOwners.get(table.name)
-        if (owner) problems.push(`${where}: table "${table.name}" clashes with collection "${owner}"`)
-        else if (CORE_TABLES.has(table.name)) problems.push(`${where}: table "${table.name}" clashes with a core table`)
-        tableOwners.set(table.name, collection.slug)
-        table.children.forEach(claim)
-      }
-      claim(plan.main)
-      if (plan.versions) claim(plan.versions)
-    } catch (error) {
-      problems.push((error as Error).message)
-    }
+    const check: Check = { collection, where: `Collection "${collection.slug}"`, top: new Map(collection.fields.map(field => [field.name, field])), problems }
+    checkFields(check, bySlug, collection.fields, [], [], new Set())
+    checkNamedFields(check)
+    checkListColumns(check)
+    checkIndexes(check)
+    checkPublicApi(check)
+    checkPages(check)
+    checkAi(check)
+    claimTables(check, tableOwners)
   }
 
   if (problems.length) throw new Error(`Invalid content model:\n${problems.map(problem => `- ${problem}`).join('\n')}`)
