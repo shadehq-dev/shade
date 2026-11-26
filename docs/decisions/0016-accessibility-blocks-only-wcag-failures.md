@@ -113,6 +113,7 @@ What changed from the old records:
    | `details-summary`, `fieldset-legend` | warning | A details element has a summary; a fieldset a legend. |
    | `contrast-unresolved` | warning | A text colour or background the checker can't compute (a variable that comes to no colour in a mode, too many see-through gradients), and page colours that are colours but don't resolve in every mode: not known to fail 1.4.3, so checked by hand. |
    | `contrast-unknown` | warning | Text over a background image, whose colour below the image passes: check the image by hand. |
+   | `text-masked` | warning | Text under a mask (`mask-image`, on it or around it) whose gradient has a fully transparent stop in some mode may be hidden: check it by hand. Nothing on text hidden from screen readers (`aria-hidden`). |
    | `focus-style` | warning | An interactive element whose styles change on hover (or that holds one whose styles do) changes visibly on focus or focus-visible too. It passes 2.4.7 while the browser's focus ring stays. A hover style inside a link or button counts as the link's (the card pattern). |
    | `image-alt-language`, `image-alt-text` | warning | An image decorative in one language and described in another; an alt text that names the file (`IMG_2041.jpg`, `image`). |
    | `lang-fallback`, `lang-mismatch` | warning | A text (or alt, label, title, placeholder) that falls back to the default language on another language's page is marked with that language; a `lang` mark doesn't contradict a text translated per language. A warning, so a site can publish before every text is translated. |
@@ -309,3 +310,5 @@ first) with `once: false` and no other way to reveal it ([0015](0015-styles-and-
 - 13 November 2026: statuses and paths checked against the code: the renderers run the contract fixture; reading the
   interactions is still to be built.
 - 25 November 2026: `text-outline-thin` added to the rules table as an error (WCAG 1.4.3), Dimitri's choice (point 4).
+- 26 November 2026: `text-masked` added to the rules table as a warning: a mask may hide text, which the checker
+  can't see (point 4).

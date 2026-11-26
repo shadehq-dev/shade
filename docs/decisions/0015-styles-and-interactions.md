@@ -117,7 +117,15 @@ What changed from the old records:
      (`axis` in its entry: `x`, `y` or `z`, written `rotate: x 55deg`): one axis, as CSS's `rotate` has it. `translate`
      takes a third value, a depth (`depth` in its entry): a length without a percentage or `calc()`, from -10000 to
      10000. The four new properties are **experimental** as the text outline is, and so are the axis and the depth
-     (the MCP tools say so for each).
+     (the MCP tools say so for each);
+   - a mask, in a group of its own after the effects: `mask-image` (`none`, or a linear or radial gradient as
+     `background-image` takes them, never an image, so no `url()` or `data:` reaches it; a media library image as a
+     mask waits for a first use) and `mask-size`, `mask-position` and `mask-repeat` with the values of their
+     `background-*` twins. They are written as the standard properties only: every browser SHADE supports takes them
+     unprefixed (Safari since 15.4, Chromium since 120), so no `-webkit-` copy is written. The accessibility check
+     ([0016](0016-accessibility-blocks-only-wcag-failures.md)) warns on visible text under a mask whose gradient has a
+     fully transparent stop in some mode (`text-masked`: it may be hidden), and says nothing on text hidden from
+     assistive technology (`aria-hidden`). The four properties are **experimental** as the text outline is.
 
    `transform` itself is not on it: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing
    and moving. Two pairs overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with
@@ -510,3 +518,5 @@ The accessibility checker reading the interactions to warn about content that st
 - 25 November 2026: 3D transforms: `perspective`, `perspective-origin`, `transform-style` and `backface-visibility`,
   `rotate` about an axis and `translate` with a depth (point 3); keyframes gain `rotateX`, `rotateY` and `translateZ`,
   one rotation axis per keyframe (point 13); all experimental until a second use adopts them.
+- 26 November 2026: a mask, `mask-image` with gradients and `mask-size`, `mask-position` and `mask-repeat`, written
+  unprefixed, with the `text-masked` warning; experimental until a second use adopts it (point 3).
