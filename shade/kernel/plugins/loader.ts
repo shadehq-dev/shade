@@ -430,9 +430,11 @@ function tableAndSourceProblems(plugin: ShadePlugin): string[] {
   return problems
 }
 
-/** The actions the plugin declares, none when `permissions.actions` is a list. */
+/** The actions the plugin declares, none when `permissions.actions` is not an object of actions (a list, a string). */
 function ownActionsOf(plugin: ShadePlugin): Set<string> {
-  return new Set<string>(Array.isArray(plugin.permissions?.actions) ? [] : declaredActionsOf(plugin.permissions))
+  const actions: unknown = plugin.permissions?.actions
+  const named = actions === undefined || (typeof actions === 'object' && actions !== null && !Array.isArray(actions))
+  return new Set<string>(named ? declaredActionsOf(plugin.permissions) : [])
 }
 
 /** What is wrong with the shape of `permissions.actions` and with each action's name and classes. */
