@@ -320,95 +320,117 @@ function relativeSpecifier(from, to, ending) {
   return path.startsWith('.') ? path : `./${path}`
 }
 
-/**
- * The package as it is published, staged as its folder: its files (repository path → path in the package, with the
- * specifiers to rewrite in each), the files of other published packages it imports (`imports`: through those
- * packages), the files copied in from outside it (`copied`), and its package.json, with real versions for what it
- * imports. `provide`: files of this package that another package of the release imports through `INTERNAL_EXPORT`;
- * they are staged too, and its exports gain it.
- */
-export function stagePlan({ folder, manifest }, workspace, version, registry, repo = root, provide = []) {
-  const dir = join(repo, folder)
-  const problems = []
-  const foreign = (file) => {
+/** The test for a file of another published package than `manifest`'s: the files that package gives are not staged here. */
+function foreignTo(manifest, workspace, repo) {
+  return (file) => {
     const owner = publishedOwner(file, workspace, repo)
     return owner !== null && owner.manifest.name !== manifest.name
   }
-  const { files: reached, bare } = closureOf([...entryTargets(manifest).map(target => join(dir, target)), ...provide], repo, foreign)
-  // Its changelog and readme go with it.
-  const files = [...reached, ...['CHANGELOG.md', 'README.md'].map(name => join(dir, name)).filter(file => existsSync(file) && !reached.includes(file))]
-  // Its own files where they are in its folder; a file from outside it (of no published package) at its repository path.
+}
+
+/**
+ * Where each staged file goes: its own files where they are in its folder, a file from outside it (of no published
+ * package) at its repository path. A copied-in file that would land on one of its own files is a problem.
+ */
+function stagedLayout(dir, repo, files, manifest, problems) {
   const stagedPath = new Map(files.map(file => [file, posix(relative(file.startsWith(dir + sep) ? dir : repo, file))]))
   const own = new Set(files.filter(file => file.startsWith(dir + sep)).map(file => stagedPath.get(file)))
   for (const file of files) {
     if (!file.startsWith(dir + sep) && own.has(stagedPath.get(file))) problems.push(`${manifest.name}: ${posix(relative(repo, file))} would be staged at ${stagedPath.get(file)}, which the package has already`)
   }
-  const versions = new Map(workspace.map(each => [each.manifest.name, each.manifest.version]))
+  return stagedPath
+}
 
-  // The imports to rewrite: into another published package (through it), and between files whose places differ.
-  const imports = []
-  const staged = files.map((file) => {
-    const to = stagedPath.get(file)
+/** An import into a file of another published package, written through that package; null (and a problem) when its exports don't give the file. */
+function foreignSpecifier(specifier, file, target, plan) {
+  const { workspace, repo, imports, problems } = plan
+  const owner = publishedOwner(target, workspace, repo)
+  const path = posix(relative(owner.dir, target))
+  const exported = exportedAs(owner.manifest.exports, path)
+  const subpath = exported ?? (/\.ts$/.test(path) && !/\.d\.ts$/.test(path) ? `./internal/${path.slice(0, -3)}` : null)
+  if (!subpath) {
+    problems.push(`${posix(relative(repo, file))} imports ${specifier}, a file of ${owner.manifest.name} that its exports don't give: export it there`)
+    return null
+  }
+  const replacement = `${owner.manifest.name}${subpath.slice(1)}`
+  imports.push({ specifier: replacement, provider: owner.manifest.name, file: target, internal: !exported })
+  return replacement
+}
+
+/** What a relative import of `file` (staged at `to`) is written as when staged: through another package, or between files whose places differ; null when as it is. */
+function rewriteFor(specifier, file, to, plan) {
+  const { dir, stagedPath, foreign } = plan
+  const base = resolve(dirname(file), specifier)
+  const target = resolveRelative(file, specifier) ?? (existsSync(base) ? base : null)
+  if (!target) return null
+  // What resolving added to the specifier (`.ts`, `/index.ts`), so the new one is written the same way.
+  const ending = target.startsWith(base) ? target.slice(base.length) : ''
+  let replacement = null
+  if (foreign(target)) {
+    replacement = foreignSpecifier(specifier, file, target, plan)
+  } else if (stagedPath.has(target) && file.startsWith(dir + sep) !== target.startsWith(dir + sep)) {
+    // Between its own files and the ones copied in: their places relative to each other change.
+    replacement = relativeSpecifier(to, stagedPath.get(target), ending)
+  }
+  return replacement !== null && replacement !== specifier ? replacement : null
+}
+
+/** The imports to rewrite in each staged file: into another published package (through it), and between files whose places differ. */
+function stagedFiles(files, plan) {
+  return files.map((file) => {
+    const to = plan.stagedPath.get(file)
     const rewrites = []
     if (/\.(ts|tsx|mts|js|mjs|vue|astro|svelte|css)$/.test(file)) {
       const { specifiers, assets } = referencesOf(file, readFileSync(file, 'utf8'))
       for (const specifier of new Set([...specifiers.filter(each => each.startsWith('.')), ...assets])) {
-        const base = resolve(dirname(file), specifier)
-        const target = resolveRelative(file, specifier) ?? (existsSync(base) ? base : null)
-        if (!target) continue
-        // What resolving added to the specifier (`.ts`, `/index.ts`), so the new one is written the same way.
-        const ending = target.startsWith(base) ? target.slice(base.length) : ''
-        let replacement
-        if (foreign(target)) {
-          const owner = publishedOwner(target, workspace, repo)
-          const path = posix(relative(owner.dir, target))
-          const exported = exportedAs(owner.manifest.exports, path)
-          const subpath = exported ?? (/\.ts$/.test(path) && !/\.d\.ts$/.test(path) ? `./internal/${path.slice(0, -3)}` : null)
-          if (!subpath) {
-            problems.push(`${posix(relative(repo, file))} imports ${specifier}, a file of ${owner.manifest.name} that its exports don't give: export it there`)
-            continue
-          }
-          replacement = `${owner.manifest.name}${subpath.slice(1)}`
-          imports.push({ specifier: replacement, provider: owner.manifest.name, file: target, internal: !exported })
-        } else if (stagedPath.has(target) && file.startsWith(dir + sep) !== target.startsWith(dir + sep)) {
-          // Between its own files and the ones copied in: their places relative to each other change.
-          replacement = relativeSpecifier(to, stagedPath.get(target), ending)
-        } else {
-          continue
-        }
-        if (replacement !== specifier) rewrites.push([specifier, replacement])
+        const replacement = rewriteFor(specifier, file, to, plan)
+        if (replacement !== null) rewrites.push([specifier, replacement])
       }
     }
     return { from: file, to, ...(rewrites.length ? { rewrites } : {}) }
   })
+}
 
-  const dependencies = {}
-  const peerDependencies = {}
-  const peerDependenciesMeta = {}
+/** What a dependency's spec is when packed: `workspace:*` is that package's version. */
+function packedVersion(spec, name, versions) {
+  return spec?.startsWith('workspace:') ? versions.get(name) : spec
+}
+
+/** Records one imported package as a dependency or peer of the package, from the importer's owner; false, with a problem, when the owner has neither. */
+function takeDependency(name, importer, found, repo, versions, problems) {
+  // The package that gives it, as Node finds it in the workspace: the importer's own, else one whose folder holds
+  // that one (the plugin SDK, inside core's folder, uses core's drizzle-orm).
+  const owners = ownersOf(importer, repo)
+  const owner = owners.find(each => each.dependencies?.[name] || each.peerDependencies?.[name]) ?? owners[0]
+  if (owner.dependencies?.[name]) {
+    found.dependencies[name] = packedVersion(owner.dependencies[name], name, versions)
+    return true
+  }
+  if (owner.peerDependencies?.[name]) {
+    found.peerDependencies[name] = owner.peerDependencies[name]
+    if (owner.peerDependenciesMeta?.[name]?.optional) found.peerDependenciesMeta[name] = { optional: true }
+    return true
+  }
+  problems.push(`${posix(relative(repo, importer))} imports ${name}, which ${owner.name} does not depend on (only a devDependency, or none)`)
+  return false
+}
+
+/** The dependencies and peers of the package: for each bare import (not of the package itself), the first importer whose owner declares it. */
+function dependenciesOf(bare, manifest, repo, versions, problems) {
+  const found = { dependencies: {}, peerDependencies: {}, peerDependenciesMeta: {} }
   for (const [name, importers] of [...bare].sort(([a], [b]) => a < b ? -1 : 1)) {
     if (name === manifest.name) continue
     for (const importer of importers) {
-      // The package that gives it, as Node finds it in the workspace: the importer's own, else one whose folder holds
-      // that one (the plugin SDK, inside core's folder, uses core's drizzle-orm).
-      const owners = ownersOf(importer, repo)
-      const owner = owners.find(each => each.dependencies?.[name] || each.peerDependencies?.[name]) ?? owners[0]
-      const pick = spec => spec?.startsWith('workspace:') ? versions.get(name) : spec
-      if (owner.dependencies?.[name]) {
-        dependencies[name] = pick(owner.dependencies[name])
-        break
-      }
-      if (owner.peerDependencies?.[name]) {
-        peerDependencies[name] = owner.peerDependencies[name]
-        if (owner.peerDependenciesMeta?.[name]?.optional) peerDependenciesMeta[name] = { optional: true }
-        break
-      }
-      problems.push(`${posix(relative(repo, importer))} imports ${name}, which ${owner.name} does not depend on (only a devDependency, or none)`)
+      if (takeDependency(name, importer, found, repo, versions, problems)) break
     }
   }
-  // A package whose files it imports, at its exact version: they are released together.
-  for (const { provider } of imports) dependencies[provider] = versions.get(provider)
-  for (const name of Object.keys(dependencies)) delete peerDependencies[name]
-  const packageJson = {
+  return found
+}
+
+/** The package.json as published: the manifest's fields, real versions for what it imports, the registry. */
+function packageJsonOf(manifest, registry, provide, found) {
+  const { dependencies, peerDependencies, peerDependenciesMeta } = found
+  return {
     name: manifest.name,
     version: manifest.version,
     license: manifest.license,
@@ -421,14 +443,59 @@ export function stagePlan({ folder, manifest }, workspace, version, registry, re
     ...(Object.keys(peerDependenciesMeta).length ? { peerDependenciesMeta } : {}),
     publishConfig: { ...manifest.publishConfig, ...(registry ? { registry } : {}) }
   }
+}
+
+/** What is wrong with the package itself: its licence, being public, and its version. */
+function manifestProblems({ folder, manifest }, workspace, version, repo) {
+  const problems = []
   if (!manifest.license) problems.push(`${manifest.name}: its package.json has no license`)
   if (manifest.publishConfig?.access !== 'public') problems.push(`${manifest.name}: its publishConfig says access ${JSON.stringify(manifest.publishConfig?.access)}, not "public": frontends and plugins install it from npm`)
-  if (manifest.version !== version) problems.push(`${manifest.name} is ${manifest.version}; SHADE is ${version}, and its packages move with it`)
-  for (const [name, spec] of Object.entries({ ...dependencies, ...peerDependencies })) {
+  problems.push(...releaseVersionProblems({ folder, manifest }, workspace, version, repo))
+  return problems
+}
+
+/** What is wrong with the package's version: it is not SHADE's. */
+function releaseVersionProblems({ manifest }, workspace, version) {
+  return manifest.version !== version ? [`${manifest.name} is ${manifest.version}; SHADE is ${version}, and its packages move with it`] : []
+}
+
+/** What is wrong with the versions it depends on: none, or a package that is not published. */
+function dependencyProblems(manifest, dependencies, workspace) {
+  const problems = []
+  for (const [name, spec] of Object.entries(dependencies)) {
     if (!spec || String(spec).startsWith('workspace:')) problems.push(`${manifest.name}: no version for ${name}`)
     const workspacePackage = workspace.find(each => each.manifest.name === name)
     if (workspacePackage && !workspacePackage.manifest.publishConfig) problems.push(`${manifest.name} depends on ${name}, which is not published (no publishConfig)`)
   }
+  return problems
+}
+
+/**
+ * The package as it is published, staged as its folder: its files (repository path → path in the package, with the
+ * specifiers to rewrite in each), the files of other published packages it imports (`imports`: through those
+ * packages), the files copied in from outside it (`copied`), and its package.json, with real versions for what it
+ * imports. `provide`: files of this package that another package of the release imports through `INTERNAL_EXPORT`;
+ * they are staged too, and its exports gain it.
+ */
+export function stagePlan({ folder, manifest }, workspace, version, registry, repo = root, provide = []) {
+  const dir = join(repo, folder)
+  const problems = []
+  const foreign = foreignTo(manifest, workspace, repo)
+  const { files: reached, bare } = closureOf([...entryTargets(manifest).map(target => join(dir, target)), ...provide], repo, foreign)
+  // Its changelog and readme go with it.
+  const files = [...reached, ...['CHANGELOG.md', 'README.md'].map(name => join(dir, name)).filter(file => existsSync(file) && !reached.includes(file))]
+  const stagedPath = stagedLayout(dir, repo, files, manifest, problems)
+  const versions = new Map(workspace.map(each => [each.manifest.name, each.manifest.version]))
+
+  const imports = []
+  const staged = stagedFiles(files, { dir, repo, workspace, stagedPath, foreign, imports, problems })
+  const found = dependenciesOf(bare, manifest, repo, versions, problems)
+  // A package whose files it imports, at its exact version: they are released together.
+  for (const { provider } of imports) found.dependencies[provider] = versions.get(provider)
+  for (const name of Object.keys(found.dependencies)) delete found.peerDependencies[name]
+  const packageJson = packageJsonOf(manifest, registry, provide, found)
+  problems.push(...manifestProblems({ folder, manifest }, workspace, version, repo))
+  problems.push(...dependencyProblems(manifest, { ...found.dependencies, ...found.peerDependencies }, workspace))
   const copied = files.filter(file => !file.startsWith(dir + sep)).map(file => posix(relative(repo, file)))
   return { packageJson, files: staged, imports, copied, problems }
 }
