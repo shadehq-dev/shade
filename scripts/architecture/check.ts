@@ -107,6 +107,23 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: 
 }
 
 /**
+ * Entry points of the package's export map (`shade/package.json` "exports") that point past a front door:
+ * `./entry -> target`. Every target is a front door of its part, an entry point (`ASSEMBLERS`) or the kernel's.
+ */
+export function exportMapFindings(exportMap: Readonly<Record<string, unknown>>, parts: Record<string, Part> = PARTS): string[] {
+  const found: string[] = []
+  const targets = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(targets) : []
+  for (const [entry, value] of Object.entries(exportMap)) {
+    for (const target of targets(value)) {
+      const file = target.replace(/^\.\//, ''), part = partOf(file)
+      const open = !!parts[part] && (ASSEMBLERS.includes(part) || OPEN_PARTS.includes(part) || (FRONT_DOORS as readonly string[]).includes(pathInPart(file)))
+      if (!open) found.push(`${entry} -> ${target}`)
+    }
+  }
+  return found.sort()
+}
+
+/**
  * Files of core in one of the website's parts, and imports of one (decision 0013): `file` or `from -> to`. Never
  * accepted, never in the baseline: those parts are the website plugin's.
  */

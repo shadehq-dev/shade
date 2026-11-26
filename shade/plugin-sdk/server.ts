@@ -92,9 +92,9 @@ export type { SpanAttributes as PluginSpanAttributes, TraceFn as PluginTrace } f
 export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
-export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
+export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
-export type { PluginEntryColumn, PluginEntryColumnValues, PluginEntrySlot } from '../features/plugin-manager/shared/admin-parts.ts'
+export type { PluginEntryColumn, PluginEntryColumnValues, PluginEntrySlot } from '../features/plugin-manager/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
@@ -511,7 +511,7 @@ export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.
 // an admin connects accounts, and the plugin calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
 // core keeps, refreshes, seals again and revokes the tokens.
 export { oauthAccessToken, oauthAccounts, oauthFetch } from '../features/plugin-manager/server/oauth.ts'
-export type { OAuthAccount, PluginOAuthProvider } from '../features/plugin-manager/shared/oauth.ts'
+export type { OAuthAccount, PluginOAuthProvider } from '../features/plugin-manager/shared/index.ts'
 // The client's programs (decision 0002 point 14): `callProgram(ctx, name, request)`, only to the services the plugin's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callProgram } from '../features/programs/server/calls.ts'

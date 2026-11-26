@@ -169,7 +169,7 @@ export {
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
-export { listAiChanges, revertAiChange } from '../features/ai/server/ai-changes.ts'
+export { listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
 export { listAudit, listAuditActions, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
 export { recordRefusal } from '../features/audit/server/refusals.ts'
 
@@ -199,10 +199,10 @@ export {
   leaveEntry,
   presenceChannel,
   type PresentMember
-} from '../features/presence/server/presence.ts'
+} from '../features/presence/server/index.ts'
 // The trash (decision 0005 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
 export { purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
-export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
+export { emptyTrash, listTrash } from '../features/trash/server/index.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 export {

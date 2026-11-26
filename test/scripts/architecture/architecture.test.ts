@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
+import { check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
@@ -74,6 +74,12 @@ ${list(found)}`).toEqual([])
 ${list(found)}`).toEqual([])
   })
 
+  it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
+    const exportMap = (JSON.parse(readFileSync(`${SHADE_ROOT}/package.json`, 'utf8')) as { exports: Record<string, unknown> }).exports
+    const found = exportMapFindings(exportMap)
+    expect(found, `Point these at an assembler in shade/exports/ or at the part's front door (index.ts, shared/index.ts, server/index.ts):\n${list(found)}`).toEqual([])
+  })
+
   it('lists only what still breaks the rules in the baseline', () => {
     const { fixed } = compare(findings, baseline)
     const count = fixed.layer.length + fixed.door.length + fixed.table.length + fixed.cycle.length
@@ -106,6 +112,22 @@ describe('the architecture checks', () => {
       { specifier: './f', typeOnly: false },
       { specifier: './g', typeOnly: true },
       { specifier: './h', typeOnly: false }
+    ])
+  })
+
+  it('finds an export-map entry past a front door', () => {
+    expect(exportMapFindings({
+      './schema': './exports/schema.ts',
+      './permissions': './kernel/permissions.ts',
+      './sdk': './sdk/index.ts',
+      './door': './features/ai/server/index.ts',
+      './mcp': './features/ai/server/mcp/index.ts',
+      './nested': { types: './features/entries/server/generate/index.ts' },
+      './unknown': './nowhere/index.ts'
+    })).toEqual([
+      './mcp -> ./features/ai/server/mcp/index.ts',
+      './nested -> ./features/entries/server/generate/index.ts',
+      './unknown -> ./nowhere/index.ts'
     ])
   })
 

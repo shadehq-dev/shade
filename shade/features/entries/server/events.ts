@@ -62,7 +62,7 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryE
   return { ...event.data as EntryEventData, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
 }
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     'entries.entry.saved': EntryEventView
     'entries.entry.published': EntryEventView

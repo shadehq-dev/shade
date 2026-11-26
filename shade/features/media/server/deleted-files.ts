@@ -10,7 +10,7 @@ import { defineEvent, emitEvents } from '../../events/server/index.ts'
  * above it.
  */
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     /** The deleted file's public address. */
     'media.file.deleted': { url: string }

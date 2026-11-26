@@ -17,7 +17,7 @@
   "exports": {
     "./schema": "./exports/schema.ts",
     "./collections": "./exports/collections.ts",
-    "./collections/generate": "./features/entries/server/generate/index.ts",
+    "./collections/generate": "./exports/collections-generate.ts",
     "./db": "./exports/db.ts",
     "./db/testing": "./kernel/db/testing.ts",
     "./testing": "./exports/testing.ts",
@@ -26,7 +26,7 @@
     "./services": "./exports/core.ts",
     "./permissions": "./kernel/permissions.ts",
     "./sdk": "./sdk/index.ts",
-    "./mcp": "./features/ai/server/mcp/index.ts",
+    "./mcp": "./exports/mcp.ts",
     "./plugins": "./exports/plugins.ts",
     "./fields": "./exports/fields.ts"
   },

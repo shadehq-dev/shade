@@ -48,7 +48,7 @@ export function pluginNamed(name: string): ShadePlugin {
 /** The item paths one `plugins.plugin.switched` carries: a plugin may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     'plugins.plugin.switched': PluginSwitchedData
     /** The names of the settings that changed, never a value. */
