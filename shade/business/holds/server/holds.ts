@@ -154,27 +154,6 @@ const overlapping = (range: TimeRange, bufferMinutes: number): SQL => {
   return sql`${holds.during} && tstzrange(${new Date(range.start.getTime() - buffer).toISOString()}::timestamptz, ${new Date(range.end.getTime() + buffer).toISOString()}::timestamptz, '[)')`
 }
 
-async function countHeld(db: DbOrTx, owner: string, resource: string, options: CountOptions): Promise<number> {
-  const [row] = await db.select({ held: sql<number>`coalesce(sum(${holds.quantity}), 0)::int` }).from(holds).where(and(
-    eq(holds.owner, owner),
-    eq(holds.resource, resource),
-    counting(options.at ?? new Date()),
-    options.during ? overlapping(options.during, options.bufferMinutes ?? 0) : undefined
-  ))
-  return row?.held ?? 0
-}
-
-/**
- * How many of the plugin's `resource` are held now (or `at`): confirmed holds and held ones not expired, overlapping
- * `during` (widened by `bufferMinutes`) when given. The plugin's free count is its capacity minus this.
- */
-export async function heldCount(ctx: ServiceContext, resource: string, options: CountOptions = {}): Promise<number> {
-  const owner = requirePluginOfContext(ctx, 'heldCount')
-  assertKey(resource, 'A resource')
-  assertRange(options.during)
-  return countHeld(ctx.db, owner, resource, options)
-}
-
 /** A held time range and how many it holds, as `heldRanges` gives them. */
 export interface HeldRange {
   start: Date
@@ -183,20 +162,75 @@ export interface HeldRange {
 }
 
 /**
- * The counting holds on time ranges of the plugin's `resource` that overlap `during` (widened by `bufferMinutes`),
- * earliest first: one read for a page of free times, which the plugin counts per slot itself.
+ * The most of `ranges` held at any one moment of `during`, widened by `bufferMinutes` on both sides: what a time range
+ * counts as held, so a 90-minute hold fits two places beside 30-minute holds that follow each other. Ends touching
+ * don't overlap (a range ending at 09:30 is no longer held at 09:30). Ranges outside `during` are left out.
  */
-export async function heldRanges(ctx: ServiceContext, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
-  const owner = requirePluginOfContext(ctx, 'heldRanges')
-  assertKey(resource, 'A resource')
-  assertRange(options.during)
-  const rows = await ctx.db.select({ start: holds.startsAt, end: holds.endsAt, quantity: holds.quantity }).from(holds).where(and(
+export function peakHeld(ranges: readonly HeldRange[], during: TimeRange, bufferMinutes = 0): number {
+  const from = during.start.getTime() - bufferMinutes * 60_000
+  const to = during.end.getTime() + bufferMinutes * 60_000
+  const changes: [at: number, by: number][] = []
+  for (const range of ranges) {
+    const start = range.start.getTime()
+    const end = range.end.getTime()
+    if (start >= to || end <= from) continue
+    changes.push([Math.max(start, from), range.quantity])
+    if (end < to) changes.push([end, -range.quantity])
+  }
+  // At the same moment ends come before starts: the range ending there is no longer held.
+  changes.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  let held = 0
+  let peak = 0
+  for (const [, by] of changes) {
+    held += by
+    peak = Math.max(peak, held)
+  }
+  return peak
+}
+
+/** The counting holds on time ranges of `resource` that overlap `during` (widened by `bufferMinutes`), earliest first. */
+async function rangesHeld(db: DbOrTx, owner: string, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
+  const rows = await db.select({ start: holds.startsAt, end: holds.endsAt, quantity: holds.quantity }).from(holds).where(and(
     eq(holds.owner, owner),
     eq(holds.resource, resource),
     counting(options.at ?? new Date()),
     overlapping(options.during, options.bufferMinutes ?? 0)
   )).orderBy(asc(holds.startsAt))
   return rows.flatMap(row => row.start && row.end ? [{ start: row.start, end: row.end, quantity: row.quantity }] : [])
+}
+
+/** Held now (or `at`): the sum of every counting hold, or for a time range the most held at one moment of it. */
+async function countHeld(db: DbOrTx, owner: string, resource: string, options: CountOptions): Promise<number> {
+  if (options.during) return peakHeld(await rangesHeld(db, owner, resource, { ...options, during: options.during }), options.during, options.bufferMinutes)
+  const [row] = await db.select({ held: sql<number>`coalesce(sum(${holds.quantity}), 0)::int` }).from(holds).where(and(
+    eq(holds.owner, owner),
+    eq(holds.resource, resource),
+    counting(options.at ?? new Date())
+  ))
+  return row?.held ?? 0
+}
+
+/**
+ * How many of the plugin's `resource` are held now (or `at`): confirmed holds and held ones not expired; for `during`
+ * (widened by `bufferMinutes`), the most held at any one moment of it. The plugin's free count is its capacity minus this.
+ */
+export async function heldCount(ctx: ServiceContext, resource: string, options: CountOptions = {}): Promise<number> {
+  const owner = requirePluginOfContext(ctx, 'heldCount')
+  assertKey(resource, 'A resource')
+  assertRange(options.during)
+  return countHeld(ctx.db, owner, resource, options)
+}
+
+/**
+ * The counting holds on time ranges of the plugin's `resource` that overlap `during` (widened by `bufferMinutes`),
+ * earliest first: one read for a page of free times, which the plugin counts per slot itself with `peakHeld`, as
+ * `hold` counts.
+ */
+export async function heldRanges(ctx: ServiceContext, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
+  const owner = requirePluginOfContext(ctx, 'heldRanges')
+  assertKey(resource, 'A resource')
+  assertRange(options.during)
+  return rangesHeld(ctx.db, owner, resource, options)
 }
 
 /**
@@ -219,7 +253,7 @@ export async function heldCounts(ctx: ServiceContext, resources: readonly string
  * Holds `quantity` of the plugin's `resource` until `expiresAt`, in `ctx`'s transaction when it is on one. Under a lock
  * per holder and per resource (in that order, so callers never deadlock): with `quota`, refused when a holder already
  * has that many running holds of the resource (CONFLICT `holds.errors.quota`); with `capacity`, refused when fewer than
- * `quantity` are free, counted over `during` with its buffer for a time range (CONFLICT `holds.errors.full`, with
+ * `quantity` are free, for a time range at the moment of `during` (with its buffer) when the most are held (CONFLICT `holds.errors.full`, with
  * `available`). Programming errors (a bad name, an expiry in the past) throw plain errors.
  */
 export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date()): Promise<Hold> {

@@ -247,7 +247,7 @@ export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '.
 export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
 // Holds (decision 0055 point 7.5), experimental until a second, different plugin uses them: N of the plugin's resource
 // until an expiry, or a time range of it, under a lock per resource; confirm, release, a quota per holder, live counts.
-export { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
+export { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, peakHeld, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
 // Waitlists, a feature of holds (decision 0055 point 7.5): ordered claims, offered room as holds that expire.
 export { acceptOffer, claim, groupClaims, offerNext, withdrawClaim, type Claim, type ClaimInput, type ClaimStatus, type Offer, type OfferOptions } from '../business/holds/server/index.ts'
 // Terms acceptance (decision 0055 point 7.11), experimental until a second, different plugin uses it.
