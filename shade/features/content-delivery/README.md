@@ -124,7 +124,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     at a frontend's preview route; SDK, experimental).
   - Routes: `POST /api/collections/:slug/:id/preview`, `DELETE /api/previews/shares/:id` (session only); `GET
     /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue`
-    in the entry editor's bar. The token is in the query string, which the request log, the error log and spans never keep.
+    in the entry editor's bar, next to Publish: `admin/entry-editor.ts` plugs `EntryPreviewButton` into the editor
+    (an `EntryEditorPart`), which shows it for a saved entry of a collection with drafts and a public API. The token is in the query string, which the request log, the error log and spans never keep.
 - **Purging caches in front** (decision 0017 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,

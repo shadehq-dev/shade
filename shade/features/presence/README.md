@@ -28,7 +28,9 @@ other team members who have the same entry open, and tells it at once when one o
   (`http/realtime.ts`); one member keeps at most ten open per container.
 - **Admin screens:** `admin/composables/useEntryPresence.ts` (the heartbeat while the tab is visible, the stream,
   goodbye on leaving with `keepalive`), `admin/components/EntryPresence.vue` (initials in the header, names on hover)
-  and, in entries' `pages/collections/[slug]/[id].vue`, `ChangedMeanwhileAlert` with the saver's name and **Reload**.
+  and `admin/components/EntrySavedElsewhere.vue` (`ChangedMeanwhileAlert` with the saver's name and **Reload**). They
+  plug into entries' editor through `admin/entry-editor.ts` (an `EntryEditorPart`, `apps/admin/app/utils/entry-editor-parts.ts`):
+  entries is below presence and never imports it.
   Texts under `presence.*` (`admin/locales`), with the errors `presence.errors.unavailable` and `presence.errors.inPerson`.
 
 ## Tests
