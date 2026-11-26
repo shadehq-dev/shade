@@ -97,6 +97,96 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
   return `${where}: "${action}" is neither one of the plugin's own actions, a core action, nor an action of core's collections or the plugin's own`
 }
 
+/** The admin pages' paths and route names, and any page name used twice. */
+function adminPageProblems(admin: PluginAdmin, name: string, problems: string[]): void {
+  for (const page of admin.pages ?? []) {
+    const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
+    if (problem) problems.push(problem)
+    // A route's name is the router's key: one without the plugin's name could replace a route of the admin's own.
+    if (page.name !== undefined && page.name !== name && !page.name.startsWith(`${name}-`)) {
+      problems.push(`admin page "${page.path}": its name "${page.name}" must be "${name}" or start with "${name}-", so it never replaces a route of the admin`)
+    }
+  }
+  problems.push(...repeatProblems('page name', (admin.pages ?? []).flatMap(page => (page.name === undefined ? [] : [page.name]))))
+}
+
+/** The sidebar entries' links, badges and required actions. */
+function adminSidebarProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  for (const entry of sidebarEntriesOf(admin)) {
+    for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', plugin.name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', plugin.name) : null]) {
+      if (problem) problems.push(problem)
+    }
+    const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
+    if (problem) problems.push(problem)
+  }
+}
+
+/** The list actions' links and the widgets' required actions. */
+function adminActionAndWidgetProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  for (const action of admin.listActions ?? []) {
+    const problem = adminPathProblem(`list action "${action.label}"`, action.to, 'link', plugin.name)
+    if (problem) problems.push(problem)
+  }
+  for (const widget of admin.widgets ?? []) {
+    const problem = requiresProblem(plugin, `widget "${widget.id}"`, widget.requires, collections)
+    if (problem) problems.push(problem)
+  }
+}
+
+/** The panels beside collections, and the contact and organisation panels: their required actions and collections. */
+function adminPanelProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  for (const panel of admin.panels ?? []) {
+    const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
+    if (problem) problems.push(problem)
+    for (const slug of panel.collections ?? []) {
+      if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
+    }
+    problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections ?? []))
+  }
+  for (const panel of admin.contactPanels ?? []) {
+    const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)
+    if (problem) problems.push(problem)
+  }
+  for (const panel of admin.organisationPanels ?? []) {
+    const problem = requiresProblem(plugin, `organisation panel "${panel.id}"`, panel.requires, collections)
+    if (problem) problems.push(problem)
+  }
+}
+
+/** The entry editor's and list's slots: on core's collections or the plugin's own; a column's route is one of the plugin's. */
+function adminSlotProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  const slots = [
+    ...(admin.entryActions ?? []).map(slot => ({ where: `entry action "${slot.id}"`, ...slot })),
+    ...(admin.entryChips ?? []).map(slot => ({ where: `entry chip "${slot.id}"`, ...slot })),
+    ...(admin.entryColumns ?? []).map(column => ({ where: `entry column "${column.id}"`, ...column }))
+  ]
+  for (const slot of slots) {
+    const problem = requiresProblem(plugin, slot.where, slot.requires, collections)
+    if (problem) problems.push(problem)
+    for (const slug of slot.collections ?? []) {
+      if (!collections.has(slug)) problems.push(`${slot.where}: "${slug}" is not one of core's collections or the plugin's own`)
+    }
+    problems.push(...repeatProblems(`collection of ${slot.where}`, slot.collections ?? []))
+  }
+  for (const column of admin.entryColumns ?? []) {
+    const problem = adminPathProblem(`the route of entry column "${column.id}"`, column.route, 'badge', plugin.name)
+    if (problem) problems.push(problem)
+    problems.push(...repeatProblems(`filter option of entry column "${column.id}"`, (column.filter?.options ?? []).map(option => option.value)))
+  }
+}
+
+/** Any id used twice within one kind of place. */
+function adminRepeatProblems(admin: PluginAdmin, problems: string[]): void {
+  problems.push(...repeatProblems('entry action', (admin.entryActions ?? []).map(slot => slot.id)))
+  problems.push(...repeatProblems('entry chip', (admin.entryChips ?? []).map(slot => slot.id)))
+  problems.push(...repeatProblems('entry column', (admin.entryColumns ?? []).map(column => column.id)))
+  problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
+  problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
+  problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))
+  problems.push(...repeatProblems('organisation panel', (admin.organisationPanels ?? []).map(panel => panel.id)))
+  problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
+}
+
 /*
  * The admin's parts of a plugin (decision 0009): checked like every part of the manifest (decision 0004), all at
  * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
@@ -114,76 +204,14 @@ registerManifestPart({
       return
     }
     const admin = plugin.admin!
-    const { name } = plugin
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const collections = new Set([...builtinCollections.map(collection => collection.slug as string), ...own])
-    for (const page of admin.pages ?? []) {
-      const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
-      if (problem) problems.push(problem)
-      // A route's name is the router's key: one without the plugin's name could replace a route of the admin's own.
-      if (page.name !== undefined && page.name !== name && !page.name.startsWith(`${name}-`)) {
-        problems.push(`admin page "${page.path}": its name "${page.name}" must be "${name}" or start with "${name}-", so it never replaces a route of the admin`)
-      }
-    }
-    problems.push(...repeatProblems('page name', (admin.pages ?? []).flatMap(page => (page.name === undefined ? [] : [page.name]))))
-    for (const entry of sidebarEntriesOf(admin)) {
-      for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', name) : null]) {
-        if (problem) problems.push(problem)
-      }
-      const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
-      if (problem) problems.push(problem)
-    }
-    for (const action of admin.listActions ?? []) {
-      const problem = adminPathProblem(`list action "${action.label}"`, action.to, 'link', name)
-      if (problem) problems.push(problem)
-    }
-    for (const widget of admin.widgets ?? []) {
-      const problem = requiresProblem(plugin, `widget "${widget.id}"`, widget.requires, collections)
-      if (problem) problems.push(problem)
-    }
-    for (const panel of admin.panels ?? []) {
-      const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
-      if (problem) problems.push(problem)
-      for (const slug of panel.collections ?? []) {
-        if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
-      }
-      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections ?? []))
-    }
-    for (const panel of admin.contactPanels ?? []) {
-      const problem = requiresProblem(plugin, `contact panel "${panel.id}"`, panel.requires, collections)
-      if (problem) problems.push(problem)
-    }
-    for (const panel of admin.organisationPanels ?? []) {
-      const problem = requiresProblem(plugin, `organisation panel "${panel.id}"`, panel.requires, collections)
-      if (problem) problems.push(problem)
-    }
-    // The entry editor's and list's slots (E4 point 3): on core's collections or the plugin's own; a column's route is one of the plugin's.
-    const slots = [
-      ...(admin.entryActions ?? []).map(slot => ({ where: `entry action "${slot.id}"`, ...slot })),
-      ...(admin.entryChips ?? []).map(slot => ({ where: `entry chip "${slot.id}"`, ...slot })),
-      ...(admin.entryColumns ?? []).map(column => ({ where: `entry column "${column.id}"`, ...column }))
-    ]
-    for (const slot of slots) {
-      const problem = requiresProblem(plugin, slot.where, slot.requires, collections)
-      if (problem) problems.push(problem)
-      for (const slug of slot.collections ?? []) {
-        if (!collections.has(slug)) problems.push(`${slot.where}: "${slug}" is not one of core's collections or the plugin's own`)
-      }
-      problems.push(...repeatProblems(`collection of ${slot.where}`, slot.collections ?? []))
-    }
-    for (const column of admin.entryColumns ?? []) {
-      const problem = adminPathProblem(`the route of entry column "${column.id}"`, column.route, 'badge', name)
-      if (problem) problems.push(problem)
-      problems.push(...repeatProblems(`filter option of entry column "${column.id}"`, (column.filter?.options ?? []).map(option => option.value)))
-    }
-    problems.push(...repeatProblems('entry action', (admin.entryActions ?? []).map(slot => slot.id)))
-    problems.push(...repeatProblems('entry chip', (admin.entryChips ?? []).map(slot => slot.id)))
-    problems.push(...repeatProblems('entry column', (admin.entryColumns ?? []).map(column => column.id)))
-    problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
-    problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
-    problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))
-    problems.push(...repeatProblems('organisation panel', (admin.organisationPanels ?? []).map(panel => panel.id)))
-    problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
+    adminPageProblems(admin, plugin.name, problems)
+    adminSidebarProblems(plugin, admin, collections, problems)
+    adminActionAndWidgetProblems(plugin, admin, collections, problems)
+    adminPanelProblems(plugin, admin, collections, problems)
+    adminSlotProblems(plugin, admin, collections, problems)
+    adminRepeatProblems(admin, problems)
   },
   // Where it shows besides its pages (decision 0009), under the adminPlaces entry: for information only.
   capabilityLines: (plugin) => {
