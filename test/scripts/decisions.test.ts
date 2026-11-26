@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isChecked, missingFromIndex, records, unknownCitations, unknownCitationsIn } from '../../scripts/decisions.mjs'
+import { isChecked, missingFromIndex, records, unknownCitations, unknownCitationsIn, unknownPluginCitations } from '../../scripts/decisions.mjs'
 
 /* The decision records and what cites them (docs/decisions/index.md, "How records change"). */
 describe('the decision records', () => {
@@ -58,5 +58,37 @@ describe('the decision records', () => {
   it('checks links between records inside docs/decisions, and lets them name the earlier records', () => {
     const text = `Consolidates old records ${d16} and ${d69}. See [0001](0001-what-shade-is.md) and [${d44}](${d44}-installed-plugins.md).`
     expect(unknownCitations(record, text, known)).toEqual([`${record}:1: ${d44}-installed-plugins.md`])
+  })
+
+  it('leaves a path into a plugin\'s repository to the plugin pass', () => {
+    const text = `[probe:0001](https://github.com/shadehq-dev/shade-plugin-probe/blob/main/docs/decisions/0001-probe-editing.md)`
+    expect(unknownCitations('shade/example.ts', text, known)).toEqual([])
+  })
+
+  it('checks a plugin checkout\'s own records: links between them, and paths to them', () => {
+    const own = new Map([['0001', '0001-probe-editing.md']])
+    // Built here, so this file holds no path to a record that is not SHADE's.
+    const folder = ['docs', 'decisions'].join('/')
+    const own2 = `${folder}/0001-probe-editing.md`
+    expect(unknownCitations(own2, 'See [probe:0002](0002-roles.md) and [probe:0001](0001-probe-editing.md).', known, own))
+      .toEqual([`${own2}:1: 0002-roles.md`])
+    expect(unknownCitations('README.md', `In ${own2}.`, known, own)).toEqual([])
+  })
+
+  it('finds what a file cites of a plugin\'s records that is not there', () => {
+    const plugins = new Map([
+      ['probe', new Map([['0001', { file: '0001-probe-editing.md', points: new Set(['1', '5', '5.2']) }]])],
+      ['quiz', new Map()]
+    ])
+    const text = [
+      'As probe:0001 point 5.2 says, and [probe:0001](https://example.org/x.md) points 1 and 5.',
+      'Not probe:0001 point 6, nor probe:0002, nor quiz:0001.',
+      'Other words with a colon: v:0001, at 12:0005, and nl:0001 of a plugin with no checkout here.'
+    ].join('\n')
+    expect(unknownPluginCitations('shade/example.ts', text, plugins)).toEqual([
+      'shade/example.ts:2: probe:0001 point 6',
+      'shade/example.ts:2: probe:0002',
+      'shade/example.ts:2: quiz:0001'
+    ])
   })
 })

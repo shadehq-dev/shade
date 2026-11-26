@@ -77,7 +77,8 @@ export const pluginNamesPlugin = {
  * history (a record too: it created and dropped what plugins took over), this file.
  */
 const SKIPPED = /(^|\/)(node_modules|dist|\.output|\.nuxt|\.astro|\.data|\.git|\.claude|\.shade|test-results|playwright-report|docs|\.auth|migrations)(\/|$)/
-const SKIPPED_FILES = new Set(['scripts/plugin-names.mjs', 'pnpm-lock.yaml'])
+// The renumbering's map (decisions-renumber.mjs) says which records went to which plugin's repository.
+const SKIPPED_FILES = new Set(['scripts/plugin-names.mjs', 'scripts/decisions-map.json', 'pnpm-lock.yaml'])
 /** Code ESLint already checks (with `shade/no-plugin-names`); everything else textual is checked here. */
 const LINTED = new Set(['.ts', '.mjs', '.js', '.cjs', '.tsx'])
 const TEXT = new Set(['.json', '.sql', '.css', '.vue', '.astro', '.yaml', '.yml', '.html', '.txt', '.example', ''])
