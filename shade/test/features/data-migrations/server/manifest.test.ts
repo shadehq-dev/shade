@@ -14,14 +14,14 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-migrations.ts'
 
 /*
- * A trusted plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2): the manifest part `dataMigrations`
+ * A trusted plugin's data migrations (decision 0004 point 6.1; decision 0002 point 9.2): the manifest part `dataMigrations`
  * checked when the plugin loads, run as the plugin's own actor and forgotten when it is uninstalled.
  */
 
 const run = async () => ({ cursor: null, done: true, processed: 0 })
 const plugin = (dataMigrations: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataMigrations } as unknown as ShadePlugin)
 
-describe('the manifest part contractAfter (decision 0049 point 9.2)', () => {
+describe('the manifest part contractAfter (decision 0002 point 9.2)', () => {
   const contracting = (contractAfter: unknown, more: Record<string, unknown> = {}): ShadePlugin => ({ name: 'shop', version: '2.0.0', description: 'A shop', contractAfter, ...more } as unknown as ShadePlugin)
 
   it('takes the plugin\'s own data migrations by short name, each with a whole version from 1', () => {
@@ -48,7 +48,7 @@ describe('the manifest part dataMigrations', () => {
   })
 })
 
-describe('a plugin\'s data migrations (decision 0002 point 6.1)', () => {
+describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
   let test: TestDatabase
   const actors: (string | undefined)[] = []
   const shop = definePlugin({

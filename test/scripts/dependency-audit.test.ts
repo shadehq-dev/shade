@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { judge, readReasons, reviewDue } from '../../scripts/dependency-audit.mjs'
 
 /*
- * The dependency check of decision 0019: a high or critical advisory fails unless a reason is recorded for
+ * The dependency check of decision 0018: a high or critical advisory fails unless a reason is recorded for
  * every project it reaches through; moderate and lower ones are shown only.
  */
 

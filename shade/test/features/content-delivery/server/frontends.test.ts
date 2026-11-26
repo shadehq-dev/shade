@@ -11,7 +11,7 @@ import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, rebuild
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * More than one frontend (decision 0017): listed by admins; their origins for CORS; their webhooks called on rebuild.
+ * More than one frontend (decision 0016): listed by admins; their origins for CORS; their webhooks called on rebuild.
  */
 describe('frontends', () => {
   let test: TestDatabase
@@ -169,7 +169,7 @@ describe('frontends', () => {
     }
   })
 
-  it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)', async () => {
+  it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0012)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/app' })
     // The editor who asked first: the build hooks' log keeps who, so it is a team member.
     await test.db.insert(tables.teamMembers).values({ id: '11111111-1111-4111-8111-111111111111', email: 'anna@example.org', name: 'Anna', role: 'editor' }).onConflictDoNothing()

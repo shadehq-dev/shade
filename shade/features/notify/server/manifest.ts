@@ -2,8 +2,8 @@ import type * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { NotifyParamsSchema } from '../shared/capability.ts'
 
-// The notify capability (decision 0010 point 25): notify registers the capability it gives (review foundation 3).
-// Untrusted plugins too (decision 0008 point 12), to the instance's admins only: the sandbox's bridge has no other call.
+// The notify capability (decision 0013 point 20): notify registers the capability it gives (review foundation 3).
+// Untrusted plugins too (decision 0011 point 21), to the instance's admins only: the sandbox's bridge has no other call.
 type NotifyParams = z.infer<typeof NotifyParamsSchema>
 registerCapability<NotifyParams>({
   name: 'notify',

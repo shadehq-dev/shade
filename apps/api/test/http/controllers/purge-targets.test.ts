@@ -7,7 +7,7 @@ import { memoryRedis } from '../../testing/redis.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * Purging frontends' caches (decision 0017 point 11): a core frontend's builder reports its builds at
+ * Purging frontends' caches (decision 0016 point 11): a core frontend's builder reports its builds at
  * `/api/frontends/:id/builds/report` with a build token, as the website's builder does; and the "no purge" warning's
  * hint that a CDN is in front.
  */
@@ -20,7 +20,7 @@ describe('a CDN in front (the "no purge" warning)', () => {
   })
 })
 
-describe('a frontend’s build report (decision 0017 point 11.2)', () => {
+describe('a frontend’s build report (decision 0016 point 11.2)', () => {
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let system: ServiceContext

@@ -3,7 +3,7 @@ import { boolean, check, date, numeric, pgEnum, pgTable, primaryKey, text, times
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
- * Tax (decision 0055 point 7.6): the business's own VAT rates over the dated defaults, and whether VAT numbers are
+ * Tax (decision 0002 point 21.6): the business's own VAT rates over the dated defaults, and whether VAT numbers are
  * checked in VIES.
  */
 

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { assertCan, definePlugin } from '@shadestack/core/testing'
-// The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
+// The collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
 import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import type { Actor } from './access-table.ts'
 import { TEST_PASSWORD as PASSWORD } from '../testing/auth.ts'
@@ -44,7 +44,7 @@ export const accessProbe = definePlugin({
 
 /** What the untrusted plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
 export const passed: SandboxRouteRequest[] = []
-/** An untrusted plugin (decision 0007) whose sandbox answers every route, recording what it was given. */
+/** An untrusted plugin (decision 0011) whose sandbox answers every route, recording what it was given. */
 export const sandboxProbe = untrustedPluginOf({
   name: 'sandbox-probe',
   version: '1.0.0',
@@ -76,7 +76,7 @@ export const sandboxProbe = untrustedPluginOf({
 /** What each path parameter is called with. */
 export const PARAMS: Record<string, string> = {
   id: ID,
-  // Not the instance's webhook token (decision 0010 point 29): every actor gets 404.
+  // Not the instance's webhook token (decision 0013 point 22): every actor gets 404.
   token: 'not-the-webhook-token',
   versionId: ID,
   // The backup: there is no bucket in the sweep, so an admin's confirmation and copy answer 404.
@@ -226,7 +226,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/account/links/peek': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/account/links/redeem': { body: { owner: 'nobody', purpose: 'nothing', token: 'not-a-token' } },
   'POST /api/v1/account/consent-receipt': { body: { receiptId: '00000000-0000-4000-8000-000000000001', configuration: '00000000-0000-4000-8000-000000000002', choices: [{ key: 'nobody.thing', version: '0123456789abcdef', granted: true }] } },
-  // Users signing in (decision 0006): nobody's address, a wrong password, a made-up token. Signing up with a fresh
+  // Users signing in (decision 0010): nobody's address, a wrong password, a made-up token. Signing up with a fresh
   // address makes an account no test signs in with; an address per actor keeps the per-account budgets out of the way.
   'POST /api/v1/account/sign-in': { body: { email: 'nobody@example.test', password: WRONG_PASSWORD } },
   'POST /api/v1/account/sign-up': { body: (actor: string) => ({ name: 'Swept', email: `swept-${actor}@example.test`, password: 'another-long-password' }) },

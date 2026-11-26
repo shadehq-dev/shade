@@ -21,12 +21,12 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkDatabase(runtime.db, config.DATABASE_URL)
   log.info('checking Redis')
   await checkRedis(runtime.redis, config.REDIS_URL)
-  // The circuit breakers for outside services are shared through Redis by every container role (decision 0019 point 13).
+  // The circuit breakers for outside services are shared through Redis by every container role (decision 0018 point 13).
   useBreakers(runtime.redis.ports.breakers)
-  // The plugins' limits on calls out count on the same Redis (decision 0008 point 3).
+  // The plugins' limits on calls out count on the same Redis (decision 0011 point 13).
   useOutboundCounters(runtime.redis.ports.counters)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
-    // The upgrade's order, written once in the kernel (decision 0002 point 6): the backup (where backups are set up; if
+    // The upgrade's order, written once in the kernel (decision 0004 point 6): the backup (where backups are set up; if
     // it fails, nothing migrates), core's migrations, the plugins' (the loader asks the same backup port), then the
     // history row. Loading the plugins registers the content model too (the collections, with the plugins').
     await upgradeInOrder({
@@ -45,7 +45,7 @@ export async function start(runtime: Runtime): Promise<void> {
       record: (migrations, loaded, backupId) => recordUpgradeAtStart(runtime, migrations, loaded.plugins, backupId)
     })
   } else {
-    // This container never migrates: it waits for the admin to (decision 0002 point 15.2), and for the plugins'
+    // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the plugins'
     // migrations once it knows its plugins (`runtime.plugins`).
     await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
     // The plugin packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
@@ -55,7 +55,7 @@ export async function start(runtime: Runtime): Promise<void> {
     await runtime.plugins()
   }
   // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
-  // (decision 0003 point 3), with a re-read every 60 seconds in case a message is lost.
+  // (decision 0007 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')
   await runtime.follow()
   if (config.servePublic) {
@@ -78,7 +78,7 @@ async function switchInStaged(runtime: Runtime): Promise<void> {
 }
 
 /**
- * The upgrade history's row for this start (decision 0002 point 6), written when a migration ran or a version changed,
+ * The upgrade history's row for this start (decision 0004 point 6), written when a migration ran or a version changed,
  * and the rebuild an update asks for (point 5). A failure is logged, never a reason to stop: the migrations are in,
  * and the instance can serve.
  */
@@ -93,7 +93,7 @@ async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string
     })
     if (!row) return
     log.info(`upgrade recorded: SHADE ${row.shadeFrom ?? '(new)'} to ${row.shadeTo}`)
-    // A site rebuilds after an update (decision 0002 point 5), so new rendering code reaches static pages: one burst
+    // A site rebuilds after an update (decision 0004 point 5), so new rendering code reaches static pages: one burst
     // of the rebuild trigger, as a publish asks for one (held while the instance is in maintenance).
     const reason = updateRebuildReason(row)
     if (reason) runtime.rebuild.request(reason, null)
@@ -117,7 +117,7 @@ export async function checkDatabase(db: Database, url: string): Promise<void> {
 }
 
 /**
- * Redis answers (decision 0003 point 2: the API refuses to start without it); fails with what to check (REDIS_URL,
+ * Redis answers (decision 0007 point 2: the API refuses to start without it); fails with what to check (REDIS_URL,
  * the development Redis) instead of a bare driver error, never with the password.
  */
 export async function checkRedis(redis: Pick<RedisPorts, 'ping'>, url: string, timeoutMs = 10_000): Promise<void> {

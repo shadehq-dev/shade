@@ -11,7 +11,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   value, list cell), `server.ts` (row mapping, filter, references), `admin/` (component). Registries:
   `shade/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/fields/server/index.ts`.
   Interfaces: `shade/fields/types.ts`, `shade/fields/server-types.ts`; what a field produces (columns, tables,
-  schema modes) in `shade/fields/plan.ts` (decision 0005). The json field (`shade/fields/json`, decision 0005
+  schema modes) in `shade/fields/plan.ts` (decision 0008). The json field (`shade/fields/json`, decision 0008
   point 6a) holds a JSON value that the plugin registering its `check` decides
   (`features/entries/server/field-checks.ts`): the website plugin's pages hold their node trees in one, checked by
   `website:tree`. `shade/fields/references.ts` finds the links and media inside it (media of any type: its check

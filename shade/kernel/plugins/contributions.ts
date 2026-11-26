@@ -2,7 +2,7 @@ import * as z from 'zod'
 import type { ShadePlugin } from './define.ts'
 
 /*
- * Contributions (decision 0009, the plugins' starter components): a plugin hands data to another plugin by name,
+ * Contributions (decision 0012, the plugins' starter components): a plugin hands data to another plugin by name,
  * without requiring it and without core knowing what the data is. The giver declares
  * `contributes: { <plugin>: { <key>: data } }` (plain JSON, trusted and untrusted plugins alike); the receiver declares
  * `accepts: { <key>: schema }` (trusted plugins only) and reads what it is given with `pluginContributions`. A

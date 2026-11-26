@@ -37,14 +37,14 @@ export async function media(c: Ctx) {
   return c.json(await getPublicMedia(c.var.ctx, ids, locale))
 }
 
-/** Items of a data source, and how to show their fields: `?parameters=<json>&locale=en&page=/en/about` (0005). */
+/** Items of a data source, and how to show their fields: `?parameters=<json>&locale=en&page=/en/about` (0008). */
 export async function data(c: Ctx) {
   const { parameters, locale, page } = query(c, DataQuery)
   const name = param(c, 'name')
   return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale, page }), fields: await dataSourceShape(c.var.ctx, name) })
 }
 
-/** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0005 point 12). */
+/** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0008 point 12). */
 export const search = async (c: Ctx) => c.json(await searchPublished(c.var.ctx, query(c, SearchQuery)))
 
 /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
@@ -59,7 +59,7 @@ export const preview = async (c: Ctx) => {
 }
 
 /**
- * A plugin's read model (decision 0013): the route a plugin that is on registered for this path under its prefix
+ * A plugin's read model (decision 0012): the route a plugin that is on registered for this path under its prefix
  * (`/api/v1/content/<plugin>/…`), run as the plugin's
  * reader in a read-only transaction once the token holds `content.read` (`readPluginModel`). JSON, or the plugin's own
  * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status

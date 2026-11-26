@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { AppEnv, Ctx } from '../env.ts'
 
 /**
- * Route middleware for a change to which untrusted plugins run (decision 0007, review API 4): installing or removing
+ * Route middleware for a change to which untrusted plugins run (decision 0011, review API 4): installing or removing
  * one, switching a plugin on or off. The service announces the change, and every container reloads its sandbox when
  * the message arrives; this container reloads before it answers, so the admin's next request already finds the
  * plugin running, or gone. Only after a change that succeeded.

@@ -1,8 +1,8 @@
 import { scaleMoney, subtractMoney, type Money, type Rounding } from '../../money/shared/index.ts'
 
 /*
- * VAT arithmetic (decision 0055 point 7.6): the VAT inside a gross amount and on a net one, exact on the money type
- * (decision 0018 point 9), and how a rate is written. Browser-safe.
+ * VAT arithmetic (decision 0002 point 21.6): the VAT inside a gross amount and on a net one, exact on the money type
+ * (decision 0002 point 25), and how a rate is written. Browser-safe.
  */
 
 /** A VAT rate in percent with at most one decimal as tenths of a percent: 21 → 210, 5.5 → 55. */

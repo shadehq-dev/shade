@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('locations (decision 0055 point 7.3)', () => {
+describe('locations (decision 0002 point 21.3)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

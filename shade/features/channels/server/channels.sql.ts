@@ -2,7 +2,7 @@ import { index, integer, jsonb, boolean, pgTable, text, timestamp, uuid } from '
 import { markSecret } from '../../../kernel/db/columns.ts'
 
 /**
- * The team's chats an admin sends plugins' messages to (decision 0056; the Channels screen): each with its transport,
+ * The team's chats an admin sends plugins' messages to (decision 0013; the Channels screen): each with its transport,
  * where it sends (`target`, nothing secret: a webhook's address, a Matrix server and room), the kinds it takes and its
  * secret, sealed with the vault (a Slack or Discord address, a Matrix token, a webhook's signing secret).
  */
@@ -27,7 +27,7 @@ markSecret(channels, ['secretSealed'])
 /**
  * The delivery log: one message sent to one channel, its tries and how the last went. Its id is the webhook's
  * `webhook-id` and Matrix's transaction id, the same on every try, so a message arrives once. Goes with its channel;
- * purged after its retention period (`channel-deliveries`), and found and erased with a person it names (decision 0018).
+ * purged after its retention period (`channel-deliveries`), and found and erased with a person it names (decision 0017).
  */
 export const channelDeliveries = pgTable('channel_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),

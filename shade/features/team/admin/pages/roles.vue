@@ -8,7 +8,7 @@ import type { BuiltInRole, CustomRole, WhyAnswer } from '../../shared/roles'
 definePageMeta({ can: 'team.manage' })
 
 /**
- * Roles (decision 0006, decision 0050 point 3): every role in one place and one editor. The built-in roles (Admin,
+ * Roles (decision 0010, decision 0010 point 3): every role in one place and one editor. The built-in roles (Admin,
  * Editor, AI) show what they hold, read only; custom roles, named sets of grants for editors ("Blog editor: only
  * posts"), are made and changed here. Admins only (`team.manage`). What stays with admins (team members, tokens, the audit
  * log, settings, plugins) is never offered.
@@ -16,12 +16,12 @@ definePageMeta({ can: 'team.manage' })
  * Plugin roles: a plugin's own roles show as "<Plugin>: <Role>". Their required actions are locked, only the plugin's
  * own actions are offered, and the roles their holders give (`team.roles.give`) are shown, fixed by the plugin.
  *
- * Conditions on a collection's grants (decision 0050 point 2): field rules (decision 0006 point 16), each field of a
+ * Conditions on a collection's grants (decision 0010 point 2): field rules (decision 0010 point 18), each field of a
  * collection the role may read Edit, Read only or Hidden; and entry limits (point 17), editing, deleting and
  * publishing a collection's entries limited to the member's groups (and their own), or to their own. A plugin's role
  * holds no collection's actions, so it has neither.
  *
- * "Why can't they?" (decision 0050 point 7): a team member and an action, answered with `decide`'s reason.
+ * "Why can't they?" (decision 0010 point 7): a team member and an action, answered with `decide`'s reason.
  */
 const { t, te } = useI18n()
 const roleName = useRoleName()
@@ -109,7 +109,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
   const body = {
     name: plugin && state.name === shown.name ? editing.value!.name : state.name,
     description: plugin && state.description === shown.description ? editing.value!.description : state.description,
-    // The role's grants, with each collection's field rules and entry limit on its grants (decision 0050 point 2).
+    // The role's grants, with each collection's field rules and entry limit on its grants (decision 0010 point 2).
     grants: roleGrants(plugin ? { actions: state.actions } : { actions: state.actions, fieldRules: keptRules(), entryLimits: keptLimits() })
   }
   if (editing.value) {

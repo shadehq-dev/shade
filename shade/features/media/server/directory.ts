@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { media } from './media.sql.ts'
 
 /*
- * What other parts ask the library about files they hold references to (decision 0004, point 20.2): whether they still
+ * What other parts ask the library about files they hold references to (decision 0003, point 20.2): whether they still
  * exist, and their name, type and alt text for the check a save or a publish makes. Read with a database alone, for
  * checks that hold for whoever saves; every caller checks its own permission first.
  */
@@ -28,7 +28,7 @@ export async function mediaBriefsOf(db: DbOrTx, ids: readonly string[]): Promise
 
 /**
  * The files of the library (not in the trash) named each of `names` (their file name as uploaded, sanitised), by name:
- * for an import that names a file instead of giving its id (decision 0005 point 15). A name may have several files.
+ * for an import that names a file instead of giving its id (decision 0008 point 15). A name may have several files.
  */
 export async function mediaIdsByFilename(db: DbOrTx, names: readonly string[]): Promise<Map<string, string[]>> {
   const wanted = [...new Set(names)]

@@ -25,7 +25,7 @@ import { log } from '../../../kernel/log.ts'
 import { listBreakers } from '../../../kernel/breaker.ts'
 
 /*
- * Security alerts (decision 0019): rules over what core already records (the audit log, the error log, the
+ * Security alerts (decision 0018): rules over what core already records (the audit log, the error log, the
  * permission refusals). Each rule is registered by the part whose records it reads (`registerAlertRule`), with its
  * title and help in both admin languages: the list of rules is what the parts registered (plan F2c). A job checks the
  * `checked` rules every minute; a `raised` rule is raised from outside (`raiseAlert`). An alert is listed on the Errors
@@ -132,7 +132,7 @@ const titleOf = (rule: string, language: keyof AlertRuleText): string => RULES.g
 // The rules about the error log, usage limits, blocked addresses and outside services; the team's, accounts', plugins'
 // and the API's protection's register with their parts.
 
-// A usage limit at 80% or 100% (decision 0002 point 17.7): once per limit and level a day, said in plain words.
+// A usage limit at 80% or 100% (decision 0004 point 15.7): once per limit and level a day, said in plain words.
 const LIMIT_WORDS: Record<LimitName, string> = {
   'storage': 'Storage', 'database': 'The database', 'entries': 'Entries', 'team-members': 'Team members', 'accounts': 'Accounts',
   'emails-per-day': 'Emails today', 'queued-jobs': 'Queued jobs', 'api-requests': 'API requests this month'
@@ -153,7 +153,7 @@ registerAlertRule({
   }
 })
 
-// A blocked address the business relies on (decision 0010 point 29.3): named by who relies on it, never by the address.
+// A blocked address the business relies on (decision 0013 point 22.3): named by who relies on it, never by the address.
 registerAlertRule({
   name: 'email-suppressed',
   mode: 'checked',
@@ -167,10 +167,10 @@ registerAlertRule({
     return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
   }
 })
-/** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0019 point 13.11). */
+/** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0018 point 13.11). */
 export const OUTSIDE_SERVICE_ALERT_MS = 10 * 60_000
 
-// An outside service SHADE stopped calling (decision 0019 point 13.11): once per stretch, when its tenth minute falls in this
+// An outside service SHADE stopped calling (decision 0018 point 13.11): once per stretch, when its tenth minute falls in this
 // check's window. Named by who calls it and its host, never a path.
 registerAlertRule({
   name: 'outside-service',
@@ -191,9 +191,9 @@ registerAlertRule({
   }
 })
 
-// What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0019) is the
+// What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0018) is the
 // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
-// Errors only: a warning is listed on the Errors screen and never alerts (decision 0019 point 2).
+// Errors only: a warning is listed on the Errors screen and never alerts (decision 0018 point 2).
 registerAlertRule({
   name: 'new-error',
   mode: 'checked',
@@ -330,10 +330,10 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      // The title and lines are the admin's texts (English and Dutch, decision 0018); the email's language may be any.
+      // The title and lines are the admin's texts (English and Dutch, decision 0017); the email's language may be any.
       const admin = fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en'
       const { title, items } = compose(WORDS[admin], admin)
-      // The wording an admin may edit (decision 0010 point 30); the title and the items stay SHADE's.
+      // The wording an admin may edit (decision 0013 point 23); the title and the items stay SHADE's.
       const mail = await composeEmail(ctx.db, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
       await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, ...mail }, { source: 'alerts' })
     }
@@ -433,7 +433,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
 
 /**
  * Raises an alert for a `raised` rule, from outside the rules' checks, when it is on: the plugins' health checks raise
- * `plugin-health` (decision 0010 point 23), since only they know how long a plugin has been unhealthy. Throttled,
+ * `plugin-health` (decision 0013 point 19), since only they know how long a plugin has been unhealthy. Throttled,
  * audited and emailed as a rule's alert is. Returns whether a new alert was raised. Needs `errors.read`. A rule that
  * is not registered as `raised` is a bug in the caller: it throws.
  */

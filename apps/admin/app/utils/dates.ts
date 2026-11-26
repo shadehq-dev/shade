@@ -11,7 +11,7 @@ type DateKind = 'date' | 'dateTime'
 
 /**
  * The conventions dates are written in per admin language: English ones the European way ("11 Nov 2026, 00:30",
- * day first, 24-hour clock), as SHADE's market is (decision 0018), not the American default of `en`.
+ * day first, 24-hour clock), as SHADE's market is (decision 0017), not the American default of `en`.
  */
 const dateLocale = (locale: string) => (locale === 'en' ? 'en-GB' : locale)
 

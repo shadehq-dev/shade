@@ -1,7 +1,7 @@
 import { batches, postPurge, type PurgeDriver } from './send.ts'
 
 /*
- * Cloudflare (decision 0017 point 11.5): the zone's purge API on Cloudflare's own fixed host, with an API token that has
+ * Cloudflare (decision 0016 point 11.5): the zone's purge API on Cloudflare's own fixed host, with an API token that has
  * Zone › Cache Purge on that zone only. A site is purged by its host (everything on it), the API by the tag
  * `shade-routes`, a deleted file by its address. One kind per call, as the API asks, and at most `PER_CALL` values in
  * each, the smallest limit across Cloudflare's plans.

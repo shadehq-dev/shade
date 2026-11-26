@@ -5,8 +5,8 @@ import { teamMembers } from '../../team/server/index.ts'
 import { frontends } from './frontends.sql.ts'
 
 /**
- * The one delivery log of every build hook (decision 0017): one row per call of a frontend's build hook, or of the build
- * hook of a plugin that keeps a site (the website plugin's, decision 0013), with what its builder reported back. Its
+ * The one delivery log of every build hook (decision 0016): one row per call of a frontend's build hook, or of the build
+ * hook of a plugin that keeps a site (the website plugin's, decision 0012), with what its builder reported back. Its
  * `status` goes `pending` → `sent` / `failed` (`BUILD_HOOK_TRANSITIONS`), settled by the kernel's delivery machine.
  */
 export const buildHookDeliveries = pgTable('build_hook_deliveries', {

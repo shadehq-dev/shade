@@ -1,13 +1,13 @@
 name: Full
 
-# What a pull request does not run (decision 0020), weekly, by hand, and before a release (release.yml calls this
+# What a pull request does not run (decision 0016), weekly, by hand, and before a release (release.yml calls this
 # workflow on a version tag):
 # - the browser tests by area (the admin's in two shards), side by side, on an admin and API built once;
 # - the image, scanned and started as the deployment template runs it (the release builds and pushes it once more);
-# - the lockfiles, the code and the Dockerfiles scanned: OSV-Scanner, Semgrep and hadolint (decision 0019);
-# - Better Auth's security advisories (decision 0006).
+# - the lockfiles, the code and the Dockerfiles scanned: OSV-Scanner, Semgrep and hadolint (decision 0018);
+# - Better Auth's security advisories (decision 0010).
 # Never on a pull request. Off while the repository is private. The frontend kit's framework lines and starters are
-# shade-frontend's (decision 0020 point 5).
+# shade-frontend's (decision 0016 point 12).
 on:
   schedule:
     - cron: '41 2 * * 1'
@@ -106,7 +106,7 @@ jobs:
 
   image:
     name: The image, scanned and started as the deployment template runs it
-    # Decision 0019: Trivy on the image (OS and Node packages; a high or critical finding with a fix fails) and on the
+    # Decision 0018: Trivy on the image (OS and Node packages; a high or critical finding with a fix fails) and on the
     # Dockerfile, then the smoke test with deploy/compose.yml's settings (pnpm deploy:smoke). Not on a release, which
     # builds, scans, starts and pushes its own image.
     if: ${{ !github.event.repository.private && github.event_name != 'push' }}
@@ -144,8 +144,8 @@ jobs:
 
   scans:
     name: Lockfiles, code and Dockerfiles scanned
-    # Decision 0019: OSV-Scanner, Semgrep and hadolint over the whole repository, as ci.yml runs them for what a pull
-    # request changes (the images pinned by digest, as scripts/security-scan.mjs pins them). Also a release gate (0020).
+    # Decision 0018: OSV-Scanner, Semgrep and hadolint over the whole repository, as ci.yml runs them for what a pull
+    # request changes (the images pinned by digest, as scripts/security-scan.mjs pins them). Also a release gate (0016).
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -179,8 +179,8 @@ jobs:
 
   advisories:
     name: Better Auth's security advisories
-    # Decision 0006: fails when an advisory covers an installed Better Auth version and 0006 doesn't name it (exit 1),
-    # or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work. Also a release gate (0020).
+    # Decision 0010: fails when an advisory covers an installed Better Auth version and 0010 doesn't name it (exit 1),
+    # or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work. Also a release gate (0016).
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

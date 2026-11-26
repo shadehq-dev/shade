@@ -16,13 +16,13 @@ import { loadTranslations } from './translations.ts'
 
 /*
  * What a plugin that loads entries from a file, or writes them to one, needs of the entry engine beyond saving and
- * listing them (decision 0005 point 15; the import plugin, batch E5): how a cell's text becomes a field's value and back, finding entries by their slug in a language,
+ * listing them (decision 0008 point 15; the import plugin, batch E5): how a cell's text becomes a field's value and back, finding entries by their slug in a language,
  * one language's stored text of an entry, an entry's title, and the room the entries limit leaves. Experimental until a
- * second plugin uses them (decision 0009 point 6).
+ * second plugin uses them (decision 0012 point 6).
  */
 
 /**
- * How a CSV cell's text becomes `field`'s value (decision 0005 point 15.1: numbers with a dot, money in euros, yes or
+ * How a CSV cell's text becomes `field`'s value (decision 0008 point 15.1: numbers with a dot, money in euros, yes or
  * no, dates as the API takes them), or null for a field one cell can't hold (groups, lists, rich text, links, json).
  */
 export function fieldFromText(field: FieldDescriptor): ((text: string) => unknown) | null {
@@ -89,7 +89,7 @@ export function entryTitle(slug: string, data: Record<string, unknown>): string 
 }
 
 /**
- * How many of `wanted` new entries the entries limit (decision 0002 point 17) and the database limit for the team
+ * How many of `wanted` new entries the entries limit (decision 0004 point 15) and the database limit for the team
  * leave room for, as each save would count them, and the refusal the first one past that room would get (null when all
  * fit).
  */

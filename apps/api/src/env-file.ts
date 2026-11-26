@@ -125,7 +125,7 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
     ...server?.rehearsalDatabaseUrl
       ? [
           '',
-          '# Built-in backups (decision 0003 point 9): off until SHADE_BACKUP_URL and SHADE_BACKUP_KEY are set (docs: Updating',
+          '# Built-in backups (decision 0007 point 9): off until SHADE_BACKUP_URL and SHADE_BACKUP_KEY are set (docs: Updating',
           '# and backups). The weekly restore rehearsal restores the latest backup into this scratch database.',
           '# SHADE_BACKUP_URL=s3://bucket/prefix',
           '# SHADE_BACKUP_KEY=',

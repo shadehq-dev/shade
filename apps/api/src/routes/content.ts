@@ -13,7 +13,7 @@ import { LIMITS } from '../http/limits.ts'
 import { applyRateLimit, rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router.ts'
 
-/** A list's `search` costs what `/search` costs: it counts against the same limit per token (decision 0005 point 12). */
+/** A list's `search` costs what `/search` costs: it counts against the same limit per token (decision 0008 point 12). */
 const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.req.query('search')) await applyRateLimit(c, LIMITS.contentSearch)
   return next()
@@ -22,14 +22,14 @@ const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
 /**
  * The read API for frontends: their builds, the /preview server and server-rendered pages. Every route needs a read-
  * or build-scope API token; no cookies are read, and no file is opened (media are answered as addresses). The `admin`
- * container role serves all of it; the `public` role (`role: 'public'`, decision 0002 point 3) serves it to read tokens
+ * container role serves all of it; the `public` role (`role: 'public'`, decision 0004 point 3) serves it to read tokens
  * only, without the build's `/plugin-sites`, so a server-rendered site never loads the admin's container. Served at
- * `/api/v1/content` (described in the OpenAPI document, decision 0004; `/api/v1/public` until cleanup step 7c). Core's routes first; then the read models
- * plugins add through the read API's manifest part (decision 0013), each under its plugin's prefix (`/api/v1/content/<plugin>/…`),
+ * `/api/v1/content` (described in the OpenAPI document, decision 0003; `/api/v1/public` until cleanup step 7c). Core's routes first; then the read models
+ * plugins add through the read API's manifest part (decision 0012), each under its plugin's prefix (`/api/v1/content/<plugin>/…`),
  * with the same token, limits and caching.
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[], role: 'admin' | 'public' = 'admin'): void {
-  // Every request counts toward the monthly API requests (decision 0002 point 17), before its token is read.
+  // Every request counts toward the monthly API requests (decision 0004 point 15), before its token is read.
   const middleware = [countRequests(), privateNoStore, defaultBodyLimit(config), withToken('content'), ...(role === 'public' ? [readTokenOnly] : [])]
   define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }), role)
   // The plugins' read models are described as the plugins loaded at start declare them (whether on or off).
@@ -41,7 +41,7 @@ export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
 }
 
 /**
- * The content API is build traffic behind a token (decision 0017 point 11.4): its answers are never kept by a shared
+ * The content API is build traffic behind a token (decision 0016 point 11.4): its answers are never kept by a shared
  * cache (`private, no-store`), so a CDN in front of the API never hands one to anyone else. A plugin's read model sets
  * its own `no-store`, kept as it is.
  */

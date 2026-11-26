@@ -2,7 +2,7 @@
 import type { AuditExportFormat, AuditExportQuery } from '../../shared/audit'
 
 /**
- * Exporting the audit log (decision 0019 point 12), the kind `audit` of the one dialog every copy of the instance's data uses
+ * Exporting the audit log (decision 0018 point 12), the kind `audit` of the one dialog every copy of the instance's data uses
  * (the team's `TakeDataModal`): the format, the days (the screen's, or the last 30) and the screen's other filters, a
  * warning that the file holds personal data, then signing in again. Once the browser saves the file, the server's count
  * and SHA-256, as audited and emailed, stay on screen, so the file can be checked against them by hand.
@@ -28,7 +28,7 @@ const formats = computed(() => [
 ])
 const earliest = ref<string | null>(null)
 
-/** No day before the oldest entry kept (decision 0019 point 12.10). */
+/** No day before the oldest entry kept (decision 0018 point 12.10). */
 function onFactors(factors: Record<string, unknown>) {
   earliest.value = typeof factors.earliest === 'string' ? factors.earliest : null
   if (earliest.value && from.value < earliest.value) from.value = earliest.value < to.value ? earliest.value : to.value

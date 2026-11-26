@@ -23,7 +23,7 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
 import { signatureOf } from './signatures.ts'
 
 /*
- * The approval flow (decision 0007 point 6; plugin platform design §2.3): a server package no trusted key signed
+ * The approval flow (decision 0011 point 6; plugin platform design §2.3): a server package no trusted key signed
  * becomes trusted when an admin approves exactly its hash, after signing in again with the password and two-factor or a
  * passkey. It exists only while the operator switched it on (`SHADE_PLUGIN_APPROVAL`, read by the API's config.ts and
  * passed here); otherwise every call is NOT_FOUND, whoever asks.
@@ -32,9 +32,9 @@ import { signatureOf } from './signatures.ts'
  * plugin's own actor nor a bridge call reaches them), takes a lock, writes in one transaction and is audited:
  * `plugins.approval-requested`, `plugins.approve-reauthenticated`, `plugins.approve-failed`, `plugins.approve`,
  * `plugins.approval-discarded` and `plugins.revoke`. `plugins.approve` and `plugins.revoke` raise the `plugins` security
- * alert to every admin (decision 0019, `features/errors`).
+ * alert to every admin (decision 0018, `features/errors`).
  *
- * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0007 point 7).
+ * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0011 point 7).
  */
 
 /** Whether the operator switched approvals on; the API passes `config.pluginApprovals`. */
@@ -43,7 +43,7 @@ export interface ApprovalSetting {
 }
 
 /**
- * Who is at this request, for signing in again (decision 0006): the session it came with, the team member's second
+ * Who is at this request, for signing in again (decision 0010): the session it came with, the team member's second
  * factors, and the check of the password with one of them. `teamIdentity` makes it from Better Auth; nothing else does.
  */
 export interface ApprovalIdentity {
@@ -106,7 +106,7 @@ function pendingPackage(row: typeof pluginPackagePending.$inferSelect): PluginPa
 }
 
 /**
- * Stores an uploaded server package no trusted key signed as waiting for approval (decision 0007 point 6, design §2.3
+ * Stores an uploaded server package no trusted key signed as waiting for approval (decision 0011 point 6, design §2.3
  * step 1). One pending version per name: a new upload replaces it. Nothing runs, and what is installed is unchanged:
  * the approved version keeps running until a new one is approved.
  * - The same checks as installing, besides the signature: VALIDATION for something that isn't a server package (a
@@ -231,7 +231,7 @@ export async function approvalPasskeyOptions(ctx: ServiceContext, setting: Appro
 }
 
 /**
- * Signs the admin in again for one approval (decision 0007 point 6, as amended 21 October 2026; design §2.3 step 4):
+ * Signs the admin in again for one approval (decision 0011 point 6, as amended 21 October 2026; design §2.3 step 4):
  * the password plus a TOTP or backup code, or the password plus a passkey, never the password alone.
  * - FORBIDDEN, worded `NEEDS_SECOND_FACTOR`, for an admin with neither two-factor nor a passkey: nothing is asked.
  * - NOT_FOUND unless that package (name and hash) is waiting for approval.
@@ -386,6 +386,6 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
     return off
   })
   await refreshPluginSwitch(ctx.db)
-  // Every container switches it off at once; the workers stop its processes and skip its schedules (decision 0003 point 3).
+  // Every container switches it off at once; the workers stop its processes and skip its schedules (decision 0007 point 3).
   if (switchedOff) announce(ctx, 'plugins', 'disabled')
 }

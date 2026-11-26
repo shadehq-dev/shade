@@ -1,12 +1,12 @@
 /*
- * The SDK's promise to plugin authors (`@shadestack/plugin-sdk/contract`, decision 0009). `contract.json` lists every
+ * The SDK's promise to plugin authors (`@shadestack/plugin-sdk/contract`, decision 0012). `contract.json` lists every
  * name a plugin may rely on, with the SHADE version that added it: each entry point's exports (values and types), the
- * manifest's parts, and the admin host's imports and components (decision 0009). `sdk.test.ts` holds the SDK to it, so
+ * manifest's parts, and the admin host's imports and components (decision 0012). `sdk.test.ts` holds the SDK to it, so
  * a name is never removed or renamed by accident; the changelog (`CHANGELOG.md`) is written from it, so it cannot
  * drift. This entry point is the contract's data and the warnings about a plugin, for SHADE and for tools outside it (a
  * plugin hub, a CI linter). SHADE's own release guards are in `contract-guards.ts`, which is not an entry point.
  *
- * The rules (decision 0009):
+ * The rules (decision 0012):
  * - A name is added with `since`, the SHADE version it first ships in.
  * - A name is removed or renamed only after a deprecation: `deprecated.in` says since when, `deprecated.use` what to
  *   use instead. A deprecated name keeps working for at least one minor version; SHADE warns, naming the plugin, when
@@ -33,7 +33,7 @@ export interface ContractName {
   }
   /** The SHADE version it was removed in; from then on it is history. */
   removed?: string
-  /** It may change in a minor version (decision 0009 point 6): a manifest part whose shape is not settled yet. */
+  /** It may change in a minor version (decision 0012 point 6): a manifest part whose shape is not settled yet. */
   experimental?: true
 }
 
@@ -93,7 +93,7 @@ export function deprecationWarningsOf(plugin: object & { name: string }, code?: 
   return deprecatedUses({ manifest, ...(code ? sdkImportsOf(code) : {}) }, contract).map(use => deprecationWarning(plugin.name, use))
 }
 
-/** The experimental manifest parts a plugin sets (decision 0009 point 6), sorted. */
+/** The experimental manifest parts a plugin sets (decision 0012 point 6), sorted. */
 export function experimentalPartsOf(plugin: object, contract: SdkContract = SDK_CONTRACT): string[] {
   const parts = contract.entries.manifest ?? {}
   return Object.keys(plugin).filter(key => (plugin as Record<string, unknown>)[key] !== undefined && parts[key]?.experimental && !parts[key].removed).sort()

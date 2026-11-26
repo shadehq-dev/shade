@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /*
- * Contacts (decision 0053 point 6): a person known by an email address, with or without an account. Core keeps the
+ * Contacts (decision 0002 point 24): a person known by an email address, with or without an account. Core keeps the
  * address, whether it is confirmed, the language last used and the account; each plugin keeps its own data about
  * the person and shows it on the People screen in a panel of its own.
  */

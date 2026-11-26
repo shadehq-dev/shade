@@ -6,7 +6,7 @@ import { appliedStamps, CORE_MIGRATIONS_TABLE, readJournal } from '../upgrades/m
  * Applies pending SQL migrations from `folder` (the drizzle-kit `migrations/` output).
  * Used by the API on start in production (`MIGRATE_ON_START=true`); in development use `pnpm db:migrate`.
  * Modules keep their own history table (`migrationsTable`), so their migrations never mix with core's.
- * A database whose history predates the folder's first migration (a squash, decision 0002 point 6) is refused:
+ * A database whose history predates the folder's first migration (a squash, decision 0004 point 6) is refused:
  * nothing converts it.
  */
 export async function runMigrations(db: Database, folder: string, options: { migrationsTable?: string } = {}): Promise<void> {

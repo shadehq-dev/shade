@@ -4,7 +4,7 @@ import type { TeamGroup } from '../../shared/groups'
 import type { Paginated } from '../../../../kernel/common'
 
 /**
- * Team groups (decision 0006 point 17), the Team screen's Groups tab: admins make groups, rename them, put team members
+ * Team groups (decision 0010 point 19), the Team screen's Groups tab: admins make groups, rename them, put team members
  * in them (a member may be in several) and delete them. An entry belongs to its creator's groups when it is made, and a
  * custom role may limit what its members change to their groups' entries. Deleting a group takes it off every entry.
  */

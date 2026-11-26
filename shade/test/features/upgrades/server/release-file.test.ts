@@ -9,7 +9,7 @@ import { readJournal } from '../../../../kernel/upgrades/migrations.ts'
 import { SHADE_VERSION } from '../../../../kernel/version.ts'
 
 /*
- * The release file (decision 0002 point 6, batch UP1): made from core's migrations and the operator steps, and read,
+ * The release file (decision 0004 point 6, batch UP1): made from core's migrations and the operator steps, and read,
  * untrusted, when an admin uploads one.
  */
 

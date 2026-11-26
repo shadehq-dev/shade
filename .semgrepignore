@@ -1,4 +1,4 @@
-# What Semgrep leaves out (decision 0019 point 9; `pnpm security:scan code`). This file replaces Semgrep's own list,
+# What Semgrep leaves out (decision 0018 point 9; `pnpm security:scan code`). This file replaces Semgrep's own list,
 # so its defaults are repeated: dependencies, built output and tests, whose code sets up unsafe input on purpose.
 node_modules/
 test/

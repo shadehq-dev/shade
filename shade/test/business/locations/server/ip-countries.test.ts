@@ -4,7 +4,7 @@ import { customerCountry } from '../../../../business/locations/shared/evidence.
 import { countryOfIp, ipCountriesMonth, packIpCountries, useIpCountryData } from '../../../../business/locations/server/ip-countries.ts'
 import { IP_COUNTRY_DATA, CSV } from '../../../testing/fixtures/ip-countries.ts'
 
-describe('the country of an IP address (decision 0055 point 7.3)', () => {
+describe('the country of an IP address (decision 0002 point 21.3)', () => {
   it('gives the two-letter code of an IPv4 or IPv6 address in a range', () => {
     expect(countryOfIp('1.0.0.5', IP_COUNTRY_DATA)).toBe('AU')
     expect(countryOfIp('1.0.2.1', IP_COUNTRY_DATA)).toBe('AU')

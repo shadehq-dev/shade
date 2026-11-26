@@ -22,7 +22,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { fakeTarget, MIGRATIONS_DIR } from '../../../../shade/test/testing/backups.ts'
 
 /*
- * The restore drill (decision 0003 points 9.6 and 9.7) with the real tools: a seeded instance on a database of its own,
+ * The restore drill (decision 0007 points 9.6 and 9.7) with the real tools: a seeded instance on a database of its own,
  * owned by a role made as the deployment template makes `shade` (no superuser, no CREATEDB), backed up by `runBackup` with
  * `pg_dump` and the media volume's tar, restored by the restore command with `pg_restore` and `tar -x` into a new, empty
  * database and a new media folder, and the API started on what came back: an admin signs in, the restored instance is

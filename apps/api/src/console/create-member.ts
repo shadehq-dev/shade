@@ -1,6 +1,6 @@
 /**
  * Adds a team member of any role from the command line: an admin or an editor (with a password), or an AI account
- * (decision 0006: no password, it works with an MCP token only; `create-token --kind mcp` makes one). For scripts that
+ * (decision 0010: no password, it works with an MCP token only; `create-token --kind mcp` makes one). For scripts that
  * set an instance up; `create-admin` stays the interactive way into a fresh instance.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/create-member.mjs`):
@@ -64,7 +64,7 @@ export function parseCreateMemberArgs(argv: string[]): CreateMemberArgs {
   if (!role.success) throw new Error(`--role must be one of ${TeamRole.options.join(', ')}, not "${values.role}"\n${USAGE}`)
   const customRole = values['custom-role']?.trim()
   if (customRole && role.data !== 'editor') throw new Error('--custom-role is for editors only')
-  // An AI account has no password (decision 0006): it works with an MCP token.
+  // An AI account has no password (decision 0010): it works with an MCP token.
   if (role.data === 'ai' && values['password-stdin']) throw new Error('An AI account has no password; make it an MCP token with create-token --kind mcp')
   return { email, name, role: role.data, ...(customRole ? { customRole } : {}), passwordStdin: values['password-stdin'], json: values.json }
 }

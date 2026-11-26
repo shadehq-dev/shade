@@ -12,7 +12,7 @@ const parcels = pgTable('lifecycle_parcels', { id: text('id').primaryKey(), stat
 type Status = 'packed' | 'sent' | 'delivered' | 'lost'
 const lifecycle = defineLifecycle<Status, typeof parcels>(parcels, { packed: ['sent', 'lost'], sent: ['delivered', 'lost'], delivered: [], lost: [] })
 
-describe('the lifecycle guard (decision 0055 point 7.10)', () => {
+describe('the lifecycle guard (decision 0002 point 21.10)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

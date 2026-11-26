@@ -5,7 +5,7 @@ import type { SystemStatus } from '../../shared/status'
 definePageMeta({ can: 'errors.read' })
 
 /**
- * The System status page (decision 0019 point 11.8): background work, the queues with their waiting and given-up jobs,
+ * The System status page (decision 0018 point 11.8): background work, the queues with their waiting and given-up jobs,
  * the database and storage size, the last backup and today's emails, in one read (`GET /api/status`). Admins only. It
  * changes nothing; Refresh reads again.
  */

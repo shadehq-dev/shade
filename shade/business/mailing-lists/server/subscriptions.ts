@@ -16,7 +16,7 @@ import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import './state.ts'
 
 /*
- * Bulk mail rules (decision 0010 point 31, batch C4 of 0049), keyed to contacts (decision 0055 point 7.12). Transactional
+ * Bulk mail rules (decision 0013 point 24, batch C4 of 0002), keyed to contacts (decision 0002 point 21.12). Transactional
  * mail (`sendEmail`) is part of serving someone and never waits for any of this; mail to a list goes only through
  * `sendBulkEmail`, to confirmed subscribers, one message each, with its own cap, kept out of the day's limit so it can
  * never use up an order confirmation's room. A plugin names people by address; the list keeps their contact.
@@ -54,7 +54,7 @@ function linkWith(base: string, token: string): string {
 const refOf = (row: { list: string, address: string, contactId: string }): BulkSubscriptionRef => ({ list: row.list, address: row.address, contactId: row.contactId })
 
 /**
- * A person asked to join a list (double opt-in, decision 0010 point 31): a `pending` subscription with the proof of
+ * A person asked to join a list (double opt-in, decision 0013 point 24): a `pending` subscription with the proof of
  * what they were shown and when, and a confirmation mail with a link that works once for a week. Nothing from the list
  * is sent before they follow it. The address's contact is found or added; it is confirmed only by the link.
  * - Blocked addresses (a hard bounce, a complaint, an admin's block) get no mail: `blocked`. A person who left the
@@ -98,7 +98,7 @@ const refColumns = { id: subs.id, status: subs.status, list: subs.list, contactI
 
 /**
  * The person followed the confirmation link: the subscription is `confirmed`, with the time as the proof, and so is
- * their contact (they proved the address, decision 0053 point 6). NOT_FOUND for a token that is wrong, expired or
+ * their contact (they proved the address, decision 0002 point 24). NOT_FOUND for a token that is wrong, expired or
  * another plugin's, all alike. Following it again changes nothing; a link from before the person unsubscribed never
  * joins them again.
  */
@@ -138,7 +138,7 @@ export async function unsubscribeBulk(ctx: ServiceContext, input: { token: strin
 }
 
 /**
- * One mail of a list, to one confirmed subscriber (decision 0010 point 31). It carries `List-Unsubscribe` with the
+ * One mail of a list, to one confirmed subscriber (decision 0013 point 24). It carries `List-Unsubscribe` with the
  * subscriber's own link and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), and a footer with the same link.
  * Nothing is sent to an address that is not `confirmed` on this list, or is blocked or kept as an erased person's
  * objection (`suppressed`); the same checks run

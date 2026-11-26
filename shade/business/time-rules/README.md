@@ -3,10 +3,10 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The business layer's time rules (decision 0055 point 7.4, batch E1): when something is open, as a plugin's named
+The business layer's time rules (decision 0002 point 21.4, batch E1): when something is open, as a plugin's named
 rules in the site's time zone. What the plugin SDK's time rules in the docs' [background and
 services](https://docs.shadehq.dev/developers/plugins/background-and-services) page are made of. Replaced, with holds,
-core's calendars (decision 0055 point 8).
+core's calendars (decision 0002 point 22).
 
 ## Code
 

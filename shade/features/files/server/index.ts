@@ -1,5 +1,5 @@
 /*
- * The files part's front door (decision 0004): every trusted plugin's private files (decision 0010 point 21), kept in
+ * The files part's front door (decision 0003): every trusted plugin's private files (decision 0013 point 17), kept in
  * Postgres and never served.
  */
 // Its purge by retention kind registers with retention when the part loads.

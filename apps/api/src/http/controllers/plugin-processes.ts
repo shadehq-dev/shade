@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { param, query } from '../input.ts'
 
 /*
- * Plugins' processes (routes/api.ts: /api/plugins/processes; decision 0010 point 16): their state on every worker for
+ * Plugins' processes (routes/api.ts: /api/plugins/processes; decision 0013 point 12): their state on every worker for
  * the Plugins page, and an admin's Restart. `processes` is a reserved plugin name, so this never meets
  * `/api/plugins/<name>/*`, where the plugins' own routes live.
  */

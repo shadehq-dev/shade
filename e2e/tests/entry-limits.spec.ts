@@ -2,10 +2,10 @@ import { expect, test, type Browser } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Team groups and entry limits of custom roles (decision 0006 point 17): an admin makes a group on the Team screen and a
+ * Team groups and entry limits of custom roles (decision 0010 point 19): an admin makes a group on the Team screen and a
  * custom role limited to "Their group's entries" on the Roles screen, and puts a post in the group from the entry
  * editor. A member of another group can view the post but not change it; a member of the same group can. The posts are
- * the entry-probe fixture's (decision 0013). What the API stores and refuses is proven on Postgres: the role's limits
+ * the entry-probe fixture's (decision 0012). What the API stores and refuses is proven on Postgres: the role's limits
  * (shade/test/features/team/server/roles.test.ts), an entry's groups and a save refused to another group
  * (shade/test/features/entries/server/entry-limits.test.ts).
  */

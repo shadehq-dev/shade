@@ -36,7 +36,7 @@ describe('the migrations\' notes (pnpm migrations:notes)', () => {
       '| `0003_tested_rename` | Renames `a`. Tested in `test/rename.test.ts` | A reason |',
       '| `0005_lost_test` | Renames `key`. Tested in `shade/test/gone.test.ts` | A reason |'
     ].join('\n'))
-    // Until 0.1.0 a rename needs no test (decision 0002 point 6): only the header and the row count.
+    // Until 0.1.0 a rename needs no test (decision 0004 point 6): only the header and the row count.
     expect(migrationProblems(dir, checkout)).toEqual([
       '0001_bare.sql: no header comment (start it with -- lines: what it does and why)',
       '0002_unlisted: no row in README.md'

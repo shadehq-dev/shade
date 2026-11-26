@@ -4,7 +4,7 @@ import { countOldSealed, resealRows, type SealedCount, type Vault } from '../../
 import { webhookEndpoints } from './webhooks.sql.ts'
 
 /*
- * The addresses' signing secrets while APP_SECRET is rotated (decision 0003 point 12): counted and sealed again with the
+ * The addresses' signing secrets while APP_SECRET is rotated (decision 0007 point 12): counted and sealed again with the
  * current key by `rotate-secrets`. The secret itself stays the same, so receivers notice nothing.
  */
 

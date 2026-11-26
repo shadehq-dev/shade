@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
@@ -84,10 +84,10 @@ describe('plugin switch and settings', () => {
     const [row] = await test.db.select().from(tables.plugins)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
     expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live', days: 14, remind: false, notify: [] })
-    // A plugin's code (ctx.plugin) gets its own settings only (decision 0009).
+    // A plugin's code (ctx.plugin) gets its own settings only (decision 0012).
     expect(await getPluginSettings(forPlugin(admin(), 'billing'), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
     await expect(getPluginSettings(forPlugin(admin(), 'snooper'), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // The plugin is the one core made the context for, never the ctx.plugin its code set itself (decision 0008).
+    // The plugin is the one core made the context for, never the ctx.plugin its code set itself (decision 0011).
     const snooper = forPlugin(admin(), 'snooper')
     await expect(getPluginSettings(Object.create(snooper, { plugin: { value: 'billing' } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getPluginSettings(Object.create(snooper, { plugin: { value: undefined } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -148,7 +148,7 @@ describe('plugin switch and settings', () => {
       .toEqual(['plugins.enable billing', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable billing'])
   })
 
-  it('counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs (decision 0009)', async () => {
+  it('counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs (decision 0012)', async () => {
     await updatePluginSettings(admin(), 'billing', { values: { apiKey: 'key' } })
     await setPluginEnabled(admin(), 'billing', { enabled: true })
     await setPluginEnabled(admin(), 'shop', { enabled: true })
@@ -178,7 +178,7 @@ describe('plugin switch and settings', () => {
     await expect(listPlugins(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(editor, 'shop', { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await listEnabledPlugins(editor)).toEqual([])
-    // A plugin acting as itself is nobody signed in (decision 0008).
+    // A plugin acting as itself is nobody signed in (decision 0011).
     await expect(listEnabledPlugins(Object.create(editor, { actor: { value: pluginActor('shop') } }) as ServiceContext)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })

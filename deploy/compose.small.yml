@@ -1,4 +1,4 @@
-# SHADE's small profile (decision 0002 point 3): the deployment template (compose.yml) with the image's three container
+# SHADE's small profile (decision 0004 point 3): the deployment template (compose.yml) with the image's three container
 # roles in one `all` container, beside Postgres and Redis, and no scratch database for the restore rehearsal. Supported
 # for an instance whose traffic one process carries: a brochure site, a small shop. What it gives up, against
 # compose.yml:
@@ -42,7 +42,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # Work in flight (decision 0003), as in compose.yml.
+  # Work in flight (decision 0007), as in compose.yml.
   redis:
     image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
     restart: unless-stopped
@@ -114,7 +114,7 @@ services:
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
-      # Built-in backups (decision 0003 point 9): off until SHADE_BACKUP_URL is set. No restore rehearsal: there is
+      # Built-in backups (decision 0007 point 9): off until SHADE_BACKUP_URL is set. No restore rehearsal: there is
       # no scratch database (see the top of this file).
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}

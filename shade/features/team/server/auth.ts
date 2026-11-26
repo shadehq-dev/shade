@@ -22,7 +22,7 @@ import { acceptInvitationBySignIn } from './auth-store.ts'
 
 /**
  * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
- * decision 0007 point 6), not to sign in: Better Auth's own verification runs (challenge, origin, signature, counter),
+ * decision 0011 point 6), not to sign in: Better Auth's own verification runs (challenge, origin, signature, counter),
  * then the passkey must be this team member's, and no session is made. Set only around that call.
  */
 interface PasskeyConfirmation {
@@ -43,7 +43,7 @@ async function confirmWithPasskey(memberId: string, verify: () => Promise<unknow
 }
 
 /**
- * Better Auth for editors (decision 0006): sessions, password sign-in and password changes, two-factor (TOTP with
+ * Better Auth for editors (decision 0009): sessions, password sign-in and password changes, two-factor (TOTP with
  * backup codes) and passkeys, on its own tables (`auth_*`, its copy of each member in `team_logins`). Better Auth answers "who is this"; SHADE
  * keeps roles, permissions, the audit log, the last-admin guard and API tokens.
  *
@@ -62,8 +62,8 @@ async function confirmWithPasskey(memberId: string, verify: () => Promise<unknow
  *   own routes, which call the functions below (through auth-loader.ts) and add SHADE's rules.
  * - Made through `createTeamAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes a second to
  *   load, and most of what imports core never signs anyone in.
- * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
- *   lists the plugins loaded here and fails when one is added without updating it and 0006.
+ * - Only reviewed parts of Better Auth (decision 0009): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
+ *   lists the plugins loaded here and fails when one is added without updating it and 0009.
  */
 /**
  * The options the team's Better Auth is typed by: its plugins, by Better Auth's own types. Named, so this file's own
@@ -78,7 +78,7 @@ type TeamAuthConfig = Omit<BetterAuthOptions, 'plugins'> & {
 const signInRefused = () => new APIError('UNAUTHORIZED', { message: 'Invalid email or password', key: 'team.errors.invalidLogin', code: 'SHADE_SIGN_IN_REFUSED' })
 
 /**
- * One identity provider for Better Auth's `generic-oauth` plugin (decision 0006 point 18): its preset, with the ID token
+ * One identity provider for Better Auth's `generic-oauth` plugin (decision 0009 point 10): its preset, with the ID token
  * always verified against the provider's published keys (a provider whose keys can't be read is not offered), PKCE,
  * state and nonce (Better Auth's defaults), nobody created, and signing out of SHADE leaving the provider alone. Only
  * `openid email profile` is asked for: no refresh token. `emailVerified` is SHADE's rule (oidc.ts), which Better Auth's
@@ -115,7 +115,7 @@ function oidcProviderConfig(provider: TeamOidcProvider, oidc: TeamOidcOptions): 
   }
 }
 
-/** An account row without a provider's tokens (decision 0018: the link is all SHADE keeps); a password row is left as it is. */
+/** An account row without a provider's tokens (decision 0017: the link is all SHADE keeps); a password row is left as it is. */
 function withoutProviderTokens<T extends { accessToken?: string | null, refreshToken?: string | null, idToken?: string | null }>(account: T): T {
   return { ...account, ...('accessToken' in account ? { accessToken: null } : {}), ...('refreshToken' in account ? { refreshToken: null } : {}), ...('idToken' in account ? { idToken: null } : {}) }
 }
@@ -143,7 +143,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
 
   const oidc = options.oidc ?? null
   /**
-   * Who may sign in through a provider (decision 0006 point 18), on every link and every later sign-in: the provider's
+   * Who may sign in through a provider (decision 0009 point 10), on every link and every later sign-in: the provider's
    * address passes SHADE's rule, and it is the address of an active team member who isn't an AI account. Better Auth
    * matched the member by that address (or by the provider's account it linked before); nobody is created. Any other
    * way in (a password) passes untouched.
@@ -158,7 +158,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     if (!member?.active || member.role === 'ai' || member.email.toLowerCase() !== oidcEmail(claims)) return refused
   }
 
-  // APP_SECRET signs the session cookie; it and APP_SECRET_PREVIOUS open two-factor secrets (decision 0003 point 12).
+  // APP_SECRET signs the session cookie; it and APP_SECRET_PREVIOUS open two-factor secrets (decision 0007 point 12).
   const { secrets, legacy } = teamAuthSecrets({ current: options.secret, previous: options.previousSecrets ?? [] })
   return betterAuth<TeamAuthConfig>({
     appName: 'SHADE',
@@ -168,7 +168,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     secret: legacy,
     telemetry: { enabled: false },
     // An identity provider's answer that is refused before SHADE's own error address is known (a token that fails its
-    // check, a forged state) goes back to the sign-in page, like every other refusal (decision 0006 point 18).
+    // check, a forged state) goes back to the sign-in page, like every other refusal (decision 0009 point 10).
     onAPIError: { errorURL: `${options.baseURL.replace(/\/+$/, '')}/login` },
     database: drizzleAdapter(db, {
       provider: 'pg',
@@ -181,11 +181,11 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     account: {
       modelName: 'teamCredentials',
       fields: { userId: 'memberId', accountId: 'providerAccountId' },
-      // A provider's account is linked to the team member with its address (decision 0006 point 18): only when SHADE's
+      // A provider's account is linked to the team member with its address (decision 0009 point 10): only when SHADE's
       // rule says the provider proved it (`emailVerified`; no provider trusted by name). SHADE's own copy of the member
       // is not marked verified (an admin typed the address), so that is not asked for.
       accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: false, allowDifferentEmails: false, updateUserInfoOnLink: false },
-      // The provider's tokens are not kept (decision 0018): the link is all SHADE needs.
+      // The provider's tokens are not kept (decision 0017): the link is all SHADE needs.
       updateAccountOnSignIn: false
     },
     verification: { modelName: 'teamVerifications' },
@@ -255,7 +255,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
           before: async (session, context) => {
             const [teamMember] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
             if (!teamMember?.active || teamMember.role === 'ai') throw signInRefused()
-            // SHADE_OIDC_REQUIRED (decision 0006 point 18): team members other than admins sign in through a provider
+            // SHADE_OIDC_REQUIRED (decision 0009 point 10): team members other than admins sign in through a provider
             // only. A session re-issued for someone signed in already (a password change) is not a sign-in.
             if (oidc?.required && teamMember.role !== 'admin' && !context?.path?.startsWith('/callback/') && !context?.context.session) {
               throw new APIError('UNAUTHORIZED', { message: 'Sign in through the identity provider', key: 'team.errors.signInThroughProvider', code: 'SHADE_PROVIDER_REQUIRED' })
@@ -280,7 +280,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
       }
     },
     hooks: {
-      // Signing in with an ID token the browser sends is never allowed (decision 0006 point 18): `/sign-in/social` is not
+      // Signing in with an ID token the browser sends is never allowed (decision 0009 point 10): `/sign-in/social` is not
       // reachable over HTTP, and refused here as well.
       before: createAuthMiddleware(async (ctx) => {
         const body: unknown = ctx.body
@@ -429,7 +429,7 @@ export function secretConfig(keys: TeamAuthKeys): SecretConfig {
 }
 
 /**
- * A two-factor value (secret or backup codes) encrypted again with APP_SECRET (decision 0003 point 12): as it is when
+ * A two-factor value (secret or backup codes) encrypted again with APP_SECRET (decision 0007 point 12): as it is when
  * it already is; one with a version opened by its secret, a bare one (from before versions) by any of them.
  */
 export async function reencryptTwoFactorValue(value: string, keys: TeamAuthKeys): Promise<string> {
@@ -453,7 +453,7 @@ export async function reencryptTwoFactorValue(value: string, keys: TeamAuthKeys)
 }
 
 /**
- * Starts a sign-in through one of the team's identity providers (decision 0006 point 18): the provider's address to
+ * Starts a sign-in through one of the team's identity providers (decision 0009 point 10): the provider's address to
  * send the browser to, and the cookie that ties its answer to this browser (state, PKCE and nonce are Better Auth's).
  * The provider sends the browser back to `/api/auth/callback/<provider>`, which goes on to `callbackURL`, or to
  * `errorCallbackURL` with `?error=` when the sign-in is refused. An `AuthRefusal` for a provider that isn't set up.

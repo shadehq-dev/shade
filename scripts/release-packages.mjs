@@ -1,12 +1,12 @@
-// Publishes core, the plugin SDK and svg to npm, public, under @shadestack (decision 0020):
+// Publishes core, the plugin SDK and svg to npm, public, under @shadestack (decision 0005):
 //
 //   pnpm release:packages [--dry-run]                       → packs every package and checks it, publishes nothing
 //   pnpm release:packages --publish [--registry <https URL>] → the same, then publishes them (the release runner only)
 //
-// One version line (decision 0009 point 7): core (`shade/`), the plugin SDK (`shade/plugin-sdk`) and `packages/svg`
+// One version line (decision 0012 point 7): core (`shade/`), the plugin SDK (`shade/plugin-sdk`) and `packages/svg`
 // carry SHADE's version (`SHADE_VERSION`) and are published together. The frontend kit, with the framework adapters'
-// own version lines, is released from shadehq-dev/shade-frontend by its own copy of this script (decision 0020
-// point 5.8).
+// own version lines, is released from shadehq-dev/shade-frontend by its own copy of this script (decision 0016
+// point 12.8).
 //
 // Nothing is published without --publish. The registry is npm's public one unless --registry names another (https
 // only); its token comes from the npm configuration the release runner has (`//registry.npmjs.org/:_authToken=…` in
@@ -20,7 +20,7 @@
 // - a file it imports from another published package (the plugin SDK, which is made of core's files, importing them)
 //   is imported through that package, never copied: the relative import becomes `<package>/<subpath>`, by that
 //   package's `exports`, else `<package>/internal/<path>` (`INTERNAL_EXPORT`, which that package then has as published,
-//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0020);
+//   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0005);
 // - a file of no published package (a repository script the SDK's test database uses) is copied in, at its path in
 //   the repository, and the imports between the files are rewritten to their places;
 // - its dependencies are what its files import, at the versions their own package.json gives (`workspace:` → that
@@ -29,18 +29,18 @@
 //   `workspace:` is left, every relative import resolves inside the package and every other import is a dependency, a
 //   peer, Node's own or the framework's (`astro:`, `$app/`, `#imports`); it holds no file of another published package, and every file it
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
-// - and it carries SHADE's licence (decision 0020): the repository's LICENSE (Apache-2.0) and NOTICE, with
+// - and it carries SHADE's licence (decision 0005): the repository's LICENSE (Apache-2.0) and NOTICE, with
 //   `license: Apache-2.0`;
 // - and it publishes no secret: no `.env`, `.npmrc` or key file, and no text shaped like a private key or a token
 //   (`packedSecretProblems`).
-// Each package goes out built (decision 0020): its TypeScript compiled where it is staged to JavaScript and declaration
+// Each package goes out built (decision 0005): its TypeScript compiled where it is staged to JavaScript and declaration
 // files (`buildStaged`), its exports pointing at them (`builtExports`), no TypeScript source left, since Node runs none
 // from node_modules. Last, the packages as packed are unpacked into a scratch project and every entry imported, and every
 // bin run, on plain Node (`nodeLoadProblems`): what a plugin or a site gets from npm.
 //
 // Before any of that, the contracts (`releaseContractProblems`; SHADE's own repository only): `api-contract.json` must
-// match the routes (decision 0004 point 15), and once SHADE has a release (a version with a date in the SDK contract's
-// `releases`, decision 0009), the SDK contract and the API snapshot are compared with the release tag's (`v<version>`):
+// match the routes (decision 0003 point 15), and once SHADE has a release (a version with a date in the SDK contract's
+// `releases`, decision 0012), the SDK contract and the API snapshot are compared with the release tag's (`v<version>`):
 // a name the SDK promised that is gone from its contract, or a breaking change to /api/v1, stops the release.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -66,7 +66,7 @@ export const NPM_REGISTRY = 'https://registry.npmjs.org/'
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const posix = path => path.split(sep).join('/')
 
-/** SHADE's version (shade/kernel/version.ts): every package published moves with it (decision 0020). */
+/** SHADE's version (shade/kernel/version.ts): every package published moves with it (decision 0005). */
 export function shadeVersion(repo = root) {
   const match = /SHADE_VERSION = '([^']+)'/.exec(readFileSync(join(repo, 'shade/kernel/version.ts'), 'utf8'))
   if (!match) throw new Error('No SHADE_VERSION in shade/kernel/version.ts')
@@ -74,7 +74,7 @@ export function shadeVersion(repo = root) {
 }
 
 /**
- * SHADE's licence (decision 0020, amended 28 October 2026): every package Apache-2.0, under the repository's LICENSE
+ * SHADE's licence (decision 0005, amended 28 October 2026): every package Apache-2.0, under the repository's LICENSE
  * (the Apache License's text) and NOTICE (which a fork keeps, section 4(d)), packed into each package as they are.
  */
 export const LICENCE = 'Apache-2.0'
@@ -94,7 +94,7 @@ export function allPackageFolders(repo = root) {
 }
 
 /**
- * What is wrong with the packages' licence (decision 0020): no LICENSE at the root, or one that isn't the Apache
+ * What is wrong with the packages' licence (decision 0005): no LICENSE at the root, or one that isn't the Apache
  * License; no NOTICE, or one that isn't SHADE's; a `license` field other than Apache-2.0; a package with a licence file
  * of its own, which would go out instead of the repository's.
  */
@@ -309,7 +309,7 @@ export function exportTarget(exports, subpath) {
  * How a package that another package of the release reaches into gives the files its `exports` don't:
  * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/kernel/context`).
  * Only in the package as published, and only when another package imports it so: the plugin SDK, made of core's files
- * (decision 0009). Never a name to rely on: the SDK's own entry points are the contract.
+ * (decision 0012). Never a name to rely on: the SDK's own entry points are the contract.
  */
 export const INTERNAL_EXPORT = { './internal/*': './*.ts' }
 
@@ -539,7 +539,7 @@ export function stagedProblems(stage, packageJson) {
 
 /**
  * What is wrong with a package as packed (its tarball's paths, `listed`), besides its imports (`stagedProblems`): a
- * file of another published workspace package in it (the SDK holding core's files, decision 0020), a package it
+ * file of another published workspace package in it (the SDK holding core's files, decision 0005), a package it
  * imports files of that is not a dependency at SHADE's exact version, and an import of another package's file that
  * the other package as published doesn't give (its exports lead to no file it holds).
  */
@@ -673,7 +673,7 @@ function unlink(links) {
 }
 
 /**
- * Builds a staged package's TypeScript where it stands (decision 0020): JavaScript, whose relative imports end in
+ * Builds a staged package's TypeScript where it stands (decision 0005): JavaScript, whose relative imports end in
  * `.js` (`rewriteRelativeImportExtensions`), and declaration files, from one TypeScript program over the staged files
  * with the package's own compiler options. Bare imports resolve as Node would from the package's folder in the
  * repository; another package's `internal/*` files (`INTERNAL_EXPORT`) from its folder there. Then the TypeScript
@@ -827,9 +827,9 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
         if (rewrites) writeFileSync(join(stage, to), rewritten(readFileSync(from, 'utf8'), rewrites))
         else copyFileSync(from, join(stage, to))
       }
-      // SHADE's licence (decision 0020): the repository's LICENSE and NOTICE.
+      // SHADE's licence (decision 0005): the repository's LICENSE and NOTICE.
       for (const file of ['LICENSE', 'NOTICE']) if (existsSync(join(repo, file))) copyFileSync(join(repo, file), join(stage, file))
-      // Built: JavaScript and declarations, never TypeScript source, which Node won't run from node_modules (decision 0020).
+      // Built: JavaScript and declarations, never TypeScript source, which Node won't run from node_modules (decision 0005).
       problems.push(...buildStaged(stage, each.folder, each.manifest.name, workspace, repo))
       const published = { ...plan.packageJson, exports: builtExports(plan.packageJson.exports), ...(plan.packageJson.bin ? { bin: builtBin(plan.packageJson.bin) } : {}) }
       writeFileSync(join(stage, 'package.json'), `${JSON.stringify(published, null, 2)}\n`)
@@ -867,7 +867,7 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
   }
 }
 
-/** The licence a packed package carries (decision 0020): its `license` field, its LICENSE and whether it has SHADE's NOTICE. */
+/** The licence a packed package carries (decision 0005): its `license` field, its LICENSE and whether it has SHADE's NOTICE. */
 export function tarballLicence(packed) {
   return {
     field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null,
@@ -878,14 +878,14 @@ export function tarballLicence(packed) {
 
 /**
  * What is wrong with a packed package's files (`packed`, from `tarballEntries`): a licence other than SHADE's, its
- * LICENSE or NOTICE missing, and TypeScript source left in it, which Node won't run from node_modules (decision 0020).
+ * LICENSE or NOTICE missing, and TypeScript source left in it, which Node won't run from node_modules (decision 0005).
  */
 export function tarballProblems(name, packed) {
   const problems = []
   const licence = tarballLicence(packed)
-  if (licence.field !== LICENCE || licence.file !== LICENCE || !licence.notice) problems.push(`${name}: packed with license ${licence.field}, LICENSE ${licence.file ?? 'missing or not the Apache License'} and ${licence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
+  if (licence.field !== LICENCE || licence.file !== LICENCE || !licence.notice) problems.push(`${name}: packed with license ${licence.field}, LICENSE ${licence.file ?? 'missing or not the Apache License'} and ${licence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0005)`)
   const sources = [...packed.keys()].map(path => path.replace(/^package\//, '')).filter(isTypeScript)
-  if (sources.length) problems.push(`${name}: packed with TypeScript source (${sources.join(', ')}), not built JavaScript (decision 0020)`)
+  if (sources.length) problems.push(`${name}: packed with TypeScript source (${sources.join(', ')}), not built JavaScript (decision 0005)`)
   return problems
 }
 
@@ -918,7 +918,7 @@ export function packedSecretProblems(name, packed) {
 }
 
 /**
- * Why `--publish` may not publish here (decision 0020: nothing is published by hand): to npm's registry only from
+ * Why `--publish` may not publish here (decision 0005: nothing is published by hand): to npm's registry only from
  * GitHub Actions, with npm provenance on and the run able to sign it (`id-token: write`).
  */
 export function publishProblems(registry, env = process.env) {
@@ -943,8 +943,8 @@ function apiContractCheck(repo) {
 }
 
 /**
- * What stops a release in the contracts: `api-contract.json` against the routes (decision 0004 point 15); from the
- * first release on (decision 0009 point 6), the SDK contract and the API snapshot against the last release tag's. No
+ * What stops a release in the contracts: `api-contract.json` against the routes (decision 0003 point 15); from the
+ * first release on (decision 0012 point 6), the SDK contract and the API snapshot against the last release tag's. No
  * tag is read before the first release. `show` and `checkApi` are for tests.
  */
 export function releaseContractProblems(repo = root, { show = gitShow, checkApi = apiContractCheck } = {}) {

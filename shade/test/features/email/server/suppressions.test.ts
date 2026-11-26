@@ -14,7 +14,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * Blocked addresses (decision 0010 points 29.2 to 29.5): what blocks an address and for how long, what still goes (mail with a
+ * Blocked addresses (decision 0013 points 22.2 to 22.5): what blocks an address and for how long, what still goes (mail with a
  * link), what `sendEmail` tells its caller, and the admin's list.
  */
 describe('blocked addresses', () => {

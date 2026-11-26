@@ -2,8 +2,8 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 // The lists' shared pieces (frontend plan step 4): one empty state, a pager only with more than one page, and a failed
-// request shown as one, with a retry, instead of as an empty list. Both states meet WCAG 2.1 AA (decision 0016). On the
-// entry-probe fixture's posts (decision 0013: the built-in collections are forms only).
+// request shown as one, with a retry, instead of as an empty list. Both states meet WCAG 2.1 AA (decision 0015). On the
+// entry-probe fixture's posts (decision 0012: the built-in collections are forms only).
 
 test('an empty list says so once, without a pager', async ({ page }) => {
   await page.goto('/collections/entry-probe-posts')

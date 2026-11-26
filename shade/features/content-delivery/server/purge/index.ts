@@ -6,7 +6,7 @@ import type { PurgeDriver } from './send.ts'
 import { webhook } from './webhook.ts'
 
 /*
- * The purge drivers in core (decision 0017 point 11.5), as email and payments have theirs: Cloudflare and the purge
+ * The purge drivers in core (decision 0016 point 11.5), as email and payments have theirs: Cloudflare and the purge
  * webhook first (Dimitri, 14 November 2026), Fastly and Netlify before the first release (Dimitri, 15 November 2026).
  */
 export const PURGE_DRIVERS: Readonly<Record<PurgeDriverName, PurgeDriver>> = { cloudflare, fastly, netlify, webhook }

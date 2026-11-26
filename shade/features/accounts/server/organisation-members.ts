@@ -5,7 +5,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
 
 /*
- * Leaving organisations (decision 0054 point 3): what ends with a membership, and the rule that an organisation with
+ * Leaving organisations (decision 0009 point 23): what ends with a membership, and the rule that an organisation with
  * members always has an owner, also when the last owner's account is deleted or erased.
  */
 
@@ -16,7 +16,7 @@ export async function ownersOf(db: DbOrTx, organisationId: OrganisationId): Prom
   return row?.value ?? 0
 }
 
-/** What else goes when accounts leave an organisation (decision 0054 point 5: the roles scoped to it). */
+/** What else goes when accounts leave an organisation (decision 0009 point 25: the roles scoped to it). */
 type LeaveListener = (db: DbOrTx, organisationId: OrganisationId, accountIds: readonly string[]) => Promise<void>
 const leaveListeners: LeaveListener[] = []
 export function onOrganisationLeave(listener: LeaveListener): void {
@@ -45,7 +45,7 @@ export async function removeOrganisations(tx: DbOrTx, ids: readonly Organisation
 /**
  * Accounts are going (deleted or erased): their memberships end, and every organisation they leave without an owner gets
  * the next in rank as owner in the same step, the longest-standing manager, else the longest-standing member (decision
- * 0054 point 3.5); one left with nobody is deleted with what it owns. Runs before the accounts are deleted
+ * 0009 point 23.5); one left with nobody is deleted with what it owns. Runs before the accounts are deleted
  * (`registerAccountData`). Returns how many memberships went.
  */
 export async function leaveAllOrganisations(tx: DbOrTx, accountIds: readonly string[]): Promise<number> {

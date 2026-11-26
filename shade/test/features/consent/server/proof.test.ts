@@ -11,7 +11,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * Proof of consent (decision 0018 point 6, batch B3d): the banner's configuration log and the receipts of choices that
+ * Proof of consent (decision 0017 point 6, batch B3d): the banner's configuration log and the receipts of choices that
  * need proof, without an IP address or user agent.
  */
 

@@ -10,7 +10,7 @@ import { decryptStream } from './crypto.ts'
 import { backupTime } from './keep.ts'
 
 /*
- * Reading backups back (decision 0003 points 9.6 and 9.7): listing what a target holds, opening a manifest, checking a
+ * Reading backups back (decision 0007 points 9.6 and 9.7): listing what a target holds, opening a manifest, checking a
  * backup's parts against their hashes and frames, restoring them through the sinks the caller gives (the API's `pg_restore`
  * and `tar`), and comparing what came back with what the manifest says was taken. The rehearsal (`rehearsal.ts`) and the
  * console's restore command (`apps/api/src/console/restore.ts`) are both this, with different sinks.
@@ -194,7 +194,7 @@ export interface RestoredChecks {
 }
 
 /**
- * What a restored database must match (decision 0003 point 9.7): the manifest's migrations, every table's rows (and no
+ * What a restored database must match (decision 0007 point 9.7): the manifest's migrations, every table's rows (and no
  * table the manifest does not list), and each sampled private file with the hash it had. Returns the problems; none
  * means it matches. Also the number of tables compared.
  */

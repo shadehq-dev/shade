@@ -20,7 +20,7 @@ interface SmtpOptions {
 const RESOLVE_TIMEOUT_MS = 10_000
 
 /**
- * SMTP through nodemailer (decision 0010): any provider the client already has. Before each send the host is resolved
+ * SMTP through nodemailer (decision 0013): any provider the client already has. Before each send the host is resolved
  * once and checked as every call out is (`checkedAddress`, kernel/outbound.ts; security review S7): an address inside the
  * server's own network is refused (`OutboundRefusal`) unless `internal`, and the connection goes to the address that was
  * checked, so DNS rebinding can't swap it; TLS still checks the certificate against the host's name. `seams` stand in
@@ -56,7 +56,7 @@ export function createSmtpDriver(options: SmtpOptions, seams: Pick<OutboundSeams
           })
         }, { timeoutMs: 30_000, judge: judgeSmtp })
       } catch (error) {
-        // Every recipient refused with a permanent answer while sending (decision 0010 point 29): hard bounces. A 4xx, a time-out, a
+        // Every recipient refused with a permanent answer while sending (decision 0013 point 22): hard bounces. A 4xx, a time-out, a
         // connection error or a 5xx to the sender or the message (MAIL FROM, DATA) stays a delivery failure, tried again.
         const refused = permanentRefusal(error)
         if (refused) throw new EmailRejectedError(refused.addresses, refused.code)
@@ -75,7 +75,7 @@ interface SmtpError { code?: unknown, responseCode?: unknown, command?: unknown,
 const UNREACHABLE = new Set(['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND'])
 
 /**
- * How a send went, for the `email` breaker (decision 0019 point 13.4): no connection (a host not found among them), a
+ * How a send went, for the `email` breaker (decision 0018 point 13.4): no connection (a host not found among them), a
  * time-out or a 421 ("service not available") is a failure; any other answer, a refused recipient or a wrong password
  * among them, is the server up; a host the rules refused is neither.
  */

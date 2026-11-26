@@ -31,7 +31,7 @@ import { keptByPlugins } from './organisation-tables.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 
 /*
- * Organisations (decision 0054): accounts bundled together, kept by the accounts part. The team sees and manages every one
+ * Organisations (decision 0009): accounts bundled together, kept by the accounts part. The team sees and manages every one
  * (`accounts.organisations.read`, `.manage`); on the site an account acts on the organisations it belongs to, as far as
  * its Membership goes (point 3):
  * - an owner does everything: invite, remove and change anyone's place, rename and delete;
@@ -141,7 +141,7 @@ export async function organisationsOfAccount(ctx: ServiceContext, accountId: str
 }
 
 /**
- * The team starts an organisation (decision 0054, decided ahead for M4: the team creates them) and names its first owner
+ * The team starts an organisation (decision 0009, decided ahead for M4: the team creates them) and names its first owner
  * by address: an account with that confirmed address becomes owner at once; otherwise the address is invited as owner.
  * Permission `accounts.organisations.manage`. Audited.
  */
@@ -229,7 +229,7 @@ export async function renameOrganisation(ctx: ServiceContext, by: OrganisationAc
 }
 
 /**
- * Invites an address (decision 0054 point 4): the team or an owner for any place, a manager for `member` only. Replaces
+ * Invites an address (decision 0009 point 24): the team or an owner for any place, a manager for `member` only. Replaces
  * an open invitation of the same address. The answer is the same whether the address has an account or not; CONFLICT
  * when it belongs already. At most 20 invitations a day per organisation and 10 an hour per inviter. FORBIDDEN,
  * NOT_FOUND, RATE_LIMITED. Audited, without the address.
@@ -295,7 +295,7 @@ export async function changeMembership(ctx: ServiceContext, by: OrganisationActo
 /**
  * Removes a member, or lets an account leave (`accountId` is their own): the team or an owner removes anyone, a manager
  * members only, and anyone may leave. The last owner can't leave or be removed (CONFLICT). FORBIDDEN, NOT_FOUND.
- * Audited. Leaving ends the roles the account had in the organisation (decision 0054 point 5).
+ * Audited. Leaving ends the roles the account had in the organisation (decision 0009 point 25).
  */
 export async function removeMember(ctx: ServiceContext, by: OrganisationActor, id: string, accountId: string): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
@@ -333,13 +333,13 @@ export async function organisationKept(ctx: ServiceContext, by: OrganisationActo
   return { kinds: [
     { key: 'members', label: 'accounts.organisations.kept.members', count: members?.value ?? 0 },
     { key: 'invites', label: 'accounts.organisations.kept.invites', count: invites?.value ?? 0 },
-    // What plugins keep for it (decision 0054 point 7): it goes with the organisation.
+    // What plugins keep for it (decision 0009 point 27): it goes with the organisation.
     ...await keptByPlugins(ctx.db, row.id)
   ] }
 }
 
 /**
- * Deletes an organisation for good, with its members and invitations (decision 0054 point 7): the team or an owner.
+ * Deletes an organisation for good, with its members and invitations (decision 0009 point 27): the team or an owner.
  * Not to the trash: what it owned is personal data. FORBIDDEN, NOT_FOUND. Audited with what went, without names.
  */
 export async function deleteOrganisation(ctx: ServiceContext, by: OrganisationActor, id: string): Promise<void> {

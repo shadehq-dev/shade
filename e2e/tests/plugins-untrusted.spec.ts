@@ -7,8 +7,8 @@ import { toasts } from '../helpers.ts'
 import { e2eDatabaseName, e2eRedisPrefix } from '../servers.ts'
 
 /**
- * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason,
- * announced to every container (the `plugins` message, decision 0003 point 3), as `stopUntrustedPlugin` does. Written
+ * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0011): switched off, with the reason,
+ * announced to every container (the `plugins` message, decision 0007 point 3), as `stopUntrustedPlugin` does. Written
  * to the e2e database directly and announced on the run's Redis; `stopUntrustedPlugin` itself is tested in
  * untrusted.test.ts.
  */
@@ -33,7 +33,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
 }
 
 /*
- * Untrusted plugins (decision 0007): allowed by an admin, checked, consented to, installed switched off, set up and
+ * Untrusted plugins (decision 0011): allowed by an admin, checked, consented to, installed switched off, set up and
  * switched on; then it answers visitors from the sandbox (workerd), keeping its own data; finally removed.
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
@@ -53,7 +53,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const consent = page.getByRole('dialog', { name: 'Install greeter?' })
   await expect(consent.getByText('Nobody has checked this plugin\'s code.')).toBeVisible()
   await expect(consent.getByText('Keep its own data')).toBeVisible()
-  // Generated from its capabilities declaration (decision 0008): its route under http.
+  // Generated from its capabilities declaration (decision 0011): its route under http.
   await expect(consent.getByTestId('plugin-install-capability-http')).toContainText('GET /greet (public)')
   await expect(consent.getByTestId('plugin-install-trust')).toContainText('An untrusted plugin: it runs in the sandbox')
   await expect(consent.getByRole('button', { name: 'Install' })).toBeDisabled()
@@ -64,7 +64,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
 
   // Installed, switched off, and it needs its greeting first.
   const card = page.getByTestId('plugin-greeter')
-  // Its trust badge (decision 0007): untrusted, from a sandbox package nobody signed.
+  // Its trust badge (decision 0011): untrusted, from a sandbox package nobody signed.
   await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted')
   await expect(card.getByTestId('plugin-trust')).toHaveAccessibleName('Untrusted: This plugin runs in a sandbox and can only do what you agreed to when installing it.')
   await expect(card.getByText('Needs setup')).toBeVisible()
@@ -122,7 +122,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
 })
 
 /*
- * Signed sandbox packages (decision 0007): with untrusted plugins off, one signed with a key the instance trusts can still be
+ * Signed sandbox packages (decision 0011): with untrusted plugins off, one signed with a key the instance trusts can still be
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
@@ -143,7 +143,7 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
   await consent.getByRole('button', { name: 'Install' }).click()
 
   const card = page.getByTestId('plugin-greeter-signed')
-  // Its trust badge says it stays untrusted, and its popover who signed it (decision 0007).
+  // Its trust badge says it stays untrusted, and its popover who signed it (decision 0011).
   await expect(card.getByTestId('plugin-trust')).toHaveText('Untrusted')
   await card.getByTestId('plugin-trust').click()
   await expect(page.getByTestId('plugin-trust-meaning')).toContainText('This plugin runs in a sandbox and can only do what you agreed to when installing it.')
@@ -157,7 +157,7 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
 })
 
 /*
- * Admin pages described with fields (decision 0007): an untrusted plugin's page in the sidebar, a form SHADE renders;
+ * Admin pages described with fields (decision 0011): an untrusted plugin's page in the sidebar, a form SHADE renders;
  * what is saved lands in the plugin's own kv.
  */
 test('shows the admin page of an uploaded plugin and keeps what is saved for the plugin', async ({ page }) => {
@@ -212,7 +212,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
 })
 
 /*
- * An untrusted plugin's SVG and cache headers (decision 0010 point 22), through the real sandbox: its public GET route
+ * An untrusted plugin's SVG and cache headers (decision 0013 point 18), through the real sandbox: its public GET route
  * declares a cache and answers an SVG with a script and headers of its own; SHADE sets the cache and the SVG's policy,
  * and passes on none of the plugin's own headers.
  */

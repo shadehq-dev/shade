@@ -11,7 +11,7 @@ import { readAdminKvValue, writeAdminKvValue } from '../../kv/server/index.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * Admin pages of untrusted plugins (decision 0007): forms described with fields in the sandbox package, rendered
+ * Admin pages of untrusted plugins (decision 0011): forms described with fields in the sandbox package, rendered
  * by SHADE in the admin, for admins. What is saved goes to the plugin's own kv under `admin:<slug>`, where its
  * code reads it with `shade.kv.get('admin:<slug>')`. No plugin code runs in the admin.
  */

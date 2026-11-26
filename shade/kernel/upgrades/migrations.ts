@@ -5,7 +5,7 @@ import type { Database, DbOrTx } from '../db/client.ts'
 import { snakeName } from '../plugins/names.ts'
 
 /*
- * Schema migrations across core and every plugin (decision 0002 point 6; decision 0049 point 9.2): which ones the
+ * Schema migrations across core and every plugin (decision 0004 point 6; decision 0002 point 9.2): which ones the
  * database still lacks. Core's history is drizzle's `drizzle.__drizzle_migrations`, each plugin's its own
  * `drizzle.__drizzle_migrations_<snake_name>`, so the two never mix.
  */

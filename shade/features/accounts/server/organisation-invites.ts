@@ -15,8 +15,8 @@ import { isConfirmed } from './auth-store.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 
 /*
- * Invitations to an organisation (decision 0054 point 4). An invitation is a membership waiting for an accepted
- * address: its link is a signed link (codes, decision 0055 point 7.8), issued for 7 days and one use, its subject the
+ * Invitations to an organisation (decision 0009 point 24). An invitation is a membership waiting for an accepted
+ * address: its link is a signed link (codes, decision 0002 point 21.8), issued for 7 days and one use, its subject the
  * invitation's id. Accepting needs an account with the invited address, confirmed: following the link proves the
  * address, the account must already have it. The links themselves are the business layer's (codes), which this part
  * can't use: codes lends it how to issue one (`useInviteLinks`) and serves the link's page with `inviteForLink` and
@@ -66,7 +66,7 @@ export async function createInvite(ctx: ServiceContext, organisation: { id: Orga
 }
 
 /**
- * Emails an invitation, in the site's default language, through the email service (decision 0010 point 30: its wording
+ * Emails an invitation, in the site's default language, through the email service (decision 0013 point 23: its wording
  * an admin may edit). Without the API's address there is no link to send: the invitation waits, and inviting again
  * sends it.
  */

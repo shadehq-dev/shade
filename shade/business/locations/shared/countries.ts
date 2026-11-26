@@ -1,5 +1,5 @@
 /*
- * Countries (decision 0055 point 7.3): the ISO 3166-1 alpha-2 codes, with which are member states of the EU. VAT,
+ * Countries (decision 0002 point 21.3): the ISO 3166-1 alpha-2 codes, with which are member states of the EU. VAT,
  * shipping, invoices and the website's structured data all name a country the same way. Browser-safe.
  */
 

@@ -10,7 +10,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('tax (decision 0055 point 7.6)', () => {
+describe('tax (decision 0002 point 21.6)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

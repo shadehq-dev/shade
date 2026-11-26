@@ -7,7 +7,7 @@ import { SHIPPED_ADVISORIES } from '../../../../features/plugin-manager/server/a
 import { approvalChecks, unscopedRules } from '../../../../features/plugin-manager/server/approval-checks.ts'
 
 /*
- * The approval flow's checks (decision 0007 point 6; plugin platform design §2.3 step 2, §8): worked out from the package
+ * The approval flow's checks (decision 0011 point 6; plugin platform design §2.3 step 2, §8): worked out from the package
  * alone, nothing in it runs; information for the admin, each finding acknowledged before approving.
  */
 
@@ -120,7 +120,7 @@ describe('approvalChecks', () => {
     expect(approvalChecks(pkg(), SHIPPED_ADVISORIES).vulnerable?.advisories.map(item => item.bundled)).toEqual(['lodash@4.17.20', 'lodash@4.17.20'])
   })
 
-  it('flags calls of the global fetch and node network modules, past pluginFetch (decision 0008 point 3), not a method named fetch', () => {
+  it('flags calls of the global fetch and node network modules, past pluginFetch (decision 0011 point 13), not a method named fetch', () => {
     const calling = approvalChecks(pkg({
       files: {
         'plugin.mjs': [

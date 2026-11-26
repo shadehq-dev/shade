@@ -3,7 +3,7 @@ import { partOf, resolveIn, type Graph } from './graph.ts'
 import { PARTS, TABLE_GATHERERS, TABLE_OWNERS, type Part } from './map.ts'
 
 /*
- * The table check (decision 0004, point 20.2): a table belongs to the part whose `*.sql.ts` declares it
+ * The table check (decision 0003, point 20.2): a table belongs to the part whose `*.sql.ts` declares it
  * (`export const x = pgTable(...)`), and only that part reads, writes or joins it. An import of another part's table
  * by name, through any path (the front doors re-export tables, so the name is followed through `export … from`,
  * `export *` and `import` + `export` to the file that declares it), in a file that is not a `*.sql.ts` is a finding.

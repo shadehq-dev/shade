@@ -9,9 +9,9 @@ import type { AppEnv } from './env.ts'
 import type { DescribedRoute } from './router.ts'
 
 /*
- * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in
+ * The OpenAPI document of the versioned API (decision 0003), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/account.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
- * export), plus the public and user routes of the plugins that are on (decision 0011), from their manifests. Responses are
+ * export), plus the public and user routes of the plugins that are on (decision 0009), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
 
@@ -65,7 +65,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
 }
 
 /**
- * The public and user routes of the plugins loaded at start that are on (decision 0011), under
+ * The public and user routes of the plugins loaded at start that are on (decision 0009), under
  * `/api/v1/account/<plugin>`: public routes open to anyone, user routes under the `accountSession` scheme. Untrusted plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
@@ -107,8 +107,8 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
     tags: [
       { name: 'Content', description: 'Read published content. Needs a read token: `Authorization: Bearer <token>`.' },
       { name: 'Account', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
-      { name: 'Data', description: 'Manage collections from other systems (decision 0017). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
-      // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0011).
+      { name: 'Data', description: 'Manage collections from other systems (decision 0016). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
+      // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0009).
       ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
         name: pluginTag(plugin.name),
         description: `${plugin.description} Routes under \`accountSession\` need a signed-in user; a request that changes something must come from the site's origin.`
@@ -119,7 +119,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
-        accountSession: { type: 'apiKey', in: 'cookie', name: 'shade_account.session_token', description: 'A user\'s session (decision 0006).' }
+        accountSession: { type: 'apiKey', in: 'cookie', name: 'shade_account.session_token', description: 'A user\'s session (decision 0010).' }
       }
     }
   }
@@ -129,7 +129,7 @@ const COLLECTION_LIST = '/api/v1/content/collections/{slug}'
 const COLLECTION_ENTRY = '/api/v1/content/collections/{slug}/{idOrSlug}'
 
 /**
- * The document as a read token gets it (KA17, decision 0004 point 16): the content API's collection reads answer the
+ * The document as a read token gets it (KA17, decision 0003 point 16): the content API's collection reads answer the
  * published entry of each public collection the token may read (`publicCollectionSchemas`), told apart by
  * `collection`, so a frontend's types can be written from it (`shade-types`). A copy: the document without a token,
  * which shows no instance's content model, is kept as it is.

@@ -6,7 +6,7 @@ const nineToFive = [{ from: '09:00', to: '17:00' }]
 /** Open Monday to Friday, 9 to 5. */
 const weekdays = (exceptions: unknown[] = []): TimeRules => TimeRules.parse({ week: [nineToFive, nineToFive, nineToFive, nineToFive, nineToFive, [], []], exceptions })
 
-describe('time rules (decision 0055 point 7.4)', () => {
+describe('time rules (decision 0002 point 21.4)', () => {
   it('opens the week\'s periods, and nothing on closed rules', () => {
     // 16 November 2026 is a Monday, 21 November a Saturday.
     expect(periodsOn(weekdays(), '2026-11-16')).toEqual(nineToFive)

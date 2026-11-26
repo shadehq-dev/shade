@@ -1,5 +1,5 @@
 /*
- * One `capabilities` declaration (decision 0008): what a plugin may do, each capability required or optional, with
+ * One `capabilities` declaration (decision 0011): what a plugin may do, each capability required or optional, with
  * its parameters, and for each one whether untrusted plugins, trusted plugins or both may have it. Each feature
  * registers the definition of the capabilities it gives (`registerCapability`), so the list grows with the features.
  *

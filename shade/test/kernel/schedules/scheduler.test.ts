@@ -13,7 +13,7 @@ import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
 /*
- * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8, §8), on the memory ports and a
+ * The scheduler (decision 0013 points 12 and 13; plugin platform design §4.5, §4.8, §8), on the memory ports and a
  * test clock: one run per due time across workers, the lease held while a run goes on, plugins that are off skipped,
  * the plugin's own actor, errors reported, and a run whose lease is lost aborted and rolled back. It replaced
  * `startSchedules` (once in kernel/plugins/loader.ts), whose cases are here.
@@ -105,7 +105,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('says a run that met an open breaker waited, without an error (decision 0019 point 13.8)', async () => {
+  it('says a run that met an open breaker waited, without an error (decision 0018 point 13.8)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const onRun = vi.fn()
@@ -119,7 +119,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0019 point 11.3)', async () => {
+  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0018 point 11.3)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const recording = recordSpans()
@@ -200,7 +200,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('skips schedules of a core feature that is switched off, and runs them again when it is on (decision 0004 point 20.5)', async () => {
+  it('skips schedules of a core feature that is switched off, and runs them again when it is on (decision 0003 point 20.5)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const core = vi.fn(async () => {})
@@ -221,7 +221,7 @@ describe('Scheduler', () => {
     }
   })
 
-  it('skips the due times of a feature that is paused too, until it is resumed (decision 0004 point 20.6)', async () => {
+  it('skips the due times of a feature that is paused too, until it is resumed (decision 0003 point 20.6)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const hook = vi.fn(async () => {})
@@ -240,7 +240,7 @@ describe('Scheduler', () => {
     }
   })
 
-  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0002 point 16.8)', async () => {
+  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0004 point 14.8)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const core = vi.fn(async () => {})
@@ -311,7 +311,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('hands a plugin\'s schedule its own actor whatever the context factory gives, and core\'s schedules the factory\'s (decision 0008)', async () => {
+  it('hands a plugin\'s schedule its own actor whatever the context factory gives, and core\'s schedules the factory\'s (decision 0011)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const { db } = fakeDatabase()
@@ -373,7 +373,7 @@ describe('Scheduler', () => {
     expect(await leases.holderOf('schedule:demo.slow')).toBeNull()
   })
 
-  it('removes a schedule while it runs: no new due time, its run in progress called off and rolled back, no error (decision 0008 point 11)', async () => {
+  it('removes a schedule while it runs: no new due time, its run in progress called off and rolled back, no error (decision 0011 point 20)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const onRun = vi.fn()
@@ -435,7 +435,7 @@ describe('Scheduler', () => {
 const at = (name: string, expression: string, run: ScheduledWork['run'], timeZone?: string, plugin?: string): ScheduledWork => ({ name, plugin, timing: { cron: parseCron(expression), timeZone }, run })
 const minute = (time: number) => new Date(time).toISOString().slice(0, 16)
 
-describe('Scheduler: cron schedules (decision 0010 point 17)', () => {
+describe('Scheduler: cron schedules (decision 0013 point 13)', () => {
   it('runs a cron schedule once per due time across workers, in its time zone', async () => {
     const clock = manualClock(Date.parse('2026-10-23T00:00:00Z'))
     const { leases } = memoryCoordination(clock)

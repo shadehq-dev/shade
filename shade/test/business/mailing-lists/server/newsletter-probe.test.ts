@@ -23,7 +23,7 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * The `newsletter-probe` fixture (decision 0010 point 31, batch C4): the newsletter plugin's planned flow, written against
+ * The `newsletter-probe` fixture (decision 0013 point 24, batch C4): the newsletter plugin's planned flow, written against
  * the public plugin SDK only, run end to end through its own routes: double opt-in, one-click unsubscribe, suppression
  * per list. The routes' handlers are called as the dispatcher calls them; the mail goes to a recording driver.
  */

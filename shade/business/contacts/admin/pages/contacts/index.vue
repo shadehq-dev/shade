@@ -6,7 +6,7 @@ import type { Contact } from '../../../shared/contacts'
 definePageMeta({ can: 'private.read' })
 
 /**
- * The People screen (decision 0053 point 6): every person a plugin met by email address, with or without an account.
+ * The People screen (decision 0002 point 24): every person a plugin met by email address, with or without an account.
  * A contact opens with what each plugin keeps about them, in a panel per plugin.
  */
 const { t } = useI18n()

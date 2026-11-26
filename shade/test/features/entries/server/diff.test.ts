@@ -32,7 +32,7 @@ describe('diffEntryData', () => {
   })
 })
 
-// A json field's changes are its check's plugin's to describe (decision 0005): core never reads the value's shape.
+// A json field's changes are its check's plugin's to describe (decision 0008): core never reads the value's shape.
 describe('diffEntryData on a json field', () => {
   const card: FieldDescriptor[] = [{ kind: 'json', name: 'card', label: 'Card', check: 'probe:card' }]
   const content: FieldDescriptor[] = [{ kind: 'json', name: 'content', label: 'Content', check: 'probe:content' }]

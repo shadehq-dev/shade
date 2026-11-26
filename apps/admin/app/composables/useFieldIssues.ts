@@ -6,7 +6,7 @@ import type { ValidationIssue } from '@shadestack/core/schema'
  * issues once; every FieldRenderer below it looks up its own dotted path (`seo.title`, `items.2.label`).
  * The form also provides its current values, so a slug field can follow its `from` field, whether its entry is
  * published (a slug then keeps the value it has), and, when the editor works in another language than the default,
- * which language that is (decision 0005).
+ * which language that is (decision 0008).
  */
 
 /** Editing the text of one of the site's other languages. */

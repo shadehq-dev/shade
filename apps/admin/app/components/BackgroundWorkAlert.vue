@@ -2,7 +2,7 @@
 import type { BackgroundWorkStatus } from '@shadestack/core/schema'
 
 /*
- * "Background work is not running" (decision 0002 point 3, decision 0019): on every screen while no worker container
+ * "Background work is not running" (decision 0004 point 3, decision 0018): on every screen while no worker container
  * has written its heartbeat for two minutes, for every team member; admins also see when the last one came in and
  * from which worker. Never shown on the `all` container role, which runs the background work itself.
  */

@@ -8,7 +8,7 @@ import type { PublishedMedia } from '../shared/media.ts'
 import { media as mediaTable, mediaLocales } from './media.sql.ts'
 
 /*
- * Media as the public read API serves it (decision 0004: media's own shape, read by publishing and by entries'
+ * Media as the public read API serves it (decision 0003: media's own shape, read by publishing and by entries'
  * public reads alike): absolute URLs, alt text in the page's language with the default language's as fallback.
  */
 

@@ -11,7 +11,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe('"Back up now" (decision 0003 point 9, step 3)', () => {
+describe('"Back up now" (decision 0007 point 9, step 3)', () => {
   let test: TestDatabase
   const admin: Actor = { id: '00000000-0000-4000-8000-0000000000a1', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }

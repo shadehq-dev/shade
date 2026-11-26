@@ -43,7 +43,7 @@ export interface BackupScheduleOptions {
 }
 
 /**
- * What backups add to the worker (decision 0003 points 9.1, 9.7 and 9.8), built only where there is a target:
+ * What backups add to the worker (decision 0007 points 9.1, 9.7 and 9.8), built only where there is a target:
  * - `backups.run`: every 5 minutes it looks whether the cron's time came since the last backup began (or since the worker
  *   started) and takes one then, as the system, with the retention saved by an admin. One look at a time across workers
  *   (the scheduler's lease). Why a look and not a cron schedule: an admin changes the cron in the admin, and the worker

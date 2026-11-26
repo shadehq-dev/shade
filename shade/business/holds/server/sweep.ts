@@ -7,7 +7,7 @@ import { holdClaims, holds } from './holds.sql.ts'
 import { lapseClaims } from './waitlists.ts'
 
 /*
- * Holds' sweep (decision 0055 point 7.5): core's schedule `holds.sweep`, every minute. Apart from the holds and the
+ * Holds' sweep (decision 0002 point 21.5): core's schedule `holds.sweep`, every minute. Apart from the holds and the
  * waitlists it works on, so neither imports the other.
  */
 

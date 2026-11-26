@@ -2,7 +2,7 @@
 import type { EditedEntry } from '@shadestack/core/schema'
 
 /**
- * Core's module "Edited lately" (decision 0009 point 22.1): the ten entries changed last, everyone's, that this team member
+ * Core's module "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that this team member
  * may open (the server leaves out the rest, and what is in the trash), each linked to its editor with its collection, who
  * changed it and when.
  */

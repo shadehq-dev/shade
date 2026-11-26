@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-A part of the business layer (decision 0055 point 7.8, batch EB3): a secret bound to one owner (a plugin, or `core`),
+A part of the business layer (decision 0002 point 21.8, batch EB3): a secret bound to one owner (a plugin, or `core`),
 one purpose and one subject, expiring, redeemed atomically under a use limit; signed links served by SHADE from the
 owner's data. Experimental in the plugin SDK until a second, different plugin uses them. Always on.
 
@@ -16,7 +16,7 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   the same text has not expired for that purpose),
   `peekToken`/`peekCode` (`{ subject, left }`, nothing used; null when wrong or expired) and `redeemToken`/`redeemCode`
   (one conditional update under the limit; null for anything that does not work, never why; a link that names a
-  contact confirms it, decision 0053 point 6.3), and `releaseCode` (one use back to the subject that used it, for an
+  contact confirms it, decision 0002 point 24.3), and `releaseCode` (one use back to the subject that used it, for an
   order never paid). A typed secret is tried as chosen first, then in the readable alphabet. Only a keyed hash is kept (HMAC-SHA256): the key is derived once from
   APP_SECRET through the vault (purpose `shade:codes`) and sealed in `provider_settings` row `codes`, which
   `rotate-secrets` reseals with the providers' secrets, so codes outlive a rotation. Retention `codes` (30 days) deletes

@@ -4,11 +4,11 @@ import { accountProfileOf } from '../../../kernel/plugins/account-roles.ts'
 import { registerAccountData, registerCoveredAccountTables } from '../../privacy/server/index.ts'
 
 /*
- * Plugins' profile tables (decision 0011 point 6): what a plugin keeps about an account, one row per account, such as a
+ * Plugins' profile tables (decision 0009 point 16): what a plugin keeps about an account, one row per account, such as a
  * delivery address. The accounts feature part checks and registers them; core finds and exports the rows with the
  * account's data and erases them with the account, so the plugin lists the table in no `personalData` source of its own.
- * A profile is keyed to an account only: what an organisation keeps (decision 0054) or what a plugin keeps about a
- * person without an account (a contact, decision 0053 point 6) is not a profile.
+ * A profile is keyed to an account only: what an organisation keeps (decision 0009) or what a plugin keeps about a
+ * person without an account (a contact, decision 0002 point 24) is not a profile.
  */
 
 /** A loaded plugin's profile table, as the feature part registered it. */
@@ -39,7 +39,7 @@ export function registerAccountProfile(plugin: { name: string, accounts?: unknow
   if (table && column) profiles.set(plugin.name, { plugin: plugin.name, table, column })
 }
 
-// A profile table refers to accounts, and core covers it: the plugin's personal data need not list it (decision 0011).
+// A profile table refers to accounts, and core covers it: the plugin's personal data need not list it (decision 0009).
 registerCoveredAccountTables((plugin) => {
   const profile = accountProfileOf(plugin)
   return profile ? [profile.table] : []

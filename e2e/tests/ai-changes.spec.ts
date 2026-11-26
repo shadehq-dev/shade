@@ -4,7 +4,7 @@ import { headingOf, headingTree } from '../content.ts'
 
 test('looks at a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()
-  // A page (the entry-probe fixture's, decision 0013), an AI user and its MCP token: what an AI client gets from an admin.
+  // A page (the entry-probe fixture's, decision 0012), an AI user and its MCP token: what an AI client gets from an admin.
   const created = await page.request.post('/api/collections/entry-probe-pages', {
     data: { data: { title: `AI review ${stamp}`, slug: `ai-review-${stamp}`, content: headingTree('Welkom') } }
   })

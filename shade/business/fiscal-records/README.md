@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Documents the law keeps (decision 0055 point 7.9, batch EB5; decision 0018 point 3): an invoice, a credit invoice, a
+Documents the law keeps (decision 0002 point 21.9, batch EB5; decision 0017 point 3): an invoice, a credit invoice, a
 receipt. What the plugin SDK's `issueFiscalRecord` in the docs'
 [background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is made of.
 No screen of its own.
@@ -19,7 +19,7 @@ No screen of its own.
     SHADE made for a plugin and only in a transaction (numbering's `nextNumber`); takes the next number, has `render`
     make the document with it, keeps both with `keptUntil`: 00:00 on 1 January of the eighth year after the year of
     issue in the site's time zone (seven whole years, `FISCAL_RETENTION_YEARS`). NOT_FOUND while private files are
-    switched off (decision 0055 point 5: fiscal records follow the `files` switch). A rollback leaves no record and
+    switched off (decision 0002 point 19: fiscal records follow the `files` switch). A rollback leaves no record and
     gives the number back.
   - `fiscalRecordFile(ctx, id)`: one of the plugin's own records with its document, or null.
   - Retention: the fixed kind `fiscal-records`; its purge deletes the records whose `keptUntil` has passed.

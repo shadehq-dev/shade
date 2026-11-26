@@ -6,7 +6,7 @@ import { PluginPackageFile } from '../../shade/features/plugin-manager/shared/pa
 import { signPluginPackage } from '../../shade/plugin-sdk/tools/package.ts'
 
 /*
- * Makes the e2e tests' packages of plugins that build on other plugins (decision 0009), signed with a new key whose
+ * Makes the e2e tests' packages of plugins that build on other plugins (decision 0012), signed with a new key whose
  * private half is not kept:
  *   pnpm --filter @shadestack/e2e exec node fixtures/make-requires-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (REQUIRES_TEST_KEY).
@@ -18,7 +18,7 @@ import { signPluginPackage } from '../../shade/plugin-sdk/tools/package.ts'
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const keys = generatePluginKeys()
 
-const manifest = (fields: Record<string, unknown>) => `export default ${JSON.stringify({ description: 'For the e2e tests of decision 0009', shade: '*', ...fields })}\n`
+const manifest = (fields: Record<string, unknown>) => `export default ${JSON.stringify({ description: 'For the e2e tests of decision 0012', shade: '*', ...fields })}\n`
 const packages = [
   { name: 'shelf', version: '1.2.0', capabilities: { sharedCollections: { need: 'required' as const, params: {}, lines: ['shelf-items'] } } },
   { name: 'reader', version: '0.1.0', requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.create', 'collections.shelf-items.read'] },
@@ -30,7 +30,7 @@ for (const { name, version, requires, capabilities = {}, uses = [] } of packages
     name,
     version,
     shade: '*',
-    description: 'For the e2e tests of decision 0009',
+    description: 'For the e2e tests of decision 0012',
     ...(requires ? { requires } : {}),
     capabilities,
     uses,

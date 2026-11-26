@@ -16,7 +16,7 @@ function weekOf(time: Date): string {
 }
 
 /**
- * Which of the good backups stay (decision 0003 point 9.4): the newest of each of the last `daily` days that have a
+ * Which of the good backups stay (decision 0007 point 9.4): the newest of each of the last `daily` days that have a
  * backup, of the last `weekly` weeks and of the last `monthly` months (UTC; weeks start on Monday). A backup kept by
  * any of the three stays. Newest first in the answer's order is not promised; it is a set of ids.
  */

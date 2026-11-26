@@ -15,7 +15,7 @@ test('a signed-out editor asks for a reset link; a bad link is refused', async (
   await page.getByRole('button', { name: 'Send the link' }).click()
   // The same answer whether the account exists or not.
   await expect(page.getByRole('status')).toContainText('If an account has this address')
-  // Both pages meet WCAG 2.1 AA (decision 0016 point 10), with their answers showing.
+  // Both pages meet WCAG 2.1 AA (decision 0015 point 44), with their answers showing.
   await expectAccessible(page)
 
   await page.goto('/reset-password?token=not-a-real-token-but-long-enough')

@@ -1,5 +1,5 @@
 {
-  "$comment": "Production dependencies of what SHADE ships whose licence is not on the allowed list in scripts/release-gates.mjs, each reviewed by a person: the licence as pnpm lists it, why it is fine, and the day it was reviewed. A review holds only for the licence it names. scripts/release-gates.mjs reads it (decision 0019 point 9).",
+  "$comment": "Production dependencies of what SHADE ships whose licence is not on the allowed list in scripts/release-gates.mjs, each reviewed by a person: the licence as pnpm lists it, why it is fine, and the day it was reviewed. A review holds only for the licence it names. scripts/release-gates.mjs reads it (decision 0018 point 9).",
   "packages": {
     "@img/sharp-win32-x64": {
       "licence": "Apache-2.0 AND LGPL-3.0-or-later",

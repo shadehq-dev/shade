@@ -1,5 +1,5 @@
 /*
- * The plugin SDK's test harness (`@shadestack/plugin-sdk/testing`, decision 0009): a test database and the switches
+ * The plugin SDK's test harness (`@shadestack/plugin-sdk/testing`, decision 0012): a test database and the switches
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
@@ -28,25 +28,25 @@ import { rebuildPage } from '../features/search/server/index.ts'
 import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.ts'
 
 export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
-// Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
+// Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0012).
 export * as tables from '../exports/tables-all.ts'
 export { log } from '../kernel/log.ts'
 export { trace } from '../kernel/trace.ts'
 /**
  * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, events, data sources): the
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
- * context core made for it (decision 0008). `pluginContext(ctx, 'shop')`.
+ * context core made for it (decision 0011). `pluginContext(ctx, 'shop')`.
  */
 export { forPlugin as pluginContext } from '../kernel/context.ts'
 /**
- * The context a plugin's account route gets when `account` calls it (decision 0011), for testing services that give
+ * The context a plugin's account route gets when `account` calls it (decision 0009), for testing services that give
  * account roles: `assignAccountRole` gives only as the account of the request its context was made for.
  * `accountRouteContext(pluginContext(ctx, 'shop'), request.account)`.
  */
 export { accountRouteContext } from '../kernel/context.ts'
 /**
  * A context for a plugin's session route, as the plugin dispatcher hands it for a team member signed in with the cookie
- * (decision 0050 point 11): `sessionRouteContext(pluginContext(memberCtx, 'import'))`, so `startMemberRun` can start a run.
+ * (decision 0010 point 11): `sessionRouteContext(pluginContext(memberCtx, 'import'))`, so `startMemberRun` can start a run.
  */
 export { sessionRouteContext } from '../kernel/context.ts'
 export { createVault } from '../kernel/vault.ts'
@@ -60,17 +60,17 @@ export function setPluginLocales(plugin: string, dir: string): void {
 }
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
 export { stubPluginNetwork } from '../features/plugin-manager/server/network.ts'
-// The country of an IP address from a test's own data (decision 0055 point 7.3): `stubIpCountries(packIpCountries(csv, month))`,
+// The country of an IP address from a test's own data (decision 0002 point 21.3): `stubIpCountries(packIpCountries(csv, month))`,
 // and the shipped data again with null.
 export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryData } from '../business/locations/server/ip-countries.ts'
-// VIES from a test's own stand-in for the connection (decision 0055 point 7.6): `stubVies({ send })`, and `stubVies({})` after.
+// VIES from a test's own stand-in for the connection (decision 0002 point 21.6): `stubVies({ send })`, and `stubVies({})` after.
 export { setTaxSeams as stubVies } from '../business/tax/server/vies.ts'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
 export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
-// What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0018 point 6).
+// What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0017 point 6).
 export { folderProblems } from '../exports/plugins-all.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
@@ -108,7 +108,7 @@ export {
   updatePluginSettings
 } from '../exports/core.ts'
 
-// What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
+// What the read API's manifest part and the paths registry need in a plugin's tests (decision 0012): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
 export { createPreviewTokens, getPublicSite, readPluginModel, updateSettings, uploadMedia } from '../exports/core.ts'
 export { followPublicPaths } from '../features/paths/server/moves.ts'
@@ -116,12 +116,12 @@ export { pluginReader } from '../kernel/actor.ts'
 export { sendDueNotifications } from '../features/notify/server/index.ts'
 export { setChannelSeams } from '../features/channels/server/index.ts'
 
-// A plugin's jobs (decision 0003 point 8.4) run in its tests as the worker runs them: every due job, one try each.
+// A plugin's jobs (decision 0007 point 8.4) run in its tests as the worker runs them: every due job, one try each.
 export { runQueuedJobs } from '../features/queue/server/queue.ts'
 
 /**
  * What SHADE's signed link at `url` (as a plugin's mail holds it) shows, or does when the person presses its button
- * (`followLink`, with the option chosen): the same `LinkView` its page shows (decision 0055 point 7.8). Experimental.
+ * (`followLink`, with the option chosen): the same `LinkView` its page shows (decision 0002 point 21.8). Experimental.
  */
 export async function openLink(ctx: ServiceContext, url: string): Promise<LinkView> {
   return viewLink(ctx, linkFields(url))
@@ -146,7 +146,7 @@ export interface ProcessRunOnce {
 }
 
 /**
- * Fills the search index of a collection from its entries now (decision 0005 point 12): in an instance a queued job does it
+ * Fills the search index of a collection from its entries now (decision 0008 point 12): in an instance a queued job does it
  * seconds after a change, which a test does not wait for. Call it after creating, saving or publishing entries and
  * before searching them (`search` on a collection list, the content API's search).
  */
@@ -157,7 +157,7 @@ export async function indexSearch(ctx: ServiceContext, collection: string): Prom
 }
 
 /**
- * Runs one of a plugin's processes once, in this thread, as the worker would (decision 0010 point 16): as the plugin's
+ * Runs one of a plugin's processes once, in this thread, as the worker would (decision 0013 point 12): as the plugin's
  * own actor, with a signal that aborts after `forMs` (default 100), then waits its `stopTimeoutMs` (from the manifest's
  * `process` capability, default 10 000) for it to return. For a plugin's own tests: that its process does its work as
  * its own actor, and honours its signal. `runProcessOnce(ctx, plugin, 'presence', { forMs: 1000 })`.
@@ -168,7 +168,7 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
   const stop = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  // The process's own connections, as its thread has them (decision 0010 point 28); closed when it stops, however it ended.
+  // The process's own connections, as its thread has them (decision 0014 point 13); closed when it stops, however it ended.
   const own = withProcessConnections(asPlugin(ctx, plugin.name))
   const result = process.run(own.ctx, stop.signal).then(
     (): ProcessRunOnce => ({ ended: stop.signal.aborted ? 'stopped' : 'ended' }),
@@ -281,7 +281,7 @@ export interface FakeProgramHost {
 }
 
 /**
- * A stand-in for the host of the client's programs (decision 0002 point 14), for a plugin's tests of its `callProgram` calls:
+ * A stand-in for the host of the client's programs (decision 0006 point 2), for a plugin's tests of its `callProgram` calls:
  * each service named is approved in the test database and running on the host, and answers what its function says (an
  * echo of the method and path by default). The plugin's `programs` capability still decides what it may call.
  * `const fake = await fakeProgramHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then

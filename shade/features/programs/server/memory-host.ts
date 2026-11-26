@@ -1,7 +1,7 @@
 import { ProgramHostError, type HostedProgram, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramMetricSample } from '../../../kernel/ports.ts'
 
 /*
- * A host in memory for tests (decision 0002 point 14): what shade-programs keeps and answers, without Docker. A started program
+ * A host in memory for tests (decision 0006 point 2): what shade-programs keeps and answers, without Docker. A started program
  * runs at once; a call answers what `answer` says (an echo by default); personal data is what `kept` holds, by email
  * address or user id; the token each start brought is in `tokens`, its log lines in `logs` and its samples in
  * `samples`. `failNext` makes the next request fail with the host's error, as a host that is down or refuses.

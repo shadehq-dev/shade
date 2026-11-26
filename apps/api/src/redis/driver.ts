@@ -9,7 +9,7 @@ import { createMessages } from './messages.ts'
 import { createQueue } from './queue.ts'
 
 /*
- * The Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): builds the kernel's six ports for work
+ * The Redis driver (decision 0007 point 3; plugin platform design §4.2, §4.5): builds the kernel's six ports for work
  * in flight from one Redis client, plus a second connection for subscriptions: one module per port (leases, queue,
  * messages, counters, cache, breakers), composed here. With them, the only place a Redis client is imported (`pnpm lint` keeps
  * `ioredis` out of everything else).
@@ -18,7 +18,7 @@ import { createQueue } from './queue.ts'
  * `lease:<name>:token`, the fencing token), `once:<name>` (done once: `once:schedule:<schedule>:<due time>`),
  * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>` (and
  * `cache-group:<name>`, a group of cache keys by write time),
- * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0019 point 13);
+ * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0018 point 13);
  * messages go on the channels `<prefix>msg:<channel>`.
  *
  * Neither connection opens before it is used: start-up connects with `ping` (bootstrap/start.ts).

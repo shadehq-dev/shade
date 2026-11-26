@@ -1,5 +1,5 @@
 /*
- * Each plugin's health as the Plugins page shows it (decision 0010 point 23; plugin platform design §5 item 4): what
+ * Each plugin's health as the Plugins page shows it (decision 0013 point 19; plugin platform design §5 item 4): what
  * SHADE measured beside the plugin's own check, from `GET /api/plugins/health`. Browser-safe.
  */
 
@@ -29,11 +29,11 @@ export interface PluginHealth {
     schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
     /** Errors SHADE recorded for it in this hour and the hour before (its routes, hooks, schedules, processes, sandbox). */
     errors: number
-    /** Warnings SHADE recorded for it in the same two hours: shown apart, never a problem (decision 0019 point 2). */
+    /** Warnings SHADE recorded for it in the same two hours: shown apart, never a problem (decision 0018 point 2). */
     warnings: number
     /** Its webhook events that did not get through after all their tries, waiting for Send again. */
     failedWebhooks: number
-    /** Its jobs that gave up after all their tries in the last 7 days (decision 0003 point 8). */
+    /** Its jobs that gave up after all their tries in the last 7 days (decision 0007 point 8). */
     failedJobs: number
   }
   /** Its own check's last answer; `null` when it has none, or it has not run yet. */

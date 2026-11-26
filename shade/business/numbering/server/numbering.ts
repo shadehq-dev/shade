@@ -6,7 +6,7 @@ import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { numberSeries } from './numbering.sql.ts'
 
 /*
- * Numbering (decision 0055 point 7.7): gap-free series per plugin per year, such as an invoice series
+ * Numbering (decision 0002 point 21.7): gap-free series per plugin per year, such as an invoice series
  * (`2026-0001`, `2026-0002`…). A number is taken in the caller's transaction: it is only used once that commits, and a
  * rollback returns it, so a series never has a gap or a number twice.
  */

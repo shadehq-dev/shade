@@ -20,7 +20,7 @@ import { column } from './model.ts'
  * check, the owner's save checks, the references that must exist and a published slug that is free.
  */
 
-/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0004 point 19). */
+/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0003 point 19). */
 export const underData = (error: z.ZodError): ValidationIssue[] =>
   (fromZodError(error).issues ?? []).map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' }))
 
@@ -34,7 +34,7 @@ interface ValidateOptions {
 
 /**
  * Validates entry data: the collection's Zod schema in `mode`, then every json field with its plugin's check
- * (decision 0005): the value each gives back replaces the input. `ctx` is the caller's; `db` is where to read (a
+ * (decision 0008): the value each gives back replaces the input. `ctx` is the caller's; `db` is where to read (a
  * publish's transaction). Throws VALIDATION with every issue.
  */
 export async function validateData(ctx: ServiceContext, db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', options: ValidateOptions = {}): Promise<Data> {

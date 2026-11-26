@@ -36,7 +36,7 @@ describe('importedModules', () => {
   })
 })
 
-describe('a package’s list of what it can do, against its manifest (decision 0008)', () => {
+describe('a package’s list of what it can do, against its manifest (decision 0011)', () => {
   it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
     const dir = fileURLToPath(new URL('../../../testing/fixtures/plugins/account-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
@@ -49,7 +49,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
       accounts: { need: 'required', params: {}, lines: ['route DELETE /notes/:id', 'route GET /members/ping (ping)', 'route GET /tasks (tasks.read)', 'route POST /notes', 'route POST /roles (tasks.manage)', 'table account_probe_notes', 'table account_probe_profiles'] }
     })
     expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, hiding))).toBe(true)
-    // A declaration that hides an ability of a role, what a role can give, or a shared role (decision 0011).
+    // A declaration that hides an ability of a role, what a role can give, or a shared role (decision 0009).
     expect(accounts.lines).toEqual(expect.arrayContaining(['role keeper can give helper', 'role keeper per places', 'role keeper: tasks.manage', 'role keeper: tasks.read', 'role helper: tasks.read', 'role member: ping', 'shared role helper']))
     const quiet = { ...pkg, capabilities: { ...pkg.capabilities, accounts: { ...accounts, lines: accounts.lines.filter(line => !['role keeper can give helper', 'role keeper: tasks.manage', 'shared role helper'].includes(line)) } } }
     expect(unlistedCapabilities(dev!.plugin, quiet).capabilities).toEqual({ accounts: { need: 'required', params: {}, lines: ['role keeper can give helper', 'role keeper: tasks.manage', 'shared role helper'] } })
@@ -62,7 +62,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { ...pkg.capabilities, schedule: { need: 'required', params: {}, lines: ['sync'] } } })).toEqual({ capabilities: {}, uses: [] })
   }, 60_000)
 
-  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0008)', async () => {
+  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0011)', async () => {
     const dir = fileURLToPath(new URL('../../../testing/fixtures/plugins/content-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
@@ -77,7 +77,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, uses: ['collections.entry-probe-posts.read'] })).toEqual({ capabilities: {}, uses: ['collections.entry-probe-posts.create'] })
   }, 60_000)
 
-  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)', async () => {
+  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0012)', async () => {
     const dir = fileURLToPath(new URL('../../../testing/fixtures/plugins/slot-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
@@ -108,7 +108,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       version: '0.0.1',
       pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugins/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
-      // Its places on the dashboard, in the entry editor and on Settings (decision 0009): none.
+      // Its places on the dashboard, in the entry editor and on Settings (decision 0012): none.
       sidebarGroup: null,
       widgets: [],
       panels: [],
@@ -135,7 +135,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       expect(() => pluginPackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
     }
     expect(() => pluginPackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
-    // A plugin acting as itself is nobody signed in (decision 0008).
+    // A plugin acting as itself is nobody signed in (decision 0011).
     expect(() => pluginPackageFile(as('plugin'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
@@ -147,7 +147,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   })
 })
 
-describe('plugin packages with full access (decision 0007)', () => {
+describe('plugin packages with full access (decision 0011)', () => {
   let test: TestDatabase
   let pkg: PluginPackage
   const keys = generatePluginKeys()
@@ -191,7 +191,7 @@ describe('plugin packages with full access (decision 0007)', () => {
       signedBy: 'rg-digital',
       replaces: null,
       previousVersion: null,
-      // What the consent screen lists (decision 0008), generated from its capabilities: a new install asks for all of it.
+      // What the consent screen lists (decision 0011), generated from its capabilities: a new install asks for all of it.
       capabilities: { http },
       consent: {
         plugin: 'dev-probe',
@@ -204,20 +204,20 @@ describe('plugin packages with full access (decision 0007)', () => {
       uses: [],
       newUses: [],
       asksForMore: true,
-      // Where it shows in the admin besides its pages (decision 0009): nowhere.
+      // Where it shows in the admin besides its pages (decision 0012): nowhere.
       adminPlaces: {},
       newAdminPlaces: {},
-      // It builds on no other plugin (decision 0009).
+      // It builds on no other plugin (decision 0012).
       requires: [],
       sharedUses: [],
       // A new install: nothing changed since an installed version (batch UP1).
       changelog: []
     })
-    // A capability this SHADE doesn't know could not be shown: refused, even when signed (decision 0008: strict).
+    // A capability this SHADE doesn't know could not be shown: refused, even when signed (decision 0011: strict).
     await expect(inspectPluginPackage(ctx(), signed({ capabilities: { http, mindReading: { need: 'required', params: {}, lines: [] } } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0008)', async () => {
+  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0011)', async () => {
     // Without the admin agreeing to its public route, nothing is installed.
     // Trusting it is agreed in the call, whoever calls (review API 4).
     await expect(installPluginPackage(ctx(), signed(), { accepted: { capabilities: { http: { on: true } } } } as never)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptTrusted', message: 'Agree to trust this plugin' }] })
@@ -247,7 +247,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     await installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: true } } }))
     expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
-    // What was agreed to is the plugin's capabilities' state (decision 0008).
+    // What was agreed to is the plugin's capabilities' state (decision 0011).
     expect(await test.db.select({ capability: tables.pluginCapabilities.capability, state: tables.pluginCapabilities.state }).from(tables.pluginCapabilities)).toEqual([{ capability: 'http', state: 'active' }])
 
     // The same capabilities as the installed version: nothing new to agree to.
@@ -282,7 +282,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect((await test.db.select({ capability: tables.pluginCapabilities.capability }).from(tables.pluginCapabilities)).map(row => row.capability)).toEqual(['http'])
   })
 
-  it('asks again when an update’s own actor may do more (decision 0008)', async () => {
+  it('asks again when an update’s own actor may do more (decision 0011)', async () => {
     const grants = signed({ version: '0.0.4', uses: ['collections.posts.read', 'media.read'] })
     expect(await inspectPluginPackage(ctx(), grants)).toMatchObject({ asksForMore: true, newUses: ['collections.posts.read', 'media.read'] })
     await expect(installPluginPackage(ctx(), grants, trusting())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.read' }] })
@@ -295,7 +295,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('asks again when an update adds a user role, an ability of one, or widens what a role can give (decision 0011)', async () => {
+  it('asks again when an update adds a user role, an ability of one, or widens what a role can give (decision 0009)', async () => {
     const http = { need: 'required' as const, params: {}, lines: ['GET /hello (public)'] }
     const accounts = (lines: string[]) => ({ need: 'required' as const, params: {}, lines })
     const staff = ['role staff', 'role staff per locations', 'role staff: bookings.read']
@@ -314,7 +314,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0009)', async () => {
+  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0012)', async () => {
     const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
     expect(await inspectPluginPackage(ctx(), places)).toMatchObject({
       previousVersion: '0.0.2',
@@ -326,7 +326,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     // Run with the editor's own rights, they reach no new data: nothing more to agree to.
     expect(await installPluginPackage(ctx(), places, trusting())).toMatchObject({ version: '0.0.7' })
     expect(await inspectPluginPackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['forms'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
-    // The adminPlaces entry of the declaration is for information too: new places ask nothing (decision 0008).
+    // The adminPlaces entry of the declaration is for information too: new places ask nothing (decision 0011).
     const declared = signed({ version: '0.0.8', capabilities: { ...pkg.capabilities, adminPlaces: { need: 'required', params: {}, lines: ['widgets to-ship', 'widgets today'] } } })
     expect(await inspectPluginPackage(ctx(), declared)).toMatchObject({ asksForMore: false })
     // A list of a kind this SHADE doesn't know could not be shown: refused.
@@ -335,7 +335,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)', async () => {
+  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0012)', async () => {
     // Packages that declare only what these checks look at: the collections they share and their own actor's uses.
     const declaring = (changes: Partial<PluginPackage>, shared: string[] = []) =>
       signed({ capabilities: shared.length ? { sharedCollections: { need: 'required', params: {}, lines: shared } } : {}, uses: [], ...changes })
@@ -398,7 +398,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     await removePluginPackage(ctx(), 'shelf')
   })
 
-  it('refuses an update that closes a cycle of requirements, which the next start would leave out whole (decision 0009)', async () => {
+  it('refuses an update that closes a cycle of requirements, which the next start would leave out whole (decision 0012)', async () => {
     const declaring = (changes: Partial<PluginPackage>) => signed({ capabilities: {}, uses: [], ...changes })
     await installPluginPackage(ctx(), declaring({ name: 'loop-b', version: '1.0.0' }), trusting())
     await installPluginPackage(ctx(), declaring({ name: 'loop-a', version: '1.0.0', requires: { 'loop-b': '^1.0.0' } }), trusting())
@@ -411,7 +411,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     await removePluginPackage(ctx(), 'loop-b')
   })
 
-  it('refuses an update whose data migrations it must find done are not, so the version installed keeps running (decision 0049 point 9.2)', async () => {
+  it('refuses an update whose data migrations it must find done are not, so the version installed keeps running (decision 0002 point 9.2)', async () => {
     const declaring = (changes: Partial<PluginPackage>) => signed({ capabilities: {}, uses: [], ...changes })
     const contracting = declaring({ name: 'ledger', version: '2.0.0', contractAfter: { prices: 2 } })
     // A first install has no data of its own to wait for.
@@ -433,7 +433,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     }
   })
 
-  it('refuses the name of an untrusted plugin installed since this process started (decision 0007)', async () => {
+  it('refuses the name of an untrusted plugin installed since this process started (decision 0011)', async () => {
     // In untrusted_plugins, not yet in this process's catalog: a sandbox upload another container took.
     await test.db.insert(tables.untrustedPlugins).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
     try {
@@ -451,7 +451,7 @@ describe('plugin packages with full access (decision 0007)', () => {
     expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
   })
 
-  it('works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0007)', async () => {
+  it('works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0011)', async () => {
     // At start, each package that still checks out with the trust `trustOf` worked out: the Plugins page's badge.
     expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).trust).toEqual({ 'dev-probe': { level: 'trusted', by: 'signature', key: 'rg-digital' } })
     expect((await pluginPackagesForStart(test.db, [])).trust).toEqual({})

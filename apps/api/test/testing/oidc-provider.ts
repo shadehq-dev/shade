@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
 
 /*
- * A stand-in OpenID Connect provider for the team's sign-in tests (decision 0006 point 18): discovery, a signing key
+ * A stand-in OpenID Connect provider for the team's sign-in tests (decision 0009 point 10): discovery, a signing key
  * published as a JWKS, and a token endpoint that answers a code with an RS256 ID token. It runs on this machine over
  * http, as a Keycloak realm (`/realms/team`). For tests only.
  */

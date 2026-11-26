@@ -5,20 +5,20 @@ code it describes.
 
 What [Personal data per person](https://docs.shadehq.dev/guide/people-and-security/privacy) and the plugin SDK's
 [contacts](https://docs.shadehq.dev/developers/plugins/background-and-services) in the docs are made of in the code
-(decision 0053 point 6, batch C12b), and its tests. A part of the business layer (`shade/business/`, decision 0055
-point 7.1): always on, used by foundation's parts never, by the mailing lists and everything above.
+(decision 0002 point 24, batch C12b), and its tests. A part of the business layer (`shade/business/`, decision 0002
+point 21.1): always on, used by foundation's parts never, by the mailing lists and everything above.
 
 ## Code
 
 - Table: `server/contacts.sql.ts`, `contacts`: one row per email address a plugin met (normalised, unique),
   `confirmed_at`, `language` (last used) and `account_id` (the user account, set to null when it goes). Room for a
-  confirmed phone number later (notify's notification methods, 0053 point 6.7): a second column, not a second kind of contact.
+  confirmed phone number later (notify's notification methods, 0002 point 24.7): a second column, not a second kind of contact.
 - Service: `server/contacts.ts`:
   - `findOrAddContact(ctx, { email, language })`: the contact's id, added when new, the same answer either way; never
     confirms or links anything (anyone can type an address). The SDK exports it.
   - `confirmContact(ctx, id)`: a plugin proved the address (appointments' confirm link). The SDK exports it.
   - `confirmAccountContact(db, account)`: registered with the accounts part's `onAccountSignIn`, so signing in with a
-    confirmed address confirms the contact of that address and links it to the account (0053 point 6.3).
+    confirmed address confirms the contact of that address and links it to the account (0002 point 24.3).
   - `findOrAddContacts(db, emails)`, `contactIdOf(db, email)`, `contactIdsByEmail(db, emails)` and
     `contactEmail(column)` (the address as an SQL expression): for the business parts whose tables refer to a contact
     (the mailing lists), through the front door `server/index.ts`.

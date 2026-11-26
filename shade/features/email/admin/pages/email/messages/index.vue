@@ -5,7 +5,7 @@ import { EMAIL_TEMPLATE_GROUPS, type EmailTemplateView } from '../../../../share
 definePageMeta({ can: 'settings.update' })
 
 /**
- * The wording of core's emails (decision 0010 point 30): every email SHADE sends with editable text, grouped, and which
+ * The wording of core's emails (decision 0013 point 23): every email SHADE sends with editable text, grouped, and which
  * languages an admin edited. Opening one edits it.
  */
 const { t, locale } = useI18n()
@@ -15,7 +15,7 @@ useSeoMeta({ title: () => t('email.messages.title') })
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const groups = computed(() => EMAIL_TEMPLATE_GROUPS.map(group => ({ group, items: data.value.items.filter(item => item.group === group) })).filter(entry => entry.items.length))
-// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language or else English; core's by this screen's texts.
+// A plugin's email is named by the plugin (decision 0013 point 25), in the admin's language or else English; core's by this screen's texts.
 const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
 const editedIn = (item: EmailTemplateView) => item.order.filter(language => item.languages[language]?.edited)
 </script>

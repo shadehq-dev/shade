@@ -2,9 +2,9 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Custom roles (decision 0006): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
+ * Custom roles (decision 0010): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
  * gives it to an editor; that editor sees and may do only that. The posts and pages are the entry-probe fixture's
- * (decision 0013).
+ * (decision 0012).
  */
 test('a custom role gives an editor exactly the chosen actions', async ({ page, browser }) => {
   const stamp = Date.now()
@@ -72,7 +72,7 @@ test('says when someone else changed the role meanwhile, and reloads it (concurr
 })
 
 /*
- * Every role in one place (decision 0050 points 3 and 7): the built-in roles read only, and "Why can't they?" answering
+ * Every role in one place (decision 0010 points 3 and 7): the built-in roles read only, and "Why can't they?" answering
  * with decide's reason for a team member and an action.
  */
 test('shows the built-in roles read only, and says why a member can\'t do something', async ({ page }) => {

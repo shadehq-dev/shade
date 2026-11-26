@@ -25,7 +25,7 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * Bulk mail rules (decision 0010 point 31, batch C4): double opt-in with proof, List-Unsubscribe with one click,
+ * Bulk mail rules (decision 0013 point 24, batch C4): double opt-in with proof, List-Unsubscribe with one click,
  * suppression per list, and the wall between bulk and transactional mail. The probe plugin's HTTP flow is in
  * apps/api/test/http/controllers/plugins.newsletter.test.ts.
  */
@@ -94,7 +94,7 @@ describe('bulk mail rules', () => {
     expect(sent[0]!.headers).toBeUndefined()
     const pending = await rowOf('ann@example.org')
     expect(pending).toMatchObject({ status: 'pending', consentText: CONSENT, source: '/newsletter', confirmedAt: null })
-    // The list keeps the person's contact (decision 0055 point 7.1), unconfirmed until they follow the link.
+    // The list keeps the person's contact (decision 0002 point 21.1), unconfirmed until they follow the link.
     const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
     expect(contact).toMatchObject({ email: 'ann@example.org', confirmedAt: null })
     expect(pending.requestedAt.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000)
@@ -107,7 +107,7 @@ describe('bulk mail rules', () => {
 
     expect(await confirmBulkSubscription(news(), { token: confirmTokenOf(sent[0]!) })).toEqual({ list: 'launch', address: 'ann@example.org', contactId: pending.contactId })
     const confirmed = await rowOf('ann@example.org')
-    // Following the link proved the address: the contact is confirmed too (decision 0053 point 6).
+    // Following the link proved the address: the contact is confirmed too (decision 0002 point 24).
     const [proved] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
     expect(proved!.confirmedAt).toBeInstanceOf(Date)
     expect(confirmed).toMatchObject({ status: 'confirmed', consentText: CONSENT })

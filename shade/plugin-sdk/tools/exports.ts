@@ -6,7 +6,7 @@ import * as z from 'zod'
 
 /*
  * What each of the SDK's entry points exports, values and types, as TypeScript sees it: the names `sdk.test.ts` holds
- * against the contract (decision 0009). Types count: a plugin's code names them as much as functions. For tests and
+ * against the contract (decision 0012). Types count: a plugin's code names them as much as functions. For tests and
  * the contract's tools only, never at runtime (it needs TypeScript).
  */
 

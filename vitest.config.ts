@@ -31,7 +31,7 @@ const tests = only === undefined ? '' : only === '.' ? 'test/' : `${only}/test/`
  * - `unit`: no database, seconds (`pnpm test:unit`);
  * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL, and the Redis
  *   driver's, on the test Redis or SHADE_TEST_REDIS_URL.
- * The frontend kit's tests are shade-frontend's (decision 0020 point 5.6).
+ * The frontend kit's tests are shade-frontend's (decision 0016 point 12.6).
  * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
  * `pnpm test:changed`. One package: `pnpm --filter <name> test`; the packages a branch changed and those that depend on
  * them: `pnpm test:affected` (scripts/test-affected.mjs).

@@ -12,13 +12,13 @@ import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fix
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Background data migrations (decision 0002 point 6.1): registered, queued at the worker's start, run a batch per job with
+ * Background data migrations (decision 0004 point 6.1): registered, queued at the worker's start, run a batch per job with
  * the cursor carried over, resumable, one at a time, paused and retried from Settings. Postgres.
  */
 
 const ID = 'core:fill-probe'
 
-describe('background data migrations (decision 0002 point 6.1)', () => {
+describe('background data migrations (decision 0004 point 6.1)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -160,7 +160,7 @@ describe('background data migrations (decision 0002 point 6.1)', () => {
     expect(await row()).toMatchObject({ state: 'failed', attempts: DATA_MIGRATION_RETRIES + 1, lastError: 'The price list is not there yet', processed: 0 })
     expect((await row())!.finishedAt).not.toBeNull()
     expect(await runBatches()).toBe(0)
-    // A failed task shows in its feature's health (decision 0004 point 20.6) until an admin retries it.
+    // A failed task shows in its feature's health (decision 0003 point 20.6) until an admin retries it.
     const since = new Date(Date.now() - 60_000)
     expect(await failedJobsOfFeature(test.db, 'data-migrations', since)).toBe(1)
 

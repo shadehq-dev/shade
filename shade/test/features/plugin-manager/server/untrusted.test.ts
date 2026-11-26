@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -42,7 +42,7 @@ const builtIn = definePlugin({
   name: 'billing',
   version: '1.0.0',
   description: 'Sends invoices.',
-  // Read models (decision 0013), which core serves under the plugin's prefix: /api/v1/content/billing/…
+  // Read models (decision 0012), which core serves under the plugin's prefix: /api/v1/content/billing/…
   read: {
     routes: [
       { path: '/invoices', summary: 'Its query back', handler: async (_ctx, request) => ({ query: request.query }) },
@@ -87,7 +87,7 @@ describe('the plugin file', () => {
     expect(issues({ extra: true }).length).toBeGreaterThan(0)
   })
 
-  it('reads format version 2 only, which hears events in on (decision 0051)', () => {
+  it('reads format version 2 only, which hears events in on (decision 0014)', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ on: ['entries.entry.published'] })).toEqual([])
     expect(issues({ on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the plugin itself')
@@ -101,7 +101,7 @@ describe('the plugin file', () => {
   })
 })
 
-describe('a sandbox package\'s schedules (decision 0008 point 11)', () => {
+describe('a sandbox package\'s schedules (decision 0011 point 20)', () => {
   const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
   const every = (name: string, intervalMinutes: number) => ({ name, intervalMinutes })
 
@@ -157,7 +157,7 @@ describe('uploaded plugins', () => {
   beforeEach(async () => {
     setUntrustedPlugins([])
     await test.db.delete(tables.untrustedPlugins)
-    // kv is every plugin's table, kept apart from the untrusted plugins' rows (decision 0010 point 18).
+    // kv is every plugin's table, kept apart from the untrusted plugins' rows (decision 0013 point 14).
     await test.db.delete(tables.pluginKvData)
     await test.db.delete(tables.plugins)
     await test.db.delete(tables.untrustedPluginSettings)
@@ -175,7 +175,7 @@ describe('uploaded plugins', () => {
     await refreshPluginSwitch(test.db)
   }
 
-  /** Switched on, settings or not: the bridge answers only a plugin that is on (decision 0007). */
+  /** Switched on, settings or not: the bridge answers only a plugin that is on (decision 0011). */
   async function switchOn(name = 'weather') {
     await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
     await refreshPluginSwitch(test.db)
@@ -227,7 +227,7 @@ describe('uploaded plugins', () => {
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] })
   })
 
-  it('adds admin pages described with fields, saved into its own storage (decision 0007)', async () => {
+  it('adds admin pages described with fields, saved into its own storage (decision 0011)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const withPage = file({
       capabilities: declared({ adminPages: {} }),
@@ -275,7 +275,7 @@ describe('uploaded plugins', () => {
     await expect(getUntrustedPluginPage(as('editor'), 'weather', 'stations')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0007)', async () => {
+  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0011)', async () => {
     expect(await getUntrustedPluginSettings(as())).toEqual({ allowUntrusted: false, trustedKeys: ['rg-digital'] })
     const signed = signPluginFile(file(), keys.privateKeyPem, 'rg-digital')
     await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -302,7 +302,7 @@ describe('uploaded plugins', () => {
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.untrusted).toMatchObject({ signedBy: null })
   })
 
-  it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0007)', async () => {
+  it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0011)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
@@ -387,7 +387,7 @@ describe('uploaded plugins', () => {
     expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
   })
 
-  it('gives an untrusted plugin realtime updates of its routes, and notifications to the admins only (decision 0008 point 12)', async () => {
+  it('gives an untrusted plugin realtime updates of its routes, and notifications to the admins only (decision 0011 point 21)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const limit = { limit: 60, windowMs: 60_000 }
     // A realtime topic only on a GET route, from the route's own :params, never cached.
@@ -478,7 +478,7 @@ describe('uploaded plugins', () => {
     expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])
   })
 
-  it('answers no bridge call of a plugin that is off, though its sandbox has not stopped it yet (decision 0007)', async () => {
+  it('answers no bridge call of a plugin that is off, though its sandbox has not stopped it yet (decision 0011)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
@@ -511,7 +511,7 @@ describe('uploaded plugins', () => {
     }
   })
 
-  it('forgets its planned notifications when removed: installed again under its name, none of them is sent (decision 0007)', async () => {
+  it('forgets its planned notifications when removed: installed again under its name, none of them is sent (decision 0011)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file({ capabilities: declared({ notify: { methods: ['email'] } }) }), confirm: 'weather' })
     await reload()
@@ -531,7 +531,7 @@ describe('uploaded plugins', () => {
     }
   })
 
-  it('asks the sandbox for its own health check only when its package says it has one (decision 0010 point 23)', async () => {
+  it('asks the sandbox for its own health check only when its package says it has one (decision 0013 point 19)', async () => {
     const asked: string[] = []
     const sandbox = { ...noSandbox, health: async (name: string) => (asked.push(name), { ok: false, note: 'The forecast service is down' }) }
     const withCheck = untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ health: true })), createdAt: new Date() }, sandbox)
@@ -541,7 +541,7 @@ describe('uploaded plugins', () => {
     expect(SandboxPackageFile.safeParse(file({ health: 'yes' })).success).toBe(false)
   })
 
-  it('hears the events of its on list in their ids view, posted to its sandbox, with the subscribe capability (decision 0051)', async () => {
+  it('hears the events of its on list in their ids view, posted to its sandbox, with the subscribe capability (decision 0014)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const v2 = (on: string[]) => file({ on, capabilities: declared({ subscribe: {} }) })
     // Each event a line of the consent; an event heard immediately only is refused, as is hearing without the capability.
@@ -582,7 +582,7 @@ describe('uploaded plugins', () => {
     }
   })
 
-  it('shows its schedules on the consent, asks again for a new or changed one, and runs each in its sandbox (decision 0008 point 11)', async () => {
+  it('shows its schedules on the consent, asks again for a new or changed one, and runs each in its sandbox (decision 0011 point 20)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const hourly = { schedules: [{ name: 'refresh', intervalMinutes: 60 }], capabilities: declared({ schedule: {} }) }
     // A schedule needs the schedule capability declared, as a route needs http.
@@ -607,13 +607,13 @@ describe('uploaded plugins', () => {
     expect(asked).toEqual(['weather refresh'])
   })
 
-  it('refuses more than 5 schedules at the loader too, the second wall (decision 0008 point 11)', async () => {
+  it('refuses more than 5 schedules at the loader too, the second wall (decision 0011 point 20)', async () => {
     const many = Array.from({ length: 6 }, (_, index) => ({ name: `run-${index}`, intervalMs: 3_600_000, run: async () => {} }))
     const plugin = { ...untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ capabilities: declared({ schedule: {} }) })), createdAt: new Date() }, noSandbox), schedules: many }
     expect(() => setUntrustedPlugins([plugin])).toThrow('at most 5 schedules')
   })
 
-  it('skips a run while its optional schedule capability is off (decision 0008)', async () => {
+  it('skips a run while its optional schedule capability is off (decision 0011)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const optional = file({ schedules: [{ name: 'refresh', intervalMinutes: 60 }], capabilities: declared({ schedule: { need: 'optional' } }) })
     await installSandboxPackage(as(), { file: optional, confirm: 'weather' })

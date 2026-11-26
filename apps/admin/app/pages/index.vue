@@ -8,7 +8,7 @@ const confirm = useConfirm()
 
 useSeoMeta({ title: () => t('app.dashboard.title') })
 
-// A new instance's first-run plugin step (decision 0007 point 10): while it is to come, the dashboard leads there. A
+// A new instance's first-run plugin step (decision 0011 point 10): while it is to come, the dashboard leads there. A
 // catalogue that can't be read is said, and the dashboard still opens.
 if (can('plugins.manage')) {
   try {
@@ -19,7 +19,7 @@ if (can('plugins.manage')) {
 }
 
 /**
- * The dashboard (decision 0009 point 22): the editor's layout of modules (their own, else the instance's default, else the
+ * The dashboard (decision 0012 point 22): the editor's layout of modules (their own, else the instance's default, else the
  * built-in one: the greeting, then every module in the default layout), on a 12-column grid. Customize (step D2)
  * arranges a draft of it: Save keeps it as theirs, Save as default for everyone (admins) as the instance's, and Reset
  * brings back the default.

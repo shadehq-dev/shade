@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /*
- * What CI tests when (.github/workflows, decision 0020), read as text since GitHub Actions is off: ci.yml, on pull
+ * What CI tests when (.github/workflows, decision 0005), read as text since GitHub Actions is off: ci.yml, on pull
  * requests and main, only lint, the typecheck and the tests of what changed; full.yml, weekly, by hand and before a
  * release, the browser tests by area (the framework lines and the starters are shade-frontend's); no job while the
  * repository is private (shade#286). A job is the block under its two-space key, a step each `- ` at six spaces in it.

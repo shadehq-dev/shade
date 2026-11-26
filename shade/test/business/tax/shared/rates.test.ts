@@ -5,7 +5,7 @@ import { isExport, isReverseCharge, isVatNumberOf, normalizeVatNumber } from '..
 
 const rates = EU_VAT_RATES
 
-describe('VAT categories and rates (decision 0055 point 7.6)', () => {
+describe('VAT categories and rates (decision 0002 point 21.6)', () => {
   it('has a rate of each kind for every EU country', () => {
     expect(Object.keys(EU_VAT_RATES).sort()).toEqual([...EU_COUNTRIES].sort())
   })
@@ -33,7 +33,7 @@ describe('VAT categories and rates (decision 0055 point 7.6)', () => {
   })
 })
 
-describe('where a sale is taxed (decision 0055 point 7.6)', () => {
+describe('where a sale is taxed (decision 0002 point 21.6)', () => {
   it('checks VAT numbers by the format of their country', () => {
     expect(normalizeVatNumber('de 123.456 789')).toBe('DE123456789')
     expect(isVatNumberOf('DE', 'de 123 456 789')).toBe(true)

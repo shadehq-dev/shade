@@ -5,7 +5,7 @@ import { defineFeature } from '../../kernel/feature.ts'
 import { assertFeatureOn, featureState, isFeatureOn, isOptionalFeature, knownFeatures, offFeatures, optionalFeatures, pausedFeatures, registerFeatures, setFeatureSwitch } from '../../kernel/features.ts'
 import { registerCapability, requireCapability } from '../../kernel/plugins/capabilities/index.ts'
 
-/* The kernel's feature switch (decision 0004, point 20.5): what is optional, what is off, and what a plugin's call meets. */
+/* The kernel's feature switch (decision 0003, point 20.5): what is optional, what is off, and what a plugin's call meets. */
 describe('the feature switch', () => {
   afterEach(() => setFeatureSwitch([]))
 
@@ -27,7 +27,7 @@ describe('the feature switch', () => {
     expect(isFeatureOn('realtime')).toBe(true)
   })
 
-  it('answers UNAVAILABLE (503) for a feature that is paused, and treats it as not on for background work (decision 0004 point 20.6)', () => {
+  it('answers UNAVAILABLE (503) for a feature that is paused, and treats it as not on for background work (decision 0003 point 20.6)', () => {
     setFeatureSwitch([], ['forms'])
     expect(pausedFeatures()).toEqual(['forms'])
     expect(featureState('forms')).toBe('paused')

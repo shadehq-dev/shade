@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-VAT for the EU's 27 (decision 0055 point 7.6, batch EB4; decision 0018 point 9): the
+VAT for the EU's 27 (decision 0002 point 21.6, batch EB4; decision 0002 point 25): the
 [VAT rates](https://docs.shadehq.dev/guide/services/vat-rates) screen in the docs, and the plugin SDK's VAT names.
 Moved out of commerce (K3, V1) and out of money (its VAT helpers). No product decisions: prices, shipping and which
 customers may order without VAT stay with the plugin that sells.

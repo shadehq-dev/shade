@@ -10,7 +10,7 @@ import type { BackupManifest, DownloadableBackup } from '../shared/backups.ts'
 import { listBackups, readManifest, type RestoreSource } from './restore.ts'
 
 /*
- * Downloading a backup from the admin (decision 0003 point 10): the producer `backup` of the one way a copy of the
+ * Downloading a backup from the admin (decision 0007 point 10): the producer `backup` of the one way a copy of the
  * instance's data leaves it (the team's `take-data.ts`: signing in again, the ticket, the limits, the audit entry and the
  * email). The download is one `.tar` streamed from the bucket: a README on restoring it, the manifest and every part
  * exactly as stored (still encrypted), each part's size and hash checked against the manifest on the way; a part that
@@ -79,7 +79,7 @@ async function manifestOf(source: RestoreSource, id: string): Promise<BackupMani
 }
 
 /**
- * The backup as a copy an admin takes (decision 0003 point 10; the way out is the team's `take-data.ts`): action
+ * The backup as a copy an admin takes (decision 0007 point 10; the way out is the team's `take-data.ts`): action
  * `backups.download`, options `{ id }`. NOT_FOUND where backups are not set up, or for a backup that is not a good one
  * in the bucket. The file is the `.tar`, streamed from the bucket, its size known from the manifest before the first byte.
  */

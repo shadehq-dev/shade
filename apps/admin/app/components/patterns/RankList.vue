@@ -2,7 +2,7 @@
 import type { RankListItem } from '~/utils/patterns'
 
 /**
- * Ranked values (an admin pattern, decision 0009 point 16): pages, countries, campaigns, highest first as given, each
+ * Ranked values (an admin pattern, decision 0012 point 16): pages, countries, campaigns, highest first as given, each
  * with a bar behind it as long as its share of the first. The bar only repeats the figure beside it, so it is hidden
  * from assistive technology. Each item: `label`, `value`, an optional `detail` line under the label, a `title` on hover
  * (the full text when the label is cut off) and a `key` (the label when missing). `mono` writes the labels in mono

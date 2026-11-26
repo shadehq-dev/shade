@@ -13,7 +13,7 @@ import { nextNumber, type TakenNumber } from '../../numbering/server/index.ts'
 import { fiscalRecords } from './fiscal-records.sql.ts'
 
 /*
- * Fiscal records (decision 0055 point 7.9, decision 0018 point 3): a plugin issues a document the law keeps (an
+ * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a plugin issues a document the law keeps (an
  * invoice, a credit invoice, a receipt) in the change's transaction: its number from the plugin's series, its document
  * made with that number, and the date it is kept until. The record is written once and never changed. Core's privacy
  * counts it as kept, with that date, when its person is erased; retention deletes it once the date has passed. It
@@ -36,7 +36,7 @@ export interface IssueFiscalRecordInput {
   at?: Date
   /** How many digits the number's sequence has (default 4: `2026-0001`). */
   digits?: number
-  /** The contact it was issued to, when a person (decision 0053 point 6). */
+  /** The contact it was issued to, when a person (decision 0002 point 24). */
   contactId?: string | null
   /** The document's content type, such as `application/pdf`. */
   contentType: string
@@ -120,7 +120,7 @@ export async function purgeFiscalRecords(db: DbOrTx, now: Date): Promise<number>
   return (await db.delete(fiscalRecords).where(lte(fiscalRecords.keptUntil, now)).returning({ id: fiscalRecords.id })).length
 }
 
-// The law sets the period, per record: retention deletes a record once its end date has passed (decision 0018 point 3).
+// The law sets the period, per record: retention deletes a record once its end date has passed (decision 0017 point 3).
 registerRetention({
   key: 'fiscal-records',
   label: 'retention.kinds.fiscalRecords',
@@ -131,7 +131,7 @@ registerRetention({
   purge: (db, _before, now) => purgeFiscalRecords(db, now)
 })
 
-// A person's fiscal records are kept by law until their end date (decision 0018 point 3): an erasure counts them as
+// A person's fiscal records are kept by law until their end date (decision 0017 point 3): an erasure counts them as
 // kept, with that date, and deletes only those whose date has passed.
 registerPersonalData({
   key: 'fiscal-records',

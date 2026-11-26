@@ -11,11 +11,11 @@ Read AGENTS.md "Glossary" first: it names what is current and what was renamed.
 - **Code names**: files, folders, types, functions, exports, routes, admin texts. Renamed directly, everywhere.
 - **Stored names**: tables, columns, types, enum values, and names kept in rows (actions, audit actions, audit target
   types, settings keys, queue names, a package `format`). Until 0.1.0 they are renamed in place too, in the schema
-  and the code (step 3); none keeps its old name because of data (decision 0002 point 6).
+  and the code (step 3); none keeps its old name because of data (decision 0004 point 6).
 
 ## 2. No aliases
 Nothing is released yet: a rename is a clean break, with no aliases, fallbacks or deprecated copies of the old name
-(decision 0020 point 4). Old names live only in the records: decision 0004 point 18 lists every earlier name and the
+(decision 0001 point 27). Old names live only in the records: decision 0003 point 18 lists every earlier name and the
 pull request that changed it; add yours there.
 
 ## 3. Stored names: a generated migration
@@ -27,7 +27,7 @@ rules apply.
 - `grep -rn` the old word in code, tests, admin locales (`en` and `nl`), comments and READMEs; leave only migrations
   and History lines.
 - **SDK names** (`shade/plugin-sdk/contract.json`): until 0.1.0 a name is renamed directly in the contract, with a
-  release note in `releases` saying old → new and the decision (decision 0009); then `pnpm sdk:changelog`.
+  release note in `releases` saying old → new and the decision (decision 0012); then `pnpm sdk:changelog`.
   `plugin-sdk/test/sdk.test.ts` checks both.
 - **A manifest part**: `CORE_PARTS` or its `manifest.ts`, `kernel/plugins/manifest-parts.ts`,
   `shade/exports/manifest-parts.ts`.

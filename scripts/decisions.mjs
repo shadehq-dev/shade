@@ -161,10 +161,13 @@ export function recordPoints(dir = join(root, DECISIONS)) {
   return new Map([...records(dir)].map(([number, file]) => [number, pointsOf(readFileSync(join(dir, file), 'utf8'))]))
 }
 
-/** Every point a checkout cites that its record no longer has. */
+/** Records' history appendices: they cite records and points by the numbers of their day. */
+export const HISTORY = `${DECISIONS}/history/`
+
+/** Every point a checkout cites that its record no longer has (not in the history appendices). */
 export function missingPointsIn(checkout = root, points = recordPoints()) {
   const found = []
-  for (const [file, text] of checkedFiles(checkout)) found.push(...missingPoints(file, text, points))
+  for (const [file, text] of checkedFiles(checkout)) if (!file.startsWith(HISTORY)) found.push(...missingPoints(file, text, points))
   return found
 }
 

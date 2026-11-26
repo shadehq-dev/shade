@@ -10,7 +10,7 @@ import type { PluginRoute, PluginSchedule, ShadePlugin } from '../../../kernel/p
 import type { SandboxPackageFile, SandboxSchedule } from '../shared/untrusted.ts'
 
 /*
- * A sandbox package's capabilities (decision 0008; plugin platform design §3.8): its declaration resolved, with the
+ * A sandbox package's capabilities (decision 0011; plugin platform design §3.8): its declaration resolved, with the
  * lines its own parts give (routes, admin pages). What the install checks against untrusted trust, what the consent
  * shows and what the bridge checks each call against.
  */
@@ -19,7 +19,7 @@ import type { SandboxPackageFile, SandboxSchedule } from '../shared/untrusted.ts
 export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'adminPages'> & Partial<Pick<SandboxPackageFile, 'on' | 'schedules'>>
 
 /**
- * A sandbox package's schedule as a plugin's (decision 0008 point 11): its interval in milliseconds, or its cron
+ * A sandbox package's schedule as a plugin's (decision 0011 point 20): its interval in milliseconds, or its cron
  * expression and time zone, with the work.
  */
 export function pluginScheduleOf(schedule: SandboxSchedule, run: PluginSchedule['run']): PluginSchedule {

@@ -11,7 +11,7 @@ import { isAccount } from '../../privacy/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
 
 /*
- * kv (decision 0010 point 18; decision 0003 point 4): every plugin's own key-value storage with atomic counters,
+ * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
  * stored in Postgres (`plugin_kv`), behind the `kv` capability. A foundation provider, the same for both kinds of
  * plugin: a trusted plugin calls `pluginKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
  * with this service (`sandboxCall`).
@@ -23,10 +23,10 @@ import { pluginKvData } from './kv.sql.ts'
  * - Quotas are checked in the write's transaction, under a lock per plugin, so concurrent writes can't pass them.
  * - `increment` is one atomic statement: concurrent increments all count.
  * - `forAccount(id)` scopes keys to an account (`account_id`): they are found, exported and erased with the account
- *   (privacy's account data, decision 0018), and deleted when the account is.
+ *   (privacy's account data, decision 0017), and deleted when the account is.
  * - A key set with `ttlMs` expires: it reads as missing at once, and the purge (`KV_PURGE_SCHEDULE`) deletes it.
  * Postgres is the record. Redis holds nothing of kv: the design allows it to speed up counters and expiry later,
- * rebuildable from this table (decision 0003 point 4), and nothing needs that yet.
+ * rebuildable from this table (decision 0007 point 4), and nothing needs that yet.
  */
 
 /** A kv value: anything JSON can hold. */
@@ -58,7 +58,7 @@ export interface PluginKv {
   forAccount(accountId: string): PluginKv
 }
 
-/** Today's sandbox limits, the `kv` capability's defaults (decision 0010). */
+/** Today's sandbox limits, the `kv` capability's defaults (decision 0013). */
 export const KV_DEFAULT_MAX_KEYS = 10_000
 export const KV_MAX_MAX_KEYS = 100_000
 export const KV_DEFAULT_MAX_VALUE_BYTES = 256 * 1024
@@ -277,7 +277,7 @@ export function pluginKv(ctx: ServiceContext): PluginKv {
   return isTracing() ? tracedKv(kv, plugin) : kv
 }
 
-/** The plugin's kv with each call a span (decision 0019 point 11.3): `ctx.kv <call>` with `plugin`, never the key or the value. */
+/** The plugin's kv with each call a span (decision 0018 point 11.3): `ctx.kv <call>` with `plugin`, never the key or the value. */
 function tracedKv(kv: PluginKv, plugin: string): PluginKv {
   const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.kv ${name}`, { plugin }, work)
   return {
@@ -292,7 +292,7 @@ function tracedKv(kv: PluginKv, plugin: string): PluginKv {
 
 // ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────
 
-/** An account's keys of every plugin, for a person's export (privacy's account data, decision 0018). */
+/** An account's keys of every plugin, for a person's export (privacy's account data, decision 0017). */
 export async function kvOfAccounts(db: DbOrTx, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
   if (!accountIds.length) return []
   const rows = await db.select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))

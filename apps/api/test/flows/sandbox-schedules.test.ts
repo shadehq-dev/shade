@@ -13,7 +13,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
 
 /*
- * An untrusted plugin's schedules end to end (decision 0008 point 11), the batch's user: the `ticker` sandbox package
+ * An untrusted plugin's schedules end to end (decision 0011 point 20), the batch's user: the `ticker` sandbox package
  * (testing/fixtures), uploaded with its consent, switched on, run by the worker's scheduler in the real sandbox
  * (workerd) at its due times, as itself through the bridge. It counts its ticks in its kv; its hourly report emails the
  * admins, which it did not ask for, so the bridge refuses and the run fails: recorded in the error log and on its
@@ -21,7 +21,7 @@ import { roleRuntime } from '../testing/runtime.ts'
  */
 const TICKER = JSON.parse(readFileSync(new URL('../testing/fixtures/ticker.shade-plugin.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
-describe('an untrusted plugin\'s schedules (decision 0008 point 11)', () => {
+describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
   let test: TestDatabase
   let worker: Runtime
   let stop: (() => Promise<void>) | undefined

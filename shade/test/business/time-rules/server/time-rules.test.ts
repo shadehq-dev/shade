@@ -5,7 +5,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('time rules (decision 0055 point 7.4)', () => {
+describe('time rules (decision 0002 point 21.4)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

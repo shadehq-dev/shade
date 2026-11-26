@@ -12,7 +12,7 @@ import { listFeatures, listOffFeatures, pauseFeature, refreshFeatureSwitch, resu
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The switch per optional feature (decision 0004, point 20.5): off is a row in `feature_switches`, audited, announced to
+ * The switch per optional feature (decision 0003, point 20.5): off is a row in `feature_switches`, audited, announced to
  * the other containers, and read again into the kernel's switch (kernel/features.ts).
  */
 describe('switching optional features', () => {
@@ -111,7 +111,7 @@ describe('switching optional features', () => {
     expect(offFeatures()).toEqual(['files'])
     expect(isFeatureOn('audit')).toBe(true)
   })
-  describe('pausing and resuming (decision 0004, point 20.6)', () => {
+  describe('pausing and resuming (decision 0003, point 20.6)', () => {
     const reason = [{ kind: 'errors' as const, count: 12 }]
     const system = () => systemContext(context(), 'features.health')
 

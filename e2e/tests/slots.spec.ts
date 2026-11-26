@@ -4,9 +4,9 @@ import { expect, test, type Browser, type Page } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Where plugins appear in the admin (decision 0009), with core's slot-probe fixture installed as a package
+ * Where plugins appear in the admin (decision 0012), with core's slot-probe fixture installed as a package
  * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the notes'
- * editor for admins (core's collection; decision 0013: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
+ * editor for admins (core's collection; decision 0012: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
  * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,
  * so no other spec sees it: switched on here, and off again at the end.
  */
@@ -55,7 +55,7 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await expect(page.getByTestId('slot-probe-everyone')).toBeVisible()
 
   // The error is the plugin's, in the error log, with the part it came from.
-  // A browser reported it: never quoted in an alert or an email (decision 0019).
+  // A browser reported it: never quoted in an alert or an email (decision 0018).
   await expect(async () => {
     expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()

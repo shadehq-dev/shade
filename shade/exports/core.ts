@@ -1,9 +1,9 @@
-// Every feature's manifest part, so plugins load with all their parts (decision 0004).
+// Every feature's manifest part, so plugins load with all their parts (decision 0003).
 import './manifest-parts.ts'
 // The alert rules of the team and accounts (review foundation 9): registered with the errors part, from here so their
 // front doors don't import errors (settings leads back to the team).
 import '../features/team/server/alerts.ts'
-// Work a member starts in a trusted plugin (decision 0050 point 11): its uninstall forgets the plugin's runs.
+// Work a member starts in a trusted plugin (decision 0010 point 11): its uninstall forgets the plugin's runs.
 import '../features/team/server/member-runs.ts'
 import '../features/accounts/server/alerts.ts'
 import '../features/health/server/alerts.ts'
@@ -23,7 +23,7 @@ export {
   systemContext,
   type ServiceContext
 } from '../kernel/context.ts'
-// The structured logger and the request id of what is running (decision 0019 point 11).
+// The structured logger and the request id of what is running (decision 0018 point 11).
 export { configureCoreLocales } from '../kernel/messages.ts'
 export { configureLog, log, loggerFor } from '../kernel/log.ts'
 export { DURATION_BUCKETS, metrics, MetricsRegistry } from '../kernel/metrics.ts'
@@ -38,9 +38,9 @@ export {
   type TraceLevel
 } from '../kernel/trace.ts'
 export { acceptRequestId, currentRequestId, newRequestId, runWithRequestId } from '../kernel/log-context.ts'
-// The actor a plugin acts as when no editor started its work (decision 0008).
+// The actor a plugin acts as when no editor started its work (decision 0011).
 export { pluginActor } from '../kernel/actor.ts'
-// The actor of core's own work that no person started (decision 0006 point 14); contexts come from `systemContext`.
+// The actor of core's own work that no person started (decision 0010 point 16); contexts come from `systemContext`.
 export { systemActor } from '../kernel/actor.ts'
 export {
   createTeamAuth,
@@ -70,7 +70,7 @@ export {
   validation
 } from '../kernel/errors.ts'
 export { readCapped } from '../kernel/read-capped.ts'
-// One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
+// One way out for plugins (decision 0011 point 13): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
 export { isOwnNetwork } from '../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundVerdict } from '../kernel/outbound.ts'
 export { networkRefusal } from '../kernel/plugins/capabilities/index.ts'
@@ -86,7 +86,7 @@ export {
 export { verifyWebhook, type WebhookScheme } from '../kernel/protection/webhooks.ts'
 export { createPreviewTokens } from '../features/preview/server/index.ts'
 export type { ErrorReporter, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTasks } from '../kernel/ports.ts'
-// The plugin platform's ports and the supervisor's thread types (decisions 0003, 0010), for the API's drivers. Its
+// The plugin platform's ports and the supervisor's thread types (decisions 0007, 0013), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
 export type { ConnectionStatus } from '../kernel/ports.ts'
@@ -110,10 +110,10 @@ export type {
   ShadeMessage,
   WorkQueue
 } from '../kernel/ports.ts'
-// The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
+// The plugins' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
 export { clearEveryPluginCache, settleContentClears } from '../features/cache/server/index.ts'
 export { useOutboundCounters } from '../kernel/outbound-limit.ts'
-// Circuit breakers for outside services (decision 0019 point 13).
+// Circuit breakers for outside services (decision 0018 point 13).
 export {
   BREAKER_FIRST_OPEN_MS,
   BREAKER_JITTER,
@@ -126,15 +126,15 @@ export {
   throughBreaker,
   useBreakers
 } from '../kernel/breaker.ts'
-// The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
+// The rules the Redis driver shares with the memory ports (decision 0007 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
 export { checkDedupeKey, DEDUPE_TTL_MS, readMessage } from '../kernel/coordination/memory.ts'
-// Messages replacing polling (decision 0003 point 3): what each container follows, with the 60-second safety re-read.
+// Messages replacing polling (decision 0007 point 3): what each container follows, with the 60-second safety re-read.
 export { follow, type Follower, type RereadCause } from '../kernel/coordination/follow.ts'
-// The worker container role's scheduler (decision 0010 points 16 and 17): schedules on leases, one run per due time.
+// The worker container role's scheduler (decision 0013 points 12 and 13): schedules on leases, one run per due time.
 export { Scheduler, type ScheduledWork } from '../kernel/schedules/scheduler.ts'
 export { parseCron, timeZoneProblem } from '../kernel/schedules/cron.ts'
-// Plugins' processes (decision 0010 point 16): the worker container role's supervisor, and their status for the
+// Plugins' processes (decision 0013 point 12): the worker container role's supervisor, and their status for the
 // Plugins page with an admin's Restart.
 export {
   ProcessSupervisor,
@@ -155,10 +155,10 @@ export {
   touchProcessStatus
 } from '../features/plugin-manager/server/process-status.ts'
 export { listPluginHealth, pluginHealthSchedule } from '../features/plugin-manager/server/health.ts'
-// Core features' health and the outside services (decision 0004 point 20.6, decision 0019 point 13.10).
+// Core features' health and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../features/health/server/measures.ts'
 export { featureHealthSchedule, listFeatureHealth } from '../features/health/server/feature-health.ts'
-// The OAuth2 client (decision 0049 point 9.9, batch C2): the admin's connect, callback and disconnect.
+// The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/plugin-manager/server/oauth.ts'
 export {
   rotateSecrets,
@@ -166,7 +166,7 @@ export {
   RESEAL_BATCH_SIZE,
   type RotateSecretsResult
 } from '../features/plugin-manager/server/secrets-rotation.ts'
-// The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
+// The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
 export { listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
@@ -191,7 +191,7 @@ export {
   saveEntry,
   unpublishEntry
 } from '../features/entries/server/collections.ts'
-// Who else has an entry open (decision 0010 point 24): the admin's editors, on team members' screens.
+// Who else has an entry open (decision 0014 point 11): the admin's editors, on team members' screens.
 export {
   entryPresence,
   entrySavedBy,
@@ -200,10 +200,10 @@ export {
   presenceChannel,
   type PresentMember
 } from '../features/presence/server/index.ts'
-// The trash (decision 0005 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
+// The trash (decision 0008 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
 export { purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
 export { emptyTrash, listTrash } from '../features/trash/server/index.ts'
-// Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
+// Entry groups (decision 0010 point 19): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 export {
   createFrontend,
@@ -312,7 +312,7 @@ export {
   resetPasswordWithLink,
   sendInvitation
 } from '../features/team/server/password-links.ts'
-// The one way a copy of the instance's data leaves it (decision 0003 point 10), and its producers (`backupDataProducer`).
+// The one way a copy of the instance's data leaves it (decision 0007 point 10), and its producers (`backupDataProducer`).
 export {
   confirmTakeData,
   dataProducerOf,
@@ -401,7 +401,7 @@ export {
 export { adminFrameOrigins, pluginHasAdminPart } from '../features/plugin-manager/server/admin-parts.ts'
 export { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue } from '../features/plugin-manager/server/catalogue.ts'
 export { instanceTrust } from '../features/plugin-manager/server/trust-info.ts'
-// The approval flow (decision 0007 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
+// The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
 export {
   approvalPasskeyOptions,
   approvalReview,
@@ -414,20 +414,20 @@ export {
   teamIdentity
 } from '../features/plugin-manager/server/approvals.ts'
 
-// Each plugin's capabilities on this instance (decision 0008): their states, the optional switch, and the refusals.
+// Each plugin's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
 export {
   capabilityActive,
   capabilityStates,
   declaredCapabilities,
   setOptionalCapability
 } from '../features/plugin-manager/server/capabilities.ts'
-// Usage limits per instance (decision 0002 point 17): the operator's limits, the Usage card and the counts.
+// Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
 export { countRequest, getUsage, setLimits, usageForMetrics } from '../features/limits/server/index.ts'
-// The System status page (decision 0019 point 11.8): one collector over queues, the worker, sizes, backups and emails.
+// The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
 export { getSystemStatus } from '../features/status/server/index.ts'
-// Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
+// Scheduled, encrypted backups (decision 0007 point 9): the schedules the worker adds where there is a target, and the status.
 export { backupDataProducer, listDownloadableBackups } from '../features/backups/server/index.ts'
-// Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
+// Exporting an instance (decision 0007 point 11): one readable .tar, after signing in again.
 export {
   importContent,
   instanceDataProducer,
@@ -437,7 +437,7 @@ export {
   type ContentImportSource,
   type InstanceExport
 } from '../features/instance-export/server/index.ts'
-// Updates (decision 0002 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
+// Updates (decision 0004 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
 export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../features/upgrades/server/index.ts'
 export {
   backupSchedules,
@@ -519,22 +519,22 @@ export {
 } from '../features/accounts/server/roles.ts'
 export { getContact, listContacts } from '../business/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
-// Locations (decision 0055 point 7.3): the Locations screen's services.
+// Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'
-// Tax (decision 0055 point 7.6): the VAT rates screen's services, the VIES switch and the One-Stop-Shop report.
+// Tax (decision 0002 point 21.6): the VAT rates screen's services, the VIES switch and the One-Stop-Shop report.
 export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
 export { setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
-// The search index and the content API's search (decision 0005 point 12).
+// The search index and the content API's search (decision 0008 point 12).
 export { rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
-// Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
-// Background data migrations (decision 0002 point 6.1): the worker queues them at start; Settings shows and steers them.
+// Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
+// Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, listDataMigrations, pauseDataMigration, queueDataMigrations, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
-// The event bus's failed deliveries, which admins send again (decision 0051 point 4).
+// The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
-// Channels (decision 0056): the Channels screen's services, and a plugin's messages to the team's chats.
+// Channels (decision 0013): the Channels screen's services, and a plugin's messages to the team's chats.
 export {
   createChannel,
   deleteChannel,
@@ -545,7 +545,7 @@ export {
   sendTestMessage,
   updateChannel
 } from '../features/channels/server/index.ts'
-// Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
+// Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a plugin's events.
 export {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
@@ -555,7 +555,7 @@ export {
   resendWebhookDelivery,
   updateWebhookEndpoint
 } from '../features/webhooks/server/index.ts'
-// The client's programs (decision 0002 point 14): the Programs screen's programs, and their tokens.
+// The client's programs (decision 0006 point 2): the Programs screen's programs, and their tokens.
 export {
   approveProgram,
   listPrograms,
@@ -569,7 +569,7 @@ export {
   startProgram,
   stopProgram
 } from '../features/programs/server/index.ts'
-// The host of the client's programs (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
+// The host of the client's programs (decision 0006 point 2): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export {
   ProgramHostError,
   type HostedProgram,
@@ -579,7 +579,7 @@ export {
   type ProgramHostErrorCode,
   type ProgramMetricSample
 } from '../kernel/ports.ts'
-// Realtime updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
+// Realtime updates (decision 0014 point 11): a plugin says a route's answer changed; the API streams it to the pages.
 export {
   matchSocket,
   realtimeChannel,

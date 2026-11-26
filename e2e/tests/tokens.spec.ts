@@ -31,7 +31,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
 
 /*
  * The site's token is a build token: it reads like a read token, and a plugin may take builds' reports with it (the
- * website plugin's builds, decision 0013, has its own browser test of that).
+ * website plugin's builds, decision 0012, has its own browser test of that).
  */
 test('creates a build token that reads like a read token', async ({ page }) => {
   const name = `Site runner ${Date.now()}`
@@ -65,7 +65,7 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
 })
 
 /*
- * Data tokens (decision 0006): another system gets the collections it may read or write, and nothing else.
+ * Data tokens (decision 0010): another system gets the collections it may read or write, and nothing else.
  */
 test('creates a data token for the posts that another system can write with (the entry-probe fixture\'s)', async ({ page }) => {
   const name = `CRM ${Date.now()}`
@@ -90,7 +90,7 @@ test('creates a data token for the posts that another system can write with (the
 })
 
 /*
- * Automation tokens (decision 0006 point 12): an admin's own trusted script, such as the workspace's `pnpm site:content`,
+ * Automation tokens (decision 0010 point 14): an admin's own trusted script, such as the workspace's `pnpm site:content`,
  * on the admin API as the admin, with only the actions chosen, and always expiring.
  */
 test('creates an automation token that may use the admin API with only the actions chosen', async ({ page, playwright, baseURL }) => {

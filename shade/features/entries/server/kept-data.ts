@@ -6,7 +6,7 @@ import { column, resolveModel } from './model.ts'
 import { keptVersionsQuery } from './waiting.ts'
 
 /*
- * How long old versions are kept (decision 0018). Registered by entries itself (cleanup step 5), so retention
+ * How long old versions are kept (decision 0017). Registered by entries itself (cleanup step 5), so retention
  * never reads collections' tables.
  */
 

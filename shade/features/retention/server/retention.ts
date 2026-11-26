@@ -16,7 +16,7 @@ import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
- * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
+ * Retention (decision 0017). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
  * run hourly by the worker container role). Core registers its own kinds below; plugins add theirs with the manifest's
  * `retention` field (registered by the plugin loader, keys prefixed with the plugin name). A plugin's data is
  * cleaned up also while the plugin is switched off: switching off keeps the data, so its period still applies.
@@ -296,7 +296,7 @@ registerRetention({
 })
 
 // Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit
-// counters are not records: they live in Redis and expire with their window (decision 0003).
+// counters are not records: they live in Redis and expire with their window (decision 0007).
 registerRetention({
   key: 'request-protection',
   label: 'retention.kinds.requestProtection',

@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Why, and the rules: decision [0019 point 11.8](../../../docs/decisions/0019-errors-alerts-and-security-testing.md). For the
+Why, and the rules: decision [0018 point 11.8](../../../docs/decisions/0018-errors-alerts-and-security-testing.md). For the
 team: the System status page in the guide. A part of its own in the management layer, beside backups, whose last run it
 reads; it has no tables and writes nothing. It asks each number of the part that owns it.
 
@@ -19,7 +19,7 @@ reads; it has no tables and writes nothing. It asks each number of the part that
   - `queueNames`, `queueBacklog` and `failedJobsByQueue` (queue): every queue defined here, and any other with a waiting
     or failed job, by name;
   - `usageForMetrics` (limits): the database size from the usage snapshot, and storage (media with their variants, and
-    private files) counted live; SHADE never measures the host's disks (decision 0002 point 17.10);
+    private files) counted live; SHADE never measures the host's disks (decision 0004 point 15.10);
   - `readBackupStatus` (backups): the last run, the last good one, and stale when no good one is younger than 26 hours;
   - `emailsToday` (email): since midnight in the site's time zone, list mail too; a bounced or complained email was
     sent, so it counts in both.

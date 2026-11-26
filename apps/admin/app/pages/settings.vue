@@ -78,7 +78,7 @@ function changes(card: Card): Partial<SiteSettings> {
 }
 const cardDirty = (card: Card) => Object.keys(changes(card)).length > 0
 
-// The plugins' settings sections (decision 0009) are on each plugin's settings page (navigation rework N1).
+// The plugins' settings sections (decision 0012) are on each plugin's settings page (navigation rework N1).
 const [DefineSite, ReuseSite] = createReusableTemplate()
 
 /** A card named in the address (`#languages`, from search, navigation rework N2): scrolled to once the cards are there. */
@@ -318,36 +318,36 @@ async function reloadCard(card: Card) {
           </UPageCard>
         </UForm>
 
-        <!-- Saved on its own: other sites showing this content (decision 0017). -->
+        <!-- Saved on its own: other sites showing this content (decision 0016). -->
         <FrontendsCard id="frontends" class="scroll-mt-4" />
-        <!-- Saved on its own: the caches in front of the site, the frontends, the API and media (decision 0017 point 11); admins only. -->
+        <!-- Saved on its own: the caches in front of the site, the frontends, the API and media (decision 0016 point 11); admins only. -->
         <PurgeTargetsCard v-if="can('settings.update')" id="purge" class="scroll-mt-4" />
 
-        <!-- Saved on its own: how long personal data is kept (decision 0018). -->
+        <!-- Saved on its own: how long personal data is kept (decision 0017). -->
         <RetentionSettings id="retention" class="scroll-mt-4" />
 
-        <!-- Saved on its own: which security alerts are on (decision 0019); admins only. -->
+        <!-- Saved on its own: which security alerts are on (decision 0018); admins only. -->
         <ErrorAlertSettings v-if="can('errors.read')" id="security-alerts" class="scroll-mt-4" />
-        <!-- Saved on its own: when backups run and how many are kept, and how they are doing (decision 0003 point 9); admins only. -->
+        <!-- Saved on its own: when backups run and how many are kept, and how they are doing (decision 0007 point 9); admins only. -->
         <BackupSettings v-if="can('errors.read')" id="backups" class="scroll-mt-4" />
-        <!-- The whole instance as one readable .tar, beside the backup (decision 0003 point 11); admins only. -->
+        <!-- The whole instance as one readable .tar, beside the backup (decision 0007 point 11); admins only. -->
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
-        <!-- Saved on its own: which optional features are on (decision 0004 point 20.5); admins only. -->
+        <!-- Saved on its own: which optional features are on (decision 0003 point 20.5); admins only. -->
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
-        <!-- Building the search index again (decision 0005 point 12.4); admins only, while search is on. -->
+        <!-- Building the search index again (decision 0008 point 12.4); admins only, while search is on. -->
         <SearchIndexCard v-if="can('settings.update') && !offFeatures.includes('search')" id="search-index" class="scroll-mt-4" />
-        <!-- The background data migrations, with Pause, Resume and Retry (decision 0002 point 6.1); admins only. -->
+        <!-- The background data migrations, with Pause, Resume and Retry (decision 0004 point 6.1); admins only. -->
         <DataMigrationsCard v-if="can('features.manage')" id="data-migrations" class="scroll-mt-4" />
-        <!-- The update preview from a release file and the update history (decision 0002 point 6); admins only. -->
+        <!-- The update preview from a release file and the update history (decision 0004 point 6); admins only. -->
         <UpdatesCard v-if="can('upgrades.read')" id="updates" class="scroll-mt-4" />
-        <!-- Saved on its own: maintenance mode (decision 0002 point 16); admins only. -->
+        <!-- Saved on its own: maintenance mode (decision 0004 point 14); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
-        <!-- What this instance uses of the operator's limits (decision 0002 point 17); anyone who may read the settings. -->
+        <!-- What this instance uses of the operator's limits (decision 0004 point 15); anyone who may read the settings. -->
         <UsageCard v-if="can('settings.read')" id="usage" class="scroll-mt-4" />
       </DefineSite>
 
       <AdminPage width="narrow">
-        <!-- While APP_SECRET is rotated: what is left to seal again (decision 0003 point 12); admins only. -->
+        <!-- While APP_SECRET is rotated: what is left to seal again (decision 0007 point 12); admins only. -->
         <SecretsRotationAlert v-if="can('errors.read')" class="mb-6" />
         <ReuseSite />
       </AdminPage>

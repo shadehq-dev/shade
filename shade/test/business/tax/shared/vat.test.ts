@@ -15,7 +15,7 @@ function random(seed: number) {
 }
 const int = (next: () => number, max: number) => Math.floor(next() * (max + 1))
 
-describe('the VAT in an amount (decision 0055 point 7.6)', () => {
+describe('the VAT in an amount (decision 0002 point 21.6)', () => {
   it('takes VAT from gross with a rate of one decimal', () => {
     expect(vatInGross(eur(12100), 21)).toEqual(eur(2100))
     expect(vatInGross(eur(1000), 21)).toEqual(eur(174)) // 173.553…

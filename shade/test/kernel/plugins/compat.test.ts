@@ -11,7 +11,7 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../../plugin-sdk/package.json'))
   })
 
-  it('is the version of svg, the one other package SHADE publishes; the frontend kit has a version line of its own, in its repository (decision 0020 point 5.3)', () => {
+  it('is the version of svg, the one other package SHADE publishes; the frontend kit has a version line of its own, in its repository (decision 0016 point 12.3)', () => {
     expect(versionOf('../../../../packages/svg/package.json')).toBe(SHADE_VERSION)
   })
 })
@@ -61,7 +61,7 @@ describe('isVersionRange', () => {
   })
 })
 
-describe('isRangeWithinMajor (requires, decision 0009)', () => {
+describe('isRangeWithinMajor (requires, decision 0012)', () => {
   it('accepts an exact version, a caret and a tilde range: bounded within one major version', () => {
     for (const range of ['1.2.0', '0.3.1', '1.2.0-beta.1', '^1.2.0', '^0.2.3', '^0.0.3', '^2.0.0-rc.1', '~1.2.0', '~0.2.0']) {
       expect(isRangeWithinMajor(range), range).toBe(true)
@@ -99,7 +99,7 @@ describe('compareVersions', () => {
 })
 
 describe('onlyLaterThan', () => {
-  it('says a range allows only versions after the running one: a package made for a later SHADE, staged (decision 0002 point 6)', () => {
+  it('says a range allows only versions after the running one: a package made for a later SHADE, staged (decision 0004 point 6)', () => {
     for (const range of ['^0.2.0', '~0.1.1', '>=0.2.0', '>0.1.0', '0.1.1', '>=0.2.0 <0.3.0', '^0.2.0 || ^1.0.0']) expect(onlyLaterThan(range, '0.1.0'), range).toBe(true)
   })
 

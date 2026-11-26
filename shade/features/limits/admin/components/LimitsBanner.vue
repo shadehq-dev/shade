@@ -2,7 +2,7 @@
 import type { UsageOverview } from '../../shared/limits'
 
 /*
- * Usage limits near or at their maximum (decision 0002 point 17.7): a banner on every screen for team members who may read
+ * Usage limits near or at their maximum (decision 0004 point 15.7): a banner on every screen for team members who may read
  * the settings, at 80% and at 100% of any limit, with a link to the Usage card. Asked when the admin opens and every
  * 5 minutes, as often as the worker counts.
  */

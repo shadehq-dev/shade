@@ -13,7 +13,7 @@ import { cookieOf, postJson } from '../testing/http.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Confirming an account's address takes the link and the account's password (decision 0006, pre-account hijacking):
+ * Confirming an account's address takes the link and the account's password (decision 0010, pre-account hijacking):
  * someone who signs up with another person's address, and the mail scanner of that person's inbox opening the link,
  * never get a confirmed account, a session, or the data SHADE keeps for that address (`/data`).
  */

@@ -3,7 +3,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "SHADE's API: a Hono server laid out like Laravel (decision 0004). The services live in @shadestack/core.",
+  "description": "SHADE's API: a Hono server laid out like Laravel (decision 0003). The services live in @shadestack/core.",
   "scripts": {
     "dev": "node --watch src/server.ts",
     "build": "node scripts/build.mjs",

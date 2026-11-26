@@ -1,7 +1,7 @@
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
- * What other parts do when an account signs in with a confirmed address (decision 0053 point 6.3: contacts confirms the
+ * What other parts do when an account signs in with a confirmed address (decision 0002 point 24.3: contacts confirms the
  * contact of the address and links it to the account). Registered by those parts, so accounts imports none of them.
  */
 

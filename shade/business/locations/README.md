@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The business layer's places, countries and addresses (decision 0055 point 7.3, batch EB2): the
+The business layer's places, countries and addresses (decision 0002 point 21.3, batch EB2): the
 [Locations](https://docs.shadehq.dev/guide/services/locations) screen in the docs, and the plugin SDK's countries,
 postal addresses and `mainLocation`.
 
@@ -32,7 +32,7 @@ postal addresses and `mainLocation`.
   `server/ip-countries.data.ts`; `ipCountriesMonth()` is the month to credit where countries are shown. `pnpm
   data:countries` (`scripts/ip-countries.ts`) writes the data from DB-IP's file: run it before every release and at
   least monthly. Moved from the analytics plugin (AN5) in batch EB4; analytics counts countries with it, and a sale of
-  digital services can take it as a piece of evidence of where the customer is (decision 0055 point 7.6).
+  digital services can take it as a piece of evidence of where the customer is (decision 0002 point 21.6).
 - Evidence of where a customer is: `shared/evidence.ts`: `customerCountry(evidence)`, settled when two pieces of
   different kinds (`EVIDENCE_KINDS`: billing address, IP address, bank, SIM card, landline, other) point to one
   country and no other country has two (Implementing Regulation 282/2011, article 24b, for digital services);

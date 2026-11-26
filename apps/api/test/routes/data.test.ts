@@ -1,4 +1,4 @@
-// Collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
+// Collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
@@ -7,7 +7,7 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Data tokens (decision 0006): another system manages the collections its token was given, read or write, as the
+ * Data tokens (decision 0010): another system manages the collections its token was given, read or write, as the
  * token's owner, through /api/v1/data; nothing else.
  */
 describe('the data API', () => {

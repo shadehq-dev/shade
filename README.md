@@ -39,7 +39,7 @@ code.
 
 | Path | What it is |
 | --- | --- |
-| `apps/api` | The API (Hono, decision 0004); serves the admin's built files too. One image, roles `admin` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
+| `apps/api` | The API (Hono, decision 0003); serves the admin's built files too. One image, roles `admin` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
 | `packages/` | `@shadestack/svg`, the SVG allow-list core's media library checks uploads against. |
@@ -48,8 +48,8 @@ code.
 
 The packages for frontends (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, the website editor's packages)
 and the starters are the frontend kit, in its own repository,
-[`shadehq-dev/shade-frontend`](https://github.com/shadehq-dev/shade-frontend) (decision 0020 point 5). SHADE's own
-website is a frontend in its own repository (decision 0017), and the official plugins live in theirs.
+[`shadehq-dev/shade-frontend`](https://github.com/shadehq-dev/shade-frontend) (decision 0016 point 12). SHADE's own
+website is a frontend in its own repository (decision 0016), and the official plugins live in theirs.
 
 ## Developing
 

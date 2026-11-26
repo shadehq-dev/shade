@@ -10,7 +10,7 @@ import { ProgramLogsQuery, ProgramMetricsQuery, ProgramName, type ProgramHostSta
 import { programs } from './programs.sql.ts'
 
 /*
- * The client's programs on the host (decision 0002 point 14; programs host plan step H5): `ctx.programHost`, the port the API sets
+ * The client's programs on the host (decision 0006 point 2; programs host plan step H5): `ctx.programHost`, the port the API sets
  * when `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` are (its adapter, `apps/api/src/orchestrators/host.ts`).
  * Approving a program registers its declaration there and revoking takes it off (programs.ts); an admin starts and
  * stops it from the Programs screen (`programs.manage`, audited `programs.start` and `programs.stop`). Without a host,
@@ -25,7 +25,7 @@ import { programs } from './programs.sql.ts'
 export const lockPrograms = (tx: DbOrTx) => advisoryLock(tx, 'programs')
 
 /**
- * A refusal or failure of the host as SHADE's error, by key (decision 0004 point 19): the host or the program could not be
+ * A refusal or failure of the host as SHADE's error, by key (decision 0003 point 19): the host or the program could not be
  * reached or answered too late (UNAVAILABLE, recorded in the error log), the program is not on the host or not in a
  * state for it (CONFLICT), or the host refused the request (VALIDATION). The host's own words, English, are a value.
  */
@@ -73,7 +73,7 @@ export async function programHostState(ctx: ServiceContext): Promise<ProgramHost
 }
 
 /**
- * Registers an approved program's declaration with the host: every program an admin approved is trusted (decision 0002 point 14
+ * Registers an approved program's declaration with the host: every program an admin approved is trusted (decision 0006 point 2
  * point 6: approved for exactly that digest), so it runs in a plain container, never under gVisor.
  */
 export function registerOnHost(host: ProgramHost, declaration: unknown): Promise<HostedProgram> {

@@ -19,7 +19,7 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 })
 
 /*
- * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):
+ * The worker container role's background work (decision 0004 point 3, decision 0018; plugin platform design §4.1, §8):
  * the heartbeat it writes, and the admin's clear error, on every screen and once an hour in the error log, when none
  * came in for two minutes. Each container is a runtime on the same memory ports and test clock.
  */
@@ -84,14 +84,14 @@ describe('startBackground', () => {
     expect(await status(all, 'editor', clock)).toEqual({ running: true })
   })
 
-  it('runs kv\'s purge on the worker every 15 minutes, with core\'s other schedules (decision 0010 point 18)', async () => {
+  it('runs kv\'s purge on the worker every 15 minutes, with core\'s other schedules (decision 0013 point 14)', async () => {
     const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
     const schedules = await backgroundSchedules(container('worker', instance(clock), clock))
     expect(schedules.find(schedule => schedule.name === 'kv.purge')).toMatchObject({ plugin: undefined, timing: { intervalMs: 15 * 60_000 } })
     expect(schedules.map(schedule => schedule.name)).toEqual(expect.arrayContaining(['retention.purge', 'kv.purge']))
   })
 
-  it('runs a plugin\'s cron schedule on the worker, in its own time zone or else the site\'s (decision 0010 point 17)', async () => {
+  it('runs a plugin\'s cron schedule on the worker, in its own time zone or else the site\'s (decision 0013 point 13)', async () => {
     const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
     const worker = container('worker', instance(clock), clock)
     const ran: string[] = []
@@ -150,7 +150,7 @@ describe('startBackground', () => {
   })
 })
 
-describe('the missing worker in the error log (decision 0019)', () => {
+describe('the missing worker in the error log (decision 0018)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -189,7 +189,7 @@ describe('the missing worker in the error log (decision 0019)', () => {
     for (const stopWatching of stops) stopWatching()
   })
 
-  it('queues a background data migration it has not run when it starts, once (decision 0002 point 6.1)', async () => {
+  it('queues a background data migration it has not run when it starts, once (decision 0004 point 6.1)', async () => {
     registerDataMigration('worker-probe', { version: 1, run: async () => ({ cursor: null, done: true, processed: 0 }) })
     try {
       const clock = manualClock(Date.UTC(2026, 10, 14, 9, 0))

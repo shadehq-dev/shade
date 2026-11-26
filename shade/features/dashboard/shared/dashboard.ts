@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Dashboard layouts (decision 0009 point 22): a list of modules, each with its size and settings. An instance default set by
+ * Dashboard layouts (decision 0012 point 22): a list of modules, each with its size and settings. An instance default set by
  * admins, and each team member's own on top of it.
  */
 
@@ -39,7 +39,7 @@ export interface DashboardLayoutView {
   hasDefault: boolean
 }
 
-/** How many entries core's module "Edited lately" shows (decision 0009 point 22.1). */
+/** How many entries core's module "Edited lately" shows (decision 0012 point 22.1). */
 export const EDITED_LATELY_COUNT = 10
 
 /** One entry in core's module "Edited lately": its title, and who changed it last and when. */

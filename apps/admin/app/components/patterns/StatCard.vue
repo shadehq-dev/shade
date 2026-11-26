@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One figure (an admin pattern, decision 0009 point 16): its `label`, the `value` in mono with tabular figures (a
+ * One figure (an admin pattern, decision 0012 point 16): its `label`, the `value` in mono with tabular figures (a
  * number is written in the admin's language), an optional `help` line and, with `previous`, the change on the period
  * before in words ("20% more"), with `compared` naming that period ("20% more than the 30 days before"). Several
  * go in a `StatRow`.

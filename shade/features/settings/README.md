@@ -27,7 +27,7 @@ code it describes.
 - **Reading field by field** (`readSettings`): a missing field takes its default, and so does one that no longer fits
   (a time zone the runtime no longer knows), logged once; the others are kept. A save writes such a field back as it
   was stored unless it replaces it (`toStore`), so no default is ever saved that an admin has not seen.
-- **Languages** (decision 0005): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
+- **Languages** (decision 0008): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
   NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
   `admin/composables/useLanguages.ts`.
@@ -46,7 +46,7 @@ code it describes.
 
 ## Feature switch
 
-What switching optional core features off, pausing and resuming them is made of (decision 0004 points 20.5 and 20.6).
+What switching optional core features off, pausing and resuming them is made of (decision 0003 points 20.5 and 20.6).
 
 ### Code
 
@@ -72,7 +72,7 @@ What switching optional core features off, pausing and resuming them is made of 
 ## Maintenance mode
 
 What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the docs is made of in the code, and its tests
-(decision 0002 point 16).
+(decision 0004 point 14).
 
 ### Code
 
@@ -116,4 +116,4 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 
 ## Usage limits
 
-- The Usage card (decision 0002 point 17.9) is `features/limits`' (`UsageCard`), shown on the Settings screen (`apps/admin/app/pages/settings.vue`) at `#usage` for `settings.read`.
+- The Usage card (decision 0004 point 15.9) is `features/limits`' (`UsageCard`), shown on the Settings screen (`apps/admin/app/pages/settings.vue`) at `#usage` for `settings.read`.

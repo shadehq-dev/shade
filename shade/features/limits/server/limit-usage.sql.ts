@@ -1,7 +1,7 @@
 import { bigint, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
- * What the worker counted (decision 0002 point 17.6): one row per limit counted from a snapshot (`period` empty), and one
+ * What the worker counted (decision 0004 point 15.6): one row per limit counted from a snapshot (`period` empty), and one
  * per hour of API requests (`period` the hour, `2026-11-11T14`), added up per month. `alerted` keeps the levels
  * alerts were raised for on the last day of alerts, so a level alerts once a day (point 7).
  */

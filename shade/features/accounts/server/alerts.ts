@@ -1,8 +1,8 @@
 import { audited, registerAlertRule } from '../../errors/server/index.ts'
 
-// The alert rule about account roles (decision 0019; review foundation 9): read from the accounts' audit entries.
+// The alert rule about account roles (decision 0018; review foundation 9): read from the accounts' audit entries.
 
-// An account given a role that lets its members give roles (decision 0011), as an admin role change is above.
+// An account given a role that lets its members give roles (decision 0009), as an admin role change is above.
 registerAlertRule({
   name: 'account-roles',
   mode: 'checked',

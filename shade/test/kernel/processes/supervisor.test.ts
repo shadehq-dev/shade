@@ -15,7 +15,7 @@ import {
 } from '../../../kernel/processes/supervisor.ts'
 
 /*
- * The process supervisor (decision 0010 point 16; plugin platform design §4.4, §4.5, §8), with fake threads and a
+ * The process supervisor (decision 0013 point 12; plugin platform design §4.4, §4.5, §8), with fake threads and a
  * test clock: the state machine and its numbers, the heartbeat, the stop timeout, the memory budget, and singleton
  * processes on leases across workers.
  */
@@ -198,7 +198,7 @@ describe('ProcessSupervisor', () => {
     expect(states().at(-1)).toBe('stopped 0')
   })
 
-  it('carries the states of the connections of a process into its status, and drops them when it stops or crashes (decision 0010 point 28.4)', async () => {
+  it('carries the states of the connections of a process into its status, and drops them when it stops or crashes (decision 0014 point 13.4)', async () => {
     const clock = manualClock(0)
     const { supervisor, threads, changes } = worker(clock, sharedLeases(clock).view().leases, 'w1')
     await supervisor.sync([process('presence')])

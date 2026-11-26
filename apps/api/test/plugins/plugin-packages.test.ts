@@ -31,7 +31,7 @@ const pkg = (version: string, capabilities: PluginPackageFile['capabilities'] = 
 const root = mkdtempSync(join(tmpdir(), 'shade-plugin-packages-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-describe('loading installed packages (decisions 0007, 0011)', () => {
+describe('loading installed packages (decisions 0011, 0009)', () => {
   it('refuses a package whose manifest needs more than its signed capabilities declare', async () => {
     const listed = await importPluginPackages(unpackPluginPackages([pkg('1.0.0')], join(root, 'listed')))
     expect(listed.refused).toEqual([])
@@ -47,7 +47,7 @@ describe('loading installed packages (decisions 0007, 0011)', () => {
     expect(none.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'capabilities', detail: expect.stringContaining('GET /count (public)') }])
   })
 
-  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0009)', async () => {
+  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0012)', async () => {
     const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
     const withAdmin = (version: string, adminPlaces: PluginPackageFile['adminPlaces'] = {}): PluginPackageFile => {
       // Its declaration names the places too (for information); here only the signed list of places differs.
@@ -66,7 +66,7 @@ describe('loading installed packages (decisions 0007, 0011)', () => {
   })
 })
 
-describe('loading installed packages that build on other plugins (decision 0009)', () => {
+describe('loading installed packages that build on other plugins (decision 0012)', () => {
   it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
     const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
       const base = pkg(version)
@@ -83,7 +83,7 @@ describe('loading installed packages that build on other plugins (decision 0009)
     expect(other.refused).toEqual([{ name: 'wish-list', version: '3.0.2', reason: 'requires', detail: expect.stringContaining('its signed package shelf ^2.0.0') }])
   })
 
-  it('refuses a package whose manifest must find other data migrations done than its signed list says (decision 0049 point 9.2)', async () => {
+  it('refuses a package whose manifest must find other data migrations done than its signed list says (decision 0002 point 9.2)', async () => {
     const contracting = (version: string, signed?: Record<string, number>): PluginPackageFile => {
       const base = pkg(version)
       return { ...base, ...(signed ? { contractAfter: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', 'contractAfter: { prices: 2 }, server: {') } }
@@ -112,7 +112,7 @@ describe('loading installed packages that build on other plugins (decision 0009)
   })
 })
 
-describe('deprecated names the loaded plugins use (decision 0009)', () => {
+describe('deprecated names the loaded plugins use (decision 0012)', () => {
   it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its plugin.mjs imports', () => {
     const contract = {
       entries: {
@@ -132,7 +132,7 @@ describe('deprecated names the loaded plugins use (decision 0009)', () => {
   })
 })
 
-describe('experimental manifest parts the loaded plugins use (decision 0009 point 6)', () => {
+describe('experimental manifest parts the loaded plugins use (decision 0012 point 6)', () => {
   it('gives a notice for each plugin that sets any, naming it and them, from SHADE\'s own contract', () => {
     const shop = { name: 'shop', version: '1.0.0', description: 'Test only', alerts: { rules: [] } }
     const plain = { name: 'plain', version: '1.0.0', description: 'Test only' }

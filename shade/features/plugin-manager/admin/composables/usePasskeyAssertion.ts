@@ -2,7 +2,7 @@ import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/br
 
 /**
  * A passkey assertion for options as Better Auth makes them (base64url strings), returned as the JSON Better Auth
- * checks: what the approval flow sends to sign in again (decision 0007 point 6). The browser ceremony is
+ * checks: what the approval flow sends to sign in again (decision 0011 point 6). The browser ceremony is
  * `@simplewebauthn/browser`'s, the same code Better Auth's passkey client runs for signing in (review API 17).
  * Resolves to null when the browser has no passkeys or the person cancels.
  */

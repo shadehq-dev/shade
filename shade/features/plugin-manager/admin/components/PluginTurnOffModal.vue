@@ -2,7 +2,7 @@
 import type { PluginImpact } from '../../shared/plugins'
 
 /**
- * The guided turn-off (decision 0007):
+ * The guided turn-off (decision 0011):
  * 1. Impact: its collections, plugins that need it, the data that is kept, and the plugin's own checks (a blocking
  *    one stops here).
  * 2. Optional export of its data.

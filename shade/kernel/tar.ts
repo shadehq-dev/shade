@@ -1,6 +1,6 @@
 /*
- * A small tar (POSIX ustar) writer and header reader, SHADE's own so nothing is added for it (decisions 0003 point 10 and
- * 0003 point 11): a downloaded backup is one `.tar` of its encrypted parts, and an instance's export will be one too. An entry
+ * A small tar (POSIX ustar) writer and header reader, SHADE's own so nothing is added for it (decisions 0007 point 10 and
+ * 0007 point 11): a downloaded backup is one `.tar` of its encrypted parts, and an instance's export will be one too. An entry
  * of 8 GiB or more gets GNU's base-256 size, which ustar's octal field cannot hold. Only regular files, as a stream: each entry's body is streamed through and must be exactly its declared size, so nothing
  * incomplete looks finished. No compression (what goes in is encrypted or compressed already). Browser-safe: no Node
  * imports, so it can sit in the kernel.

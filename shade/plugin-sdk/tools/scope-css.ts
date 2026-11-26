@@ -2,7 +2,7 @@ import { optimize } from '@tailwindcss/node'
 import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admin-host.ts'
 
 /*
- * A package's stylesheet, scoped to the plugin's own markup (decision 0009). The admin links it into every screen
+ * A package's stylesheet, scoped to the plugin's own markup (decision 0012). The admin links it into every screen
  * once it starts, so a rule that matched anywhere could change the admin's own screens: a package's `w-full`, coming
  * after the admin's stylesheet, beat the admin's `lg:w-[35rem]` on the page editor; a `<style>` block's `body` or
  * `.card` rule would restyle every screen. So every style rule of the stylesheet (its Tailwind classes, its pages'
@@ -21,7 +21,7 @@ import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admi
  * the admin's own. `@scope` (`@scope (body)` would reach the whole page) and `@import` (a stylesheet loaded
  * unscoped) are refused anywhere. A selector naming what is outside the plugin's markup (`html`, `:root`, `body`,
  * `.dark .card`) no longer matches: dark mode is Tailwind's `dark:` variant. This keeps mistakes out of the admin's
- * screens, not a hostile plugin: its code runs in the admin as a trusted plugin (0009, "What this is not").
+ * screens, not a hostile plugin: its code runs in the admin as a trusted plugin (0012, "What this is not").
  */
 
 /** At-rules that select no elements, and cannot sit inside a style rule: they stay global. */

@@ -11,7 +11,7 @@ import { OUTBOUND_MAX_BYTES, OUTBOUND_MAX_REDIRECTS, OUTBOUND_TIMEOUT_MS, Outbou
 import { span } from './trace.ts'
 
 /*
- * One way out for plugins (decision 0008 point 3): a trusted plugin's `pluginFetch` and an untrusted plugin's `fetch`
+ * One way out for plugins (decision 0011 point 13): a trusted plugin's `pluginFetch` and an untrusted plugin's `fetch`
  * through the sandbox's `/egress` both call out here, under the same rules.
  *
  * - The caller's policy says, for the address asked for and for every redirect, whether it may be called (the
@@ -63,7 +63,7 @@ export interface OutboundSeams {
 
 export interface OutboundOptions extends OutboundSeams {
   /**
-   * Who calls, for the host's circuit breaker (decision 0019 point 13.3): a core feature (`webhooks`, `content-delivery`) or
+   * Who calls, for the host's circuit breaker (decision 0018 point 13.3): a core feature (`webhooks`, `content-delivery`) or
    * `plugin:<name>`.
    */
   owner: string
@@ -266,12 +266,12 @@ function parseTarget(input: string | URL): URL {
  * `fetch` under the rules above and the caller's `policy`. Throws `OutboundRefusal` for what the rules refuse,
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
- * A plugin's call is counted against its limit for the host first (decision 0008 point 3): over it, nothing is sent and
+ * A plugin's call is counted against its limit for the host first (decision 0011 point 13): over it, nothing is sent and
  * it throws `OutboundFailure` with reason `throttled`. The call then goes through the breaker of `options.owner` and the host
- * (decision 0019 point 13): while it is open nothing is sent and it throws `OutboundFailure` with reason `open`.
+ * (decision 0018 point 13): while it is open nothing is sent and it throws `OutboundFailure` with reason `open`.
  */
 export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions): Promise<Response> {
-  // A span per call out (decision 0019 point 11.3): the host and the status, never the path or the query.
+  // A span per call out (decision 0018 point 11.3): the host and the status, never the path or the query.
   return span('outbound', { host: hostOf(input) }, async (current) => {
     try {
       await countOutboundCall(options.owner, input, options.callsPerMinute)
@@ -279,7 +279,7 @@ export function guardedFetch(input: string | URL, init: RequestInit, policy: Out
       current.set('http.response.status_code', answer.status)
       return answer
     } catch (error) {
-      // A call its breaker refused (decision 0019 point 13.12): never sent, so said so on the span.
+      // A call its breaker refused (decision 0018 point 13.12): never sent, so said so on the span.
       if (error instanceof OutboundFailure && error.reason === 'open') current.set('breaker', 'open')
       if (error instanceof OutboundFailure && error.reason === 'throttled') current.set('throttled', true)
       current.fail(error instanceof Error ? error.name : undefined)

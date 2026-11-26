@@ -11,7 +11,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 
-describe('the error log over HTTP (decision 0019)', () => {
+describe('the error log over HTTP (decision 0018)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeEach(async () => {
@@ -55,7 +55,7 @@ describe('the error log over HTTP (decision 0019)', () => {
     app.post('/test/keyed', () => {
       throw conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
     })
-    // An outside service's open breaker (decision 0019 point 13), as a plugin's code meets it and as a core service answers it.
+    // An outside service's open breaker (decision 0018 point 13), as a plugin's code meets it and as a core service answers it.
     const open = () => new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 90_000)
     app.post('/test/open', () => {
       throw new Error('The shop could not reach its provider', { cause: open() })
@@ -93,12 +93,12 @@ describe('the error log over HTTP (decision 0019)', () => {
     for (const secret of ['ann@example.org', 'geheim-wachtwoord', 'session_token', '203.0.113.31']) expect(stored).not.toContain(secret)
   })
 
-  it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0010 point 23)', async () => {
+  it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0013 point 19)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
   })
 
-  it('answers an open breaker 503 with when to try again, and records no error (decision 0019 point 13)', async () => {
+  it('answers an open breaker 503 with when to try again, and records no error (decision 0018 point 13)', async () => {
     const raw = await app().request('/test/open', { method: 'POST' })
     expect(raw.status).toBe(503)
     expect(Number(raw.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
@@ -111,7 +111,7 @@ describe('the error log over HTTP (decision 0019)', () => {
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
   })
 
-  it('sends an error\'s key and values beside its message (decision 0004 point 19)', async () => {
+  it('sends an error\'s key and values beside its message (decision 0003 point 19)', async () => {
     const res = await app().request('/test/keyed', { method: 'POST' })
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ error: { code: 'CONFLICT', message: 'A role "blog" already exists', key: 'team.errors.roleTaken', params: { key: 'blog' } } })
@@ -132,7 +132,7 @@ describe('the error log over HTTP (decision 0019)', () => {
     }
   })
 
-  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0008)', async () => {
+  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0011)', async () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })

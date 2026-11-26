@@ -23,7 +23,7 @@ test('an admin looks up, downloads and deletes the personal data of one person',
 })
 
 /*
- * Consent receipts (decision 0018 point 6): a visitor's choice where a category needs proof is kept, with the banner
+ * Consent receipts (decision 0017 point 6): a visitor's choice where a category needs proof is kept, with the banner
  * configuration it answered; an admin finds it by the reference the banner showed, deletes it, and reads the log.
  */
 test('an admin finds and deletes a visitor\'s consent receipts by their reference, and reads the banner\'s versions', async ({ page }) => {

@@ -111,7 +111,7 @@ describe('api app', () => {
       expect(res.status).toBe(404)
     })
 
-    it('public role serves the content API, but not the build route, the data API or MCP (decision 0002 point 3)', async () => {
+    it('public role serves the content API, but not the build route, the data API or MCP (decision 0004 point 3)', async () => {
       const publicApp = app({ SHADE_API_ROLE: 'public' })
       expect((await publicApp.request('/api/v1/content/site')).status).toBe(401)
       expect((await publicApp.request('/api/v1/content/search?q=x')).status).toBe(401)

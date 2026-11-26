@@ -39,7 +39,7 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 const COLLECTION_FILES = [...probeCollections].sort((a, b) => a.slug.localeCompare(b.slug)).flatMap(collection => [`collections/${collection.slug}.schema.json`, `collections/${collection.slug}.ndjson`])
 
 /*
- * Exporting an instance (decision 0003 point 11, Part 1): admins only, after signing in again with the password and a second
+ * Exporting an instance (decision 0007 point 11, Part 1): admins only, after signing in again with the password and a second
  * factor; a ticket for one session, five minutes, used once; the instance read in one snapshot, measured, then streamed
  * as a `.tar` whose every file matches `manifest.json`; never a secret; audited with the IP only hashed; one at a time
  * and five a day. Real team sign-in and codes.
@@ -55,7 +55,7 @@ const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const lines = (bytes: Buffer | undefined) => (bytes?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, unknown>)
 
-describe('exporting an instance (decision 0003 point 11)', () => {
+describe('exporting an instance (decision 0007 point 11)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>
@@ -157,7 +157,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     const [account] = await test.db.select().from(tables.teamCredentials)
     const [twoFactor] = await test.db.select().from(tables.teamTwoFactors)
-    // The wording an admin gave one of core's emails (decision 0010 point 30).
+    // The wording an admin gave one of core's emails (decision 0013 point 23).
     await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 
     const started = await exportWith(await ticket())
@@ -213,7 +213,7 @@ describe('exporting an instance (decision 0003 point 11)', () => {
     for (const name of ['password', 'secret', 'token', 'ipHash', 'storageKey', 'variants']) expect(all).not.toContain(`"${name}"`)
   })
 
-  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
     await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))

@@ -19,7 +19,7 @@ import type { Actor } from '../../../../features/team/shared/auth.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Plugin roles: a holder of a plugin role with `team.roles.give` (decision 0050 point 3, was `manages`) manages the members of those roles on the Team screen, and
+ * Plugin roles: a holder of a plugin role with `team.roles.give` (decision 0010 point 3, was `manages`) manages the members of those roles on the Team screen, and
  * nobody else, in core's team services, whatever the request says.
  */
 

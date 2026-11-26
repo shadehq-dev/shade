@@ -3,8 +3,8 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What a data migration is and why: [decision 0002 point 6.1](../../../docs/decisions/0002-an-instance-anywhere-docker-runs.md),
-the copy step of expand and contract. The admin calls them background tasks. The manifest part is `dataMigrations` ([decision 0049](../../../docs/decisions/0049-what-belongs-in-core.md)
+What a data migration is and why: [decision 0004 point 6.1](../../../docs/decisions/0004-an-instance.md),
+the copy step of expand and contract. The admin calls them background tasks. The manifest part is `dataMigrations` ([decision 0002](../../../docs/decisions/0002-what-belongs-in-core.md)
 point 9.2). In the docs: [Background tasks](https://docs.shadehq.dev/run/updating-and-backups#background-tasks)
 for admins and [Data migrations](https://docs.shadehq.dev/developers/plugins/background-and-services#data-migrations)
 for plugin authors.

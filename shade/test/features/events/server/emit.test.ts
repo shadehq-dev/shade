@@ -12,7 +12,7 @@ import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclara
 import { setLimits } from '../../../../features/limits/server/index.ts'
 
 /*
- * One event bus (decision 0051 points 1–3 and 8): an event is written in the transaction of its change, declared once
+ * One event bus (decision 0014 points 1–3 and 8): an event is written in the transaction of its change, declared once
  * in the catalog with its views, and refused outside a transaction, undeclared, over 64 KB or past a chain of 8.
  */
 
@@ -37,7 +37,7 @@ const shop = definePlugin({
   capabilities: { webhooks: {} }
 })
 
-describe('emitting an event (decision 0051)', () => {
+describe('emitting an event (decision 0014)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -105,7 +105,7 @@ describe('emitting an event (decision 0051)', () => {
     expect(emitted).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
   })
 
-  it('names who caused it as 0050\'s principals', () => {
+  it('names who caused it as 0010\'s principals', () => {
     expect(principalOf(null)).toBeNull()
     expect(principalOf(systemActor('retention'))).toEqual({ kind: 'system', id: 'system: retention' })
     expect(principalOf(pluginActor('shop'))).toEqual({ kind: 'plugin', id: 'shop' })
@@ -194,7 +194,7 @@ describe('emitting an event (decision 0051)', () => {
   })
 
   describe('a plugin\'s events (the manifest part emits)', () => {
-    it('counts its deliveries toward the instance\'s queued-jobs limit (decision 0051 point 8)', async () => {
+    it('counts its deliveries toward the instance\'s queued-jobs limit (decision 0014 point 8)', async () => {
       subscribe('shop.order.paid', 'probe.bookkeeping', async () => {})
       try {
         // One job waits already, and one is the most.

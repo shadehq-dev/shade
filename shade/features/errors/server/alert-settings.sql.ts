@@ -4,7 +4,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
- * The alert rules an admin switched (decision 0019 point 7): one row per rule ever switched; a rule without one is on.
+ * The alert rules an admin switched (decision 0018 point 7): one row per rule ever switched; a rule without one is on.
  */
 export const securityAlertRules = pgTable('security_alert_rules', {
   rule: text('rule').primaryKey(),

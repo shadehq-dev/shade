@@ -6,8 +6,8 @@ import type { NuxtPage } from 'nuxt/schema'
 
 /**
  * Mounts the admin part of every core feature (`shade/features/<name>/admin/`, and the business layer's
- * `shade/business/<name>/admin/`, decision 0055), the way the app's own `app/`
- * folder is mounted (decision 0004):
+ * `shade/business/<name>/admin/`, decision 0002), the way the app's own `app/`
+ * folder is mounted (decision 0003):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
@@ -24,7 +24,7 @@ export default defineNuxtModule({
       const partsDir = resolve(nuxt.options.rootDir, '../../shade', folder)
       return readdirSync(partsDir).map(name => join(partsDir, name, 'admin'))
     }).filter(dir => existsSync(dir))
-    // Field types keep their editor component in fields/<kind>/admin (decision 0004).
+    // Field types keep their editor component in fields/<kind>/admin (decision 0003).
     const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/fields')
     const fieldAdminDirs = readdirSync(fieldsDir)
       .map(name => join(fieldsDir, name, 'admin'))
@@ -102,7 +102,7 @@ export default defineNuxtModule({
   }
 })
 
-/** Admin languages (decision 0018). Every locales folder has one file per language. */
+/** Admin languages (decision 0017). Every locales folder has one file per language. */
 export const ADMIN_LOCALES = ['en', 'nl'] as const
 
 /** Nuxt's file-to-route naming for one folder: `collections/[slug]/[id].vue` → `/collections/:slug()/:id()`. */

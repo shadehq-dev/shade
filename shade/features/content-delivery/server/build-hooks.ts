@@ -14,7 +14,7 @@ import { ReportBuildHookInput, type BuildHookDelivery, type BuildHookStatus } fr
 import { buildHookDeliveries } from './build-hooks.sql.ts'
 
 /*
- * The one build-hook path (decision 0017): every call of a build hook, a frontend's (`rebuildFrontends`) or a plugin's
+ * The one build-hook path (decision 0016): every call of a build hook, a frontend's (`rebuildFrontends`) or a plugin's
  * that keeps a site (the website plugin's, through `callBuildHook`), is a row in one delivery log, on the kernel's
  * delivery machine (`settleDelivery`, `sweepDeliveries`): `pending` while the call is under way, then `sent` or
  * `failed`, written only while the row is still `pending`, so a late answer never overwrites the sweep's `failed`. The

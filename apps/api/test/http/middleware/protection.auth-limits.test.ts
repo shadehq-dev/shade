@@ -40,7 +40,7 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 })
 
 /*
- * SHADE's own limits stay in front of Better Auth's (decision 0006): signing in and signing up are counted by SHADE's
+ * SHADE's own limits stay in front of Better Auth's (decision 0010): signing in and signing up are counted by SHADE's
  * limiter on Redis (here the test Valkey, a prefix of its own per case) before Better Auth sees the request, per
  * address, with an IPv6 /64 as one address and an IPv4-mapped IPv6 address as the IPv4 address it carries. The sign-in
  * is replaced here by stand-ins that let every attempt through (above).
@@ -170,7 +170,7 @@ describe('SHADE’s limits in front of Better Auth', () => {
     })
   }
 
-  describe('per user account, however many networks ask (decision 0006)', () => {
+  describe('per user account, however many networks ask (decision 0010)', () => {
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`

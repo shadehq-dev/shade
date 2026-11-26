@@ -2,7 +2,7 @@
 import type { LimitUsage, UsageOverview } from '../../shared/limits'
 
 /**
- * Settings card: what this instance uses of the limits whoever runs the server set (decision 0002 point 17.9). Each limit
+ * Settings card: what this instance uses of the limits whoever runs the server set (decision 0004 point 15.9). Each limit
  * as used, its maximum and a bar, or "No limit". No button: the limits are in the server's environment, not here.
  * For team members who may read the settings.
  */

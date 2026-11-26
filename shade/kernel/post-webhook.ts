@@ -2,7 +2,7 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
 
 /*
  * Calling a webhook an admin entered (the frontends' build hooks, and the Webhooks screen's addresses with a signed
- * body, decision 0010 point 20). It goes out through `guardedFetch`
+ * body, decision 0013 point 16). It goes out through `guardedFetch`
  * (`kernel/outbound.ts`, the way out plugins use too): https only, strictly (`buildHookProblem`, content delivery's rule the
  * input schema saves by), and every address the host resolves to must be public, with no exception. The connection
  * goes to the address that was checked (no second lookup, so DNS rebinding can't swap it), 10 seconds and 5 MB at
@@ -15,7 +15,7 @@ interface WebhookResult {
   status: number | null
   /** Why it failed, in SHADE's words; null when it worked. */
   error: string | null
-  /** The host's breaker was open, so nothing was sent (decision 0019 point 13): a queued delivery waits for it. */
+  /** The host's breaker was open, so nothing was sent (decision 0018 point 13): a queued delivery waits for it. */
   open?: OutboundFailure
 }
 
@@ -44,9 +44,9 @@ function webhookError(error: unknown): string {
 }
 
 /**
- * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0019 point 13); never throws. `redirectMessage` says what a redirect means for this kind of address (a
+ * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0018 point 13); never throws. `redirectMessage` says what a redirect means for this kind of address (a
  * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`). `method` PUT for an API that
- * takes a message that way (a Matrix room's, decision 0056).
+ * takes a message that way (a Matrix room's, decision 0013).
  */
 export async function postWebhook(url: string, options: WebhookOptions & { owner: string, method?: 'POST' | 'PUT', body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
   const { body, headers, redirectMessage, method = 'POST', ...seams } = options

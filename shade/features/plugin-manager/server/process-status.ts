@@ -12,7 +12,7 @@ import type { ProcessStatusView } from '../shared/processes.ts'
 import { pluginProcessStatus } from './process-status.sql.ts'
 
 /*
- * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0010 point 16; plugin platform design
+ * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0013 point 12; plugin platform design
  * §4.4, §5 item 5): written by the worker's supervisor at every change (`onStatus`), listed on the Plugins page, and
  * restarted by an admin. A Restart is asked for in Postgres, then announced on the `plugins` channel: every worker
  * re-reads the requests at once (or at its next re-read, if the message is lost) and restarts the processes it has.
@@ -138,7 +138,7 @@ export async function processRestartRequests(db: DbOrTx): Promise<Map<string, nu
 }
 
 /**
- * A plugin's processes for its measured health (decision 0010 point 23), from the workers that are current: the hook
+ * A plugin's processes for its measured health (decision 0013 point 19), from the workers that are current: the hook
  * the health pull request (plugin platform design §7.1 item 14) builds `PluginHealth.measured.processes` from. A
  * process counts as unhealthy while it is `failed` or in `backoff` on a current worker.
  */

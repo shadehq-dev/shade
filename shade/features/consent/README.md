@@ -27,7 +27,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   `document` (`event.detail.granted`) before loading anything.
 - `consent.head: '<key>'`: the category that gates the plugin's site head part, required when it has categories and a
   head part (`validateFolder`); published as the category's `head: true`.
-- `consent.askWhen(ctx)` (decision 0018 point 7, batch B3d): beside an exemption, the categories an owner may choose
+- `consent.askWhen(ctx)` (decision 0017 point 7, batch B3d): beside an exemption, the categories an owner may choose
   to ask for; `askWhen` answers, as the plugin, whether they apply now (refused without both an exemption and
   categories, and both without it). The entry's lines show both.
 - Core: `shade/features/consent/` with `shared/consent.ts` (schemas; its front door is `shared/index.ts`),
@@ -36,7 +36,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   its plugin's file for the page's language, its primary code, the site's default language or English
   (`messagesFrom`); `siteConsent(ctx, locale)`, which reads the site's default language through the settings' front
   door, used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
-- Proof (decision 0018 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
+- Proof (decision 0017 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
  . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
   version; each category with its texts in every language) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
   receipt that answers exactly the configuration's categories and versions where one needs proof (the account API's
@@ -57,7 +57,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>`); shade-frontend's `packages/sveltekit/src/ConsentBanner.svelte` and
   `ConsentSettingsLink.svelte`. The site's layout (`site/src/layouts/Base.astro`) gates plugin heads and renders the
   banner and the footer's link.
-- Embeds (decision 0018 point 6, batch B3c): the `shade:embed` widget (shade-frontend's `packages/tree/src/widgets.ts`, its markup
+- Embeds (decision 0017 point 6, batch B3c): the `shade:embed` widget (shade-frontend's `packages/tree/src/widgets.ts`, its markup
   `embedMarkup` and `embedOrigin` in shade-frontend's `packages/render/src/widgets.ts`, resolved in `resolve-widget.ts` against the
   render's `consent` input, which `renderInputFor` fills from the site data) and `consentEmbedHtml` for pages written by
   hand (shade-frontend's `packages/client/src/consent/embed.ts`); the runtime makes the frame (`loadEmbed`, `activateEmbeds`,

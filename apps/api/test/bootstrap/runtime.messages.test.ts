@@ -15,7 +15,7 @@ import { testRuntime } from '../testing/runtime.ts'
 import { testActor, testContext } from '../../../../shade/test/testing/context.ts'
 
 /*
- * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7, §8): what one container changes
+ * Messages replacing polling (decision 0007 point 3; plugin platform design §4.7, §8): what one container changes
  * reaches the others at once, through Redis, and each re-reads it from Postgres. Two runtimes stand for two containers
  * of one instance, on one test database. On the test Redis (SHADE_TEST_REDIS_URL, this slot's database), each case
  * with a prefix of its own (here, beside the driver: the test cuts a connection with a Redis client of its own); the lost message and the 60-second safety re-read on the memory ports, with a test clock.

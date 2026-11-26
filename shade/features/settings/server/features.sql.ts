@@ -4,7 +4,7 @@ import { teamMembers } from '../../team/server/index.ts'
 import type { FeatureProblem } from '../shared/features.ts'
 
 /**
- * Whether each optional core feature is on (decision 0004, point 20.5). A feature without a row is on. A row with
+ * Whether each optional core feature is on (decision 0003, point 20.5). A feature without a row is on. A row with
  * `enabled = false` switches the feature off for the instance: its routes, screens, schedules and queues stop, its tables
  * and rows stay. The row also holds whether SHADE paused the feature after repeated failures (point 6): `paused_at` is
  * set while it is paused, with why; an admin resumes it, which clears both and keeps when.

@@ -9,7 +9,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('waitlists, a feature of holds (decision 0055 point 7.5)', () => {
+describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

@@ -1,5 +1,5 @@
 /*
- * The code SHADE adds to the sandbox (decision 0007), as text for workerd.
+ * The code SHADE adds to the sandbox (decision 0011), as text for workerd.
  *
  * - The gate: one per plugin. It is the plugin's `SHADE` binding and its `globalOutbound`, so everything the plugin
  *   sends out passes it. It adds the plugin's identity, a token the plugin never sees, and hands the request to the

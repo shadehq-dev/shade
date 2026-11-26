@@ -7,7 +7,7 @@ import { keyFingerprint, packageHash } from '../../../kernel/plugins/signing.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type TrustInput } from '../../../kernel/plugins/trust.ts'
 
 /*
- * Trusted and untrusted plugins (decision 0007; plugin platform design §2, §8): `trustOf` works trust out from the
+ * Trusted and untrusted plugins (decision 0011; plugin platform design §2, §8): `trustOf` works trust out from the
  * package and the instance's state only, and nothing a plugin writes claims it.
  */
 
@@ -40,7 +40,7 @@ const approvalOf = (file: Record<string, unknown>, changes: Partial<TrustApprova
   ...changes
 })
 
-describe('trustOf (decision 0007)', () => {
+describe('trustOf (decision 0011)', () => {
   it('never reads trust from the manifest: trust, trusted and approval keys are refused', () => {
     // What a plugin writes is never read for trust: a package that claims it, unsigned, still doesn't run.
     for (const key of TRUST_CLAIM_KEYS) {

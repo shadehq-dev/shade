@@ -9,7 +9,7 @@ const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({
 })
 
 /**
- * Every trusted plugin's private files (decision 0010 point 21: in Postgres, never on the
+ * Every trusted plugin's private files (decision 0013 point 17: in Postgres, never on the
  * media drivers, whose bucket and `/uploads` folder are public). One row per file, at most `PLUGIN_FILE_MAX_BYTES`
  * each: in the backup, never served, found, exported and erased through the plugin's own personal data part, purged by
  * its declared retention kind (by `created_at`), and deleted with the plugin when it is uninstalled (after its backup).

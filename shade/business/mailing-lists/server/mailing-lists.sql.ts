@@ -3,8 +3,8 @@ import { id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../contacts/server/index.ts'
 
 /**
- * Who agreed to receive a plugin's list, and the proof (decision 0010 point 31): one row per plugin, list and contact
- * (decision 0055 point 7.12: the person is a contact, whose address the contacts part keeps). `pending` until the person
+ * Who agreed to receive a plugin's list, and the proof (decision 0013 point 24): one row per plugin, list and contact
+ * (decision 0002 point 21.12: the person is a contact, whose address the contacts part keeps). `pending` until the person
  * follows the link in the confirmation mail (double opt-in), then `confirmed`; `unsubscribed` by the person (one click
  * or a link), `bounced` or `complained` when the address was blocked. Only `confirmed` rows get bulk mail. The proof is
  * what the person was shown (`consentText`) and when they asked and confirmed; no IP address and no user agent.

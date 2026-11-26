@@ -3,7 +3,7 @@ import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * Accounts a trusted plugin is connected to at an OAuth2 provider (decision 0049 point 9.9, batch C2): one row per
+ * Accounts a trusted plugin is connected to at an OAuth2 provider (decision 0002 point 9.9, batch C2): one row per
  * plugin, provider (a key of its manifest part `oauth`) and account (the plugin's name for it, `default` unless it
  * keeps several). The tokens are sealed with the vault (kernel/vault.ts), sealed again by `rotate-secrets`, never
  * returned to the browser or a plugin's settings, never in a plugin's backup or export, and revoked at the provider

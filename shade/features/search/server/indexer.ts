@@ -12,7 +12,7 @@ import { searchDocuments, type SearchPart } from './search.sql.ts'
 import { collectParts } from './text.ts'
 
 /*
- * Keeping the index (decision 0005 points 12.1 and 12.4): an entry's rows are written from its current state, so a job that
+ * Keeping the index (decision 0008 points 12.1 and 12.4): an entry's rows are written from its current state, so a job that
  * runs twice or late does no harm. A collection's rows are built again when what they were built under changed.
  */
 

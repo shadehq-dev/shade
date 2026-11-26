@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * For every editor who may read the site. Its markup checks the package's stylesheet (decision 0009): `hidden md:block`
+ * For every editor who may read the site. Its markup checks the package's stylesheet (decision 0012): `hidden md:block`
  * shows on wide screens, in the card and in its modal, which opens outside the dashboard's markup; and its own
  * unscoped style for `body` changes nothing outside the plugin's markup.
  */

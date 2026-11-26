@@ -1,5 +1,5 @@
 /*
- * SHADE's own release guards for the SDK contract (decision 0009 point 5): they hold `contract.json` to what the SDK
+ * SHADE's own release guards for the SDK contract (decision 0012 point 5): they hold `contract.json` to what the SDK
  * exports and to what the last release promised, and write `CHANGELOG.md` from it. Internal, not an entry point: the
  * API's `api:contract` command, the release script, `shade-plugin`'s changelog writer and the tests import this file
  * directly. The contract's data and the warnings about a plugin are `@shadestack/plugin-sdk/contract`.
@@ -116,7 +116,7 @@ export function releasedContractProblems(released: SdkContract, current: SdkCont
   for (const [entry, names] of Object.entries(released.entries)) {
     for (const [name, promised] of Object.entries(names)) {
       const now = current.entries[entry]?.[name]
-      if (!now) problems.push(`${entry}: ${name} was in SHADE ${version}'s contract and is gone from contract.json: keep it, deprecated or removed (decision 0009)`)
+      if (!now) problems.push(`${entry}: ${name} was in SHADE ${version}'s contract and is gone from contract.json: keep it, deprecated or removed (decision 0012)`)
       else if (now.kind !== promised.kind || now.since !== promised.since) problems.push(`${entry}: ${name} was a ${promised.kind} since ${promised.since} in SHADE ${version}'s contract, now a ${now.kind} since ${now.since}`)
     }
   }
@@ -137,7 +137,7 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
     '# Changelog of the plugin SDK',
     '',
     'What each SHADE version added to the plugin SDK\'s contract, marked experimental, deprecated or removed (decision',
-    '0009): the names of `@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and',
+    '0012): the names of `@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and',
     'components. An experimental name may change in a minor version. Written from `contract.json` by',
     '`pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',
     ''

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { runTaskThread, type TaskThreadData } from '../../src/threads/task-thread.ts'
 
 /*
- * A trusted plugin's thread task in its worker thread (decision 0010 point 26): the thread imports the plugin's entry
+ * A trusted plugin's thread task in its worker thread (decision 0013 point 21): the thread imports the plugin's entry
  * from the plugins the API loaded at start, runs the task on its input and answers with what it returned, or why it
  * failed. Run here in the test's thread (`runTaskThread`), with core's task-probe fixture.
  */

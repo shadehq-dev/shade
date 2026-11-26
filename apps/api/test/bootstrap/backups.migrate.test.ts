@@ -32,7 +32,7 @@ const ENV = {
   SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
 }
 
-describe('the backup before migrations, core\'s and the plugins\' (decisions 0002 point 6, 0003 point 9.5)', () => {
+describe('the backup before migrations, core\'s and the plugins\' (decisions 0004 point 6, 0007 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
   const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} } })

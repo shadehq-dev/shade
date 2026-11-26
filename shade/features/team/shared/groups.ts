@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, Id } from '../../../kernel/common.ts'
 
-/* Team groups (decision 0006 point 17): named sets of team members, made by admins on the Team screen. */
+/* Team groups (decision 0010 point 19): named sets of team members, made by admins on the Team screen. */
 
 export const TeamGroupName = z.string().trim().min(1).max(80)
 

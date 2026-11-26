@@ -6,12 +6,12 @@ import { apiContractOf, CONTRACT_FILE, contractChanges, contractMessage, type Ap
 import { openApiJson } from './openapi.ts'
 
 /**
- * The snapshot of /api/v1's contract, `api-contract.json` (decision 0004 points 15 and 16):
+ * The snapshot of /api/v1's contract, `api-contract.json` (decision 0003 points 15 and 16):
  *   pnpm api:contract                         writes it from today's routes; refuses a breaking change
  *   pnpm api:contract --breaking "<note>"     before SHADE's first release only: writes a breaking change too, the
  *                                             note kept under SHADE's version (and added to the changelog by hand)
  *   pnpm api:contract --check                 compares only, and fails while the snapshot differs (the release script)
- * SHADE is released once its SDK contract gives a version a date (decision 0009); from then on a breaking change comes
+ * SHADE is released once its SDK contract gives a version a date (decision 0012); from then on a breaking change comes
  * as /api/v2.
  */
 export function main(argv: readonly string[], { file = CONTRACT_FILE, released = lastRelease(SDK_CONTRACT), version = SHADE_VERSION, log = console.info } = {}): void {

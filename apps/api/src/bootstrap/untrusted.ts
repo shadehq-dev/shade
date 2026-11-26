@@ -26,7 +26,7 @@ export interface ReloadCause {
 export type UntrustedReloadStage = 'switched' | 'synced'
 
 /**
- * The untrusted plugins' sync with the sandbox (decision 0007): reads them and the switch from Postgres and brings the
+ * The untrusted plugins' sync with the sandbox (decision 0011): reads them and the switch from Postgres and brings the
  * sandbox in line. `runtime` is read when a reload runs, as it is made after this.
  */
 export function createUntrustedSync(runtime: () => Runtime, report: ReportError) {
@@ -47,7 +47,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
   /** One reload of the untrusted plugins (`reloadUntrustedPlugins`, which queues them). */
   async function reloadUntrusted(cause?: ReloadCause): Promise<void> {
     const { config, db } = runtime()
-    // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0007).
+    // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0011).
     sandbox ??= new SandboxHost(baseContext(runtime(), 'api'), {
       limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
       onLimit: async (name, reason) => {
@@ -87,7 +87,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     step('reading the untrusted plugins')
     await refreshPluginSwitch(db)
     step('reading the switches')
-    // The worker calls off the schedules of plugins switched off or removed before their sandbox stops (decision 0008 point 11).
+    // The worker calls off the schedules of plugins switched off or removed before their sandbox stops (decision 0011 point 20).
     tell('switched')
     try {
       const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
@@ -105,7 +105,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     if (warning) log.warn(warning)
   }
 
-  // One reload at a time (decision 0007): a reload reads the untrusted plugins and the switch, then syncs the sandbox. Two
+  // One reload at a time (decision 0011): a reload reads the untrusted plugins and the switch, then syncs the sandbox. Two
   // at once can finish in the other order, and one that read before a change (the 5-second re-read, a message) would
   // then undo the one after it: the plugin an admin just switched on stopped again. In turn, each reads after the one
   // before it has synced.

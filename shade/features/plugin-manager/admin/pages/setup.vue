@@ -7,7 +7,7 @@ import type { PluginConsent } from '../../shared/untrusted'
 definePageMeta({ can: 'plugins.manage' })
 
 /**
- * The first-run plugin step (decision 0007 point 10): what the site is for, from the operator's plugin catalogue. The
+ * The first-run plugin step (decision 0011 point 10): what the site is for, from the operator's plugin catalogue. The
  * purposes preselect packages and the admin may change them; each chosen package then goes the way a manual upload of
  * it goes, one at a time, after the ones it requires: a signed server package and a sandbox package through the one
  * install screen (PluginInstallModal), a server package no trusted key signed to approval while approvals are on.

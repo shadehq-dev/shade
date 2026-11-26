@@ -12,8 +12,8 @@ import type { ValidationIssue } from '../../../kernel/common.ts'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources.ts'
 
 /*
- * The data source registry (decision 0005). Sources return published content only, with validated and capped
- * parameters; sources of a switched-off plugin disappear (0007).
+ * The data source registry (decision 0008). Sources return published content only, with validated and capped
+ * parameters; sources of a switched-off plugin disappear (0011).
  */
 
 /**
@@ -172,7 +172,7 @@ function collectionSource(collection: CollectionConfig): DataSource {
         page: 1,
         ...(Object.keys(where).length ? { where } : {}),
         ...(locale ? { locale } : {})
-      // Item templates are pages of SHADE, not of the site (decision 0013); their field is not a public one.
+      // Item templates are pages of SHADE, not of the site (decision 0012); their field is not a public one.
       }, collection.templates ? { where: { [collection.templates.collection]: { exists: false } } } : {})
       const pathOf = collection.itemPages ? await itemPathsOf(ctx.db, collection.slug, locale) : null
       const slugOf = (data: Record<string, unknown>) => (collection.slugField ? data[collection.slugField] : null)
@@ -227,7 +227,7 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
   return items.slice(0, MAX_ITEMS)
 }
 
-/** How the site shows a source's item fields (decision 0005, level 2). NOT_FOUND like `resolveDataSource`. */
+/** How the site shows a source's item fields (decision 0008, level 2). NOT_FOUND like `resolveDataSource`. */
 export async function dataSourceShape(ctx: ServiceContext, name: string): Promise<ItemField[]> {
   assertCan(ctx.actor, 'content.read')
   return itemFieldsOf(sourceNamed(name).item)
@@ -238,7 +238,7 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources.ts'
 // ─── lookups for checks ──────────────────────────────────────────────────────────────────────────
 
 /**
- * The data source of this name, when it exists and is on, without its items (decision 0005): its settings and the
+ * The data source of this name, when it exists and is on, without its items (decision 0008): its settings and the
  * fields an item has. For a plugin's json field check, which holds for whoever saves, so it reads no permission: the
  * registry is code, not content. Undefined for an unknown source and one of a switched-off plugin.
  */

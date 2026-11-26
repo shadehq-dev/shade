@@ -31,12 +31,12 @@ export const isAuthRefusal = (error: unknown): error is AuthRefusal => error ins
 
 /**
  * Better Auth endpoints the API exposes over HTTP: the passkey ceremonies run in the browser, and an identity provider
- * sends the browser back to `/callback/<provider>` (decision 0006 point 18). Signing in through a provider starts at
+ * sends the browser back to `/callback/<provider>` (decision 0009 point 10). Signing in through a provider starts at
  * SHADE's own route, never at Better Auth's `/sign-in/social`.
  */
 export const PUBLIC_AUTH_PATHS = ['/passkey/', '/callback/']
 
-/** The identity providers the team may sign in through (decision 0006 point 18): one preset each. */
+/** The identity providers the team may sign in through (decision 0009 point 10): one preset each. */
 export const TEAM_OIDC_PROVIDERS = ['microsoft', 'google', 'keycloak'] as const
 export type TeamOidcProviderId = typeof TEAM_OIDC_PROVIDERS[number]
 
@@ -51,7 +51,7 @@ export interface TeamOidcProvider {
   issuer?: string
 }
 
-/** Team sign-in through identity providers (decision 0006 point 18), from the environment only. */
+/** Team sign-in through identity providers (decision 0009 point 10), from the environment only. */
 export interface TeamOidcOptions {
   providers: readonly TeamOidcProvider[]
   /** The email domains a provider's address must be in, lowercase (`SHADE_OIDC_DOMAINS`). */
@@ -65,17 +65,17 @@ export interface TeamAuthOptions {
   /** APP_SECRET: signs the session cookie and encrypts two-factor secrets. */
   secret: string
   /**
-   * APP_SECRET_PREVIOUS (decision 0003 point 12): two-factor secrets encrypted with one of them still open; nothing is
+   * APP_SECRET_PREVIOUS (decision 0007 point 12): two-factor secrets encrypted with one of them still open; nothing is
    * signed or encrypted with them. Sessions are signed with APP_SECRET alone, so a new one signs everyone out.
    */
   previousSecrets?: readonly string[]
   /** Where the team opens the admin (`SHADE_ADMIN_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
   baseURL: string
-  /** Sign-in through the client's identity providers (decision 0006 point 18); none when absent. */
+  /** Sign-in through the client's identity providers (decision 0009 point 10); none when absent. */
   oidc?: TeamOidcOptions | null
 }
 
-/** APP_SECRET and the ones before it, newest first (decision 0003 point 12). */
+/** APP_SECRET and the ones before it, newest first (decision 0007 point 12). */
 export interface TeamAuthKeys {
   current: string
   previous: readonly string[]

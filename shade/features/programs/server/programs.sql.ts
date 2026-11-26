@@ -6,7 +6,7 @@ import { ProgramStatus, type ProgramDeclaration } from '../shared/programs.ts'
 export const programStatusEnum = pgEnum('program_status', enumValues(ProgramStatus))
 
 /**
- * The client's programs (decision 0002 point 14): one row per program, its declaration as registered, and its approval. An
+ * The client's programs (decision 0006 point 2): one row per program, its declaration as registered, and its approval. An
  * approved program has a token of its own (`api_tokens`, kind `program`); revoking deletes it, and the row stays.
  */
 export const programs = pgTable('programs', {

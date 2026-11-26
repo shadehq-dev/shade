@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { setUpEmail, onDatabase } from '../helpers.ts'
 
 /*
- * Organisations (decision 0054) on the built admin and API: the team starts one naming a confirmed account as its owner,
+ * Organisations (decision 0009) on the built admin and API: the team starts one naming a confirmed account as its owner,
  * the owner sees it on the account API, the team invites and withdraws, changes a Membership, and deletes it after a
  * confirm that says what goes. Accepting an invitation's link is tested on Postgres (organisations.test.ts): the link
  * travels only by email.

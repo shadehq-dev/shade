@@ -28,7 +28,7 @@ const context = (errorReporter?: ErrorReporter): ServiceContext => ({
 /** Lets the unawaited send finish. */
 const settle = () => vi.advanceTimersByTimeAsync(0)
 
-describe('sending a stored error out (decision 0019 point 11.5)', () => {
+describe('sending a stored error out (decision 0018 point 11.5)', () => {
   let sent: ReportedError[]
   let lines: string[]
   let port: ErrorReporter

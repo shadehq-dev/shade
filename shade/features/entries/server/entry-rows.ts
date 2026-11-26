@@ -37,7 +37,7 @@ export function keyOf(model: Model, id: string): Key {
 export const idColumn = (model: Model) => column(model.main.table, 'id')
 
 /**
- * Leaves out the entries of `collection` in the trash (decision 0005 point 14), `id` being the column of their ids: for a
+ * Leaves out the entries of `collection` in the trash (decision 0008 point 14), `id` being the column of their ids: for a
  * query on a collection's tables of its own (a plugin's read of its own collection's rows).
  */
 export function notInTrash(collection: string, id: SQLWrapper): SQL {

@@ -28,7 +28,7 @@ import { baseContext } from '../context.ts'
 import { body, param, query } from '../input.ts'
 
 /*
- * Organisations (decision 0054). The team's: /api/organisations on the admin (routes/api.ts), with the session only.
+ * Organisations (decision 0009). The team's: /api/organisations on the admin (routes/api.ts), with the session only.
  * An account's: /api/v1/account/organisations on the account API (routes/account.ts), for the signed-in account, which
  * acts as far as its Membership in each goes.
  */
@@ -132,7 +132,7 @@ export async function removeMemberMine(c: Ctx) {
 }
 export const deleteMine = async (c: Ctx) => asMember(c, (ctx, by) => deleteOrganisation(ctx, by, param(c, 'id')), false)
 
-/** The roles per organisation an owner or manager may give there, and who has them (decision 0054 point 5). */
+/** The roles per organisation an owner or manager may give there, and who has them (decision 0009 point 25). */
 export async function rolesMine(c: Ctx) {
   const { ctx, by } = await member(c)
   return c.json(await organisationRoles(ctx, by.account, param(c, 'id')))

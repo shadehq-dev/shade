@@ -5,7 +5,7 @@ import type { PluginPackageSummary } from './packages.ts'
 import type { PluginConsent } from './untrusted.ts'
 
 /*
- * One install screen for every way a plugin arrives (decision 0008 point 2; batch B4b of decision 0049 point 7): a
+ * One install screen for every way a plugin arrives (decision 0011 point 12; batch B4b of decision 0002 point 7): a
  * server package signed by a trusted key, one an admin approves, and a sandbox package. The API answers each with what
  * it knows (`PluginPackageSummary`, `PluginConsent`); the screen reads them as one `InstallConsent`, so every path shows
  * the same things in the same order: who vouches for it, its capabilities with a switch per optional one, what its
@@ -38,13 +38,13 @@ export interface InstallConsent {
   replacesDevelopment: boolean
   /** Its capabilities as the declaration gives them: trust, each with its lines, a switch per optional one. */
   capabilities: CapabilityConsent
-  /** The actions its own actor may perform (`uses`, decision 0008 point 4), and those new since the installed version. */
+  /** The actions its own actor may perform (`uses`, decision 0011 point 14), and those new since the installed version. */
   uses: string[]
   newUses: string[]
-  /** The plugins it builds on, and their shared collections its actor acts on (decision 0009). */
+  /** The plugins it builds on, and their shared collections its actor acts on (decision 0012). */
   requires: { name: string, range: string, installed: string }[]
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
-  /** Where it shows in the admin besides its pages (decision 0009), for information; and those new since. */
+  /** Where it shows in the admin besides its pages (decision 0012), for information; and those new since. */
   adminPlaces: PluginAdminPlaces | null
   newAdminPlaces: PluginAdminPlaces
   /** What changed since the installed version, newest first; none for a new install or a package without a changelog. */

@@ -14,18 +14,18 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
   `purgeFiles`.
 - `shade/features/files/server/purge.ts`: registers the files' purge with retention (`registerCapabilityPurge`).
 - The capability (`shared/capability.ts`, checked by `features/plugin-manager`): `files: { maxBytes, data }`, `maxBytes`
-  at most `PLUGIN_FILES_TOTAL_MAX_BYTES` (1 GB: small files such as invoices, labels, UBL and signatures; decision 0010
-  point 21), trusted plugins only, may be optional.
+  at most `PLUGIN_FILES_TOTAL_MAX_BYTES` (1 GB: small files such as invoices, labels, UBL and signatures; decision 0013
+  point 17), trusted plugins only, may be optional.
 - Email attachments (`features/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,
   each `{ filename, contentType, content }` in base64 (PDF, calendar, CSV, PNG or JPEG), kept with a message that waits
   to be tried again; `attachmentContent(bytes)`. The SMTP and Brevo drivers send them.
 - The plugin SDK's server entry exports `pluginFiles`, `PLUGIN_FILE_MAX_BYTES`, `attachmentContent` and the types
   `PluginFiles`, `PluginFile`, `PluginFileInfo` and `EmailAttachment`.
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts private files toward storage; `put` past it is refused, a replacement only for what it grows by. The plugin's `maxBytes` still holds too.
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts private files toward storage; `put` past it is refused, a replacement only for what it grows by. The plugin's `maxBytes` still holds too.
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`); the rows stay, and retention's purge still runs. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0003 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`); the rows stay, and retention's purge still runs. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

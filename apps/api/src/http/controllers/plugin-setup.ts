@@ -3,7 +3,7 @@ import type { Ctx } from '../env.ts'
 import { param, rawBody } from '../input.ts'
 
 /*
- * The first-run plugin step (routes/api.ts: /api/plugins/setup; decision 0007 point 10), from the plugin catalogue the
+ * The first-run plugin step (routes/api.ts: /api/plugins/setup; decision 0011 point 10), from the plugin catalogue the
  * operator put in the image (`SHADE_PLUGIN_CATALOGUE`). The packages install through the routes a manual upload uses.
  * `setup` is a reserved plugin name, so this never meets `/api/plugins/<name>/*`.
  */

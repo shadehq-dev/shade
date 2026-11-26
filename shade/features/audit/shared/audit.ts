@@ -8,7 +8,7 @@ export const AuditEntry = z.object({
   /** Denormalised so entries stay readable after a user is deleted. */
   actorName: z.string().nullable(),
   /**
-   * The plugin that acted as itself (decision 0008): its schedules, its public and user routes, the events it hears
+   * The plugin that acted as itself (decision 0011): its schedules, its public and user routes, the events it hears
    * (`on`). Null for people, tokens and the system, whatever their name.
    */
   actorPlugin: z.string().nullable(),
@@ -41,15 +41,15 @@ export type AuditQuery = z.infer<typeof AuditQuery>
  */
 export const AuditAction = z.string().max(100).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/)
 
-/** The most days one export covers (decision 0019 point 12.8). */
+/** The most days one export covers (decision 0018 point 12.8). */
 export const AUDIT_EXPORT_MAX_DAYS = 366
 
-/** An export's formats (decision 0019 point 12.3): CSV for people and spreadsheets, NDJSON for tools. */
+/** An export's formats (decision 0018 point 12.3): CSV for people and spreadsheets, NDJSON for tools. */
 export const AuditExportFormat = z.enum(['csv', 'ndjson'])
 export type AuditExportFormat = z.infer<typeof AuditExportFormat>
 
 /**
- * What an export covers (decision 0019 point 12.2): the audit screen's filters, without paging or order, and the days
+ * What an export covers (decision 0018 point 12.2): the audit screen's filters, without paging or order, and the days
  * required, at most `AUDIT_EXPORT_MAX_DAYS` of them, `from` not after `to`.
  */
 export const AuditExportQuery = z.strictObject({
@@ -68,6 +68,6 @@ export const AuditExportQuery = z.strictObject({
 })
 export type AuditExportQuery = z.infer<typeof AuditExportQuery>
 
-/** What one export takes (decision 0019 point 12): its format and its filters, as the options of the kind `audit`, bound to the ticket. */
+/** What one export takes (decision 0018 point 12): its format and its filters, as the options of the kind `audit`, bound to the ticket. */
 export const AuditExportOptions = z.strictObject({ format: AuditExportFormat, query: AuditExportQuery })
 export type AuditExportOptions = z.infer<typeof AuditExportOptions>

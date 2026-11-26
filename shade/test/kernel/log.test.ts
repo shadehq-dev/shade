@@ -5,7 +5,7 @@ import { runWithRequestId } from '../../kernel/log-context.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
 
 /*
- * The logger (decision 0019 points 11.2 and 11.6): one JSON line with the request id of what is running, the plugin when it
+ * The logger (decision 0018 points 11.2 and 11.6): one JSON line with the request id of what is running, the plugin when it
  * runs for one, and nothing personal or secret.
  */
 
@@ -73,7 +73,7 @@ describe('the logger', () => {
     expect(last()).toMatchObject({ plugin: 'shop', msg: 'x', note: 1, fields: { plugin: 'other', msg: 'other' } })
   })
 
-  describe('privacy (decision 0019 point 11.6)', () => {
+  describe('privacy (decision 0018 point 11.6)', () => {
     it('never prints fields named like a body, headers, a cookie, a token, a password, an email address, an address or a user', () => {
       log.info('request', {
         body: { name: 'Eva' },

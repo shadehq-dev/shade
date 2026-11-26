@@ -9,13 +9,13 @@ import { applyRateLimit } from '../middleware/protection.ts'
 import type { AppEnv, Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
 
-/** The error log and security alerts (routes/api.ts: /api/errors; decision 0019). Admins only (`errors.read`). */
+/** The error log and security alerts (routes/api.ts: /api/errors; decision 0018). Admins only (`errors.read`). */
 export const index = async (c: Ctx) => c.json(await listErrors(c.var.ctx, query(c, ErrorListQuery)))
 export const resolve = async (c: Ctx) => c.json(await setErrorResolved(c.var.ctx, param(c, 'id'), await body(c, ResolveErrorInput)))
 export const alerts = async (c: Ctx) => c.json(await listAlerts(c.var.ctx))
 export const alertRules = async (c: Ctx) => c.json(await getAlertRules(c.var.ctx))
 export const updateRules = async (c: Ctx) => c.json(await updateAlertRules(c.var.ctx, await body(c, UpdateAlertRulesInput)))
-/** The event bus's deliveries that gave up (decision 0051 point 4): `errors.read`; sent again with `errors.manage`. Answers 204. */
+/** The event bus's deliveries that gave up (decision 0014 point 4): `errors.read`; sent again with `errors.manage`. Answers 204. */
 export const deliveries = async (c: Ctx) => c.json(await listFailedEventDeliveries(c.var.ctx, query(c, EventDeliveriesQuery).page))
 export async function resendDelivery(c: Ctx) {
   await resendFailedEventDelivery(c.var.ctx, param(c, 'id'))
@@ -50,7 +50,7 @@ export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 /**
  * A plugin's dashboard widget, entry panel or settings section failed in the admin (routes/api.ts:
- * POST /api/errors/plugin-parts; decision 0009): any signed-in editor, for a part an installed plugin has. Answers 204.
+ * POST /api/errors/plugin-parts; decision 0012): any signed-in editor, for a part an installed plugin has. Answers 204.
  */
 export async function reportPart(c: Ctx) {
   await reportPluginPartError(c.var.ctx, await body(c, PluginPartErrorInput), pluginHasAdminPart)

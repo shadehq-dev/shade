@@ -36,7 +36,7 @@ export interface EntryEditorPart {
   body?: Component
   /**
    * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): left out while an
-   * admin has that feature switched off (decision 0004 point 20.5).
+   * admin has that feature switched off (decision 0003 point 20.5).
    */
   feature?: string
 }

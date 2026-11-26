@@ -5,14 +5,14 @@ import type { ShadePlugin } from '../define.ts'
 export type CapabilityNeed = 'required' | 'optional'
 
 /**
- * What an untrusted plugin (decision 0007) may have of a capability, the one place its trust is decided (decision 0008
- * point 1, batch B4a of decision 0049): `false`, nothing (trusted plugins only); `true`, all of it; `'only'`, all of it,
+ * What an untrusted plugin (decision 0011) may have of a capability, the one place its trust is decided (decision 0011
+ * point 11, batch B4a of decision 0002): `false`, nothing (trusted plugins only); `true`, all of it; `'only'`, all of it,
  * and a trusted plugin nothing (a sandbox package's admin pages); or a function giving what in its parameters and lines
  * an untrusted plugin may not have (empty: it may), such as an account route or a wildcard host.
  */
 export type CapabilityUntrusted<P = unknown> = boolean | 'only' | ((params: P, lines: readonly string[]) => string[])
 
-/** What a data-storing capability keeps (decision 0018: EU retention, privacy export and erase). */
+/** What a data-storing capability keeps (decision 0017: EU retention, privacy export and erase). */
 export interface CapabilityData {
   /** What is kept and why: a key of the plugin's own texts (labels.*), shown on the consent and privacy screens. */
   purpose: string
@@ -31,7 +31,7 @@ export interface CapabilityData {
 }
 
 /**
- * `CapabilityData` as a schema (decision 0018), for the parameters of every capability that keeps something (kv,
+ * `CapabilityData` as a schema (decision 0017), for the parameters of every capability that keeps something (kv,
  * queue, files, webhooks): what it keeps and why, whether it is about a person, and under which retention kind.
  */
 export const CapabilityDataSchema = z.strictObject({
@@ -46,7 +46,7 @@ export interface CapabilityEntry {
   need?: CapabilityNeed
 }
 
-/** A process's parameters (the `process` capability, decision 0010 point 16). */
+/** A process's parameters (the `process` capability, decision 0013 point 12). */
 export interface ProcessParams {
   mode: 'singleton' | 'per-instance'
   /** 64..256, default 64: the worker thread's `resourceLimits.maxOldGenerationSizeMb` (SHADE's own code takes about 30 MB of it). */
@@ -57,7 +57,7 @@ export interface ProcessParams {
   maxRestarts?: number
 }
 
-/** A queue's parameters (the `queue` capability, decision 0010 point 19, decision 0003 point 8). */
+/** A queue's parameters (the `queue` capability, decision 0013 point 15, decision 0007 point 8). */
 export interface QueueParams {
   /** At most 20. */
   retries: number
@@ -69,48 +69,48 @@ export interface QueueParams {
 }
 
 /**
- * The manifest's `capabilities` (decision 0008 point 1), and a sandbox package's. Strict: a capability or parameter this
+ * The manifest's `capabilities` (decision 0011 point 11), and a sandbox package's. Strict: a capability or parameter this
  * SHADE doesn't know is refused, never ignored.
  */
 export interface PluginCapabilities {
-  // The capabilities settled on 21 October 2026 (decision 0008 point 1).
+  // The capabilities settled on 21 October 2026 (decision 0011 point 11).
   /** Lines from `server.routes`: METHOD path, auth, rate limit, cache. */
   http?: CapabilityEntry
-  /** Lines from `schedules`: name, interval or cron with time zone. Untrusted plugins: at most 5, in the sandbox (decision 0008 point 11). */
+  /** Lines from `schedules`: name, interval or cron with time zone. Untrusted plugins: at most 5, in the sandbox (decision 0011 point 20). */
   schedule?: CapabilityEntry
-  /** The plugin's own key-value storage with atomic counters, in Postgres (decision 0003 point 4). */
+  /** The plugin's own key-value storage with atomic counters, in Postgres (decision 0007 point 4). */
   kv?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number, data: CapabilityData }
-  /** Its own cache in Redis, cleared by content events (decision 0003 point 3). Trusted plugins only. */
+  /** Its own cache in Redis, cleared by content events (decision 0007 point 3). Trusted plugins only. */
   cache?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number }
   queue?: CapabilityEntry & { queues: Record<string, QueueParams>, data: CapabilityData }
   process?: CapabilityEntry & { processes: Record<string, ProcessParams> }
   /**
    * `hosts`: public names it calls over https (`*.example.com` for trusted plugins only); `fromSettings`: trusted
-   * plugins only; `streams`: long-lived connections out of a process (decision 0010 point 28), `wss://host` WebSockets
-   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5). `callsPerMinute`: a lower limit than
-   * the default for its calls to each host (`OUTBOUND_LIMIT_DEFAULT`, decision 0008 point 3); never a higher one.
+   * plugins only; `streams`: long-lived connections out of a process (decision 0014 point 13), `wss://host` WebSockets
+   * and `https://host` streams, trusted plugins only (decision 0002 point 9.5). `callsPerMinute`: a lower limit than
+   * the default for its calls to each host (`OUTBOUND_LIMIT_DEFAULT`, decision 0011 point 13); never a higher one.
    */
   network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[], callsPerMinute?: number }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
-   * Outgoing webhooks only, no parameters: the events it `emits` with an external view (decision 0051) are sent as
+   * Outgoing webhooks only, no parameters: the events it `emits` with an external view (decision 0014) are sent as
    * `<plugin>.<event>`. Where they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
   webhooks?: CapabilityEntry
   /**
-   * Messages to the team's chats (decision 0056): the kinds it sends, each with what it is about, each a line of the
+   * Messages to the team's chats (decision 0013): the kinds it sends, each with what it is about, each a line of the
    * consent. Which channels take a kind is the admins' (the Channels screen). Trusted plugins only.
    */
   channels?: CapabilityEntry & { kinds: Record<string, string> }
   /**
-   * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
+   * Hears other plugins' events (decision 0014 point 12, decision 0014): lines from the manifest part `on`. Trusted plugins
    * only.
    */
   subscribe?: CapabilityEntry
   /**
-   * Realtime (decision 0049 point 9.1), two channels kept apart on the consent: updates (its lines are the routes with
-   * `realtime`, decision 0010 point 24) and sockets (a line per socket of the manifest part `realtime`, decision 0011
-   * point 21). Was `live` until 15 November 2026.
+   * Realtime (decision 0002 point 9.1), two channels kept apart on the consent: updates (its lines are the routes with
+   * `realtime`, decision 0014 point 11) and sockets (a line per socket of the manifest part `realtime`, decision 0014
+   * point 15). Was `live` until 15 November 2026.
    */
   realtime?: CapabilityEntry
   notify?: CapabilityEntry & { methods: string[] }
@@ -121,7 +121,7 @@ export interface PluginCapabilities {
   /** Untrusted plugins: reading only; trusted ones also read models and site data keys (lines from `read`). */
   content?: CapabilityEntry
   rebuild?: CapabilityEntry
-  // Entries whose names are settled when built (decision 0008 point 1, second table).
+  // Entries whose names are settled when built (decision 0011 point 11, second table).
   personalData?: CapabilityEntry
   /** The manifest part `allowedSources`. */
   allowedSources?: CapabilityEntry
@@ -130,9 +130,9 @@ export interface PluginCapabilities {
   teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
-  /** Its consent categories or its exemption (decision 0018 point 6), as lines; from the manifest's `consent`. */
+  /** Its consent categories or its exemption (decision 0017 point 6), as lines; from the manifest's `consent`. */
   consent?: CapabilityEntry
-  /** The client's programs it calls through the host (`callProgram`, decision 0002 point 14), by name. Trusted plugins only. */
+  /** The client's programs it calls through the host (`callProgram`, decision 0006 point 2), by name. Trusted plugins only. */
   programs?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
   adminPages?: CapabilityEntry
@@ -192,13 +192,13 @@ export interface CapabilityDefinition<P = unknown> {
   data?: (params: P) => CapabilityData | undefined
   /**
    * The capability setting it needs set up before a plugin that has it is switched on, and that cannot stop while a
-   * plugin that is on needs it (provider settings, decision 0008 point 1): `email`, `accounts`.
+   * plugin that is on needs it (provider settings, decision 0011 point 11): `email`, `accounts`.
    */
   settings?: string
   /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */
   sandboxName?: string
   /**
-   * The core feature that gives it, when an admin can switch that feature off (decision 0004 point 20.5): while it is off, a
+   * The core feature that gives it, when an admin can switch that feature off (decision 0003 point 20.5): while it is off, a
    * plugin's call into the capability is refused with NOT_FOUND (`requireCapability`).
    */
   feature?: string

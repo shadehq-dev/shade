@@ -10,9 +10,9 @@ import { setLimits } from '../../../../features/limits/server/index.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// What the import plugin needs of the entry engine (decision 0005 point 15; batch E5).
+// What the import plugin needs of the entry engine (decision 0008 point 15; batch E5).
 
-describe('a cell\'s text and back (decision 0005 point 15.1)', () => {
+describe('a cell\'s text and back (decision 0008 point 15.1)', () => {
   const cases: [FieldDescriptor, unknown, string][] = [
     [{ kind: 'text', name: 'a', label: 'A' }, 'Fietsen, "snel"', 'Fietsen, "snel"'],
     [{ kind: 'number', name: 'a', label: 'A', decimals: 2 }, 12.5, '12.5'],
@@ -41,7 +41,7 @@ describe('a cell\'s text and back (decision 0005 point 15.1)', () => {
   })
 })
 
-describe('entries by slug, one language\'s text and the room left (decision 0005 point 15)', () => {
+describe('entries by slug, one language\'s text and the room left (decision 0008 point 15)', () => {
   let test: TestDatabase
   let editor: Actor
 

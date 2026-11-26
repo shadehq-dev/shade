@@ -2,7 +2,7 @@
 import type { OutboundCalls } from '../../shared/outbound'
 
 /**
- * Plugins' calls out beside the outside services' breakers (decision 0008 point 3): for each plugin and host, the calls
+ * Plugins' calls out beside the outside services' breakers (decision 0011 point 13): for each plugin and host, the calls
  * in the last minute, the calls SHADE refused over the plugin's limit in the last hour, and the limit in force (the
  * default, lowered by what the plugin declares and by an admin; never raised). An admin with `plugins.manage` may lower
  * a plugin's limit. Shows nothing while no plugin has called out. Its data comes from the Plugins page

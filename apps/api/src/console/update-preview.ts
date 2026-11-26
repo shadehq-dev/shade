@@ -1,5 +1,5 @@
 /**
- * The update preview from the command line (decision 0002 point 6, batch UP1): what updating this instance to a release
+ * The update preview from the command line (decision 0004 point 6, batch UP1): what updating this instance to a release
  * means, before anything changes. The same plan as Settings, Updates: the operator steps of the releases in between,
  * core's migrations the database lacks, the installed plugins that won't run after it, the background data migrations
  * not done and the plugins whose marks block. It reads only: nothing is written or run.

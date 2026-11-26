@@ -23,7 +23,7 @@ describe('the word check (AC1b)', () => {
     expect(wordsIn('shade/features/x/admin/locales/en.json', '  "a": "A team member or an organisation member"')).toEqual([])
     expect(wordsIn('shade/features/x/admin/locales/en.json', '  "member": "{member} may do this"')).toEqual([])
     expect(wordsIn('shade/features/x/admin/locales/nl.json', '  "a": "A member"')).toEqual([])
-    // An organisation's places (decision 0054): the place's own name, and the three named together.
+    // An organisation's places (decision 0009): the place's own name, and the three named together.
     expect(wordsIn('shade/features/x/admin/locales/en.json', '  "member": "Member"')).toEqual([])
     expect(wordsIn('shade/features/x/admin/locales/en.json', '  "a": "The place it gives (owner, manager or member)"')).toEqual([])
     expect(wordsIn('shade/features/x/admin/locales/en.json', '  "member": "Member removed"')).toHaveLength(1)

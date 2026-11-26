@@ -4,7 +4,7 @@ import { packIpCountries } from '../shade/business/locations/server/ip-countries
 
 /*
  * `pnpm data:countries [file]`: writes shade/business/locations/server/ip-countries.data.ts from DB-IP's "IP to Country
- * Lite" (CC BY 4.0), the country lookup SHADE ships with (decision 0055 point 7.3). Run before each release, and at least once a month: DB-IP publishes a
+ * Lite" (CC BY 4.0), the country lookup SHADE ships with (decision 0002 point 21.3). Run before each release, and at least once a month: DB-IP publishes a
  * new file at the start of every month. Without a file it downloads this month's
  * (https://download.db-ip.com/free/dbip-country-lite-<yyyy-mm>.csv.gz), or last month's while this month's isn't out.
  * Given a file (`.csv` or `.csv.gz`, its name holding the month), it reads that instead. Never run by the instance.

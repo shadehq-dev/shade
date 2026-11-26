@@ -2,7 +2,7 @@ import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-cor
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /*
- * Proof of consent (decision 0018 point 6, batch B3d): every banner configuration the site published, and a receipt per
+ * Proof of consent (decision 0017 point 6, batch B3d): every banner configuration the site published, and a receipt per
  * choice for categories that need proof. Neither holds an IP address or a user agent.
  */
 

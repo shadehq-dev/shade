@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataMigration } from '../../../features/data-migrations/server/index.ts'
 
 /*
- * An example background data migration (decision 0002 point 6.1) for core's tests only, never an instance's: the backfill
+ * An example background data migration (decision 0004 point 6.1) for core's tests only, never an instance's: the backfill
  * after an expanding migration. A release added the column `filled` to `task_probe_rows`; the task fills it from `id`,
  * `size` rows per batch in id order, its cursor the last id it did.
  */

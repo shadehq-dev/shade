@@ -1,4 +1,4 @@
-// Decision 0049 point 3 (batch E0): what the AI writes is a draft, and a person publishes it. Every way to "published" in
+// Decision 0002 point 3 (batch E0): what the AI writes is a draft, and a person publishes it. Every way to "published" in
 // core is tried by the AI and by tokens, and by a person after: a direct publish and `publishMany`, which a plugin's
 // releases, schedules and review approvals publish through (their own refusals are tested in the editorial plugin).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -15,7 +15,7 @@ import { publishMany } from '../../features/entries/server/publish-many.ts'
 import { runQueuedJobs } from '../../features/queue/server/index.ts'
 import { testContext } from '../testing/context.ts'
 
-describe('the AI never publishes, and no token does for it (decision 0049 point 3)', () => {
+describe('the AI never publishes, and no token does for it (decision 0002 point 3)', () => {
   let test: TestDatabase
   let bot: TeamMember
   let rita: TeamMember

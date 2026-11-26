@@ -10,9 +10,9 @@ import { METHOD_NAME, isMethodReady, notificationMethod } from './methods.ts'
 import { notificationMethodChoices } from './preferences.sql.ts'
 
 /*
- * A person's own choice of notification methods (decision 0049 point 9.6), kept with their account account. Choosing a notification method
+ * A person's own choice of notification methods (decision 0002 point 9.6), kept with their account account. Choosing a notification method
  * is their opt-in to it; a person who chose nothing gets email. Only the signed-in account of the request a plugin's account
- * route serves reads or changes their own choice (as `assignAccountRole`, decision 0011): never an id a plugin took from a
+ * route serves reads or changes their own choice (as `assignAccountRole`, decision 0009): never an id a plugin took from a
  * body, a schedule or a public route, so a plugin cannot opt someone into a notification method, nor spoof their choice.
  */
 
@@ -85,7 +85,7 @@ export async function chooseNotificationMethods(ctx: ServiceContext, by: { id: s
   return notifyChoices(ctx, by)
 }
 
-// Found, downloaded and erased with the person, and deleted with their account (decision 0018 point 3).
+// Found, downloaded and erased with the person, and deleted with their account (decision 0017 point 3).
 registerAccountData({
   key: 'notification-methods',
   label: 'privacy.kinds.notificationMethods',

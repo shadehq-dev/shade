@@ -21,7 +21,7 @@ import { activeSessionCounts, confirmedAmong, endAccountSessions, followAccount,
 import { log } from '../../../kernel/log.ts'
 
 /*
- * Accounts as the admin manages them (decisions 0006, 0011): switching them on, the list of accounts,
+ * Accounts as the admin manages them (decisions 0010, 0009): switching them on, the list of accounts,
  * and deleting an account (an account's request under the GDPR). Signing up and in is auth.ts's (on Better Auth).
  */
 
@@ -37,7 +37,7 @@ async function storedSettings(db: DbOrTx): Promise<AccountSettings> {
   return AccountSettings.safeParse((await readProviderSettings(db, PROVIDER)).settings).data ?? { enabled: false, createOrganisations: false }
 }
 
-/** True when accounts are on and may start organisations of their own from the site (decision 0054). */
+/** True when accounts are on and may start organisations of their own from the site (decision 0009). */
 export async function mayAccountsCreateOrganisations(db: DbOrTx): Promise<boolean> {
   const settings = await storedSettings(db)
   return settings.enabled && settings.createOrganisations
@@ -54,9 +54,9 @@ export async function getAccountSettings(ctx: ServiceContext): Promise<AccountSe
 
 /**
  * Switches accounts on or off, and whether they may start organisations of their own (`createOrganisations`, decision
- * 0054; what is left out stays as it was). Permission `settings.update`. CONFLICT when switching on without email
+ * 0009; what is left out stays as it was). Permission `settings.update`. CONFLICT when switching on without email
  * (accounts confirm their address by email). Switching off keeps the accounts; nobody can sign in meanwhile. Checked and
- * written under the provider lock, so email cannot be unconfigured at the same time (decision 0010).
+ * written under the provider lock, so email cannot be unconfigured at the same time (decision 0013).
  */
 export async function updateAccountSettings(ctx: ServiceContext, input: AccountSettingsInput | Partial<AccountSettings>): Promise<AccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
@@ -66,7 +66,7 @@ export async function updateAccountSettings(ctx: ServiceContext, input: AccountS
     const before = await storedSettings(tx)
     const settings: AccountSettings = { ...before, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) }
     if (settings.enabled && (await missingDependencies(tx, PROVIDER)).includes('email')) throw conflict({ key: 'accounts.errors.setUpEmail' }, 'Set up email first: accounts confirm their address by email')
-    // A plugin that is on and requires the accounts capability needs accounts (provider settings, decision 0008 point 1).
+    // A plugin that is on and requires the accounts capability needs accounts (provider settings, decision 0011 point 11).
     if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'accounts.errors.stillNeeded' }, 'Accounts are still needed by a plugin with account roles or routes: switch it off first')
     await writeProviderSettings(tx, ctx, PROVIDER, settings, {})
     const summary = settings.enabled !== before.enabled
@@ -110,7 +110,7 @@ export async function listAccounts(ctx: ServiceContext, query: z.input<typeof Ac
 
 /**
  * Helps an account: corrects their name. Permission `settings.update`. NOT_FOUND; VALIDATION for anything else, such as
- * confirming the address by hand (decision 0006: `sendAccountPasswordLink` instead). Audited as `accounts.update`,
+ * confirming the address by hand (decision 0010: `sendAccountPasswordLink` instead). Audited as `accounts.update`,
  * without the name or address.
  */
 export async function updateAccount(ctx: ServiceContext, id: string, input: z.input<typeof UpdateAccountInput>): Promise<Account> {
@@ -139,7 +139,7 @@ export async function resendAccountConfirmation(ctx: ServiceContext, id: string,
 }
 
 /**
- * Sends an account a link to choose a password (decision 0006): Better Auth's reset email for the address. Once used it
+ * Sends an account a link to choose a password (decision 0010): Better Auth's reset email for the address. Once used it
  * confirms the address and ends every session of the account, so it also helps an owner who can't confirm (someone
  * else chose the account's password, or they forgot it). An admin never confirms an address by hand. Permission
  * `settings.update`. NOT_FOUND. `send` is Better Auth's (the route passes it in: the link is signed by the account
@@ -171,7 +171,7 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
     const [found] = key ? await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, key)).for('update') : []
     if (!found) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     // What is kept by the account's id goes first, while it can still be found: plugins' kv for the account (decision
-    // 0018), and its organisations' memberships, whose next in rank becomes owner (decision 0054 point 3.5).
+    // 0017), and its organisations' memberships, whose next in rank becomes owner (decision 0009 point 23.5).
     await eraseAccountData(tx, [found.id])
     const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })
     if (!deleted) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
@@ -183,7 +183,7 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
 /**
  * The language an account email is written in (known issue 3.7): the language of the page the account came from. The
  * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`); a confirmation or reset
- * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0006), and Better
+ * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0010), and Better
  * Auth's own links carry it as `callbackURL`. Its first path segment is the language when it is one of the site's
  * other languages. Otherwise the default language.
  */
@@ -199,7 +199,7 @@ export function linkLanguage(link: string, languages: { default: string, others:
   }
 }
 
-/** The email each kind of account mail is (decision 0010 point 30: its wording an admin may edit). */
+/** The email each kind of account mail is (decision 0013 point 23: its wording an admin may edit). */
 const ACCOUNT_MAILS = { verify: 'accounts.confirm', exists: 'accounts.account-exists', reset: 'accounts.password-reset' } as const satisfies Record<AccountMail['kind'], string>
 
 /**

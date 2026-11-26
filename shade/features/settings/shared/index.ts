@@ -1,4 +1,4 @@
-// Settings' browser-safe front door (decision 0004).
+// Settings' browser-safe front door (decision 0003).
 export * from './settings.ts'
 export * from './features.ts'
 export * from './maintenance.ts'

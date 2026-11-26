@@ -1,7 +1,7 @@
 import type { Action, AdminPartKind } from '@shadestack/core/schema'
 
 /**
- * The plugins' places in the admin (decision 0009): their dashboard widgets, entry panels, contact panels, settings
+ * The plugins' places in the admin (decision 0012): their dashboard widgets, entry panels, contact panels, settings
  * sections and the entry editor's and list's slots (E4), from server packages and development plugins (usePluginContributions). Only what the signed-in editor may
  * see, of plugins that are on:
  * - widgets, panels, contact and organisation panels: the editor may perform their `requires`;
@@ -35,9 +35,9 @@ export function usePluginParts() {
     widgets,
     listActions,
     settings,
-    /** The panels on a contact of the People screen (decision 0053 point 6.5). */
+    /** The panels on a contact of the People screen (decision 0002 point 24.5). */
     contactPanels,
-    /** The panels on an organisation of the Organisations screen (decision 0054 point 8). */
+    /** The panels on an organisation of the Organisations screen (decision 0009 point 28). */
     organisationPanels,
     /** The panels of one collection's entry editor. */
     /** One collection's entry panels: the ones that name it, and those on every collection (naming none). */

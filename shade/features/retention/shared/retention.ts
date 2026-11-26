@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Retention (decision 0018): personal data is deleted automatically once it is older than a period per kind of
+ * Retention (decision 0017): personal data is deleted automatically once it is older than a period per kind of
  * data. Core and plugins each register their kinds with a default and a minimum; admins can change the periods in
  * Settings.
  */

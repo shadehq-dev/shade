@@ -16,9 +16,9 @@ const read = ['content.read', 'media.read'] as const satisfies readonly CoreActi
  *   own actions (a website's theme and redirects) are granted to editors by the plugin.
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
- * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0008, `setPluginGrants`).
- * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0006 point 14).
- * - program: nothing. A program's actor holds only what its approved declaration lists in `uses` (decision 0002 point 14).
+ * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0011, `setPluginGrants`).
+ * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0010 point 16).
+ * - program: nothing. A program's actor holds only what its approved declaration lists in `uses` (decision 0006 point 2).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
@@ -41,7 +41,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 }
 
 /**
- * What core's own background work may do (decision 0006 point 14), and nothing more: the `system` actor's actions, each with
+ * What core's own background work may do (decision 0010 point 16), and nothing more: the `system` actor's actions, each with
  * the work that needs it. A new background job adds what it needs here, in the same pull request. Collections'
  * actions are granted by `SYSTEM_COLLECTION_VERBS`.
  * - `settings.read`, `settings.update`: retention's purge, kv's purge, notify's sending, email's retries.
@@ -62,18 +62,18 @@ export const SYSTEM_ACTIONS = [
   'email.send'
 ] as const satisfies readonly CoreAction[]
 
-/** The verbs the system holds on every collection (decision 0006 point 14): reading the site's public addresses. */
+/** The verbs the system holds on every collection (decision 0010 point 16): reading the site's public addresses. */
 const SYSTEM_COLLECTION_VERBS = new Set(['read'])
 
 /**
- * Who may hold an action, as the ceilings see it (decision 0050 point 1): the admin role, any other team role (the
+ * Who may hold an action, as the ceilings see it (decision 0010 point 1): the admin role, any other team role (the
  * editor defaults, a custom role, a plugin's team role), the AI role, a token of a team member (which also counts as its
- * member's role), a plugin's own actor, a program, and core's own work. Accounts hold abilities, never actions (0011).
+ * member's role), a plugin's own actor, a program, and core's own work. Accounts hold abilities, never actions (0009).
  */
 export type Holder = 'admin' | 'member' | 'ai' | 'token' | 'plugin' | 'program' | 'system'
 
 /**
- * The classes each holder may never hold (decision 0050 point 4), whatever its grants say: the one table that replaced
+ * The classes each holder may never hold (decision 0010 point 4), whatever its grants say: the one table that replaced
  * the admin-only, plugin-forbidden, MCP-forbidden and automation-forbidden lists. A token is checked as itself and as
  * its member's role. Core's own work has no ceiling: it holds exactly `SYSTEM_ACTIONS` and reading collections.
  */
@@ -89,7 +89,7 @@ export const CEILINGS: Readonly<Record<Holder, readonly ActionClass[]>> = {
 
 const COLLECTION_ACTION = /^collections\.([a-z][a-z0-9-]*)\.(read|create|update|publish|delete)$/
 
-/** What every collection's verb carries (decision 0050 point 4): nobody but a person publishes or deletes entries. */
+/** What every collection's verb carries (decision 0010 point 4): nobody but a person publishes or deletes entries. */
 const COLLECTION_VERB_CLASSES: Readonly<Record<string, readonly ActionClass[]>> = { publish: ['never-ai'], delete: ['never-ai'] }
 
 /** The classes a collection's definition adds to every verb of it (`classes`), by slug; set with its actions. */
@@ -129,7 +129,7 @@ export function actionClassesProblem(action: string, classes: unknown): string |
 }
 
 /**
- * What is wrong with an action a plugin lists in `uses` (decision 0008), or null: it must be a core action, a
+ * What is wrong with an action a plugin lists in `uses` (decision 0011), or null: it must be a core action, a
  * collection's (`collections.<slug>.<verb>`) or one of the plugin's own, and never one a plugin may not hold
  * (`CEILINGS.plugin`). Whether a collection's action exists, and the classes its definition adds, are only known once
  * the catalog is registered (`setPluginGrants` checks again then).
@@ -149,13 +149,13 @@ const grants = new Map<Role, Set<string>>(
 )
 
 /**
- * What each plugin's actor may do (decision 0008): exactly its manifest's `uses`, set by the plugin loader. A grant
+ * What each plugin's actor may do (decision 0011): exactly its manifest's `uses`, set by the plugin loader. A grant
  * stays while its action is unregistered (the content model registering again); `can` refuses the action until then.
  */
 const pluginGrants = new Map<string, Set<string>>()
 
 /**
- * Gives a plugin's actor exactly these actions (decision 0008), replacing what it had. Throws for an action that is
+ * Gives a plugin's actor exactly these actions (decision 0011), replacing what it had. Throws for an action that is
  * not registered, can never be granted to a plugin, or is another plugin's (`pluginUseProblem`): the plugin loader
  * calls it once the catalog is registered, and a throw there brings back the plugins loaded before.
  */
@@ -191,11 +191,11 @@ const GRANTABLE_HOLDER: Readonly<Record<GrantableRole, Holder>> = { editor: 'mem
  * Registers a plugin's actions with their classes, and its default role grants. Called by the plugin loader at
  * startup, in SHADE (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…`, not registered yet, and declared with its classes (decision
- *   0050 point 4: a list, empty for none). Throws otherwise.
+ *   0010 point 4: a list, empty for none). Throws otherwise.
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).
  * - A default grant above the role's ceiling (an `admin` action to editors, a `never-ai` one to `ai`) throws.
- * - Nothing can be granted to `plugin` this way: a plugin actor holds only its own plugin's `uses` (decision 0008).
+ * - Nothing can be granted to `plugin` this way: a plugin actor holds only its own plugin's `uses` (decision 0011).
  */
 export function registerActions<N extends string>(
   pluginName: N,
@@ -248,7 +248,7 @@ export function listActions(): string[] {
 }
 
 /**
- * The actions a built-in role holds now (decision 0050 point 3: roles of origin `core`), A–Z: the admin every
+ * The actions a built-in role holds now (decision 0010 point 3: roles of origin `core`), A–Z: the admin every
  * registered action, the editor and AI roles their defaults with what collections and plugins grant them.
  */
 export function builtInGrantsOf(role: GrantableRole | 'admin'): string[] {
@@ -256,7 +256,7 @@ export function builtInGrantsOf(role: GrantableRole | 'admin'): string[] {
 }
 
 /**
- * What a team member may do with one field of a collection's entries (decision 0006 point 16): change it (`edit`), only
+ * What a team member may do with one field of a collection's entries (decision 0010 point 18): change it (`edit`), only
  * see it (`read`) or not see it at all (`hidden`). Set per top-level field; the fields inside a group, repeater or blocks
  * field follow it.
  */
@@ -267,7 +267,7 @@ export type FieldRule = Exclude<FieldAccess, 'edit'>
 export type FieldRules = Record<string, Record<string, FieldRule>>
 
 /**
- * Which entries of a collection a team member may change (decision 0006 point 17): those sharing a group with them, or
+ * Which entries of a collection a team member may change (decision 0010 point 19): those sharing a group with them, or
  * their own (`group`), or only those they created (`own`). Every entry is the default (`all`) and is never stored.
  * It limits editing, deleting (the trash too) and publishing; viewing and creating stay as the collection allows.
  */
@@ -278,14 +278,14 @@ export type EntryLimits = Record<string, EntryLimit>
 export const LIMITED_VERBS: ReadonlySet<string> = new Set(['update', 'delete', 'publish'])
 
 /**
- * The action that lets a plugin role's holder give and take that plugin's roles on the Team screen (decision 0050
+ * The action that lets a plugin role's holder give and take that plugin's roles on the Team screen (decision 0010
  * point 3, was a role's `manages`). Its grant always names the roles (`roles`); without them it gives nothing. Only a
  * plugin's team role holds it, and only for roles of the same plugin.
  */
 export const TEAM_ROLES_GIVE = 'team.roles.give'
 
 /**
- * One grant of a role (decision 0050 point 2): an action, narrowed by conditions. `fields` (a collection's actions
+ * One grant of a role (decision 0010 point 2): an action, narrowed by conditions. `fields` (a collection's actions
  * only): per top-level field, `read` or `hidden`; `entries` (a collection's update, delete and publish only): `own` or
  * `group`; `roles` (`team.roles.give` only): the roles, by key, it gives. A condition only narrows.
  */
@@ -297,8 +297,8 @@ export interface Grant {
 }
 
 /**
- * Custom roles by key (decision 0006): each role's grants by action. Set from the database by the API, and by the admin
- * for the signed-in user's own role. Plugin roles (decision 0050 point 3) are custom roles of origin `plugin:<name>`.
+ * Custom roles by key (decision 0010): each role's grants by action. Set from the database by the API, and by the admin
+ * for the signed-in user's own role. Plugin roles (decision 0010 point 3) are custom roles of origin `plugin:<name>`.
  */
 const customGrants = new Map<string, ReadonlyMap<string, Grant>>()
 const customNames = new Map<string, string>()
@@ -357,7 +357,7 @@ function collectionGrants(grants: ReadonlyMap<string, Grant>, collection: string
 const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
 
 /**
- * The fields of `collection` the actor may only read or may not see (decision 0006 point 16), by top-level field name:
+ * The fields of `collection` the actor may only read or may not see (decision 0010 point 18), by top-level field name:
  * the `fields` condition of their role's grants on the collection; a field not listed follows the collection's own
  * permission. Only an editor with a custom role has any, and every token of theirs (read, data, automation) the same,
  * since a token acts within its owner's role. Admins, editors with the defaults, AI team members, plugins, services
@@ -370,7 +370,7 @@ export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | 
 }
 
 /**
- * How far the actor's changes to the entries of `collection` reach (decision 0006 point 17): the `entries` condition of
+ * How far the actor's changes to the entries of `collection` reach (decision 0010 point 19): the `entries` condition of
  * their role's update, delete or publish grant on it, `group`, `own`, or null for every entry. Only an editor with a
  * custom role has a limit, and every token of theirs the same, since a token acts within its owner's role. Admins,
  * editors with the defaults, AI team members, plugins, services and core's own work have none.
@@ -382,7 +382,7 @@ export function entryLimitOf(actor: Pick<Actor, 'role' | 'customRole'> | null | 
 }
 
 /**
- * The roles the actor may give and take on the Team screen through `team.roles.give` (decision 0050 point 3): those its
+ * The roles the actor may give and take on the Team screen through `team.roles.give` (decision 0010 point 3): those its
  * grant names, when `decide` allows the action (a person signed in, never a token); none otherwise.
  */
 export function givableRolesOf(actor: DecidingActor | null | undefined): readonly string[] {
@@ -422,7 +422,7 @@ export function roleView(grants: readonly Grant[]): RoleView {
 }
 
 /**
- * A role's grants from what the Roles screen sets (decision 0050 point 2): one grant per action; a collection's field
+ * A role's grants from what the Roles screen sets (decision 0010 point 2): one grant per action; a collection's field
  * rules on each of its grants, its entry limit on its update, delete and publish grants; the roles it gives as one
  * `team.roles.give` grant. Rules and limits of a collection the role holds no action of are left out: they narrowed
  * nothing.
@@ -456,7 +456,7 @@ export function withinEntryLimit(limit: EntryLimit | null, memberId: string, ent
 }
 
 /**
- * `can` for one entry (decision 0006 point 17): the action, and for editing, deleting or publishing a collection's entry
+ * `can` for one entry (decision 0010 point 19): the action, and for editing, deleting or publishing a collection's entry
  * also the actor's entry limit on that collection, given the entry's creator and groups and the actor's own groups.
  */
 export function canOnEntry(actor: Pick<Actor, 'id' | 'role' | 'readOnly' | 'customRole' | 'token' | 'plugin' | 'uses'> | null | undefined, action: Action, entry: EntryOwnership, actorGroups: readonly string[]): boolean {
@@ -507,11 +507,11 @@ const GRANT_WRITE_VERBS = new Set(['read', 'create', 'update', 'delete', 'publis
 /** Collections whose entries are the site's pages (`linkable`), set with their actions: no data token may be granted them. */
 const pageCollections = new Set<string>()
 
-/** Whether a data token may be granted this collection (decision 0006: no pages). Its actions must exist too. */
+/** Whether a data token may be granted this collection (decision 0010: no pages). Its actions must exist too. */
 export const isDataTokenCollection = (slug: string): boolean => !pageCollections.has(slug)
 
 /**
- * Which API a token is accepted on (decision 0050 point 5): the content API (`/api/v1/content`, and a build's report),
+ * Which API a token is accepted on (decision 0010 point 5): the content API (`/api/v1/content`, and a build's report),
  * the data API (`/api/v1/data`), the admin API by bearer, or MCP (`/api/mcp`).
  */
 export type TokenSurface = 'content' | 'data' | 'admin' | 'mcp'
@@ -520,11 +520,11 @@ export type TokenSurface = 'content' | 'data' | 'admin' | 'mcp'
 type ActorToken = NonNullable<Actor['token']>
 
 /**
- * Each token kind as a preset (decision 0050 point 5): the surfaces it is accepted on, and its own set, what it may
+ * Each token kind as a preset (decision 0010 point 5): the surfaces it is accepted on, and its own set, what it may
  * hold whatever its member may: a read token every `….read` action; a build token those and `build.report` (which
- * nothing else ever holds); a data token its collections' actions (`dataTokenActions`, decision 0006); an automation
- * token the actions chosen for it (`api_tokens.actions`, decision 0006 point 12); an MCP token whatever its `ai`
- * member may. A program's token carries the program, its own principal (decision 0002 point 14), never a team member.
+ * nothing else ever holds); a data token its collections' actions (`dataTokenActions`, decision 0010); an automation
+ * token the actions chosen for it (`api_tokens.actions`, decision 0010 point 14); an MCP token whatever its `ai`
+ * member may. A program's token carries the program, its own principal (decision 0006 point 2), never a team member.
  */
 export const TOKEN_PRESETS: Readonly<Record<ApiTokenKind, { surfaces: readonly TokenSurface[], holds: (action: string, token: ActorToken) => boolean }>> = {
   read: { surfaces: ['content'], holds: action => action.endsWith('.read') },
@@ -535,7 +535,7 @@ export const TOKEN_PRESETS: Readonly<Record<ApiTokenKind, { surfaces: readonly T
   program: { surfaces: ['content', 'data'], holds: () => false }
 }
 
-/** A data token's own actions from its collections (decision 0006): `read`, or every verb for `write`. */
+/** A data token's own actions from its collections (decision 0010): `read`, or every verb for `write`. */
 export function dataTokenActions(grants: Readonly<Record<string, 'read' | 'write'>>): string[] {
   return Object.entries(grants).flatMap(([slug, access]) => (access === 'write' ? [...GRANT_WRITE_VERBS] : ['read']).map(verb => `collections.${slug}.${verb}`))
 }
@@ -550,7 +550,7 @@ export interface DecideTarget {
 }
 
 /**
- * Why `decide` refused (decision 0050 point 7), checked in this order: the plugin or feature is switched off
+ * Why `decide` refused (decision 0010 point 7), checked in this order: the plugin or feature is switched off
  * (`switched-off`), a ceiling keeps the action from the actor (`ceiling`, with the class), the actor holds no grant of
  * it or it is unknown (`not-granted`), or a condition of the grant leaves this entry out (`condition`).
  */
@@ -568,9 +568,9 @@ function holdersOf(actor: DecidingActor): Holder[] {
 }
 
 /**
- * Whether the actor's grants hold `action`: core's own work `SYSTEM_ACTIONS` and reading collections (decision 0006
- * point 14); a plugin's actor its manifest's `uses` (decision 0008), reading only for its read models (decision 0013); a
- * program its declaration's `uses` (decision 0002 point 14); a token its own set (`TOKEN_PRESETS`; `build.report` only
+ * Whether the actor's grants hold `action`: core's own work `SYSTEM_ACTIONS` and reading collections (decision 0010
+ * point 16); a plugin's actor its manifest's `uses` (decision 0011), reading only for its read models (decision 0012); a
+ * program its declaration's `uses` (decision 0006 point 2); a token its own set (`TOKEN_PRESETS`; `build.report` only
  * a build token's, which nothing else ever holds) and then its member's role; a team member their role's: a custom
  * role's exactly (an unknown one none), else the built-in role's.
  */
@@ -591,11 +591,11 @@ function holds(actor: DecidingActor, action: string): boolean {
 }
 
 /**
- * The one permission decision (decision 0050 point 7): whether `actor` may perform `action`, on `target` when given,
- * and if not, why. Checked in order: switched off (a plugin or feature that is off, decision 0007), the ceiling of
+ * The one permission decision (decision 0010 point 7): whether `actor` may perform `action`, on `target` when given,
+ * and if not, why. Checked in order: switched off (a plugin or feature that is off, decision 0011), the ceiling of
  * each holder the actor counts as (`CEILINGS`: an admin's read token is a token, so never `in-person`), the grants
- * (`holds`; an unknown action is never held), then the grant's condition on the entry (an entry limit, decision 0006
- * point 17, for editing, deleting and publishing). Maintenance is checked per request, before any service.
+ * (`holds`; an unknown action is never held), then the grant's condition on the entry (an entry limit, decision 0010
+ * point 19, for editing, deleting and publishing). Maintenance is checked per request, before any service.
  */
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
   if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
@@ -612,7 +612,7 @@ export function decide(actor: DecidingActor, action: string, target?: DecideTarg
 }
 
 /**
- * The `entries` condition of the actor's grant of `action` (decision 0050 point 2): `own`, `group`, or null for every
+ * The `entries` condition of the actor's grant of `action` (decision 0010 point 2): `own`, `group`, or null for every
  * entry. A collection's update, delete and publish take their collection's limit (`entryLimitOf`); a plugin's own
  * action the condition on its grant, which the plugin applies to its own tables (the SDK's `conditionsOf`).
  */
@@ -629,7 +629,7 @@ export function can(actor: DecidingActor | null | undefined, action: Action): bo
 
 /**
  * Throws UNAUTHORIZED for anonymous callers and FORBIDDEN when `decide` refuses `action` (a `permissionRefused`, which
- * the API counts per actor, decision 0019). The first line of every core service. Narrows `actor` to non-null. With
+ * the API counts per actor, decision 0018). The first line of every core service. Narrows `actor` to non-null. With
  * `target` (an entry, its creator and groups, and the actor's own groups), also the grant's `entries` condition on it.
  */
 export function assertCan(actor: Actor | null | undefined, action: Action, target?: DecideTarget): asserts actor is Actor {
@@ -647,9 +647,9 @@ export function assertCan(actor: Actor | null | undefined, action: Action, targe
 
 /**
  * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
- * list): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0008),
+ * list): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0011),
  * which is nobody signed in and holds only what its `uses` lists, for core's own work and for a program's token
- * (decision 0002 point 14). Narrows `actor` to non-null.
+ * (decision 0006 point 2). Narrows `actor` to non-null.
  */
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()
@@ -660,7 +660,7 @@ export function assertSignedIn(actor: Actor | null | undefined): asserts actor i
 
 /**
  * For what a person does on their own account (password, two-factor, email, name, language) and for signing in again:
- * `assertSignedIn`, and FORBIDDEN for an automation token (decision 0006 point 12), which acts for its owner but is
+ * `assertSignedIn`, and FORBIDDEN for an automation token (decision 0010 point 14), which acts for its owner but is
  * never them. Narrows `actor` to non-null.
  */
 export function assertInPerson(actor: Actor | null | undefined): asserts actor is Actor {
@@ -696,7 +696,7 @@ export function registerCollectionActions(
     const problem = collection.classes === undefined ? null : actionClassesProblem(`collections.${collection.slug}`, collection.classes)
     if (problem) throw new Error(problem)
   }
-  // The site's pages (entries with an address of their own) are never a data token's (decision 0006).
+  // The site's pages (entries with an address of their own) are never a data token's (decision 0010).
   for (const collection of collections) {
     if (collection.classes?.length) collectionClasses.set(collection.slug, [...collection.classes])
     else collectionClasses.delete(collection.slug)

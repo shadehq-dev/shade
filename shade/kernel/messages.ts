@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { fittingLanguage } from './languages.ts'
 
 /*
- * What visitors read, in any language as files (decision 0005 point 7, batch ES2): core's texts (`shade/locales`) and
+ * What visitors read, in any language as files (decision 0008 point 7, batch ES2): core's texts (`shade/locales`) and
  * each plugin's (`locales/` in its folder) are one `<language>.json` per language, read into a catalogue by key. A
  * third language is one more file: no code names a language. The admin's own texts stay in the admin's i18n
- * (decision 0018 point 1).
+ * (decision 0017 point 1).
  */
 
 /** Texts by language, then by key (`emails.order.subject`). */

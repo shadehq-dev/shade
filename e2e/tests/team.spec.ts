@@ -131,7 +131,7 @@ test('says when someone else changed the team member meanwhile, and saves only w
   await expect(page.getByRole('row').filter({ hasText: `nieuw-${email}` })).toContainText(`Hun naam ${stamp}`)
 })
 
-test('shows admins the identity providers set in the environment, read-only (decision 0006 point 18)', async ({ page }) => {
+test('shows admins the identity providers set in the environment, read-only (decision 0009 point 10)', async ({ page }) => {
   await page.goto('/team')
   await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeVisible()
   // None is set on the test instance: no card.

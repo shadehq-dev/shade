@@ -4,7 +4,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
- * When backups run and how many are kept, as an admin saved them (decision 0003 points 9.1 and 9.4): one row, or none
+ * When backups run and how many are kept, as an admin saved them (decision 0007 points 9.1 and 9.4): one row, or none
  * while the environment's values hold.
  */
 export const backupSettings = pgTable('backup_settings', {

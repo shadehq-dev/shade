@@ -1,8 +1,8 @@
 import { audited, line, pluginRefusalSurges, registerAlertRule } from '../../errors/server/index.ts'
 
-// The alert rules about plugins (decision 0019; review foundation 9): read from the plugin manager's audit entries.
+// The alert rules about plugins (decision 0018; review foundation 9): read from the plugin manager's audit entries.
 
-// An approval or a revocation too (decision 0007 point 6): trusting code without a signature, or taking that back.
+// An approval or a revocation too (decision 0011 point 6): trusting code without a signature, or taking that back.
 registerAlertRule({
   name: 'plugins',
   mode: 'checked',
@@ -26,12 +26,12 @@ registerAlertRule({
 })
 
 /**
- * Permission refusals of one plugin acting as itself within an hour that make a surge (decision 0008): a plugin that
+ * Permission refusals of one plugin acting as itself within an hour that make a surge (decision 0011): a plugin that
  * keeps trying what its `uses` leave out is broken, or is being pushed (anyone can call its public routes).
  */
 export const PLUGIN_REFUSAL_SURGE = 10
 
-// Counted by the plugin's name: a plugin's actor is no account (decision 0008).
+// Counted by the plugin's name: a plugin's actor is no account (decision 0011).
 registerAlertRule({
   name: 'plugin-refusals',
   mode: 'checked',

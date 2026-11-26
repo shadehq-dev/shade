@@ -11,7 +11,7 @@ type Item = Record<string, unknown>
  * - Add is disabled at `field.max`. Remove works below `field.min` too (a draft may be incomplete; `min` is enforced
  *   when publishing), with a hint while there are fewer items.
  * - Every change emits a new array; the model is never mutated in place.
- * - In another language than the default the items are fixed: only their text changes (decision 0005).
+ * - In another language than the default the items are fixed: only their text changes (decision 0008).
  */
 const props = defineProps<{ field: FieldOf<'repeater'>, path?: string }>()
 const model = defineModel<Item[] | null>({ default: () => [] })

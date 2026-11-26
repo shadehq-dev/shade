@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 
 /*
- * Channels (decision 0056): the team's chats an admin adds on the Channels screen (a Slack or Discord channel, a Matrix
+ * Channels (decision 0013): the team's chats an admin adds on the Channels screen (a Slack or Discord channel, a Matrix
  * room, or a generic webhook), the message kinds plugins send there, and each channel's delivery log. Core owns the
  * transport; a plugin owns its message, as a structure core draws in each chat's own way. Browser-safe.
  */
@@ -66,7 +66,7 @@ const ShortText = (max: number) => z.string().trim().min(1).max(max)
 const MessageField = z.strictObject({ label: ShortText(60), value: ShortText(200) })
 
 /**
- * A plugin's message (decision 0056): plain text in parts, which core draws in each chat's syntax (Slack blocks,
+ * A plugin's message (decision 0013): plain text in parts, which core draws in each chat's syntax (Slack blocks,
  * Discord embeds, Matrix HTML) and sends as it is to a generic webhook. Never markup: core escapes every part.
  */
 export const ChannelMessage = z.strictObject({

@@ -7,12 +7,12 @@ import { fieldType, toCents } from '../../../../../../fields'
 
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.
- * - GET /api/collections/:slug with search (full-text, decision 0005 point 12), status, `where` built from the filterable list
+ * - GET /api/collections/:slug with search (full-text, decision 0008 point 12), status, `where` built from the filterable list
  *   columns (select → dropdown, toggle → yes/no), sort by clicking a column header, pagination.
  * - Cells formatted per field kind (select labels, dates, toggles, links, relations by id count).
  * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
  *   counted in one message.
- * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
+ * - An entry the member's role may view but not change (its entry limit, decision 0010 point 19) shows a lock.
  * - Plugins' buttons (`admin.listActions`, experimental), such as the import plugin's Import and export: each opens a
  *   page of its plugin with `?collection=<slug>`.
  * - Plugins' columns (`admin.entryColumns`, E4; experimental): once per page, each column's route is asked for the
@@ -78,7 +78,7 @@ const verb = (v: 'create' | 'update' | 'publish' | 'delete') => can(`collections
 const canCreate = computed(() => verb('create'))
 
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(f => f.kind === 'text')?.name)
-/** The member's field rules (decision 0006 point 16): a hidden field has no column, nor a filter. */
+/** The member's field rules (decision 0010 point 18): a hidden field has no column, nor a filter. */
 const fieldRules = useFieldRules(slug)
 const listColumns = computed(() => (collection.value?.admin?.listColumns ?? [titleField.value ?? 'id', ...(drafts.value ? ['status'] : []), 'updatedAt'])
   .filter(name => fieldRules.value[name] !== 'hidden'))
@@ -199,7 +199,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
         'aria-label': t('entries.list.selectRow'),
         'onClick': (event: Event) => event.stopPropagation()
       }),
-      // Viewed, not changed: the role's entry limit leaves it out (decision 0006 point 17).
+      // Viewed, not changed: the role's entry limit leaves it out (decision 0010 point 19).
       row.original.meta.limited
         ? h(UIcon, { 'name': 'i-lucide-lock', 'class': 'size-4 text-dimmed', 'role': 'img', 'aria-label': t('entries.list.limited'), 'title': t('entries.list.limited'), 'data-testid': 'entry-limited' })
         : null
@@ -336,7 +336,7 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
     icon: 'i-lucide-trash',
     color: 'error',
     disabled: !verb('delete'),
-    // They go to the trash at once (decision 0005 point 14): Undo in the toast puts them back.
+    // They go to the trash at once (decision 0008 point 14): Undo in the toast puts them back.
     onSelect: async () => {
       await bulk('delete', selected.value, entry => $fetch<unknown>(entryUrl(entry.id), { method: 'DELETE' }), entry => $fetch<unknown>(`/api/trash/entries/${slug.value}/${entry.id}/restore`, { method: 'POST' }))
     }

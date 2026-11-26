@@ -3,7 +3,7 @@ import { currentTraceParent, currentTraceId, isTracing, parseTraceParent, safeAt
 import { recordSpans } from '../testing/trace.ts'
 
 /*
- * The trace port (decision 0019 point 11.3): nothing without a driver; with one, spans nest, `traceparent` is honoured only
+ * The trace port (decision 0018 point 11.3): nothing without a driver; with one, spans nest, `traceparent` is honoured only
  * where the operator trusts the proxy, and a plugin's attributes are scrubbed.
  */
 

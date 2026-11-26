@@ -4,7 +4,7 @@ import type { KeyOf } from './keys.ts'
 import { BREAKER_ADMIT, BREAKER_RECORD, BREAKER_RESET } from './scripts.ts'
 
 /**
- * The breakers port on Redis (decision 0019 point 13.6): `breaker:<owner>:<host>` holds one breaker,
+ * The breakers port on Redis (decision 0018 point 13.6): `breaker:<owner>:<host>` holds one breaker,
  * `breaker-group:<owner>` the keys of an owner with a limit (a plugin's), by last use, and `breaker-index:open` the names
  * of those that are not closed, by the start of their stretch. Each change is one script.
  */

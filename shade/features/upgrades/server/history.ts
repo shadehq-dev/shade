@@ -4,7 +4,7 @@ import { listUpgrades, type UpgradeRecord } from '../../../kernel/upgrades/histo
 import type { UpgradeView } from '../shared/release.ts'
 
 /*
- * The update history on Settings, Updates (decision 0002 point 6, batch UP1): the kernel's `upgrade_history`, newest
+ * The update history on Settings, Updates (decision 0004 point 6, batch UP1): the kernel's `upgrade_history`, newest
  * first. Each row: SHADE's version before and after, the plugins that changed, the migrations applied, the backup
  * taken before them, and the container that ran it.
  */

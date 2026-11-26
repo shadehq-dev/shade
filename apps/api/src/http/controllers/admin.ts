@@ -6,7 +6,7 @@ import { adminPolicy } from '../csp.ts'
 import type { Ctx } from '../env.ts'
 
 /*
- * The admin screens (routes/web.ts, admin role; decision 0002): the files `nuxt generate` built, served on the same
+ * The admin screens (routes/web.ts, admin role; decision 0004): the files `nuxt generate` built, served on the same
  * origin as /api, so the session cookie and passkeys work without CORS. The admin is a single-page app: a path that
  * is not a file gets the app's page (`200.html`), and the browser routes it.
  */

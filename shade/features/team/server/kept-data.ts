@@ -10,7 +10,7 @@ import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
- * What the team part keeps about team members, and for how long (decision 0018): their accounts, what they did (the
+ * What the team part keeps about team members, and for how long (decision 0017): their accounts, what they did (the
  * audit log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
  * Registered by the team part itself (cleanup step 5), so privacy and retention never read its tables.
  */
@@ -26,7 +26,7 @@ registerPersonalData({
 })
 
 // What an editor did, by their account: the record of who changed what, kept for its retention period. Failed
-// sign-ins with the address are found too (decision 0019), whether or not it is an account's.
+// sign-ins with the address are found too (decision 0018), whether or not it is an account's.
 registerPersonalData({
   key: 'audit-log',
   label: 'privacy.kinds.auditLog',
@@ -51,7 +51,7 @@ registerRetention({
     .returning({ id: apiTokens.id })).length
 })
 
-// A token's recent calls (decision 0006 point 12): the route, status and duration, with the client as a keyed hash.
+// A token's recent calls (decision 0010 point 14): the route, status and duration, with the client as a keyed hash.
 // A log for spotting misuse, so a month by default and a week at least, like the error log.
 registerRetention({
   key: 'token-requests',
@@ -62,7 +62,7 @@ registerRetention({
   purge: purgeTokenRequests
 })
 
-// Editors' sessions, sign-in codes and links (decision 0006): Better Auth refuses expired ones but never deletes them,
+// Editors' sessions, sign-in codes and links (decision 0010): Better Auth refuses expired ones but never deletes them,
 // and sessions hold an IP address and a browser.
 registerRetention({
   key: 'expired-sessions',
@@ -76,7 +76,7 @@ registerRetention({
   }
 })
 
-// The admin language an editor chose, so emails to the business are written in it (decision 0018).
+// The admin language an editor chose, so emails to the business are written in it (decision 0017).
 const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? locale : null)
 setEditorLanguages({
   byEmail: async (db, emails) => new Map(emails.length

@@ -69,10 +69,10 @@ export interface Runtime {
    * the API starts (core's auth-loader.ts).
    */
   readonly auth: Promise<TeamAuth>
-  /** Better Auth for accounts (decision 0006): a separate instance, served on the public role. Created on first use. */
+  /** Better Auth for accounts (decision 0010): a separate instance, served on the public role. Created on first use. */
   readonly accountAuth: Promise<AccountAuth>
   readonly rebuild: RebuildTrigger
-  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET; opens with APP_SECRET_PREVIOUS too (decision 0003 point 12). */
+  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET; opens with APP_SECRET_PREVIOUS too (decision 0007 point 12). */
   readonly vault: Vault
   /**
    * Loads every plugin of the catalog on first call (see loadPlugins) and reads which are on; start-up calls it
@@ -81,29 +81,29 @@ export interface Runtime {
    */
   plugins(): Promise<LoadedPlugins>
   /**
-   * The backup before migrations (decision 0002 point 6), the kernel's port: start-up asks it before core's migrations,
+   * The backup before migrations (decision 0004 point 6), the kernel's port: start-up asks it before core's migrations,
    * the plugin loader before the plugins'. At most one backup per process.
    */
   readonly upgradeBackup: UpgradeBackup
-  /** The server packages this process loaded at start: name → version (decision 0007). */
+  /** The server packages this process loaded at start: name → version (decision 0011). */
   loadedPackages(): Readonly<Record<string, string>>
   /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
   installedPackages(): readonly LoadedPluginPackage[]
-  /** The server packages this process left out at start: name → the version and why (decisions 0007, 0011). */
+  /** The server packages this process left out at start: name → the version and why (decisions 0011, 0009). */
   leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
   /**
    * The trusted plugins this process loaded at start, in the loader's order, each with its folder and the file its
    * manifest is the default export of (`plugin.mjs` of an unpacked package, `plugin.ts` of a development folder): a
-   * process's worker thread loads the same plugins (decision 0010 point 16).
+   * process's worker thread loads the same plugins (decision 0013 point 12).
    */
   pluginEntries(): readonly PluginEntry[]
   /**
-   * The trusted plugins this process runs, by name → their trust as `trustOf` worked it out at start (decision 0007):
+   * The trusted plugins this process runs, by name → their trust as `trustOf` worked it out at start (decision 0011):
    * signed server packages and development folders. The Plugins page's badges.
    */
   pluginTrust(): Readonly<Record<string, PluginTrust>>
   /**
-   * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0007). Runs at
+   * Re-reads the untrusted plugins and which plugins are on, and brings the sandbox in line (decision 0011). Runs at
    * start, right after an admin installs, removes or switches one, when another container announces such a change
    * (the `plugins` and `sandbox` messages) and every 60 seconds (`follow`), one at a time in the order asked for.
    * `cause` names what asked for it (and the time its own steps took) in the warning logged when it is slow.
@@ -111,61 +111,61 @@ export interface Runtime {
   reloadUntrustedPlugins(cause?: ReloadCause): Promise<void>
   /**
    * Calls `listener` at each stage of every reload of the untrusted plugins (`UntrustedReloadStage`): the worker keeps
-   * their schedules in line with it (decision 0008 point 11). Returns a function that stops it.
+   * their schedules in line with it (decision 0011 point 20). Returns a function that stops it.
    */
   followUntrustedPlugins(listener: (stage: UntrustedReloadStage) => void): () => void
   /**
-   * Follows the changes other containers make to what this one keeps in memory (decision 0003 point 3; plugin
+   * Follows the changes other containers make to what this one keeps in memory (decision 0007 point 3; plugin
    * platform design §4.7), instead of polling: the `plugins` and `sandbox` messages reload the switch and the sandbox,
    * `roles` the custom roles, `site` (and `plugins`) the Site URL, the frontends' origins and the admin's frames. Each
    * is also re-read every 60 seconds, in case a message was lost, and at once after Redis comes back; the untrusted
-   * plugins' switch and versions are compared every 5 seconds (`UNTRUSTED_SWITCH_REREAD_MS`, decision 0007), so a
+   * plugins' switch and versions are compared every 5 seconds (`UNTRUSTED_SWITCH_REREAD_MS`, decision 0011), so a
    * sandbox stop or switch never waits a minute for a lost message. Start-up calls it
    * once the plugins are loaded; `close()` stops it. Settles once subscribed.
    */
   follow(): Promise<void>
   /**
-   * The site's origin, from the Site URL setting: the one place for the site's address (decision 0017). Visitor
+   * The site's origin, from the Site URL setting: the one place for the site's address (decision 0016). Visitor
    * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Kept in memory and read again
    * when a container announces a change (the `site` message) and every 60 seconds (`follow`).
    */
   siteOrigin(): Promise<string>
   /**
    * The site's time zone (the site setting), which a plugin's cron schedule without a time zone of its own runs in
-   * (decision 0010 point 17); kept like `siteOrigin`.
+   * (decision 0013 point 13); kept like `siteOrigin`.
    */
   siteTimeZone(): Promise<string>
-  /** The other frontends' origins (decision 0017), which the account API allows too (CORS); kept like `siteOrigin`. */
+  /** The other frontends' origins (decision 0016), which the account API allows too (CORS); kept like `siteOrigin`. */
   frontendOrigins(): Promise<string[]>
   /**
-   * The origins plugins' admin screens frame (decision 0013: the website plugin's Preview address), for the admin's
+   * The origins plugins' admin screens frame (decision 0012: the website plugin's Preview address), for the admin's
    * Content-Security-Policy; kept like `siteOrigin`, and read again when a plugin is switched (`plugins`).
    */
   adminFrames(): Promise<string[]>
   /**
-   * The instance's Redis (decision 0003): the six ports for work in flight (leases, queue, messages, counters, cache, breakers)
+   * The instance's Redis (decision 0007): the six ports for work in flight (leases, queue, messages, counters, cache, breakers)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
    * Messages replace polling (`follow`); the worker's scheduler takes leases and writes its heartbeat in the cache
    * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).
    */
   readonly redis: RedisPorts
-  /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0002 point 15). */
+  /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0004 point 13). */
   readonly lifecycle: Lifecycle
-  /** Signs preview tokens with APP_SECRET and reads them with it or APP_SECRET_PREVIOUS (decisions 0013, 0003 point 12): every request's context has it. */
+  /** Signs preview tokens with APP_SECRET and reads them with it or APP_SECRET_PREVIOUS (decisions 0012, 0007 point 12): every request's context has it. */
   readonly previews: PreviewTokens
-  /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
+  /** Trusted plugins' thread tasks (decision 0013 point 21), when the server knows its thread entry. */
   readonly threadTasks?: ThreadTasks
-  /** Copies stored errors to the operator's error endpoint (decision 0019 point 11.5): on every context. */
+  /** Copies stored errors to the operator's error endpoint (decision 0018 point 11.5): on every context. */
   readonly errorReporter: ErrorReporter
-  /** The host of the client's programs (decision 0002 point 14): the adapter `host` on SHADE_PROGRAMS_URL, or none. */
+  /** The host of the client's programs (decision 0006 point 2): the adapter `host` on SHADE_PROGRAMS_URL, or none. */
   readonly programHost?: ProgramHost
   /**
-   * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws,
-   * and never waits for the plugins: a forwarder hears the error's event immediately (decision 0051).
+   * Records an error in the error log (decision 0018); the capture point logs it to the console itself. Never throws,
+   * and never waits for the plugins: a forwarder hears the error's event immediately (decision 0014).
    */
   reportError(report: ErrorReport): Promise<void>
   /**
-   * API tokens' calls waiting to be written (decision 0006 point 12): recorded by `recordTokenRequests` as each call is
+   * API tokens' calls waiting to be written (decision 0010 point 14): recorded by `recordTokenRequests` as each call is
    * answered, written in batches every few seconds, and at shutdown (`close`). Made on first use.
    */
   readonly tokenRequests: TokenRequestLog
@@ -176,7 +176,7 @@ export interface Runtime {
 export interface RuntimeOptions {
   /**
    * The thread tasks' entry (`dist/task-thread.mjs`, or `src/threads/task-thread.ts` in development), from server.ts. Without
-   * it (tests) a thread task runs in the calling thread (decision 0010 point 26).
+   * it (tests) a thread task runs in the calling thread (decision 0013 point 21).
    */
   taskThread?: URL
   /** The ports for work in flight, instead of a Redis at REDIS_URL (tests: the memory ports). */
@@ -216,7 +216,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const threadTasks = options.taskThread
     ? createThreadTasks({ threadUrl: options.taskThread, workerData: () => ({ plugins: runtime.pluginEntries(), packageRoots: [config.PLUGIN_PACKAGES_DIR] }) })
     : undefined
-  // What fails is recorded in the error log (decision 0019; capture.ts).
+  // What fails is recorded in the error log (decision 0018; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
   const untrusted = createUntrustedSync(() => runtime, report)
 
@@ -266,12 +266,12 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return tokenRequests
     },
     plugins() {
-      // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
+      // The server packages (decision 0011); in development, plugin folders from SHADE_DEV_PLUGINS join them or
       // replace one of the same name.
       plugins ??= loadInstalledAndDevPlugins(config, db, error => runtime.reportError(error)).then(async ({ list, dirs, atStart: found }) => {
         atStart = found
         // Only the admin role migrates, like core, after the backup; the others wait for its plugins' migrations too
-        // (decision 0002 point 15.2), not ready meanwhile.
+        // (decision 0004 point 13.2), not ready meanwhile.
         const migrate = config.MIGRATE_ON_START && config.serveAdmin
         if (!migrate) await waitForMigrations(runtime, { plugins: pluginMigrationSources(list, { pluginDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
         return loadPlugins(list, { db, migrate, pluginDirs: dirs, ...migrate ? { backup: runtime.upgradeBackup } : {} })
@@ -280,11 +280,11 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error })
         throw error
       }).then(async (loaded) => {
-        // The plugins' roles, kept as their custom roles, by the admin container role (decision 0006).
+        // The plugins' roles, kept as their custom roles, by the admin container role (decision 0010).
         if (config.serveAdmin) await syncPluginRoles(db, loaded.plugins)
-        // Custom roles (decision 0006), once the plugins registered their actions.
+        // Custom roles (decision 0010), once the plugins registered their actions.
         await loadCustomRoles(db)
-        // Which optional core features are off (decision 0004 point 20.5), before anything is served.
+        // Which optional core features are off (decision 0003 point 20.5), before anything is served.
         await refreshFeatureSwitch(db)
         await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
         return loaded

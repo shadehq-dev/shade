@@ -9,7 +9,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * The content API's routes (routes/content.ts). A search through a collection's list costs what `/search` costs, so it
- * counts against the same `content.search` limit per token (decision 0005 point 12; codebase review F4).
+ * counts against the same `content.search` limit per token (decision 0008 point 12; codebase review F4).
  */
 describe('the content API', () => {
   let test: TestDatabase
@@ -33,7 +33,7 @@ describe('the content API', () => {
 
   const get = (path: string) => api.request(`/api/v1/content${path}`, { headers: { authorization: `Bearer ${token}` } })
 
-  it('never lets a shared cache keep an answer: private, no-store, on a refusal too (decision 0017 point 11.4)', async () => {
+  it('never lets a shared cache keep an answer: private, no-store, on a refusal too (decision 0016 point 11.4)', async () => {
     const site = await get('/site')
     expect(site.status).toBe(200)
     expect(site.headers.get('cache-control')).toBe('private, no-store')

@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * What a plugin's visitor route answers (decision 0014, the plugins' starter components): a route may declare its answer
+ * What a plugin's visitor route answers (decision 0015, the plugins' starter components): a route may declare its answer
  * as a schema (`PluginRoute.answer`), so a client island that keeps the answer (`callRoute`'s `result`) has bindings
  * checked when the page is saved, and the editor offers its fields. SHADE checks every answer against the schema before
  * sending it, so the browser never gets more or other than the type says. Answers are what a page shows: text (a URL
@@ -13,7 +13,7 @@ import * as z from 'zod'
 /**
  * What a route answers, as plain data: text (a URL or a date where the schema says so), a number, on/off, a list of one
  * type, an object with named fields, or one of these that may be nothing (`optional`). The website plugin reads it as
- * its expressions' types, which take these shapes as they are; core needs no editor package for it (decision 0013).
+ * its expressions' types, which take these shapes as they are; core needs no editor package for it (decision 0012).
  */
 export type AnswerType
   = | { kind: 'text' | 'url' | 'date' | 'number' | 'boolean' }

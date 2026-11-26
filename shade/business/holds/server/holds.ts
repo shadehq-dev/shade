@@ -13,7 +13,7 @@ import { realtimeChannel } from '../../../features/realtime/server/index.ts'
 import { holdClaims, holds } from './holds.sql.ts'
 
 /*
- * Holds (decision 0055 point 7.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
+ * Holds (decision 0002 point 21.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
  * then confirms or releases the hold. Holds keep no catalogue: the plugin names the resource and gives its capacity
  * with each hold, from its own data. Each hold is taken under a lock per resource, after counting what is held, so the
  * last place is never held twice; a quota per holder limits how many a holder holds at once. Expired holds stop
@@ -23,7 +23,7 @@ import { holdClaims, holds } from './holds.sql.ts'
 type HoldRow = typeof holds.$inferSelect
 
 /**
- * Room came free on a plugin's resource: one of its holds was released or expired (decision 0055 point 7.5). Heard
+ * Room came free on a plugin's resource: one of its holds was released or expired (decision 0002 point 21.5). Heard
  * only by the plugin whose hold it was, which offers the room to its waitlist (`offerNext`). No one's key in it.
  */
 defineEvent({
@@ -129,7 +129,7 @@ function assertRange(range: TimeRange | undefined): void {
 }
 
 /**
- * The realtime topic SHADE tells when a resource's holds change (`sendRealtimeUpdate`'s topics, decision 0010 point
+ * The realtime topic SHADE tells when a resource's holds change (`sendRealtimeUpdate`'s topics, decision 0013 point
  * 24): `holds:<resource>`, or for a name a topic can't hold, `holds:~` and a hash of it. A route that shows a
  * resource's count names this topic in its `realtime`.
  */

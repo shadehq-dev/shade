@@ -11,7 +11,7 @@ import { backupRuns } from './backup-runs.sql.ts'
 import type { BackupEnvironment } from './settings.ts'
 
 /*
- * "Back up now" (decision 0003 point 9, step 3). The admin container has no worker and no backup engine running, so the button
+ * "Back up now" (decision 0007 point 9, step 3). The admin container has no worker and no backup engine running, so the button
  * writes a job; the worker's queue runs it, as the system, with reason `manual`. It takes the lease `backups.run` takes (the
  * scheduler's `schedule:backups.run`), so a manual backup and a scheduled one never run at once, on any worker.
  *

@@ -4,7 +4,7 @@ import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from '../../s
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * `/.well-known/security.txt` (RFC 9116, decision 0019): the instance's contact for security reports, an
+ * `/.well-known/security.txt` (RFC 9116, decision 0018): the instance's contact for security reports, an
  * expiry date and the preferred languages, on every role.
  */
 

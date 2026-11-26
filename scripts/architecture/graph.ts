@@ -248,7 +248,7 @@ export function readGraph(root: string): Graph {
   return { files, imports }
 }
 
-/** The folders that hold one part per subfolder: `features/<name>/` and the business layer's `business/<name>/` (decision 0055). */
+/** The folders that hold one part per subfolder: `features/<name>/` and the business layer's `business/<name>/` (decision 0002). */
 export const PART_FOLDERS: readonly string[] = ['features', 'business']
 
 /** The part a file belongs to: `features/<name>/…` or `business/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */

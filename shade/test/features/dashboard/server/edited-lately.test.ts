@@ -10,11 +10,11 @@ import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../..
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Core's dashboard module "Edited lately" (decision 0009 point 22.1): the ten entries changed last, everyone's, that the
+ * Core's dashboard module "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that the
  * viewer may open, with who changed each and when; never one in the trash, never a collection the viewer may not read.
  */
 
-describe('edited lately (decision 0009 point 22.1)', () => {
+describe('edited lately (decision 0012 point 22.1)', () => {
   let test: TestDatabase
   let adminId = ''
   let olaId = ''
@@ -56,7 +56,7 @@ describe('edited lately (decision 0009 point 22.1)', () => {
     expect([...times].sort((a, b) => b - a)).toEqual(times)
   })
 
-  it('leaves out the collections the viewer may not read, and shows only the title, which field rules never hide (decision 0006 point 16)', async () => {
+  it('leaves out the collections the viewer may not read, and shows only the title, which field rules never hide (decision 0010 point 18)', async () => {
     setCustomRoles([{ key: 'writer', actions: [`collections.${POSTS}.read`], fieldRules: { [POSTS]: { excerpt: 'hidden' } } }])
     const writer = withActor({ id: olaId, role: 'editor', name: 'Ola', customRole: 'writer' })
     const items = await editedLately(writer)

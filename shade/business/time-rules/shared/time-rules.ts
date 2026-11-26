@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { addDays, localParts, weekdayOf, zonedInstant } from '../../../kernel/time.ts'
 
 /*
- * Time rules (decision 0055 point 7.4): when something is open, as rules in the site's time zone. A week of opening
+ * Time rules (decision 0002 point 21.4): when something is open, as rules in the site's time zone. A week of opening
  * periods, and exceptions that close a day or open it at other times, once or recurring (every week, every month on a
  * day, every month on the nth weekday, every year). Browser-safe: the admin's opening-hours field and plugins' screens
  * use the same rules the server does. Moments come out right across clock changes: each period is a local time on a

@@ -3,7 +3,7 @@ import { capabilityDataWords } from '../composables/capabilityDataWords'
 import { capabilityDescriptionKeys, type CapabilityConsent, type CapabilityConsentItem } from '../../shared/capabilities'
 
 /**
- * The consent generated from a plugin's capabilities declaration (decision 0008), for both kinds of plugin: a trust
+ * The consent generated from a plugin's capabilities declaration (decision 0011), for both kinds of plugin: a trust
  * line, then each capability in plain words with its lines, what it keeps, what an update newly asks for (marked),
  * the sentence that refuses it, or why it is skipped. Each optional capability has a switch, off unless the admin
  * switches it on (`on`: name → whether it is on). Used by the server packages' consent and the untrusted plugins'.

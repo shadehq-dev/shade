@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../exports/manifest-parts.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearDataSources, findDataSource } from '../../../features/data/server/sources.ts'
@@ -6,7 +6,7 @@ import { definePlugin, loadPlugins } from '../../../kernel/plugins/index.ts'
 import { resetPermissions } from '../../../kernel/permissions.ts'
 
 /*
- * The `dataSources` manifest part (decision 0005; C10): a plugin's sources are registered under its name when the
+ * The `dataSources` manifest part (decision 0008; C10): a plugin's sources are registered under its name when the
  * catalog loads, forgotten when the catalog loads again, and refused when another plugin's source has the name.
  */
 

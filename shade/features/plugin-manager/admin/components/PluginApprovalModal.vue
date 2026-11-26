@@ -4,8 +4,8 @@ import type { PluginPackageSummary } from '../../shared/packages'
 import type { ApprovalChecks, ApprovalFinding, PendingApproval, SecondFactors } from '../../shared/trust'
 
 /**
- * Approving one server package (decision 0007 point 6; plugin platform design §2.3), on the one install screen
- * (PluginInstallModal, batch B4b of decision 0049): its checks, each finding acknowledged; the consent generated from
+ * Approving one server package (decision 0011 point 6; plugin platform design §2.3), on the one install screen
+ * (PluginInstallModal, batch B4b of decision 0002): its checks, each finding acknowledged; the consent generated from
  * its declaration, as at install; signing in again with the password and a two-factor code or a passkey; the plugin's
  * name typed. An admin with neither two-factor nor a passkey is sent to their account page before anything is asked.
  * Approving signs in again first (a ticket for five minutes, single use), then approves with it.
@@ -102,7 +102,7 @@ async function approve(capabilities: Record<string, { on: boolean }>) {
         :title="t('pluginManager.approval.loadFailed')"
         :description="loadError"
       />
-      <!-- An admin with neither second factor is told so before anything is asked (decision 0007 point 6). -->
+      <!-- An admin with neither second factor is told so before anything is asked (decision 0011 point 6). -->
       <UAlert
         v-if="review && !hasSecondFactor"
         color="error"

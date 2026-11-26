@@ -8,7 +8,7 @@ import { e2eDatabaseName } from '../servers.ts'
  * What an account confirming their address on the site's account page leaves: a confirmed address. Written to this
  * worker's database directly, since the email with the link is never sent here (confirming itself, with the link and
  * the password, is tested in apps/api/src/routes/account-confirm.test.ts; an admin can't confirm by hand, decision
- * 0006).
+ * 0010).
  */
 async function confirmLikeTheOwner(email: string): Promise<void> {
   const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
@@ -22,7 +22,7 @@ async function confirmLikeTheOwner(email: string): Promise<void> {
 }
 
 /*
- * A plugin's routes for accounts (decision 0011), on the built API with core's account-probe fixture
+ * A plugin's routes for accounts (decision 0009), on the built API with core's account-probe fixture
  * installed as a package (e2e/server.ts): an account signs up and in on the accounts' endpoints, as the site's
  * account page does, then keeps notes of their own through the plugin.
  */

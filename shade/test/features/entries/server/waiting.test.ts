@@ -10,7 +10,7 @@ import { versionsAwaitingPublish } from '../../../../features/entries/server/wai
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
+ * The versions waiting to be published (decision 0012; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
  * an entry's versions (the website's local styles of its nodes) stays while one of them has it. Every owner's, a union
  * of each plugin's `keptVersions` (E4 point 2); the editorial plugin's own tests cover what its releases, schedules and
  * review requests keep.

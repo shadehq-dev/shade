@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The business layer's gap-free number series (decision 0055 point 7.7, batch EB2): what the plugin SDK's `nextNumber`
+The business layer's gap-free number series (decision 0002 point 21.7, batch EB2): what the plugin SDK's `nextNumber`
 in the docs' [background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is
 made of. No screen.
 

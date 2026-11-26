@@ -17,7 +17,7 @@ import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFa
 import { activeAdmins } from './directory.ts'
 
 /*
- * The one way a copy of an instance's data leaves it (decision 0003 point 10). A producer (a `kind`: the backup in
+ * The one way a copy of an instance's data leaves it (decision 0007 point 10). A producer (a `kind`: the backup in
  * `features/backups`, the instance export in `features/instance-export`, the audit log export in `audit-export.ts`
  * beside this file) says what the copy is; this shell does the rest, once for every kind. An admin, holding the
  * producer's action (admin-only, never a custom role's, a token's, a plugin's or MCP's), signs in again with the password
@@ -55,7 +55,7 @@ export interface PreparedData {
   body: AsyncIterable<Uint8Array>
   /** The audit entry's target and summary, and what it adds to `kind`, `bytes` and `ipHash`. */
   audit: { targetType: string, targetId?: string, summary: string, meta?: Record<string, unknown> }
-  /** The email to the admins, in one language, in the wording an admin may edit (decision 0010 point 30). */
+  /** The email to the admins, in one language, in the wording an admin may edit (decision 0013 point 23). */
   email(db: DbOrTx, language: string, about: { siteName: string, who: string }): Promise<{ subject: string, text: string }>
   /** What the dialog may show of the copy besides its name and size, as audited (the audit export's count and SHA-256). */
   result?: Record<string, unknown>
@@ -66,7 +66,7 @@ export interface PreparedData {
 /** One kind of copy. Its code stays its own: how the file is read and checked; only the way out is shared. */
 export interface DataProducer<Options = unknown> {
   kind: string
-  /** The action that allows it: admin-only (decision 0050). */
+  /** The action that allows it: admin-only (decision 0010). */
   action: Action
   /** The part it belongs to: the email's source and the error log's scope. */
   source: string
@@ -125,7 +125,7 @@ function assertMayTake(ctx: ServiceContext, producer: DataProducer): asserts ctx
   assertInPerson(ctx.actor)
 }
 
-/** A copy is refused until email is set up, so every admin is always told (decision 0003 point 10.5). */
+/** A copy is refused until email is set up, so every admin is always told (decision 0007 point 10.5). */
 async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.takeData.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a copy of the instance\'s data is taken')
 }
@@ -149,7 +149,7 @@ export async function takeDataPasskeyOptions(ctx: ServiceContext, producer: Data
 }
 
 /**
- * Signing in again before a copy: the password and a two-factor code or a passkey (decision 0003 point 10.2).
+ * Signing in again before a copy: the password and a two-factor code or a passkey (decision 0007 point 10.2).
  * - Permission: the producer's action, in person. CONFLICT until email is set up; NOT_FOUND where the kind cannot be
  *   taken here or what to take is not there; VALIDATION for options the kind does not take; FORBIDDEN without a second
  *   factor set up; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
@@ -176,7 +176,7 @@ export async function confirmTakeData(ctx: ServiceContext, producer: DataProduce
 }
 
 /**
- * Starts a copy (decision 0003 points 10.3 to 10.6).
+ * Starts a copy (decision 0007 points 10.3 to 10.6).
  * - Permission: the producer's action, in person; CONFLICT until email is set up; NOT_FOUND where the kind cannot be
  *   taken here; FORBIDDEN unless `ticket` was given to this admin, in this session, for this kind, less than five minutes
  *   ago (it is used up either way); CONFLICT while another copy of the kind is made; RATE_LIMITED past the kind's

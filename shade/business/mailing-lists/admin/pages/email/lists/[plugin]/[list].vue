@@ -7,7 +7,7 @@ import type { Paginated } from '../../../../../../../kernel/common'
 definePageMeta({ can: 'private.read' })
 
 /**
- * One plugin's mailing list (decision 0010 point 31.8): who is on it, the latest sign-up first, 50 a page, optionally of
+ * One plugin's mailing list (decision 0013 point 24.8): who is on it, the latest sign-up first, 50 a page, optionally of
  * one status: subscribed, waiting for their confirmation, unsubscribed, or suppressed (a bounce, a complaint, or a block
  * that stands now). Read only.
  */
@@ -42,7 +42,7 @@ const columns = computed<TableColumn<BulkSubscriberView>[]>(() => [
   {
     accessorKey: 'address',
     header: t('mailingLists.address'),
-    // The person's contact on the People screen (decision 0055 point 7.1), as the route needs the same action.
+    // The person's contact on the People screen (decision 0002 point 21.1), as the route needs the same action.
     cell: ({ row }) => [h(NuxtLink, { to: `/contacts/${row.original.contactId}`, class: 'text-highlighted hover:underline' }, () => row.original.address), phoneLine([formatDate(row.original.requestedAt), ended(row.original)].filter(Boolean).join(' · '), '[overflow-wrap:anywhere]')],
     meta: { class: { td: 'whitespace-normal [overflow-wrap:anywhere]' } }
   },

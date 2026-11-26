@@ -25,7 +25,7 @@ test('switches accounts on and deletes an account', async ({ page }) => {
   await expect(row).toContainText('Not confirmed')
   await expect(row).toContainText('Not signed in')
 
-  // Helping: the email again, then a link to choose a password (never confirming by hand: decision 0006), and the
+  // Helping: the email again, then a link to choose a password (never confirming by hand: decision 0010), and the
   // name corrected.
   const actions = row.getByRole('button', { name: 'Actions for Vera Visitor' })
   await actions.click()

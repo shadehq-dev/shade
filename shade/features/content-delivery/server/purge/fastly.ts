@@ -1,7 +1,7 @@
 import { batches, postPurge, type PurgeDriver, type PurgeResult } from './send.ts'
 
 /*
- * Fastly (decision 0017 point 11.5): the purge API on Fastly's own fixed host, by service, with an API token in the
+ * Fastly (decision 0016 point 11.5): the purge API on Fastly's own fixed host, by service, with an API token in the
  * `Fastly-Key` header that has only the scopes `purge_select` (URLs and surrogate keys) and `purge_all` (everything on
  * the service). Sources, read 17 November 2026:
  * - the endpoints: https://www.fastly.com/documentation/reference/api/purging/ and Fastly's generated client

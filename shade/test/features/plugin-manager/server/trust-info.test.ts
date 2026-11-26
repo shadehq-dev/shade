@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -14,7 +14,7 @@ import { installSandboxPackage, listUntrustedPluginRows, untrustedPluginOf, upda
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Trust made visible (decision 0007; plugin platform design §5 items 1 and 2): the instance's trust card and each
+ * Trust made visible (decision 0011; plugin platform design §5 items 1 and 2): the instance's trust card and each
  * plugin's badge, from what SHADE worked out and the operator's configuration, never from a plugin.
  */
 
@@ -33,7 +33,7 @@ const sandboxPackage = {
 
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 
-describe('trust on the Plugins page (decision 0007)', () => {
+describe('trust on the Plugins page (decision 0011)', () => {
   let test: TestDatabase
   const keys = generatePluginKeys()
   const trustedPluginKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
@@ -48,7 +48,7 @@ describe('trust on the Plugins page (decision 0007)', () => {
     test = await createTestDatabase()
     await loadPlugins([shop], { db: test.db, migrate: false, pluginsDir: '.' })
     // A sandbox package signed by a key the instance trusts installs while untrusted plugins are off; it stays
-    // untrusted (decision 0007 point 7).
+    // untrusted (decision 0011 point 7).
     await installSandboxPackage(as(), { file: signPluginFile(sandboxPackage, keys.privateKeyPem, 'rg-digital'), confirm: 'weather' })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   })

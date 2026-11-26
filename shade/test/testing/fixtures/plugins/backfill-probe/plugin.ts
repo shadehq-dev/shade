@@ -6,7 +6,7 @@ const TRIES = 5
 let flakyTries = 0
 
 /**
- * A fixture of core's browser tests (decision 0002 point 6.1): a trusted plugin with three background data migrations, which
+ * A fixture of core's browser tests (decision 0004 point 6.1): a trusted plugin with three background data migrations, which
  * keep nothing. The browser tests install it switched off, so its tasks wait in every instance until
  * `data-migrations.spec.ts` switches it on (and off again at its end). `count` counts to 30, ten a batch, and is done;
  * `slow` does one row a batch, five in all, with a minute between batches, so it is running while the test pauses and

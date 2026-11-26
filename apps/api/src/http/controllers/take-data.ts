@@ -7,10 +7,10 @@ import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
 /*
- * The one way a copy of the instance's data leaves it (decision 0003 point 10, routes/api.ts: /api/instance/data/:kind):
+ * The one way a copy of the instance's data leaves it (decision 0007 point 10, routes/api.ts: /api/instance/data/:kind):
  * admins only (each kind's own action), after signing in again; session only. The kinds and what each needs of this
- * container: the backup reads the bucket, where backups are set up; the instance export (decision 0003 point 11) and the
- * audit log export (decision 0019 point 12) need nothing of it.
+ * container: the backup reads the bucket, where backups are set up; the instance export (decision 0007 point 11) and the
+ * audit log export (decision 0018 point 12) need nothing of it.
  */
 const producersOf = (c: Ctx): DataProducer[] => [backupDataProducer(restoreSourceFor(c.var.runtime.config)), instanceDataProducer, auditDataProducer]
 

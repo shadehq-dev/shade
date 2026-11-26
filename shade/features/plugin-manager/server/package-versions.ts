@@ -18,12 +18,12 @@ import { pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './
 import type { TrustedPluginKey } from './signatures.ts'
 
 /*
- * A plugin's other versions (decision 0002 point 6, batch UP2): one staged for a later SHADE, switched in at that SHADE's
+ * A plugin's other versions (decision 0004 point 6, batch UP2): one staged for a later SHADE, switched in at that SHADE's
  * start, and one kept from before the last update or switch, to switch back to while the data still fits. Both are
  * server packages of `packages.ts`, stored apart until they become the installed one.
  */
 
-/** What the trust checks read besides the package: the trusted keys and whether approvals are on (decision 0007). */
+/** What the trust checks read besides the package: the trusted keys and whether approvals are on (decision 0011). */
 export interface PackageTrustSettings {
   trustedKeys: readonly TrustedPluginKey[]
   approvalsOn: boolean
@@ -103,7 +103,7 @@ type PreviousRow = typeof pluginPreviousPackages.$inferSelect
 type InstalledRow = typeof pluginPackages.$inferSelect
 
 /**
- * Why a plugin can't switch to its kept version now, or null when it can (decision 0002 point 6, the rule for going back
+ * Why a plugin can't switch to its kept version now, or null when it can (decision 0004 point 6, the rule for going back
  * one version; the same going forward again):
  * (a) the kept package still checks out as at start: signed by a trusted key or its approval still held, made for the
  *     running SHADE, importing only what it shares, and what it requires and what requires it fit;
@@ -192,7 +192,7 @@ export async function keptPackageSwitch(ctx: ServiceContext, name: string, setti
  * Switches a plugin to its kept version (batch UP2): back to the version an update replaced, or forward again to the
  * one a switch back replaced. It runs after the next restart, which runs the start's checks on it again.
  * - Permission: `plugins.manage`; a kept approved package needs no new approval while its approval still holds.
- * - CONFLICT, saying why, while the rule refuses it (`keptProblem`, decision 0002 point 6).
+ * - CONFLICT, saying why, while the rule refuses it (`keptProblem`, decision 0004 point 6).
  * - Its capability states are restored as they were when it was replaced; when they can't be (it declares capabilities
  *   it held no state for), `input.accepted` must agree to it as an update's consent screen asks (VALIDATION otherwise).
  * - The installed version becomes the kept one, and a staged package of the plugin goes (it was consented to against

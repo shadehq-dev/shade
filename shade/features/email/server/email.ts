@@ -20,12 +20,12 @@ import { confirmedAmong } from './bulk-lists.ts'
 import { objectedAmong } from './objections.ts'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
 import { hasRoom } from '../../limits/server/index.ts'
-// What counts toward the emails-per-day limit (decision 0002 point 17).
+// What counts toward the emails-per-day limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-// Bounces and complaints (decision 0010 point 29): the webhook's confirmations and the hourly run.
+// Bounces and complaints (decision 0013 point 22): the webhook's confirmations and the hourly run.
 import './events.ts'
 import { contactLanguages, editorLanguages, type EmailLanguage } from './editors.ts'
 import { emailLog } from './email.sql.ts'
@@ -33,7 +33,7 @@ import { log } from '../../../kernel/log.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 
 /*
- * The email service (decision 0010). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
+ * The email service (decision 0013). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
  * and enters the settings on the Email screen. Every attempt is logged without its body.
  */
 
@@ -94,7 +94,7 @@ registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured, importSet
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
  * CONFLICT when the change leaves email unusable while something needs it (decision 6): accounts, or a
- * plugin that sends email, must be switched off first. Checked and written under the provider lock (decision 0010).
+ * plugin that sends email, must be switched off first. Checked and written under the provider lock (decision 0013).
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
@@ -117,7 +117,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
-    // Brevo reports bounces to a webhook (decision 0010 point 29): its address is made once, when Brevo is chosen.
+    // Brevo reports bounces to a webhook (decision 0013 point 22): its address is made once, when Brevo is chosen.
     const made = settings.driver === 'brevo' && !hadToken
       ? await newWebhookToken(tx, ctx)
       : null
@@ -128,7 +128,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
   return token ? { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } } : view
 }
 
-/** A language emails to the business are written in: a tag (decision 0018). */
+/** A language emails to the business are written in: a tag (decision 0017). */
 export type { EmailLanguage }
 
 /**
@@ -176,14 +176,14 @@ export interface SendEmailOptions {
 }
 
 /**
- * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0006 point 14),
+ * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0010 point 16),
  * which the system holds: services send core's mail as the system (`systemContext`), after their own checks. CONFLICT
  * when email is not set up.
  * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
  *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
  *   Core's own mail names its label in `source`.
  * - A delivery failure (the provider is down, a time-out) is not lost: the log shows it as `retrying`, and the email
- *   waits on the queue (`email.send`, decision 0003 point 8), tried again with its backoff, five times. The caller is not
+ *   waits on the queue (`email.send`, decision 0007 point 8), tried again with its backoff, five times. The caller is not
  *   told; it carries on as if the email went out later. With the change it was sent in (`ctx.db` a transaction), it is
  *   kept only when that change is.
  * - `retry: false` (the test email) is never retried: its failure is thrown, so the admin sees what is wrong with
@@ -193,12 +193,12 @@ export interface SendEmailOptions {
  *   working link.
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
- * - Blocked addresses (decision 0010 point 29) are skipped, unless the mail has a link: the others still get it, and one with
+ * - Blocked addresses (decision 0013 point 22) are skipped, unless the mail has a link: the others still get it, and one with
  *   nobody left is not sent (`suppressed` in the log). It never throws for a blocked address: the result says who was
  *   skipped. A link mail that went out lifts a hard or soft bounce of its addresses; a complaint stays.
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
-/** Core's own account and security mail, never held back by the emails-per-day limit (decision 0002 point 17.4). */
+/** Core's own account and security mail, never held back by the emails-per-day limit (decision 0004 point 15.4). */
 const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'accounts', 'backups', 'plugins'])
 
 export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
@@ -229,7 +229,7 @@ interface Delivery {
   bulk: BulkDelivery | undefined
 }
 
-/** A plugin sends email only with the email capability (decision 0008) and core's own with `email.send`; gives the plugin, if any. */
+/** A plugin sends email only with the email capability (decision 0011) and core's own with `email.send`; gives the plugin, if any. */
 async function assertMaySend(ctx: ServiceContext, options: SendEmailOptions): Promise<string | null> {
   await requireCapability(ctx, 'email')
   const plugin = pluginOfContext(ctx)
@@ -269,7 +269,7 @@ async function readySettings(ctx: ServiceContext, input: unknown, label: EmailLa
   return settings
 }
 
-/** Blocked addresses are skipped (logged as `suppressed`), but never for a link someone just asked for (decision 0010 point 29.3). */
+/** Blocked addresses are skipped (logged as `suppressed`), but never for a link someone just asked for (decision 0013 point 22.3). */
 async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof EmailMessage>, options: SendEmailOptions, label: EmailLabel): Promise<{ to: string[], suppressed: string[] }> {
   const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx.db, message.to)
   const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
@@ -280,7 +280,7 @@ async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof
 }
 
 /**
- * The day's limit (decision 0002 point 17): over it, logged as `limited` and not sent. SHADE's own account and security
+ * The day's limit (decision 0004 point 15): over it, logged as `limited` and not sent. SHADE's own account and security
  * mail (a link, an alert, an invitation) always goes, and bulk mail has its own count.
  */
 async function overDayLimit(ctx: ServiceContext, message: z.output<typeof EmailMessage>, label: EmailLabel, plugin: string | null, options: SendEmailOptions, bulk: BulkDelivery | undefined): Promise<boolean> {
@@ -344,7 +344,7 @@ async function recordSent(ctx: ServiceContext, sent: SentEmail, { message, label
   return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected], limited: false }
 }
 
-/** What marks a delivery as bulk mail (decision 0010 point 31): its list, and the headers core adds (`List-Unsubscribe`). Never set by a plugin. */
+/** What marks a delivery as bulk mail (decision 0013 point 24): its list, and the headers core adds (`List-Unsubscribe`). Never set by a plugin. */
 export interface BulkDelivery {
   plugin: string
   list: string
@@ -360,10 +360,10 @@ export function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessag
 }
 
 /**
- * The emails tried again (decision 0003 point 8; known issue 3.8): a job per email that failed to go out, with its message, on
+ * The emails tried again (decision 0007 point 8; known issue 3.8): a job per email that failed to go out, with its message, on
  * the worker, as the system. Five more tries after the first send (the job's first try and its 4 retries), waiting 1
  * minute and doubling (to an hour); each counts on its log entry, and past the last one the entry is `failed`. The message lives only in the job, cleared once it is finished.
- * An entry no longer `retrying` (erased with its person, decision 0018) is not sent. Each try skips the addresses blocked
+ * An entry no longer `retrying` (erased with its person, decision 0017) is not sent. Each try skips the addresses blocked
  * meanwhile; with nobody left the entry is `suppressed`.
  */
 export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof EmailMessage>, bulk?: BulkDelivery }>({
@@ -378,9 +378,9 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
     try {
       const { settings, secrets } = await stored(ctx.db)
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
-      // An address blocked while the email waited is skipped now too (decision 0010 point 29.3; link mail is never queued).
+      // An address blocked while the email waited is skipped now too (decision 0013 point 22.3; link mail is never queued).
       const blocked = await suppressedAmong(ctx.db, message.to)
-      // Bulk mail also waits for no one who left the list meanwhile (decision 0010 point 31).
+      // Bulk mail also waits for no one who left the list meanwhile (decision 0013 point 24).
       if (bulk && !(await confirmedAmong(ctx.db, bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
       // Nor anyone erased since with an objection kept (`objections.ts`).
       if (bulk) for (const address of await objectedAmong(ctx, message.to)) blocked.add(address)
@@ -394,12 +394,12 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {
       if (error instanceof EmailRejectedError) {
-        // Hard bounces (decision 0010 point 29): blocked, and not tried again.
+        // Hard bounces (decision 0013 point 22): blocked, and not tried again.
         for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
-      // The provider's breaker is open (decision 0019 point 13.8): nothing was sent and the try is not counted; the queue waits.
+      // The provider's breaker is open (decision 0018 point 13.8): nothing was sent and the try is not counted; the queue waits.
       if (openBreakerIn(error)) throw error
       await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error

@@ -13,7 +13,7 @@ import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor.ts'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
- * core's jobs and by plugins acting as themselves (decision 0008). Kept in the kernel (`kernel/actor.ts`).
+ * core's jobs and by plugins acting as themselves (decision 0011). Kept in the kernel (`kernel/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
 export { SYSTEM_ACTOR_ID }
@@ -46,7 +46,7 @@ export async function recordAudit(
   await tx.insert(auditLog).values({
     actorId: teamMemberIdOf(ctx),
     actorName: ctx.actor?.name ?? null,
-    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0008).
+    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0011).
     actorPlugin: ctx.actor?.role === 'plugin' ? ctx.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,
@@ -98,7 +98,7 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   return { items: rows.map(toAuditEntry), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** The audit screen's filters (decision 0019 point 12.2: an export takes the same ones). */
+/** The audit screen's filters (decision 0018 point 12.2: an export takes the same ones). */
 export type ScreenFilters = Pick<AuditQuery, 'actorId' | 'action' | 'targetType' | 'targetId' | 'via' | 'search' | 'from' | 'to'>
 
 /** The screen's filters as a condition: `from` and `to` are whole days in UTC, both inclusive. */

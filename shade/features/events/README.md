@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-One event bus (decision 0051), built in batch P2b in four parts. Parts 1 to 3 are here: the event, the catalog,
+One event bus (decision 0014), built in batch P2b in four parts. Parts 1 to 3 are here: the event, the catalog,
 emitting in the transaction, delivering to subscribers (durable or immediate) with the delivery records, and plugins'
 subscriptions (`on`). The adapters (webhooks, the sandbox, realtime, the rebuild
 trigger, errors) come in part 4.
@@ -11,11 +11,11 @@ trigger, errors) come in part 4.
 ## Code
 
 - `shade/features/events/shared/events.ts`: the event every subscriber gets, `ShadeEvent` (`{ id, name, source, subject,
-  at, causedBy, requestId, data }`), `EventSubject` (`{ type, id }`), `EventPrincipal` (who caused it, decision 0050
+  at, causedBy, requestId, data }`), `EventSubject` (`{ type, id }`), `EventPrincipal` (who caused it, decision 0010
   point 1: `member`, `token`, `plugin`, `program` or `system`, with an id) and `EventView` (`full`, `ids`, `external`).
 - `shade/features/events/server/events.sql.ts`: the table `events`, one row per event: its name and source, its
   subject, when, who caused it, its parent and depth in a chain of events, its request and its data.
-- `shade/features/events/server/catalog.ts`: the catalog (decision 0051 point 2). `defineEvent` declares one of a core
+- `shade/features/events/server/catalog.ts`: the catalog (decision 0014 point 2). `defineEvent` declares one of a core
   feature's events at import, once (`<source>.<thing>.<verb>`, starting with its source): what it means, its data's
   schema, its `full` view (the stored data, or a builder run at delivery), its `external` view (a schema of the public
   shape, a builder, or `true`), `externalOptIn` (only to webhook addresses that ask) and `personal`. A plugin's come

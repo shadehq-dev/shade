@@ -4,7 +4,7 @@ import { changelogOf, contractProblems, releasedContractProblems, type ActualNam
 import { earliestRemoval } from '../contract-versions.ts'
 
 /*
- * The rules of the SDK's contract (decision 0009), on a small contract of their own: `sdk.test.ts` holds the real SDK
+ * The rules of the SDK's contract (decision 0012), on a small contract of their own: `sdk.test.ts` holds the real SDK
  * to the real contract with the same function.
  */
 
@@ -116,7 +116,7 @@ describe('deprecated names a plugin uses', () => {
   })
 })
 
-describe('experimental manifest parts (decision 0009 point 6)', () => {
+describe('experimental manifest parts (decision 0012 point 6)', () => {
   const contract: SdkContract = {
     entries: {
       manifest: {
@@ -187,7 +187,7 @@ describe('the changelog', () => {
   })
 })
 
-describe('the contract against the last release’s (decision 0009 point 6)', () => {
+describe('the contract against the last release’s (decision 0012 point 6)', () => {
   it('knows the last release by its date, and none before the first', () => {
     expect(lastRelease(contract())).toBeNull()
     expect(lastRelease({ ...contract(), releases: { '0.1.0': { date: null, notes: [] } } })).toBeNull()
@@ -203,10 +203,10 @@ describe('the contract against the last release’s (decision 0009 point 6)', ()
       Item: { since: '0.2.0', kind: 'type' }
     }, ['0.1.0']))).toEqual([])
     // Dropped from the contract with the code, which the contract test can no longer see.
-    expect(releasedContractProblems(released, contract({}, ['0.1.0']))).toEqual([`${SERVER}: Entry was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0009)`])
+    expect(releasedContractProblems(released, contract({}, ['0.1.0']))).toEqual([`${SERVER}: Entry was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0012)`])
     expect(releasedContractProblems(released, { entries: {}, releases: released.releases })).toEqual([
-      `${SERVER}: Entry was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0009)`,
-      `${SERVER}: listEntries was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0009)`
+      `${SERVER}: Entry was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0012)`,
+      `${SERVER}: listEntries was in SHADE 0.1.0's contract and is gone from contract.json: keep it, deprecated or removed (decision 0012)`
     ])
     expect(releasedContractProblems(released, contract({ Entry: { since: '0.2.0', kind: 'value' } }, ['0.1.0']))).toEqual([
       `${SERVER}: Entry was a type since 0.1.0 in SHADE 0.1.0's contract, now a value since 0.2.0`

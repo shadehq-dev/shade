@@ -3,9 +3,9 @@ import { markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * Provider settings (decision 0010 point 4; was `service_settings`, then `capability_settings`): email, payments, accounts, and the
+ * Provider settings (decision 0013 point 1; was `service_settings`, then `capability_settings`): email, payments, accounts, and the
  * plugin manager's mark of the last secrets rotation. One row each;
- * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0007).
+ * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0011).
  */
 export const providerSettings = pgTable('provider_settings', {
   /** `email`, `payments`, `accounts`, `secrets-rotation`. */

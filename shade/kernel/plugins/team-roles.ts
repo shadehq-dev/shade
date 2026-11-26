@@ -4,7 +4,7 @@
  * checked, so everything takes malformed input without throwing and finds only a role's own entries.
  *
  * A role names only the plugin's own actions and the plugin's own roles: a core action, another plugin's action or
- * another plugin's role is refused at load. The one core grant a role may hold is `team.roles.give` (decision 0050
+ * another plugin's role is refused at load. The one core grant a role may hold is `team.roles.give` (decision 0010
  * point 3), naming the plugin's own roles: core's team services read it (a holder may manage the members
  * of those roles, from the Team screen); the plugin's own actor never holds it.
  */
@@ -12,7 +12,7 @@ import { pluginKey } from './names.ts'
 
 /**
  * The grant that lets a role's holders invite, create, remove and move the members of the plugin's roles it names
- * (decision 0050 point 3): `{ action: 'team.roles.give', roles: ['shop-manager', 'stock-clerk'] }`, by their short
+ * (decision 0010 point 3): `{ action: 'team.roles.give', roles: ['shop-manager', 'stock-clerk'] }`, by their short
  * names, in a role's `required`.
  */
 export interface TeamRolesGiveGrant {

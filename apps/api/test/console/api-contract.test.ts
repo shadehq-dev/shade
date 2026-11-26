@@ -26,7 +26,7 @@ function withGoneRoute(): ApiContract {
 }
 const quiet = { released: null, version: '0.1.0', log: () => {} }
 
-describe('pnpm api:contract (decision 0004 point 15)', () => {
+describe('pnpm api:contract (decision 0003 point 15)', () => {
   it('writes the snapshot, and --check passes on it and fails on an additive change until it is written', () => {
     const file = snapshot()
     main([], { ...quiet, file })

@@ -9,18 +9,18 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 
 - **Services**: `shade/kernel/protection/protection.ts`: `hitRateLimit`, `RATE_LIMIT_UNAVAILABLE`,
   `startIdempotent`, `finishIdempotent`, `abandonIdempotent`, `clientKey`,
-  `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`; `shade/kernel/protection/webhooks.ts` (incoming webhooks, decision 0049
+  `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`; `shade/kernel/protection/webhooks.ts` (incoming webhooks, decision 0002
   point 9.9, batch C1): `verifyWebhook`, `WebhookScheme`, `WEBHOOK_SCHEMES`, `WEBHOOK_TOLERANCE_MS`,
   `verifyByFetchingBack`. Exported from `@shadestack/core/services`; the plugin SDK's server entry exports
   `verifyByFetchingBack` and the types `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
-  `FetchBackVerdict`, experimental (decision 0009 point 6). They take the counters port (`hitRateLimit`) or a
+  `FetchBackVerdict`, experimental (decision 0012 point 6). They take the counters port (`hitRateLimit`) or a
   database, not a `ServiceContext`: they are infrastructure, with no actor, permission check or audit entry.
-- **OAuth2** (decision 0049 point 9.9, batch C2): `shade/kernel/protection/oauth.ts`: `pkcePair`, `pkceChallenge`
+- **OAuth2** (decision 0002 point 9.9, batch C2): `shade/kernel/protection/oauth.ts`: `pkcePair`, `pkceChallenge`
   (`S256`), `oauthState`, `authorizationUrl` (SHADE's own parameters never replaced, `OAUTH_RESERVED_PARAMS`),
   `readTokenAnswer` and `OAuthTokenError` (`invalid_grant`, `refused`, `malformed`, `unavailable`; never a token in
   the message), `needsRefresh` (`OAUTH_REFRESH_MARGIN_MS`, a minute), `isLocalPath` (where the callback may lead),
   `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the plugin manager's (`features/plugin-manager/server/oauth.ts`).
-- **Counters** (decision 0003 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
+- **Counters** (decision 0007 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
   A sliding window from two clock-aligned fixed windows: this window's counter is hit (`<key>:<window>`, kept two
   windows) and the previous one read with `peek`, weighted by how much of it still lies in the last `windowMs`. The
@@ -39,7 +39,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - **Plugin routes** (`shade/kernel/plugins/define.ts`, `PluginRoute`): `rateLimit: { limit, windowMs, key }`,
   `idempotent: true`, `webhook: { scheme, secret, previousSecret? }` (`PluginRouteWebhook`, checked by the loader's
   `webhookProblems` and the settings part), `rawBody: true`. The loader (`validatePlugin`,
-  `rateLimitProblems`) checks the limit (decision 0011): public routes must set one, counted per `ip`; user routes
+  `rateLimitProblems`) checks the limit (decision 0009): public routes must set one, counted per `ip`; user routes
   count per `ip` or `user`; session and token routes per `ip` or `token`; `limit` a whole number of at least 1 and
   `windowMs` of at least 1000. User routes get `DEFAULT_USER_RATE_LIMIT` (60 a minute per
   user), counted per user (`applyRateLimit`'s `{ user: id }` key) after the session is read, and always
@@ -48,7 +48,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
 - **App setup** (`apps/api/src/bootstrap/app.ts` and the route groups in `apps/api/src/routes/`): request id, logger, secure headers, body limit, CORS for
   `/api/v1/account/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
-  `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0017). The `public` role's 404 for admin screens is
+  `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0016). The `public` role's 404 for admin screens is
   `apps/api/src/bootstrap/app.ts` (route groups per role). Client IP: `requestMeta` in `apps/api/src/http/middleware/auth.ts`,
   with `clientIp` and `rateLimitSubject` in `apps/api/src/http/client-ip.ts`: per-IP limits count an IPv6 address by
   its /64 and an IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, `::ffff:cb00:7107`) as its IPv4 address, which is
@@ -57,7 +57,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   compared with `timingSafeEqual`); a wrong secret falls back to `clientIp`, with one warning per process. The plugin
   dispatcher (`apps/api/src/http/controllers/plugins.ts`) leaves the secret header out of a plugin's `request.headers`.
   Sign-in and sign-up are counted before Better Auth sees them
-  (decision 0006); visitors' sign-in and email actions also per account (`ACCOUNT_LIMITS` in
+  (decision 0010); visitors' sign-in and email actions also per account (`ACCOUNT_LIMITS` in
   `apps/api/src/http/controllers/accounts.ts`, the body's `email` read from a copy of the request; sign-up and the
   confirmation again share `account.auth.email-account`, reset links have `account.auth.reset-account`).
 - **Errors**: `RATE_LIMITED` maps to 429 in `apps/api/src/http/errors.ts`; Hono's own 413 passes through.
@@ -134,7 +134,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   only, spoofed headers ignored without the setting or with a wrong secret, the warning said once.
 - `apps/api/test/http/controllers/plugins.account-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
   names counts only with that secret.
-- `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Valkey, decision 0006; its assertions unchanged since the counters
+- `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Valkey, decision 0010; its assertions unchanged since the counters
   moved from Postgres): SHADE's limits in front of Better Auth for
   sign-in and sign-up, per IPv4 address, per IPv6 /64 and for mapped addresses, under a burst and for other spellings
   of the path; per user account: sign-in from 21 different /64s refused at the 21st, 3 sign-up and confirmation
@@ -191,10 +191,10 @@ Facts the guide used to give, kept here for developers.
   limit is applied after the token check, so requests with an invalid token get 401 and are not counted. Every other
   route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on plugin routes
   run before authentication, so floods are refused cheaply. A plugin with a public route counted per token, or a limit
-  below one request or a window under a second, is refused by the loader (decision 0011).
+  below one request or a window under a second, is refused by the loader (decision 0009).
 - Accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
   cannot see the visitor's address behind the proxy. SHADE counts sign-in and sign-up before Better Auth (decision
-  0006), so a flaw in Better Auth's own limiter (it once counted IPv6 addresses one by one) never opens sign-in. The
+  0010), so a flaw in Better Auth's own limiter (it once counted IPv6 addresses one by one) never opens sign-in. The
   path is read as a router would match it: `//sign-in/email` or `/SIGN-IN/email` counts against the same budget as
   `/sign-in/email`. A /48 network (cheap from tunnel brokers and many hosts) holds 65,536 /64s, hence the per-account
   limits.
@@ -224,7 +224,7 @@ Facts the guide used to give, kept here for developers.
 - An idempotent request first deletes its own key when it is older than 24 hours; the hourly retention kind
   `request-protection` removes the other keys older than a day using the `created_at` index. A key's `created_at` is
   when its current claim was made. Rate-limit counts expire at most two windows after their first request.
-- Plugin webhooks (decision 0049 point 9.9, batch C1; experimental): a route declaring `webhook: { scheme, secret,
+- Plugin webhooks (decision 0002 point 9.9, batch C1; experimental): a route declaring `webhook: { scheme, secret,
   previousSecret? }` is checked before its handler, over the raw body as it arrived, in this order:
   1. The timestamp, for `stripe` (`t=` in `Stripe-Signature`) and `standard` (`webhook-timestamp`): within five
      minutes either way (`WEBHOOK_TOLERANCE_MS`), else refused before any signature is computed.

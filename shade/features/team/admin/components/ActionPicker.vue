@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Checkboxes for choosing actions, grouped as an admin thinks of them: an area (Pages, Media), each collection, each
- * plugin. Used for a custom role's actions (decision 0006) and an automation token's (decision 0006 point 12).
+ * plugin. Used for a custom role's actions (decision 0010) and an automation token's (decision 0010 point 14).
  */
 const props = defineProps<{
   /** The actions that may be chosen. */

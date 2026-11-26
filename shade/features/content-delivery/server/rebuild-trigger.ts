@@ -9,7 +9,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
 import { deliveriesUnfinished } from '../../events/server/index.ts'
-// What asks for a rebuild on the worker: the entries' events (decision 0051).
+// What asks for a rebuild on the worker: the entries' events (decision 0014).
 import './rebuild-events.ts'
 import { log } from '../../../kernel/log.ts'
 import { isMaintenanceOn, onMaintenanceChange } from '../../../kernel/maintenance.ts'
@@ -34,7 +34,7 @@ export interface RebuildTriggerOptions {
   onError?: (error: unknown) => void
   /**
    * Whether work a build must wait for is still under way: by default, a delivery of `paths.addresses.moved` (the
-   * website plugin's redirects for moved pages; decision 0051). Asked every `pendingPollMs` (default 1 000) before a
+   * website plugin's redirects for moved pages; decision 0014). Asked every `pendingPollMs` (default 1 000) before a
    * burst builds, for at most `maxWaitMs`.
    */
   pending?: () => Promise<boolean>
@@ -50,19 +50,19 @@ export interface RebuildTriggerOptions {
  *   a minute = one rebuild.
  * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
  *   edits still rebuilds.
- * - On fire: every other frontend's build hook (decision 0017), the caches it concerns queued for a purge (point
+ * - On fire: every other frontend's build hook (decision 0016), the caches it concerns queued for a purge (point
  *   11.1), then the rebuild target of every plugin that is on
- *   (the manifest's `rebuild`, decision 0013: the website plugin calls the site's own build hook and keeps its
+ *   (the manifest's `rebuild`, decision 0012: the website plugin calls the site's own build hook and keeps its
  *   builds), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
  *   (`requestRebuild`, `ctx.rebuild.request`) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
  * - The timer must not keep the process alive (`timer.unref?.()`).
- * - In maintenance (decision 0002 point 16.2) no build hook is called: what was asked is kept, and asked once when this
+ * - In maintenance (decision 0004 point 14.2) no build hook is called: what was asked is kept, and asked once when this
  *   container leaves maintenance.
  * - Before a burst builds, it waits while a delivery of the path moves is under way (`pending`), at most `maxWaitMs`:
- *   a publish's redirects are written before the site builds (decision 0051).
+ *   a publish's redirects are written before the site builds (decision 0014).
  */
 /** The rebuild port of a rebuild target's context: what it asks for is dropped. */
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
@@ -88,18 +88,18 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   /** The rebuild in flight; the next burst waits for it. */
   let running: Promise<void> = Promise.resolve()
 
-  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0006 point 14). */
+  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0010 point 16). */
   // Kept: the fallback is a partial context (no files, log or trace); see the core review notes.
   const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli' } as unknown as ServiceContext)
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
-    // Other frontends rebuild too (decision 0017); each call is kept in the build hooks' log, and a failure goes to the
-    // error log too (decision 0019), in the words the frontend shows (a redirect says where to and what to do). A
+    // Other frontends rebuild too (decision 0016); each call is kept in the build hooks' log, and a failure goes to the
+    // error log too (decision 0018), in the words the frontend shows (a redirect says where to and what to do). A
     // database that fails here goes to `onError`, and the plugins' targets still run.
     await rebuildFrontends(db, { reasons: burst, requestedById }, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
     }).catch(onError)
-    // A purge is one more step of the burst (decision 0017 point 11.1): the caches in front of the API and of frontends
+    // A purge is one more step of the burst (decision 0016 point 11.1): the caches in front of the API and of frontends
     // rendered on request are purged now; a site or frontend with a builder after its `succeeded` report. Queued, so
     // it never fails or holds up the rebuild.
     await purgeAfterBurst(systemContext()).catch(onError)

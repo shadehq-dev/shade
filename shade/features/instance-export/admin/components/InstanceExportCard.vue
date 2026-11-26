@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * On the Settings screen, for admins (`instance.export`, decision 0003 point 11): exporting the whole instance as one readable
+ * On the Settings screen, for admins (`instance.export`, decision 0007 point 11): exporting the whole instance as one readable
  * `.tar`, beside the encrypted backup. What it holds and that it is not a backup, then a button that asks to sign in
  * again first (the team's `TakeDataModal`, kind `instance`).
  */

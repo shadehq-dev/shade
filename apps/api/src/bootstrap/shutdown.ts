@@ -24,7 +24,7 @@ export interface ShutdownParts {
 }
 
 /**
- * The graceful shutdown every container role shares (decision 0002 point 15.3). The returned function does it once:
+ * The graceful shutdown every container role shares (decision 0004 point 13.3). The returned function does it once:
  * 1. `/health` turns 503 at once (`lifecycle.stopping`);
  * 2. the server stops taking connections and closes idle ones; requests in flight run on; open realtime streams end with a
  *    reconnect notice;

@@ -10,7 +10,7 @@ import { IssueCodeInput, LinkInput, LinkView, RedeemLinkInput } from '../shared/
 import { issueToken, peekToken, redeemToken } from './codes.ts'
 
 /*
- * Signed links (decision 0055 point 7.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
+ * Signed links (decision 0002 point 21.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
  * part `links`, or a core part) says what a link shows and does, as data (`LinkView`); SHADE checks the token and
  * serves the answer on the account API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
  * on a page of its own (`/api/v1/account/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).

@@ -21,7 +21,7 @@ export async function mcp(c: Ctx) {
   if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'api.errors.mcpOnlyForAi' }, 'MCP is only available to AI team members')
   const sent: unknown = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
   if (Array.isArray(sent) && sent.length > 1) throw validation({ key: 'api.errors.mcpBatch' }, 'Send one MCP message per request: batches are not accepted')
-  // Only the tools of plugins that are on (decision 0007).
+  // Only the tools of plugins that are on (decision 0011).
   const tools = activeMcpTools()
   const { handleMcpHttpRequest } = await import('@shadestack/core/mcp')
   await handleMcpHttpRequest(c.env.incoming, c.env.outgoing, sent, () => ctx, { tools })

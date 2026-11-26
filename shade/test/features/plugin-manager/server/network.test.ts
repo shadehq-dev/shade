@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
+// Every feature's manifest part, and with them the capabilities' definitions (decision 0011).
 import '../../../../exports/manifest-parts.ts'
 import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
@@ -20,7 +20,7 @@ import { isDeclaredHost, networkVerdict, pluginFetch, providerUrl, stubPluginNet
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * `pluginFetch` for trusted plugins (decision 0008 point 3; plugin platform design §4.9): only what the plugin's
+ * `pluginFetch` for trusted plugins (decision 0011 point 13; plugin platform design §4.9): only what the plugin's
  * `network` capability names, over https, never into the server's own network, each refusal counted for the plugin.
  * A local https server stands in for the internet (its own certificate for *.example.test); names resolve through a
  * stub, and checked addresses dial the local server.
@@ -28,7 +28,7 @@ import { testContext } from '../../../testing/context.ts'
 
 const PUBLIC = '8.8.8.8'
 
-describe('the network rules for one address (decision 0008 point 3)', () => {
+describe('the network rules for one address (decision 0011 point 13)', () => {
   const rules = { hosts: ['api.example.test', '*.cdn.example.test'], origins: ['https://hooks.example.test:8443', 'http://shade-site:8081'] }
   const verdict = (url: string, hop = 0, allowInternal?: 'rebuild') => networkVerdict(new URL(url), hop, { ...rules, allowInternal })
 
@@ -58,7 +58,7 @@ describe('the network rules for one address (decision 0008 point 3)', () => {
     expect(verdict('https://api.example.test/rebuild', 0, 'rebuild')).toEqual({ allow: true })
   })
 
-  it('lets the operator\'s address for one of the plugin\'s providers be http and internal, at any hop (decision 0010 point 6)', () => {
+  it('lets the operator\'s address for one of the plugin\'s providers be http and internal, at any hop (decision 0013 point 3)', () => {
     const withProvider = { ...rules, providers: ['http://localhost:4343'] }
     expect(networkVerdict(new URL('http://localhost:4343/v2/payments'), 0, withProvider)).toEqual({ allow: true, internal: true })
     expect(networkVerdict(new URL('http://localhost:4343/v2/payments/tr_1'), 2, withProvider)).toEqual({ allow: true, internal: true })
@@ -73,7 +73,7 @@ describe('the network rules for one address (decision 0008 point 3)', () => {
   })
 })
 
-describe('pluginFetch (decision 0008 point 3)', () => {
+describe('pluginFetch (decision 0011 point 13)', () => {
   let test: TestDatabase
   let server: Server
   let port = 0
@@ -194,7 +194,7 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     await expect(pluginFetch(own(), 'https://hooks.example.test/deploy')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('calls the operator\'s address for the plugin\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0010 point 6)', async () => {
+  it('calls the operator\'s address for the plugin\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0013 point 3)', async () => {
     answers = () => ['172.18.0.4']
     const withUrls = (urls: Record<string, string>): ServiceContext => Object.create(as(), { providerUrls: { value: urls } }) as ServiceContext
     const operator = (plugin: string) => asPlugin(withUrls({ 'fetcher.stand-in': 'https://stand-in.example.test/v2' }), plugin)
@@ -249,7 +249,7 @@ describe('pluginFetch (decision 0008 point 3)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('refuses a call at once over the plugin\'s limit, never sends it, and counts no refusal (decision 0008 point 3)', async () => {
+  it('refuses a call at once over the plugin\'s limit, never sends it, and counts no refusal (decision 0011 point 13)', async () => {
     expect(await outboundLimitOf(test.db, 'fetcher')).toBe(120)
     expect(await outboundLimitOf(test.db, 'limited')).toBe(2)
     await pluginFetch(own('limited'), 'https://api.example.test/1')

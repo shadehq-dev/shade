@@ -10,7 +10,7 @@ import { runInEvent } from './chain.ts'
 import { events } from './events.sql.ts'
 
 /*
- * Subscriptions (decision 0051 points 4 and 5). Core's features subscribe in code, at import:
+ * Subscriptions (decision 0014 points 4 and 5). Core's features subscribe in code, at import:
  * `subscribe(name, key, handler, { delivery, feature, repair })`, each under a key of its own (`search.index`).
  * - **durable** (the default): the event's delivery to the subscriber is a job of its queue, `events:<key>`, written in
  *   the emitting transaction (`emitEvent`); it runs on the worker, at least once, retried with backoff, recorded on its
@@ -77,7 +77,7 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
   const queue = defineQueue<DeliveryJob>({
     name: deliveryQueue(key),
     ...(feature ? { feature } : {}),
-    // A plugin's deliveries wait while it is off (decision 0051 point 5), as its jobs do.
+    // A plugin's deliveries wait while it is off (decision 0014 point 5), as its jobs do.
     ...(plugin ? { plugin } : {}),
     concurrency: 2,
     retries: DELIVERY_RETRIES,
@@ -91,7 +91,7 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
       const { depth, ...event } = stored
       // Not for this plugin (its own switch-off, another plugin's hold), whatever its `on` says: done.
       if (subscription.plugin && !pluginHears(event, subscription.plugin.name)) return
-      // The view its kind allows (decision 0051 point 2): core's and trusted plugins' the full one.
+      // The view its kind allows (decision 0014 point 2): core's and trusted plugins' the full one.
       const viewed = await eventInView(ctx, event, subscription.view ?? 'full')
       if (!viewed) return
       await runInEvent({ id: event.id, depth }, () => subscription.handle(ctx, viewed))
@@ -144,7 +144,7 @@ export function forgetPluginSubscriptions(from: PluginSubscriber['from']): void 
 
 /**
  * Subscribes `handle` durably, under `key`, to every declared event `match` takes, now and later declared (a plugin's,
- * once it loads), in `view`: the webhooks hear every event with an external view (decision 0051 point 6). Immediate-only
+ * once it loads), in `view`: the webhooks hear every event with an external view (decision 0014 point 6). Immediate-only
  * events are never matched.
  */
 export function subscribeAll(key: string, match: EventMatch, handle: DurableHandler, options: { feature?: string, view?: EventView, wants?: EventWanted } = {}): void {

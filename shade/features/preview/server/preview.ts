@@ -59,7 +59,7 @@ export function verifyCorePreviewToken(secret: string, token: string, now: Date 
 }
 
 /**
- * Signs a preview token for one version of a plugin's record (decision 0013).
+ * Signs a preview token for one version of a plugin's record (decision 0012).
  *
  * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(key, that first part))`,
  * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
@@ -91,7 +91,7 @@ export function verifyPreviewToken(secret: string, token: string, now: Date = ne
 /**
  * The preview token port (`ServiceContext.previews`) for the instance's secret: the API makes one at start. It signs
  * with `secret` and also reads tokens signed with one of `previous` (APP_SECRET_PREVIOUS while APP_SECRET is rotated,
- * decision 0003 point 12), so a preview open during the change keeps working for its 10 minutes.
+ * decision 0007 point 12), so a preview open during the change keeps working for its 10 minutes.
  */
 export function createPreviewTokens(secret: string, previous: readonly string[] = []): PreviewTokens {
   const secrets = [secret, ...previous]
@@ -127,7 +127,7 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
 }
 
 /**
- * Signs a preview token for the plugin whose code calls it (decision 0013; `@shadestack/plugin-sdk/server`): `subject`
+ * Signs a preview token for the plugin whose code calls it (decision 0012; `@shadestack/plugin-sdk/server`): `subject`
  * names the record in the plugin's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
  * names its plugin, which only the context SHADE gave that plugin's code can set, and `readPreviewToken` gives it back
  * to that plugin only. Permission: the caller needs `content.read`; the plugin decides what else the record needs (its
@@ -147,7 +147,7 @@ export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewToke
 export const PUBLISHED_ONLY = Symbol('shade.publishedOnly')
 
 /**
- * The claims of a preview token this plugin issued (decision 0013), or null: expired, forged, or another plugin's
+ * The claims of a preview token this plugin issued (decision 0012), or null: expired, forged, or another plugin's
  * (a token one plugin signed never opens another's preview). Never throws for a bad token.
  */
 export function readPreviewToken(ctx: ServiceContext, token: string): Omit<PreviewTokenPayload, 'exp'> | null {

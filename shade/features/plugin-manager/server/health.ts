@@ -20,15 +20,15 @@ import { pluginHealthChecks } from './health.sql.ts'
 import { processHealthOf } from './process-status.ts'
 
 /*
- * Each plugin's health (decision 0010 point 23; plugin platform design §4.9): measured by SHADE from what core
+ * Each plugin's health (decision 0013 point 19; plugin platform design §4.9): measured by SHADE from what core
  * observes, the same for trusted and untrusted plugins, beside the plugin's own optional `health` check. Not a
  * capability, and never reported by the plugin about itself.
  *
  * - Measured: its processes on the current workers (failed or in backoff is unhealthy), how its schedules' last runs
  *   ended (a failed last run is unhealthy; kept in Redis by the worker's scheduler, `recordScheduleRun`), and the
  *   errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy; its warnings are counted
- *   apart and never make it unhealthy, decision 0019 point 2), and its webhook
- *   events that did not get through (decision 0010 point 20).
+ *   apart and never make it unhealthy, decision 0018 point 2), and its webhook
+ *   events that did not get through (decision 0013 point 16).
  * - Its own check: called every 5 minutes on the worker as the plugin's own actor, with a 10-second limit; no answer in
  *   time counts as unhealthy, as does one that throws. The last answer is kept in `plugin_health_checks`. An untrusted
  *   plugin's goes through the sandbox (`untrustedPluginOf` gives it one when its package says `health: true`).
@@ -50,7 +50,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     return { schedule: schedule.name, lastRun: run ? { ok: run.ok, ...(run.waited ? { waited: true as const } : {}), at: new Date(run.at).toISOString() } : null }
   }))
   const errors = await pluginErrorCount(db, plugin.name, now)
-  // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0019 point 2).
+  // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0018 point 2).
   const warnings = await pluginErrorCount(db, plugin.name, now, 'warning')
   const failedWebhooks = await failedWebhooksOf(db, plugin.name)
   const failedJobs = await failedJobsOf(db, plugin.name, new Date(now.getTime() - FAILED_JOBS_WINDOW_MS))

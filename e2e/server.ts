@@ -1,5 +1,5 @@
 /**
- * Starts the API for the browser tests, serving the admin's built files as in production (decision 0004): a fresh
+ * Starts the API for the browser tests, serving the admin's built files as in production (decision 0003): a fresh
  * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadestack/admin build`) and
  * the built API (`pnpm --filter @shadestack/api build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
@@ -31,7 +31,7 @@ function testServer(): string {
   ensureTestDatabase()
   return testDatabaseUrl()
 }
-/** The run's Redis (decision 0003: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
+/** The run's Redis (decision 0007: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
 function testRedis(): string {
   if (process.env.E2E_REDIS_URL) return process.env.E2E_REDIS_URL
   ensureTestRedis()
@@ -72,23 +72,23 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     trace
   }
   try {
-    // A trusted plugin's server package (decision 0007), switched on: the API loads it at start, from the
+    // A trusted plugin's server package (decision 0011), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Plugins screen says why.
     await db.insert(tables.pluginPackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
-    // And one that builds on a plugin that is not installed (decision 0009): the API leaves it out at start too.
+    // And one that builds on a plugin that is not installed (decision 0012): the API leaves it out at start too.
     const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
     // the content screens; its account-probe fixture,
-    // switched on: routes for accounts (decision 0011); slot-probe,
-    // in every place of the admin (decision 0009), and process-probe, with processes on the worker (decision 0010
-    // point 16), both switched off, as are test-consent (the privacy spec's consent receipts), webhook-probe
-    // (incoming webhooks, decision 0049 point 9.9) and newsletter-probe (the Lists screen, decision 0010 point 31.8):
+    // switched on: routes for accounts (decision 0009); slot-probe,
+    // in every place of the admin (decision 0012), and process-probe, with processes on the worker (decision 0013
+    // point 12), both switched off, as are test-consent (the privacy spec's consent receipts), webhook-probe
+    // (incoming webhooks, decision 0002 point 9.9) and newsletter-probe (the Lists screen, decision 0013 point 24.8):
     // their specs switch them on,
     // so no other screen has them.
     await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
@@ -115,7 +115,7 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
-  // A stand-in for shade-programs (decision 0002 point 14): the Programs screen starts and stops programs on it.
+  // A stand-in for shade-programs (decision 0006 point 2): the Programs screen starts and stops programs on it.
   const hostToken = randomBytes(32).toString('hex')
   const host = await startFakeHost(hostToken, `http://localhost:${port}`)
   const api = spawn(process.execPath, [serverEntry], {
@@ -144,13 +144,13 @@ async function main(): Promise<void> {
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
-      // The approval flow is on (decision 0007 point 6): plugins-approvals.spec.ts approves a package nobody signed.
+      // The approval flow is on (decision 0011 point 6): plugins-approvals.spec.ts approves a package nobody signed.
       SHADE_PLUGIN_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
       SHADE_PROGRAMS_URL: host.url,
       SHADE_PROGRAMS_TOKEN: hostToken,
-      // Two usage limits (decision 0002 point 17), far above what the run uses: usage.spec.ts shows them on the Usage card.
+      // Two usage limits (decision 0004 point 15), far above what the run uses: usage.spec.ts shows them on the Usage card.
       SHADE_LIMIT_TEAM_MEMBERS: '1000',
       SHADE_LIMIT_STORAGE_MB: '10240'
     }

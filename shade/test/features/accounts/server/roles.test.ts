@@ -22,7 +22,7 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Account roles (decision 0011) on Postgres, with core's account-probe fixture: helpers of a place read its tasks,
+ * Account roles (decision 0009) on Postgres, with core's account-probe fixture: helpers of a place read its tasks,
  * keepers of a place also give the helper role there, members ping. Admins give and take roles on the account's
  * screen; an account only through the SDK's `assignAccountRole`.
  */
@@ -44,7 +44,7 @@ const flat: ShadePlugin = {
   description: 'Test only',
   accounts: { roles: { fan: { can: ['cheer'] } } }
 }
-/** A default role every confirmed account has, and one above it that is given (decision 0011 point 11). */
+/** A default role every confirmed account has, and one above it that is given (decision 0010 point 20). */
 const everyone: ShadePlugin = {
   name: 'everyone-roles',
   version: '1.0.0',
@@ -54,7 +54,7 @@ const everyone: ShadePlugin = {
 /** No roles of its own and no requirements: sees nobody's roles. */
 const stranger: ShadePlugin = { name: 'stranger', version: '1.0.0', description: 'Test only' }
 
-describe('account roles (decision 0011)', () => {
+describe('account roles (decision 0009)', () => {
   let test: TestDatabase
   let places: { a: string, b: string }
   let admin: { id: string }
@@ -314,7 +314,7 @@ describe('account roles (decision 0011)', () => {
     expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
   })
 
-  it('gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0011 point 11)', async () => {
+  it('gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0010 point 20)', async () => {
     const ann = await account('ann@example.test')
     const kim = await account('kim@example.test', false)
     expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
@@ -363,7 +363,7 @@ describe('account roles (decision 0011)', () => {
     expect(await test.db.select().from(tables.accountRoles)).toEqual([])
   })
 
-  it('finds, exports and erases a plugin\'s profile row with the account, and deletes it with the account (decision 0011 point 6)', async () => {
+  it('finds, exports and erases a plugin\'s profile row with the account, and deletes it with the account (decision 0009 point 16)', async () => {
     const ann = await account('ann@example.test')
     const bob = await account('bob@example.test')
     await test.db.execute(sql`insert into account_probe_profiles (account_id, nickname) values (${ann.id}, 'Annie'), (${bob.id}, 'Bobby')`)
@@ -379,7 +379,7 @@ describe('account roles (decision 0011)', () => {
     expect(await left()).toEqual([])
   })
 
-  it('keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0011)', async () => {
+  it('keeps abilities and team actions apart, both ways: no ability passes can(), and no action is an ability (decision 0009)', async () => {
     const kim = await account('kim@example.test')
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })

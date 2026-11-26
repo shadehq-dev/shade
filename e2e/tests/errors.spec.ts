@@ -103,7 +103,7 @@ test('an admin switches alert rules in Settings, and the alerts job lists what i
   await expectAccessible(page)
 })
 
-test('an admin sees a delivery of an event that gave up, and sends it again (decision 0051)', async ({ page }) => {
+test('an admin sees a delivery of an event that gave up, and sends it again (decision 0014)', async ({ page }) => {
   // A change of an entry is an event; search hears it durably. Its delivery is made to have given up.
   const created = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: {
     title: `Delivery ${Date.now()}`,

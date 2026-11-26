@@ -16,7 +16,7 @@ import { mockAuthorizationServer, MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, type MockA
 import { memoryRedis } from '../../testing/redis.ts'
 
 /*
- * The OAuth2 client (decision 0049 point 9.9, batch C2), end to end on the real app: core's oauth-probe fixture,
+ * The OAuth2 client (decision 0002 point 9.9, batch C2), end to end on the real app: core's oauth-probe fixture,
  * written against the public plugin SDK, connects an account at a mock authorization server with the authorization
  * code flow and PKCE, reads the provider's API with the sealed token, refreshes it, and loses it on uninstall.
  */
@@ -26,7 +26,7 @@ const ADMIN = 'https://admin.example.test'
 const REDIRECT = `${ADMIN}/api/plugins/oauth/callback`
 const OLD_SECRET = 'x'.repeat(32)
 
-describe('OAuth2 connections of a plugin (decision 0049 point 9.9)', () => {
+describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let runtime: Runtime

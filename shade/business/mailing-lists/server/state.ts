@@ -24,7 +24,7 @@ async function confirmedAmong(db: DbOrTx, list: { plugin: string, list: string }
 }
 
 /**
- * An address was blocked for a hard bounce or a complaint (decision 0010 point 29): every list it was confirmed on
+ * An address was blocked for a hard bounce or a complaint (decision 0013 point 22): every list it was confirmed on
  * ends there too, so no list counts it, and a fresh double opt-in is the only way back (and only once an admin lifts the block).
  */
 async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard' | 'complaint', now: Date): Promise<void> {

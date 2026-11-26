@@ -1,13 +1,13 @@
-// The release smoke test of decision 0019: starts a built image with exactly the deployment template's
+// The release smoke test of decision 0018: starts a built image with exactly the deployment template's
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
 // that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, an
 // idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
 // to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; the
-// content API on the public role, to a read token only, without the data API and MCP (decision 0002 point 3); then,
-// while no worker runs, the admin's "background work is not running" error (decision 0019), and once the worker
+// content API on the public role, to a read token only, without the data API and MCP (decision 0004 point 3); then,
+// while no worker runs, the admin's "background work is not running" error (decision 0018), and once the worker
 // container starts, its health check (Redis and Postgres), that it serves nothing else, its process supervisor and the
-// processes' worker thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat
-// ending the error (decision 0002 point 3). Then the small profile (deploy/compose.small.yml, decision 0002 point 3):
+// processes' worker thread entry loading within a process's default heap (decision 0013 point 12), and its heartbeat
+// ending the error (decision 0004 point 3). Then the small profile (deploy/compose.small.yml, decision 0004 point 3):
 // one `all` container beside Postgres and Redis, with the same hardening, its health check, signing in, an upload, the
 // content API, and background work and the process supervisor running in that one process. A change that makes SHADE
 // write outside its volumes fails here.
@@ -197,9 +197,9 @@ try {
   check('admin: takes an upload into the data volume', flow.upload === 201, JSON.stringify(flow))
   check('admin: serves the uploaded file', flow.file === 200, JSON.stringify(flow))
   check('admin: reads the audit log', flow.audit === 200, JSON.stringify(flow))
-  check('admin: the About screen has the NOTICE and third-party licences from the image (decision 0020)', flow.about?.status === 200 && flow.about.notice === true && flow.about.thirdParty > 0, JSON.stringify(flow.about))
+  check('admin: the About screen has the NOTICE and third-party licences from the image (decision 0005)', flow.about?.status === 200 && flow.about.notice === true && flow.about.thirdParty > 0, JSON.stringify(flow.about))
 
-  // The content API on the public role (decision 0002 point 3): a read token reads the site and the uploaded media
+  // The content API on the public role (decision 0004 point 3): a read token reads the site and the uploaded media
   // (answered as addresses; the public container has no data volume), a build token is refused, and the data API and
   // MCP are not there. The tokens reach the container on its standard input, never its command line.
   const content = inside('public', `
@@ -219,11 +219,11 @@ try {
       mcp: (await fetch(base + '/api/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + read } })).status
     }))
   `, JSON.stringify({ ...flow.tokens, mediaId: flow.mediaId }))
-  check('public: serves the content API to a read token (decision 0002 point 3)', content.site === 200 && content.media === 200 && content.mediaUrl === true, JSON.stringify(content))
+  check('public: serves the content API to a read token (decision 0004 point 3)', content.site === 200 && content.media === 200 && content.mediaUrl === true, JSON.stringify(content))
   check('public: refuses the content API without a token or with a build token', content.none === 401 && content.build === 401, JSON.stringify(content))
   check('public: serves neither the data API nor MCP', content.data === 404 && content.mcp === 404, JSON.stringify(content))
 
-  // No worker container yet: the admin's error on every screen (decision 0019; plugin platform design §4.1).
+  // No worker container yet: the admin's error on every screen (decision 0018; plugin platform design §4.1).
   const missing = backgroundWork(password)
   check('admin: says background work is not running while no worker heartbeat comes in', missing.status === 200 && missing.body.running === false, JSON.stringify(missing))
 
@@ -239,7 +239,7 @@ try {
     console.log(JSON.stringify(out))
   `)
   check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))
-  // Plugins' processes (decision 0010 point 16): the image has the worker thread entry, and it loads in a thread of
+  // Plugins' processes (decision 0013 point 12): the image has the worker thread entry, and it loads in a thread of
   // its own within a process's default heap, with the container's settings.
   const thread = inside('worker', `
     import { Worker } from 'node:worker_threads'
@@ -269,7 +269,7 @@ try {
   if (!values.keep) compose(['down', '-v', '--remove-orphans'], { stdio: 'ignore' })
 }
 
-// The small profile (decision 0002 point 3): one `all` container does what the three roles above do.
+// The small profile (decision 0004 point 3): one `all` container does what the three roles above do.
 stack = { project: `${project}-small`, file: `${root}deploy/compose.small.yml` }
 try {
   const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build'], { stdio: ['ignore', 'inherit', 'inherit'] })

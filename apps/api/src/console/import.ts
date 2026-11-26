@@ -1,5 +1,5 @@
 /**
- * Loads a content export into an empty instance from the command line (decision 0003 point 11.12): the other half of
+ * Loads a content export into an empty instance from the command line (decision 0007 point 11.12): the other half of
  * `export --content`, for a developer's machine (Shade Desk's pull) or a new instance.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/import.mjs`):

@@ -5,7 +5,7 @@ import { registerLinkTheme, unregisterLinkThemes } from './landing.ts'
 import { registerLinkPurpose, unregisterLinkPurposes, type LinkPurpose } from './links.ts'
 
 /*
- * The manifest part `links` (decision 0055 point 7.8): the purposes of a plugin's signed links, each saying what its
+ * The manifest part `links` (decision 0002 point 21.8): the purposes of a plugin's signed links, each saying what its
  * links show and do as data, and, for the plugin that styles the site, the theme of SHADE's own link page. Listed in
  * `exports/manifest-parts.ts`.
  */
@@ -24,7 +24,7 @@ export interface PluginLinks {
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
-    /** Signed links' purposes and the link page's theme (decision 0055 point 7.8). */
+    /** Signed links' purposes and the link page's theme (decision 0002 point 21.8). */
     links?: PluginLinks
   }
 }

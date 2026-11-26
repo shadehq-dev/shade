@@ -23,13 +23,13 @@ export const EntryMeta = z.object({
   updatedAt: Timestamp,
   createdBy: Id.nullable(),
   updatedBy: Id.nullable(),
-  /** Set when the entry was read in a language other than the default (decision 0005). */
+  /** Set when the entry was read in a language other than the default (decision 0008). */
   locale: z.string().optional(),
   /** With `locale`: paths of text that is not translated yet and shows the default language. */
   missing: z.array(z.string()).optional(),
   /**
    * Set when the reader's custom role limits their changes to this collection's entries to their own or their groups'
-   * (decision 0006 point 17) and this entry is not one of them: they may view it, not edit, delete or publish it.
+   * (decision 0010 point 19) and this entry is not one of them: they may view it, not edit, delete or publish it.
    */
   limited: z.literal(true).optional()
 })
@@ -43,7 +43,7 @@ export interface Entry<T = Record<string, unknown>> {
   meta: EntryMeta
 }
 
-/** The groups an admin gives an entry (decision 0006 point 17): every one it belongs to after the change. */
+/** The groups an admin gives an entry (decision 0010 point 19): every one it belongs to after the change. */
 export const EntryGroupsInput = z.object({ groups: z.array(Id).max(100) })
 
 export const EntryVersionSummary = z.object({
@@ -117,7 +117,7 @@ export const SaveEntryInput = z.object({
   note: z.string().trim().max(200).optional(),
   /**
    * Save the text of another language: `data` holds its translatable fields only (repeater items with their
-   * `id`); everything else stays as it is (decision 0005).
+   * `id`); everything else stays as it is (decision 0008).
    */
   locale: z.string().max(10).optional()
 })
@@ -177,7 +177,7 @@ export interface PublishedSummary {
 }
 
 export const PublishedSummaryQuery = z.object({
-  /** One of the site's visible languages (decision 0005); the default when none. */
+  /** One of the site's visible languages (decision 0008); the default when none. */
   locale: z.string().max(10).optional(),
   /** Only these entries; ids that are no published entry give nothing. */
   ids: z.array(z.string().max(100)).optional(),
@@ -189,7 +189,7 @@ export type PublishedSummaryQuery = z.infer<typeof PublishedSummaryQuery>
 export const PublishedEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
   depth: EntryListQuery.shape.depth,
-  /** One of the site's visible languages (decision 0005). Filters and search use the default language's text. */
+  /** One of the site's visible languages (decision 0008). Filters and search use the default language's text. */
   locale: z.string().max(10).optional()
 })
 export type PublishedEntryListQuery = z.infer<typeof PublishedEntryListQuery>

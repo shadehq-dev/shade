@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The Backups card on Settings (decision 0003 point 9). The test instance has no backup target (no SHADE_BACKUP_URL), so the card
+ * The Backups card on Settings (decision 0007 point 9). The test instance has no backup target (no SHADE_BACKUP_URL), so the card
  * says built-in backups are off; what an admin sets is saved all the same, and the worker reads it where there is a target.
  */
 

@@ -3,7 +3,7 @@ import { Id } from '../../../kernel/common.ts'
 import { buildHookProblem } from './build-hooks.ts'
 
 /*
- * Purging frontends' HTTP caches (decision 0017 point 11): a purge target is a cache (a CDN, a reverse proxy) in front of
+ * Purging frontends' HTTP caches (decision 0016 point 11): a purge target is a cache (a CDN, a reverse proxy) in front of
  * something SHADE serves. Admins add one under Settings › frontends with a name, what it is in front of, a driver,
  * the driver's settings and a token; SHADE purges it when what is behind it changed.
  */
@@ -40,7 +40,7 @@ export const TEST_CACHE_TAG = 'shade-purge-test'
  * - `redirect`: a redirect, never followed;
  * - `internal`: the address points into the server's own network;
  * - `unreachable`, `timeout`: no answer;
- * - `paused`: the host failed too often lately, so nothing was sent (its breaker, decision 0019 point 13);
+ * - `paused`: the host failed too often lately, so nothing was sent (its breaker, decision 0018 point 13);
  * - `secret`: the stored token can't be read (APP_SECRET changed): add the target again.
  */
 export const PURGE_ERRORS = ['token', 'rejected', 'limited', 'answered', 'redirect', 'internal', 'unreachable', 'timeout', 'paused', 'secret'] as const
@@ -132,7 +132,7 @@ export const PurgeTargetInput = z.object({
 }).transform(value => (isCdnDriver(value.driver) && CDN_IDS[value.driver].lower && value.cdnId ? { ...value, cdnId: value.cdnId.toLowerCase() } : value))
 export type PurgeTargetInput = z.infer<typeof PurgeTargetInput>
 
-/** A builder's report on a core frontend's build (decision 0017 point 11.2), as the website plugin's builder sends it. */
+/** A builder's report on a core frontend's build (decision 0016 point 11.2), as the website plugin's builder sends it. */
 export const ReportFrontendBuildInput = z.object({
   ok: z.boolean(),
   error: z.string().max(2000).optional()

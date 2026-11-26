@@ -1,7 +1,7 @@
 import { postPurge, type PurgeDriver } from './send.ts'
 
 /*
- * Netlify (decision 0017 point 11.5): the purge API on Netlify's own fixed host, by site, with a personal access token
+ * Netlify (decision 0016 point 11.5): the purge API on Netlify's own fixed host, by site, with a personal access token
  * (`Authorization: Bearer`). Sources, read 17 November 2026:
  * - the purge: https://docs.netlify.com/platform/caching/ ("Purge by site" and "Purge by cache tag": a POST to
  *   `/api/v1/purge` with `site_id` and, to purge by tag, `cache_tags`; without `cache_tags` the whole site is purged;

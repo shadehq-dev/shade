@@ -27,7 +27,7 @@ describe('when a backup is due', () => {
   })
 })
 
-describe('what an admin sets about backups, and the worker reading it (decision 0003 points 9.1 and 9.4)', () => {
+describe('what an admin sets about backups, and the worker reading it (decision 0007 points 9.1 and 9.4)', () => {
   let test: TestDatabase
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }

@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { MAINTENANCE_MESSAGE_MAX } from '../../../kernel/maintenance.ts'
 
-/** Maintenance mode as the admin shows it (decision 0002 point 16). */
+/** Maintenance mode as the admin shows it (decision 0004 point 14). */
 export interface MaintenanceInfo {
   on: boolean
   /** The admin's message; null for none. */

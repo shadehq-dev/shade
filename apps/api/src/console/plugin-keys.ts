@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { generatePluginKeys } from '@shadestack/core/services'
 
 /**
- * Makes a key pair for signing plugins: server packages and sandbox packages (decision 0007):
+ * Makes a key pair for signing plugins: server packages and sandbox packages (decision 0011):
  *   pnpm --filter @shadestack/api plugin:keys <name> [private-key-file]
  * Writes the private key (keep it secret, never in the repository) and prints the line for an instance's
  * `SHADE_TRUSTED_PLUGIN_KEYS`.

@@ -5,7 +5,7 @@ import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { ValueChanges } from '../shared/diff.ts'
 
 /*
- * The checks of json fields (decision 0005): a plugin registers each in its manifest's `fieldChecks`, and a json field
+ * The checks of json fields (decision 0008): a plugin registers each in its manifest's `fieldChecks`, and a json field
  * names one (`check: '<plugin>:<name>'`). Every write of an entry runs the check of each json field it holds (create,
  * save and restore, and the version a publish puts live; `validate.ts`), and stores the value the check gives back.
  * Deny by default: a field whose check no installed plugin registers, or whose plugin is switched off, can't be saved.
@@ -23,7 +23,7 @@ export interface FieldCheckContext {
   entryId: string | null
   /**
    * The entry's data as it is being written, after the collection's schema: what the value depends on among the
-   * entry's other fields (an item template's collection, decision 0013). Read only; its json fields are as they
+   * entry's other fields (an item template's collection, decision 0012). Read only; its json fields are as they
    * arrived, not yet checked.
    */
   data: Readonly<Record<string, unknown>>

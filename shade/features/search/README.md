@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made of in the code, and its tests (decision
-[0005 point 12](../../../docs/decisions/0005-collections-fields-languages-and-media.md)).
+[0008 point 12](../../../docs/decisions/0008-content.md)).
 
 ## Code
 
@@ -20,7 +20,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   one never writes back what an unpublish took out; `rebuildPage` builds a collection a
   page at a time, `fingerprintOf` is what rows were built under) and `server/jobs.ts` (the queue `search.rebuild`, the durable
   subscriber `search.index` of the entry events `entries.entry.saved`, `.published`, `.unpublished` and `.deleted`
-  (decision 0051; its deliveries wait while search is off), and the schedule `search.reconcile`, which queues the build of a collection that needs one; each
+  (decision 0014; its deliveries wait while search is off), and the schedule `search.reconcile`, which queues the build of a collection that needs one; each
   chain of `search.rebuild` carries when it began, `startedAt`).
 - Rebuilding from Settings: `server/rebuild.ts`: `rebuildSearchIndex` (admins only, `settings.update`; queues a build of
   every collection beside the chains under way, audited as `search.rebuild`) and `searchRebuildStatus` (whether a build
@@ -35,7 +35,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`, which a
   collection list with `search` counts against too; the client's
   `search` (`shade/sdk/index.ts`). A field's `search` option is in `fields/base.ts`.
-- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0004 point 20.5).
+- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0003 point 20.5).
 
 ## Tests
 

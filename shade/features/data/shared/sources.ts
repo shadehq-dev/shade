@@ -4,7 +4,7 @@ import type { FieldDescriptor } from '../../entries/shared/index.ts'
 import { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
- * Data sources (decision 0005): named providers of published items that a page's loops (Each nodes, a component's
+ * Data sources (decision 0008): named providers of published items that a page's loops (Each nodes, a component's
  * source property) show. Core registers one per public collection (`collection:<slug>`); plugins add theirs
  * (`<plugin>.<name>`). Editors change a source's parameters, never its query.
  */
@@ -21,7 +21,7 @@ export interface DataSourceInfo {
   parameters: FieldDescriptor[]
   /** The fields of one item, for "what to show" and bindings (`{ "bind": "title" }`). */
   item: FieldDescriptor[]
-  /** A collection whose items get their own page from an item template (decision 0013). */
+  /** A collection whose items get their own page from an item template (decision 0012). */
   itemPages?: boolean
 }
 
@@ -55,7 +55,7 @@ export interface DataResult {
   fields: ItemField[]
 }
 
-/** At most this many items per source request (decision 0005). */
+/** At most this many items per source request (decision 0008). */
 export const MAX_ITEMS = 100
 
 /** One item of a source, resolved like the public API: media inlined, page links as paths. */
@@ -64,7 +64,7 @@ export const DataItem = z.object({
   data: z.record(z.string(), z.unknown()),
   media: z.record(Id, PublishedMedia).default({}),
   links: z.record(Id, z.string()).default({}),
-  /** The item's own page (decision 0013), when its collection has a published item template. */
+  /** The item's own page (decision 0012), when its collection has a published item template. */
   path: z.string().optional()
 })
 export type DataItem = z.infer<typeof DataItem>

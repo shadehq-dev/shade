@@ -9,7 +9,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime, testRuntime, type TestRole } from '../testing/runtime.ts'
 
 /*
- * Every route against every kind of actor (decision 0019): the first part of the sweep (testing/access-sweep.ts; the others
+ * Every route against every kind of actor (decision 0018): the first part of the sweep (testing/access-sweep.ts; the others
  * are access-2.test.ts to access-4.test.ts, so the parts run side by side), with the checks that the table and the app
  * list the same routes. Then what the container roles and the approval setting mount.
  */
@@ -21,7 +21,7 @@ function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedP
   return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), schedules }) })
 }
 
-describe('the approval flow\'s setting (decision 0007 point 6)', () => {
+describe('the approval flow\'s setting (decision 0011 point 6)', () => {
   const approvalRoutes = (setting: Record<string, string>) => {
     const runtime = testRuntime({ ...setting })
     return [...new Set(createApp(runtime).routes.filter(route => route.method !== 'ALL' && route.path.startsWith('/api/plugins/approvals')).map(route => `${route.method} ${route.path}`))].sort()
@@ -47,7 +47,7 @@ describe('the approval flow\'s setting (decision 0007 point 6)', () => {
   })
 })
 
-describe('the worker container role (decision 0002 point 3)', () => {
+describe('the worker container role (decision 0004 point 3)', () => {
   it('the worker container role serves only the health checks', async () => {
     const app = createApp(scheduledRuntime('worker', manualClock()))
     expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health/live', 'GET /health'])

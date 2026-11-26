@@ -11,7 +11,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('fiscal records (decision 0055 point 7.9)', () => {
+describe('fiscal records (decision 0002 point 21.9)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

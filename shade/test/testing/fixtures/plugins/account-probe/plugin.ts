@@ -6,8 +6,8 @@ import { accountProbeProfiles } from './server/profiles.sql.ts'
 import { changeRole, RoleChangeInput, listTasks } from './server/tasks.ts'
 
 /**
- * A fixture of core's tests (decision 0011): account routes on a table whose rows belong to an account, covered by its
- * personal data; and account roles (decision 0011): helpers read a place's tasks, keepers also give the helper role in
+ * A fixture of core's tests (decision 0009): account routes on a table whose rows belong to an account, covered by its
+ * personal data; and account roles (decision 0009): helpers read a place's tasks, keepers also give the helper role in
  * their places, members ping. The API's tests load it, and the browser tests install it as a package (e2e/server.ts,
  * e2e/plugins.ts); no instance ever has it.
  */
@@ -16,7 +16,7 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: an account\'s own notes.',
-  // What it may do (decision 0008): what its parts need, declared.
+  // What it may do (decision 0011): what its parts need, declared.
   capabilities: { http: {}, accounts: {}, personalData: {} },
   server: {
     routes: [
@@ -45,10 +45,10 @@ export default definePlugin({
       helper: { scope: 'places', can: ['tasks.read'] },
       keeper: { scope: 'places', includes: ['helper'], can: ['tasks.manage', { ability: 'accounts.roles.give', roles: ['helper'] }] }
     },
-    // A nickname per account, found, exported and erased with it by core (decision 0011 point 6).
+    // A nickname per account, found, exported and erased with it by core (decision 0009 point 16).
     profile: { table: 'account_probe_profiles', column: 'account_id' }
   },
-  // Plugins that require it may check what its helpers may do (shared roles, decision 0011).
+  // Plugins that require it may check what its helpers may do (shared roles, decision 0009).
   shares: { accountRoles: ['helper'] },
   db: {
     tables: { accountProbeNotes, accountProbePlaces, accountProbeTasks, accountProbeProfiles },

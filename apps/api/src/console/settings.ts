@@ -1,6 +1,6 @@
 /**
  * Changes an instance's settings from the command line, for setting an instance up from a script without the admin.
- * Today: the email settings (decision 0010 point 29), SMTP.
+ * Today: the email settings (decision 0013 point 22), SMTP.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/settings.mjs`):
  *   settings email smtp --host <host> --port <port> [--secure] [--username <user>] --from-name <name>

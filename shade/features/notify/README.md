@@ -13,7 +13,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
   `skipped` or `failed` only once the notification method answered. A failure that is no refusal (the database) puts it back to
   `scheduled` and its job tries again, a failing `notify` check too (only the capability's own refusal skips it); a
   claim left by a try that was cut off is taken over after 5 minutes.
-- `shade/features/notify/server/methods.ts` (decision 0049 point 9.6): the notification method registry (`registerNotificationMethod`).
+- `shade/features/notify/server/methods.ts` (decision 0002 point 9.6): the notification method registry (`registerNotificationMethod`).
   A notification method names the provider behind it in the provider registry and is usable while that provider is ready
   (`isMethodReady`); every notification method but email needs the person's opt-in (`needsOptIn`). `email-method.ts` registers
   email, the first notification method, on the email service's `sendEmail`.
@@ -35,7 +35,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0003 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

@@ -3,8 +3,8 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Plugins' bulk mail lists (decision 0010 point 31, batch C4), a part of the business layer keyed to contacts (decision
-0055 point 7.12): double opt-in with the proof of consent, one-click unsubscribe and suppression per list. Experimental
+Plugins' bulk mail lists (decision 0013 point 24, batch C4), a part of the business layer keyed to contacts (decision
+0002 point 21.12): double opt-in with the proof of consent, one-click unsubscribe and suppression per list. Experimental
 in the plugin SDK until a second, different plugin uses them. Email (foundation) sends the mail, keeps the blocked
 addresses and erased people's objections; the lists plug into it through email's `registerBulkLists`.
 
@@ -25,8 +25,8 @@ addresses and erased people's objections; the lists plug into it through email's
   `email` capability. A plugin names people by address; the lists keep their contact.
 - `server/state.ts`: what email asks (`confirmedAmong` before a retry, `endSubscriptions` after a hard bounce or a
   complaint), registered with email's `registerBulkLists`.
-- `server/lists.ts`: the Lists screen's reads (`listBulkLists`, `listBulkSubscribers`; `private.read`), decision 0010
-  point 31.8; each subscriber links to their contact on the People screen.
+- `server/lists.ts`: the Lists screen's reads (`listBulkLists`, `listBulkSubscribers`; `private.read`), decision 0013
+  point 24.8; each subscriber links to their contact on the People screen.
 - `server/kept-data.ts`: personal data `mailing-lists` (found and erased by the person's contacts, before the contacts;
   a person who had left keeps an objection, reported without its hash as kept) and retention `mailing-lists-pending`
   (30 days).

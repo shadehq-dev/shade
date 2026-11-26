@@ -5,8 +5,8 @@ code it describes.
 
 Where entries live on the site, and what moved. The website plugin gives most addresses (pages by their slug, items
 through their collection's template); core only keeps the registry, the memory of where each address was and the hook
-that tells plugins when one moved ([0013](../../../docs/decisions/0013-website-editing-is-an-official-plugin.md): redirects
-and the address sources are the website plugin's; [0004](../../../docs/decisions/0004-the-code-and-the-api.md): a part
+that tells plugins when one moved ([0012](../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md): redirects
+and the address sources are the website plugin's; [0003](../../../docs/decisions/0003-the-code-and-the-api.md): a part
 registers, the part that asks reads through its front door).
 
 ## Code
@@ -29,14 +29,14 @@ registers, the part that asks reads through its front door).
 - Moves: `server/moves.ts` and the table `server/paths.sql.ts` (`public_paths`: `<id>:<locale>` to the path last
   public).
   - `followPublicPaths(ctx, published?)` compares the addresses now with the stored ones, stores only those that changed and emits
-    `paths.addresses.moved` in the same transaction (`MOVES_PER_EVENT` 100 moves an event; decision 0051), which a
+    `paths.addresses.moved` in the same transaction (`MOVES_PER_EVENT` 100 moves an event; decision 0014), which a
     plugin hears in `on` (its full view `{ moves, live }`, `live` read when it is delivered). One at a time under the
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
     With `published` (the subscriber passes the entry it heard) only `movedAddresses` and their rows in `public_paths`
     are read; every address is, when a source returns null or another entry's row holds one of those paths in that
     language (read and publish speed RP3; `shade/test/features/paths/server/moves.test.ts`, "following only what a
     publish moved").
-  - It runs as a durable subscriber (`paths.moves`, decision 0051) of `entries.entry.published` for a collection with
+  - It runs as a durable subscriber (`paths.moves`, decision 0014) of `entries.entry.published` for a collection with
     addresses, on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
     it asks for the publish's rebuild (when the collection has `publicApi`), so a build never comes before them.

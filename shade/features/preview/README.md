@@ -5,8 +5,8 @@ code it describes.
 
 The signed, short-lived tokens that let a frontend show a draft: the plugin that owns the record asks for one, a
 frontend's preview route hands it back, and only that plugin reads it
-([0013](../../../docs/decisions/0013-website-editing-is-an-official-plugin.md) point on preview tokens per plugin;
-[0021](../../../docs/decisions/0021-editing-over-the-real-frontend.md): the canvas). The links and the page read models
+([0012](../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point on preview tokens per plugin;
+[website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md): the canvas). The links and the page read models
 are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps only the tokens.
 
 ## Code
@@ -17,7 +17,7 @@ are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps onl
     10 minutes after signing (`PREVIEW_TOKEN_TTL_SECONDS`). The secret is the instance's `APP_SECRET`, passed in
     (`createPreviewTokens(secret, previous)`, the API makes the port at start: `ctx.previews`), at least 32 characters.
     The key is derived from it for this purpose only (HKDF, `shade:preview-tokens`, as `kernel/vault.ts` derives its
-    own). `previous` is `APP_SECRET_PREVIOUS` (decision 0003 point 12): tokens signed with one of them are still read
+    own). `previous` is `APP_SECRET_PREVIOUS` (decision 0007 point 12): tokens signed with one of them are still read
     while `APP_SECRET` is rotated; new ones are signed with `APP_SECRET` only.
   - `verifyPreviewToken` never throws: malformed, a bad signature (compared in constant time), a payload that fails the
     schema or an expired `exp` give `null`.

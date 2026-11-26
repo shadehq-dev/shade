@@ -25,7 +25,7 @@ declare module '../../../kernel/plugins/define' {
      */
     publishChecks?: Record<string, PublishCheck>
     /**
-     * Slow work a publish check of the same collection needs, by collection slug (decision 0013: the website's
+     * Slow work a publish check of the same collection needs, by collection slug (decision 0012: the website's
      * accessibility check in a worker thread), run before the publish's transaction on the version being published, so
      * it holds no connection or row lock while it runs. What it gives reaches the plugin's publish checks as
      * `entry.prechecked`; they decide in the transaction, and core refuses with CONFLICT when the entry was saved
@@ -34,13 +34,13 @@ declare module '../../../kernel/plugins/define' {
     publishPrechecks?: Record<string, PublishPrecheck>
     /**
      * Checks before an entry of one of the plugin's collections is saved (created, saved, restored), by collection slug,
-     * in the save's transaction (decision 0013): rules the fields can't say (the website's reserved addresses, one item
+     * in the save's transaction (decision 0012): rules the fields can't say (the website's reserved addresses, one item
      * template per collection), and tidying what belongs to the entry (its local styles of nodes that are gone). Issues
      * refuse the save with VALIDATION.
      */
     saveChecks?: Record<string, SaveCheck>
     /**
-     * The checks of json fields (decision 0005), by name: a json field names one as `<plugin>:<name>` (`check`), in any
+     * The checks of json fields (decision 0008), by name: a json field names one as `<plugin>:<name>` (`check`), in any
      * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
      * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
      * can't be saved. An optional `changes(before, after, { locale })` describes what changed between two values, for
@@ -51,7 +51,7 @@ declare module '../../../kernel/plugins/define' {
      * The versions the plugin waits to publish (E4 point 2; experimental): `(db, collection, entryId?)` gives a select of
      * one column, the version ids as lowercase text. The versions' retention leaves them, however old, and
      * `versionsAwaitingPublish` names them. Keep a version only while it is the latest: read it with
-     * `lockLatestVersion` in the transaction that keeps it (decision 0012 point 3). Trusted plugins only.
+     * `lockLatestVersion` in the transaction that keeps it (decision 0008 point 18). Trusted plugins only.
      */
     keptVersions?: KeptVersions
   }
@@ -74,7 +74,7 @@ registerManifestPart({
       if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
     }
     problems.push(...repeatProblems('collection', (plugin.collections ?? []).map(collection => collection.slug)))
-    // An item template (decision 0013) and the visual editor build the entry from a value the plugin itself decides: a
+    // An item template (decision 0012) and the visual editor build the entry from a value the plugin itself decides: a
     // top-level json field whose check is one of the plugin's own.
     for (const collection of plugin.collections ?? []) {
       if (!collection.templates && collection.admin?.editor !== 'visual') continue
@@ -83,7 +83,7 @@ registerManifestPart({
       if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the plugin's own fieldChecks`)
       if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the plugin's own fieldChecks`)
     }
-    // What it shares with the plugins that require it (decision 0009): its own collections only.
+    // What it shares with the plugins that require it (decision 0012): its own collections only.
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const shared = plugin.shares?.collections
     for (const slug of Array.isArray(shared) ? shared : []) {
@@ -96,8 +96,8 @@ registerManifestPart({
     }
   },
   // The content model as a whole: built-in and plugins' collections that refer to each other. And a
-  // plugin's own actor (decision 0008) may be granted core's collections, its own and those shared by a plugin it
-  // requires (decision 0009), never any other plugin's.
+  // plugin's own actor (decision 0011) may be granted core's collections, its own and those shared by a plugin it
+  // requires (decision 0012), never any other plugin's.
   validateAll: (plugins, problems) => {
     problems.push(...contentModelProblems(plugins))
     problems.push(...sharedUseProblems(plugins).map(entry => entry.problem))

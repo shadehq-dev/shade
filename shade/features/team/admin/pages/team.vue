@@ -22,7 +22,7 @@ const RelativeTime = resolveComponent('RelativeTime')
 
 /**
  * People who run the site (admins), people who edit content (editors) and AI team members (MCP, no password) are
- * listed apart, and for admins the team's groups (decision 0006 point 17). The tab is kept in the URL (`?role=`).
+ * listed apart, and for admins the team's groups (decision 0010 point 19). The tab is kept in the URL (`?role=`).
  */
 type Tab = TeamRole | 'groups'
 const tabs = computed<{ label: string, value: Tab, icon: string, description: string, empty: string }[]>(() => [
@@ -196,7 +196,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
     cell: ({ row }) => h('div', undefined, [
       h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
         row.original.name,
-        // An editor's custom role (decision 0006).
+        // An editor's custom role (decision 0010).
         row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => roleName(row.original.customRole!)) : null
       ]),
       h('p', { class: 'text-muted' }, row.original.email),

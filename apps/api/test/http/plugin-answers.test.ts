@@ -25,7 +25,7 @@ beforeAll(async () => {
 describe('plugins’ visitor routes', () => {
   const script = (): Promise<Response> => Promise.resolve(new Response('console.log(1)', { headers: { 'content-type': 'text/javascript' } }))
 
-  it('may be loaded by other sites when the route says so, and stay same-origin otherwise (decision 0010)', async () => {
+  it('may be loaded by other sites when the route says so, and stay same-origin otherwise (decision 0013)', async () => {
     const api = app({
       'GET /probe/script.js': { method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler: script },
       'GET /probe/plain.js': { method: 'GET', path: '/plain.js', auth: 'public', handler: script }
@@ -40,13 +40,13 @@ describe('plugins’ visitor routes', () => {
 })
 
 /*
- * The headers SHADE sets on every plugin answer (decision 0010 point 22; plugin platform design §4.9): Cache-Control
+ * The headers SHADE sets on every plugin answer (decision 0013 point 18; plugin platform design §4.9): Cache-Control
  * from the route's `cache`, nosniff and the policy, the SVG one for an SVG. The handlers below try to set their own;
  * none of it reaches the visitor. Trusted plugins' routes here, an untrusted plugin's through the sandbox's wrapper
  * below; the database-backed account and token routes are in plugin-account-routes.test.ts, the real sandbox in e2e
  * (plugins-untrusted.spec.ts).
  */
-describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22)', () => {
+describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18)', () => {
   /** What a plugin that wants to be cached everywhere sends of its own. */
   const greedy = {
     'cache-control': 'public, max-age=31536000, immutable',
@@ -100,7 +100,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
     expect((await api.request('/api/v1/account/probe/nothing-here')).headers.get('cache-control')).toBe('no-store')
   })
 
-  it('tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (decision 0017 point 11)', async () => {
+  it('tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (decision 0016 point 11)', async () => {
     const tagged = { 'cache-tag': 'never-purge-me', 'surrogate-key': 'never-purge-me' }
     const api = app({
       'GET /probe/cached': { method: 'GET', path: '/cached', auth: 'public', cache, handler: answer('{}', { headers: tagged }) },
@@ -235,7 +235,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
     expect(count.headers.get('content-security-policy')).toBe(API_ANSWER_CSP)
     for (const name of OTHER_CACHE_HEADERS) expect(count.headers.get(name), name).toBeNull()
 
-    // HTML stays refused: an untrusted plugin sends data or an SVG, never a page (decision 0007).
+    // HTML stays refused: an untrusted plugin sends data or an SVG, never a page (decision 0011).
     expect((await api.request('/api/v1/account/probe/page')).status).toBe(502)
     expect(passed.map(request => request.path)).toEqual(['/card.svg', '/count', '/page'])
   })

@@ -2,7 +2,7 @@
 import type { PluginTrustView } from '../../shared/trust'
 
 /**
- * One plugin's trust (decision 0007), as SHADE worked it out, in plain words: "Trusted" or "Untrusted". The badge is a
+ * One plugin's trust (decision 0011), as SHADE worked it out, in plain words: "Trusted" or "Untrusted". The badge is a
  * button that opens a popover (on click or tap, so it works on touch too) with one sentence on what it means, and who
  * signed or approved it where that is known. The button's accessible label says the same. An approved package's hash
  * is in the trust card's technical details, not here.
@@ -26,7 +26,7 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
     return { label, color: 'success', meaning: t('pluginManager.trust.badge.meaning.signature'), detail: t('pluginManager.trust.badge.signedBy', { name: trust.signedBy }) }
   }
   if (trust.by === 'approval') {
-    // Who approved it, by name, and when (decision 0007 point 6); the hash is in the trust card's technical details.
+    // Who approved it, by name, and when (decision 0011 point 6); the hash is in the trust card's technical details.
     return {
       label,
       color: 'warning',

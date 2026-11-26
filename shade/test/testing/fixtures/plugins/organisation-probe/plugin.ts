@@ -3,7 +3,7 @@ import { organisationProbeDocuments } from './server/documents.sql.ts'
 import { addDocument, DocumentInput, findDocuments, listDocuments } from './server/documents.ts'
 
 /**
- * A fixture of core's tests (decision 0054 point 11): a client portal. Its organisations' accounts read their
+ * A fixture of core's tests (decision 0009 point 31): a client portal. Its organisations' accounts read their
  * organisation's documents (`client`); editors add them too. Both roles are given per organisation (`scope:
  * 'organisation'`), by an owner or manager of that organisation (`givenByRank`); the documents belong to the
  * organisation (`organisationReference`) and go with it. No instance ever has it.

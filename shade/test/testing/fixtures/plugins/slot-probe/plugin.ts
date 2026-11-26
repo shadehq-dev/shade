@@ -19,7 +19,7 @@ declare module '@shadestack/plugin-sdk/shared' {
 const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').max(80), colour: z.enum(['red', 'blue']), loud: z.boolean().default(false) })
 
 /**
- * A fixture of core's tests (decision 0009): a plugin in every place of the admin. Its own sidebar group with its
+ * A fixture of core's tests (decision 0012): a plugin in every place of the admin. Its own sidebar group with its
  * page, whose form is built from the admin host's field components; three dashboard widgets (one for every editor,
  * one for admins only, one that throws while it sets up); a panel beside the notes' editor, for admins only, that
  * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
@@ -33,7 +33,7 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin in every place of the admin.',
-  // What it may do (decision 0008): what its parts need, declared.
+  // What it may do (decision 0011): what its parts need, declared.
   capabilities: { http: {}, adminPlaces: {}, teamRoles: {} },
   permissions: {
     actions: ACTIONS,

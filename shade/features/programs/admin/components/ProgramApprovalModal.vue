@@ -2,7 +2,7 @@
 import type { ApprovedProgram, ProgramSecondFactors, ProgramView } from '../../shared/programs'
 
 /**
- * Approving one program (decision 0002 point 14): the plain warning; what its declaration asks for (image and digest, limits,
+ * Approving one program (decision 0006 point 2): the plain warning; what its declaration asks for (image and digest, limits,
  * ports, the hosts it calls, the actions its token may perform, the personal data it keeps); signing in again with the
  * password and a two-factor code or a passkey; the program's name typed. An admin with neither two-factor nor a passkey
  * is sent to their account page before anything is asked. Approved on an instance without a host, it shows the

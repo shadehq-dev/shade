@@ -5,10 +5,10 @@ import type { Paginated } from '../../../../kernel/common'
 
 /**
  * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI team member), `data` tokens for
- * other systems, with the collections they may read or write (decision 0017), and `automation` tokens for the admin's
- * own trusted scripts, acting as them with the actions they choose and always expiring (decision 0006 point 12). A new
+ * other systems, with the collections they may read or write (decision 0016), and `automation` tokens for the admin's
+ * own trusted scripts, acting as them with the actions they choose and always expiring (decision 0010 point 14). A new
  * token's value is shown once; revoking stops whatever uses it at once. Each token's recent calls open in a slideover
- * (`TokenRecentCalls`, decision 0006 point 12).
+ * (`TokenRecentCalls`, decision 0010 point 14).
  */
 
 definePageMeta({ can: 'tokens.read' })
@@ -46,7 +46,7 @@ const chosenActions = computed({
   }
 })
 /** Collections a data token may be given (pages are not a collection here). */
-// The site's pages (entries with an address of their own) are never a data token's (decision 0006).
+// The site's pages (entries with an address of their own) are never a data token's (decision 0010).
 const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => !collection.linkable))
 const accessItems = computed(() => [
   { label: t('team.tokens.access.none'), value: 'none' },
@@ -122,7 +122,7 @@ const kinds = computed(() => [
   { label: t('team.tokens.kinds.automation'), value: 'automation' }
 ])
 
-/** Whom a token acts as: a program's token acts as the program (decision 0002 point 14), whoever approved it. */
+/** Whom a token acts as: a program's token acts as the program (decision 0006 point 2), whoever approved it. */
 function actsAs(token: ApiToken) {
   if (token.kind === 'program') return h('span', t('team.tokens.actsAsProgram', { name: token.name }))
   const owner = ownerOf(token.teamMemberId)
@@ -161,7 +161,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     cell: ({ row }) => {
       const grants = Object.entries(row.original.grants ?? {})
       const badge = h(UBadge, { variant: 'subtle', color: row.original.kind === 'mcp' ? 'info' : row.original.kind === 'data' ? 'primary' : row.original.kind === 'build' ? 'success' : row.original.kind === 'automation' ? 'warning' : 'neutral' }, () => t(`team.tokens.kindNames.${row.original.kind}`))
-      // An automation token's actions (decision 0006 point 12): how many, each one on hover.
+      // An automation token's actions (decision 0010 point 14): how many, each one on hover.
       if (row.original.kind === 'automation') {
         const actions = row.original.actions ?? []
         return h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { 'class': 'text-xs text-muted', 'title': actions.map(action => nameOf(action).label).join(', '), 'data-testid': 'token-actions' }, t('team.tokens.actionCount', actions.length))])
@@ -186,10 +186,10 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
-      // Its recent calls (decision 0006 point 12), in the slideover.
+      // Its recent calls (decision 0010 point 14), in the slideover.
       h(UButton, { 'label': t('team.tokens.calls.open'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'icon': 'i-lucide-activity', 'onClick': () => showCalls(row.original), 'aria-label': `${t('team.tokens.calls.open')}: ${row.original.name}` }),
       row.original.kind === 'program'
-        // Revoked with its program, on the Programs screen (decision 0002 point 14).
+        // Revoked with its program, on the Programs screen (decision 0006 point 2).
         ? h(UButton, { label: t('team.tokens.revokeOnPrograms'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' })
         : can('tokens.manage')
           ? h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` })

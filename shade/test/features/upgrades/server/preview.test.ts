@@ -14,7 +14,7 @@ import { recordUpgrade } from '../../../../kernel/upgrades/history.ts'
 import { readJournal } from '../../../../kernel/upgrades/migrations.ts'
 
 /*
- * The update preview and the update history (decision 0002 point 6, batch UP1): what a release file means for this
+ * The update preview and the update history (decision 0004 point 6, batch UP1): what a release file means for this
  * instance, read from its database, and every upgrade recorded so far.
  */
 
@@ -44,7 +44,7 @@ describe('the operator steps between two versions', () => {
   })
 })
 
-describe('the update preview and history (decision 0002 point 6)', () => {
+describe('the update preview and history (decision 0004 point 6)', () => {
   let test: TestDatabase
   const admin: Actor = { id: '00000000-0000-4000-8000-0000000000a1', role: 'admin', name: 'Ada' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }

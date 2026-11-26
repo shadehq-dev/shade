@@ -5,7 +5,7 @@ description: Write a database migration for SHADE. Until 0.1.0, a plain generate
 
 # A migration
 
-The rules are in `shade/kernel/db/migrations/README.md`, "Adding one" (decision 0002 point 6).
+The rules are in `shade/kernel/db/migrations/README.md`, "Adding one" (decision 0004 point 6).
 
 ## Until 0.1.0: no live data
 No instance is live, so there is no data to protect.

@@ -17,7 +17,7 @@ describe('clientKey', () => {
 })
 
 /*
- * Rate limits count on the counters port (decision 0003 point 3): here the memory ports, which keep the contract the
+ * Rate limits count on the counters port (decision 0007 point 3): here the memory ports, which keep the contract the
  * Redis driver keeps (kernel/coordination/contract.ts); on Valkey itself in apps/api/src/routes/rate-limits.test.ts.
  */
 describe('rate limits', () => {

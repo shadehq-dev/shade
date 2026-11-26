@@ -4,15 +4,15 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
 
 /*
- * The lists bulk mail goes to (decision 0010 point 31) are kept above email, by the business layer's mailing lists
- * (decision 0055 point 7.1), keyed to contacts. Email sends their mail and keeps the blocked addresses; through this
+ * The lists bulk mail goes to (decision 0013 point 24) are kept above email, by the business layer's mailing lists
+ * (decision 0002 point 21.1), keyed to contacts. Email sends their mail and keeps the blocked addresses; through this
  * registry it asks the lists who is still on one, and tells them when an address is blocked.
  */
 
 interface BulkLists {
   /** The addresses among `addresses` (lower case) with a confirmed subscription to the list. */
   confirmedAmong: (db: DbOrTx, list: { plugin: string, list: string }, addresses: readonly string[]) => Promise<string[]>
-  /** An address was blocked for a hard bounce or a complaint (decision 0010 point 29): its subscriptions end. */
+  /** An address was blocked for a hard bounce or a complaint (decision 0013 point 22): its subscriptions end. */
   endSubscriptions: (db: DbOrTx, address: string, kind: 'hard' | 'complaint', now: Date) => Promise<void>
 }
 
@@ -31,7 +31,7 @@ export async function confirmedAmong(db: DbOrTx, list: { plugin: string, list: s
 }
 
 /**
- * An address was blocked for a hard bounce or a complaint (decision 0010 point 29): every list it was confirmed on
+ * An address was blocked for a hard bounce or a complaint (decision 0013 point 22): every list it was confirmed on
  * ends there too, so no list counts it, and a fresh double opt-in is the only way back (and only once an admin lifts the block).
  */
 export async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard' | 'complaint', now: Date): Promise<void> {
@@ -39,7 +39,7 @@ export async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard'
 }
 
 /**
- * Whether a block stands now on the address an SQL expression gives (decision 0010 point 29: a soft bounce only while
+ * Whether a block stands now on the address an SQL expression gives (decision 0013 point 22: a soft bounce only while
  * it lasts), for the lists' own queries.
  */
 export const addressBlockedNow = (address: SQL, now: Date): SQL<boolean> => sql<boolean>`exists (select 1 from ${emailSuppressions}

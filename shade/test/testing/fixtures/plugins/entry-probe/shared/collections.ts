@@ -1,7 +1,7 @@
 import { defineCollection } from '@shadestack/plugin-sdk/shared'
 
 /*
- * The collections core's content tests run on (decision 0013): since the built-in collections are forms only, the
+ * The collections core's content tests run on (decision 0012): since the built-in collections are forms only, the
  * tests of entries, versions, translations, links, media use and the AI's collection
  * tools need collections with a slug, a singleton and item pages, and json fields it checks itself. These are those, with tables of their own
  * (`shade-plugin collections`, then the fixture's migrations). Test only: no instance has them.
@@ -84,7 +84,7 @@ export const probePosts = defineCollection({
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })
 
-/** Entries with json fields (decision 0005): a card the fixture's check (`entry-probe:card`) decides, alone and in a list. */
+/** Entries with json fields (decision 0008): a card the fixture's check (`entry-probe:card`) decides, alone and in a list. */
 export const probeCards = defineCollection({
   slug: 'entry-probe-cards',
   labels: { singular: 'Card', plural: 'Cards' },

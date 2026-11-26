@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { OUTBOUND_LIMIT_DEFAULT } from '../../../kernel/outbound-errors.ts'
 
 /**
- * A plugin's calls out to one host as the Plugins page shows them (decision 0008 point 3): calls in the last minute,
+ * A plugin's calls out to one host as the Plugins page shows them (decision 0011 point 13): calls in the last minute,
  * calls refused over the limit in the last hour, and the limit in force (the default, the plugin's own or an admin's,
  * whichever is lowest).
  */

@@ -1,7 +1,7 @@
 import { isEuCountry, type EuCountry } from '../../locations/shared/index.ts'
 
 /*
- * Where a sale is taxed (decision 0055 point 7.6, decision 0018 point 9): reverse charge for a business in another EU
+ * Where a sale is taxed (decision 0002 point 21.6, decision 0002 point 25): reverse charge for a business in another EU
  * country with a VAT number of that country, 0% for an export outside the EU. Browser-safe.
  */
 
@@ -36,7 +36,7 @@ const VAT_NUMBER_FORMATS: Readonly<Record<EuCountry, RegExp>> = {
   SK: /^SK\d{10}$/
 }
 
-/** `nl 0012.34.567 b01` → `NL001234567B01`. */
+/** `nl 0008.34.567 b01` → `NL001234567B01`. */
 export const normalizeVatNumber = (value: string): string => value.toUpperCase().replace(/[\s.-]/g, '')
 
 /** Whether a VAT number has the format of an EU country's numbers (the format only). */

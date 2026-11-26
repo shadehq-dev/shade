@@ -9,7 +9,7 @@ import { sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from '../../src/sandbox/host.ts'
 
 /*
- * The sandbox for real (decision 0007): workerd runs a plugin, which reaches SHADE only through the bridge. The
+ * The sandbox for real (decision 0011): workerd runs a plugin, which reaches SHADE only through the bridge. The
  * plugin below tries what it may and what it may not.
  */
 const CODE = `
@@ -104,7 +104,7 @@ describe('the sandbox', () => {
       // Rounds are run by hand below.
       watchIntervalMs: 3_600_000,
       onLimit: (plugin, reason) => void stopped.push([plugin, reason]),
-      // What the runtime does with a crash (decision 0019): the error log, here the test database's.
+      // What the runtime does with a crash (decision 0018): the error log, here the test database's.
       onCrash: sandboxCrashes(async (report) => {
         await recordError({ db: test.db, actor: null, via: 'api' } as never, report)
       })
@@ -156,14 +156,14 @@ describe('the sandbox', () => {
     expect(await (await call('/count')).json()).toMatchObject({ actor: null })
   })
 
-  it('passes the events it hears to the plugin (decision 0051)', async () => {
+  it('passes the events it hears to the plugin (decision 0014)', async () => {
     const event = { id: 'e1', name: 'entries.entry.published', subject: { type: 'posts', id: 'p1' }, data: null }
     await host.event('counter', 'entries.entry.published', event)
     const heard = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'heard')
     expect(heard?.value).toEqual({ event: 'entries.entry.published', payload: event })
   })
 
-  it('asks the plugin its own health check, and refuses an answer that is not { ok, note } (decision 0010 point 23)', async () => {
+  it('asks the plugin its own health check, and refuses an answer that is not { ok, note } (decision 0013 point 19)', async () => {
     const signal = AbortSignal.timeout(10_000)
     expect(await host.health('counter', signal)).toEqual({ ok: true, note: 'Counting' })
     await call('/break')
@@ -172,7 +172,7 @@ describe('the sandbox', () => {
     await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
   })
 
-  it('runs a schedule as the plugin itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0008 point 11)', async () => {
+  it('runs a schedule as the plugin itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0011 point 20)', async () => {
     const signal = new AbortController().signal
     await host.schedule('counter', 'tick', signal)
     const ticks = (await test.db.select().from(tables.pluginKvData)).find(row => row.key === 'ticks')
@@ -222,7 +222,7 @@ describe('the sandbox', () => {
     await host.sync([{ name: 'counter', code: CODE }])
   })
 
-  it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0007)', async () => {
+  it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0011)', async () => {
     // Only the new plugin starts; a sync queued behind it reports how long it waited (a slow switch says so).
     const [first, second] = await Promise.all([
       host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }]),
@@ -249,7 +249,7 @@ describe('the sandbox', () => {
     expect((await call('/count')).status).toBe(200)
   })
 
-  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0019)', async () => {
+  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0018)', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     process.kill(host.pids.counter!)
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
@@ -296,7 +296,7 @@ describe('the sandbox', () => {
   })
 })
 
-describe('stopping the process of a plugin (decision 0007)', () => {
+describe('stopping the process of a plugin (decision 0011)', () => {
   it('sends SIGKILL when the process does not end after SIGTERM, as a plugin stuck in its own code does not', async () => {
     const { EventEmitter } = await import('node:events')
     const signals: string[] = []
@@ -319,7 +319,7 @@ describe('stopping the process of a plugin (decision 0007)', () => {
   }, 15_000)
 })
 
-describe('sandbox limits (decision 0007)', () => {
+describe('sandbox limits (decision 0011)', () => {
   it('caps the V8 heap of each plugin process', () => {
     expect(configOf(4000, { name: 'counter', port: 5000, token: 't', inbound: 'i' }, '2026-10-14', 128)).toContain('v8Flags = [ "--max-old-space-size=128" ]')
   })

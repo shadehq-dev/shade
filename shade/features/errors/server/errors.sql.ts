@@ -3,7 +3,7 @@ import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } fro
 import { id } from '../../../kernel/db/columns.ts'
 
 /**
- * The error log (decision 0019): one row per group of the same error (its fingerprint), with a count and one
+ * The error log (decision 0018): one row per group of the same error (its fingerprint), with a count and one
  * sample. Never a request's body, headers, cookies or the IP address; paths without their query string.
  */
 export const errorLog = pgTable('error_log', {
@@ -12,16 +12,16 @@ export const errorLog = pgTable('error_log', {
   fingerprint: text('fingerprint').notNull().unique(),
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: text('source').notNull(),
-  /** `error` or `warning` (decision 0019 point 2): a warning never fires `new-error` or makes a plugin unhealthy. */
+  /** `error` or `warning` (decision 0018 point 2): a warning never fires `new-error` or makes a plugin unhealthy. */
   level: text('level', { enum: ['error', 'warning'] }).notNull().default('error'),
   plugin: text('plugin'),
-  /** The core feature whose schedule or queue failed (decision 0004 point 20.6), for its health; null for the rest. */
+  /** The core feature whose schedule or queue failed (decision 0003 point 20.6), for its health; null for the rest. */
   feature: text('feature'),
   /** The hook or job it came from. */
   scope: text('scope'),
   /**
-   * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0019; a
-   * plugin's admin part in an editor's browser, decision 0019). A browser's name, message and stack are its own text,
+   * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0018; a
+   * plugin's admin part in an editor's browser, decision 0018). A browser's name, message and stack are its own text,
    * or an attacker's: shown to admins on the Errors screen, never quoted in an alert or an email.
    */
   reported: text('reported').notNull().default('server'),
@@ -72,7 +72,7 @@ export const permissionRefusals = pgTable('permission_refusals', {
 ])
 
 /**
- * Permission refusals of a plugin acting as itself (decision 0008), per plugin per hour, for the plugin refusal alert.
+ * Permission refusals of a plugin acting as itself (decision 0011), per plugin per hour, for the plugin refusal alert.
  * Every plugin actor shares the system's id, so they are counted by the plugin's name instead.
  */
 export const pluginRefusals = pgTable('plugin_refusals', {

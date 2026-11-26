@@ -3,7 +3,7 @@ import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/c
 import { CACHE_DEFAULT_MAX_KEYS, CACHE_DEFAULT_MAX_VALUE_BYTES, CACHE_MAX_MAX_KEYS, CACHE_MAX_MAX_VALUE_BYTES } from './cache.ts'
 
 /*
- * The `cache` capability (decision 0003 point 3; decision 0008 point 1): the plugins' cache registers the capability it
+ * The `cache` capability (decision 0007 point 3; decision 0011 point 11): the plugins' cache registers the capability it
  * gives. Listed in `exports/manifest-parts.ts`, so it is known wherever plugins load.
  */
 

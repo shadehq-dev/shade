@@ -13,8 +13,8 @@ export interface RestartFollowing {
 }
 
 /**
- * Server packages take effect after a restart (decision 0007). An admin's request is a row in Postgres; the `restart`
- * message makes every container check it at once (decision 0003 point 3; plugin platform design §4.7), and each also
+ * Server packages take effect after a restart (decision 0011). An admin's request is a row in Postgres; the `restart`
+ * message makes every container check it at once (decision 0007 point 3; plugin platform design §4.7), and each also
  * checks it every 60 seconds and after Redis comes back, so a lost message only delays the restart. A message only says
  * "check": a forged one finds no newer request and changes nothing.
  */

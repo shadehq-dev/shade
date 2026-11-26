@@ -22,7 +22,7 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * An erased person's objection to list mail (GDPR Art. 21(3), decision 0010 point 31.6): erasing someone who left a
+ * An erased person's objection to list mail (GDPR Art. 21(3), decision 0013 point 24.6): erasing someone who left a
  * list keeps a keyed hash of the address only, which every bulk send, a retry and an import respect, until the person
  * confirms a new sign-up themselves; and the key survives a rotation of APP_SECRET.
  */
@@ -79,7 +79,7 @@ describe('erased people\'s objections to list mail', () => {
     await leave('ann@example.org')
     const erased = await erasePersonalData(base(), { email: 'ann@example.org' })
     expect(erased.kept['mailing-lists']).toBe(1)
-    // The subscriptions went first, so the contact went too (decision 0055 point 7.1).
+    // The subscriptions went first, so the contact went too (decision 0002 point 21.1).
     expect(await contactIdOf(test.db, 'ann@example.org')).toBeNull()
     expect(await test.db.select(withAddress).from(subs)).toEqual([])
 
@@ -145,7 +145,7 @@ describe('erased people\'s objections to list mail', () => {
     expect(await importing(['ann@example.org', 'bob@example.org', 'cleo@example.org', 'dirk@example.org', 'DIRK@example.org'])).toEqual({ imported: 1, already: 1, left: 1, blocked: 1, objected: 0 })
     const [dirk] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'dirk@example.org'))
     expect(dirk).toMatchObject({ status: 'confirmed', consentText: CONSENT, source: 'Old mailing tool' })
-    // The imported person's contact is added but not confirmed: SHADE saw no proof of the address (decision 0053 point 6).
+    // The imported person's contact is added but not confirmed: SHADE saw no proof of the address (decision 0002 point 24).
     const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, dirk!.contactId))
     expect(contact).toMatchObject({ email: 'dirk@example.org', confirmedAt: null })
     // A blocked address gets no contact from an import.

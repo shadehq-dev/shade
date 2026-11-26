@@ -12,7 +12,7 @@ import { deleteOrRemember, findRow, usageOf } from './rows.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 
 /*
- * Media's part of the trash (decision 0005 point 14). Deleting an item moves it to the trash: it leaves the library,
+ * Media's part of the trash (decision 0008 point 14). Deleting an item moves it to the trash: it leaves the library,
  * every read and every check, and keeps its files. Restoring puts it back as it was; deleting it forever removes it
  * and its files. Permission `media.delete` for all three. The Trash screen (`features/trash`) lists it beside the
  * entries; retention deletes it forever after the trash's period.

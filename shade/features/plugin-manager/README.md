@@ -25,7 +25,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `exportPluginData`, `uninstallPlugin`, `listPluginBackups`, `getPluginBackup`, `deletePluginBackup`. `uninstallPlugin`
   also removes what the plugin's own-data registrations keep for it (`registerPluginOwnedData`). Exporting a plugin's data
   and uninstalling or removing a plugin (trusted or untrusted) take a session only, never a token (the `personal`
-  group of `apps/api/src/routes/api.ts`, decision 0006 point 12).
+  group of `apps/api/src/routes/api.ts`, decision 0010 point 14).
 - **Shared types and inputs:** `shade/features/plugin-manager/shared/plugins.ts` (`PluginInfo`, `PluginImpact`,
   `TurnOffPluginInput`, `UpdatePluginSettingsInput`, `UninstallPluginInput`).
 - **Tables:** `shade/features/plugin-manager/server/plugins.sql.ts`: `plugins` (name, enabled, settings, secrets) and
@@ -39,32 +39,32 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`validatePlugin`, `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
   (`Scheduler`, which runs the schedules on the worker container role), `switch.ts`
   (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
-  the SHADE versions a plugin works with, its manifest's `shade`, decision 0007; `isRangeWithinMajor`: the ranges
-  `requires` takes, an exact version, `^` or `~`, decision 0009) and `shade/kernel/version.ts`
+  the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
+  `requires` takes, an exact version, `^` or `~`, decision 0012) and `shade/kernel/version.ts`
   (`SHADE_VERSION`). The SDK plugins import is its own package, `@shadestack/plugin-sdk` (`shade/plugin-sdk/`).
-  Server packages (decision 0007): `shade/features/plugin-manager/server/packages.ts`
+  Server packages (decision 0011): `shade/features/plugin-manager/server/packages.ts`
   (`inspectPluginPackage`, `installPluginPackage`, `removePluginPackage`, `listPluginPackages`, `requestRestart`,
   `latestRestartRequest`, `pluginPackagesForStart`, `importedModules`, `unlistedCapabilities`), tables `plugin_packages`
   and `instance_restarts` (`packages.sql.ts`), the format and `SHARED_MODULES` in `shared/packages.ts`. Removing a
   package takes its team roles away and deactivates their members (`removePluginRoles`, the team's front door; tested in
   `shade/test/features/plugin-manager/server/packages.test.ts`). Whether a
-  plugin is trusted (decision 0007), its [trust](https://docs.shadehq.dev/developers/trust): `trustOf`, `trustClaimProblems` and
+  plugin is trusted (decision 0011), its [trust](https://docs.shadehq.dev/developers/trust): `trustOf`, `trustClaimProblems` and
   `TRUST_CLAIM_KEYS` in `shade/kernel/plugins/trust.ts`, the canonical JSON, signature check, package hash and key
   fingerprint in `shade/kernel/plugins/signing.ts`, the instance's trust and each plugin's badge in
   `server/trust-info.ts` (`instanceTrust`, `pluginTrustView`; the badge reads `sandbox`, which only `untrustedPluginOf`
   sets: `validatePlugin` refuses it on a trusted plugin) with `TrustInfo` and `PluginTrustView` in
   `shared/trust.ts`, the controller `apps/api/src/http/controllers/plugin-trust.ts`, the trust
   worked out at start in `runtime.pluginTrust()`, and in the admin `InstanceTrustCard.vue` and `PluginTrustBadge.vue`
-  (texts under `plugins.trust`). A trusted plugin's processes (decision 0010 point 16; [Processes](https://docs.shadehq.dev/developers/processes)):
+  (texts under `plugins.trust`). A trusted plugin's processes (decision 0013 point 12; [Processes](https://docs.shadehq.dev/developers/processes)):
   `server/process-status.ts` (`recordProcessStatus`, `listProcessStatus`, `requestProcessRestart`,
   `processRestartRequests`, `touchProcessStatus`, `purgeProcessStatus`, `processHealthOf`) and its table
   `plugin_process_status` (`process-status.sql.ts`), `ProcessStatusView` in `shared/processes.ts`, the controller
   `apps/api/src/http/controllers/plugin-processes.ts`, and in the admin `PluginProcessesTable.vue` on each plugin's
-  card (texts under `plugins.processes`). A process's long-lived connections (decision 0010 point 28; the `streams` of the `network` capability, `NetworkParamsSchema`):
+  card (texts under `plugins.processes`). A process's long-lived connections (decision 0014 point 13; the `streams` of the `network` capability, `NetworkParamsSchema`):
   `server/connections.ts` (`pluginConnections`, `withProcessConnections`, `connectionVerdict`: `ctx.connections`, set on a process's own context only; the
   declared streams read at every attempt, refusals counted), the transports, limits and reconnecting in `shade/kernel/connections.ts` (the WebSocket client is `ws`, in `apps/api/src/threads/websocket-client.ts`), their states in `plugin_process_status.connections` and in `PluginProcessesTable.vue` (tests:
   `shade/test/kernel/connections.test.ts`, `apps/api/test/threads/websocket-client.test.ts`, `shade/test/features/plugin-manager/server/connections.test.ts`).
-  Each core feature's health and the outside services SHADE stopped calling are the `health` feature's (`features/health`, its README); the Plugins page shows its cards. Each plugin's health (decision 0010 point 23): `server/health.ts`
+  Each core feature's health and the outside services SHADE stopped calling are the `health` feature's (`features/health`, its README); the Plugins page shows its cards. Each plugin's health (decision 0013 point 19): `server/health.ts`
   (`listPluginHealth` and `pluginHealth`, `plugins.read`; `runHealthChecks`, one round on the worker, and
   `pluginHealthSchedule`, the `plugins.health` schedule every 5 minutes; the thresholds and `recordScheduleRun`, which
   keeps each schedule's last run in Redis under `schedule-run:<name>` for eight days, are the health feature's
@@ -81,7 +81,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   check runs as the plugin's own actor with `HEALTH_CHECK_TIMEOUT_MS` (10 s); an untrusted plugin's goes through
   `SandboxHost.health` (`GET /__shade/health`). A plugin unhealthy for `PLUGIN_UNHEALTHY_ALERT_MS` (10 minutes) raises
   `plugin-health` through `raiseAlert`, once per stretch (kept in Redis under `plugin-unhealthy:<name>`). What a
-  plugin may do (decision 0008), its [capabilities](https://docs.shadehq.dev/developers/capabilities): `shade/kernel/plugins/capabilities/` (`index.ts` is its front door)
+  plugin may do (decision 0011), its [capabilities](https://docs.shadehq.dev/developers/capabilities): `shade/kernel/plugins/capabilities/` (`index.ts` is its front door)
   (types, `registerCapability`, `resolveCapabilities`, `derivedCapabilities`, `capabilitiesBeyond`,
   `validateCapabilities`, `asksForMore`, `capabilityRefusal`), each feature part's `capabilityLines` (`manifest-parts.ts`), the definitions each
   feature registers (`server/capability-definitions.ts` for those without a provider of their own), the schemas and
@@ -94,7 +94,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `shared-modules/`, the restart check in `server.ts`, the controller `http/controllers/plugin-packages.ts`
   (`/api/plugins/packages`, `/api/plugins/packages/restart`). The admin panel is
   `admin/components/PluginPackagesPanel.vue`.
-- **The one install screen** (decision 0008 point 2, batch B4b of 0049): `admin/components/PluginInstallModal.vue`,
+- **The one install screen** (decision 0011 point 12, batch B4b of 0002): `admin/components/PluginInstallModal.vue`,
   for a server package (`PluginPackagesPanel.vue`), an approval (`PluginApprovalModal.vue`, which adds its checks and
   signing in again through the `checks` and `confirm` slots) and a sandbox package (`PluginUntrustedPanel.vue`). Each
   path's answer is read as one `InstallConsent` (`shared/install.ts`: `packageInstallConsent`,
@@ -123,7 +123,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `dev.ts`: development mode (`devPluginFolders`, `devPluginsRefusal`, `loadDevPlugins`, `withDevPlugins`), plugin
   folders from `SHADE_DEV_PLUGINS` loaded as if installed, replacing server packages of the same name;
   `loadPlugins` takes every plugin's folder through `pluginDirs`.
-- **A plugin acting as itself** (decision 0008): `pluginActor` and `SYSTEM_ACTOR_ID` in `shade/kernel/actor.ts`
+- **A plugin acting as itself** (decision 0011): `pluginActor` and `SYSTEM_ACTOR_ID` in `shade/kernel/actor.ts`
   (`Role` is `TeamRole` plus `plugin`); in `shade/kernel/permissions.ts` the grants of each plugin's actor
   (`setPluginGrants`, `clearPluginGrants`, `pluginGrantsOf`, checked by `can`), what can never be granted
   (`CEILINGS.plugin`: classes `admin`, `never-plugin`, `in-person`, `reauth`; `media.upload` and `rebuild.request` are
@@ -146,7 +146,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
-- **Updates (batch UP2, decision 0002 point 6):** `server/package-versions.ts`. A signed server package whose `shade`
+- **Updates (batch UP2, decision 0004 point 6):** `server/package-versions.ts`. A signed server package whose `shade`
   range only fits a later SHADE (`onlyLaterThan`, `kernel/plugins/compat.ts`) is staged with its consent in
   `plugin_staged_packages`, beside an installed version (`pluginManager.errors.stagedNotInstalled` without one);
   `switchInStagedPackages` switches it in at the start of a SHADE it fits, after core's migrations, or drops it with
@@ -160,7 +160,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`packageJournal`), and no data migration of the plugin ran since the running version was installed
   (`pluginDataMigrationsRunSince`). The states are restored when they fit exactly, otherwise the consent is asked
   again; audited as `plugins.switch-version`. Sandbox packages are later work.
-- **No catalog:** SHADE ships no plugin (decision 0007). `shade/test/testing/fixtures/plugins` holds core's fixture
+- **No catalog:** SHADE ships no plugin (decision 0011). `shade/test/testing/fixtures/plugins` holds core's fixture
   plugins for its tests; `scripts/plugin-names.mjs` keeps core from naming a plugin (see *Writing a plugin*).
 - **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadPlugins`, with any `SHADE_DEV_PLUGINS` folders in development): validation,
   a plugin whose `shade` range doesn't include `SHADE_VERSION` stops the start, naming both;
@@ -172,11 +172,11 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   plugins likewise (`setUntrustedPlugins` swaps the route table only after every feature part took them). A name the switch
   does not know is off (`isPluginOn`), so nothing of a plugin that failed to load stays reachable. It then reads the switch, and re-reads it when another
   process announces a change (the `plugins` message) and every 60 seconds (`Runtime.follow()`;
-  [Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Schedules run on the worker container role only: core's as the system actor (decision 0006 point 14), a plugin's
-  as its own actor (decision 0008).
+  [Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Schedules run on the worker container role only: core's as the system actor (decision 0010 point 16), a plugin's
+  as its own actor (decision 0011).
 - **Admin build:** `apps/admin/modules/shade-plugins.ts` mounts every plugin's admin pages and locales and passes
   sidebar entries, plugin names, collections and permissions to the SPA as public runtime config.
-- **An instance's export** (decision 0003 point 11.4): `server/export-data.ts`, `exportedPlugins`, `pluginSettingsWithoutSecrets`, `pluginTables` (rows by `ctid`, a page at a time) and `pluginOwnedRows`, which `exportPluginData` shares. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0007 point 11.4): `server/export-data.ts`, `exportedPlugins`, `pluginSettingsWithoutSecrets`, `pluginTables` (rows by `ctid`, a page at a time) and `pluginOwnedRows`, which `exportPluginData` shares. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 - **API routes** (`apps/api/src/http/controllers/plugin-catalog.ts`, under `/api/plugins/catalog`):
 
   | Method and path | Does |
@@ -199,14 +199,14 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 
   The plugins' own routes are dispatched by `apps/api/src/http/controllers/plugins.ts` under `/api/plugins/<name>/*`
   (session or token, acting as the editor or token) and `/api/v1/account/<name>/*` (public and visitor, acting as
-  the plugin's own actor, decision 0008).
+  the plugin's own actor, decision 0011).
 - **Audit actions:** `plugins.enable`, `plugins.disable` (with the turn-off choices), `plugins.settings`,
   `plugins.export`, `plugins.uninstall` (with the backup id), for approvals `plugins.approval-requested`,
   `plugins.approve-reauthenticated`, `plugins.approve-failed`, `plugins.approve`, `plugins.approval-discarded` and
-  `plugins.revoke` (decision 0007 point 6), `plugins.backup.download`, `plugins.backup.delete`, and
+  `plugins.revoke` (decision 0011 point 6), `plugins.backup.download`, `plugins.backup.delete`, and
   `redirects.manage` for the item-page redirects. See [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit).
 
-- **Admin places** (decision 0009): the manifest's `admin` part is the plugin manager's feature part
+- **Admin places** (decision 0012): the manifest's `admin` part is the plugin manager's feature part
   (`shade/features/plugin-manager/server/manifest.ts`), checked with `PluginAdminPart`
   (`shared/admin-parts.ts`: the types, `sidebarEntriesOf`, `sidebarGroupOf`, `adminFilesOf`, `adminPartsView`).
   `pluginPackagesAdmin` adds `sidebarGroup`, `widgets`, `panels`, `listActions` (experimental, batch E5: a button on
@@ -225,13 +225,13 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`app/layouts/default.vue`). Development plugins' parts: `modules/shade-plugins.ts` (`pluginParts` in the runtime
   config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
   (`shared/admin-host.ts`), `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses) and
-  the admin patterns (`apps/admin/app/components/patterns`, experimental, decision 0009 point 16; shown in the
+  the admin patterns (`apps/admin/app/components/patterns`, experimental, decision 0012 point 16; shown in the
   gallery, `apps/admin/gallery`). A plugin's settings form draws its toggles as `SettingRow`s (`FieldRenderer`); the shop's orders screen is
   built from `ListDetail`, `StatusBadge`, `KeyValue` and `Timeline`.
   `adminPathProblem` (`shared/admin-parts.ts`) keeps pages, sidebar links and badges free of `.`/`..` segments, `//`,
   backslashes and `%`, and `locales` is a folder inside the plugin's. `pluginHasAdminPart` knows the parts of plugins
   that are on only.
-- **The plugin's own markup** (decision 0009): `PluginScope` (`apps/admin/app/components/plugin/PluginScope.vue`)
+- **The plugin's own markup** (decision 0012): `PluginScope` (`apps/admin/app/components/plugin/PluginScope.vue`)
   wraps a plugin's pages (in `app/layouts/default.vue`, by the route's `meta.plugin`) and each part (`PluginPart`) in
   `data-shade-plugin="<name>"` (`PLUGIN_ROOT_ATTRIBUTE`), and points Nuxt UI's portal at the plugin's own container
   (`pluginPortal`, `pluginPortalId`, `apps/admin/app/utils/plugin-parts.ts`); the host's `useOverlay` wraps what a
@@ -239,15 +239,15 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   stylesheet to it (`shade/plugin-sdk/tools/scope-css.ts`: `scopeStylesheet`, `topLevelRules`, `pluginRootSelector`),
   and refuses what cannot be scoped (`ownStylesheetProblems`: `@scope`, `@import`, a global name without the plugin's
   prefix, any other global at-rule, in the plugin's own CSS; Tailwind's output, passed apart by `tools/admin.ts`, is
-  exempt). Core's settings stay on one "Site" tab (decision 0009: reorganized later, as the need shows).
-- **Where a package shows, on the consent** (decision 0009): `PluginAdminPlaces`, `adminPlacesOf`,
+  exempt). Core's settings stay on one "Site" tab (decision 0012: reorganized later, as the need shows).
+- **Where a package shows, on the consent** (decision 0012): `PluginAdminPlaces`, `adminPlacesOf`,
   `adminPlacesBeyond` (`shared/admin-parts.ts`); the package's `adminPlaces` (written by `shade-plugin build`,
   signed), `PluginPackageSummary.adminPlaces` and `newAdminPlaces`, shown on the install screen
   (`plugin-install-places`), and `unlistedAdminPlaces` (`server/packages.ts`), which `apps/api/src/plugin-packages.ts`
   checks at start (left out with reason `capabilities`);
   in the declaration the `adminPlaces` capability lists them too, for information.
 - **Settings sections' routes:** `assertPluginAdmin(ctx)` in `@shadestack/plugin-sdk/server` (`plugins.manage`).
-- **Plugins that build on other plugins** (decision 0009): `shade/kernel/plugins/requires.ts` (`requiredPlugins`,
+- **Plugins that build on other plugins** (decision 0012): `shade/kernel/plugins/requires.ts` (`requiredPlugins`,
   `requiresShapeProblems`, `requirementProblems`, `orderByRequirements`, `withRequirementsMet`, `pluginsRequiring`);
   the manifest's `requires` (`{ name: range }`) and `shares` (`{ collections }`) in `define.ts`, checked by
   `validatePlugin` (`sharesProblems`) and the collections feature part (a shared collection must be the plugin's own; a use of
@@ -260,11 +260,11 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   ways, and fills the summary's `requires` and `sharedUses`; `sharedCollections` is a capability. At start
   `runtime.ts` leaves out what `withRequirementsMet` refuses (reason `requires`). The consent shows them on
   the install screen (`plugin-install-requires`, texts under `pluginManager.install.requires`).
-- **The SDK's contract** (decision 0009): `shade/plugin-sdk/contract.json` and `contract.ts` (`SDK_CONTRACT`,
+- **The SDK's contract** (decision 0012): `shade/plugin-sdk/contract.json` and `contract.ts` (`SDK_CONTRACT`,
   `deprecatedUses`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`, `sdkImportsOf`, `lastRelease`: the
   `@shadestack/plugin-sdk/contract` entry) and `contract-guards.ts` (SHADE's own release guards, not an entry point:
   `contractProblems`, `releasedContractProblems`, `changelogOf`; `earliestRemoval` is in
-  `contract-versions.ts`), and an entry's `experimental: true` (decision 0009 point 6), `CHANGELOG.md`
+  `contract-versions.ts`), and an entry's `experimental: true` (decision 0012 point 6), `CHANGELOG.md`
   (`pnpm sdk:changelog`, `tools/changelog.ts`), the names SHADE offers in `tools/contract-names.ts` and
   `tools/exports.ts` (TypeScript). Deprecation warnings: `pluginDeprecationWarnings` in
   `apps/api/src/plugin-packages.ts` (logged at start), `buildWarnings` in `tools/package.ts` (`shade-plugin build`).
@@ -280,7 +280,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
   plugin out). The uninstall dialog names the plugins that build on it while they are off (`PluginInfo.builtOnBy`).
-- **OAuth2 client** (decision 0049 point 9.9, batch C2; experimental): `server/oauth.ts`: `startOAuth` and
+- **OAuth2 client** (decision 0002 point 9.9, batch C2; experimental): `server/oauth.ts`: `startOAuth` and
   `finishOAuth` (an admin connects an account: the authorization code flow with PKCE, the state bound to the session,
   the one redirect address `oauthRedirectUri`, refusals audited `protection.oauth-refused` once per plugin a minute),
   `oauthAccessToken`, `oauthFetch` and `oauthAccounts` (the SDK's: the plugin's token, refreshed a minute before it
@@ -300,7 +300,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   end with the `oauth-probe` fixture and a mock authorization server (`apps/api/test/testing/oauth-server.ts`),
   `apps/api/test/http/controllers/plugin-oauth.test.ts`. No admin screen yet: the first plugin that connects accounts
   brings its own button (a settings section calling the start route).
-- **Rotating `APP_SECRET`** (decision 0003 point 12): `server/secrets-rotation.ts`: `rotateSecrets` (`settings.update`,
+- **Rotating `APP_SECRET`** (decision 0007 point 12): `server/secrets-rotation.ts`: `rotateSecrets` (`settings.update`,
   as the system from `apps/api/src/console/rotate-secrets.ts`; audited `secrets.rotate`) seals again, in batches, the
   plugins' secret settings here, the providers' secrets (`resealProviderSecrets`), the webhook signing secrets
   (`resealWebhookSecrets`), the team's two-factor secrets (`resealTwoFactorSecrets`) and plugins' OAuth2 tokens
@@ -318,17 +318,17 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   start or drop, several packages at once and all-or-none, the kept version back and forward and each refusal, consent
   when the states can't be restored), `shade/test/kernel/plugins/compat.test.ts` (`onlyLaterThan`) and
   `apps/api/test/bootstrap/migrations.test.ts` (waiting for the staged packages).
-- Rotating `APP_SECRET` (decision 0003 point 12): `shade/test/features/plugin-manager/server/secrets-rotation.test.ts`
+- Rotating `APP_SECRET` (decision 0007 point 12): `shade/test/features/plugin-manager/server/secrets-rotation.test.ts`
   (Postgres: every store and a plugin's own table sealed again once, in batches, audited; what no key opens left and
   counted; the status count; admins only), `shade/test/kernel/vault.test.ts` (key ids, `v1`, previous keys, `reseal`,
   `hashMatches`, `resealRows`), `apps/api/test/console/rotate-secrets.test.ts` (the command's report and exit codes),
   `apps/api/test/config.test.ts` (`APP_SECRET_PREVIOUS`), e2e `health.spec.ts` ("warns on Settings while
   APP_SECRET_PREVIOUS is set, with what is left to seal again").
-- Processes (decision 0010 point 16): see [Processes: tests](https://docs.shadehq.dev/developers/processes#tests). The Plugins page's table:
+- Processes (decision 0013 point 12): see [Processes: tests](https://docs.shadehq.dev/developers/processes#tests). The Plugins page's table:
   e2e `plugins-processes.spec.ts` ("shows an admin a plugin's processes with their state, restarts and last error,
   and restarts a failed one"), with the failed process's health on the card; its routes in
   `apps/api/test/sweep/access.test.ts` (`plugins.read` and `plugins.manage`).
-- Health (decision 0010 point 23). `shade/test/features/plugin-manager/server/health.test.ts` (Postgres): health built from
+- Health (decision 0013 point 19). `shade/test/features/plugin-manager/server/health.test.ts` (Postgres): health built from
   processes, schedules' last runs and errors for a trusted and an untrusted plugin (browser reports not counted);
   a check with no answer in time, one that throws and one that answers something else, each unhealthy, its error
   scrubbed; the own check beside what SHADE measured, a plugin that is off not checked, `plugins.read` required; the
@@ -338,12 +338,12 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `untrusted.test.ts`: the sandbox asked only when the package says `health: true`. `apps/api/test/sandbox/host.test.ts`:
   the answer read, one that is not JSON refused. `apps/api/test/http/errors.test.ts`: a plugin route's error recorded as
   the plugin's.
-- Trust (decision 0007; [Trust](https://docs.shadehq.dev/developers/trust#tests)). `shade/test/kernel/plugins/trust.test.ts`: `trustOf` and the
+- Trust (decision 0011; [Trust](https://docs.shadehq.dev/developers/trust#tests)). `shade/test/kernel/plugins/trust.test.ts`: `trustOf` and the
   refused claims; `packages.test.ts`: each package's trust at start, a package claiming trust refused and left out;
   `shade/test/features/plugin-manager/server/trust-info.test.ts` (Postgres): the instance's trust and each plugin's badge, admins only;
   `apps/api/test/sweep/access.test.ts`: `GET /api/plugins/trust` for admins only; e2e `plugins-packages.spec.ts` and
   `plugins-untrusted.spec.ts`: the bar's badge, the trust card and the badges.
-- Admin places (decision 0009). `shade/test/features/plugin-manager/server/admin-parts.test.ts`: the feature part takes widgets,
+- Admin places (decision 0012). `shade/test/features/plugin-manager/server/admin-parts.test.ts`: the feature part takes widgets,
   panels, settings sections, list actions (links to the plugin's own pages only), entry actions, chips and columns (on
   core's or its own collections, a column's route one of the plugin's) and a sidebar group; refuses an unknown key at every level, a settings section with
   `requires`, a widget or panel without one, ids that aren't kebab-case or repeat, unknown sizes, files outside the
@@ -375,7 +375,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `unlistedAdminPlaces`); `apps/api/test/plugins/plugin-packages.test.ts` (a package showing in unlisted places left out);
   `shade/plugin-sdk/test/server.test.ts` (`assertPluginAdmin` lets admins only through).
 
-- Plugins that build on other plugins and the SDK's contract (decision 0009). `shade/test/kernel/plugins/loader.test.ts`:
+- Plugins that build on other plugins and the SDK's contract (decision 0012). `shade/test/kernel/plugins/loader.test.ts`:
   `requires` as a list, an unknown name, an unreadable range or itself refused; `shares` of what isn't its own, or of
   anything but collections, refused; a missing or out-of-range required plugin refused naming both, a cycle refused;
   required plugins loaded first; off while a required plugin is off; a required plugin's shared collection granted,
@@ -417,7 +417,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   packages whose key is still trusted load, and each one left out says why (`reason`: invalid, signature, shade,
   modules; the API adds capabilities, requires and load: a plugin.mjs that throws when imported or is another
   plugin, left out without stopping the start), which `listPluginPackages` shows for that version without asking
-  a restart. The consent (decision 0008): the summary is generated from the capabilities and marks what is new, an
+  a restart. The consent (decision 0011): the summary is generated from the capabilities and marks what is new, an
   install without consent to them is refused, an update that asks for more asks again and the consent for the
   version before does not cover it, an unknown capability is refused, and what was agreed is recorded per
   capability; without a database, `unlistedCapabilities` finds what a manifest needs beyond its declaration. `shade/test/features/plugin-manager/server/capabilities.test.ts` (Postgres): what a skipped capability gives is refused with the reason and
@@ -434,7 +434,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `capabilities`). `shade/plugin-sdk/test/tools/package.test.ts`:
   `build` writes the capabilities and uses, and changing them after signing breaks the signature; it refuses a
   manifest whose parts need a capability it does not declare, naming it, and writes the packages it bundles.
-- A plugin acting as itself (decision 0008). `shade/test/kernel/plugins/loader.test.ts`: a plugin's actor holds
+- A plugin acting as itself (decision 0011). `shade/test/kernel/plugins/loader.test.ts`: a plugin's actor holds
   exactly its `uses` and nothing another plugin declared, the grants go when the catalog loads without them, admins'
   actions and MCP's forbidden list but uploading media and publishing and deleting pages can
   never be granted, those three can, another plugin's actions and
@@ -517,7 +517,7 @@ switchable catalog and the one image for every client.
 
 ## Untrusted plugins
 
-Untrusted plugins run in the sandbox (decision 0007): `workerd`, Cloudflare's open-source Workers runtime, as a
+Untrusted plugins run in the sandbox (decision 0011): `workerd`, Cloudflare's open-source Workers runtime, as a
 child process of the API. What admins see is in the guide, [Untrusted plugins](https://docs.shadehq.dev/guide/plugins/untrusted).
 
 How an untrusted plugin is written and signed: [Untrusted plugins](https://docs.shadehq.dev/developers/untrusted) in the
@@ -542,7 +542,7 @@ developer docs.
   - `untrusted_plugin_settings`: the admin's switch, one row, off by default.
 
   Created by `0000_baseline`, renamed by `0016_plugin_manager_untrusted_tables_renamed`.
-- **Admin pages** (decision 0007): `shade/features/plugin-manager/server/plugin-pages.ts`:
+- **Admin pages** (decision 0011): `shade/features/plugin-manager/server/plugin-pages.ts`:
   - `listUntrustedPluginPages` (plugins that are on);
   - `getUntrustedPluginPage` and `saveUntrustedPluginPage` (checked with `buildEntrySchema` over the page's fields,
     unknown values dropped; audit `plugins.page`). All need `plugins.manage`;
@@ -563,21 +563,21 @@ developer docs.
     a name taken by a server package, installed or waiting for approval though not running before a restart, is
     refused (under the `plugin-packages` and `plugins` locks, in that order), and so is the reverse: `summaryOf` and
     `submitForApproval` read `untrusted_plugins`, not the process's catalog;
-  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0051) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
-    and whose `schedules` (decision 0008 point 11: the package's `{ name, intervalMinutes }` or `{ name, cron, timeZone? }`, at most 5, none more often than every 15 minutes, `sandboxScheduleProblems` at upload and at every load, `MAX_SANDBOX_SCHEDULES` again in the `schedule` capability's `untrusted`) each run `SandboxCaller.schedule`, `POST /__shade/schedules/<name>`, skipped while an optional `schedule` capability is off; `untrustedSchedules()` in the loader names them `<plugin>.<name>`, and the worker's `followUntrustedSchedules` (apps/api/src/bootstrap/worker.ts) adds and removes them on the `Scheduler` (`start`, `remove`) at each reload of the untrusted plugins (`followUntrustedPlugins`, its stages `switched` and `synced`). Tests: `untrusted.test.ts` ("a sandbox package's schedules", "shows its schedules on the consent…"), `apps/api/test/sandbox/host.test.ts` ("runs a schedule as the plugin itself…") and, end to end with the `ticker` fixture (`apps/api/test/testing/fixtures`), `apps/api/test/flows/sandbox-schedules.test.ts`;
+  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0014) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
+    and whose `schedules` (decision 0011 point 20: the package's `{ name, intervalMinutes }` or `{ name, cron, timeZone? }`, at most 5, none more often than every 15 minutes, `sandboxScheduleProblems` at upload and at every load, `MAX_SANDBOX_SCHEDULES` again in the `schedule` capability's `untrusted`) each run `SandboxCaller.schedule`, `POST /__shade/schedules/<name>`, skipped while an optional `schedule` capability is off; `untrustedSchedules()` in the loader names them `<plugin>.<name>`, and the worker's `followUntrustedSchedules` (apps/api/src/bootstrap/worker.ts) adds and removes them on the `Scheduler` (`start`, `remove`) at each reload of the untrusted plugins (`followUntrustedPlugins`, its stages `switched` and `synced`). Tests: `untrusted.test.ts` ("a sandbox package's schedules", "shows its schedules on the consent…"), `apps/api/test/sandbox/host.test.ts` ("runs a schedule as the plugin itself…") and, end to end with the `ticker` fixture (`apps/api/test/testing/fixtures`), `apps/api/test/flows/sandbox-schedules.test.ts`;
   - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
     `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
   route table and the event subscriptions at runtime (`isUntrustedPlugin` tells them apart). What an untrusted plugin may have is
   `validatePlugin`'s for an untrusted plugin: its parts by their capabilities (`untrustedPartProblems` in
-  `kernel/plugins/capabilities/judge.ts`, decision 0007 point 7): the open parts (`UNTRUSTED_OPEN_PARTS`: who it is,
+  `kernel/plugins/capabilities/judge.ts`, decision 0011 point 7): the open parts (`UNTRUSTED_OPEN_PARTS`: who it is,
   its declaration, sandbox, settings, health and contributions), and a part whose every capability allows
   untrusted plugins within its limits (each definition's `untrusted`); any other part, and one giving no lines
   (only `server` may), is refused, so a part added later stays closed until its capabilities allow it. `installedPlugins()` returns trusted and untrusted plugins together, so the
   switch, settings and the Plugins screen treat them alike. `uninstallPlugin` refuses them, because removing is
   their path.
 - **Sandbox** (`apps/api/src/sandbox/`):
-  - `host.ts`, `SandboxHost`: one `workerd serve` process per plugin (decision 0007). `configOf` writes its
+  - `host.ts`, `SandboxHost`: one `workerd serve` process per plugin (decision 0011). `configOf` writes its
     configuration (the plugin's worker, its gate worker, its port on 127.0.0.1 behind an inbound worker that answers
     403 to any request without the process's secret, so other processes on the server cannot call the plugin as
     an editor; the secret is taken off before the plugin sees the request; and `v8Flags` with
@@ -681,7 +681,7 @@ Facts the guide used to give, kept here for developers.
   settings (the `plugins` table's secrets); the API never returns them; the audit entry `plugins.settings` names the
   changed settings, never their values; export and backups leave secrets out. After a save that changed something,
   `plugins.plugin.settings-changed` (`{ plugin, changed }`, names only) is written with it, which plugins
-  hear in `on` (decision 0051); a switch writes `plugins.plugin.switched` (`ITEM_PATHS_PER_EVENT` 300 item paths an
+  hear in `on` (decision 0014); a switch writes `plugins.plugin.switched` (`ITEM_PATHS_PER_EVENT` 300 item paths an
   event), never heard by the plugin of its own switch-off (its declaration's `notHeardBy`);
   tested in `shade/test/features/plugin-manager/server/turn-off.test.ts`.
 - Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
@@ -702,15 +702,15 @@ Facts the guide used to give, kept here for developers.
 - Uninstall's backup is stored in `plugin_backups` as JSON (settings without secrets, every row of its tables, every
   entry of its collections, the calendars it owns with their bookings); its tables are emptied but stay, so switching
   it on later starts fresh.
-- `requires` (decision 0009) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
+- `requires` (decision 0012) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
   settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.
 
-## Calls out: the limit per plugin and host (decision 0008 point 3, batch C5)
+## Calls out: the limit per plugin and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
 - `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
-- `network.ts`: `providerUrl(ctx, name)` and the operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`, by `<plugin>.<provider>`; decision 0010 point 6): the origin the environment gives one of a plugin's own providers may be called by that plugin alone, over http and inside the network too (`networkVerdict`'s `providers`), never from a setting. Tests: `test/features/plugin-manager/server/network.test.ts`.
+- `network.ts`: `providerUrl(ctx, name)` and the operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`, by `<plugin>.<provider>`; decision 0013 point 3): the origin the environment gives one of a plugin's own providers may be called by that plugin alone, over http and inside the network too (`networkVerdict`'s `providers`), never from a setting. Tests: `test/features/plugin-manager/server/network.test.ts`.
 
-## The first-run step from a plugin catalogue (decision 0007 point 10, batch RL1)
+## The first-run step from a plugin catalogue (decision 0011 point 10, batch RL1)
 - The operator may set `SHADE_PLUGIN_CATALOGUE` to a folder in the image: plugin packages, one `<name>.json` each, and `purposes.json` (`shared/catalogue.ts`: `PurposesFile`, each purpose with its texts in English and optionally Dutch, the packages it preselects and whether it is ticked at first; `offered`, the packages listed whatever the purpose). Core names no plugin: the catalogue does.
 - `server/catalogue.ts`: `readPluginCatalogue` reads the folder, with no outside call (null when unset, missing or without a package; an error naming the file when the operator built it wrong) and gives each package the path a manual upload of it takes (`CataloguePackage.path`: `sandbox` for a sandbox package; `package` for a server package a trusted key signed, or none signed while approvals are off, whose check then refuses it as the upload's does; `approval` while approvals are on). `pluginSetupCatalogue` (`plugins.manage`) gives it while the step is to come: no row in `plugin_setup` (`server/catalogue.sql.ts`) and no package or untrusted plugin installed. `cataloguePackageFile` gives one file as it is, only by a name the folder lists. `finishPluginSetup` writes the row once, audited `plugins.setup`, skipped or gone through.
 - API (`apps/api/src/http/controllers/plugin-setup.ts`, browser sessions only): `GET /api/plugins/setup`, `GET /api/plugins/setup/packages/:name`, `POST /api/plugins/setup/finish`; `setup` is a reserved plugin name.

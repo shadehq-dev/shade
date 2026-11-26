@@ -1,5 +1,5 @@
 /*
- * The About screen (decision 0020, amended 28 October 2026): SHADE's version, its NOTICE and the licences of the
+ * The About screen (decision 0005, amended 28 October 2026): SHADE's version, its NOTICE and the licences of the
  * third-party packages the built image carries. The NOTICE is read from the build, so a fork that keeps the file keeps
  * the screen right.
  */

@@ -1,7 +1,7 @@
 import type { LanguageCode, Languages } from '../../shared/settings.ts'
 
 /**
- * The site's content languages (decision 0005), for language switches and labels. Loaded once from
+ * The site's content languages (decision 0008), for language switches and labels. Loaded once from
  * `GET /api/languages` and shared; `reload()` after settings change them. Names come from the browser
  * (`Intl.DisplayNames`), in the admin's own language.
  */

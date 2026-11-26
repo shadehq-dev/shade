@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Channels (decision 0056): an admin adds a Slack channel for the message kind of core's fixture plugin event-probe
+ * Channels (decision 0013): an admin adds a Slack channel for the message kind of core's fixture plugin event-probe
  * (`lead`), sends it a test message and reads its delivery log: the host doesn't exist, so the message waits with why.
  * How each chat draws a message, the tries and Send again are tested in
  * `shade/test/features/channels/server/channels.test.ts`.

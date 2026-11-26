@@ -16,7 +16,7 @@ import '../../../../features/files/server/purge.ts'
 import { previewPurge, purgeExpired } from '../../../../features/retention/server/retention.ts'
 
 /*
- * Private files (decision 0010 point 21: in Postgres, never served): a plugin keeps its own
+ * Private files (decision 0013 point 17: in Postgres, never served): a plugin keeps its own
  * files, within its declared total, and reads only its own.
  */
 
@@ -40,7 +40,7 @@ const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test
 const bytes = (text: string) => new TextEncoder().encode(text)
 const pdf = { contentType: 'application/pdf' }
 
-describe('private files of plugins (decision 0010 point 21)', () => {
+describe('private files of plugins (decision 0013 point 17)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

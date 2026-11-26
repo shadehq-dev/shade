@@ -6,7 +6,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Where entries live on the site (decision 0013): address sources (`<name>.<source>`, each saying which collections
+     * Where entries live on the site (decision 0012): address sources (`<name>.<source>`, each saying which collections
      * it gives addresses), read by the read models, redirects and the sitemap; and the item paths of collections with
      * item pages, for data sources and links. Counted while the plugin is on, in load order: an earlier source wins an
      * address two claim.

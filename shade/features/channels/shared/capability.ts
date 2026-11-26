@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /**
- * `channels` (decision 0056): the kinds of message a plugin sends to the team's chats, each with what it is about
+ * `channels` (decision 0013): the kinds of message a plugin sends to the team's chats, each with what it is about
  * (`{ kinds: { submission: 'A form was sent' } }`), each a line of the consent. Which channels take a kind is the
  * admins' to set on the Channels screen.
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 
-describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
+describe('a sandbox package\'s route cache (decision 0013 point 18)', () => {
   const withRoute = (route: Record<string, unknown>) => ({ format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { http: {} }, routes: [route], code: 'export default {}' })
   const cacheIssues = (route: Record<string, unknown>) => (SandboxPackageFile.safeParse(withRoute(route)).error?.issues ?? []).filter(issue => issue.path.includes('cache')).map(issue => issue.message)
   const rateLimit = { limit: 60, windowMs: 60_000 }
@@ -15,7 +15,7 @@ describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
   })
 })
 
-describe('a sandbox package that names realtime as it was named before (decision 0049 point 9.1)', () => {
+describe('a sandbox package that names realtime as it was named before (decision 0002 point 9.1)', () => {
   const rateLimit = { limit: 60, windowMs: 60_000 }
   const file = (extra: Record<string, unknown>) => ({ format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', code: 'export default {}', ...extra })
 

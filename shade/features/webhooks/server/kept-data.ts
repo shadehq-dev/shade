@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { webhookDeliveries } from './webhooks.sql.ts'
 
 /*
- * What outgoing webhooks keep about people, and for how long (decision 0018): the delivery log keeps what each event
+ * What outgoing webhooks keep about people, and for how long (decision 0017): the delivery log keeps what each event
  * carried, which may name a person (a shop's customer). A person's export lists the events that carry their address,
  * and erasing them removes those deliveries; the log is purged after its period.
  */

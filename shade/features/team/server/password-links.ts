@@ -74,7 +74,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   const { email } = parseInput(ForgotPasswordInput, input)
   const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.email, email))
   if (!teamMember || !teamMember.active || teamMember.role === 'ai' || !await isEmailConfigured(ctx.db)) return { ok: true }
-  // SHADE_OIDC_REQUIRED: only admins have a password to reset (decision 0006 point 18); the answer stays the same.
+  // SHADE_OIDC_REQUIRED: only admins have a password to reset (decision 0009 point 10); the answer stays the same.
   if (ctx.teamOidcRequired && teamMember.role !== 'admin') return { ok: true }
   const url = await issueLink(ctx, teamMember, RESET_MS)
   // The address changed meanwhile, or they can no longer sign in: nothing goes, as for an unknown address.
@@ -91,7 +91,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 }
 
 /**
- * SHADE_OIDC_REQUIRED (decision 0006 point 18): team members other than admins sign in through the identity provider
+ * SHADE_OIDC_REQUIRED (decision 0009 point 10): team members other than admins sign in through the identity provider
  * only, so they need no invitation to choose a password; they sign in there as soon as they exist.
  */
 export const invitationThroughProvider = (required: boolean | undefined, role: string) => !!required && role !== 'admin'
@@ -215,7 +215,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
         .returning({ id: teamLinks.id })
       if (!removed.some(row => row.id === link.id)) throw invalid()
       await forgetPasswordLinks(tx, teamMember.id)
-      // The provider's account was linked by the old address (decision 0006 point 18).
+      // The provider's account was linked by the old address (decision 0009 point 10).
       await removeProviderLinks(tx, teamMember.id)
       await tx.update(teamMembers).set({ email }).where(eq(teamMembers.id, teamMember.id))
       // Better Auth's copy follows, the new address proved by its link.

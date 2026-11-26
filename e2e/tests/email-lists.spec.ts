@@ -3,7 +3,7 @@ import { setUpEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The Lists tab of the Email screen (decision 0010 point 31.8): every plugin's mailing lists with who is subscribed,
+ * The Lists tab of the Email screen (decision 0013 point 24.8): every plugin's mailing lists with who is subscribed,
  * waiting, unsubscribed and suppressed, the sends against the plugin's cap, and one list's subscribers by status. A sign-up
  * through core's fixture plugin newsletter-probe makes the list; its confirmation mail goes nowhere, so the person waits.
  */

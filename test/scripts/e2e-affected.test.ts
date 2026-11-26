@@ -5,14 +5,14 @@ import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FIXTU
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
-// Core's parts: the features and the business layer's parts (decision 0055), as `<folder>/<name>`.
+// Core's parts: the features and the business layer's parts (decision 0002), as `<folder>/<name>`.
 const FEATURES = ['features', 'business'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`))
 const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/controllers', import.meta.url)))
   .filter(name => name.endsWith('.ts')).map(name => name.slice(0, -'.ts'.length))
 
 describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
-    expect(e2eScope(['docs/decisions/0002-an-instance-anywhere-docker-runs.md', 'shade/features/media/README.md',
+    expect(e2eScope(['docs/decisions/0004-an-instance.md', 'shade/features/media/README.md',
       'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs', '.pnpmfile.cjs'], SPECS))
       .toEqual({ full: false, reasons: [], specs: [], site: false, smoke: [] })
   })

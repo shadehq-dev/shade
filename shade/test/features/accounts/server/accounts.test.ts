@@ -7,9 +7,9 @@ import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
-// kv's privacy entry: what plugins keep for an account goes with their account (decision 0018).
+// kv's privacy entry: what plugins keep for an account goes with their account (decision 0017).
 import '../../../../features/kv/server/manifest.ts'
-// Contacts listen for sign-ins (decision 0053 point 6.3), as the API loads them.
+// Contacts listen for sign-ins (decision 0002 point 24.3), as the API loads them.
 import '../../../../business/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, resetLink, type AccountMail } from '../../../../features/accounts/server/auth-loader.ts'
 import { confirmAccountAddress, signUpAccount, accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
@@ -39,7 +39,7 @@ describe('accounts', () => {
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role) })
 
-  // Better Auth's instance itself (auth.ts): these tests hold its options to what decision 0006 relies on, through its
+  // Better Auth's instance itself (auth.ts): these tests hold its options to what decision 0010 relies on, through its
   // own endpoints, which SHADE never serves; the account API's routes over it are tested in apps/api.
   const auth = async () => accountBetterAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
   const post = async (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -49,11 +49,11 @@ describe('accounts', () => {
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
-  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0006). */
+  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0010). */
   const tokenOf = (mail: AccountMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
   /** Confirms an address as the account page does: the token from the email, with the password. */
   const confirm = async (token: string, password: string) => confirmAccountAddress(await auth(), test.db, { token, password }, new Headers())
-  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0006). */
+  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0010). */
   const resetTokenOf = (mail: AccountMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
   const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
@@ -90,7 +90,7 @@ describe('accounts', () => {
     const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(signedIn.ok).toBe(true)
     expect(cookiesOf(signedIn)).toMatch(/^shade_account\.session_token=/)
-    // Signing in proved the address: its contact is confirmed and linked to the account (decision 0053 point 6.3).
+    // Signing in proved the address: its contact is confirmed and linked to the account (decision 0002 point 24.3).
     const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann@example.org'))
     expect(contact).toMatchObject({ accountId: ann!.id })
     expect(contact!.confirmedAt).not.toBeNull()
@@ -99,7 +99,7 @@ describe('accounts', () => {
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
   })
 
-  it('refuses a sign-up past the accounts limit with its key, and keeps every account (decision 0002 point 17)', async () => {
+  it('refuses a sign-up past the accounts limit with its key, and keeps every account (decision 0004 point 15)', async () => {
     setLimits({ accounts: 1 })
     try {
       expect((await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
@@ -112,7 +112,7 @@ describe('accounts', () => {
     }
   })
 
-  it('lets only one of two sign-ups at the same time take the last room under the accounts limit (decision 0002 point 17)', async () => {
+  it('lets only one of two sign-ups at the same time take the last room under the accounts limit (decision 0004 point 15)', async () => {
     setLimits({ accounts: 1 })
     try {
       // Both sign-ups pass their first check together: held at the limit's lock until both wait there.
@@ -144,7 +144,7 @@ describe('accounts', () => {
     }
   })
 
-  it('never confirms through Better Auth’s own link, however it is reached (decision 0006)', async () => {
+  it('never confirms through Better Auth’s own link, however it is reached (decision 0010)', async () => {
     await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
     const token = tokenOf(mails[0]!)
     // A mail scanner opening the link, in any spelling: nothing is confirmed and no session is made.
@@ -235,7 +235,7 @@ describe('accounts', () => {
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
     // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
-    // no proxy's log or analytics keeps it (decision 0006). Never Better Auth's GET, which redirects with `?token=`.
+    // no proxy's log or analytics keeps it (decision 0010). Never Better Auth's GET, which redirects with `?token=`.
     const link = new URL(reset.url)
     expect(`${link.origin}${link.pathname}${link.search}`).toBe(`${SITE}/account`)
     expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['reset'])
@@ -260,7 +260,7 @@ describe('accounts', () => {
     return post('/reset-password', { token: resetTokenOf(mails.find(mail => mail.kind === 'reset')!), newPassword: password })
   }
 
-  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)', async () => {
+  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0010)', async () => {
     // Someone signs up with Ann's address and a password of their own, before she does.
     await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
@@ -292,7 +292,7 @@ describe('accounts', () => {
     expect(audit).toMatchObject([{ summary: 'An account confirmed their address by choosing a new password', via: 'api', actorId: null }])
   })
 
-  it('ends every session when the password is reset, so nobody keeps a way in (decision 0006)', async () => {
+  it('ends every session when the password is reset, so nobody keeps a way in (decision 0010)', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     // Signed in twice: on her own computer, and on one that someone else now holds.
@@ -336,7 +336,7 @@ describe('accounts', () => {
     await expect(deleteAccount(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('switches accounts on and unconfigures email one at a time: never accounts on without email (decision 0010)', async () => {
+  it('switches accounts on and unconfigures email one at a time: never accounts on without email (decision 0013)', async () => {
     const email = (host: string) => updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host, port: 587, secure: false, username: '' } })
     await email('smtp.voorbeeld.test')
     await updateAccountSettings(ctx(), { enabled: false })
@@ -390,7 +390,7 @@ describe('accounts', () => {
     expect(sent).toEqual(['ann@example.org'])
     await expect(resendAccountConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    // An admin never confirms an address by hand (decision 0006): that would confirm whatever password the account
+    // An admin never confirms an address by hand (decision 0010): that would confirm whatever password the account
     // has, whoever chose it. The typo in the name is corrected; the address stays unconfirmed.
     await expect(updateAccount(ctx(), ann.id, { emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(updateAccount(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -449,7 +449,7 @@ describe('account emails', () => {
 
   const ctx = (): ServiceContext => testContext(test.db, { mail: { send: async message => void sent.push(message) } })
 
-  it('sends the wording an admin edited in the language of the page, else the default (decision 0010 point 30)', async () => {
+  it('sends the wording an admin edited in the language of the page, else the default (decision 0013 point 23)', async () => {
     sent = []
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
     await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } })
@@ -480,7 +480,7 @@ describe('linkLanguage', () => {
     expect(linkLanguage('https://www.example.org/api/v1/account/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('https://www.example.org/api/v1/account/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
-    // A confirmation link is the account page itself (decision 0006).
+    // A confirmation link is the account page itself (decision 0010).
     expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
     expect(linkLanguage('https://www.example.org/account#confirm=x', languages)).toBe('nl')
     // So is a reset link.
@@ -507,7 +507,7 @@ describe('the confirmation link', () => {
 describe('the reset link', () => {
   const SITE_URL = 'https://www.example.org'
   const link = (back: string) => `https://admin.example.org/api/v1/account/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
-  it('leads to the account page the account came from, on the site only, with the token in the fragment (decision 0006)', () => {
+  it('leads to the account page the account came from, on the site only, with the token in the fragment (decision 0010)', () => {
     expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://evil.example/account'), 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')

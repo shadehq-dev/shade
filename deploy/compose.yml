@@ -1,6 +1,6 @@
-# SHADE's production setup, the one an instance starts from (decision 0019): Postgres, Redis (work in flight: leases,
-# the queue, messages between containers, counters and the cache; decision 0003), and the image's three container roles
-# as separate containers (decision 0002): `admin` (the team, the admin screens, the content API, the data API, MCP,
+# SHADE's production setup, the one an instance starts from (decision 0018): Postgres, Redis (work in flight: leases,
+# the queue, messages between containers, counters and the cache; decision 0007), and the image's three container roles
+# as separate containers (decision 0004): `admin` (the team, the admin screens, the content API, the data API, MCP,
 # uploads), `public` (visitor-facing routes, and the content API for read tokens) and `worker` (core's and plugins'
 # schedules and other background work; it serves only /health). Every instance has a worker: the admin never runs
 # schedules itself, and says on every screen when no worker answers. More `public` or `worker` copies may run
@@ -17,22 +17,22 @@
 #   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/account` on it, or a domain of its own; the
 #   worker gets no domain at all). A server-rendered frontend reads the content API from `public`'s own domain with a
 #   read token; builds (build tokens, `/api/v1/content/plugin-sites`) and programs keep the admin's domain, so never
-#   route `/api/v1/content` on the admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0019
+#   route `/api/v1/content` on the admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0018
 #   point 11) is internal only too: never publish it or give it a domain; Prometheus reaches it on this network;
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;
 # - every Linux capability dropped and `no-new-privileges`, for the API and Redis; the image runs as the `node` user;
-# - Redis (the Valkey server, BSD-licensed; decision 0003) with a password, `noeviction` (a full Redis refuses writes instead of dropping a lease, which would let a
-#   schedule run twice) and no persistence: it holds only what can be rebuilt (decision 0003 point 5);
+# - Redis (the Valkey server, BSD-licensed; decision 0007) with a password, `noeviction` (a full Redis refuses writes instead of dropping a lease, which would let a
+#   schedule run twice) and no persistence: it holds only what can be rebuilt (decision 0007 point 5);
 # - memory, CPU and process limits on every container;
 # - restart unless stopped, and the image's health check: `/health`, the readiness answer (200 only when Postgres and Redis
 #   answer, the image's migrations are applied and the container is not stopping; `/health/live` only says the process
 #   runs). `public` and `worker` start once the admin, which migrates, is healthy; on a host that starts them
 #   differently they wait for the migrations themselves (SHADE_MIGRATION_WAIT_MS, 5 minutes). Every service gets a stop
 #   grace over SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
-#   more than one `public` container behind the proxy, or separate resources per role (decision 0002 point 15.5).
+#   more than one `public` container behind the proxy, or separate resources per role (decision 0004 point 13.5).
 #
-# The image is SHADE's one image (apps/api/Dockerfile, decision 0002): set SHADE_IMAGE to the version to run. Without
+# The image is SHADE's one image (apps/api/Dockerfile, decision 0004): set SHADE_IMAGE to the version to run. Without
 # it, `docker compose build` builds it from this repository.
 
 x-api: &api
@@ -52,7 +52,7 @@ x-api: &api
   cpus: 1
   pids_limit: 256
   # A stopping container turns /health to 503, finishes its requests and background work within SHADE_STOP_GRACE_MS (30
-  # seconds by default; decision 0002 point 15), then exits. The grace is a little over that. Raise both together.
+  # seconds by default; decision 0004 point 13), then exits. The grace is a little over that. Raise both together.
   stop_grace_period: 40s
   depends_on:
     postgres:
@@ -94,7 +94,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # The scratch database of the weekly restore rehearsal (decision 0003 point 9.7): a small Postgres of its own, so SHADE's database
+  # The scratch database of the weekly restore rehearsal (decision 0007 point 9.7): a small Postgres of its own, so SHADE's database
   # user never needs CREATEDB and a rehearsal can never reach the instance's database. The worker restores the latest
   # backup into it, checks it and empties it again; nothing in it is served or kept. Its password is
   # REHEARSAL_POSTGRES_PASSWORD, or POSTGRES_PASSWORD when that is not set (letters and digits only, as there).
@@ -174,7 +174,7 @@ services:
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
-      # Built-in backups (decision 0003 point 9): the admin takes the backup before it applies a new image's migrations (it migrates),
+      # Built-in backups (decision 0007 point 9): the admin takes the backup before it applies a new image's migrations (it migrates),
       # so it needs the target too. Off until SHADE_BACKUP_URL is set.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
@@ -259,7 +259,7 @@ services:
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
       PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
-      # Built-in backups (decision 0003 point 9), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
+      # Built-in backups (decision 0007 point 9), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
       # media on the data volume, encrypted with SHADE_BACKUP_KEY, to the bucket.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
@@ -273,7 +273,7 @@ services:
       SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
       SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
-      # The weekly restore rehearsal (decision 0003 point 9.7) restores the latest backup here and empties it again.
+      # The weekly restore rehearsal (decision 0007 point 9.7) restores the latest backup here and empties it again.
       SHADE_BACKUP_REHEARSAL_DATABASE_URL: ${SHADE_BACKUP_REHEARSAL_DATABASE_URL:-postgres://rehearsal:${REHEARSAL_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}@postgres-rehearsal:5432/rehearsal}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:

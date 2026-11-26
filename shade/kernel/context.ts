@@ -20,17 +20,17 @@ export interface ServiceContext {
   files: FilesDriver
   rebuild: RebuildTrigger
   /**
-   * The id of the request this work started from (decision 0019 point 11.1): set when the API makes the context for a
+   * The id of the request this work started from (decision 0018 point 11.1): set when the API makes the context for a
    * request, and carried by the work the request starts (a queued job runs with it). Absent outside any request.
    */
   requestId?: string
   /**
-   * The logger (decision 0019 point 11.2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
+   * The logger (decision 0018 point 11.2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
    * `asPlugin`) every line carries the plugin's name. Never log a body, a cookie, a token or a person's details.
    */
   log: Logger
   /**
-   * Runs work in a span (decision 0019 point 11.3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
+   * Runs work in a span (decision 0018 point 11.3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
    * has `plugin` set. The name and attributes are scrubbed, and a field named like a body, a header, a token or a person
    * is left out; never put personal data in them. Without an exporter it runs `work` and nothing more.
    */
@@ -39,7 +39,7 @@ export interface ServiceContext {
   vault?: Vault
   /**
    * The plugin whose code runs with this context (its routes, events, schedules, calls, data sources; decision
-   * 0009), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
+   * 0012), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
    * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
   plugin?: string
@@ -51,7 +51,7 @@ export interface ServiceContext {
    */
   internalSmtp?: boolean
   /**
-   * `SHADE_OIDC_REQUIRED` (decision 0006 point 18): team members other than admins sign in only through an identity
+   * `SHADE_OIDC_REQUIRED` (decision 0009 point 10): team members other than admins sign in only through an identity
    * provider, so they get no password reset links or invitations. The API sets it; without it, false.
    */
   teamOidcRequired?: boolean
@@ -63,40 +63,40 @@ export interface ServiceContext {
   accountUrl?: string
   /**
    * Where a plugin's outside provider answers instead of its own address, by `<plugin>.<provider>`
-   * (`SHADE_PROVIDER_URLS`, the operator's only, decision 0010 point 6): a local stand-in in tests, or a proxy. The
+   * (`SHADE_PROVIDER_URLS`, the operator's only, decision 0013 point 3): a local stand-in in tests, or a proxy. The
    * plugin reads its own with `providerUrl`, and its `fetch` may call that origin.
    */
   providerUrls?: Readonly<Record<string, string>>
-  /** Keys plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0007); none when not set. */
+  /** Keys plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0011); none when not set. */
   trustedPluginKeys?: readonly { name: string, publicKey: string }[]
-  /** Signs and reads preview tokens with the instance's secret (decision 0013); the API sets it. */
+  /** Signs and reads preview tokens with the instance's secret (decision 0012); the API sets it. */
   previews?: PreviewTokens
   /**
-   * The host of the client's programs (decision 0002 point 14): `shade-programs`, set by the API when `SHADE_PROGRAMS_URL` and
+   * The host of the client's programs (decision 0006 point 2): `shade-programs`, set by the API when `SHADE_PROGRAMS_URL` and
    * `SHADE_PROGRAMS_TOKEN` are; without it services can be approved, never run or called.
    */
   programHost?: ProgramHost
   /**
-   * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0010 point 26).
+   * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0013 point 21).
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
    */
   threadTasks?: ThreadTasks
   /**
    * Long-lived connections (`wss://` WebSockets, `https://` streams) of the trusted plugin whose process this is
-   * (decision 0010 point 28). Set only on the context of a process; routes, schedules, thread tasks and the sandbox have none.
+   * (decision 0014 point 13). Set only on the context of a process; routes, schedules, thread tasks and the sandbox have none.
    */
   connections?: Connections
   /**
-   * Copies stored errors to the operator's Sentry-compatible endpoint (decision 0019 point 11.5); the API sets it from
+   * Copies stored errors to the operator's Sentry-compatible endpoint (decision 0018 point 11.5); the API sets it from
    * `SHADE_ERROR_REPORTING_*`. Without it nothing leaves the instance.
    */
   errorReporter?: ErrorReporter
   /*
-   * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
+   * The ports for work in flight (decision 0007 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases
    * and the background work's status reads the cache (the worker's heartbeat); the queue carries jobs and the counters
    * every rate limit. A trusted plugin's context (`forPlugin`, `asPlugin`) keeps them as they are: a trusted plugin may
-   * do anything SHADE can (decision 0007). The SDK's wrappers (`enqueueJob`, `pluginKv`…) are the supported way in;
+   * do anything SHADE can (decision 0011). The SDK's wrappers (`enqueueJob`, `pluginKv`…) are the supported way in;
    * untrusted plugins reach none of them.
    */
   /** Leases: the single-runner lock of schedules and singleton processes. */
@@ -110,7 +110,7 @@ export interface ServiceContext {
   /** A cache of values that can be rebuilt (approval tickets, read models). */
   cache?: Cache
   /**
-   * A singleton process's lease token (decision 0010 point 16; plugin platform design §4.5): it grows with every new
+   * A singleton process's lease token (decision 0013 point 12; plugin platform design §4.5): it grows with every new
    * holder, so a process whose writes must not race a takeover can store it beside them and refuse a lower one.
    * Set only in a singleton process's context.
    */
@@ -118,7 +118,7 @@ export interface ServiceContext {
 }
 
 /**
- * The contexts core made for a plugin's code, with the plugin each was made for (decision 0008). `ctx.plugin` is
+ * The contexts core made for a plugin's code, with the plugin each was made for (decision 0011). `ctx.plugin` is
  * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
  * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
  * asks `pluginOfContext` instead, which only knows the contexts `forPlugin` and `asPlugin` made. A context
@@ -238,10 +238,10 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
 }
 
 /**
- * The context a plugin's code gets: `ctx` with `plugin` set (decision 0009). Without spreading, so lazy parts (files,
+ * The context a plugin's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
  * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
  *
- * Another plugin's own actor never carries over (decision 0008): when plugin A's schedule or public route writes an entry,
+ * Another plugin's own actor never carries over (decision 0011): when plugin A's schedule or public route writes an entry,
  * plugin B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
  * system's actor stays: the check runs for whoever caused the change, with their own rights.
  */
@@ -257,7 +257,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 }
 
 /**
- * The context for a plugin's own work that nobody signed in started (decision 0008): `forPlugin`, acting as the
+ * The context for a plugin's own work that nobody signed in started (decision 0011): `forPlugin`, acting as the
  * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
  * account routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
  */
@@ -273,7 +273,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 
 /**
  * The account of the request each context was made for, with the plugin whose account route it is: the plugin
- * dispatcher records both on the context of an account route before the handler runs (decision 0011). What acts for a
+ * dispatcher records both on the context of an account route before the handler runs (decision 0009). What acts for a
  * account (`assignAccountRole`) asks `requestAccountOf`, so a schedule, a public route, a session route or a context a
  * plugin made up never acts as an account whose id it merely knows, and another plugin's code in that request (its
  * checks, called through `forPlugin`) never acts as the account of a route that isn't its own.
@@ -303,7 +303,7 @@ export function requestAccountOf(ctx: object): string | null {
 }
 
 /**
- * A context derived from `ctx` for the request of `account` (decision 0011): what the plugin dispatcher hands an account
+ * A context derived from `ctx` for the request of `account` (decision 0009): what the plugin dispatcher hands an account
  * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for the plugin
  * (`pluginContext(ctx, 'shop')`), whose account route it stands for; it stays unbound itself.
  */
@@ -315,7 +315,7 @@ export function accountRouteContext<C extends ServiceContext>(ctx: C, account: {
 
 /**
  * The team member signed in with a session cookie on the request each context was made for, with the plugin whose
- * session route it is: the plugin dispatcher records both before the handler runs (decision 0050 point 11). What a
+ * session route it is: the plugin dispatcher records both before the handler runs (decision 0010 point 11). What a
  * trusted plugin starts for that member to finish later on its own jobs (`startMemberRun`) asks `requestMemberOf`, so a
  * job, a schedule, a token's call or a context a plugin made up never starts one for a member whose id it merely knows.
  */
@@ -340,7 +340,7 @@ export function requestMemberOf(ctx: object): string | null {
 }
 
 /**
- * A context derived from `ctx` for a session request of the team member `ctx.actor` is (decision 0050 point 11): what
+ * A context derived from `ctx` for a session request of the team member `ctx.actor` is (decision 0010 point 11): what
  * the plugin dispatcher hands a session route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for
  * the plugin, acting as that member.
  */
@@ -353,7 +353,7 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
 }
 
 /**
- * The context for core's own work that no person started (decision 0006 point 14): `ctx` acting as the system actor
+ * The context for core's own work that no person started (decision 0010 point 16): `ctx` acting as the system actor
  * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
  * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).

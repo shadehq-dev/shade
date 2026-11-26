@@ -17,14 +17,14 @@ import './email-method.ts'
 import './kept-data.ts'
 
 /*
- * Notify (decision 0010 point 25; decision 0049 point 9.6): one way for a plugin to tell a person something, through
+ * Notify (decision 0013 point 20; decision 0002 point 9.6): one way for a plugin to tell a person something, through
  * notification methods (`methods.ts`); email is the first (SMTP or Brevo, the email service's). Which notification methods a message takes is
  * decided when it goes (`routeFor`): the ones the person chose (their opt-in, kept with their account,
  * `preferences.ts`; email when they chose nothing) that the plugin declares and whose provider is ready. When none of
  * their chosen notification methods can take it, it falls back to email; when email can't either, it fails visibly (a CONFLICT at
  * once, `failed` with the reason when planned), never quietly. A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and a job on the queue sends it when it is due (`notifyQueue`, decision 0003 point 8: the job waits in Postgres with the
+ * and a job on the queue sends it when it is due (`notifyQueue`, decision 0007 point 8: the job waits in Postgres with the
  * notification's time and key, no poller). The appointments plugin's booking reminders are the first.
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
@@ -65,7 +65,7 @@ async function checked(ctx: ServiceContext): Promise<string> {
 interface Leg { method: NotificationMethod, address: string }
 
 /**
- * The notification methods a message to `person` takes now (decision 0049 point 9.6): those the person chose, in their order (email
+ * The notification methods a message to `person` takes now (decision 0002 point 9.6): those the person chose, in their order (email
  * when they chose nothing), each only when the plugin declares it, a provider gives it and is ready, it has the
  * person's address, and the person opted into it (every notification method but email). None of them: email, as the fallback
  * (`fellBack`). Empty when email can't take it either: the caller fails visibly.
@@ -116,7 +116,7 @@ async function sendThrough(ctx: ServiceContext, legs: readonly Leg[], message: O
 }
 
 /**
- * Tells a person something (decision 0010 point 25). Without `at`, or with an `at` that has passed, it goes now. With
+ * Tells a person something (decision 0013 point 20). Without `at`, or with an `at` that has passed, it goes now. With
  * a later `at` it is kept under `key` (required then) and sent when due; the same key again replaces it (a moved
  * appointment).
  */
@@ -136,7 +136,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const [row] = await ctx.db.insert(notifications).values({ plugin, key, ...values })
     .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
     .returning({ id: notifications.id })
-  // Its job waits for the time, under the same key: moving the notification moves the job (decision 0003 point 8).
+  // Its job waits for the time, under the same key: moving the notification moves the job (decision 0007 point 8).
   await enqueue(ctx.db, notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
 }
 
@@ -155,7 +155,7 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
 
 /**
  * Calls off the plugin's planned notifications under `key`: the one with that key and those under `<key>:` (the
- * admins' copies an untrusted plugin plans, decision 0008 point 12). How many were waiting.
+ * admins' copies an untrusted plugin plans, decision 0011 point 21). How many were waiting.
  */
 export async function cancelNotificationsUnder(ctx: ServiceContext, key: string): Promise<number> {
   const plugin = await checked(ctx)
@@ -204,7 +204,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
     const { legs, fellBack } = await routeFor(ctx.db, { email: row.recipient }, declaredMethods(params))
     const result = await sendThrough(ctx, legs, { plugin: row.plugin, subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) })
-    // A blocked address (decision 0010 point 29), or over the emails-per-day limit (decision 0002 point 17): not sent, and said so.
+    // A blocked address (decision 0013 point 22), or over the emails-per-day limit (decision 0004 point 15): not sent, and said so.
     if (!result.methods.length) throw new Skipped(result.notSent ?? 'Not sent')
     went = { methods: result.methods, note: [fellBack ? 'Fell back to email: none of the person\'s chosen notification methods could take it' : null, result.refused].filter(Boolean).join('; ') || null }
   } catch (error) {
@@ -222,7 +222,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
 }
 
 /**
- * The planned notifications' jobs (decision 0003 point 8): each waits on the queue until its time, then sends its notification
+ * The planned notifications' jobs (decision 0007 point 8): each waits on the queue until its time, then sends its notification
  * (`deliver`), as the system on the worker. A refusal is recorded on the notification, not tried again; a try that
  * fails otherwise (the database), or meets the notification still being sent, is tried again, three times; past them
  * the notification is `failed`.

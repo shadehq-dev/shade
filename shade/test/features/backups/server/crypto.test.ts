@@ -14,7 +14,7 @@ async function chunksOf(source: AsyncIterable<Uint8Array>): Promise<Buffer[]> {
 const collect = async (source: AsyncIterable<Uint8Array>) => Buffer.concat(await chunksOf(source))
 const bytesOf = (length: number) => Uint8Array.from({ length }, (_, index) => (index * 31) % 253)
 
-describe('backup encryption (decision 0003 point 9.3)', () => {
+describe('backup encryption (decision 0007 point 9.3)', () => {
   it('round-trips parts of every size, however the stream is cut', async () => {
     for (const length of [0, 1, 1000, FRAME_BYTES - 1, FRAME_BYTES, FRAME_BYTES + 1, 3 * FRAME_BYTES + 17]) {
       const plain = bytesOf(length)

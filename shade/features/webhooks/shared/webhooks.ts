@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 
 /*
- * Outgoing webhooks (decision 0010 point 20) as the admin and the API see them: the addresses an admin sets up on the
+ * Outgoing webhooks (decision 0013 point 16) as the admin and the API see them: the addresses an admin sets up on the
  * Webhooks screen, the events the plugins that are on can send there, and each address's delivery log. Browser-safe.
  */
 
@@ -15,14 +15,14 @@ export const WebhookEndpointInput = z.strictObject({
   events: z.array(WebhookEventKey).min(1).max(100),
   description: z.string().trim().max(200).optional(),
   enabled: z.boolean().optional(),
-  /** It may take the events sent only when asked: an entry's saved drafts (decision 0051). */
+  /** It may take the events sent only when asked: an entry's saved drafts (decision 0014). */
   sendDrafts: z.boolean().optional()
 })
 
 /** A change to an address, with its `updatedAt` as the form loaded it: a change on a form someone else saved since is refused. */
 export const UpdateWebhookEndpointInput = WebhookEndpointInput.extend({ baseUpdatedAt: BaseUpdatedAt })
 
-/** An event an address can take: a core feature's, or one of a plugin that is on (decision 0051). */
+/** An event an address can take: a core feature's, or one of a plugin that is on (decision 0014). */
 export interface WebhookEvent {
   /** Its full name. */
   key: string

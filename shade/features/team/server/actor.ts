@@ -5,7 +5,7 @@ import type { Actor } from '../shared/auth.ts'
 
 type TeamMemberRow = typeof teamMembers.$inferSelect
 
-/** The actor a team member acts as: their role, and their custom role when they are an editor (decision 0006). */
+/** The actor a team member acts as: their role, and their custom role when they are an editor (decision 0010). */
 export const actorOf = (teamMember: Pick<TeamMemberRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
   ({ id: teamMember.id, role: teamMember.role, name: teamMember.name, ...(teamMember.role === 'editor' && teamMember.customRole ? { customRole: teamMember.customRole } : {}) })
 

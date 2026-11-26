@@ -6,7 +6,7 @@ import type { EmailMessage } from '../../email/server/index.ts'
 import { providerStatus } from '../../providers/server/index.ts'
 
 /*
- * Notify's notification methods (decision 0049 point 9.6): the ways a notification reaches a person. Each notification method names the
+ * Notify's notification methods (decision 0002 point 9.6): the ways a notification reaches a person. Each notification method names the
  * provider behind it in the provider registry (`registerProviderSetup`: email, later an SMS or WhatsApp provider with
  * its first plugin), and is usable only while that provider is ready (configured and on). Email is the first notification method
  * (`email-method.ts`), the one a person needs no opt-in for: the plugin writes to the address they gave it. Every other

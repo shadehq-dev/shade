@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Personal data per person (decision 0018, known issue 2.7): everything SHADE and its plugins keep about one email
+ * Personal data per person (decision 0017, known issue 2.7): everything SHADE and its plugins keep about one email
  * address, to hand over (export) or delete when that person asks.
  */
 

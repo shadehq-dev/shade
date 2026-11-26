@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The kernel's part of an upgrade (decision 0002 point 6; decision 0049 point 9.2, batches B1 and B2): which migrations of
+The kernel's part of an upgrade (decision 0004 point 6; decision 0002 point 9.2, batches B1 and B2): which migrations of
 core and of every plugin the database lacks, the port for the backup before them, the history of upgrades, data
 migrations' registry and version rule, the upgrade plan and the order of an upgrade. Updating an
 instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups).
@@ -31,7 +31,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   UP1) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
   container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal. A row whose
-  SHADE or plugin versions changed asks for one rebuild (`updateRebuildReason`, decision 0002 point 5, batch UP3):
+  SHADE or plugin versions changed asks for one rebuild (`updateRebuildReason`, decision 0004 point 5, batch UP3):
   `start.ts` passes its reason to the rebuild trigger; none for the first start or a start that only migrated.
 - **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataMigration`, `DataMigrationBatch`, `DataMigrationInput`),
   registry (`registerDataMigration`, `registerPluginDataMigration`, `registeredDataMigration(s)`, `dataMigrationIds`) and version rule
@@ -43,7 +43,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
 - **The plan** (`plan.ts`): `upgradePlan(target, state)`, pure: the migrations the target will run, the plugins that will
   not fit (`shade` range, `requires`), the data migrations still open and the `contractAfter` marks that block, and
   `ready`; a plugin left out for its range is not there for those that require it. The update preview
-  (`features/upgrades`, batch UP1) and the native module (decision 0052 point 5) feed it.
+  (`features/upgrades`, batch UP1) and the native module (decision 0005 point 7) feed it.
 - **The order** (`order.ts`): the steps of an upgrade written once; `upgradeInOrder(steps)` runs the backup, core's
   migrations, the staged plugin packages' switch (`switchStaged`, batch UP2), the plugins' (load) and the history row,
   as `apps/api/src/bootstrap/start.ts` calls it; a container that doesn't migrate waits for the staged packages too

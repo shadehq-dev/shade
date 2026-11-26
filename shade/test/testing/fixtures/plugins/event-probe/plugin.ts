@@ -1,17 +1,17 @@
 import { definePlugin, emit, inTransaction } from '@shadestack/plugin-sdk/server'
 
 /**
- * A fixture of core's tests (decision 0010 point 20, 0051): a plugin that tells other systems about what happens, as
+ * A fixture of core's tests (decision 0013 point 16, 0014): a plugin that tells other systems about what happens, as
  * the webhook event `lead.received`, which `POST /lead` writes in a transaction, so it exists exactly when the change
  * commits. The browser tests install it for the webhooks screen, and for the Channels screen its channel message kind
- * `lead` (decision 0056); no instance ever has it.
+ * `lead` (decision 0013); no instance ever has it.
  */
 export default definePlugin({
   name: 'event-probe',
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin with an event for webhooks.',
-  // What it may do (decision 0008): its route, the webhook event, a kind of channel message, and email, optional, for
+  // What it may do (decision 0011): its route, the webhook event, a kind of channel message, and email, optional, for
   // the Plugins page's switch.
   capabilities: { http: {}, email: { need: 'optional' }, webhooks: {}, channels: { kinds: { lead: 'A lead came in' } } },
   emits: { 'lead.received': { description: 'A lead came in', external: true } },

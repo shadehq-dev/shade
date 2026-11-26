@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { forbidden } from '@shadestack/core/services'
 import { runExport, type ExportDeps } from '../../src/console/export.ts'
 
-/* `node console/export.mjs --content --out <file>|-` (decision 0003 point 11.12): content and settings, no people. */
+/* `node console/export.mjs --content --out <file>|-` (decision 0007 point 11.12): content and settings, no people. */
 describe('the export command', () => {
   const parts = { files: 6, collections: 2, entries: 14, media: 3, missingMedia: 0, plugins: ['website'] }
 

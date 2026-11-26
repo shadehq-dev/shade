@@ -11,7 +11,7 @@ definePageMeta({ can: 'audit.read' })
  * The audit log (known issue 3.6): who did what and when, newest first, searchable by summary and filterable by
  * person, action, days and where it came from (admin, API, AI, system). A row opens its details: the action, the
  * target and the extra data. Summaries are written by the server in English (decision 25). Admins only (`audit.read`).
- * Export (`audit.export`, decision 0019 point 12) takes the filters into a CSV or NDJSON file, after signing in again.
+ * Export (`audit.export`, decision 0018 point 12) takes the filters into a CSV or NDJSON file, after signing in again.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -50,7 +50,7 @@ const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
   ...(from.value ? [{ label: `${t('audit.filters.from')}: ${formatDay(from.value)}`, clear: () => (from.value = '') }] : []),
   ...(to.value ? [{ label: `${t('audit.filters.to')}: ${formatDay(to.value)}`, clear: () => (to.value = '') }] : [])
 ])
-// Exporting (decision 0019 point 12): the dialog takes the screen's filters as they are now.
+// Exporting (decision 0018 point 12): the dialog takes the screen's filters as they are now.
 const exporting = ref(false)
 const exportFilters = computed(() => ({
   ...(search.value.trim() ? { search: search.value.trim() } : {}),
@@ -69,7 +69,7 @@ const open = computed({
 })
 
 /**
- * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0008; recorded as such, never read from a name,
+ * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0011; recorded as such, never read from a name,
  * which anyone could choose), else the person's or token's name, else the system.
  */
 const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')

@@ -1,15 +1,15 @@
-// Bundles the API for production with esbuild (decision 0004): the server (`dist/server.mjs`) and the console
+// Bundles the API for production with esbuild (decision 0003): the server (`dist/server.mjs`) and the console
 // commands (`dist/console/<name>.mjs`). Workspace code is inlined; sharp and workerd (native) stay outside the bundle and are
 // installed next to it in the image.
-//   node scripts/build.mjs   → dist/server.mjs, dist/task-thread.mjs (thread tasks, decision 0010 point 26), dist/process-thread.mjs
-//                               (plugins' processes, decision 0010 point 16), dist/console/create-admin.mjs,
+//   node scripts/build.mjs   → dist/server.mjs, dist/task-thread.mjs (thread tasks, decision 0013 point 21), dist/process-thread.mjs
+//                               (plugins' processes, decision 0013 point 12), dist/console/create-admin.mjs,
 //                               dist/console/new-env-file.mjs, dist/console/restore.mjs, dist/console/export.mjs, dist/console/import.mjs, dist/console/maintenance.mjs,
 //                               dist/console/create-member.mjs, dist/console/create-token.mjs, dist/console/settings.mjs,
 //                               dist/console/rotate-secrets.mjs, dist/console/doctor.mjs, dist/console/update-preview.mjs, dist/console/install.mjs,
-//                               dist/console/migrate.mjs, dist/console/status.mjs, dist/console/schema.mjs, and SHADE's licence beside them (decision 0020): LICENSE,
+//                               dist/console/migrate.mjs, dist/console/status.mjs, dist/console/schema.mjs, and SHADE's licence beside them (decision 0005): LICENSE,
 //                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
-// Server packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
+// Server packages (decision 0011) run on the API's own SDK, zod and drizzle: the server is built together with
 // one file per shared module (`shared-modules/<name>.mjs`, src/plugins/plugin-modules.ts), with code
 // splitting, so those files and the server share one copy of everything (`chunks/`). `rotate-secrets` loads the
 // trusted plugins to run their `onSecretsRotated`, so it is built with the server too and shares that copy.

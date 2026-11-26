@@ -11,7 +11,7 @@ import { recordError } from '../../errors/server/index.ts'
 import { eventTopicsOf, type RealtimeEventTopics } from './event-topics.ts'
 
 /**
- * Two-way connections with visitors (decision 0011 point 21), realtime's sockets channel (decision 0049 point 9.1): a
+ * Two-way connections with visitors (decision 0014 point 15), realtime's sockets channel (decision 0002 point 9.1): a
  * trusted plugin's manifest part `realtime` declares `sockets`, WebSocket
  * routes under `/api/v1/account/<plugin>/…`, served by the public container role (`apps/api/src/http/sockets.ts`, the
  * only place that knows the WebSocket library). A visitor's page sends `{ type, data }` messages, each checked against
@@ -19,7 +19,7 @@ import { eventTopicsOf, type RealtimeEventTopics } from './event-topics.ts'
  * topic, which every container passes on to its own connections through Redis.
  */
 
-/** What a connection may do and how long it lives (decision 0011 points 21.3 and 21.5). */
+/** What a connection may do and how long it lives (decision 0014 points 15.3 and 15.5). */
 export const SOCKET_LIMITS = {
   /** A message in either direction, as JSON text, in bytes. */
   messageBytes: 64 * 1024,
@@ -84,7 +84,7 @@ export interface SocketConnection {
   close: () => void
 }
 
-/** A plugin's WebSocket route (`realtime.sockets` in the manifest, decision 0011 point 21). */
+/** A plugin's WebSocket route (`realtime.sockets` in the manifest, decision 0014 point 15). */
 export interface PluginSocket {
   /** Under `/api/v1/account/<plugin>`, as a route's: `/rooms/:room`. */
   path: string
@@ -119,16 +119,16 @@ export interface PluginSocket {
   message: (ctx: ServiceContext, message: SocketMessage, connection: SocketConnection) => Promise<void> | void
 }
 
-/** The manifest part `realtime` (decision 0049 point 9.1): realtime's sockets channel. */
+/** The manifest part `realtime` (decision 0002 point 9.1): realtime's sockets channel. */
 export interface PluginRealtime {
   /**
-   * Two-way connections with visitors (decision 0011 point 21), trusted plugins only: WebSocket routes under
+   * Two-way connections with visitors (decision 0014 point 15), trusted plugins only: WebSocket routes under
    * `/api/v1/account/<plugin>/…` with a schema per message type. Needs the `realtime` capability (the consent lists each
    * socket apart from the routes' updates); an untrusted plugin with this part is refused.
    */
   sockets?: readonly PluginSocket[]
   /**
-   * Events that change the answers of its routes (decision 0051): each event's name with the topics it changes
+   * Events that change the answers of its routes (decision 0014): each event's name with the topics it changes
    * (`event => `order:${event.subject.id}``), told to the pages that keep them right after the event's change commits.
    */
   events?: Record<string, RealtimeEventTopics>
@@ -137,7 +137,7 @@ export interface PluginRealtime {
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
-    /** Realtime's sockets channel (decision 0049 point 9.1); the updates channel is a route's own `realtime`. */
+    /** Realtime's sockets channel (decision 0002 point 9.1); the updates channel is a route's own `realtime`. */
     realtime?: PluginRealtime
   }
 }
@@ -177,7 +177,7 @@ export function socketEnvelope(type: string, data?: unknown): string {
  * to a room, or to one account (`account:<id>`). Only from the plugin's own context, with the `realtime` capability; the message
  * is JSON of at most 64 KB. Nothing says who is listening: topics are the plugin's, and each connection was let in by
  * the plugin's own `topics`. Redis being away fails with UNAVAILABLE, since a message lost is not asked for again.
- * In the change's transaction (`inTransaction`) it goes once that commits, as a realtime update does (decision 0011 point 21): a
+ * In the change's transaction (`inTransaction`) it goes once that commits, as a realtime update does (decision 0014 point 15): a
  * message carries its data, so visitors never see a change that rolls back. Without Redis it fails before the change;
  * a publish that fails after the commit is in the error log, and the change stays.
  */
@@ -236,7 +236,7 @@ export function realtimeProblems(plugin: ShadePlugin, problems: string[]): void 
   eventTopicProblems(part.events, problems)
 }
 
-/** What is wrong with `realtime.events` (decision 0051): full event names, each with a function giving its topics. */
+/** What is wrong with `realtime.events` (decision 0014): full event names, each with a function giving its topics. */
 function eventTopicProblems(events: unknown, problems: string[]): void {
   if (events === undefined) return
   if (!isPlainObject(events)) {
@@ -249,7 +249,7 @@ function eventTopicProblems(events: unknown, problems: string[]): void {
   }
 }
 
-/** What is wrong with `realtime.sockets` (decision 0011 point 21). */
+/** What is wrong with `realtime.sockets` (decision 0014 point 15). */
 function socketProblems(plugin: ShadePlugin, sockets: unknown, problems: string[]): void {
   if (sockets === undefined) return
   if (!Array.isArray(sockets)) {

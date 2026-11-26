@@ -64,12 +64,12 @@ import { routes } from '../http/router.ts'
  * site are refused first (CSRF, login CSRF), then `ctx` is set from the session; services decide what a missing
  * actor may do (sign-in accepts it, everything else answers 401). Every group starts with the body size limit.
  *
- * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
+ * Two kinds of group (decision 0010 point 14): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
  * signing in and a person's own account, the team, roles and tokens, accounts' accounts, the client's programs,
  * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
- * core feature (webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
+ * core feature (webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0003 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -116,7 +116,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/audit', team.audit)
     .get('/audit/actions', team.auditActions)
 
-  // Team groups (decision 0006 point 17), and the groups of an entry: admins only.
+  // Team groups (decision 0010 point 19), and the groups of an entry: admins only.
   personal.get('/team/groups', groups.index)
     .post('/team/groups', groups.store)
     .patch('/team/groups/:id', groups.update)
@@ -128,7 +128,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.post('/collections/:slug/:id/preview', previews.entry)
     .delete('/previews/shares/:id', previews.revoke)
 
-  // Roles (decision 0006, decision 0050): custom and plugin roles, the built-in ones read only, and "why can't they".
+  // Roles (decision 0010, decision 0010): custom and plugin roles, the built-in ones read only, and "why can't they".
   personal.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
     .get('/roles/built-in', roles.builtIn)
@@ -138,7 +138,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/roles/:key', roles.destroy)
 
   // Settings, languages, data sources. (A website's theme, layout previews, builds, pages and redirects
-  // are the website plugin's routes since decision 0013.)
+  // are the website plugin's routes since decision 0012.)
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
@@ -147,40 +147,40 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/settings/features/:name', settings.switchFeature)
     .post('/settings/features/:name/resume', settings.resumeFeature)
     .get('/languages', settings.languages)
-  // The places of the business (decision 0055 point 7.3): read with settings.read, changed with settings.update.
+  // The places of the business (decision 0002 point 21.3): read with settings.read, changed with settings.update.
   api.group({ prefix: '/locations' }, group => group
     .get('', locations.index)
     .post('', locations.store)
     .put('/:id', locations.update)
     .delete('/:id', locations.destroy))
-  // VAT (decision 0055 point 7.6): the business's rates and the VIES switch (settings.update), the One-Stop-Shop report (settings.read).
+  // VAT (decision 0002 point 21.6): the business's rates and the VIES switch (settings.update), the One-Stop-Shop report (settings.read).
   api.group({ prefix: '/tax' }, group => group
     .get('/rates', tax.rates)
     .put('/rates', tax.setRate)
     .put('/vies', tax.setVies)
     .get('/oss', tax.oss))
-  // Maintenance mode (decision 0002 point 16): the banner and Settings read it; only an admin switches it, never with a token.
+  // Maintenance mode (decision 0004 point 14): the banner and Settings read it; only an admin switches it, never with a token.
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
 
-  // Building the search index again (decision 0005 point 12.4): its button and progress in Settings, admins only.
+  // Building the search index again (decision 0008 point 12.4): its button and progress in Settings, admins only.
   api.group({ prefix: '/search', middleware: [featureOn('search')] }, group => group
     .get('/rebuild', search.rebuildStatus)
     .post('/rebuild', search.rebuild))
 
-  // Frontends besides SHADE's own site (decision 0017).
+  // Frontends besides SHADE's own site (decision 0016).
   api.get('/frontends', frontends.index)
     .post('/frontends', frontends.store)
     .put('/frontends/:id', frontends.update)
     .delete('/frontends/:id', frontends.destroy)
-  // Purging the caches in front of what SHADE serves (decision 0017 point 11): admins add, test and remove targets;
+  // Purging the caches in front of what SHADE serves (decision 0016 point 11): admins add, test and remove targets;
   // Clear cache now for those who may rebuild.
   api.get('/purge-targets', purgeTargets.index)
     .post('/purge-targets', purgeTargets.store)
     .post('/purge-targets/clear', purgeTargets.clear)
     .post('/purge-targets/:id/test', purgeTargets.test)
     .delete('/purge-targets/:id', purgeTargets.destroy)
-  // A frontend's builder reports a build with a build token (decision 0017 point 11.2), as the website's builder does.
+  // A frontend's builder reports a build with a build token (decision 0016 point 11.2), as the website's builder does.
   routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('content'), rateLimit(LIMITS.buildReport)] })
     .post('/:id/builds/report', purgeTargets.report)
 
@@ -205,7 +205,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
     .post('', untrustedPlugins.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedPlugins.install)
 
-  // Server packages (up to 10 MB; decision 0007): the same checks, with their own size limit.
+  // Server packages (up to 10 MB; decision 0011): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
@@ -213,7 +213,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/batch/check', pluginPackages.filesLimit, pluginPackages.checkMany)
     .post('/batch', pluginPackages.filesLimit, pluginPackages.installMany)
 
-  // Server packages for an admin to approve (decision 0007 point 6), only while the operator switched approvals on
+  // Server packages for an admin to approve (decision 0011 point 6), only while the operator switched approvals on
   // (SHADE_PLUGIN_APPROVAL): otherwise none of /api/plugins/approvals exists. Uploads have the server packages' limit.
   if (config.pluginApprovals) {
     routes(app, { prefix: '/api/plugins/approvals', middleware: [browser, withSession()] })
@@ -239,14 +239,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
-  // Who else has an entry open (decision 0010 point 24): team members' sessions only, never a token, read without
+  // Who else has an entry open (decision 0014 point 11): team members' sessions only, never a token, read without
   // extending them (an open editor sends these by itself); part of the realtime feature, so not found while it is off.
   routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [featureOn('realtime'), limit, browser, withSession({ background: true })] })
     .get('', presence.show)
     .post('', presence.heartbeatLimit, presence.heartbeat)
     .delete('', presence.leave)
 
-  // The trash (decision 0005 point 14): deleting an entry or a media item above moves it here.
+  // The trash (decision 0008 point 14): deleting an entry or a media item above moves it here.
   api.group({ prefix: '/trash' }, group => group
     .get('', trash.index)
     .delete('', trash.empty)
@@ -257,19 +257,19 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
-  // Untrusted plugins (decision 0007), under the area's name `untrusted`.
+  // Untrusted plugins (decision 0011), under the area's name `untrusted`.
   api.group({ prefix: '/plugins/untrusted' }, group => group
     .get('/settings', untrustedPlugins.settings)
     .put('/settings', untrustedPlugins.updateSettings)
     .get('/pages', untrustedPlugins.pages)
     .get('/:name/pages/:slug', untrustedPlugins.page)
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
-  // Removing one and exporting its data: session only, never a token (decision 0006 point 12).
+  // Removing one and exporting its data: session only, never a token (decision 0010 point 14).
   personal.group({ prefix: '/plugins/untrusted' }, group => group
     .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
     .get('/:name/export', untrustedPlugins.exportData))
 
-  // Plugins' OAuth2 connections (decision 0049 point 9.9, batch C2): session only, never a token, since a connection
+  // Plugins' OAuth2 connections (decision 0002 point 9.9, batch C2): session only, never a token, since a connection
   // is bound to the session that started it. The callback is the instance's one redirect address.
   personal.group({ prefix: '/plugins/oauth' }, group => group
     .get('/callback', pluginOAuth.callback)
@@ -277,7 +277,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:plugin/:provider/start', pluginOAuth.start)
     .delete('/:plugin/:provider/:account', pluginOAuth.disconnect))
 
-  // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
+  // Server packages (decision 0011), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/plugins/packages' }, group => group
     .get('', pluginPackages.index)
     .get('/admin', pluginPackages.admin)
@@ -288,19 +288,19 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/kept', pluginPackages.switchKept)
     .get('/:name/:version/*', pluginPackages.file))
 
-  // The first-run plugin step from the operator's catalogue (decision 0007 point 10): its purposes and packages, a
+  // The first-run plugin step from the operator's catalogue (decision 0011 point 10): its purposes and packages, a
   // package's file for the usual install routes, and ending the step.
   personal.group({ prefix: '/plugins/setup' }, group => group
     .get('', pluginSetup.show)
     .get('/packages/:name', pluginSetup.file)
     .post('/finish', pluginSetup.finish))
 
-  // Each plugin's capabilities (decision 0008): their states, and an admin's switch of an optional one.
+  // Each plugin's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/plugins/capabilities' }, group => group
     .get('/:name', pluginCapabilities.show)
     .put('/:name/:capability', pluginCapabilities.update))
 
-  // The approval flow (decision 0007 point 6): pending packages and their checks, signing in again, approving,
+  // The approval flow (decision 0011 point 6): pending packages and their checks, signing in again, approving,
   // discarding and revoking. Only while the operator switched approvals on.
   if (config.pluginApprovals) {
     personal.group({ prefix: '/plugins/approvals' }, group => group
@@ -313,35 +313,35 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
       .delete('/:id', pluginApprovals.revoke))
   }
 
-  // The instance's trust (decision 0007): its trusted keys, approvals, untrusted plugins allowed, and counts.
+  // The instance's trust (decision 0011): its trusted keys, approvals, untrusted plugins allowed, and counts.
   api.get('/plugins/trust', pluginTrust.show)
 
-  // Plugins' processes (decision 0010 point 16): their state on every worker, and an admin's Restart.
+  // Plugins' processes (decision 0013 point 12): their state on every worker, and an admin's Restart.
   api.group({ prefix: '/plugins/processes' }, group => group
     .get('', pluginProcesses.index)
     .post('/:name/:process/restart', pluginProcesses.restart))
 
-  // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
+  // Plugins' health (decision 0013 point 19): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
 
-  // Plugins' calls out and the limits on them (decision 0008 point 3): the use beside the breakers, and an admin's tighter limit.
+  // Plugins' calls out and the limits on them (decision 0011 point 13): the use beside the breakers, and an admin's tighter limit.
   api.group({ prefix: '/plugins/outbound' }, group => group
     .get('', outboundCalls.index)
     .put('', outboundCalls.update))
 
-  // The core features' health and pausing (decision 0004 point 20.6).
+  // The core features' health and pausing (decision 0003 point 20.6).
   api.get('/features/health', featureHealth.index)
-  // The background data migrations (decision 0002 point 6.1): their progress on Settings, with Pause, Resume and Retry.
+  // The background data migrations (decision 0004 point 6.1): their progress on Settings, with Pause, Resume and Retry.
   api.get('/data-migrations', dataMigrations.index)
     .post('/data-migrations/:id/pause', dataMigrations.pause)
     .post('/data-migrations/:id/resume', dataMigrations.resume)
     .post('/data-migrations/:id/retry', dataMigrations.retry)
 
-  // The outside services SHADE stopped calling for a while, and "Try now" (decision 0019 point 13.10).
+  // The outside services SHADE stopped calling for a while, and "Try now" (decision 0018 point 13.10).
   api.get('/outside-services', outsideServices.index)
     .post('/outside-services/retry', outsideServices.retry)
 
-  // The client's programs (decision 0002 point 14): declarations, approving one after signing in again, and revoking; with a
+  // The client's programs (decision 0006 point 2): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.
   personal.group({ prefix: '/programs' }, group => group
     .get('', programs.index)
@@ -356,7 +356,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:name/logs', programs.logs)
     .get('/:name/metrics', programs.metrics))
 
-  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
+  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0011).
   api.group({ prefix: '/plugins/catalog' }, group => group
     .get('', pluginCatalog.index)
     .get('/switches', pluginCatalog.switches)
@@ -367,12 +367,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/:name/settings', pluginCatalog.updateSettings)
     .get('/:name/impact', pluginCatalog.impact)
     .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff))
-  // Exporting a plugin's data and uninstalling it: session only, never a token (decision 0006 point 12).
+  // Exporting a plugin's data and uninstalling it: session only, never a token (decision 0010 point 14).
   personal.group({ prefix: '/plugins/catalog' }, group => group
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
 
-  // Changing the email settings decides where password links go: session only, never a token (decision 0006 point 12).
+  // Changing the email settings decides where password links go: session only, never a token (decision 0010 point 14).
   personal.put('/email/settings', email.updateSettings)
   api.get('/email/settings', email.settings)
     .post('/email/test', email.test)
@@ -385,7 +385,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/email/webhook/renew', email.renewWebhook)
     .get('/email/templates', email.templates)
     .post('/email/templates/:id/test', email.testTemplate)
-  // The wording of core's emails, a reset or sign-in link's among them: session only, never a token (decision 0006 point 12).
+  // The wording of core's emails, a reset or sign-in link's among them: session only, never a token (decision 0010 point 14).
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
 
@@ -404,7 +404,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/organisations', organisations.ofAccount)
     .delete('/:id', accounts.destroy))
 
-  // Organisations (decision 0054 point 8): session only, as the accounts are.
+  // Organisations (decision 0009 point 28): session only, as the accounts are.
   personal.group({ prefix: '/organisations' }, group => group
     .get('', organisations.index)
     .post('', organisations.create)
@@ -417,12 +417,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/:id/members/:account', organisations.changeMember)
     .delete('/:id/members/:account', organisations.removeMemberOf))
 
-  // Contacts, the People screen (decision 0053 point 6): session only, as the accounts are.
+  // Contacts, the People screen (decision 0002 point 24): session only, as the accounts are.
   personal.group({ prefix: '/contacts' }, group => group
     .get('', contacts.index)
     .get('/:id', contacts.show))
 
-  // Outgoing webhooks (decision 0010 point 20): the addresses events go to, and each one's delivery log.
+  // Outgoing webhooks (decision 0013 point 16): the addresses events go to, and each one's delivery log.
   api.group({ prefix: '/webhooks', middleware: [featureOn('webhooks')] }, group => group
     .get('/events', webhooks.events)
     .get('', webhooks.index)
@@ -432,7 +432,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/deliveries', webhooks.deliveries)
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
-  // Channels (decision 0056): the team's chats plugins' messages go to, a test message, each one's delivery log.
+  // Channels (decision 0013): the team's chats plugins' messages go to, a test message, each one's delivery log.
   api.group({ prefix: '/channels' }, group => group
     .get('/kinds', channels.kinds)
     .get('', channels.index)
@@ -443,7 +443,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/deliveries', channels.deliveries)
     .post('/:id/deliveries/:delivery/resend', channels.resend))
 
-  // Dashboard layouts (decision 0009 point 22): the signed-in team member's own, and the instance default.
+  // Dashboard layouts (decision 0012 point 22): the signed-in team member's own, and the instance default.
   api.get('/dashboard/edited-lately', dashboard.editedLately)
     .get('/dashboard/layout', dashboard.show)
     .put('/dashboard/layout', dashboard.update)
@@ -455,53 +455,53 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/retention/run', retention.run)
 
   // Session only (review F2): finding what is kept about a person is an export of their data, and erasing takes their
-  // user account with it; neither is for a token, as no bulk export is (decision 0006 point 12).
+  // user account with it; neither is for a token, as no bulk export is (decision 0010 point 14).
   personal.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
-    // Proof of consent (decision 0018 point 6): a visitor's receipts by the id their banner showed them, session only too.
+    // Proof of consent (decision 0017 point 6): a visitor's receipts by the id their banner showed them, session only too.
     .post('/consent/receipts/find', consent.findReceipts)
     .post('/consent/receipts/erase', consent.eraseReceipts)
   // The banner configurations the site has had (admins).
   api.get('/consent/configurations', consent.configurations)
 
-  // The error log and security alerts (decision 0019). Plugins' admin parts that failed in an editor's browser
-  // (decision 0019): any signed-in editor, 16 KB, 30 per account in ten minutes.
+  // The error log and security alerts (decision 0018). Plugins' admin parts that failed in an editor's browser
+  // (decision 0018): any signed-in editor, 16 KB, 30 per account in ten minutes.
   api.post('/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   api.get('/errors', errors.index)
     .put('/errors/:id/resolved', errors.resolve)
     .get('/errors/alerts', errors.alerts)
     .get('/errors/alert-rules', errors.alertRules)
     .patch('/errors/alert-rules', errors.updateRules)
-    // The event bus's deliveries that gave up, and sending one again (decision 0051 point 4).
+    // The event bus's deliveries that gave up, and sending one again (decision 0014 point 4).
     .get('/errors/deliveries', errors.deliveries)
     .post('/errors/deliveries/:id/resend', errors.resendDelivery)
-  // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
+  // Whether a worker container answers (decision 0004 point 3): every admin screen asks.
   api.get('/health/worker', health.backgroundWork)
-  // When the last good backup and restore rehearsal were (decision 0003 point 9.8): admins.
+  // When the last good backup and restore rehearsal were (decision 0007 point 9.8): admins.
   api.get('/health/backups', health.backups)
-  // The System status page (decision 0019 point 11.8): admins.
+  // The System status page (decision 0018 point 11.8): admins.
   api.get('/status', systemStatus.show)
-  // Whether APP_SECRET is being rotated and what is left to seal again (decision 0003 point 12): admins.
+  // Whether APP_SECRET is being rotated and what is left to seal again (decision 0007 point 12): admins.
   api.get('/health/secrets', health.secrets)
-  // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0003 point 9).
+  // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0007 point 9).
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)
     .post('/backups/run', backups.run)
-  // The backups an admin may download (decision 0003 point 10): admins; session only, never a token.
+  // The backups an admin may download (decision 0007 point 10): admins; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
-  // Settings, Updates (decision 0002 point 6): the update history, the update notice (batch UP3) and the preview from a
+  // Settings, Updates (decision 0004 point 6): the update history, the update notice (batch UP3) and the preview from a
   // release file. Admins; session only.
   personal.get('/upgrades', upgrades.history)
     .get('/upgrades/notice', upgrades.notice)
     .post('/upgrades/preview', upgrades.preview)
-  // Taking a copy of the instance's data, of each kind (decision 0003 point 10: a backup, the instance export of point 11
-  // and the audit log export of decision 0019 point 12): admins, signed in again; session only, never a token.
+  // Taking a copy of the instance's data, of each kind (decision 0007 point 10: a backup, the instance export of point 11
+  // and the audit log export of decision 0018 point 12): admins, signed in again; session only, never a token.
   personal.get('/instance/data/:kind/factors', takeData.factors)
     .post('/instance/data/:kind/options', takeData.passkeyOptions)
     .post('/instance/data/:kind/confirm', takeData.confirm)
     .post('/instance/data/:kind', takeData.take)
     .post('/instance/data/:kind/result', takeData.result)
-  // The About screen: SHADE's version, licence and NOTICE (decision 0020).
+  // The About screen: SHADE's version, licence and NOTICE (decision 0005).
   api.get('/about', about.show)
 
   // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,

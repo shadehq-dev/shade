@@ -1,6 +1,6 @@
 /*
- * What a call out can end in besides an answer (`kernel/outbound.ts`, decision 0008 point 3): a refusal by the rules,
- * or a failure of a call that was allowed, a breaker's `open` among them (`kernel/breaker.ts`, decision 0019 point 13). Apart
+ * What a call out can end in besides an answer (`kernel/outbound.ts`, decision 0011 point 13): a refusal by the rules,
+ * or a failure of a call that was allowed, a breaker's `open` among them (`kernel/breaker.ts`, decision 0018 point 13). Apart
  * from `outbound.ts` so the breaker can throw them without importing the connection code.
  */
 
@@ -30,9 +30,9 @@ export class OutboundRefusal extends Error {
 
 /**
  * Why a call that was allowed did not give an answer: too slow, too large, a host not found, no connection, or not
- * made at all because the host's breaker is open after repeated failures (`open`, decision 0019 point 13; `retryAt` says when
- * SHADE calls it again), or refused at once because the plugin is over its limit for the host (`throttled`, decision 0008
- * point 3; `retryAt` says when the window ends).
+ * made at all because the host's breaker is open after repeated failures (`open`, decision 0018 point 13; `retryAt` says when
+ * SHADE calls it again), or refused at once because the plugin is over its limit for the host (`throttled`, decision 0011
+ * point 13; `retryAt` says when the window ends).
  */
 export type OutboundFailureReason = 'timeout' | 'size' | 'unresolved' | 'connection' | 'open' | 'throttled'
 
@@ -63,7 +63,7 @@ export class OutboundFailure extends Error {
 /** The scheme and host of an address, for messages: never its path or query. */
 export const targetOf = (url: URL) => `${url.protocol}//${url.host}`
 
-/** The host an address points to, for a span (decision 0019 point 11.3): never its path, query or credentials; `invalid` for what isn't an address. */
+/** The host an address points to, for a span (decision 0018 point 11.3): never its path, query or credentials; `invalid` for what isn't an address. */
 export function hostOf(input: string | URL): string {
   try {
     return new URL(String(input)).hostname

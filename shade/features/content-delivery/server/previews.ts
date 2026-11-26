@@ -20,8 +20,8 @@ import { previewSetsOf, type PreviewSet } from './preview-sets.ts'
 import { previewShares } from './previews.sql.ts'
 
 /*
- * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; decisions 0013 point 14 and
- * 0017 point 3; sets E4 point 4). A team member makes a link to a frontend's preview route (`<origin><previewPath>?token=…`)
+ * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; decisions 0012 point 31 and
+ * 0016 point 3; sets E4 point 4). A team member makes a link to a frontend's preview route (`<origin><previewPath>?token=…`)
  * that shows an entry's version, a draft too, or a whole set (a plugin's, such as the editorial plugin's releases), in
  * the content API's published shapes (`GET /api/v1/content/preview`). A set is read
  * from its owner (`preview-sets.ts`: a plugin's `previewSets`) at every read, as the link's maker.

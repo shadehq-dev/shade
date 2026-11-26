@@ -5,7 +5,7 @@ import { readJournal } from '../../../kernel/upgrades/migrations.ts'
 import { MAX_RELEASE_FILE_BYTES, OperatorSteps, ReleaseFile } from '../shared/release.ts'
 
 /*
- * Making and reading the release file (decision 0002 point 6, batch UP1; `shared/release.ts`). A release makes it from
+ * Making and reading the release file (decision 0004 point 6, batch UP1; `shared/release.ts`). A release makes it from
  * the checkout or the image (`pnpm release-file`); the update preview reads one an admin uploads, untrusted.
  */
 

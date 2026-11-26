@@ -11,7 +11,7 @@ import { defineTool, type McpToolSpec } from './spec.ts'
 /*
  * Core's tools the AI can call. AI actors are `ai`-role users: reads plus drafts only. Write tools save drafts, so AI
  * edits are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes. Plugins add
- * their own through the `mcp` feature part: the website plugin's page and component tools (decision 0013).
+ * their own through the `mcp` feature part: the website plugin's page and component tools (decision 0012).
  */
 
 /** What the model needs of an image: enough to pick one and to look at it, not storage internals. */
@@ -31,7 +31,7 @@ const fieldInfo = (field: { name: string, kind: string, label: string, options?:
 
 export const listDataSourcesTool = defineTool({
   name: 'list_data_sources',
-  description: 'List the data sources a page can show (decision 0005): the name of each source (for `source`), its settings (for `parameters`) and the fields of its items (for bindings).',
+  description: 'List the data sources a page can show (decision 0008): the name of each source (for `source`), its settings (for `parameters`) and the fields of its items (for bindings).',
   action: 'content.read',
   readOnly: true,
   input: z.object({}),
@@ -112,7 +112,7 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
 
 /**
  * Whether MCP may never reach `action`, whatever the ai role's grants become: what an AI team member may never hold
- * (`CEILINGS.ai`: the `admin` and `never-ai` classes, decision 0050 point 4), which includes publishing and deleting
+ * (`CEILINGS.ai`: the `admin` and `never-ai` classes, decision 0010 point 4), which includes publishing and deleting
  * any collection's entries, uploads, settings, rebuilds and releases.
  */
 export function isMcpForbidden(action: string): boolean {

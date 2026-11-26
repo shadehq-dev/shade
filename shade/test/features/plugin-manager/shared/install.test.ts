@@ -5,7 +5,7 @@ import type { PluginPackageSummary } from '../../../../features/plugin-manager/s
 import type { PluginConsent } from '../../../../features/plugin-manager/shared/untrusted.ts'
 
 /*
- * One install screen for every way a plugin arrives (decision 0008 point 2, batch B4b of decision 0049): a server
+ * One install screen for every way a plugin arrives (decision 0011 point 12, batch B4b of decision 0002): a server
  * package signed by a trusted key, one an admin approves, and a sandbox package read as one consent.
  */
 

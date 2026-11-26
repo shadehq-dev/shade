@@ -5,7 +5,7 @@ import { useBreakers } from '../../../../../kernel/breaker.ts'
 import type { OutboundRequest, OutboundSeams } from '../../../../../kernel/outbound.ts'
 
 /*
- * The Fastly driver against Fastly's documented purge API (decision 0017 point 11.5), on a fake Fastly at the network's
+ * The Fastly driver against Fastly's documented purge API (decision 0016 point 11.5), on a fake Fastly at the network's
  * seam: https://www.fastly.com/documentation/reference/api/purging/ (the endpoints, `Fastly-Key`, at most 256 keys a
  * batch), https://github.com/fastly/fastly-js/blob/main/docs/PurgeApi.md (a URL without its scheme) and
  * https://www.fastly.com/documentation/reference/api/ (429 over a limit; 401 for a token that no longer works).
@@ -29,7 +29,7 @@ const seams: OutboundSeams = {
 
 const purge = (request: Partial<PurgeRequest>) => fastly.purge({ cdnId: SERVICE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
 
-describe('the Fastly purge driver (decision 0017 point 11.5)', () => {
+describe('the Fastly purge driver (decision 0016 point 11.5)', () => {
   beforeEach(() => {
     useBreakers(null)
     calls.length = 0

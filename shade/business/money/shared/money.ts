@@ -1,5 +1,5 @@
 /*
- * Money for plugins (decision 0018 point 9, experimental in decision 0009): a money amount (`Money`, made by `money`) is
+ * Money for plugins (decision 0002 point 25, experimental in decision 0012): a money amount (`Money`, made by `money`) is
  * an integer of the currency's minor units with its ISO 4217 currency. Never a float: 12,50 euro is
  * `money(1250, 'EUR')`, `{ amount: 1250, currency: 'EUR' }`.
  * Browser-safe: plain integers, BigInt for the exact products and `Intl` for the currency's digits and its writing.

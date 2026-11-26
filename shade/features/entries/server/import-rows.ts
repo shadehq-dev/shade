@@ -12,7 +12,7 @@ import { translationSchema, writeTranslations, type Translations } from './trans
 import { assertReferencesExist, underData, validateData } from './validate.ts'
 
 /*
- * Loading a content export's entries into an empty instance (decision 0003 point 11.12), the other half of
+ * Loading a content export's entries into an empty instance (decision 0007 point 11.12), the other half of
  * `exportEntriesPage`: ids, status and times kept, the published version and the draft as two versions (only the
  * current ones were exported). Relations are foreign keys, and entries point at each other (pages at parts, posts at
  * posts), so it runs in two passes over every collection: `importEntryShell` writes each entry with its relations empty,

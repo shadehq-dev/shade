@@ -6,7 +6,7 @@ import { createdAt, id } from '../../../kernel/db/columns.ts'
 const tstzrange = customType<{ data: string, driverData: string }>({ dataType: () => 'tstzrange' })
 
 /**
- * Where a hold is in its life (decision 0055 point 7.5):
+ * Where a hold is in its life (decision 0002 point 21.5):
  * - `held`: counts until `expires_at`, then no more (the sweep marks it `expired`);
  * - `confirmed`: counts with no end, until it is released (a booked time, a sold ticket);
  * - `taken`: confirmed, and the plugin took what it held out of its own count in the same transaction (stock sold):
@@ -16,7 +16,7 @@ const tstzrange = customType<{ data: string, driverData: string }>({ dataType: (
 export const holdStatusEnum = pgEnum('hold_status', ['held', 'confirmed', 'taken', 'released', 'expired'])
 
 /*
- * Holds (decision 0055 point 7.5): N of a plugin's resource until an expiry, or a time range of it. Holds keep no
+ * Holds (decision 0002 point 21.5): N of a plugin's resource until an expiry, or a time range of it. Holds keep no
  * catalogue of resources: a plugin names its own (`sku:ABC`, `calendar:default`) and gives the capacity with each hold,
  * from its own data. A hold is taken under a lock per resource after counting what is held, so the last place is
  * never held twice.
@@ -58,13 +58,13 @@ export const holds = pgTable('holds', {
 ])
 
 /**
- * Where a claim on a waitlist is (decision 0055 point 7.5): `waiting` in line; `offered` a hold that expires
+ * Where a claim on a waitlist is (decision 0002 point 21.5): `waiting` in line; `offered` a hold that expires
  * (`offer_hold_id`); `accepted` when that hold was confirmed; `withdrawn` by the plugin; `lapsed` when the offer ran out.
  */
 export const holdClaimStatusEnum = pgEnum('hold_claim_status', ['waiting', 'offered', 'accepted', 'withdrawn', 'lapsed'])
 
 /*
- * Waitlists (decision 0055 point 7.5): ordered claims on a plugin's resource, or on a time range of it, by one holder
+ * Waitlists (decision 0002 point 21.5): ordered claims on a plugin's resource, or on a time range of it, by one holder
  * each. When room comes free, the plugin offers it to the first claims in line (`offerNext`): each gets a hold that
  * expires, which the claimant accepts or lets lapse.
  */

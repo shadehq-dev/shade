@@ -15,7 +15,7 @@
 !shade
 !packages/svg
 !deploy/server
-# The operator steps of every release: the image builds its release file from them (decision 0002 point 6).
+# The operator steps of every release: the image builds its release file from them (decision 0004 point 6).
 !docs/releases/operator-steps.json
 **/node_modules
 **/.nuxt

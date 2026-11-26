@@ -1,5 +1,5 @@
 /*
- * Who else has an entry open (decision 0010 point 24): what the entry editor and the API share. The server's side is
+ * Who else has an entry open (decision 0014 point 11): what the entry editor and the API share. The server's side is
  * `server/presence.ts`.
  */
 

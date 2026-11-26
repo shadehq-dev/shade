@@ -9,7 +9,7 @@ import type { EmailSettings } from '../../../../../features/email/shared/email.t
 import { testContext } from '../../../../testing/context.ts'
 
 /*
- * The email settings as stored and the driver they choose (decision 0010 point 29): shared by sending and the bounces.
+ * The email settings as stored and the driver they choose (decision 0013 point 22): shared by sending and the bounces.
  */
 describe('the chosen email driver', () => {
   let test: TestDatabase

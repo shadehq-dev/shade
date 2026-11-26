@@ -1,4 +1,4 @@
-// Version arithmetic for the SDK contract (decision 0009): used by the plugin warnings in `contract.ts` and SHADE's own
+// Version arithmetic for the SDK contract (decision 0012): used by the plugin warnings in `contract.ts` and SHADE's own
 // release guards in `contract-guards.ts`. Not an entry point.
 
 export type Version = [number, number, number]
@@ -16,7 +16,7 @@ export function compareVersions(a: string, b: string): number {
 
 /**
  * The first version a name deprecated in `version` may be gone in: the next minor; from 1.0 the next major, but the
- * next minor still for an experimental name (decision 0009 point 6).
+ * next minor still for an experimental name (decision 0012 point 6).
  */
 export function earliestRemoval(version: string, experimental = false): string {
   const [major, minor] = parseVersion(version) ?? [0, 0, 0]

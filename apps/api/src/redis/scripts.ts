@@ -1,5 +1,5 @@
 /*
- * The Lua scripts of the Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): each runs atomically
+ * The Lua scripts of the Redis driver (decision 0007 point 3; plugin platform design §4.2, §4.5): each runs atomically
  * on Redis, so no other client's command lands between its steps.
  */
 
@@ -54,7 +54,7 @@ return { count, left }
 `
 
 /*
- * The queue (decision 0010 point 19, a Redis stream per queue with the consumer group `shade`). A job travels as two
+ * The queue (decision 0013 point 15, a Redis stream per queue with the consumer group `shade`). A job travels as two
  * fields: `dedupe` (its dedupe key, or empty) and `job` (its JSON). A delayed job waits in a sorted set by due time,
  * as `<dedupe>\n<job JSON>`; the claimed hash maps a job's id to `<stream entry id>\n<dedupe>`.
  */
@@ -97,7 +97,7 @@ return dedupe
 `
 
 /*
- * Circuit breakers (decision 0019 point 13.6): one per key, its state as JSON with an expiry (`s` state, `w` window start,
+ * Circuit breakers (decision 0018 point 13.6): one per key, its state as JSON with an expiry (`s` state, `w` window start,
  * `c` calls, `f` failures, `u` open or probe time, `n` opens in this stretch, `since`, `note`). The rules and numbers are
  * the kernel's (`kernel/coordination/breakers.ts`, given as arguments); the contract suite holds both to them.
  */
@@ -208,7 +208,7 @@ return 1
 `
 
 /**
- * Sets a cache value in a group (decision 0003 point 3, a plugin's cache): the value with its expiry, its key in the
+ * Sets a cache value in a group (decision 0007 point 3, a plugin's cache): the value with its expiry, its key in the
  * group by write time (Redis's clock), and past the group's limit the oldest written values dropped. The group lives as
  * long as its longest-lived value. KEYS[1] the value, KEYS[2] the group; ARGV[1] the value, ARGV[2] its time to live
  * in ms, ARGV[3] the group's limit.

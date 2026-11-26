@@ -117,7 +117,7 @@ describe('email service', () => {
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
   })
 
-  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0006 point 14)', async () => {
+  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0010 point 16)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const message = { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Tekst' }
     await expect(sendEmail(context('editor'), message, { source: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -150,7 +150,7 @@ describe('email service', () => {
     }
   })
 
-  it('logs mail over the day\'s limit as limited and sends it not, but always sends SHADE\'s own account and security mail (decision 0002 point 17)', async () => {
+  it('logs mail over the day\'s limit as limited and sends it not, but always sends SHADE\'s own account and security mail (decision 0004 point 15)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     setLimits({ 'emails-per-day': 2 })
     try {
@@ -186,7 +186,7 @@ describe('email service', () => {
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
-      // plugin's mail (decisions 0010 point 29.3, 29.0002 point 17.4).
+      // plugin's mail (decisions 0013 point 22.3, 22.0002 point 17.4).
       await test.db.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -208,7 +208,7 @@ describe('email service', () => {
     // The source is only a label: mail labelled 'test' is retried like any other (architecture review, bug 9).
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, { source: 'test' })
     expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
-    // Erased meanwhile (its person asked, decision 0018): the waiting email is not sent.
+    // Erased meanwhile (its person asked, decision 0017): the waiting email is not sent.
     await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
     const [waiting] = await test.db.select().from(tables.emailLog)
     expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused' })
@@ -246,7 +246,7 @@ describe('email service', () => {
     expect(entries.find(entry => entry.subject === 'Een')).toMatchObject({ status: 'suppressed' })
   })
 
-  it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0019 point 13)', async () => {
+  it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0018 point 13)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
     const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' } as never }

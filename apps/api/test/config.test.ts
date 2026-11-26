@@ -6,7 +6,7 @@ const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_
 
 // Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
 // their assertions.
-describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
+describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
   it('refuses to start without REDIS_URL', () => {
     expect(refusal(BASE)).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
     expect(refusal({ ...BASE, REDIS_URL: '' })).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
@@ -48,7 +48,7 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(loadConfig({ ...BASE, ...redis, SHADE_SMTP_ALLOW_INTERNAL: 'true' }).SHADE_SMTP_ALLOW_INTERNAL).toBe(true)
   })
 
-  it('reads SHADE_PROVIDER_URLS as none by default, a plugin\'s provider by <plugin>.<provider>, and refuses anything else (decision 0010 point 6)', () => {
+  it('reads SHADE_PROVIDER_URLS as none by default, a plugin\'s provider by <plugin>.<provider>, and refuses anything else (decision 0013 point 3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).providerUrls).toEqual({})
     expect(loadConfig({ ...BASE, ...redis, SHADE_PROVIDER_URLS: 'shop.mollie=http://localhost:4343/v2/, shop.vies=https://proxy.example.test' }).providerUrls)
@@ -58,7 +58,7 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     }
   })
 
-  it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0019 point 11.3)', () => {
+  it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0018 point 11.3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).telemetry).toBeNull()
     expect(loadConfig({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: '', OTEL_EXPORTER_OTLP_HEADERS: 'a=b' }).telemetry).toBeNull()
@@ -69,7 +69,7 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(refusal({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318', OTEL_EXPORTER_OTLP_HEADERS: 'no pair here' })[0]).toContain('OTEL_EXPORTER_OTLP_HEADERS')
   })
 
-  it('reads the host of the services (decision 0002 point 14): both its address and token, or neither', () => {
+  it('reads the host of the services (decision 0006 point 2): both its address and token, or neither', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     const token = 't'.repeat(40)
     expect(loadConfig({ ...BASE, ...redis }).programHost).toBeNull()
@@ -103,7 +103,7 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
   })
 })
 
-describe('the metrics endpoint\'s settings (decision 0019 point 11.4)', () => {
+describe('the metrics endpoint\'s settings (decision 0018 point 11.4)', () => {
   const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
 
   it('is off without a port, whatever else is set', () => {
@@ -125,7 +125,7 @@ describe('the metrics endpoint\'s settings (decision 0019 point 11.4)', () => {
   })
 })
 
-describe('error reporting settings (decision 0019 point 11.5)', () => {
+describe('error reporting settings (decision 0018 point 11.5)', () => {
   const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
   const dsn = 'https://0123456789abcdef0123456789abcdef@errors.example.org/7'
 
@@ -156,7 +156,7 @@ describe('error reporting settings (decision 0019 point 11.5)', () => {
   })
 })
 
-describe('usage limits (decision 0002 point 17)', () => {
+describe('usage limits (decision 0004 point 15)', () => {
   const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
 
   it('reads each limit from the environment only, empty or missing for none', () => {
@@ -182,7 +182,7 @@ describe('usage limits (decision 0002 point 17)', () => {
   })
 })
 
-describe('rotating APP_SECRET (decision 0003 point 12)', () => {
+describe('rotating APP_SECRET (decision 0007 point 12)', () => {
   const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
 
   it('reads the previous secrets, newest first, for reading only; none by default', () => {

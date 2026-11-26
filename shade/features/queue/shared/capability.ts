@@ -5,8 +5,8 @@ import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities/index
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
 
 /**
- * `queue` (decision 0003 point 8.4): each of the plugin's jobs with its tries, its first wait (doubling to an hour), how
- * many at once and how long a try may take, and what the jobs keep (decision 0018).
+ * `queue` (decision 0007 point 8.4): each of the plugin's jobs with its tries, its first wait (doubling to an hour), how
+ * many at once and how long a try may take, and what the jobs keep (decision 0017).
  */
 export const QueueParamsSchema = z.strictObject({
   queues: z.record(ShortName, z.strictObject({

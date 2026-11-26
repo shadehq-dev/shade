@@ -22,12 +22,12 @@ import type { Runtime } from './runtime.ts'
 import { log } from '@shadestack/core/services'
 
 /*
- * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
+ * Plugins' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; plugin platform
  * design §4.4): the kernel's `ProcessSupervisor`, with worker threads from `nodeThreadFactory`, its status written to
  * `plugin_process_status`, and crashes in the error log (`plugin:<name>`, scope `process:<process>`). Processes never run
  * outside the worker: only `startBackground` starts this.
  *
- * What runs follows the `plugins` channel (decision 0003 point 3): a plugin switched on starts its processes, one
+ * What runs follows the `plugins` channel (decision 0007 point 3): a plugin switched on starts its processes, one
  * switched off (or removed, or its optional process capability switched off) stops them, and an admin's Restart
  * (`requestProcessRestart`, asked for in Postgres) restarts them on every worker; the 60-second safety re-read catches a
  * lost message. An update takes effect after the restart an admin asks for: the worker stops every process gracefully
@@ -37,10 +37,10 @@ import { log } from '@shadestack/core/services'
 /**
  * The processes that should run on this worker: those of the trusted plugins loaded at start that are switched on,
  * whose process capability is active, each with the parameters of its signed (or loaded) declaration, defaults filled
- * in. Untrusted plugins have none (decision 0007 point 7): they are not among the plugins loaded at start.
+ * in. Untrusted plugins have none (decision 0011 point 7): they are not among the plugins loaded at start.
  */
 export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]> {
-  // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0002 point 16.8).
+  // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0004 point 14.8).
   if (isMaintenanceOn()) return []
   const { plugins } = await runtime.plugins()
   const wanted: WantedProcess[] = []

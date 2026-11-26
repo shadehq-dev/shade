@@ -17,7 +17,7 @@ import { erasePersonalData, findPersonalData } from '../../../../features/privac
 import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
 
 /*
- * The adapters of the event bus (decision 0051 point 6) that need no feature of their own: realtime topics from
+ * The adapters of the event bus (decision 0014 point 6) that need no feature of their own: realtime topics from
  * events, the error log's immediate event, and what the events keep of a person.
  */
 
@@ -49,7 +49,7 @@ const forwarder = definePlugin({
   }
 })
 
-describe('the bus\'s adapters (decision 0051)', () => {
+describe('the bus\'s adapters (decision 0014)', () => {
   let test: TestDatabase
   const coordination = memoryCoordination()
   const heard: string[] = []

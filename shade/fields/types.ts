@@ -3,7 +3,7 @@ import type { FieldDescriptor } from './descriptor.ts'
 import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan.ts'
 
 /*
- * A field type is one folder under shade/fields/<kind>/ (decision 0004): `shared.ts` (descriptor, validation,
+ * A field type is one folder under shade/fields/<kind>/ (decision 0003): `shared.ts` (descriptor, validation,
  * columns, checks, admin behaviour — browser-safe), `server.ts` (row mapping, filters, references) and `admin/`
  * (the editor component). The content engine looks types up by kind instead of switching over them; it only
  * knows the three structures a type can have: columns of its own, nested fields in the same table (`group`) or a
@@ -19,7 +19,7 @@ interface SchemaContext {
   object: (fields: readonly FieldDescriptor[]) => z.ZodType
   /**
    * A list item: like `object`, plus an optional `id` (the stored item's id, so saving updates it in place and its
-   * translations stay attached, decision 0005).
+   * translations stay attached, decision 0008).
    */
   item: (fields: readonly FieldDescriptor[]) => z.ZodType
   /** Applies missing-value handling with `fallback` (see `withPresence`). */
@@ -77,7 +77,7 @@ export interface SharedFieldType<F extends FieldDescriptor = FieldDescriptor> {
   /** May be a collection's `slugField`. */
   slugSource?: boolean
   /**
-   * Whether values are stored per language by default (decision 0005). `undefined`: the type cannot be translated
+   * Whether values are stored per language by default (decision 0008). `undefined`: the type cannot be translated
    * (numbers, dates, relations, images…; groups and repeaters are structure, their members decide).
    */
   translatable?: boolean

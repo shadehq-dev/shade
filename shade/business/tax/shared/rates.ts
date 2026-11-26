@@ -1,7 +1,7 @@
 import { isEuCountry, type EuCountry } from '../../locations/shared/index.ts'
 
 /*
- * VAT categories and rates for the EU's 27 member states (decision 0055 point 7.6; moved out of commerce, K3 and V1).
+ * VAT categories and rates for the EU's 27 member states (decision 0002 point 21.6; moved out of commerce, K3 and V1).
  * A product, ticket or membership has a category; each country charges its own rate for it. The rates below are
  * defaults with a date, which the business's bookkeeper checks; they are never fetched (decision 0001 point 10).
  */

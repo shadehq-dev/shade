@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 
 /*
- * The versioned API's contract (decision 0004 points 15 and 16): what a client of /api/v1 relies on, taken from the
+ * The versioned API's contract (decision 0003 points 15 and 16): what a client of /api/v1 relies on, taken from the
  * OpenAPI document (`openapi.ts`) and kept in `api-contract.json` at the repository's root, so a change to it shows in
  * review. Per operation: its auth, its parameters, its request body and its answer, as JSON Schema without the words
  * (summaries, descriptions, titles, examples, tags), keys sorted. `contractChanges` compares two contracts and sorts
@@ -36,7 +36,7 @@ export interface ApiContract {
 /** `api-contract.json`, at the root of the SHADE repository. */
 export const CONTRACT_FILE = fileURLToPath(new URL('../../../../api-contract.json', import.meta.url))
 
-const COMMENT = 'What clients of /api/v1 rely on (decision 0004 points 15 and 16), from the OpenAPI document. Written by pnpm api:contract; apps/api/test/http/api-contract.test.ts fails while it differs from the routes. A breaking change comes as /api/v2.'
+const COMMENT = 'What clients of /api/v1 rely on (decision 0003 points 15 and 16), from the OpenAPI document. Written by pnpm api:contract; apps/api/test/http/api-contract.test.ts fails while it differs from the routes. A breaking change comes as /api/v2.'
 
 /** Words, which are no contract. */
 const WORDS = new Set(['description', 'title', 'examples', 'example', '$comment', 'summary', 'deprecated'])
@@ -329,11 +329,11 @@ export function contractMessage(changes: ContractChanges, released?: string): st
   const list = (items: string[]) => items.map(item => `  - ${item}`).join('\n')
   if (released) {
     if (!changes.breaking.length) return null
-    return `/api/v1 has breaking changes since SHADE ${released}:\n${list(changes.breaking)}\nA breaking change comes as /api/v2, beside v1 (decision 0004 point 15).`
+    return `/api/v1 has breaking changes since SHADE ${released}:\n${list(changes.breaking)}\nA breaking change comes as /api/v2, beside v1 (decision 0003 point 15).`
   }
   if (changes.breaking.length) {
     return `/api/v1 has breaking changes against api-contract.json:\n${list(changes.breaking)}\n${changes.additive.length ? `and additive ones:\n${list(changes.additive)}\n` : ''}`
-      + 'A breaking change comes as /api/v2, beside v1 (decision 0004 point 15). Before SHADE\'s first release only, take it into the snapshot deliberately: pnpm api:contract --breaking "<release note>", and add the note to the changelog.'
+      + 'A breaking change comes as /api/v2, beside v1 (decision 0003 point 15). Before SHADE\'s first release only, take it into the snapshot deliberately: pnpm api:contract --breaking "<release note>", and add the note to the changelog.'
   }
   return `/api/v1 changed against api-contract.json (additive):\n${list(changes.additive)}\nRecord it: pnpm api:contract, so review sees it.`
 }

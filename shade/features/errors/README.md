@@ -11,12 +11,12 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   settings, services, email, privacy and retention).
   - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, plugin, scope, `reported` —
     `server`, or `browser` for site errors and plugins' admin parts, whose text is never quoted (migration
-    `0005_errors_error_log_reported`, decision 0009) —, the latest sample, version, `release` — the site build a site error's sample came from (migration
+    `0005_errors_error_log_reported`, decision 0012) —, the latest sample, version, `release` — the site build a site error's sample came from (migration
     `0001_errors_site_release`) —, count, first and last seen, resolved and reopened), `error_log_hours` (count per group per hour),
     `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
     items, `actor_ids` — the accounts it is about —, first and last time, when emailed). Migration
     `0001_errors_error_log_and_security_alerts`.
-  - `server/fingerprint.ts` — `scrub` (defined in `kernel/scrub.ts`, which the logger uses too, decision 0019 point 11; email and IP addresses, query strings, credentials in URLs as
+  - `server/fingerprint.ts` — `scrub` (defined in `kernel/scrub.ts`, which the logger uses too, decision 0018 point 11; email and IP addresses, query strings, credentials in URLs as
     `scheme://[credentials]@`, `shd_` tokens, bearer and basic credentials, and payment providers' keys `live_…`,
     `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
@@ -26,16 +26,16 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
     `recordPermissionRefusal(db, { kind, actor | plugin, action, reason?, via? })` (an account's refusal, or a plugin's
-    acting as itself, decision 0008: counted per account or plugin per hour in `permission_refusals` or
+    acting as itself, decision 0011: counted per account or plugin per hour in `permission_refusals` or
     `plugin_refusals`, and the hour's first audited through `recordRefusal` as `refusal.permission` or
     `refusal.plugin`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
     too for a reported plugin refusal: a job or hook that failed on one),
     `permissionRefusalSurges(db, since, now, atLeast)` and `pluginRefusalSurges(...)` (the counts the team's and the
     plugin manager's surge rules read),
     `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
-    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0004 point 20.6),
+    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0003 point 20.6),
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
-    before, for its health, decision 0010 point 23; the API records a plugin route's error with its plugin),
+    before, for its health, decision 0013 point 19; the API records a plugin route's error with its plugin),
     `listErrors(ctx, query)` (`errors.read`) and
     `setErrorResolved(ctx, id, { resolved, seenAt })` (`errors.manage`, audited `errors.resolve` / `errors.reopen`; a
     resolve with `seenAt`, the `lastSeenAt` the admin saw, leaves a group that happened again since then open, which
@@ -51,7 +51,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     (accounts created as admins, role and custom role changes, admins made active again, `roles.create` and
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `account-roles` in
     `features/accounts/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one plugin acting as
-    itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0008) in
+    itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
     `features/plugin-manager/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `feature-health`
     (raised) in `features/health/server/alerts.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
     `rate-limited` (`RATE_LIMITED_REPEAT`) in `apps/api/src/http/middleware/protection.ts`, where the refusals are
@@ -68,19 +68,19 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     per account and per plugin, alerts) and the privacy sources `error-log` (no personal data, `keepReason`) and `security-records` (an editor's
     refusals, and the alerts whose `actor_ids` hold the editor's account).
   - `server/forwarding.ts` — `reportOutside(ctx, group, occurrence)`, called by `recordError` after the hook and never awaited
-    (decision 0019 point 11.5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
+    (decision 0018 point 11.5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
     `'sent'` or `'kept'` (its settings keep the error in the instance) ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
     errors only when the port's `browserErrors` is set; a failure is a `log.warn` at most once a minute, never recorded.
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
-    ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
+    ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
     DSN's host.
-  - Levels (decision 0019 point 2): a group is `error` (the default, and every group logged before levels) or `warning`
+  - Levels (decision 0018 point 2): a group is `error` (the default, and every group logged before levels) or `warning`
     (migration `0006_errors_level`). The level is part of the fingerprint only for a warning, so an error's is what it
     always was. A warning is listed and counted on the Errors screen (filtered by level), counted apart on a plugin's
     health and never a problem there, never the `new-error` alert, and sent on at the error server's `warning` level. A
     plugin reports one with `reportError(ctx, error, scope, { level: 'warning' })` (`ErrorLevel`).
   - `server/errors.ts` also declares the event `errors.error.reported` (`{ group, occurrence: 'new' | 'reopened' |
-    'repeat' }`, decision 0051), heard immediately only: a plugin hears it in `on` with `{ handler, delivery:
+    'repeat' }`, decision 0014), heard immediately only: a plugin hears it in `on` with `{ handler, delivery:
     'immediate', repair }`; its handler is not waited for, and its failure is only logged, never recorded.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
     `SITE_ERROR_BODY_LIMIT`, `AlertRuleText`, `AlertRulesView` (each rule with its texts), `UpdateAlertRulesInput`, `SecurityAlert` (with its rule's title),
@@ -114,7 +114,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
     worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
     while no worker heartbeat came in for two minutes (`reportMissingWorker`,
-    `shade/features/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0002 point 16), and
+    `shade/features/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0004 point 14), and
     `workerHeartbeatFresh` tells `restore --replace` that an instance still runs; `lastWorkerHeartbeat` gives the System status
     page the last one.
   - `apps/api/src/sandbox/host.ts` — `onCrash(plugin, code)` when a plugin's process stops by itself.
@@ -124,7 +124,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `GET /api/errors` (status, source, search, page), `PUT /api/errors/:id/resolved`, `GET /api/errors/alerts`,
     `GET` and `PATCH /api/errors/alert-rules` (the rules sent); `GET /api/health/worker` (`backgroundWorkStatus`, any signed-in team
     member, the details for admins), which the admin shell's `BackgroundWorkAlert.vue` asks every minute.
-  - `POST /api/errors/plugin-parts` in `routes/api.ts` (session, any signed-in editor, decision 0009): a plugin's dashboard
+  - `POST /api/errors/plugin-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a plugin's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
     `reportPluginPartError` with `pluginHasAdminPart` (`shade/features/plugin-manager/server/admin-parts.ts`): any
@@ -152,7 +152,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 | Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` (`team/server/alerts.ts`) |
 | Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` (`plugin-manager/server/alerts.ts`) |
 | One alert and email per rule | per hour | `ALERT_THROTTLE_MS` |
-| An outside service's breaker open before `outside-service` names it (decision 0019 point 13) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
+| An outside service's breaker open before `outside-service` names it (decision 0018 point 13) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
 | Rules checked | every minute | `ALERTS_INTERVAL_MS` |
 | Lines and accounts on an alert | 10 and 100 | `alerts.ts` |
 | A server error's message in an alert | 120 characters | `alerts.ts` |
@@ -169,7 +169,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 | An untrusted plugin's calls and outgoing requests | 600 a minute per plugin, across every container | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
 | A rate-limited request while Redis does not answer | 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
 | An error sent outside | 5 seconds, a warning at most once a minute | `ERROR_SEND_TIMEOUT_MS` (`forwarding.ts`) |
-- The `limits` alert rule (decision 0002 point 17.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
+- The `limits` alert rule (decision 0004 point 15.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
 
 ## Tests
 
@@ -182,7 +182,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   in a message and a query string, an IP, a token); `recordError` never throws; the site overflow group, a known site
   group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
   with every assignable action refused `errors.manage`, neither action assignable; refusals counted per actor per
-  hour; retention 30/7 and the privacy registration. Plugins' admin parts (decision 0009): a failing widget stored as
+  hour; retention 30/7 and the privacy registration. Plugins' admin parts (decision 0012): a failing widget stored as
   `plugin:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
   callers, a plugin acting as itself, a part nobody has and malformed input refused; the overflow group past the
   hourly limit, counting browser groups only; a report with the same name and message as a plugin's server-side
@@ -206,7 +206,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   by a short name inside other text; no email when email is not set up; editors, anonymous callers and read tokens
   refused. The clock is pinned (`vi.useFakeTimers({ toFake: ['Date'] })`) to ten minutes into the hour, so nothing
   depends on when the tests run.
-- `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0019 point 11.5): nothing
+- `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0018 point 11.5): nothing
   without a DSN, the scrubbed fields through the port once, browser errors only when allowed, `'sent'` and `'kept'` keep the port quiet,
   `'declined'`, a throw, a timeout, the plugin off or never loaded send through the port once, a failing or slow send logged
   once, two forwarders and an untrusted one refused, `recordError` returning at once with personal data scrubbed.

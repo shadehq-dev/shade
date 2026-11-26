@@ -3,7 +3,7 @@ import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../contacts/server/index.ts'
 
 /**
- * Codes and signed links (decision 0055 point 7.8): a secret bound to one purpose of one owner (a plugin, or `core`)
+ * Codes and signed links (decision 0002 point 21.8): a secret bound to one purpose of one owner (a plugin, or `core`)
  * and one subject (what it opens: an appointment's id), expiring, used at most `max_uses` times. Only the secret's
  * SHA-256 is kept; the secret itself lives in the mail or on the paper it was given in.
  */
@@ -18,8 +18,8 @@ export const codes = pgTable('codes', {
   /** SHA-256 of the secret (a link's token, or a typed code as normalised). */
   hash: text('hash').notNull(),
   /**
-   * The contact the link was sent to: following it proves the address, and the contact is confirmed (decision 0053
-   * point 6.3). Gone with the contact.
+   * The contact the link was sent to: following it proves the address, and the contact is confirmed (decision 0002
+   * point 24.3). Gone with the contact.
    */
   contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

@@ -6,7 +6,7 @@ import { media } from './media.sql.ts'
 const PAGE = 1000
 
 /**
- * The storage keys the media table points at: every original and each of its generated variants (decision 0003 point 9.2:
+ * The storage keys the media table points at: every original and each of its generated variants (decision 0007 point 9.2:
  * a backup of an instance with S3 media records them). Read in pages by key, so the order is stable and memory is one
  * page. No permission check: the backup engine's own read, in its snapshot.
  */

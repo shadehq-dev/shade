@@ -14,7 +14,7 @@ import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared
 import { SERVICE_ACCESS } from './service-access.ts'
 
 /*
- * Every service checks who calls it before it does anything (decision 0019; AGENTS.md: every service starts
+ * Every service checks who calls it before it does anything (decision 0018; AGENTS.md: every service starts
  * with a permission check). The services are the functions `@shadestack/core/services` and the plugin SDK's server
  * entry export whose first parameter is a context or a database, found by the type checker (so a `{ db }`, a `Pick` of
  * the context, a generic `C extends ServiceContext` or a re-export under another name are found too), so a new one is
@@ -114,7 +114,7 @@ async function outcome(name: string, actor: unknown, args: readonly unknown[]): 
   }
 }
 
-describe('every service checks who calls it (decision 0019)', () => {
+describe('every service checks who calls it (decision 0018)', () => {
   beforeAll(() => {
     // The entry-probe fixture's collections, so the collection services know the slug they are given.
     clearCollections()

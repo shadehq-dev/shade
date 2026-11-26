@@ -6,7 +6,7 @@ import { pluginNamesPlugin } from '../../scripts/plugin-names.mjs'
 
 export default withNuxt(
   {
-    // Core never names a plugin (decision 0007; scripts/plugin-names.mjs).
+    // Core never names a plugin (decision 0011; scripts/plugin-names.mjs).
     plugins: { shade: pluginNamesPlugin },
     rules: {
       'vue/no-multiple-template-root': 'off',
@@ -15,13 +15,13 @@ export default withNuxt(
     }
   },
   {
-    // Only the API's Redis driver imports a Redis client (decision 0003); the admin never does.
+    // Only the API's Redis driver imports a Redis client (decision 0007); the admin never does.
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['ioredis', 'ioredis/*'], message: 'Only apps/api/src/redis/ imports a Redis client (decision 0003).' }] }]
+      'no-restricted-imports': ['error', { patterns: [{ group: ['ioredis', 'ioredis/*'], message: 'Only apps/api/src/redis/ imports a Redis client (decision 0007).' }] }]
     }
   },
   {
-    // The admin screens run in the browser: they reach the server only through /api (AGENTS.md, decision 0004).
+    // The admin screens run in the browser: they reach the server only through /api (AGENTS.md, decision 0003).
     files: ['app/**'],
     rules: {
       'no-restricted-imports': ['error', {

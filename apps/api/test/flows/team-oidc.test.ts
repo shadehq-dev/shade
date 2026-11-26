@@ -14,13 +14,13 @@ import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Team sign-in through an identity provider (decision 0006 point 18), from SHADE's start route through the provider's
+ * Team sign-in through an identity provider (decision 0009 point 10), from SHADE's start route through the provider's
  * answer at Better Auth's callback, against a stand-in Keycloak realm on this machine.
  */
 
 const IP = { 'x-forwarded-for': '203.0.113.7' }
 
-describe('team sign-in through an identity provider (decision 0006 point 18)', () => {
+describe('team sign-in through an identity provider (decision 0009 point 10)', () => {
   let provider: TestOidcProvider
   let test: TestDatabase
   beforeAll(async () => {

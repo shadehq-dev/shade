@@ -1,18 +1,18 @@
-// Better Auth's security advisories against the pinned version (decision 0006): run before each release
-// (`pnpm advisories:better-auth`, the release steps of 0020). It asks GitHub for every advisory on Better Auth's
+// Better Auth's security advisories against the pinned version (decision 0009): run before each release
+// (`pnpm advisories:better-auth`, the release steps of 0005). It asks GitHub for every advisory on Better Auth's
 // repository and in the GitHub Advisory Database for the Better Auth packages SHADE installs (pnpm-lock.yaml), keeps
-// those that cover an installed version, and fails when one of them is not named in decision 0006's advisory check: such an advisory has
+// those that cover an installed version, and fails when one of them is not named in decision 0009's advisory check: such an advisory has
 // not been reviewed. It needs the network, so it is not part of `pnpm test`; its logic is tested offline
 // (better-auth-advisories.test.ts). Set GITHUB_TOKEN to raise GitHub's limit of 60 requests an hour.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-export const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
+export const DECISION = 'docs/decisions/0009-signing-in.md'
 
 /**
  * The Better Auth packages installed, with their versions, from pnpm's lockfile: the ones SHADE depends on (pinned
- * exactly, decision 0006) and the ones they bring (`@better-auth/core`, the database adapters, `@better-auth/utils`),
+ * exactly, decision 0009) and the ones they bring (`@better-auth/core`, the database adapters, `@better-auth/utils`),
  * because an advisory can name any of them (GHSA-44jh-23m7-hpcf names `@better-auth/drizzle-adapter`).
  */
 export function installedPackages(lockfile) {
@@ -76,7 +76,7 @@ export function inRange(version, range) {
  * both lists is kept once. Withdrawn advisories are left out. Both lists hold only Better Auth's advisories (its
  * repository's, and the Advisory Database's asked for its packages), so one without `vulnerabilities`, or with a
  * package it doesn't name, counts as covering `better-auth` (in its range, or every version without one): it shows as
- * UNREVIEWED until decision 0006 names it, rather than being dropped.
+ * UNREVIEWED until decision 0009 names it, rather than being dropped.
  */
 export function covering(advisories, installed) {
   const found = new Map()
@@ -141,7 +141,7 @@ async function main() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : error)
-    console.error('The advisories could not be read: check them by hand (decision 0006) before releasing.')
+    console.error('The advisories could not be read: check them by hand (decision 0009) before releasing.')
     process.exitCode = 2
   })
 }

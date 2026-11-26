@@ -6,7 +6,7 @@ const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_
 const TENANT = '0d9c3c1e-6a3b-4f7e-9c51-2f1c7a4b8e90'
 const MICROSOFT = { SHADE_OIDC_MICROSOFT_TENANT_ID: TENANT, SHADE_OIDC_MICROSOFT_CLIENT_ID: 'ms-client', SHADE_OIDC_MICROSOFT_CLIENT_SECRET: 'ms-secret', SHADE_OIDC_DOMAINS: 'Example.org, voorbeeld.nl' }
 
-describe('team sign-in through identity providers (decision 0006 point 18)', () => {
+describe('team sign-in through identity providers (decision 0009 point 10)', () => {
   it('is off until a provider is set', () => {
     expect(loadConfig(BASE).oidc).toBeNull()
   })

@@ -5,7 +5,7 @@ import type { OrganisationId } from '../../../kernel/identity/ids.ts'
 import { organisations } from './organisations.sql.ts'
 
 /*
- * What plugins keep for an organisation (decision 0054 point 7): their tables whose rows go with it
+ * What plugins keep for an organisation (decision 0009 point 27): their tables whose rows go with it
  * (`organisationReference`, on delete cascade), found as the plugins load, so deleting an organisation can say first
  * what goes with it. The rows themselves go with the organisation in the database.
  */

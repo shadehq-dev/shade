@@ -2,7 +2,7 @@ import type { PluginRouteAuthKind, PluginRouteCache } from '@shadestack/core/plu
 import { ROUTES_CACHE_TAG } from '@shadestack/core/schema'
 
 /*
- * The headers SHADE itself sets on every plugin route's answer (decision 0010 point 22; plugin platform design §4.9),
+ * The headers SHADE itself sets on every plugin route's answer (decision 0013 point 18; plugin platform design §4.9),
  * for trusted and untrusted plugins alike: what a handler or the sandbox sent is replaced, never trusted. Set by the
  * app's security middleware (bootstrap/app.ts) after everything else, so neither a handler, an error, a rate limit nor
  * an idempotent replay comes after it.
@@ -16,7 +16,7 @@ export interface PluginAnswer {
   method: string | null
   /** The route's declared cache, as the manifest or sandbox package gave it. */
   cache?: PluginRouteCache | undefined
-  /** The plugin whose route matched: an error its handler throws is recorded for it (its health, decision 0010 point 23). */
+  /** The plugin whose route matched: an error its handler throws is recorded for it (its health, decision 0013 point 19). */
   plugin?: string | undefined
 }
 
@@ -34,7 +34,7 @@ export const SVG_ANSWER_CSP = 'default-src \'none\'; style-src \'unsafe-inline\'
  * Headers that tell a cache how long to keep an answer besides `Cache-Control`: `Expires` and `Pragma`, the CDNs'
  * own (`CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Surrogate-Control`) and
  * nginx's `X-Accel-Expires`, and the CDNs' tags (`Cache-Tag`, `Surrogate-Key`), which a plugin could use to dodge or force
- * a purge (decision 0017 point 11.4). A plugin's answer never keeps them: the route's `cache` alone decides.
+ * a purge (decision 0016 point 11.4). A plugin's answer never keeps them: the route's `cache` alone decides.
  */
 const OTHER_CACHE_HEADER = /^(expires|pragma|surrogate-control|surrogate-key|cache-tag|x-accel-expires|(.+-)?cdn-cache-control)$/i
 
@@ -67,7 +67,7 @@ const validSeconds = (value: unknown): value is number => typeof value === 'numb
  * Sets the answer's final cache and security headers in place:
  * - `Cache-Control` from the route (`pluginCacheControl`), the plugin's own and every other cache header dropped;
  * - on a cacheable answer, the tag `shade-routes` in `Cache-Tag` (Cloudflare) and `Surrogate-Key` (Fastly, Varnish, a
- *   purge webhook's proxy), which a purge target in front of the API purges after each publish (decision 0017 point
+ *   purge webhook's proxy), which a purge target in front of the API purges after each publish (decision 0016 point
  *   11.3): each CDN reads its own header;
  * - `X-Content-Type-Options: nosniff`, so a browser never reads an answer as another type than it says;
  * - `Content-Security-Policy`, in place of whatever policy the handler sent: `SVG_ANSWER_CSP` for an SVG

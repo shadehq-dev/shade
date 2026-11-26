@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { isMaintenanceForced, isMaintenanceOn, isMaintenanceRefusal, maintenanceRefusal, maintenanceState, onMaintenanceChange, setMaintenance, setMaintenanceForced } from '../../kernel/maintenance.ts'
 
-/* What each container keeps of maintenance mode (decision 0002 point 16.1): the stored switch, or the environment's. */
+/* What each container keeps of maintenance mode (decision 0004 point 14.1): the stored switch, or the environment's. */
 describe('maintenance mode in the kernel', () => {
   afterEach(() => {
     setMaintenance()

@@ -8,7 +8,7 @@ const plugin = (name: string, extra: Partial<ShadePlugin> = {}): ShadePlugin => 
 const Starter = z.strictObject({ name: z.string().regex(/^[a-z-]+$/), label: z.string() })
 const website = plugin('website', { accepts: { starters: z.array(Starter) } })
 
-describe('contributions (decision 0009)', () => {
+describe('contributions (decision 0012)', () => {
   it('hands a receiver what other plugins give it under a key it accepts, parsed by its schema, in the plugins\' order', () => {
     const shop = plugin('shop', { contributes: { website: { starters: [{ name: 'cart', label: 'Cart' }] } } })
     const booking = plugin('booking', { contributes: { website: { starters: [{ name: 'booking', label: 'Booking' }] }, other: { things: [1] } } })

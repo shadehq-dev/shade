@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 
 /*
- * The versions of an entry something waits to publish (decision 0013; E4 point 2): each goes live as it was kept,
+ * The versions of an entry something waits to publish (decision 0012; E4 point 2): each goes live as it was kept,
  * whatever was saved since, so the versions' retention leaves them and what belongs to an entry beside its versions
  * (the website's local styles of its nodes) stays while one of them has it. Who waits says so here: a trusted plugin
  * through its manifest's `keptVersions`.
@@ -12,7 +12,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 /**
  * The versions one owner waits to publish, of a collection (of one entry with `entryId`): a select of one column, the
  * version ids as lowercase text. The purge runs it inside its DELETE, so a version kept while it runs is seen. The
- * row-lock rule of decision 0012 point 3 is the owner's: it keeps a version only while it is the latest, read with
+ * row-lock rule of decision 0008 point 18 is the owner's: it keeps a version only while it is the latest, read with
  * `lockLatestVersion` in the transaction that keeps it.
  */
 export type KeptVersions = (db: DbOrTx, collection: string, entryId?: string) => SQLWrapper

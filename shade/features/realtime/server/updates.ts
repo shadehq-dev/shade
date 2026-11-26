@@ -6,7 +6,7 @@ import { REALTIME_TOPIC } from '../../../kernel/plugins/define.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 
 /**
- * Realtime updates (decision 0010 point 24): a plugin route with `realtime` names the topic of each answer, a page that keeps
+ * Realtime updates (decision 0014 point 11): a plugin route with `realtime` names the topic of each answer, a page that keeps
  * the answer listens at the route's address (server-sent events, `apps/api/src/http/realtime.ts`), and the plugin says
  * when a topic changed with `sendRealtimeUpdate`. An update says only "ask again", never what changed: the page asks the
  * route again, and the route's own check decides what it sees. Updates go between containers through Redis.

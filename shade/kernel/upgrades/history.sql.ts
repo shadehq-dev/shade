@@ -8,7 +8,7 @@ export interface AppliedMigrations {
 }
 
 /**
- * One row per upgrade (decision 0002 point 6): written by the container that migrates when it starts with a SHADE
+ * One row per upgrade (decision 0004 point 6): written by the container that migrates when it starts with a SHADE
  * version, a plugin version or migrations the last row did not have. Never changed afterwards.
  */
 export const upgradeHistory = pgTable('upgrade_history', {

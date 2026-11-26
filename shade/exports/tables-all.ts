@@ -1,7 +1,7 @@
 // Every table of core in one object, for core's own tests, the plugin SDK's testing helper (`tables`) and the loader
 // that registers core's table names (`plugins-all.ts`). Not an entry point: `@shadestack/core/tables` is a named list
 // (`tables.ts`) and what only tests use is in `testing.ts`. Core's parts import their own tables and never another
-// part's (decision 0004, point 20.2: the architecture test's table check); the database client needs none (drizzle-kit
+// part's (decision 0003, point 20.2: the architecture test's table check); the database client needs none (drizzle-kit
 // reads the *.sql.ts files itself).
 export * from '../features/audit/server/audit.sql.ts'
 export * from '../features/entries/server/ai-versions.sql.ts'

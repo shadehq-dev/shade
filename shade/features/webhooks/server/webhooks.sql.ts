@@ -3,7 +3,7 @@ import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, 
 import { markSecret } from '../../../kernel/db/columns.ts'
 
 /**
- * The addresses an admin sends events to (decision 0010 point 20; the Webhooks screen), each
+ * The addresses an admin sends events to (decision 0013 point 16; the Webhooks screen), each
  * with the events it takes and its signing secret, sealed with the vault (`whsec_…`, shown once when it is made).
  */
 export const webhookEndpoints = pgTable('webhook_endpoints', {
@@ -13,7 +13,7 @@ export const webhookEndpoints = pgTable('webhook_endpoints', {
   events: jsonb('events').$type<string[]>().notNull(),
   /**
    * Whether it may take events that go to webhooks only when asked (`externalOptIn`: an entry's saved drafts,
-   * `entries.entry.saved`), which an admin ticks on the Webhooks screen (decision 0051).
+   * `entries.entry.saved`), which an admin ticks on the Webhooks screen (decision 0014).
    */
   sendDrafts: boolean('send_drafts').notNull().default(false),
   description: text('description'),
@@ -29,7 +29,7 @@ markSecret(webhookEndpoints, ['secretSealed'])
 /**
  * The delivery log: one event sent to one address, its tries and how the last went. Its id is the message's
  * `webhook-id`, the same on every try, so a receiver takes it once. Goes with its address; purged after its retention
- * period (`webhook-deliveries`), and found and erased with a person whose address it carries (decision 0018).
+ * period (`webhook-deliveries`), and found and erased with a person whose address it carries (decision 0017).
  */
 export const webhookDeliveries = pgTable('webhook_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -47,7 +47,7 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-  /** The event it sends (decision 0051): one delivery per address and event, however often the event is delivered. */
+  /** The event it sends (decision 0014): one delivery per address and event, however often the event is delivered. */
   eventId: uuid('event_id')
 }, t => [
   index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt),

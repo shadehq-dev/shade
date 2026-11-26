@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Back soon" (decision 0002 point 16.2): what a team member without `maintenance.manage` sees while maintenance mode is
+ * "Back soon" (decision 0004 point 14.2): what a team member without `maintenance.manage` sees while maintenance mode is
  * on, at sign-in too, with the admin's message as text. "Try again" asks the API once more (and enters the admin when it
  * is off); signing out stays possible.
  */

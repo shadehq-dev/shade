@@ -71,7 +71,7 @@ function checkFieldName(label: string, field: FieldDescriptor, prefix: readonly 
   columns.add(column)
 }
 
-/** A search weight (decision 0005 point 12) belongs to a field that holds text; `false` turns any field, group or repeater off. */
+/** A search weight (decision 0008 point 12) belongs to a field that holds text; `false` turns any field, group or repeater off. */
 function checkSearch(label: string, field: FieldDescriptor, problems: string[]): void {
   if (field.search === undefined || field.search === false) return
   if (!SEARCH_WEIGHTS.includes(field.search)) problems.push(`${label}: search must be A, B, C, D or false`)
@@ -159,13 +159,13 @@ function checkPublicApi(check: Check): void {
   }
 }
 
-/** Item pages, item templates (decision 0013) and linkable: what each needs of the collection. */
+/** Item pages, item templates (decision 0012) and linkable: what each needs of the collection. */
 function checkPages(check: Check): void {
   const { collection, where, top, problems } = check
   if (collection.itemPages && (!collection.slugField || !collection.publicApi || collection.singleton)) {
     problems.push(`${where}: itemPages needs a slugField and publicApi, and no singleton`)
   }
-  // Item templates (decision 0013): the collection's own top-level fields, a text and a slug.
+  // Item templates (decision 0012): the collection's own top-level fields, a text and a slug.
   if (collection.templates) {
     const { collection: forField, path } = collection.templates
     if (top.get(forField)?.kind !== 'text') problems.push(`${where}: templates.collection "${forField}" must be a top-level text field`)
@@ -218,7 +218,7 @@ function claimTables(check: Check, tableOwners: Map<string, string>): void {
  * - `titleField` / `slugField` exist at the top level and are text/slug fields; `slugField` should be `unique`.
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
- * - `search` takes a weight only on a field that holds text (decision 0005 point 12).
+ * - `search` takes a weight only on a field that holds text (decision 0008 point 12).
  * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
  * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
  *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.

@@ -15,7 +15,7 @@ import { body, FileBody, param } from '../input.ts'
 import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
- * The approval flow (routes/api.ts: /api/plugins/approvals; decision 0007 point 6). Mounted only while the operator
+ * The approval flow (routes/api.ts: /api/plugins/approvals; decision 0011 point 6). Mounted only while the operator
  * switched it on (`SHADE_PLUGIN_APPROVAL`, `config.pluginApprovals`): otherwise every path answers 404. The services
  * check the setting again. `approvals` is a reserved plugin name, so this never meets `/api/plugins/<name>/*`.
  */

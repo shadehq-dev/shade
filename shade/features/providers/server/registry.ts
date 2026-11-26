@@ -4,13 +4,13 @@ import { isCapabilityNeeded } from '../../../kernel/plugins/switch.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 
 /*
- * The provider registry (decision 0010 point 2; was the services registry, then the capability registry): the providers whose settings must be
+ * The provider registry (decision 0002 point 13; was the services registry, then the capability registry): the providers whose settings must be
  * set up before a plugin that needs them is switched on (email, payments, accounts) in one shape. Each registers
  * here what the rest of SHADE asks of every one alike: whether it is set up, whether it is switched on, and which
  * others it needs. The plugin manager reads it to tell whether a plugin's capabilities are ready; a provider asks it
  * what still needs it before it may stop working.
  *
- * Checks and switches are serialised (decision 0010: a provider cannot stop working while something that is on needs
+ * Checks and switches are serialised (decision 0002: a provider cannot stop working while something that is on needs
  * it): every switch of a provider, every save that can leave one unusable and every plugin switch takes
  * `withProviderLock` in its transaction, then checks (`missingDependencies`, `neededBy`) and writes in that same
  * transaction. Two admins switching accounts on and unconfiguring email at once then cannot both pass.
@@ -26,7 +26,7 @@ interface ProviderSetup {
   /** Providers that must be ready before it can be switched on, and that may not stop working while it is on. */
   dependsOn?: readonly string[]
   /**
-   * Saves settings as a content export holds them (decision 0003 point 11.12), through the provider's own update
+   * Saves settings as a content export holds them (decision 0007 point 11.12), through the provider's own update
    * service and its rules, its secrets left as they are. Without it, the import leaves the provider's settings alone.
    */
   importSettings?: (ctx: ServiceContext, settings: Record<string, unknown>) => Promise<unknown>
@@ -92,7 +92,7 @@ export async function missingDependencies(db: DbOrTx, name: string): Promise<str
 /**
  * What needs `name` to keep working right now: providers that depend on it and are switched on, and whether a
  * plugin that is on (in Postgres, as `db` sees it) needs it. A provider that is about to stop working checks this
- * first (decision 0010), under `withProviderLock`.
+ * first (decision 0002), under `withProviderLock`.
  */
 export async function neededBy(db: DbOrTx, name: string): Promise<{ providers: string[], plugins: boolean }> {
   const dependants: string[] = []

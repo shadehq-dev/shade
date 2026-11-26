@@ -18,7 +18,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * json fields (decision 0005): the plugin that registers a field's check (`fieldChecks`) decides its value at every
+ * json fields (decision 0008): the plugin that registers a field's check (`fieldChecks`) decides its value at every
  * create, save, restore and publish, and core stores the value it gives back. Its issues refuse the save, and so does a
  * check no plugin registers or whose plugin is off (deny by default). The fixture's check is `entry-probe:card`.
  */

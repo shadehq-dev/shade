@@ -9,10 +9,10 @@ import type { DataMigrationState } from '../shared/index.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 
 /*
- * The runner of data migrations (decision 0002 point 6.1; called background data migrations until 15 November 2026): work on
+ * The runner of data migrations (decision 0004 point 6.1; called background data migrations until 15 November 2026): work on
  * stored data that a release or a trusted plugin needs done once, such as filling a column an expanding migration
  * added, done on the worker a batch at a time so it never needs maintenance mode. Their types, registry and version
- * rule are the kernel's (`kernel/upgrades/data-migrations.ts`, decision 0049 point 9.2); the runner is on the queue.
+ * rule are the kernel's (`kernel/upgrades/data-migrations.ts`, decision 0002 point 9.2); the runner is on the queue.
  *
  * - The worker queues each task whose id it has not seen, or whose version is higher than the one stored, when it starts
  *   (after the migrations, `queueDataMigrations`; `queuesAgain`). A higher version starts the task again from the beginning.
@@ -23,7 +23,7 @@ import { dataMigrationsTable } from './data-migrations.sql.ts'
  *   and one for a batch already done is skipped (`batches`).
  * - The next batch is queued in the same transaction, `pauseMs` later (1 second by default, then sent at the relay's
  *   next round, within 5 seconds), so a task never takes the worker from real work for long.
- * - A batch cut off by a stop (decision 0002 point 15.3) rolls back and its job goes back to the queue, its try not
+ * - A batch cut off by a stop (decision 0004 point 13.3) rolls back and its job goes back to the queue, its try not
  *   counted. A batch that fails is tried again with backoff; past its tries the task is `failed` with its last error,
  *   until an admin retries it (`manage.ts`).
  */
@@ -132,7 +132,7 @@ async function failDataMigration(db: DbOrTx, job: DataMigrationJob, error: unkno
 
 /**
  * The batches' queue. One at a time per worker, so tasks share the worker with real work; its jobs count toward the
- * feature's health (decision 0004 point 20.6), so a failed task shows on the Plugins page.
+ * feature's health (decision 0003 point 20.6), so a failed task shows on the Plugins page.
  */
 export const dataMigrationQueue = defineQueue<DataMigrationJob>({
   name: 'data-migrations.run',

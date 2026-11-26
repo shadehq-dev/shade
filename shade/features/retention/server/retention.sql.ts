@@ -4,7 +4,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
- * The periods admins set under Retention (decision 0018), in whole days by kind; a kind without a row uses its default.
+ * The periods admins set under Retention (decision 0017), in whole days by kind; a kind without a row uses its default.
  */
 export const retentionPeriods = pgTable('retention_periods', {
   kind: text('kind').primaryKey(),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The top of a page's body (an admin pattern, decision 0009 point 16): what is shown (`title`, a heading below the
+ * The top of a page's body (an admin pattern, decision 0012 point 16): what is shown (`title`, a heading below the
  * navbar's page title, so `h2`), a `lead` line, the page's controls in the `actions` slot (beside it on a wide screen,
  * under it on a phone) and an optional `note`, a short reassurance with an icon ("No cookies, no profiles").
  */

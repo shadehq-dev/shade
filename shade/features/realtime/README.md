@@ -3,16 +3,16 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Realtime (decision 0049 point 9.1) is one part and one capability with two channels:
+Realtime (decision 0002 point 9.1) is one part and one capability with two channels:
 updates (server-sent events that say "ask again") and sockets (a trusted plugin's two-way connections). How it works, and
-its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the developer docs (its last section is the sockets of decision 0011 point 21).
+its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the developer docs (its last section is the sockets of decision 0014 point 15).
 
 ## Code
 
 - `shade/kernel/plugins/define.ts`: `PluginRoute.realtime`, `REALTIME_TOPIC` and `routeRealtimeProblems` (the loader refuses
   `realtime` on session or token routes, on other methods, without an `answer` or with a `cache`).
 - `shade/kernel/plugins/capabilities/lines.ts`: the `realtime` capability's lines are the routes with `realtime` (`GET /order-status`);
-  `features/realtime/server/manifest.ts` registers it, for both kinds of plugin (decision 0008 point 12), may be optional. An
+  `features/realtime/server/manifest.ts` registers it, for both kinds of plugin (decision 0011 point 21), may be optional. An
   untrusted plugin's public GET route names its topic (`realtime: 'order:{id}'`) and it
   sends updates through the bridge (`realtime.send`; the `shade` module's `shade.realtime.send`); the controller streams a route that answers a whole Response, as the sandbox's do.
 - `shade/features/realtime/server/updates.ts` (foundation): `sendRealtimeUpdate(ctx, topic)`: only from the context SHADE gave
@@ -22,7 +22,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   `retry: 5000`, then `changed` events). `apps/api/src/http/controllers/plugins.ts` streams instead of answering when a
   realtime route is asked for `text/event-stream` and its plugin's optional `realtime` capability is not skipped.
 - On the website plugin's pages (the website editor's packages, which core doesn't use): `@shadestack/tree`
-  (`events.ts`): `repeat.realtime` on a `callRoute` action, and the `socket` state with the actions `listenSocket` and `sendSocket` (decision 0011 point 21.6, `render/src/socket.ts` the reconnecting client, loaded as a chunk of its own; `findVisitorSocket` in `sockets.ts` is what `validateTree`'s `visitorSockets` takes; tests shade-frontend's `packages/render/test/socket.test.ts`, shade-frontend's `packages/tree/test/events.test.ts`). `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
+  (`events.ts`): `repeat.realtime` on a `callRoute` action, and the `socket` state with the actions `listenSocket` and `sendSocket` (decision 0014 point 15.6, `render/src/socket.ts` the reconnecting client, loaded as a chunk of its own; `findVisitorSocket` in `sockets.ts` is what `validateTree`'s `visitorSockets` takes; tests shade-frontend's `packages/render/test/socket.test.ts`, shade-frontend's `packages/tree/test/events.test.ts`). `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
   default `listenForChanges` (also in `@shadestack/render/island`). A frontend of its own listens with
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendRealtimeUpdate`.
@@ -33,14 +33,14 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   open"): the same kind of server-sent stream for the admin's session, on a team topic (`team:<topic>`, a
   `ShadeChannel`), under this feature's switch.
 
-### Sockets (decision 0011 point 21)
+### Sockets (decision 0014 point 15)
 
 - `shade/features/realtime/server/sockets.ts`: the manifest part's types (`PluginSocket`, `SocketMessage`, `SocketConnection`,
   `SocketRequest`), `SOCKET_LIMITS` and `SOCKET_CLOSE` (the close codes), `realtimeProblems` and `socketLines` (the load check of the
   part `realtime: { sockets }` and the consent's lines), `socketsOf`, `matchSocket`, `socketEnvelope` and `sendRealtimeMessage` (a message to a topic's connections in every
   container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`; in a transaction once it commits). `manifest.ts` registers the part
   `realtime` beside the capability, whose `untrusted` limits refuse sockets to untrusted plugins (updates are theirs too). No Node import.
-- `shade/features/realtime/server/event-topics.ts`: the part's `events` (decision 0051): `{ '<event>': event => topic }`
+- `shade/features/realtime/server/event-topics.ts`: the part's `events` (decision 0014): `{ '<event>': event => topic }`
   maps catalog events to the plugin's topics; each is an immediate subscription that tells the topic's pages it
   changed right after the commit (`subscribeEventTopics`, `forgetEventTopics`). Each is a consent line, "updates on
   <event>". Tested in `shade/test/features/events/server/adapters.test.ts`.
@@ -57,7 +57,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A realtime route asked for `text/event-stream` answers as usual instead of streaming (`apps/api/src/http/controllers/plugins.ts`), and `sendRealtimeUpdate` is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0003 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A realtime route asked for `text/event-stream` answers as usual instead of streaming (`apps/api/src/http/controllers/plugins.ts`), and `sendRealtimeUpdate` is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

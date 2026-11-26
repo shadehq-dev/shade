@@ -2,7 +2,7 @@ import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt } from '../../../kernel/db/columns.ts'
 
 /**
- * The versions an AI account wrote, recorded when they are saved (decision 0012 point 14): what counts as an AI change
+ * The versions an AI account wrote, recorded when they are saved (decision editorial:0001 point 10): what counts as an AI change
  * stays what it was when written, whatever role its author has later. A collection's versions table is its own (a
  * plugin's in the plugin), so this is one table for all of them, without a foreign key; a row whose version is gone
  * is removed with the old versions (`kept-data.ts`).

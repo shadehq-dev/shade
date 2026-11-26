@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Full-text search (decision 0005 point 12): the admin's lists search the index, with word endings and ranking, drafts included;
+ * Full-text search (decision 0008 point 12): the admin's lists search the index, with word endings and ranking, drafts included;
  * the content API's search finds published entries only. The index follows a change within seconds (a job on the queue).
  */
 test('searches a collection\'s list by word and finds a draft, and the site\'s search finds only what is published', async ({ page }) => {
@@ -38,7 +38,7 @@ test('searches a collection\'s list by word and finds a draft, and the site\'s s
 })
 
 /*
- * Building the index again from Settings (decision 0005 point 12.4): an admin's button queues a build of every collection,
+ * Building the index again from Settings (decision 0008 point 12.4): an admin's button queues a build of every collection,
  * the card says "Rebuilding…" with how many entries it indexed, and says so when it is done. Audited.
  */
 test('rebuilds the search index from Settings, showing its progress until it is done', async ({ page }) => {

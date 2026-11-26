@@ -46,11 +46,11 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 })
 
 /*
- * Rate limits count in Redis (decision 0003 point 3; plugin platform design §7.1 item 13): every limit on the counters
+ * Rate limits count in Redis (decision 0007 point 3; plugin platform design §7.1 item 13): every limit on the counters
  * port, under REDIS_PREFIX, so one instance's containers share each budget. Two runtimes on one Valkey (the test
  * Redis, a prefix of their own per case) stand for two containers; requests alternate between them. The limits, keys
  * and answers are as they were in Postgres: 429 with `Retry-After` until the clock's window ends, the same audit.
- * While Redis does not answer, a limited request is refused with 503, never let through uncounted (decision 0006
+ * While Redis does not answer, a limited request is refused with 503, never let through uncounted (decision 0009
  * point 7). Sign-in and sign-up have their own file (auth-limits.test.ts); kv, the approval step and the sandbox's call
  * limit are tested where they are built.
  */
@@ -174,7 +174,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     const entries = await test.db.select().from(tables.auditLog)
     expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'account.confirm', via: 'api', actorId: null }])
     // Nothing in Redis lives forever: each window's counter expires two windows after its first hit, at most; the
-    // hour's count of API requests (decision 0002 point 17.5) after 3 hours, once the worker's snapshots have read it.
+    // hour's count of API requests (decision 0004 point 15.5) after 3 hours, once the worker's snapshots have read it.
     const keys = await redis.keys()
     expect(keys.length).toBeGreaterThan(0)
     for (const key of keys) {
@@ -265,7 +265,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       const user = await postJson(api, '/api/v1/account/sign-in', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
       expect(user.status).toBe(503)
       expect(reached).toEqual([])
-      // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0019).
+      // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0018).
       await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toEqual(expect.arrayContaining([expect.objectContaining({ source: 'api', message: 'Requests cannot be counted just now. Try again shortly.', path: '/api/auth/login' })])))
     })
 

@@ -1,4 +1,4 @@
-# Known vulnerabilities OSV-Scanner finds in pnpm-lock.yaml that don't reach SHADE (decision 0019 point 9;
+# Known vulnerabilities OSV-Scanner finds in pnpm-lock.yaml that don't reach SHADE (decision 0018 point 9;
 # `pnpm security:scan deps`). Each names why and is reviewed every 3 months, as dependency-audit.json's reasons are:
 # after `ignoreUntil` the scan fails again until someone checks it and moves the date. Remove an entry once the
 # advisory is gone from the scan.

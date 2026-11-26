@@ -1,5 +1,5 @@
 /*
- * Terms acceptance (decision 0055 point 7.11): which terms a person accepted, and the EU's 14-day right of withdrawal
+ * Terms acceptance (decision 0002 point 21.11): which terms a person accepted, and the EU's 14-day right of withdrawal
  * with its exceptions (Directive 2011/83/EU, articles 9 and 16). Browser-safe.
  */
 

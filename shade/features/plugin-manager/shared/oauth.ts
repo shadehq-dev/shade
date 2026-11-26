@@ -1,5 +1,5 @@
 /*
- * The OAuth2 client's shapes (decision 0049 point 9.9, batch C2; experimental, decision 0009 point 6): a trusted
+ * The OAuth2 client's shapes (decision 0002 point 9.9, batch C2; experimental, decision 0012 point 6): a trusted
  * plugin's manifest part `oauth`, and the accounts it is connected to, as admins and the plugin see them (never a
  * token).
  */

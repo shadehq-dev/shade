@@ -13,11 +13,11 @@ import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixture
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Building the search index again from Settings (decision 0005 point 12.4): an admin queues a build of every collection
+ * Building the search index again from Settings (decision 0008 point 12.4): an admin queues a build of every collection
  * and follows how many entries it indexed until it is done. Postgres.
  */
 
-describe('rebuilding the search index (decision 0005 point 12.4)', () => {
+describe('rebuilding the search index (decision 0008 point 12.4)', () => {
   let test: TestDatabase
 
   afterAll(() => {

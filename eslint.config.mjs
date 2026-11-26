@@ -1,7 +1,7 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
-// folder rules of decision 0004 (browser parts never reach server code), decision 0007 (core never
-// names a plugin: scripts/plugin-names.mjs) and decision 0003 (only the API's Redis driver imports a Redis client).
+// folder rules of decision 0003 (browser parts never reach server code), decision 0011 (core never
+// names a plugin: scripts/plugin-names.mjs) and decision 0007 (only the API's Redis driver imports a Redis client).
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,43 +35,43 @@ const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import 
 const TESTS = '**/*.test.ts'
 /** Tests and their helpers live in each package's `test/` folder (engineering-principles.md). */
 const TEST_FOLDERS = ['shade/test/**', 'shade/plugin-sdk/test/**']
-const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
+const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0011).' }
 /*
- * The website editor's engine is the website plugin's (decision 0013 point 14): core, its tests and the plugin SDK
- * never import it. Its packages are shade-frontend's (decision 0020 point 5).
+ * The website editor's engine is the website plugin's (decision 0012 point 31): core, its tests and the plugin SDK
+ * never import it. Its packages are shade-frontend's (decision 0016 point 12).
  */
 const NO_ENGINE = {
   regex: '^@shadestack/(tree|styles|expressions|render|interactions|a11y)($|/)',
-  message: 'Core and the plugin SDK never import the website editor’s engine packages; they are the website plugin’s (decision 0013 point 14).'
+  message: 'Core and the plugin SDK never import the website editor’s engine packages; they are the website plugin’s (decision 0012 point 31).'
 }
 /*
- * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0007, 0009), as they do
+ * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0011, 0012), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
  * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
  */
 const sdkOnly = levels => ({
   regex: `^(([.][.]/){${levels}}|@shadestack/core($|/))`,
-  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0007).'
+  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0011).'
 })
 const SDK_DEEP = sdkOnly(2)
 const SDK_ROOT = sdkOnly(1)
 
 const SHARED_RULE = {
   group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
-  message: 'shared/ is browser-safe: types and input schemas only (decision 0004).'
+  message: 'shared/ is browser-safe: types and input schemas only (decision 0003).'
 }
 const BROWSER_RULE = {
   group: [...SERVER_PARTS, ...SERVER_ONLY],
-  message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0004). Use shared/ or the API.'
+  message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0003). Use shared/ or the API.'
 }
 
 /*
- * Redis is reached only through the ports on the service context (decision 0003 point 3): its client, `ioredis`, is
+ * Redis is reached only through the ports on the service context (decision 0007 point 3): its client, `ioredis`, is
  * imported only by the API's driver (`apps/api/src/redis/`), never by core, plugins, sites, scripts or tests.
  */
 const NO_REDIS = {
   group: ['ioredis', 'ioredis/*'],
-  message: 'Only apps/api/src/redis/ imports a Redis client; everything else uses the ports on the service context (decision 0003).'
+  message: 'Only apps/api/src/redis/ imports a Redis client; everything else uses the ports on the service context (decision 0007).'
 }
 
 // A later `no-restricted-imports` replaces an earlier one for the same file, so each group lists all its patterns
@@ -194,7 +194,7 @@ export default createConfigForNuxt({
       'no-restricted-imports': ['error', { paths: [{ name: '@playwright/test', message: 'Import from ../test: it points each worker at its own server (e2e/servers.ts).' }], patterns: [NO_REDIS] }]
     }
   },
-  // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis
+  // The Redis driver: the one place that imports Redis's client (decision 0007 point 3), and its tests: the test Redis
   // helper and the test of the messages between containers connect to the real one.
   { files: ['apps/api/src/redis/**', 'apps/api/test/redis/**', 'apps/api/test/testing/redis.ts', 'apps/api/test/bootstrap/runtime.messages.test.ts'], rules: { 'no-restricted-imports': 'off' } },
   ...typeAware

@@ -1,5 +1,5 @@
 /*
- * Which plugins are on (decision 0007). Every plugin of the catalog is loaded at start; this switch decides which
+ * Which plugins are on (decision 0011). Every plugin of the catalog is loaded at start; this switch decides which
  * of them are reachable. Off means: its actions are refused (`can`), its routes answer 404, its subscriptions, schedules and
  * AI tools stop, and its collections are hidden.
  *
@@ -12,7 +12,7 @@ let known: readonly string[] = []
 let on = new Set<string>()
 /** Whether the switch is set: before, nothing is off (tests, scripts); after, only known plugins that are on are on. */
 let switched = false
-/** The provider settings each plugin of the catalog needs (decision 0010), set by the plugin loader. */
+/** The provider settings each plugin of the catalog needs (decision 0013), set by the plugin loader. */
 let needs = new Map<string, readonly string[]>()
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
@@ -30,7 +30,7 @@ export function setCatalogSwitch(names: readonly string[], enabled: Iterable<str
   switched = true
 }
 
-/** The plugins each plugin requires (decision 0009), set by the plugin loader. */
+/** The plugins each plugin requires (decision 0012), set by the plugin loader. */
 let requirements = new Map<string, readonly string[]>()
 
 /** Sets which plugins each plugin requires (`requires`); the plugin loader calls it with the catalog. */
@@ -39,7 +39,7 @@ export function setPluginRequirements(needs: Iterable<readonly [string, readonly
 }
 
 /**
- * True for a known plugin that is on, and whose required plugins (decision 0009) are on too. A name the catalog does
+ * True for a known plugin that is on, and whose required plugins (decision 0012) are on too. A name the catalog does
  * not know (a plugin that failed to load, or was removed) is off, so nothing of it stays reachable; so is a plugin
  * that builds on one that is off, whatever its own row says. Before the switch is set, everything is on.
  */
@@ -78,7 +78,7 @@ export function setPluginCapabilityNeeds(plugins: Iterable<readonly [string, rea
 }
 
 /**
- * True when a plugin that is on needs `capability` (decision 0010): it may then not stop working. For the capability
+ * True when a plugin that is on needs `capability` (decision 0013): it may then not stop working. For the capability
  * registry, which may not import the loader (it loads the providers). `enabled`: the plugins that are on as Postgres
  * says (inside the provider lock), instead of this container's switch, which hears of a change only after it committed.
  */

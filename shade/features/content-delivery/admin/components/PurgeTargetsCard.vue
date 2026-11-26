@@ -3,7 +3,7 @@ import type { Frontend } from '../../shared/frontends'
 import { isCdnDriver, PURGE_DRIVERS, type PurgeDriverName, type PurgeFront, type PurgeTarget, type PurgeTargetCreated, type PurgeTargetList } from '../../shared/purge-targets'
 
 /**
- * The caches in front of what SHADE serves (decision 0017 point 11): admins add a purge target (Cloudflare, Fastly,
+ * The caches in front of what SHADE serves (decision 0016 point 11): admins add a purge target (Cloudflare, Fastly,
  * Netlify or a signed purge webhook), send a test purge, see how the last purge went and remove it. A CDN's token is
  * never shown again; a purge webhook's signing secret is shown once. Clear cache now purges every target at once.
  */

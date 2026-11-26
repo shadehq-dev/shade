@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { ProcessStatusView } from '../../shared/processes'
 
 /**
- * A plugin's processes on every worker (decision 0010 point 16; plugin platform design §5 item 5), inside its card:
+ * A plugin's processes on every worker (decision 0013 point 12; plugin platform design §5 item 5), inside its card:
  * process, mode, worker, state, restarts and the last error with its time, and a Restart button for admins
  * (`plugins.manage`), which restarts the process on every worker that has it (a failed one starts again with its
  * restarts at 0). Its rows come from the Plugins page (`GET /api/plugins/processes`, refreshed every 10 seconds while

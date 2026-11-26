@@ -2,7 +2,7 @@
 import type { SecretsRotationStatus } from '../../shared/secrets-rotation'
 
 /**
- * A warning at the top of Settings while APP_SECRET is rotated (decision 0003 point 12): APP_SECRET_PREVIOUS is still
+ * A warning at the top of Settings while APP_SECRET is rotated (decision 0007 point 12): APP_SECRET_PREVIOUS is still
  * set, with how many of core's stored values are not yet sealed with the new APP_SECRET, or, when none is, whether
  * `rotate-secrets` has finished with it (plugins' own values included). The operator runs
  * `rotate-secrets`, then removes APP_SECRET_PREVIOUS; until then this stays. Nothing to do here in the admin: the

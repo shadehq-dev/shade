@@ -4,7 +4,7 @@ import { pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceCont
 import { memoryCoordination } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
-// The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
+// The posts the probe reads and adds are the entry-probe fixture's (decision 0012: no built-in posts).
 import { loadEntryProbe, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePosts } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { desc, eq } from 'drizzle-orm'
@@ -17,7 +17,7 @@ import { testRuntimeOn } from '../../testing/app.ts'
 import { signUpAccount } from '../../testing/auth.ts'
 
 /*
- * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
+ * A plugin acting as itself (decision 0011), end to end on the real app: core's content-probe fixture reads and adds
  * posts through the SDK's content services in its public and user routes and its job, with exactly what its
  * manifest's `uses` lists; publishing, which it does not list, is refused.
  */
@@ -25,7 +25,7 @@ import { signUpAccount } from '../../testing/auth.ts'
 const SITE = 'https://www.example.test'
 const fixtures = fileURLToPath(new URL('../../../../../shade/test/testing/fixtures/plugins', import.meta.url))
 
-describe('a plugin acting as itself (decision 0008)', () => {
+describe('a plugin acting as itself (decision 0011)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins
@@ -97,7 +97,7 @@ describe('a plugin acting as itself (decision 0008)', () => {
     expect(job?.name).toBe('content-probe.write-post')
     const errors: unknown[] = []
     const [draft] = await test.db.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
-    // The worker container role's scheduler (decision 0002 point 3), on leases in memory.
+    // The worker container role's scheduler (decision 0004 point 3), on leases in memory.
     const scheduler = new Scheduler({ leases: memoryCoordination().leases, holder: 'test', contextFactory: factory, isPluginOn, onError: (_name, error) => void errors.push(error) })
     scheduler.start([
       { name: job!.name, plugin: job!.plugin, timing: { intervalMs: 50 }, run: job!.run },

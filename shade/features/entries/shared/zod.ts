@@ -5,7 +5,7 @@ import * as z from 'zod'
 import type { CollectionConfig } from './define.ts'
 import type { InferFields } from './infer.ts'
 
-// Field types validate in these modes (decision 0005); here for the engine's own callers.
+// Field types validate in these modes (decision 0008); here for the engine's own callers.
 export type { EntrySchemaMode }
 
 /**
@@ -63,7 +63,7 @@ export function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.Zo
 const PopulatedEntry = z.object({ id: Id, collection: z.string(), data: z.record(z.string(), z.unknown()) })
 
 /**
- * The data of a published entry as the content API answers it (KA17, decision 0004 point 16), for the OpenAPI
+ * The data of a published entry as the content API answers it (KA17, decision 0003 point 16), for the OpenAPI
  * document an instance gives a read token: only `publicApi.fields` (every field when it names none), as checked when
  * published. A relation is the related entry's id or, with `depth`, the entry itself (`{ id, collection, data }`);
  * one that is not published reads null.

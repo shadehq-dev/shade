@@ -12,7 +12,7 @@ import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../..
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's other versions (decision 0002 point 6, batch UP2): a package staged for a later SHADE and switched in at its
+ * A plugin's other versions (decision 0004 point 6, batch UP2): a package staged for a later SHADE and switched in at its
  * start, several packages under one consent, and switching back (or forward) to the version kept while its data fits.
  */
 

@@ -16,7 +16,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   built on demand by `collectionSource` from the collection config.
 - `shade/features/data/admin/locales/{en,nl}.json`: the settings' labels (`data.parameters.*`, `data.sort.*`,
   `data.filter.*`), which the website editor's Data tab shows.
-- Loops and bindings in node trees (decisions 0005, 0014) are the website plugin's to check (its `website:tree`,
+- Loops and bindings in node trees (decisions 0008, 0015) are the website plugin's to check (its `website:tree`,
   since step 4 of moving the editor's engine out of core): it looks each source an Each node or a component's
   `source` property names up with `findDataSource` and checks its parameters with `dataSourceParameterIssues`, and
   types what a page's bindings read itself, how a field reads in a binding included (`fieldsExpressionType`,
@@ -45,7 +45,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0004 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0003 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0003 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

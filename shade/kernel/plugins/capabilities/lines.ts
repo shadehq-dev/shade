@@ -7,7 +7,7 @@ import type { CapabilityName, ResolvedCapabilities } from './types.ts'
 
 /**
  * A route as an `http` line: `GET /hello (public)`, `GET /mine (user)`, `GET /tasks (user: tasks.read)`,
- * `POST /notes (session)` or `GET /export (token)`. A public route's cache is part of its line (decision 0010 point
+ * `POST /notes (session)` or `GET /export (token)`. A public route's cache is part of its line (decision 0013 point
  * 22): `GET /card.svg (public, cached 300 s)` or `GET /card.svg (public, cached 300 s, stale 60 s)`, so a changed cache
  * is a new line and asks again.
  */
@@ -61,7 +61,7 @@ export function normalValue(value: unknown): unknown {
 }
 
 /**
- * The lines the manifest's own parts need, by capability (decision 0008): its routes (`http`, and `accounts` for user
+ * The lines the manifest's own parts need, by capability (decision 0011): its routes (`http`, and `accounts` for user
  * routes), schedules, allowed sources, shared collections and shared user roles (the core parts), and what each
  * feature part adds (`ManifestPart.capabilityLines`: personal data, user roles and tables, read models, rebuilds,
  * payments, admin places). A feature part may name a capability with no lines: it is needed all the same

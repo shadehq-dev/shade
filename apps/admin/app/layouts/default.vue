@@ -28,7 +28,7 @@ const managesTeam = useManagesTeam()
  * each plugin's work pages under its own title), and settings, running the instance, with a menu of its own in
  * five groups and "Back to work" at its top. A Settings link at the foot of the main sidebar opens it.
  */
-// The entries of a feature an admin switched off are gone (decision 0004 point 20.5).
+// The entries of a feature an admin switched off are gone (decision 0003 point 20.5).
 const coreNav = computed(() => [...nav].filter(entry => !entry.feature || !usePluginSwitch().offFeatures.value.includes(entry.feature)).sort((a, b) => a.order - b.order))
 const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   label: t(entry.label),
@@ -50,7 +50,7 @@ defineShortcuts(Object.fromEntries([
   ...coreNav.value.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
 ]))
 
-/** Admin pages of untrusted plugins that are on (decision 0007), in the settings area's Plugins group; admins only. */
+/** Admin pages of untrusted plugins that are on (decision 0011), in the settings area's Plugins group; admins only. */
 const pluginPages = ref<UntrustedPluginPageLink[]>([])
 /** The plugins with settings of their own, each a page in the settings area's Plugins group; admins only. */
 const configurable = ref<PluginInfo[]>([])
@@ -150,7 +150,7 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-/** Each plugin's work pages under its own title (or the group it names, decision 0009), after the content. */
+/** Each plugin's work pages under its own title (or the group it names, decision 0012), after the content. */
 const pluginGroups = computed<NavigationMenuItem[]>(() => {
   const work = pluginSidebar.value.filter(entry => (entry.area ?? 'work') === 'work')
   return [...new Set(work.map(entry => entry.plugin))].flatMap((plugin) => {
@@ -348,13 +348,13 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <UDashboardSearch :groups="groups" />
 
-    <!-- No worker container answers (decision 0002 point 3): said on every screen. -->
+    <!-- No worker container answers (decision 0004 point 3): said on every screen. -->
     <BackgroundWorkAlert />
-    <!-- Maintenance mode is on (decision 0002 point 16): said to admins on every screen, with the switch. -->
+    <!-- Maintenance mode is on (decision 0004 point 14): said to admins on every screen, with the switch. -->
     <MaintenanceBanner />
     <!-- The session ended while a screen was open (review P3): said with the draft kept. -->
     <SessionEndedBanner />
-    <!-- A usage limit at 80% or 100% (decision 0002 point 17): said to those who may read the settings. -->
+    <!-- A usage limit at 80% or 100% (decision 0004 point 15): said to those who may read the settings. -->
     <LimitsBanner />
 
     <!-- The screen's content: the page's main landmark, where the skip link goes. -->
@@ -364,7 +364,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
       tabindex="-1"
       class="flex min-w-0 flex-1 focus:outline-none"
     >
-      <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
+      <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
       <PluginScope :plugin="pagePlugin">
         <slot />
       </PluginScope>

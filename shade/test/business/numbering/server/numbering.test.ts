@@ -5,7 +5,7 @@ import { forPlugin, inTransaction, type ServiceContext } from '../../../../kerne
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('numbering (decision 0055 point 7.7)', () => {
+describe('numbering (decision 0002 point 21.7)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

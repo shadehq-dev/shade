@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
+// Every feature's manifest part, and with them the capabilities' definitions (decision 0011).
 import '../../../exports/manifest-parts.ts'
 import { afterAll, describe, expect, it } from 'vitest'
 import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, untrustedPartProblems, UNTRUSTED_OPEN_PARTS, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
@@ -6,7 +6,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../kernel/plugins/loader.ts'
 
 /*
- * The capabilities declaration (decision 0008; plugin platform design §3, §8): what each capability is allowed for,
+ * The capabilities declaration (decision 0011; plugin platform design §3, §8): what each capability is allowed for,
  * optional and skipped, what an update asks again, the data declarations, and old manifests.
  */
 
@@ -15,7 +15,7 @@ const optional = (params: Record<string, unknown> = {}, lines: string[] = []) =>
 const presence = { processes: { presence: { mode: 'singleton' } } }
 const plugin = (extra: Partial<ShadePlugin> = {}): ShadePlugin => ({ name: 'readme-cards', version: '1.0.0', description: 'Test', ...extra })
 
-describe('a capability under a name it had before (decision 0049 point 9.1)', () => {
+describe('a capability under a name it had before (decision 0002 point 9.1)', () => {
   it('is an unknown capability: live, services and events are refused', () => {
     expect(capabilityDeclarationProblems({ live: {}, services: {}, events: {} })).toEqual([
       'capabilities.live is not a capability this SHADE knows',
@@ -27,7 +27,7 @@ describe('a capability under a name it had before (decision 0049 point 9.1)', ()
   })
 })
 
-describe('validateCapabilities: trust, optional and skipped (decision 0008)', () => {
+describe('validateCapabilities: trust, optional and skipped (decision 0011)', () => {
   it('refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin', () => {
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'untrusted', {}, 'readme-cards')).toEqual({
       refused: ['readme-cards requires the process capability, which needs a trusted plugin'],
@@ -64,7 +64,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     })
   })
 
-  it('gives kv to trusted and untrusted plugins alike, with its quotas, and keeps untrusted ones from keeping data about a person in it (decision 0010 point 18)', () => {
+  it('gives kv to trusted and untrusted plugins alike, with its quotas, and keeps untrusted ones from keeping data about a person in it (decision 0013 point 14)', () => {
     const kv = (data: Record<string, unknown>, quotas: Record<string, unknown> = {}) => ({ kv: required({ data, ...quotas }) })
     const none = { purpose: 'labels.cards', personal: 'none' }
     for (const trust of ['trusted', 'untrusted'] as const) {
@@ -80,7 +80,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityWords('kv', { data: none, maxKeys: 500 })).toEqual(['at most 500 keys', 'values of at most 256 KB'])
   })
 
-  it('gives the cache to trusted plugins only, with its quotas (decision 0003 point 3)', () => {
+  it('gives the cache to trusted plugins only, with its quotas (decision 0007 point 3)', () => {
     expect(validateCapabilities({ cache: required({ maxKeys: 10_000, maxValueBytes: 1024 * 1024 }) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['cache'] })
     expect(validateCapabilities({ cache: required() }, 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards requires the cache capability, which needs a trusted plugin'])
     expect(capabilityDeclarationProblems({ cache: { maxKeys: 10_001 } })[0]).toMatch(/^capabilities.cache.maxKeys/)
@@ -112,7 +112,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses process, queue, files, webhooks, accounts and rebuild in a sandbox package, and allows schedule, realtime and notify (decision 0008 points 11 and 12)', () => {
+  it('refuses process, queue, files, webhooks, accounts and rebuild in a sandbox package, and allows schedule, realtime and notify (decision 0011 points 20 and 21)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -145,7 +145,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ network: { hosts: ['redis.internal'] } })).not.toEqual([])
   })
 
-  it('gives streams as a network option to trusted plugins only, each a line, with today\'s limits in words (decision 0049 point 9.5)', () => {
+  it('gives streams as a network option to trusted plugins only, each a line, with today\'s limits in words (decision 0002 point 9.5)', () => {
     const streams = ['wss://feed.example.com', 'https://*.events.example.com']
     const resolved = resolveCapabilities(plugin({ capabilities: { network: { hosts: ['api.example.com'], streams } } }))
     expect(resolved.network?.lines).toEqual(['api.example.com', 'stream https://*.events.example.com', 'stream wss://feed.example.com'])
@@ -159,18 +159,18 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ connections: { hosts: ['wss://feed.example.com'] } })).not.toEqual([])
   })
 
-  it('offers the queue and process capabilities, and knows no side containers (decision 0049 point 9.4)', () => {
-    // A plugin's own jobs are offered (decision 0003 point 8): to trusted plugins only.
+  it('offers the queue and process capabilities, and knows no side containers (decision 0002 point 9.4)', () => {
+    // A plugin's own jobs are offered (decision 0007 point 8): to trusted plugins only.
     const queue = { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data: { purpose: 'labels.mail', personal: 'none' } }
     expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['queue'] })
-    // Processes are offered (decision 0010 point 16): to trusted plugins only.
+    // Processes are offered (decision 0013 point 12): to trusted plugins only.
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
     // A container next to SHADE is a client program the plugin names (`programs`), not a capability of its own.
     expect(validateCapabilities({ sideContainer: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "sideContainer", a capability this SHADE does not know'])
   })
 })
 
-describe('trust as one property of a capability (decision 0008 point 1, batch B4a of decision 0049)', () => {
+describe('trust as one property of a capability (decision 0011 point 11, batch B4a of decision 0002)', () => {
   it('gives every capability one untrusted property: false, true, only, or the limits of what an untrusted plugin may have', () => {
     const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'accounts'] as const)
       .map(name => [name, typeof capabilityDefinition(name)?.untrusted === 'function' ? 'limits' : capabilityDefinition(name)?.untrusted]))
@@ -194,7 +194,7 @@ describe('trust as one property of a capability (decision 0008 point 1, batch B4
       'server: account and token routes need a trusted plugin: GET /mine (account)',
       'server needs the accounts capability, which needs a trusted plugin'
     ])
-    // Schedules run in the sandbox (decision 0008 point 11), at most 5.
+    // Schedules run in the sandbox (decision 0011 point 20), at most 5.
     const tidy = (name: string) => ({ name, intervalMs: 3_600_000, run: async () => {} })
     expect(untrusted({ schedules: [tidy('tidy')] })).toEqual([])
     expect(untrusted({ schedules: ['a', 'b', 'c', 'd', 'e', 'f'].map(tidy) })).toEqual(['schedules: at most 5 schedules: it has 6'])
@@ -214,7 +214,7 @@ describe('provider settings (plugin platform design §3.4)', () => {
   })
 })
 
-describe('asksForMore: what an update asks again (decision 0008)', () => {
+describe('asksForMore: what an update asks again (decision 0011)', () => {
   const kv = (maxKeys: number) => required({ maxKeys, data: { purpose: 'labels.cards', personal: 'none' } })
   const before: ResolvedCapabilities = {
     http: required({}, ['GET /card.svg (public)']),
@@ -233,7 +233,7 @@ describe('asksForMore: what an update asks again (decision 0008)', () => {
     // A new process is a new line.
     expect(asksForMore(before, { ...before, process: optional({ processes: { presence: { mode: 'singleton', memoryMb: 64 }, sync: { mode: 'singleton' } } }, ['presence', 'sync']) })).toEqual(['process: sync'])
     expect(asksForMore(before, { ...before, process: required(before.process!.params, before.process!.lines) })).toEqual(['process: now required'])
-    // Keeping data about a person where it kept none asks again too (decision 0018).
+    // Keeping data about a person where it kept none asks again too (decision 0017).
     expect(asksForMore(before, { ...before, kv: required({ maxKeys: 1000, data: { purpose: 'labels.cards', personal: 'account', retention: 'cards' } }) })).toEqual(['kv: keeps data about a person (account)', 'kv: kept under the retention kind cards'])
   })
 
@@ -245,7 +245,7 @@ describe('asksForMore: what an update asks again (decision 0008)', () => {
   })
 })
 
-describe('schedule lines (decision 0010 point 17)', () => {
+describe('schedule lines (decision 0013 point 13)', () => {
   it('writes each schedule\'s line from its declaration: its interval, or its cron expression and time zone, and asks again when one changes', () => {
     const run = async () => {}
     const manifest = (schedules: ShadePlugin['schedules']) => plugin({ schedules, capabilities: { schedule: {} } })
@@ -279,7 +279,7 @@ describe('team role lines (plugin roles)', () => {
   })
 })
 
-describe('http lines (decision 0010 point 22)', () => {
+describe('http lines (decision 0013 point 18)', () => {
   it('shows a public route\'s cache in its http line, so a changed cache asks again', () => {
     const handler = async () => null
     const rateLimit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
@@ -297,14 +297,14 @@ describe('http lines (decision 0010 point 22)', () => {
   })
 })
 
-describe('data declarations (decision 0018)', () => {
+describe('data declarations (decision 0017)', () => {
   it('needs a data declaration with a retention kind of the plugin\'s own for kv, files and queue', () => {
     // Without one, the declaration is refused.
     expect(capabilityDeclarationProblems({ kv: {} })).toEqual(['capabilities.kv.data: Invalid input: expected object, received undefined'])
     expect(capabilityDeclarationProblems({ files: { maxBytes: 1024 } })[0]).toMatch(/^capabilities\.files\.data/)
     expect(capabilityDeclarationProblems({ queue: { queues: {} } })[0]).toMatch(/^capabilities\.queue\.data/)
     // Webhooks keep nothing of the plugin's own (core's delivery log has its own retention); their events are the
-    // plugin's `emits`, so the capability takes no list of its own (decision 0051).
+    // plugin's `emits`, so the capability takes no list of its own (decision 0014).
     expect(capabilityDeclarationProblems({ webhooks: {} })).toEqual([])
     expect(capabilityDeclarationProblems({ webhooks: { events: { 'order.paid': 'An order was paid' } } })[0]).toMatch(/^capabilities\.webhooks/)
     // Data about a person needs a retention kind, and that kind must be the plugin's own.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '../test.ts'
 
 /*
- * The first-run plugin step (decision 0007 point 10). The test instance has plugins installed and no catalogue, so the
+ * The first-run plugin step (decision 0011 point 10). The test instance has plugins installed and no catalogue, so the
  * step never asks there (the API says so first); the spec stands in for the catalogue's answer and for the final
  * install calls, so nothing is installed on the shared instance, while each package's check and its install screen
  * are the real ones, as a manual upload of the file has them.

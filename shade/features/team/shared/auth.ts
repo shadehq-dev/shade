@@ -18,7 +18,7 @@ export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200),
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
 /**
- * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0008), and a person
+ * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0011), and a person
  * could pass their work off as a plugin's in places that show the name.
  */
 export const TeamMemberName = z.string().trim().min(1).max(120)
@@ -37,7 +37,7 @@ export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeInput>
 export const ConfirmEmailChangeInput = z.object({ token: z.string().min(20).max(200) })
 export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeInput>
 
-/** The admin's languages (decision 0018). */
+/** The admin's languages (decision 0017). */
 export const AdminLocale = z.enum(['en', 'nl'])
 export type AdminLocale = z.infer<typeof AdminLocale>
 
@@ -52,7 +52,7 @@ export const TeamMember = z.object({
   name: z.string(),
   role: TeamRole,
   /**
-   * Editors only: their custom role (decision 0006), whose grants replace the editor defaults (decision 0050 point 3).
+   * Editors only: their custom role (decision 0010), whose grants replace the editor defaults (decision 0010 point 3).
    * `grants` lets the admin check permissions for the signed-in team member (`useCan`), hide and lock fields by their field
    * rules (`fields`) and show the Team screen to a holder of `team.roles.give`.
    */
@@ -91,7 +91,7 @@ export const CurrentTeamMember = TeamMember.extend({ siteTimeZone: z.string() })
 export type CurrentTeamMember = z.infer<typeof CurrentTeamMember>
 
 /**
- * The team's identity providers as the operator set them in the environment (decision 0006 point 18), for the Team
+ * The team's identity providers as the operator set them in the environment (decision 0009 point 10), for the Team
  * screen to show: read-only, never the client secrets. `redirectUri` is the address to register at the provider.
  */
 export interface TeamOidcSettings {
@@ -108,7 +108,7 @@ export const CreateTeamMemberInput = z.object({
   password: Password.optional(),
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI team members. */
   invite: z.boolean().optional(),
-  /** Editors only: a custom role (decision 0006). */
+  /** Editors only: a custom role (decision 0010). */
   customRole: CustomRoleKey.nullable().optional()
 })
 export type CreateTeamMemberInput = z.infer<typeof CreateTeamMemberInput>
@@ -117,7 +117,7 @@ export const UpdateTeamMemberInput = z.object({
   email: Email.optional(),
   name: TeamMemberName.optional(),
   role: TeamRole.optional(),
-  /** Editors only: a custom role, or `null` for the editor defaults (decision 0006). */
+  /** Editors only: a custom role, or `null` for the editor defaults (decision 0010). */
   customRole: CustomRoleKey.nullable().optional(),
   active: z.boolean().optional(),
   /**
@@ -151,10 +151,10 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
- * `mcp`: MCP endpoint (ai-role team members only). `data`: the data API for its collections (decision 0017).
- * `program`: one of the client's programs (decision 0002 point 14): made only when an admin approves the service, on the content
+ * `mcp`: MCP endpoint (ai-role team members only). `data`: the data API for its collections (decision 0016).
+ * `program`: one of the client's programs (decision 0006 point 2): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
- * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
+ * `automation`: a trusted script of an admin's (decision 0010 point 14), such as the workspace's `pnpm site:content`,
  * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
  * it, never one that stays with people (the `in-person` class), and always expires.
  */
@@ -179,7 +179,7 @@ export type ApiToken = z.infer<typeof ApiToken>
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
-  /** Never `program`: a program's token is made when an admin approves the program (decision 0002 point 14). */
+  /** Never `program`: a program's token is made when an admin approves the program (decision 0006 point 2). */
   kind: ApiTokenKind.exclude(['program']),
   /**
    * Team member the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role team member; an `automation` token
@@ -214,7 +214,7 @@ export const TokenRequestsQuery = z.object({
 export type TokenRequestsQuery = z.infer<typeof TokenRequestsQuery>
 
 /**
- * One call a token made (decision 0006 point 12): the route's pattern, never the path with its ids or its query
+ * One call a token made (decision 0010 point 14): the route's pattern, never the path with its ids or its query
  * string. The client is kept only as a keyed hash, never the IP, and is not shown.
  */
 export interface TokenRequest {

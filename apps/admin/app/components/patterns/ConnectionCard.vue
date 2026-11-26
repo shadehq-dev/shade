@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * An outside service the instance connects to (an admin pattern, decision 0009 point 16): a newsletter's Brevo, a
+ * An outside service the instance connects to (an admin pattern, decision 0012 point 16): a newsletter's Brevo, a
  * shop's Sendcloud. Its `name` and `icon`, connected or not (a dot and the word), the `account` it is connected as, the
  * data it `receives` (said before connecting, so nobody connects blind), and Connect or Disconnect, which the screen
  * handles (`connect`, `disconnect`; `busy` while it works). `description` says what the connection is for; the default

@@ -7,7 +7,7 @@ import { pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/mig
 const CORE = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.url))
 const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))
 
-/* A database migrated by a history that was squashed since is refused, never converted (decision 0002 point 6). */
+/* A database migrated by a history that was squashed since is refused, never converted (decision 0004 point 6). */
 describe('runMigrations on an earlier history', () => {
   let test: TestDatabase
 

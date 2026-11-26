@@ -2,7 +2,7 @@ import { toasts } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The caches in front of what SHADE serves (decision 0017 point 11): an admin adds a purge target under Settings ›
+ * The caches in front of what SHADE serves (decision 0016 point 11): an admin adds a purge target under Settings ›
  * frontends, sends a test purge and sees how it went. A CDN's token (Cloudflare's, Fastly's) is never shown again; a
  * purge webhook's signing secret is shown once. The webhook's host doesn't exist, so the test purge fails, in SHADE's
  * words.

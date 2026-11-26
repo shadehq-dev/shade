@@ -2,7 +2,7 @@
 import type { AboutShade, ThirdPartyLicence } from '../../shared/about'
 
 /**
- * About SHADE (decision 0020, amended 28 October 2026): its version and licence, the NOTICE read from the running
+ * About SHADE (decision 0005, amended 28 October 2026): its version and licence, the NOTICE read from the running
  * build (so a fork that keeps the file shows it here too), and the licences of the third-party packages in the build.
  * Every signed-in team member sees it, from the team member menu.
  */

@@ -5,7 +5,7 @@ import { PLUGIN_ROOT_ATTRIBUTE, pluginPortalId, type AdminPartKind } from '@shad
 const reported = new Set<string>()
 
 /**
- * Sends a plugin part's error to the error log (decision 0009; POST /api/errors/plugin-parts), once per part and
+ * Sends a plugin part's error to the error log (decision 0012; POST /api/errors/plugin-parts), once per part and
  * message while the admin is open, and to the console. Only the error and the admin's path go: never the screen's
  * data. A report that cannot be sent is dropped.
  */
@@ -34,7 +34,7 @@ export const PLUGIN_SCOPE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol
 
 /**
  * The container at the end of the page where a plugin's modals, menus and popovers open, marked as the plugin's
- * (decision 0009), so its stylesheet applies there too. Made the first time it is needed.
+ * (decision 0012), so its stylesheet applies there too. Made the first time it is needed.
  */
 export function pluginPortal(plugin: string): HTMLElement {
   const id = pluginPortalId(plugin)

@@ -31,7 +31,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
     expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['plugin.mjs', 'admin-dist/admin/OpeningTimesPage.mjs', 'admin-dist/style.css', 'admin/locales/nl.json', 'shared/schema.ts']))
   })
 
-  it('depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0020)', () => {
+  it('depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0005)', () => {
     const dir = join(scratch, 'shade-plugin-opening-times')
     expect((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies['@shadestack/plugin-sdk']).toBe(`^${SHADE_VERSION}`)
     expect(existsSync(join(dir, '.npmrc'))).toBe(false)

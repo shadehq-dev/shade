@@ -4,7 +4,7 @@ import { HEALTH_PATH } from '../routes/web.ts'
 /**
  * SHADE's routes at the proxy, defined once (plan OS1): which domain and path go to which container. `shade install`
  * and `shade update` write the proxy's routes from them (deploy/traefik.ts), the docs show the same file
- * (shade-docs: content/2.run/2.own-server.md), and a native NixOS module may read them later (decision 0052).
+ * (shade-docs: content/2.run/2.own-server.md), and a native NixOS module may read them later (decision 0005).
  * apps/api/test/deploy/routes.test.ts holds the three together and checks each route against the real app.
  *
  * The domains:

@@ -11,7 +11,7 @@ import { teamMemberNames } from '../../team/server/index.ts'
 import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/trash.ts'
 
 /*
- * The trash (decision 0005 point 14): the one Trash screen for entries and media, "Empty trash", and retention's `trash`
+ * The trash (decision 0008 point 14): the one Trash screen for entries and media, "Empty trash", and retention's `trash`
  * kind. Each owner keeps its own mark and its own restore and delete forever: entries in `entry_trash`
  * (`features/entries/server/trash.ts`), media on its row (`features/media/server/trash.ts`). This part only lists them
  * together and empties them, each item through its owner's service.
@@ -91,7 +91,7 @@ export async function emptyTrash(ctx: ServiceContext): Promise<EmptyTrashResult>
         deleted++
       } catch (error) {
         // Still used: it stays. Gone meanwhile (deleted or restored by someone else): nothing to do. Outside the member's
-        // entry limit (decision 0006 point 17): it stays, kept.
+        // entry limit (decision 0010 point 19): it stays, kept.
         const code = (error as { code?: string }).code
         if (code === 'FORBIDDEN') continue
         if (code === 'CONFLICT') still.push(item)

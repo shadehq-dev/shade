@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The dashboard's modules (decision 0009 point 22): the built-in layout until someone arranges one, a member's own layout on
+ * The dashboard's modules (decision 0012 point 22): the built-in layout until someone arranges one, a member's own layout on
  * top of the instance default, and a module of a plugin that is off left out, and kept.
  */
 test('shows the built-in layout, then the default, then a member\'s own, each in its order and sizes', async ({ page }) => {
@@ -81,7 +81,7 @@ test('a layout that could not be loaded says so, and Customize waits until it ha
   await expect(page.getByTestId('dashboard-customize')).toBeEnabled()
 })
 
-test('core module "Edited lately": in the built-in layout, the entry changed last first, linked, with who and when (decision 0009 point 22.1)', async ({ page }) => {
+test('core module "Edited lately": in the built-in layout, the entry changed last first, linked, with who and when (decision 0012 point 22.1)', async ({ page }) => {
   await page.request.delete('/api/dashboard/layout?scope=own')
   await page.request.delete('/api/dashboard/layout?scope=default')
   const stamp = Date.now()

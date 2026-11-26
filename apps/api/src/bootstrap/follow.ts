@@ -3,7 +3,7 @@ import { reportOnce, reportRecovered } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
 /**
- * How often each container compares the untrusted plugins' switch and versions with Postgres (decision 0007): a sandbox
+ * How often each container compares the untrusted plugins' switch and versions with Postgres (decision 0011): a sandbox
  * stop or switch reaches every container within this even when its message is lost. The rest waits for
  * `SAFETY_REREAD_MS` (60 seconds).
  */
@@ -35,7 +35,7 @@ function guarded(key: string, message: string, reread: (cause: RereadCause) => P
 
 /**
  * The followers of `runtime.follow()`: what a container keeps in memory follows the changes the others announce
- * (decision 0003 point 3). `forgetAddresses` makes the Site URL, the time zone, the frontends and the admin's frames be
+ * (decision 0007 point 3). `forgetAddresses` makes the Site URL, the time zone, the frontends and the admin's frames be
  * read again at their next use. Resolves once they are made; each one's `ready` settles once it is subscribed.
  */
 export async function followChanges(runtime: Runtime, options: { clock?: CoordinationClock, forgetAddresses: () => void }): Promise<Follower[]> {
@@ -44,21 +44,21 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
   // What the sandbox runs on now: the 5-second re-read compares against it.
   let untrustedSeen = await untrustedSwitchState(runtime.db).catch(() => undefined)
   return [
-    // The switch and the sandbox (decisions 0007, 0008): what a container runs follows what the admin chose.
+    // The switch and the sandbox (decisions 0011, 0011): what a container runs follows what the admin chose.
     follow({
       messages,
       channels: ['plugins', 'sandbox'],
       ...timing,
       ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }))
     }),
-    // The optional core features that are off (decision 0004 point 20.5): routes, schedules and queues follow the switch.
+    // The optional core features that are off (decision 0003 point 20.5): routes, schedules and queues follow the switch.
     follow({
       messages,
       channels: ['features'],
       ...timing,
       ...guarded('feature-switch', 'could not re-read which features are off', () => refreshFeatureSwitch(runtime.db))
     }),
-    // Maintenance mode (decision 0002 point 16.1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
+    // Maintenance mode (decision 0004 point 14.1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
     // costs seconds, not a minute.
     follow({
       messages,
@@ -67,7 +67,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('maintenance', 'could not re-read maintenance mode', () => refreshMaintenance(runtime.db))
     }),
-    // "Try now" on an outside service (decision 0019 point 13.10): every container asks the shared breaker again, instead of
+    // "Try now" on an outside service (decision 0018 point 13.10): every container asks the shared breaker again, instead of
     // refusing until the time it saw. The 60-second safety re-read does the same, which only costs a Redis call.
     follow({
       messages,
@@ -75,14 +75,14 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       ...guarded('breakers', 'could not forget the breakers seen open', async () => forgetOpenBreakers())
     }),
-    // Custom roles (decision 0006).
+    // Custom roles (decision 0010).
     follow({
       messages,
       channels: ['roles'],
       ...timing,
       ...guarded('roles', 'could not re-read the custom roles', () => loadCustomRoles(runtime.db))
     }),
-    // Untrusted plugins must not wait a minute for a lost message (decision 0007): every 5 seconds one small query
+    // Untrusted plugins must not wait a minute for a lost message (decision 0011): every 5 seconds one small query
     // compares their switch and versions with what this container saw, and the sandbox reloads only when they
     // changed.
     follow({
@@ -97,7 +97,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
         await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
       })
     }),
-    // A content clear of the plugins' cache this container could not make while Redis was down (decision 0003 point 3):
+    // A content clear of the plugins' cache this container could not make while Redis was down (decision 0007 point 3):
     // made good within 5 seconds of Redis answering again, even when nothing else here calls the cache.
     follow({
       messages,
@@ -106,7 +106,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('cache-clears', 'could not clear the plugins\' cache after Redis was down', () => settleContentClears(runtime.redis.ports.cache))
     }),
-    // The Site URL and time zone, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
+    // The Site URL and time zone, the frontends and the admin's frames (decisions 0012, 0016): forgotten, so the next use reads
     // them again. A plugin switched on or off frames its addresses or stops.
     follow({
       messages,

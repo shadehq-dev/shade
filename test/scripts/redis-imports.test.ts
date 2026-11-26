@@ -3,7 +3,7 @@ import { ESLint } from 'eslint'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 /*
- * Redis is reached only through the ports on the service context (decision 0003 point 3): `pnpm lint` refuses an
+ * Redis is reached only through the ports on the service context (decision 0007 point 3): `pnpm lint` refuses an
  * import of its client, `ioredis`, anywhere but the API's driver (`apps/api/src/redis/`), plugins and core included.
  */
 
@@ -24,7 +24,7 @@ async function refusals(path: string, code: string): Promise<string[]> {
 
 const IMPORT = 'import { Redis } from \'ioredis\'\n\nexport const client = new Redis()\n'
 
-describe('the Redis client\'s place (decision 0003)', () => {
+describe('the Redis client\'s place (decision 0007)', () => {
   // ESLint loads the config, Nuxt's and every plugin in it, on its first lint: about two seconds, and on a busy
   // machine more than a test's five, so it is loaded once here with its own time and each test only lints.
   beforeAll(async () => {

@@ -10,9 +10,9 @@ import { activeCapabilityParams } from './capabilities.ts'
 import { isDeclaredHost, networkSeams } from './network.ts'
 
 /*
- * `ctx.connections` (decision 0010 point 28): the long-lived connections of a trusted plugin's process, `wss://` WebSockets and
+ * `ctx.connections` (decision 0014 point 13): the long-lived connections of a trusted plugin's process, `wss://` WebSockets and
  * `https://` streams, under the `streams` of the plugin's `network`
- * capability (decision 0049 point 9.5). The transports, limits, backoff and reconnecting are
+ * capability (decision 0002 point 9.5). The transports, limits, backoff and reconnecting are
  * the kernel's (`kernel/connections.ts`); here is what only the plugin manager knows: which hosts the plugin declared and
  * the admin agreed to, read at every attempt (so a withdrawn capability or host refuses the next reconnect), and the
  * refusal in the capability's words, counted for the plugin (`plugin_refusals`) whether the plugin catches it or not.

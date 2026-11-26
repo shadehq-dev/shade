@@ -1,5 +1,5 @@
 /*
- * Languages for what visitors read (decision 0005 point 7, batch ES2): which of the languages there are texts in fits
+ * Languages for what visitors read (decision 0008 point 7, batch ES2): which of the languages there are texts in fits
  * the one asked for, and dates written in it. Browser-safe: no Node, no database.
  */
 
@@ -72,7 +72,7 @@ export function pickLanguage(wanted: string | readonly (string | null | undefine
 }
 
 export interface DateRangeOptions {
-  /** The IANA time zone to write it in (the site's, decision 0018 point 5). */
+  /** The IANA time zone to write it in (the site's, decision 0017 point 5). */
   timeZone: string
   /** With the times of day (the default), or the dates only. */
   time?: boolean

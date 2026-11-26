@@ -1,5 +1,5 @@
-// The backups part's front door for other parts' server code (decision 0004): scheduled, encrypted backups of the
-// database and the local media to an S3 bucket, their restore and the weekly rehearsal (decision 0003 point 9).
+// The backups part's front door for other parts' server code (decision 0003): scheduled, encrypted backups of the
+// database and the local media to an S3 bucket, their restore and the weekly rehearsal (decision 0007 point 9).
 
 import './alerts.ts'
 

@@ -7,7 +7,7 @@ import type { AccountAuthOptions } from './auth-common.ts'
  * The accounts' sign-in (auth.ts, on Better Auth), loaded when an instance is first made: Better Auth takes most of a
  * second to import, and most of what imports core (a plugin's manifest, the admin's build, a worker) never signs a user
  * in. Everything else reaches it through the functions here, with an opaque handle (`AccountAuth`): no other code, and no
- * published declaration, sees Better Auth's types or calls it (decision 0006).
+ * published declaration, sees Better Auth's types or calls it (decision 0010).
  */
 
 export * from './auth-common.ts'
@@ -31,7 +31,7 @@ function instanceOf(auth: AccountAuth): AccountBetterAuth {
   return instance
 }
 
-/** The accounts' sign-in (decision 0006; `accountBetterAuth` in auth.ts), imported on the first call. */
+/** The accounts' sign-in (decision 0010; `accountBetterAuth` in auth.ts), imported on the first call. */
 export async function createAccountAuth(options: AccountAuthOptions): Promise<AccountAuth> {
   const module = await load()
   const instance = module.accountBetterAuth(options)
@@ -42,7 +42,7 @@ export async function createAccountAuth(options: AccountAuthOptions): Promise<Ac
 
 /**
  * Confirms a user's address with the token from the confirmation email and the account's password, then signs them
- * in (decision 0006, pre-account hijacking; `confirmAccountAddress` in auth.ts).
+ * in (decision 0010, pre-account hijacking; `confirmAccountAddress` in auth.ts).
  * - VALIDATION: the link is not a confirmation link of this instance, has expired, or its account is gone.
  * - UNAUTHORIZED: the password is not the account's.
  * Returns the answer headers (the session cookie), to pass on. Audited as `accounts.confirm`.
@@ -107,7 +107,7 @@ export async function deleteOwnAccount(auth: AccountAuth, input: AccountPassword
   return (await load()).deleteOwnAccount(instanceOf(auth), input, headers)
 }
 
-/** A user as plugins' user routes get them (decision 0011). */
+/** A user as plugins' user routes get them (decision 0009). */
 export interface SignedInAccount {
   id: string
   /** Confirmed, lowercase. */
@@ -115,7 +115,7 @@ export interface SignedInAccount {
 }
 
 /**
- * The user a request is signed in as (decision 0011): their account's id and address, only once the address is
+ * The user a request is signed in as (decision 0009): their account's id and address, only once the address is
  * confirmed; null without a session or with an unconfirmed address. `headers` are the answer headers (a renewed
  * session cookie), to pass on.
  */

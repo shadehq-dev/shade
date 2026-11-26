@@ -1,4 +1,4 @@
-// The plugin manager's browser-safe front door (decision 0004): the inputs of its admin API, what a plugin package
+// The plugin manager's browser-safe front door (decision 0003): the inputs of its admin API, what a plugin package
 // holds and its admin parts, as the schema entry point, the SDK and the testing helpers give them on.
 export { type PluginInfo, SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from './plugins.ts'
 export { InstallPluginInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedPluginInput, SaveUntrustedPluginPageInput, type UntrustedPluginPageLink, UntrustedPluginSettings } from './untrusted.ts'

@@ -13,7 +13,7 @@ import { queueOutbox } from './queue.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 
 /*
- * Plugins' jobs (decision 0003 point 8.4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each
+ * Plugins' jobs (decision 0007 point 8.4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each
  * `{ name, run, giveUp? }`) with their tries and limits in the `queue` capability, and asks for one with `enqueueJob`,
  * in the transaction of its change. Each runs on the worker, on core's queue, as the plugin's own actor; a job that
  * gave up counts on the plugin's health card. Its queue is `plugin:<plugin>:<job>`, never one of core's (`<part>.<queue>`).
@@ -84,7 +84,7 @@ export function registerPluginJobs(plugin: ShadePlugin): void {
       timeoutMs: settings.timeoutMs ?? PLUGIN_JOB_TIMEOUT_MS,
       handle: async (ctx, data, try_) => {
         // Switched off after the job was sent: it goes back to wait, its try not counted, and the relay sends no more
-        // of its jobs until the plugin is on again (decision 0051 point 5).
+        // of its jobs until the plugin is on again (decision 0014 point 5).
         if (!isPluginOn(plugin.name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${plugin.name} plugin is off`)
         await job.run(asPlugin(ctx, plugin.name), data, try_)
       },
@@ -107,14 +107,14 @@ async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string
 }
 
 /**
- * Asks for one of the plugin's jobs (decision 0003 point 8.4), with `data`, in the transaction of its change
+ * Asks for one of the plugin's jobs (decision 0007 point 8.4), with `data`, in the transaction of its change
  * (`withDb(ctx, tx)`): it exists exactly when the change commits. `runAt` waits until then; `key` keeps one waiting job
  * per key (a moved reminder replaces its job). Needs the `queue` capability; trusted plugins only.
  */
 export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, options: EnqueueOptions = {}): Promise<void> {
   const queue = await ownJob(ctx, name)
   await span('ctx.queue enqueue', { plugin: pluginOfContext(ctx) ?? undefined, job: name }, async () => {
-    // The instance's queued-jobs limit (decision 0002 point 17): a plugin's new job is refused; core's own work and jobs already waiting go on.
+    // The instance's queued-jobs limit (decision 0004 point 15): a plugin's new job is refused; core's own work and jobs already waiting go on.
     await assertRoom(ctx.db, 'queued-jobs')
     await enqueue(ctx.db, queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))
@@ -135,7 +135,7 @@ registerPluginOwnedData({
   })
 })
 
-/** How many of a plugin's jobs gave up since `since`: its health card (decision 0010 point 23). */
+/** How many of a plugin's jobs gave up since `since`: its health card (decision 0013 point 19). */
 export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {
   const [row] = await db.select({ value: count() }).from(queueOutbox)
     .where(and(like(queueOutbox.queue, `plugin:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))

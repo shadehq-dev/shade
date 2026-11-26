@@ -7,7 +7,7 @@
 @import "./dev-plugins.css";
 
 /*
- * SHADE's theme (fonts, radius, colours for light and dark, the contrast shades of decision 0016), generated from
+ * SHADE's theme (fonts, radius, colours for light and dark, the contrast shades of decision 0015), generated from
  * shade-brand/tokens.json; the docs site has the same copy. Don't edit it: `pnpm brand:check` in the workspace fails
  * when it differs from the tokens. What is the admin's own stays below.
  */

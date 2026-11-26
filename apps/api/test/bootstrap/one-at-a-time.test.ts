@@ -12,7 +12,7 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
-describe('oneAtATime (the untrusted plugins\' reloads, decision 0007)', () => {
+describe('oneAtATime (the untrusted plugins\' reloads, decision 0011)', () => {
   it('starts a call only after the one before it settled, in the order of the calls', async () => {
     const log: string[] = []
     const gates = { first: deferred(), second: deferred() }

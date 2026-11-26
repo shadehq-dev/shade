@@ -39,7 +39,7 @@ import {
 } from '../../../../features/webhooks/server/webhooks.ts'
 
 /*
- * Outgoing signed webhooks (decision 0010 point 20): admins add addresses and pick events
+ * Outgoing signed webhooks (decision 0013 point 16): admins add addresses and pick events
  * the plugins declare; a plugin sends an event with its change; SHADE signs each message (Standard Webhooks), tries
  * six times, logs every delivery, and an admin sends one that did not get through again.
  */
@@ -64,7 +64,7 @@ let answer = 200
 /** While set, the stand-in receiver takes the request but waits for it before it answers (a try that hangs). */
 let gate: Promise<void> | null = null
 
-describe('outgoing webhooks (decision 0010 point 20)', () => {
+describe('outgoing webhooks (decision 0013 point 16)', () => {
   let test: TestDatabase
   const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {
@@ -102,7 +102,7 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
   const shopCtx = () => asPlugin(ctx(null), 'shop')
   /**
    * Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction), and
-   * runs the event's delivery to the webhooks, as the worker would (decision 0051): it writes the deliveries.
+   * runs the event's delivery to the webhooks, as the worker would (decision 0014): it writes the deliveries.
    */
   const send = async (event: string, data: unknown) => {
     const sent = await inTransaction(shopCtx(), txCtx => emit(txCtx, event, order, data))
@@ -163,7 +163,7 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
     // Only from a plugin's own context, with the capability, for an event it declares.
     await expect(emit(ctx(), 'order.paid', order, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // An event the plugin doesn't declare is refused (decision 0051: `emit`).
+    // An event the plugin doesn't declare is refused (decision 0014: `emit`).
     await expect(emit(asPlugin(ctx(null), 'quiet'), 'order.paid', order, {})).rejects.toThrow('does not declare the event order.paid')
     await expect(send('order.lost', {})).rejects.toThrow('does not declare the event order.lost')
     // Optional and skipped: nothing is sent, and the plugin's code goes on.
@@ -183,7 +183,7 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     await runQueuedJobs(ctx())
     expect(received).toHaveLength(1)
     const [message] = received
-    // The delivery carries the id of the request that caused it (decision 0019 point 11.1).
+    // The delivery carries the id of the request that caused it (decision 0018 point 11.1).
     expect(message!.headers['x-request-id']).toBe('req-paid')
     expect(message!.url).toBe('https://hooks.example/in')
     const body = JSON.parse(message!.body)
@@ -236,7 +236,7 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
     // Not something to send again while it waits for its next try.
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
-    // The tries are minutes apart, each past the time an open breaker waits (decision 0019 point 13): fresh breakers stand for that.
+    // The tries are minutes apart, each past the time an open breaker waits (decision 0018 point 13): fresh breakers stand for that.
     for (let attempt = 2; attempt <= WEBHOOK_RETRIES + 1; attempt++) {
       useBreakers(null)
       await runQueuedJobs(ctx(), attempt)
@@ -258,7 +258,7 @@ describe('outgoing webhooks (decision 0010 point 20)', () => {
     expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
   })
 
-  it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0019 point 13)', async () => {
+  it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0018 point 13)', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await send('order.paid', { id: 'o1' })
     const [queued] = await test.db.select().from(tables.webhookDeliveries)

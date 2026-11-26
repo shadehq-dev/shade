@@ -5,7 +5,7 @@ import type { ThreadTaskResult } from '../ports.ts'
 import { loadedThreadTask } from './loader.ts'
 
 /*
- * Thread tasks (decision 0010 point 26): a trusted plugin runs one of its manifest's `threadTasks` in a worker thread
+ * Thread tasks (decision 0013 point 21): a trusted plugin runs one of its manifest's `threadTasks` in a worker thread
  * with a time and a memory budget, so slow work (the website's accessibility check) never holds up the API. The API
  * gives the context its `threadTasks` (apps/api/src/threads/task-threads.ts); without them (scripts, tests, a
  * process's thread) the task runs in this thread, where no budget can stop it.
@@ -25,7 +25,7 @@ export const THREAD_TASK_MIN_MEMORY_MB = 64
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message.slice(0, 500) : fallback)
 
 /**
- * Runs the calling plugin's thread task `task` on `input` (decision 0010 point 26): in a worker thread of its own with
+ * Runs the calling plugin's thread task `task` on `input` (decision 0013 point 21): in a worker thread of its own with
  * `timeoutMs` (1 to 60 000) and `memoryMb` (64 to 512, 256 by default), through the context's `threadTasks`; without
  * them in this thread. `input` and the result cross as structured clones, in this thread too, so a task behaves the
  * same in both. Never throws for the task: a run past its budget is `timeout`, one that threw, ran out of memory or
@@ -48,7 +48,7 @@ export async function runThreadTask(ctx: ServiceContext, task: string, input: un
       return { status: 'failed', error: errorText(error, 'The thread task failed') }
     }
   }
-  // A span of the run (decision 0019 point 11.3); the thread itself exports nothing of its own yet.
+  // A span of the run (decision 0018 point 11.3); the thread itself exports nothing of its own yet.
   return span(`thread task ${task}`, { plugin, task }, async (current) => {
     const outcome = await execute()
     if (outcome.status !== 'done') current.fail(outcome.status)

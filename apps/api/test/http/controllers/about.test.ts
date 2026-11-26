@@ -7,7 +7,7 @@ import { aboutShade } from '@shadestack/core/services'
 import { readAboutFiles, THIRD_PARTY_FILE } from '../../../src/http/controllers/about.ts'
 
 /*
- * The About screen's files (decision 0020, amended 28 October 2026): the NOTICE and the third-party list beside the
+ * The About screen's files (decision 0005, amended 28 October 2026): the NOTICE and the third-party list beside the
  * built server, else the repository's NOTICE, found from where the code runs.
  */
 const repoNotice = readFileSync(fileURLToPath(new URL('../../../../../NOTICE', import.meta.url)), 'utf8').replace(/\r\n/g, '\n').trimEnd()

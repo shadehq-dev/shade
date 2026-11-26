@@ -6,7 +6,7 @@ import type { Counters } from '../../../kernel/ports.ts'
 import { recordAuditAlone, type AuditInput } from './audit.ts'
 
 /*
- * Refusals as audit entries (plan F2, decision 0019 point 6): a refused rate limit, a refused webhook call, a failed
+ * Refusals as audit entries (plan F2, decision 0018 point 6): a refused rate limit, a refused webhook call, a failed
  * sign-in. One place for what the three did each in their own way: one entry for the first refusal of a subject in a
  * window, so a flood is one entry, and a refusal that stands when it cannot be recorded.
  */

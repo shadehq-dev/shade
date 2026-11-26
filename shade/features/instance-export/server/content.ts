@@ -12,7 +12,7 @@ import { writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
 
 /*
- * A content export (decision 0003 point 11.12): an instance's content and settings without any person, for a developer's
+ * A content export (decision 0007 point 11.12): an instance's content and settings without any person, for a developer's
  * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/1`, its
  * manifest's `scope` is `content`), from the same allow-lists, in one snapshot, measured then streamed. It holds no team
  * members or accounts, no secret, and of each plugin only its settings without secrets. The console only
@@ -30,7 +30,7 @@ export interface ContentExportParts {
 }
 
 /**
- * Starts a content export (decision 0003 point 11.12).
+ * Starts a content export (decision 0007 point 11.12).
  * - Permission: `instance.export`, from the console only (`via: 'cli'`): FORBIDDEN from anywhere else.
  * - Measures every file in one snapshot, audits (`instance.export` with `scope: 'content'`, its size and parts), then
  *   gives the `.tar` from the same snapshot; the snapshot is given back when the body ends, fails or is dropped.

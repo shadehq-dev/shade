@@ -35,7 +35,7 @@ function run(args: string[]) {
 }
 const check = (...flags: string[]) => run(['test/testing/fixtures/check-plugin-modules.ts', packages, ...flags])
 
-describe('installed plugin packages run on the API\'s own modules (decision 0007)', () => {
+describe('installed plugin packages run on the API\'s own modules (decision 0011)', () => {
   it('maps every shared module to a file in shared-modules/, in the source and the built API', () => {
     expect(sharedModuleFile('@shadestack/plugin-sdk/server')).toBe('plugin-sdk-server')
     expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
@@ -61,7 +61,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
     expect(check('--no-hooks')).toEqual({ error: expect.stringMatching(/Cannot find (package|module)/) })
   }, 60_000)
 
-  it('never loads the SDK\'s testing entries for a package, however it names them (decision 0011)', () => {
+  it('never loads the SDK\'s testing entries for a package, however it names them (decision 0009)', () => {
     // Inside the repository, where the testing entry resolves without the hooks, as on an instance run from source.
     const inside = inRepository('test-entries')
     mkdirSync(join(inside, 'helper'), { recursive: true })

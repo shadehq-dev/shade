@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Uninstall (decision 0007): the only destructive step. A backup of the plugin's data is kept first (listed on
+ * Uninstall (decision 0011): the only destructive step. A backup of the plugin's data is kept first (listed on
  * the Plugins page); then its data and settings are deleted. Confirmed by typing the plugin's name
- * (`TypedConfirmModal`). Plugins that build on it and are off (decision 0009; one that is on blocks the uninstall) are
+ * (`TypedConfirmModal`). Plugins that build on it and are off (decision 0012; one that is on blocks the uninstall) are
  * named: what they use of it goes too.
  */
 const props = defineProps<{ name: string, title: string, builtOnBy?: string[] }>()

@@ -3,7 +3,7 @@ import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type Capab
 import { OUTBOUND_LIMIT_DEFAULT } from '../../../kernel/outbound-errors.ts'
 
 /*
- * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
+ * The capabilities declaration as data (decision 0011): its schemas, what a package carries once resolved, the
  * states the Plugins page shows and the consent's view model, and each capability's parameters, which the features
  * that give a capability use in its definition (`registerCapability`). Browser-safe.
  */
@@ -11,7 +11,7 @@ import { OUTBOUND_LIMIT_DEFAULT } from '../../../kernel/outbound-errors.ts'
 export const CapabilityNameSchema = z.enum(CAPABILITY_NAMES)
 export const CapabilityNeedSchema = z.enum(['required', 'optional'])
 
-/** `CapabilityData` (decision 0018): what a data-storing capability keeps. The kernel's, which kv's own definition uses too. */
+/** `CapabilityData` (decision 0017): what a data-storing capability keeps. The kernel's, which kv's own definition uses too. */
 export { CapabilityDataSchema }
 
 /** The least a process's heap may be: SHADE's own server code takes about 30 MB of it. */
@@ -53,7 +53,7 @@ const HostPattern = z.string().max(253).regex(/^(?:\*\.)?(?!-)[a-z0-9-]{1,63}(?:
 export const NoCapabilityParams = z.strictObject({})
 
 /**
- * One stream (decision 0010 point 28.1): a host with its protocol, `wss://stream.example.com` for a WebSocket or
+ * One stream (decision 0014 point 13.1): a host with its protocol, `wss://stream.example.com` for a WebSocket or
  * `https://events.example.com` for a stream (`*.example.com` for any name under it), on the default port.
  */
 const STREAM_SCHEME = /^(?:wss|https):\/\//
@@ -62,18 +62,18 @@ export const StreamPattern = z.string().max(260)
   .refine(entry => HostPattern.safeParse(entry.replace(STREAM_SCHEME, '')).success, 'Use a host name such as wss://stream.example.com')
 
 /**
- * `network` (decision 0008 point 3): the hosts it calls over https, settings whose host is allowed at call time, and
- * the streams a process keeps open (decision 0049 point 9.5: what the `connections` capability was).
+ * `network` (decision 0011 point 13): the hosts it calls over https, settings whose host is allowed at call time, and
+ * the streams a process keeps open (decision 0002 point 9.5: what the `connections` capability was).
  */
 export const NetworkParamsSchema = z.strictObject({
   hosts: z.array(HostPattern).max(50).optional(),
   fromSettings: z.array(SettingName).max(20).optional(),
   streams: z.array(StreamPattern).min(1).max(20).optional(),
-  /** Calls a minute to each host; at most the default, which is also what none means (decision 0008 point 3). */
+  /** Calls a minute to each host; at most the default, which is also what none means (decision 0011 point 13). */
   callsPerMinute: z.number().int().min(1).max(OUTBOUND_LIMIT_DEFAULT).optional()
 })
 
-/** `process` (decision 0010 point 16): each process with its mode and limits. */
+/** `process` (decision 0013 point 12): each process with its mode and limits. */
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
 // Their own features' (each gives the capability, review foundation 3); here too for the plugin manager's screens.
@@ -108,7 +108,7 @@ export interface PluginCapabilityView {
   lines: string[]
   /** Its parameters in words ("at most 10000 keys"). */
   words: string[]
-  /** What it keeps (decision 0018), or null for a capability that keeps nothing. */
+  /** What it keeps (decision 0017), or null for a capability that keeps nothing. */
   data: CapabilityData | null
   /** When an admin last agreed to it or switched it, or null (installed before states were kept, or a development folder). */
   agreedAt: string | null
@@ -129,7 +129,7 @@ const CHANNELS: Partial<Record<CapabilityName, { prefix: string, key: string }>>
 
 /**
  * The translation keys a capability is described with on the consent and the Plugins page: one, or one per channel it
- * uses, since the channels are trusted differently: `realtime`'s updates and sockets (decision 0049 point 9.1, its
+ * uses, since the channels are trusted differently: `realtime`'s updates and sockets (decision 0002 point 9.1, its
  * `socket …` lines), `network`'s calls and streams (point 9.5, its `stream …` lines). The first for the other lines
  * (or when it has no lines).
  */
@@ -187,9 +187,9 @@ export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInp
 export type { PluginCapabilities }
 
 /**
- * What an admin agrees to when installing a server package (decision 0008 point 2): the capabilities, each required one
+ * What an admin agrees to when installing a server package (decision 0011 point 12): the capabilities, each required one
  * and each new one named (optional ones `on` or off), and the actions its own actor may perform that the installed
- * version could not (`uses`, decision 0008 point 4, worded by `pluginUseText`).
+ * version could not (`uses`, decision 0011 point 14, worded by `pluginUseText`).
  */
 export const PackageConsentInput = z.strictObject({
   capabilities: AcceptedCapabilities.default({}),
@@ -198,7 +198,7 @@ export const PackageConsentInput = z.strictObject({
 export type PackageConsentInput = z.input<typeof PackageConsentInput>
 
 /**
- * Installing a server package (decision 0007): the admin agrees to trust it (`acceptTrusted`), with what the consent
+ * Installing a server package (decision 0011): the admin agrees to trust it (`acceptTrusted`), with what the consent
  * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
  */
 export const InstallPluginPackageConsent = z.strictObject({
@@ -225,7 +225,7 @@ export type InstallPluginPackagesInput = z.input<typeof InstallPluginPackagesInp
 export const SwitchKeptPackageInput = z.strictObject({ accepted: PackageConsentInput.optional() })
 export type SwitchKeptPackageInput = z.input<typeof SwitchKeptPackageInput>
 
-/** True for a data declaration (decision 0018), as a capability's `data` parameter holds it. */
+/** True for a data declaration (decision 0017), as a capability's `data` parameter holds it. */
 export function isCapabilityData(value: unknown): value is CapabilityData {
   return CapabilityDataSchema.safeParse(value).success
 }

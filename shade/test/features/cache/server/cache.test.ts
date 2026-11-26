@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them the cache capability (decisions 0003 point 3, 0008).
+// Every feature's manifest part, and with them the cache capability (decisions 0007 point 3, 0011).
 import '../../../../exports/manifest-parts.ts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ import { updateSettings } from '../../../../features/settings/server/settings.ts
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 /*
- * The plugins' cache (decision 0003 point 3, KA5): `pluginCache(ctx)` in Redis behind the cache port, for trusted
+ * The plugins' cache (decision 0007 point 3, KA5): `pluginCache(ctx)` in Redis behind the cache port, for trusted
  * plugins with the `cache` capability. Two containers share Redis: here two contexts share one set of memory ports.
  */
 
@@ -32,7 +32,7 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 20, heig
 const cachePlugin = (name: string, cache: Record<string, unknown> | null = {}) =>
   definePlugin({ name, version: '1.0.0', description: 'Caches', capabilities: (cache ? { cache } : {}) as never })
 
-describe('pluginCache (decision 0003 point 3)', () => {
+describe('pluginCache (decision 0007 point 3)', () => {
   let test: TestDatabase
   let root: string
   let clock: ManualClock

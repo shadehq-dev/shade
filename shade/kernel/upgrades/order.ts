@@ -3,7 +3,7 @@ import type { AppliedMigrations } from './history.sql.ts'
 import type { PendingMigrations } from './migrations.ts'
 
 /*
- * The order of an upgrade, written once (decision 0002 point 6; decision 0049 point 9.2):
+ * The order of an upgrade, written once (decision 0004 point 6; decision 0002 point 9.2):
  *
  * 1. preflight: `upgradePlan(target)`, before the new image or package is taken (the update preview, `features/upgrades`);
  * 2. the backup, through the kernel's port, before anything migrates;

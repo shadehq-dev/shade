@@ -5,7 +5,7 @@ import type { BackgroundWorkStatus } from '../shared/errors.ts'
 import { recordError } from './errors.ts'
 
 /*
- * The worker's heartbeat (decision 0002 point 3, decision 0019; plugin platform design §4.1): each worker container
+ * The worker's heartbeat (decision 0004 point 3, decision 0018; plugin platform design §4.1): each worker container
  * writes it every 10 seconds, and the admin shows a clear error on every screen when none came in for two minutes, so
  * a missing worker is never silent. There is no fallback: the `admin` container role never runs schedules itself.
  * The error log gets an entry for it once an hour, from one admin container (`reportMissingWorker`).
@@ -35,13 +35,13 @@ export async function writeWorkerHeartbeat(cache: Cache, worker: string, now = D
   await cache.set(WORKER_HEARTBEAT_KEY, { worker, at: now } satisfies Heartbeat, WORKER_HEARTBEAT_TTL_MS)
 }
 
-/** The last heartbeat, or null when none came in for a day (or ever). The System status page shows it (decision 0019 point 11.8). */
+/** The last heartbeat, or null when none came in for a day (or ever). The System status page shows it (decision 0018 point 11.8). */
 export async function lastWorkerHeartbeat(cache: Cache): Promise<Heartbeat | null> {
   const value = await cache.get<Partial<Heartbeat>>(WORKER_HEARTBEAT_KEY)
   return value && typeof value.at === 'number' && typeof value.worker === 'string' ? { worker: value.worker, at: value.at } : null
 }
 
-/** Whether a worker wrote its heartbeat in the last two minutes: `restore --replace` refuses then (decision 0002 point 16.5). */
+/** Whether a worker wrote its heartbeat in the last two minutes: `restore --replace` refuses then (decision 0004 point 14.5). */
 export async function workerHeartbeatFresh(cache: Cache, now = Date.now()): Promise<boolean> {
   const last = await lastWorkerHeartbeat(cache)
   return last !== null && now - last.at < WORKER_MISSING_AFTER_MS

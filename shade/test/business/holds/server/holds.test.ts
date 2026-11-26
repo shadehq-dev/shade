@@ -7,7 +7,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { isShadeError } from '../../../../kernel/errors.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('holds (decision 0055 point 7.5)', () => {
+describe('holds (decision 0002 point 21.5)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

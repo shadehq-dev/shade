@@ -18,7 +18,7 @@ const PASSWORD = 'a long enough password'
 const OLD = 'the-secret-before-'.repeat(3)
 const NEW = 'the-secret-after-'.repeat(3)
 
-// Rotating APP_SECRET (decision 0003 point 12): two-factor secrets are Better Auth's, encrypted with APP_SECRET.
+// Rotating APP_SECRET (decision 0007 point 12): two-factor secrets are Better Auth's, encrypted with APP_SECRET.
 describe('two-factor secrets while APP_SECRET is rotated', () => {
   let test: TestDatabase
   let ports: ReturnType<typeof memoryCoordination>

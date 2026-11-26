@@ -26,7 +26,7 @@ import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../testin
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * Downloading a backup from the admin (decision 0003 point 10): the producer `backup` on the one way a copy of the
+ * Downloading a backup from the admin (decision 0007 point 10): the producer `backup` on the one way a copy of the
  * instance's data leaves it (the shell's own rules are in `test/features/team/server/take-data.test.ts`): admins only; a
  * ticket for one backup; the `.tar` streamed from the bucket with every part checked; audited as `data.taken` with the IP
  * as a keyed hash; emailed in the backup's own wording. Real team sign-in and codes.
@@ -55,7 +55,7 @@ async function untar(body: AsyncIterable<Uint8Array>): Promise<Record<string, Bu
   return files
 }
 
-describe('downloading a backup (decision 0003 point 10)', () => {
+describe('downloading a backup (decision 0007 point 10)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>
@@ -179,7 +179,7 @@ describe('downloading a backup (decision 0003 point 10)', () => {
     await expect(download(ticket)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.takeData.errors.confirmationLapsed' })
   })
 
-  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
     await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))

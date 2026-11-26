@@ -5,7 +5,7 @@ import { formatVatRate } from '../../shared/index'
 import type { OssReport, VatRatesView, VatRateState } from '../../shared/settings'
 
 /**
- * VAT (decision 0055 point 7.6): the business's rates per EU country (the standard and the main reduced rate charged
+ * VAT (decision 0002 point 21.6): the business's rates per EU country (the standard and the main reduced rate charged
  * now, the default when the business set its own, a rate waiting for its start date), the VIES switch, and the
  * One-Stop-Shop report per quarter. The team reads it (`settings.read`); admins change it (`settings.update`).
  */

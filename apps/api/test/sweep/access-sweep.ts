@@ -19,7 +19,7 @@ import { loadDevPlugins, setUntrustedPlugins, type LoadedPlugins } from '@shades
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// The collections with tables beside core's (core has no built-in collections since decision 0049 point 3): the entry-probe fixture's.
+// The collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { accountProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/account-probe/server/notes.sql.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -33,12 +33,12 @@ import { signInTeam, signInAccount, signUpAccount, systemContext } from '../test
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Every route against every kind of actor (decision 0019), in parts: `accessSweep(import.meta.url)` in each test file
+ * Every route against every kind of actor (decision 0018), in parts: `accessSweep(import.meta.url)` in each test file
  * (access.test.ts, access-2.test.ts…) checks every `parts`-th route, its file's part, so the parts run side by side,
  * each on a test database of its own; the parts are counted from the files (access-parts.ts). The first part also checks that the table and the app list the same routes, and the
  * checks that are not per route.
  *
- * Every route against every kind of actor (decision 0019). The real app (both roles, on a test database,
+ * Every route against every kind of actor (decision 0018). The real app (both roles, on a test database,
  * with core's fixture plugins) lists every route it serves; each is called as each actor of `ACTORS` and must answer
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
  * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
@@ -58,7 +58,7 @@ export function accessSweep(file: string): void {
   const path = fileURLToPath(file)
   const part = accessPart(basename(path))
   const parts = accessParts(readdirSync(dirname(path)))
-  describe(`every route against every kind of actor (decision 0019), part ${part + 1} of ${parts}`, () => {
+  describe(`every route against every kind of actor (decision 0018), part ${part + 1} of ${parts}`, () => {
     let test: TestDatabase
     let loaded: LoadedPlugins
     let runtime: Runtime
@@ -92,7 +92,7 @@ export function accessSweep(file: string): void {
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
         PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
-        // The approval flow's routes are served too (decision 0007 point 6): only admins reach them.
+        // The approval flow's routes are served too (decision 0011 point 6): only admins reach them.
         SHADE_PLUGIN_APPROVAL: 'true'
       }, { redis: memoryRedis() })
       Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
@@ -104,7 +104,7 @@ export function accessSweep(file: string): void {
       })
 
       system = systemContext(test.db)
-      // A custom role that may read media and the posts, nothing else (decision 0006).
+      // A custom role that may read media and the posts, nothing else (decision 0010).
       await createCustomRole(system, { key: 'media-reader', name: 'Media reader', grants: roleGrants({ actions: ['media.read', `collections.${POSTS}.read`] }) })
       const admin = await createTeamMember(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
       await createTeamMember(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
@@ -118,7 +118,7 @@ export function accessSweep(file: string): void {
       credentials.set('read', await token('read', admin.id))
       credentials.set('build', await token('build', admin.id))
       credentials.set('data', await token('data', admin.id, { [POSTS]: 'write' }))
-      // A data token that may only read the posts, and one whose owner's role may only read them (decision 0006).
+      // A data token that may only read the posts, and one whose owner's role may only read them (decision 0010).
       credentials.set('data-read', await token('data', admin.id, { [POSTS]: 'read' }))
       credentials.set('data-custom', await token('data', custom.id, { [POSTS]: 'write' }))
       credentials.set('mcp', await token('mcp', ai.id))
@@ -126,7 +126,7 @@ export function accessSweep(file: string): void {
       credentials.set('mcp-admin', await token('mcp', formerAi.id))
       await test.db.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
-      // An admin's automation token (decision 0006 point 12), made as an admin makes one, on the admin API: it may read
+      // An admin's automation token (decision 0010 point 14), made as an admin makes one, on the admin API: it may read
       // and upload media, read and edit the posts, and read the settings and the plugins, nothing else.
       const automation = await request('/api/tokens', {
         method: 'POST',
@@ -258,7 +258,7 @@ export function accessSweep(file: string): void {
       expect(wrong).toEqual([])
     }, 600_000)
 
-    it.runIf(part === 0)('passes the caller to an uploaded plugin on its session routes only (decision 0007)', async () => {
+    it.runIf(part === 0)('passes the caller to an uploaded plugin on its session routes only (decision 0011)', async () => {
       passed.length = 0
       const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
       expect((await request('/api/v1/account/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
@@ -266,7 +266,7 @@ export function accessSweep(file: string): void {
       expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
     })
 
-    it.runIf(part === 0)('takes an automation token or a session on the admin API, never both, and never mixes them up (decision 0006 point 12)', async () => {
+    it.runIf(part === 0)('takes an automation token or a session on the admin API, never both, and never mixes them up (decision 0010 point 14)', async () => {
       const get = (path: string, headers: Record<string, string>) => request(path, { headers: { 'x-forwarded-for': nextAddress(), ...headers } })
       const automation = credentials.get('automation')!
       const admin = credentials.get('admin')!
@@ -297,7 +297,7 @@ export function accessSweep(file: string): void {
       expect(entry).toMatchObject({ actorId: owner!.id, via: 'api' })
     })
 
-    it.runIf(part === 0)('lists every route of the OpenAPI document among the routes it checks (decision 0004)', () => {
+    it.runIf(part === 0)('lists every route of the OpenAPI document among the routes it checks (decision 0003)', () => {
       const routes = new Set(servedRoutes(api))
       const document = apiDocument(runtime.config, loaded.plugins) as { paths: Record<string, Record<string, unknown>> }
       const described = Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -306,14 +306,14 @@ export function accessSweep(file: string): void {
       expect(described.filter(route => !routes.has(route))).toEqual([])
     })
 
-    it.runIf(part === 0)('serves none of the admin role\'s routes on the public role (decision 0002)', () => {
+    it.runIf(part === 0)('serves none of the admin role\'s routes on the public role (decision 0004)', () => {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
       expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/(account|content)(\/|$))/.test(route))).toEqual([])
     })
 
-    it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0002 point 3)', async () => {
+    it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0004 point 3)', async () => {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages') }, { redis: memoryRedis() })
       Object.assign(publicRuntime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
       const publicApp = createApp(publicRuntime)

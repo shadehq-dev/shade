@@ -7,7 +7,7 @@ export { isMaskedWebhook } from '../../../kernel/webhook-addresses.ts'
 export { buildHookProblem } from './build-hooks.ts'
 
 /*
- * More than one frontend (decision 0017): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors
+ * More than one frontend (decision 0016): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors
  * may use the account API's routes (forms, page views, accounts), and content delivery calls their build hooks too.
  */
 
@@ -25,11 +25,11 @@ export interface Frontend {
   buildHookProblem: 'address' | 'https' | null
   /** Its preview route's path (`/preview`, C14), where core's preview links go; null for none. */
   previewPath: string | null
-  /** Its page for signed links (`/links`, decision 0055 point 7.8), where SHADE's links land; null for SHADE's own page. */
+  /** Its page for signed links (`/links`, decision 0002 point 21.8), where SHADE's links land; null for SHADE's own page. */
   linksPath: string | null
   lastRebuild: { at: string, ok: boolean, error: string | null } | null
   /**
-   * The builder's last report on a build (decision 0017 point 11.2), null until it reports: a frontend with a build hook
+   * The builder's last report on a build (decision 0016 point 11.2), null until it reports: a frontend with a build hook
    * is purged only after a `succeeded` report.
    */
   lastBuild: { at: string, ok: boolean, error: string | null } | null
@@ -39,7 +39,7 @@ export interface Frontend {
 }
 
 /**
- * An http(s) address, checked by a refinement so its message carries a key (decision 0004 point 19). The same sentence, without
+ * An http(s) address, checked by a refinement so its message carries a key (decision 0003 point 19). The same sentence, without
  * a key, for a value that is not a string or is too long.
  */
 const ADDRESS_EXAMPLE = 'Use an address such as https://www.example.com'

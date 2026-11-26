@@ -3,7 +3,7 @@ import { onDatabase } from '../helpers.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * The switch per optional feature (decision 0004 point 20.5): an admin switches Webhooks off on the Settings screen, after a
+ * The switch per optional feature (decision 0003 point 20.5): an admin switches Webhooks off on the Settings screen, after a
  * question about what stops. Its sidebar entry and screen go, and its routes answer 404; the data stays, and switching it
  * on again brings everything back.
  */
@@ -75,7 +75,7 @@ test('refuses to switch off a feature SHADE needs, and keeps the audit of a swit
 })
 
 /*
- * A feature SHADE paused after repeated failures (decision 0004 point 20.6): the Settings card says so with the reason and a
+ * A feature SHADE paused after repeated failures (decision 0003 point 20.6): the Settings card says so with the reason and a
  * Resume button that asks first; the Plugins page lists it beside the plugins' health; resuming brings it back, audited.
  * The pause is set in the database, as the worker's health round would (that round, and what it counts, is tested on the
  * service).

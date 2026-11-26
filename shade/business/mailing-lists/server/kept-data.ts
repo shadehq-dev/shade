@@ -7,13 +7,13 @@ import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import './state.ts'
 
 /*
- * What the mailing lists keep about people (decision 0018), registered by the lists themselves (cleanup step 5), so
+ * What the mailing lists keep about people (decision 0017), registered by the lists themselves (cleanup step 5), so
  * privacy and retention never read their table.
  */
 
 /**
- * Lists a person joined, with the proof of consent (decision 0010 point 31): found, exported and erased with the
- * person's contacts (decision 0055 point 7.12), before the contacts themselves. A person who had left a list
+ * Lists a person joined, with the proof of consent (decision 0013 point 24): found, exported and erased with the
+ * person's contacts (decision 0002 point 21.12), before the contacts themselves. A person who had left a list
  * (unsubscribed, or complained) objected to list mail (GDPR Art. 21(3)): erasing them keeps that objection as a keyed
  * hash of the address only (email's objections), which `find` reports, without the hash, as kept. A complaint that
  * email blocked the address for is kept by email's own erasure as well.

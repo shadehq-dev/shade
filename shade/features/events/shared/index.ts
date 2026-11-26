@@ -1,2 +1,2 @@
-// The events' browser-safe front door (decision 0051).
+// The events' browser-safe front door (decision 0014).
 export * from './events.ts'

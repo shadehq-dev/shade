@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 How it works, and its rules: [Cache](https://docs.shadehq.dev/developers/plugins/background-and-services#cache) in the developer
-docs; the decision is 0003 point 3.
+docs; the decision is 0007 point 3.
 
 ## Code
 
@@ -25,7 +25,7 @@ docs; the decision is 0003 point 3.
   values at once: `clearEveryPluginCache` moves the content epoch on (`apps/api/src/console/caches.ts`), and the command
   says plainly when Redis could not be reached.
 - Who clears the content tags, after the change committed: entries, as an immediate subscriber of their events
-  (`features/entries/server/events.ts`, decision 0051: `collection:<slug>` and `entry:<slug>:<id>` on every entry event:
+  (`features/entries/server/events.ts`, decision 0014: `collection:<slug>` and `entry:<slug>:<id>` on every entry event:
   saved, published, unpublished, trashed, restored),
   media (`media.ts`, `trash.ts`: `media` on upload, update, replace, crop, trash and restore) and the site settings
   (`settings.ts`: `site` on a change).

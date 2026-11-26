@@ -17,7 +17,7 @@ import { endSubscriptions } from './bulk-lists.ts'
 import { keepObjection } from './objections.ts'
 
 /*
- * The addresses SHADE does not send to (decision 0010 point 29.2). A hard bounce, a complaint and an admin's block hold
+ * The addresses SHADE does not send to (decision 0013 point 22.2). A hard bounce, a complaint and an admin's block hold
  * until an admin lifts them (a hard bounce also when a mail with a link to the address is delivered); a soft bounce
  * counts, and three within seven days block the address for seven days. Mail with a link is never held back
  * (`sendEmail`). Only kind, address, where it came from and a short code are kept: never a message or the provider's
@@ -76,7 +76,7 @@ export async function recordSuppression(db: DbOrTx, event: SuppressionEvent, now
   })
   const recorded = await once() ?? await once()
   if (recorded === null) throw new Error('The blocked address could not be recorded: its row went while it was written')
-  // A hard bounce or a complaint ends the address's bulk subscriptions too (decision 0010 point 31).
+  // A hard bounce or a complaint ends the address's bulk subscriptions too (decision 0013 point 24).
   if (event.kind === 'hard' || event.kind === 'complaint') await endSubscriptions(db, address, event.kind, now)
   return recorded
 }
@@ -101,7 +101,7 @@ async function update(db: DbOrTx, row: typeof emailSuppressions.$inferSelect, ev
   return true
 }
 
-/** A mail with a link went out to these addresses: a hard or soft bounce is lifted (decision 0010 point 29.3); a complaint or a block stays. */
+/** A mail with a link went out to these addresses: a hard or soft bounce is lifted (decision 0013 point 22.3); a complaint or a block stays. */
 export async function liftAfterLinkDelivery(db: DbOrTx, addresses: readonly string[]): Promise<void> {
   const wanted = [...new Set(addresses.map(normal))]
   if (!wanted.length) return
@@ -116,7 +116,7 @@ export async function markLogEntry(db: DbOrTx, messageId: string, kind: 'hard' |
 }
 
 /**
- * Who relies on an address (decision 0010 point 29.3): the team (its members)
+ * Who relies on an address (decision 0013 point 22.3): the team (its members)
  * register here, and the `email-suppressed` alert asks. Each answers with a label per address it knows, never the
  * address itself ("the team member Ann").
  */
@@ -199,7 +199,7 @@ export async function emailEventSeenLately(cache: Cache | undefined): Promise<bo
   return typeof await cache?.get<number>(EVENT_SEEN_KEY) === 'number'
 }
 
-// Personal data (decision 0018): found, exported and erased with the address. Erasing lets mail reach it again, except
+// Personal data (decision 0017): found, exported and erased with the address. Erasing lets mail reach it again, except
 // list mail after a complaint: that objection is kept as a keyed hash (`objections.ts`, reported by the mailing lists' `mailing-lists`).
 registerPersonalData({
   key: 'email-suppressions',

@@ -2,7 +2,7 @@
 import type { TimelineItem } from '~/utils/patterns'
 
 /**
- * What happened, when, and by whom or what (an admin pattern, decision 0009 point 16): an order's history, a delivery's
+ * What happened, when, and by whom or what (an admin pattern, decision 0012 point 16): an order's history, a delivery's
  * attempts, a build's steps, in the order given (oldest first reads as a story). Each item: `key`, `title`, `at` (an
  * ISO time, shown in full in the site's time zone; an entry without one says nothing of when), `by`, a `detail` line
  * and a `tone` for its dot. `empty` is said when there are no items; the `detail` slot replaces an item's detail line.

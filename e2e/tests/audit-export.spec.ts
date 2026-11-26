@@ -4,7 +4,7 @@ import { createTeamMember, setUpEmail, signIn, tearDownEmail } from '../helpers.
 import { expect, test } from '../test.ts'
 
 /*
- * Exporting the audit log from the audit screen (decision 0019 point 12). The test admin has no second factor, so signing in
+ * Exporting the audit log from the audit screen (decision 0018 point 12). The test admin has no second factor, so signing in
  * again and the file are given in the browser: the dialog takes the screen's filters, warns that the file holds
  * personal data, checks the file's SHA-256 against the server's and shows it. What the server itself refuses is
  * checked against the instance at the end; the file and its audit entry are tested in

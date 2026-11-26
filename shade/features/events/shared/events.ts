@@ -1,13 +1,13 @@
 import * as z from 'zod'
 
 /*
- * The event as every subscriber gets it (decision 0051 point 1), and the failed deliveries admins send again. Browser-safe.
+ * The event as every subscriber gets it (decision 0014 point 1), and the failed deliveries admins send again. Browser-safe.
  */
 
 /** An event's full name: a source, then at least a thing and a verb, lowercase words. */
 export const EVENT_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}$/
 
-/** Who caused an event (decision 0050 point 1): a team member, a token (of its member), a plugin, a program or the system. */
+/** Who caused an event (decision 0010 point 1): a team member, a token (of its member), a plugin, a program or the system. */
 export interface EventPrincipal {
   kind: 'member' | 'token' | 'plugin' | 'program' | 'system'
   /** The member's id (a token's member), the plugin's or program's name, or the system's work (`retention`). */
@@ -20,7 +20,7 @@ export interface EventSubject {
   id: string
 }
 
-/** One event (decision 0051 point 1): `id` is unique, and every subscriber is idempotent on it. */
+/** One event (decision 0014 point 1): `id` is unique, and every subscriber is idempotent on it. */
 export interface ShadeEvent<D = unknown> {
   id: string
   /** `<source>.<thing>.<verb>`: `entries.entry.published`, `commerce.order.paid`. */
@@ -36,7 +36,7 @@ export interface ShadeEvent<D = unknown> {
 }
 
 /**
- * Each catalog event's data as a plugin's `on` handler gets it, its full view (decision 0051 point 2), by full name. The
+ * Each catalog event's data as a plugin's `on` handler gets it, its full view (decision 0014 point 2), by full name. The
  * feature that declares an event adds it here beside its `defineEvent`, and a plugin may add its own `emits` the same
  * way (`declare module '@shadestack/plugin-sdk/server' { interface EventPayloads { … } }`); an event not named here
  * reads as `unknown`. Types only: nothing checks them when the event is delivered.
@@ -47,10 +47,10 @@ export interface EventPayloads {}
 /** The data of the event `E` as its handler gets it (`EventPayloads`), or `unknown` for one not named there. */
 export type EventPayload<E extends string> = E extends keyof EventPayloads ? EventPayloads[E] : unknown
 
-/** The views an event offers (decision 0051 point 2): a subscriber gets the richest its kind allows. */
+/** The views an event offers (decision 0014 point 2): a subscriber gets the richest its kind allows. */
 export type EventView = 'full' | 'ids' | 'external'
 
-/** A durable subscriber's delivery that gave up (decision 0051 point 4), as admins see it before sending it again. */
+/** A durable subscriber's delivery that gave up (decision 0014 point 4), as admins see it before sending it again. */
 export interface FailedEventDelivery {
   /** The delivery's id: what is sent again. */
   id: string

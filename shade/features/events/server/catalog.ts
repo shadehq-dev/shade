@@ -3,7 +3,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { EVENT_NAME, type EventView, type ShadeEvent } from '../shared/events.ts'
 
 /*
- * The catalog of events (decision 0051 point 2): every event is declared once, where its source lives: a core
+ * The catalog of events (decision 0014 point 2): every event is declared once, where its source lives: a core
  * feature's `server/events.ts` (`defineEvent`), a plugin's manifest part `emits` (`manifest.ts`). A declaration says
  * what the event means, the shape of its data (checked when it is emitted) and the views it offers:
  * - `full`, for core and trusted plugins: the stored data, or what `full` builds from it when it is delivered (an entry
@@ -44,7 +44,7 @@ export interface EventDeclaration {
   /** A plugin's event (the manifest part `emits`), never a core feature's. */
   plugin?: true
   /**
-   * Only immediate subscribers hear it, never durable ones (decision 0051 point 6: `errors.error.reported`, so a failing
+   * Only immediate subscribers hear it, never durable ones (decision 0014 point 6: `errors.error.reported`, so a failing
    * subscriber can't feed itself through the error log).
    */
   immediateOnly?: true
@@ -70,7 +70,7 @@ const externalExtensions: { prefix: string, extend: (ctx: ServiceContext, event:
 
 /**
  * Adds to the external view of the events whose name starts with `prefix`, from a part above their source that knows
- * more (decision 0004: the source names no part above it): paths gives an entry event's address.
+ * more (decision 0003: the source names no part above it): paths gives an entry event's address.
  */
 export function extendExternalView(prefix: string, extend: (ctx: ServiceContext, event: ShadeEvent, data: Record<string, unknown>) => Promise<Record<string, unknown>>): void {
   externalExtensions.push({ prefix, extend })
@@ -125,7 +125,7 @@ export function eventCatalog(): EventDeclaration[] {
 const isSchema = (value: unknown): value is EventDataSchema => typeof (value as { safeParse?: unknown } | null)?.safeParse === 'function'
 
 /**
- * The event in `view` (decision 0051 point 2), or null when its declaration doesn't offer that view: `full` as its
+ * The event in `view` (decision 0014 point 2), or null when its declaration doesn't offer that view: `full` as its
  * declaration builds it, `ids` without data, `external` in its public shape.
  */
 export async function eventInView(ctx: ServiceContext, event: ShadeEvent, view: EventView): Promise<ShadeEvent | null> {

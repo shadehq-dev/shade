@@ -1,5 +1,5 @@
 /*
- * Video, audio and caption files recognised by their content, never by name or claimed type (decision 0005). Each is
+ * Video, audio and caption files recognised by their content, never by name or claimed type (decision 0008). Each is
  * kept as it was uploaded: SHADE never decodes, re-encodes or strips them, so the check is only the file's own
  * signature, and the file is served with its type and `nosniff` (`apps/api`'s /uploads).
  */

@@ -1,5 +1,5 @@
 /**
- * Lists, checks and restores SHADE's own backups (decision 0003 point 9.6).
+ * Lists, checks and restores SHADE's own backups (decision 0007 point 9.6).
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/restore.mjs`):
  *   node console/restore.mjs list                         the backups in the bucket, newest first
@@ -11,7 +11,7 @@
  *
  * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL, REDIS_URL,
  * STORAGE_LOCAL_ROOT), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
- * heartbeat in the last two minutes (decision 0002 point 16.5), and when Redis cannot be asked, unless `--worker-stopped`
+ * heartbeat in the last two minutes (decision 0004 point 14.5), and when Redis cannot be asked, unless `--worker-stopped`
  * says the operator stopped every worker by hand. `pg_restore` and `tar` must be on the path (the
  * image has them).
  *
@@ -20,7 +20,7 @@
  * came back with the manifest: the migrations, every table's rows and a sample of private files. Finally it lists the
  * erasures of personal data (`privacy.erase`) the database being replaced held after the backup was taken: they are not in
  * the backup, so an admin does them again, and the person who asked to be forgotten does not come back. Start the API
- * afterwards: it applies any newer migrations. A restore leaves maintenance mode on in the restored database (decision 0002 point 16
+ * afterwards: it applies any newer migrations. A restore leaves maintenance mode on in the restored database (decision 0004 point 14
  * point 5): the instance starts closed, an admin signs in, redoes the erasures, checks, and switches it off.
  *
  * `handover` downloads the latest backup that opens (its parts and manifest, byte for byte, each checked against the manifest's
@@ -58,7 +58,7 @@ export interface RestoreDeps {
   config: Config
   /** The bucket (`SHADE_BACKUP_URL`); null where none is set, which only `--from` works without. */
   source: RestoreSource | null
-  /** A downloaded backup (`--from <file>`, decision 0003 point 10) as a source, opened with `SHADE_BACKUP_KEY`. */
+  /** A downloaded backup (`--from <file>`, decision 0007 point 10) as a source, opened with `SHADE_BACKUP_KEY`. */
   fromFile: (path: string) => Promise<RestoreSource>
   /** The instance's database (`DATABASE_URL`). */
   open: () => Database
@@ -72,12 +72,12 @@ export interface RestoreDeps {
   mediaBucket: { list: (prefix: string) => Promise<{ key: string }[]> } | null
   /**
    * What a leaving client needs besides the folder; printed only with `--show-secrets`. `appSecretPrevious` is
-   * APP_SECRET_PREVIOUS when set (decision 0003 point 12): backups taken before the last rotation need it.
+   * APP_SECRET_PREVIOUS when set (decision 0007 point 12): backups taken before the last rotation need it.
    */
   secrets: { backupKey: string, appSecret: string, appSecretPrevious?: string }
   /** Whether a worker wrote its heartbeat in the last two minutes (the instance runs); null when Redis cannot be asked. */
   workerRunning: () => Promise<boolean | null>
-  /** Switches maintenance mode on in the restored database, as the system (decision 0002 point 16.5). */
+  /** Switches maintenance mode on in the restored database, as the system (decision 0004 point 14.5). */
   switchMaintenanceOn: (db: Database) => Promise<void>
   /** Clears every plugin's cached values (`clearPluginCaches`); false when Redis cannot be reached. */
   clearCaches: () => Promise<boolean>
@@ -109,7 +109,7 @@ export async function runRestore(argv: string[], deps: RestoreDeps): Promise<num
     return 1
   }
 
-  // A downloaded backup (decision 0003 point 10.7): the one backup in the file, read as the bucket is.
+  // A downloaded backup (decision 0007 point 10.7): the one backup in the file, read as the bucket is.
   let source = deps.source
   let id = given
   if (from !== undefined) {
@@ -179,7 +179,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
     // What this database holds of erasures made after the backup, read before it is emptied.
     let erasures: Awaited<ReturnType<typeof erasuresSince>> = []
     if (!empty) {
-      // A running instance is never replaced under it (decision 0002 point 16.5).
+      // A running instance is never replaced under it (decision 0004 point 14.5).
       const running = await deps.workerRunning()
       if (running) {
         out('A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.')
@@ -280,7 +280,7 @@ Docs: https://docs.shadehq.dev/run/updating-and-backups
 }
 
 /**
- * Copies the latest backup that opens into a new or empty folder, for a client who leaves (decision 0003 point 9.9; 0001 point 7):
+ * Copies the latest backup that opens into a new or empty folder, for a client who leaves (decision 0007 point 9.9; 0001 point 7):
  * every part and the manifest as they are in the bucket, still encrypted, each part checked against the manifest's size and hash
  * while it is written, and a README on how to restore. It says where the key is; it prints no secret unless `showSecrets`.
  */
@@ -397,7 +397,7 @@ function consoleContext(db: Database): ServiceContext {
 
 export async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  // With --from only the key is needed (decision 0003 point 10.7): a key without a bucket is not refused here.
+  // With --from only the key is needed (decision 0007 point 10.7): a key without a bucket is not refused here.
   const key = readBackupKey() ?? ''
   const config = loadRestoreConfig()
   const source = restoreSourceFor(config)

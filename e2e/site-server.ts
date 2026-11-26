@@ -3,10 +3,10 @@
  * 1. A fresh database `<db>_site` (a copy of the slot's migrated template, kernel/db/testing.ts) with an admin, a read
  *    token, the site's settings in Dutch and English, an image, a price list, a server package, and a
  *    visitor. The pages, their
- *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
+ *    navigation and footer, the theme and the redirects are a plugin's (decision 0012): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
- * 3. `astro build` of SHADE's site (`shade-site`, decision 0017) against that API, then `astro preview` on
+ * 3. `astro build` of SHADE's site (`shade-site`, decision 0016) against that API, then `astro preview` on
  *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  *    With SITE_HOST=cloudflare (plan FK1): built for Cloudflare (`SHADE_STATIC_HOST`, islands sealed with a
  *    `SHADE_ISLAND_SECRET` of this run), served by the site's Worker on workerd (`wrangler dev`, as the site's
@@ -39,7 +39,7 @@ function testServer(): string {
   ensureTestDatabase()
   return testDatabaseUrl()
 }
-/** The run's Redis (decision 0003: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
+/** The run's Redis (decision 0007: the API refuses to start without one): E2E_REDIS_URL, else the tests' (test-redis.mjs). */
 function testRedis(): string {
   if (process.env.E2E_REDIS_URL) return process.env.E2E_REDIS_URL
   ensureTestRedis()
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
     SHADE_API_URL: apiUrl,
     DATABASE_URL: databaseUrl,
     REDIS_URL: testRedis(),
-    // Its own keys on the test Redis, apart from the browser tests' servers (decision 0002 point 3).
+    // Its own keys on the test Redis, apart from the browser tests' servers (decision 0004 point 3).
     REDIS_PREFIX: 'shade-site-e2e:',
     APP_SECRET: appSecret,
     STORAGE_DRIVER: 'local',
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
-    // The plugins' providers the stand-ins answer (`standIns` of plugin-config.ts; operator-only, decision 0010 point 6).
+    // The plugins' providers the stand-ins answer (`standIns` of plugin-config.ts; operator-only, decision 0013 point 3).
     SHADE_PROVIDER_URLS: standInUrls(process.env.E2E_STAND_INS ?? '{}', { mollie: `http://localhost:${molliePort}/v2` })
   }
   startApi()

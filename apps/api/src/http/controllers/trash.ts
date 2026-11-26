@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { param, query } from '../input.ts'
 
 /*
- * The trash (routes/api.ts: /api/trash; decision 0005 point 14): the entries and media deleted, until they are restored
+ * The trash (routes/api.ts: /api/trash; decision 0008 point 14): the entries and media deleted, until they are restored
  * or deleted forever. Permission: the collection's `delete` action, or `media.delete`; the list shows only those.
  */
 export const index = async (c: Ctx) => c.json(await listTrash(c.var.ctx, query(c, TrashQuery)))

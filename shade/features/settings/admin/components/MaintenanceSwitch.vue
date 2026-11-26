@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings card: maintenance mode (decision 0002 point 16). Switching it on closes the instance to visitors, tokens and every
+ * Settings card: maintenance mode (decision 0004 point 14). Switching it on closes the instance to visitors, tokens and every
  * team member but admins until it is switched off; it asks first, with an optional message of at most 200 characters
  * (plain text) that visitors and the team get. While it is on, the message can be changed. Each change saves at once
  * (PUT /api/maintenance, audited). Admins only (`maintenance.manage`). With `SHADE_MAINTENANCE=true` the switch is

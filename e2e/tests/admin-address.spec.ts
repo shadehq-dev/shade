@@ -3,7 +3,7 @@ import { E2E_ADDRESS_SERVER, e2eAdminAddress, e2eBaseUrl } from '../servers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The admin on an address of its own (SHADE_ADMIN_URL, decision 0004 point 13; naming pull request 10): the server
+ * The admin on an address of its own (SHADE_ADMIN_URL, decision 0003 point 13; naming pull request 10): the server
  * after the workers' own (started here) answers the API at localhost and the admin at admin.localhost. Opening the admin at the API's
  * address leads to the admin's; signing in works there, and the session belongs to the admin's host only.
  */

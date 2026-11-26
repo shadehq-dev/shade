@@ -19,7 +19,7 @@ import { PURGE_DRIVERS, type PurgeRequest, type PurgeResult } from './purge/inde
 import { purgeTargets, type PendingPurge } from './purge-targets.sql.ts'
 
 /*
- * Purging frontends' HTTP caches on publish (decision 0017 point 11).
+ * Purging frontends' HTTP caches on publish (decision 0016 point 11).
  *
  * - Admins add purge targets under Settings › frontends (`settings.update`, audited as `settings.update`): what the
  *   cache is in front of (`fronts`), a driver with its settings, and a token sealed with the vault and never returned
@@ -27,11 +27,11 @@ import { purgeTargets, type PendingPurge } from './purge-targets.sql.ts'
  * - Each moment queues a purge of the targets it concerns (`queuePurges`): the rebuild burst those of the API and of
  *   frontends without a build hook (`purgeAfterBurst`); a build that succeeded those of its site or frontend, and a
  *   deleted media file its address on the media's targets, each as a durable subscriber of its event
- *   (`content-delivery.build.succeeded`, `media.file.deleted`; decision 0051, 0049's extension point D5); Clear cache now everything (`clearCachesNow`).
+ *   (`content-delivery.build.succeeded`, `media.file.deleted`; decision 0014, 0002's extension point D5); Clear cache now everything (`clearCachesNow`).
  * - What waits is merged on the target (`pending`) and one `content-delivery.purge` job per target sends it, at most one a
  *   minute (`MIN_GAP_MS`): a later burst merges into the waiting job. Retries after 1, 2 and 4 minutes.
  * - A failure never fails a publish or a build: it is kept on the target (`last_purge_*`, SHADE's word for it) and,
- *   after the last try, goes to the error log as `purge: <name>`; the host's breaker (decision 0019 point 13) raises
+ *   after the last try, goes to the error log as `purge: <name>`; the host's breaker (decision 0018 point 13) raises
  *   the `outside-service` alert when it keeps failing.
  */
 
@@ -178,7 +178,7 @@ declare module '../../events/shared' {
   }
 }
 
-// A build that worked (point 11.2; 0049's extension point D5, decision 0051): SHADE's own site (`{ type: 'site' }`) or a
+// A build that worked (point 11.2; 0002's extension point D5, decision 0014): SHADE's own site (`{ type: 'site' }`) or a
 // listed frontend (`{ type: 'frontend', id }`). The caches in front of it are purged; plugins may hear it too.
 defineEvent({
   name: 'content-delivery.build.succeeded',
@@ -316,7 +316,7 @@ export const purgeQueue = defineQueue<{ target: string }>({
     const result = await send(ctx, row, await requestOf(ctx, row, row.pending))
     await recordOutcome(ctx.db, row, result, row.pendingSeq)
     if (result.ok) return
-    // The host's breaker is open (decision 0019 point 13.8): nothing was sent; the queue waits for it.
+    // The host's breaker is open (decision 0018 point 13.8): nothing was sent; the queue waits for it.
     if (result.open) throw result.open
     if (last) await logFailure(ctx, row, result.error)
     else throw new Error(`The purge of ${row.name} did not get through: ${ERROR_WORDS[result.error]}`)

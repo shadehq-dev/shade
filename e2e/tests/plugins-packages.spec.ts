@@ -6,7 +6,7 @@ import { e2eAuthFile } from '../servers.ts'
 import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys.ts'
 
 /*
- * Server packages of trusted plugins (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
+ * Server packages of trusted plugins (decision 0011). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
  * instance trusts, before the API starts: the API (the production build) loads it on the API's own SDK, so its route
  * answers, and the admin shows its screen, compiled into the package and loaded at runtime (roadmap 15.3). The admin
  * then uploads 0.0.2: checked, consented to as trusted, waiting for a restart.
@@ -51,7 +51,7 @@ test('an installed package’s collection has its own tables, and screens like a
 })
 
 /*
- * Trust made visible (decision 0007): the instance's trust above the list, and each plugin's badge, as SHADE worked
+ * Trust made visible (decision 0011): the instance's trust above the list, and each plugin's badge, as SHADE worked
  * them out.
  */
 test('shows the instance’s trust and each plugin’s trust badge', async ({ page }) => {
@@ -117,7 +117,7 @@ test('a package installed with full access runs on the instance, and an update w
   // A version that can do more (a route for accounts): the consent says so and marks what is new.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
   const more = page.getByTestId('plugin-install')
-  // Generated from its signed capabilities declaration (decision 0008).
+  // Generated from its signed capabilities declaration (decision 0011).
   await expect(more.getByTestId('plugin-install-asks-more')).toContainText('This version asks for more than 0.0.1')
   const accounts = more.getByTestId('plugin-install-capability-accounts')
   await expect(accounts).toContainText('Accounts: it sees which account is signed in on its routes for accounts')
@@ -127,10 +127,10 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(http).toContainText('GET /hello (public)')
   await expect(http).toContainText('GET /mine (account)')
   await expect(http.getByText('New')).toHaveCount(1)
-  // And what its own actor may do (decision 0008): each grant in plain words, with its name, marked new.
+  // And what its own actor may do (decision 0011): each grant in plain words, with its name, marked new.
   const uses = more.getByTestId('plugin-install-uses')
   await expect(uses).toContainText('Acts on its own')
-  // A collection this instance doesn't have (decision 0013: no built-in posts) is named by its slug.
+  // A collection this instance doesn't have (decision 0012: no built-in posts) is named by its slug.
   await expect(uses.getByTestId('plugin-install-use-collections.posts.read')).toContainText('Read posts, drafts included')
   await expect(uses.getByTestId('plugin-install-use-collections.posts.read')).toContainText('New')
   await expect(uses.getByTestId('plugin-install-use-media.update')).toContainText('Change media in the library: replace and crop its files')
@@ -145,7 +145,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
   await expect(consent).toContainText('This plugin will be trusted')
-  // What it may do, in plain words (decision 0008): the same as 0.0.1, so nothing is marked new.
+  // What it may do, in plain words (decision 0011): the same as 0.0.1, so nothing is marked new.
   const capabilities = consent.getByTestId('plugin-install-capabilities')
   await expect(capabilities.getByTestId('plugin-install-trust')).toContainText('A trusted plugin: it runs inside SHADE')
   await expect(capabilities.getByTestId('plugin-install-capability-http')).toContainText('Routes on its own addresses: for anyone on the internet')
@@ -154,7 +154,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(capabilities.getByTestId('plugin-install-capability-accounts')).toHaveCount(0)
   await expect(consent.getByTestId('plugin-install-uses')).toHaveCount(0)
   await expect(capabilities.getByTestId('plugin-install-asks-more')).toHaveCount(0)
-  // Where it shows in the admin besides its pages (decision 0009): nowhere, as its signed list says.
+  // Where it shows in the admin besides its pages (decision 0012): nowhere, as its signed list says.
   await expect(consent.getByTestId('plugin-install-places')).toContainText('Only on its own pages.')
   await expect(page.getByTestId('plugin-install-confirm')).toBeDisabled()
   await page.getByTestId('plugin-install-name').fill('dev-probe')
@@ -214,7 +214,7 @@ test('an installed package the API left out at start says why, in English and in
   }
 })
 
-test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0009)', async ({ page }) => {
+test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0012)', async ({ page }) => {
   await page.goto('/plugins')
   const panel = page.getByTestId('plugin-packages')
 

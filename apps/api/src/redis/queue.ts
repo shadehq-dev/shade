@@ -117,7 +117,7 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       if (dedupe) await client.del(keys.dedupe(dedupe))
     },
     async retry(name, job, delayMs) {
-      // A job once postponed keeps when that began, so its tries go on counting past the day (decision 0019 point 13.8).
+      // A job once postponed keeps when that began, so its tries go on counting past the day (decision 0018 point 13.8).
       await settleLater(name, { ...job, attempt: job.attempt + 1 }, delayMs)
     },
     async postpone(name, job, delayMs) {

@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The business layer's holds (decision 0055 point 7.5, batch E1b): N of a plugin's resource until an expiry, or a time
+The business layer's holds (decision 0002 point 21.5, batch E1b): N of a plugin's resource until an expiry, or a time
 range of it, so the last place is never held twice. What the plugin SDK's `hold`, `confirmHold`, `releaseHold`,
 `releaseGroup`, `groupHolds`, `heldCount` and `holdsTopic` in the docs' [background and
 services](https://docs.shadehq.dev/developers/plugins/background-and-services) page are made of. No screen.

@@ -27,7 +27,7 @@ import { createFilesFor } from '../bootstrap/files.ts'
 import { configureCoreLocales, configureLog, log, newRequestId, trace, runWithRequestId } from '@shadestack/core/services'
 
 /*
- * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
+ * The worker thread entry of a plugin's process (decision 0013 point 12; plugin platform design §4.4), built next to
  * `task-thread.mjs` (scripts/build.mjs). The supervisor's thread factory (threads/thread-factory.ts) starts one per
  * process, on the worker container role only. `config.ts` stays the only reader of the environment: the thread gets
  * its config values in `workerData`, and no environment at all.
@@ -54,7 +54,7 @@ export interface ProcessThreadData {
   plugins: readonly PluginEntry[]
   /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
   packageRoots: readonly string[]
-  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0010 point 28.3); null in tests. */
+  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0014 point 13.3); null in tests. */
   connectionSlots: { buffer: SharedArrayBuffer, slot: number } | null
 }
 
@@ -79,7 +79,7 @@ function errorText(error: unknown): string {
  */
 export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database, messages?: Messages } = {}): Promise<number> {
   const { config } = data
-  // This thread's lines are written like the worker's own (decision 0019 point 11.2); a process has a request id of its own (point 1).
+  // This thread's lines are written like the worker's own (decision 0018 point 11.2); a process has a request id of its own (point 1).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   configureCoreLocales(config.LOCALES_DIR)
   const requestId = newRequestId()
@@ -94,7 +94,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
   }
-  // A plugin's calls out from its process share the instance's breakers (decision 0019 point 13), connecting when first used.
+  // A plugin's calls out from its process share the instance's breakers (decision 0018 point 13), connecting when first used.
   useBreakers({
     admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs),
     record: (key, outcome) => redisPorts().breakers.record(key, outcome),
@@ -189,8 +189,8 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       },
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     }
-    // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
-    // Only this context has connections (decision 0010 point 28): they are the plugin's own, never inherited by other plugins' subscriptions.
+    // The plugin's own actor: what its `uses` lists, nothing more (decision 0011).
+    // Only this context has connections (decision 0014 point 13): they are the plugin's own, never inherited by other plugins' subscriptions.
     const withConnections = withProcessConnections(asPlugin(system, data.plugin), {
       ...(data.connectionSlots ? { limiter: sharedConnectionLimiter(new Int32Array(data.connectionSlots.buffer), data.connectionSlots.slot) } : {}),
       webSocket: connectWebSocket,

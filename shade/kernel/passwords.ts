@@ -154,7 +154,7 @@ const HASH_PATTERN = /^scrypt\$N=(\d+),r=(\d+),p=(\d+)\$([A-Za-z0-9+/]+=*)\$([A-
  * Parses the parameters from the stored string, recomputes, compares in constant time.
  * Returns false for a wrong password and for malformed hashes, including parameters scrypt refuses. Anything else
  * that goes wrong (the memory for the hash could not be allocated, say) is thrown, not reported as a wrong password:
- * a sign-in then fails as a server error (recorded in the error log, decision 0019) instead of telling an editor
+ * a sign-in then fails as a server error (recorded in the error log, decision 0018) instead of telling an editor
  * their correct password is wrong. So is a hash that could not wait its turn (UNAVAILABLE, `PASSWORD_HASH_LINE`).
  */
 export async function verifyPassword(password: string, hash: string, options: PasswordHashOptions = {}): Promise<boolean> {

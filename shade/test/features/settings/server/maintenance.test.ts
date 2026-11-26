@@ -12,7 +12,7 @@ import { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * Maintenance mode's switch (decision 0002 point 16.1): one row owned by settings, audited, announced on `maintenance`, and
+ * Maintenance mode's switch (decision 0004 point 14.1): one row owned by settings, audited, announced on `maintenance`, and
  * read again into the kernel's state. Only the admin role switches it (point 3); the console and a restore as the system.
  */
 describe('maintenance mode\'s switch', () => {

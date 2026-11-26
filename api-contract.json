@@ -1,10 +1,10 @@
 {
-  "$comment": "What clients of /api/v1 rely on (decision 0004 points 15 and 16), from the OpenAPI document. Written by pnpm api:contract; apps/api/test/http/api-contract.test.ts fails while it differs from the routes. A breaking change comes as /api/v2.",
+  "$comment": "What clients of /api/v1 rely on (decision 0003 points 15 and 16), from the OpenAPI document. Written by pnpm api:contract; apps/api/test/http/api-contract.test.ts fails while it differs from the routes. A breaking change comes as /api/v2.",
   "notes": {
     "0.1.0": [
-      "The form builder's route POST /api/v1/user/forms/{id}/submit is gone: forms are the forms plugin's (decision 0049 point 3, batch E3a)",
+      "The form builder's route POST /api/v1/user/forms/{id}/submit is gone: forms are the forms plugin's (decision 0002 point 3, batch E3a)",
       "Payments moved to the official payments plugin (batch E2, 18 November 2026): core no longer serves POST /api/v1/user/payments/webhook; with the plugin installed, the same address is its public route.",
-      "Names for people (batch AC1, 19 November 2026): the site's sign-in API is /api/v1/account/* (was /api/v1/user/*), its own-account routes /delete, /confirm, /data and /consent-receipt sit directly under it, the session answer says account (was user) and the auth scheme is accountSession (was userSession); the team member's own routes /api/account/* are /api/me/*; the admin's /api/users/* are /api/accounts/*; no deprecation before 0.1.0 (decision 0009)"
+      "Names for people (batch AC1, 19 November 2026): the site's sign-in API is /api/v1/account/* (was /api/v1/user/*), its own-account routes /delete, /confirm, /data and /consent-receipt sit directly under it, the session answer says account (was user) and the auth scheme is accountSession (was userSession); the team member's own routes /api/account/* are /api/me/*; the admin's /api/users/* are /api/accounts/*; no deprecation before 0.1.0 (decision 0012)"
     ]
   },
   "schemes": {

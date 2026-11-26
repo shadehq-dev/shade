@@ -1,4 +1,4 @@
-// Entries' front door for other parts' server code (decision 0004). Grows as parts move off its internals.
+// Entries' front door for other parts' server code (decision 0003). Grows as parts move off its internals.
 export { setEntryLinks } from './outside.ts'
 export { type SaveCheck } from './save-checks.ts'
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from './field-checks.ts'
@@ -11,27 +11,27 @@ export { previewEntryVersion } from './published.ts'
 // The OpenAPI document a read token gets (KA17): every public collection's published entry.
 export { recentEntries } from './recent.ts'
 export { titleOf } from './title.ts'
-// The reason a change of an entry gives a rebuild, and what its events store (decision 0051).
+// The reason a change of an entry gives a rebuild, and what its events store (decision 0014).
 export { rebuildReason } from './announce.ts'
 export type { EntryEventData } from './events.ts'
 export type { Model } from './model.ts'
 export { entryIdsPage, readSearchSource, type SearchVersion } from './searching.ts'
 export { registerEntrySearch, type EntrySearchRequest } from './search-registry.ts'
-// What an instance's export reads of each collection (decision 0003 point 11).
+// What an instance's export reads of each collection (decision 0007 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
 // The versions something waits to publish (E4 point 2): core's parts register theirs, plugins through `keptVersions`.
 export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
 // Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.
 export { publishMany, type PublishManyItem, type PublishManyOptions } from './publish-many.ts'
-// Entry limits of custom roles (decision 0006 point 17): for what other parts do to one entry.
+// Entry limits of custom roles (decision 0010 point 19): for what other parts do to one entry.
 export { assertMayChangeEntry } from './entry-groups.ts'
-// The trash (decision 0005 point 14): each entry's mark, for the Trash screen and retention's `trash` kind (`features/trash`).
+// The trash (decision 0008 point 14): each entry's mark, for the Trash screen and retention's `trash` kind (`features/trash`).
 export { limitedTrashedEntries, purgeEntry, purgeExpiredEntries, trashedEntries } from './trash.ts'
 // Who else has an entry open (`features/presence`): whether the reader may have it open, and who saved it last.
 export { entryLastSave } from './last-save.ts'
 // For a plugin's own reads of its collections' tables: what is in the trash is left out, or named.
 export { notInTrash, trashedIds as trashedEntryIds } from './entry-rows.ts'
-// Loading a content export's entries (decision 0003 point 11.12).
+// Loading a content export's entries (decision 0007 point 11.12).
 export { importEntryContent, importEntryShell } from './import-rows.ts'
-// What a plugin that imports entries from a file needs beyond saving them (decision 0005 point 15; the import plugin).
+// What a plugin that imports entries from a file needs beyond saving them (decision 0008 point 15; the import plugin).
 export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from './import-support.ts'

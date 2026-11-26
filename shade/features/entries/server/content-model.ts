@@ -3,7 +3,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared/index.ts'
 
 /*
- * The content model: the built-in collections and those of the installed plugins (decision 0007), registered as a
+ * The content model: the built-in collections and those of the installed plugins (decision 0011), registered as a
  * whole by the plugin loader once every plugin's tables are (cleanup step 6), with their
  * `collections.<slug>.<verb>` permissions.
  */

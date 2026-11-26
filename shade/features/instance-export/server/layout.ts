@@ -12,7 +12,7 @@ import type { InstanceExportScope } from '../shared/instance-export.ts'
 import type { PluginExportBody } from './manifest.ts'
 
 /*
- * What goes where in an instance's export (decision 0003 points 11.2 to 11.4). `writeExport` writes every file through a
+ * What goes where in an instance's export (decision 0007 points 11.2 to 11.4). `writeExport` writes every file through a
  * sink, in a fixed order, reading only through `ctx.db` (the export's snapshot): run twice, it writes the same files,
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
  * that owns it (`exportedTeamMembers`, `exportedAccounts`, `exportedMedia`, `exportEntriesPage`);
@@ -93,7 +93,7 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave
-  // core's emails (decision 0010 point 30).
+  // core's emails (decision 0013 point 23).
   const providers: Record<string, unknown> = {}
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(db, provider.name)).settings
   await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(db) }))

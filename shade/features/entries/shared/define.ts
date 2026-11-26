@@ -36,16 +36,16 @@ export interface CollectionConfig<
   slugField?: F[number]['name']
   /**
    * Every published entry gets its own page on the site, built from the page marked as this collection's item
-   * template (decision 0013): `/<item path>/<slug>`. Needs `slugField` and `publicApi`.
+   * template (decision 0012): `/<item path>/<slug>`. Needs `slugField` and `publicApi`.
    */
   itemPages?: boolean
   /**
-   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0013: the
+   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0012: the
    * website plugin's pages): links may point at them, and the read API resolves those links to paths.
    */
   linkable?: boolean
   /**
-   * Its entries can be another collection's item template (decision 0013): `collection` is the field naming that
+   * Its entries can be another collection's item template (decision 0012): `collection` is the field naming that
    * collection (one with `itemPages`), `path` the field with its items' address. A template's tree binds to the
    * items' fields, and the collection's data source leaves templates out.
    */
@@ -60,7 +60,7 @@ export interface CollectionConfig<
     defaultSort?: string
     /**
      * Which editor: `form`, the entry form (the default). `visual` is kept for the website editor (editor plan C1);
-     * until it comes, such a collection is edited in the form too (decision 0013 dropped the old page editor).
+     * until it comes, such a collection is edited in the form too (decision 0012 dropped the old page editor).
      */
     editor?: 'form' | 'visual'
     /** Not listed in the generic collection navigation (built-ins with their own screens). */
@@ -76,7 +76,7 @@ export interface CollectionConfig<
   access?: Partial<Record<GrantableRole, readonly CollectionVerb[]>>
 
   /**
-   * Classes every verb of this collection carries besides its own (decision 0050 point 4; publishing and deleting are
+   * Classes every verb of this collection carries besides its own (decision 0010 point 4; publishing and deleting are
    * always `never-ai`): `never-plugin` for entries holding personal data no plugin or program may reach.
    */
   classes?: readonly ActionClass[]

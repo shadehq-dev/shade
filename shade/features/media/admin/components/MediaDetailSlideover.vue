@@ -139,10 +139,10 @@ async function replace(files: FileList | null) {
 async function remove() {
   const media = props.media
   if (!media) return
-  // To the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0005 point 14).
+  // To the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0008 point 14).
   try {
     await $fetch(`/api/media/${media.id}`, { method: 'DELETE' })
-    // The library says so, with Undo: it went to the trash (decision 0005 point 14).
+    // The library says so, with Undo: it went to the trash (decision 0008 point 14).
     emit('deleted', media.id)
   } catch (error) {
     toast.add({ title: t('media.detail.deleteFailed'), description: apiErrorMessage(error), color: 'error' })

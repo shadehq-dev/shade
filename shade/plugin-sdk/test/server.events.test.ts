@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { definePlugin, type AddressMove, type EventPayload, type PluginEventHandlers } from '../server.ts'
 
 /*
- * Typed event data (decision 0051): a handler in `on` gets its catalog event's data typed (`EventPayloads`), without a
+ * Typed event data (decision 0014): a handler in `on` gets its catalog event's data typed (`EventPayloads`), without a
  * cast; an event the catalog's types don't name reads as `unknown`. Types only: `pnpm typecheck` holds these.
  */
 

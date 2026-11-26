@@ -9,7 +9,7 @@ import type { JsonField } from '../../../../fields/index.ts'
 import { hasSearchText, jsonTextIn } from '../../../../features/search/server/search-text.ts'
 
 /*
- * The text of a json field for the search index (decision 0005 point 12.3), read through its plugin's `searchText`:
+ * The text of a json field for the search index (decision 0008 point 12.3), read through its plugin's `searchText`:
  * only from a plugin that is on, and a failure leaves the field out instead of failing the index.
  */
 

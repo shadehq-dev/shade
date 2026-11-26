@@ -2,16 +2,16 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /*
- * Organisations (decision 0054): accounts bundled together, a customer company, club or school. Its members have a place in
+ * Organisations (decision 0009): accounts bundled together, a customer company, club or school. Its members have a place in
  * it, the Membership: owner, manager or member, in that rank. Never a tenant: no admin, settings or content of its own.
  */
 
-/** The places in an organisation, highest first (decision 0054 point 3). */
+/** The places in an organisation, highest first (decision 0009 point 23). */
 export const ORGANISATION_RANKS = ['owner', 'manager', 'member'] as const
 export const OrganisationRank = z.enum(ORGANISATION_RANKS)
 export type OrganisationRank = z.infer<typeof OrganisationRank>
 
-/** How long an invitation works (decision 0054 point 4). */
+/** How long an invitation works (decision 0009 point 24). */
 export const ORGANISATION_INVITE_DAYS = 7
 
 export const OrganisationName = z.string().trim().min(1).max(120)
@@ -105,7 +105,7 @@ export const OrganisationKept = z.object({
 })
 export type OrganisationKept = z.infer<typeof OrganisationKept>
 
-/** A plugin's role per organisation that the caller's Membership may give there (decision 0054 point 5). */
+/** A plugin's role per organisation that the caller's Membership may give there (decision 0009 point 25). */
 export const OrganisationRoleOption = z.object({
   /** As stored: `<plugin>:<role>`. */
   role: z.string(),

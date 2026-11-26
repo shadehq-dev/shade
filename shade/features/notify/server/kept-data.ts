@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { notifications } from './notify.sql.ts'
 
 /*
- * What notifications keep about people, and for how long (decision 0018): whom each is for and what it says. A person's
+ * What notifications keep about people, and for how long (decision 0017): whom each is for and what it says. A person's
  * export lists the notifications to their address, and erasing them removes those (planned ones too, so nothing more
  * goes to them); the ones sent, called off or skipped are purged after their period.
  */

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { compareVersions } from '../../../kernel/plugins/compat.ts'
 
 /*
- * A plugin's changelog in its package (decision 0008 point 2, batch UP1): what changed in each version, written by
+ * A plugin's changelog in its package (decision 0011 point 12, batch UP1): what changed in each version, written by
  * `shade-plugin build` from the plugin's CHANGELOG.md (`## <version>` headings) and covered by the signature. The
  * install screen shows the versions after the installed one, up to the new one, so an update says what it changes, not
  * only what it asks for. Plain text, shown as is.

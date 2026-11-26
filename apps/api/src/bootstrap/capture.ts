@@ -2,7 +2,7 @@ import type { ErrorReport } from '@shadestack/core/services'
 import { log, loggerFor } from '@shadestack/core/services'
 
 /*
- * Where the API process catches what fails, for the error log (decision 0019). Each capture point still writes to the
+ * Where the API process catches what fails, for the error log (decision 0018). Each capture point still writes to the
  * console, then hands the error to `report` (the runtime's `reportError`, which never throws). Kept apart from the
  * runtime so each one is tested on its own.
  */
@@ -11,7 +11,7 @@ import { log, loggerFor } from '@shadestack/core/services'
 export type ReportError = (report: ErrorReport) => Promise<void>
 
 /**
- * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0004 point 20.6).
+ * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0003 point 20.6).
  * The error log keeps `source: 'job'` for both.
  */
 export function jobFailures(report: ReportError, scheduleOf: (name: string) => { plugin?: string | undefined, feature?: string | undefined } | undefined): (name: string, error: unknown) => void {

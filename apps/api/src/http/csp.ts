@@ -29,7 +29,7 @@ export interface AdminPolicyOptions {
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
   /**
-   * The origins plugins' admin screens frame (`admin.frames`, decision 0013: the website plugin's Preview address, whose
+   * The origins plugins' admin screens frame (`admin.frames`, decision 0012: the website plugin's Preview address, whose
    * /preview its editors frame); none without one.
    */
   frameOrigins: readonly string[]

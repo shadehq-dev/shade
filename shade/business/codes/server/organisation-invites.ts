@@ -6,7 +6,7 @@ import type { LinkView } from '../shared/codes.ts'
 import { invalidView, issueLink, registerLinkPurpose } from './links.ts'
 
 /*
- * The link of an invitation to an organisation (decision 0054 point 4), one of core's own link purposes: the accounts
+ * The link of an invitation to an organisation (decision 0009 point 24), one of core's own link purposes: the accounts
  * part keeps the invitations and lends this part nothing but the subject; this part issues the link and serves its page.
  * Following it proves the address; pressing the button joins with the account that has that address, confirmed. Without
  * one, the page says to sign up with the address first, and the link keeps working until it runs out.

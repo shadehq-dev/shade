@@ -4,12 +4,12 @@ import { pathToFileURL } from 'node:url'
 import { SHARED_MODULES } from '@shadestack/core/schema'
 
 /*
- * Server packages (decision 0007) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
+ * Server packages (decision 0011) run on the API's own SDK, zod and drizzle (SHARED_MODULES): a package's
  * imports of them resolve to the re-exports in shared-modules/, which the production build emits as separate files
  * sharing their code with server.mjs (scripts/build.mjs). Lives in src/plugins/ with them, and dist/ has them beside
  * server.mjs, so `./shared-modules/` is the same relative path in the source and in dist/.
  *
- * The SDK's entries for tests only (`testing`, `test-database`, decision 0011) never load for a package: they make what
+ * The SDK's entries for tests only (`testing`, `test-database`, decision 0009) never load for a package: they make what
  * only SHADE makes on an instance (a user route's context, a plugin's context). `shade-plugin build` and the install
  * refuse a package that names them; the hook refuses the import or `require` however it is written (a name put
  * together at run time, or a path to the file built from a shared module's address).

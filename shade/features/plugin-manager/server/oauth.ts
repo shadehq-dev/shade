@@ -31,7 +31,7 @@ import { pluginOauthGrants as grants, pluginOauthStates as states } from './oaut
 import { readPluginSettings } from './plugins.ts'
 
 /*
- * The OAuth2 client (decision 0049 point 9.9, batch C2; experimental, decision 0009 point 6): trusted plugins connect
+ * The OAuth2 client (decision 0002 point 9.9, batch C2; experimental, decision 0012 point 6): trusted plugins connect
  * accounts at the providers their manifest part `oauth` names, with the authorization code flow and PKCE (`S256`).
  *
  * - An admin starts a connection (`startOAuth`, `plugins.manage`): a `state` and a PKCE verifier are made and kept
@@ -320,7 +320,7 @@ const broken = (provider: string, account: string) =>
 type Refreshed = { token: string } | { broke: string } | { failed: OAuthTokenError }
 
 /**
- * The lease one container holds while it refreshes an account (decision 0003 point 3, as schedules hold theirs):
+ * The lease one container holds while it refreshes an account (decision 0007 point 3, as schedules hold theirs):
  * renewed every third of it, so it outlives the token call's own limit many times over.
  */
 const REFRESH_LEASE_TTL_MS = 30_000

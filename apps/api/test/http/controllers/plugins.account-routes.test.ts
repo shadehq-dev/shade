@@ -16,7 +16,7 @@ import { signUpAccount, TEST_PASSWORD } from '../../testing/auth.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * Plugins' routes for accounts (decision 0011), end to end on the real app: core's account-probe fixture
+ * Plugins' routes for accounts (decision 0009), end to end on the real app: core's account-probe fixture
  * (an account's own notes) and a small plugin that answers what it was handed.
  */
 
@@ -39,7 +39,7 @@ const echo = definePlugin({
   server: {
     routes: [
       { method: 'GET', path: '/who', auth: 'account', handler: async (ctx, request) => ({ actor: ctx.actor, plugin: ctx.plugin ?? null, account: request.account }) },
-      // What it answers is declared (decision 0014): SHADE sends only what fits, and what doesn't fit is never sent.
+      // What it answers is declared (decision 0015): SHADE sends only what fits, and what doesn't fit is never sent.
       {
         method: 'GET',
         path: '/greeting',
@@ -49,7 +49,7 @@ const echo = definePlugin({
       },
       { method: 'POST', path: '/order', auth: 'account', idempotent: true, handler: async (_ctx, request) => ({ for: request.account?.email }) },
       { method: 'GET', path: '/editors', handler: async () => ({ editors: true }) },
-      // A bulk export of personal data: a team member's session only, never a token (D7, decision 0006 point 12).
+      // A bulk export of personal data: a team member's session only, never a token (D7, decision 0010 point 14).
       { method: 'GET', path: '/personal', personal: true, handler: async () => ({ personal: true }) },
       { method: 'GET', path: '/headers', auth: 'public', rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' }, handler: async (_ctx, request) => ({ headers: request.headers, ip: request.ip }) },
       { method: 'GET', path: '/greedy', auth: 'account', handler: greedy },
@@ -58,7 +58,7 @@ const echo = definePlugin({
   }
 })
 
-describe('plugins’ routes for accounts (decision 0011)', () => {
+describe('plugins’ routes for accounts (decision 0009)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins
@@ -99,7 +99,7 @@ describe('plugins’ routes for accounts (decision 0011)', () => {
     return api.request(`/api/v1/account${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
-  it('lists the routes a client island on a page may call: account and public routes of plugins that are on (decision 0014)', () => {
+  it('lists the routes a client island on a page may call: account and public routes of plugins that are on (decision 0015)', () => {
     expect(visitorRouteList()).toEqual(expect.arrayContaining([{ plugin: 'account-echo', method: 'GET', path: '/who', auth: 'account' }, { plugin: 'account-echo', method: 'POST', path: '/order', auth: 'account' }]))
     // The team's and tokens' routes are not the visitors'.
     expect(visitorRouteList().filter(route => route.plugin === 'account-echo').map(route => route.path)).not.toContain('/editors')
@@ -114,7 +114,7 @@ describe('plugins’ routes for accounts (decision 0011)', () => {
     })
   })
 
-  it('hands the handler the account, who is no actor: the plugin acts as itself (decision 0008), in its own context', async () => {
+  it('hands the handler the account, who is no actor: the plugin acts as itself (decision 0011), in its own context', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.1')
     const res = await call(api, 'GET', '/account-echo/who', { cookie })
@@ -124,7 +124,7 @@ describe('plugins’ routes for accounts (decision 0011)', () => {
     expect(await res.json()).toEqual({ actor: pluginActor('account-echo'), plugin: 'account-echo', account: { id: account[0]!.id, email: 'ann@example.test', roles: [] } })
   })
 
-  it('sends only what a route says it answers, and never an answer that doesn\'t fit (decision 0014)', async () => {
+  it('sends only what a route says it answers, and never an answer that doesn\'t fit (decision 0015)', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.3')
     const res = await call(api, 'GET', '/account-echo/greeting', { cookie })
@@ -290,7 +290,7 @@ describe('plugins’ routes for accounts (decision 0011)', () => {
     expect((await preflight('/account-probe/notes', 'https://app.example.test')).headers.get('access-control-allow-origin')).toBeNull()
     expect((await preflight('/account-probe/notes', 'https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
     // A public route: the site's pages call it with credentials (a route call sends them whatever the route, decision
-    // 0014); another frontend without.
+    // 0015); another frontend without.
     const ping = await preflight('/account-probe/ping', SITE, 'GET')
     expect(ping.headers.get('access-control-allow-origin')).toBe(SITE)
     expect(ping.headers.get('access-control-allow-credentials')).toBe('true')
@@ -314,7 +314,7 @@ describe('plugins’ routes for accounts (decision 0011)', () => {
     expect(doc.paths['/api/v1/account/account-echo/editors']).toBeUndefined()
   })
 
-  it('never lets an account or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)', async () => {
+  it('never lets an account or token route be cached, even with a cache that got past the loader and headers of its own (decision 0013 point 18)', async () => {
     // The loader refuses a cache on these routes; put one on as if a route had got past it.
     const routes = [...loaded.routes.values()].filter(({ plugin, route }) => plugin === 'account-echo' && ['/greedy', '/export'].includes(route.path))
     expect(routes).toHaveLength(2)

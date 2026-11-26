@@ -29,10 +29,10 @@ import { trace } from '../../../../kernel/trace.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * The client's programs on the host (decision 0002 point 14; programs host plan step H5): an approved program is registered
+ * The client's programs on the host (decision 0006 point 2; programs host plan step H5): an approved program is registered
  * with the host, started and stopped from the Programs screen and taken off when revoked; plugins and core call it
  * through the host only, a plugin only what its programs capability names; and what it keeps about people takes part in
- * the privacy tools (decision 0018). Every start gives the program a new token through the host, and the screen reads
+ * the privacy tools (decision 0017). Every start gives the program a new token through the host, and the screen reads
  * its logs and metrics there (step H6). The host is the memory one; approval itself is programs.test.ts's.
  */
 
@@ -49,7 +49,7 @@ const declaration = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-describe('the client\'s programs on the host (decision 0002 point 14)', () => {
+describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   let test: TestDatabase
   let memory: MemoryProgramHost
   let withHost: boolean
@@ -326,7 +326,7 @@ describe('the client\'s programs on the host (decision 0002 point 14)', () => {
     })
   })
 
-  describe('personal data (decision 0018)', () => {
+  describe('personal data (decision 0017)', () => {
     it('finds and erases what a program keeps by address, with the rest of the person\'s data', async () => {
       await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'person' } } })
       await startProgram(asAnn(), 'model')

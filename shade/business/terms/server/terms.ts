@@ -9,7 +9,7 @@ import { WITHDRAWAL_KINDS, type WithdrawalKind } from '../shared/terms.ts'
 import { termsAcceptances } from './terms.sql.ts'
 
 /*
- * Terms acceptance (decision 0055 point 7.11): a plugin records that a person accepted one of its texts, in the
+ * Terms acceptance (decision 0002 point 21.11): a plugin records that a person accepted one of its texts, in the
  * transaction of what it was accepted for. The proof is kept as written: the text, its version, the contact, the
  * subject and the kind of sale for the right of withdrawal. Core's privacy counts it as kept (it proves a contract or
  * a consent), and retention deletes it after its period (seven years by default, the bookkeeping term).
@@ -25,7 +25,7 @@ export interface AcceptTermsInput {
   terms: string
   /** The text as the person accepted it (one the plugin offers: check it with `acceptedText`). */
   text: string
-  /** The person, by their contact (decision 0053 point 6). */
+  /** The person, by their contact (decision 0002 point 24). */
   contactId: string
   /** What it was accepted for: `{ type: 'order', id }`. */
   subject: { type: string, id: string }

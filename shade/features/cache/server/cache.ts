@@ -7,7 +7,7 @@ import type { Cache } from '../../../kernel/ports.ts'
 import { isTracing, span } from '../../../kernel/trace.ts'
 
 /*
- * The plugins' cache (decision 0003 point 3): values a trusted plugin can rebuild, kept in Redis behind the kernel's
+ * The plugins' cache (decision 0007 point 3): values a trusted plugin can rebuild, kept in Redis behind the kernel's
  * cache port, for every container alike, behind the `cache` capability.
  *
  * - The plugin is the one core made the context for (`pluginOf`), never `ctx.plugin`: its keys and its own tags are
@@ -262,7 +262,7 @@ export function pluginCache(ctx: ServiceContext): PluginCache {
   return isTracing() ? traced(cache, plugin) : cache
 }
 
-/** The plugin's cache with each call a span (decision 0019 point 11.3): `ctx.cache <call>` with `plugin`, never the key or the value. */
+/** The plugin's cache with each call a span (decision 0018 point 11.3): `ctx.cache <call>` with `plugin`, never the key or the value. */
 function traced(cache: PluginCache, plugin: string): PluginCache {
   const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.cache ${name}`, { plugin }, work)
   return {

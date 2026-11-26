@@ -5,7 +5,7 @@ import { guardedFetch, OutboundFailure, type OutboundPolicy } from '../../kernel
 import { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, useOutboundCounters } from '../../kernel/outbound-limit.ts'
 
 /*
- * The limit on a plugin's calls out per host (decision 0008 point 3; `kernel/outbound-limit.ts`): counted before the
+ * The limit on a plugin's calls out per host (decision 0011 point 13; `kernel/outbound-limit.ts`): counted before the
  * breaker, refused at once, the lowest of the default, the plugin's declaration and an admin's.
  */
 

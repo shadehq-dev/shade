@@ -7,7 +7,7 @@ import { openSealed } from '../../../kernel/vault.ts'
 import { providerSettings } from './providers.sql.ts'
 
 /*
- * Reading and writing a provider's settings (provider settings, decision 0010 point 4). Each validates its own;
+ * Reading and writing a provider's settings (provider settings, decision 0013 point 1). Each validates its own;
  * this only stores them, sealing secrets with the vault and never returning them in the clear except to
  * server code that needs them (`readProviderSecrets`).
  */

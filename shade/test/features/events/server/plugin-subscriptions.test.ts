@@ -16,7 +16,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * Plugins' subscriptions (decision 0051 point 5): `on` hears core's and other plugins' events. Each is durable: written with the change, run on the worker as the plugin's own actor (never the
+ * Plugins' subscriptions (decision 0014 point 5): `on` hears core's and other plugins' events. Each is durable: written with the change, run on the worker as the plugin's own actor (never the
  * rights of whoever caused it), waiting while the plugin is off.
  */
 
@@ -42,7 +42,7 @@ const ledger = definePlugin({
   }
 })
 
-describe('plugins\' subscriptions (decision 0051)', () => {
+describe('plugins\' subscriptions (decision 0014)', () => {
   let test: TestDatabase
   afterAll(() => {
     setUntrustedPlugins([])

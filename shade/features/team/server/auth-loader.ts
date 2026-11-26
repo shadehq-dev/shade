@@ -6,7 +6,7 @@ import type { TeamAuthKeys, TeamAuthOptions } from './auth-common.ts'
  * plugin take about a second to import, and most of what imports core (a plugin's manifest, the admin's build,
  * `nuxt typecheck`, a worker) never signs anyone in. Everything else reaches it through the functions here, with an
  * opaque handle (`TeamAuth`): no other code, and no published declaration, sees Better Auth's types or calls it
- * (decision 0006). A refusal is SHADE's `AuthRefusal` (auth-common.ts), with Better Auth's code.
+ * (decision 0009). A refusal is SHADE's `AuthRefusal` (auth-common.ts), with Better Auth's code.
  */
 
 export * from './auth-common.ts'
@@ -30,7 +30,7 @@ function instanceOf(auth: TeamAuth): TeamBetterAuth {
   return instance
 }
 
-/** The team's sign-in (decision 0006; `teamBetterAuth` in auth.ts), imported on the first call. */
+/** The team's sign-in (decision 0009; `teamBetterAuth` in auth.ts), imported on the first call. */
 export async function createTeamAuth(options: TeamAuthOptions): Promise<TeamAuth> {
   const module = await load()
   const instance = module.teamBetterAuth(options)
@@ -73,7 +73,7 @@ export async function stopTeamTwoFactor(auth: TeamAuth, password: string, header
 }
 
 /**
- * Starts a sign-in through one of the team's identity providers (decision 0006 point 18): where to send the browser,
+ * Starts a sign-in through one of the team's identity providers (decision 0009 point 10): where to send the browser,
  * and the cookie that ties the provider's answer to it. An `AuthRefusal` for a provider that isn't set up.
  */
 export async function startTeamOidcSignIn(auth: TeamAuth, input: { provider: string, callbackURL: string, errorCallbackURL: string }, headers: Headers): Promise<{ url: string, headers: Headers }> {
@@ -106,7 +106,7 @@ export async function handleTeamAuth(auth: TeamAuth, request: Request): Promise<
 }
 
 /**
- * A two-factor value Better Auth encrypted, encrypted again with APP_SECRET (decision 0003 point 12; auth.ts): as it is
+ * A two-factor value Better Auth encrypted, encrypted again with APP_SECRET (decision 0007 point 12; auth.ts): as it is
  * when it already is. Throws when no key opens it.
  */
 export async function reencryptTwoFactorValue(value: string, keys: TeamAuthKeys): Promise<string> {

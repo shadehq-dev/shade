@@ -23,12 +23,12 @@ export interface BaseField<Name extends string = string> {
   /** Collections: unique constraint (implies an index). Scalars only. */
   unique?: boolean
   /**
-   * Text per language (decision 0005). Defaults to the field type's choice (text, rich text and slugs: yes);
+   * Text per language (decision 0008). Defaults to the field type's choice (text, rich text and slugs: yes);
    * only types that can store text per language accept `true`.
    */
   translatable?: boolean
   /**
-   * Collections: this field's part in search (decision 0005 point 12). A weight, `A` (the highest) to `D`, or `false` for none.
+   * Collections: this field's part in search (decision 0008 point 12). A weight, `A` (the highest) to `D`, or `false` for none.
    * Without it a field counts as its kind says: the title `A`, text and slug `B`, textarea and rich text `C`, the rest
    * not at all. Only fields that hold text take a weight; `false` on a group or a repeater leaves everything inside it out.
    */
@@ -51,7 +51,7 @@ export function fieldShown(field: Pick<BaseField, 'showIf'>, siblings: Record<st
 }
 
 /**
- * A required value that is missing when publishing: a refinement's message with its key (decision 0004 point 19), for
+ * A required value that is missing when publishing: a refinement's message with its key (decision 0003 point 19), for
  * `.refine(isPresent, REQUIRED)`.
  */
 export const REQUIRED = { message: 'Required', params: { key: 'common.errors.required' } }

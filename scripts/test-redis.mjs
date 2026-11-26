@@ -1,4 +1,4 @@
-// The Redis the tests use (decision 0003: every instance has one, and so does every test API): SHADE_TEST_REDIS_URL
+// The Redis the tests use (decision 0007: every instance has one, and so does every test API): SHADE_TEST_REDIS_URL
 // when it is set (in the environment or SHADE's .env), else the `redis-test` container of docker-compose.yml (Valkey,
 // like every instance's), started here when needed. That container keeps nothing on disk and is never the development Redis. Each test slot
 // (scripts/test-slot.mjs) uses its own database of it (slot n: database n), so checkouts side by side never meet; a

@@ -7,7 +7,7 @@ import { AUDIT_EXPORT_PAGE, earliestAuditDay, exportLine, writeAuditExport } fro
 import { AuditExportQuery, type AuditEntry } from '../../../../features/audit/shared/audit.ts'
 
 /*
- * The file of an audit log export (decision 0019 points 12.2 to 12.4): the fields in their order, CSV cells made safe and
+ * The file of an audit log export (decision 0018 points 12.2 to 12.4): the fields in their order, CSV cells made safe and
  * quoted, NDJSON as stored, and every matching entry read once, oldest first, across keyset pages.
  */
 
@@ -25,7 +25,7 @@ const entry: AuditEntry = {
   createdAt: '2026-11-11T10:00:00.000Z'
 }
 
-describe('the export file (decision 0019 point 12)', () => {
+describe('the export file (decision 0018 point 12)', () => {
   it('makes a cell a spreadsheet would run as a formula start with a quote, and quotes per RFC 4180', () => {
     for (const lead of ['=', '+', '-', '@', '\t', '\r']) expect(csvCell(`${lead}1`).replace(/^"/, '')).toMatch(/^'/)
     expect(csvCell('plain')).toBe('plain')
@@ -54,7 +54,7 @@ describe('the export file (decision 0019 point 12)', () => {
   })
 })
 
-describe('reading the log for an export (decision 0019 point 12)', () => {
+describe('reading the log for an export (decision 0018 point 12)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

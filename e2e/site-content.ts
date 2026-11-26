@@ -79,7 +79,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // Email set up (to a host that does not exist: what a plugin sends waits for a retry). The plugins' own seeds
     // (plugins.ts) make what the site shows of them.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    // A trusted plugin's server package (decision 0007), switched on: the site build fetches its site part from the
+    // A trusted plugin's server package (decision 0011), switched on: the site build fetches its site part from the
     // API and compiles it with the site (roadmap 15.3).
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })

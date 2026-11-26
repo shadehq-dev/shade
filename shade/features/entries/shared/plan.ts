@@ -10,7 +10,7 @@ import { fieldType, isTranslatable } from '../../../fields/index.ts'
  * drizzle-kit then diffs that schema against the database and writes the SQL migration.
  */
 
-// Field types plan with these (decision 0005); here for the engine's own callers.
+// Field types plan with these (decision 0008); here for the engine's own callers.
 export type { ColumnPlan, ColumnType, IndexPlan, TablePlan }
 
 export interface CollectionPlan {
@@ -22,7 +22,7 @@ export interface CollectionPlan {
   versions: TablePlan | null
 }
 
-/** The core table versions reference (their author): the team's (decision 0006). */
+/** The core table versions reference (their author): the team's (decision 0010). */
 const TEAM_TABLE = 'team_members'
 
 type Side = 'main' | 'versions'

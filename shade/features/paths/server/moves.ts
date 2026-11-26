@@ -10,7 +10,7 @@ import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses,
 import { publicPaths } from './paths.sql.ts'
 
 /*
- * Moved addresses (decision 0013). SHADE remembers where every entry with an address was last public, per
+ * Moved addresses (decision 0012). SHADE remembers where every entry with an address was last public, per
  * language (`public_paths`). After a publish it compares that with where they are now and tells the plugins
  * (`paths.addresses.moved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
@@ -30,8 +30,8 @@ declare module '../../events/shared' {
   }
 }
 
-// Entries with an address are not where they were (decision 0013), after a publish: each move. The full view adds every
-// path that is a public address now (`live`), read when it is delivered (decision 0051).
+// Entries with an address are not where they were (decision 0012), after a publish: each move. The full view adds every
+// path that is a public address now (`live`), read when it is delivered (decision 0014).
 defineEvent({
   name: 'paths.addresses.moved',
   source: 'paths',
@@ -112,10 +112,10 @@ async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[]): Pro
   return new Map(rows.map(row => [row.key, row.path]))
 }
 
-// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013). Under the
+// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0012). Under the
 // same lock as `followPublicPaths`: one that read the addresses before the delete stores them first, and this then
 // removes the entry's.
-// Durable (decision 0051): delivered on the worker after the commit, even when the request that deleted it stopped.
+// Durable (decision 0014): delivered on the worker after the commit, even when the request that deleted it stopped.
 subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
   await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'paths.moves')
@@ -123,10 +123,10 @@ subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
   })
 })
 
-// An entry with an address that was published may have moved (decision 0013), whichever route published it. Durable,
-// so a publish whose request stopped after its commit still tells the plugins (decision 0051).
+// An entry with an address that was published may have moved (decision 0012), whichever route published it. Durable,
+// so a publish whose request stopped after its commit still tells the plugins (decision 0014).
 //
-// The publish's rebuild is asked for here, once the addresses are followed (decision 0051): the moves' deliveries are
+// The publish's rebuild is asked for here, once the addresses are followed (decision 0014): the moves' deliveries are
 // written by then, and the rebuild trigger waits for them, so a site never builds without its redirects.
 subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   const { collection, title } = event.data as { collection: string, title: string }
@@ -136,7 +136,7 @@ subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
 })
 
-// What webhooks get of an entry event names its address (decision 0051; Dimitri, 16 November 2026): where it is (or was
+// What webhooks get of an entry event names its address (decision 0014; Dimitri, 16 November 2026): where it is (or was
 // last) public in the event's language, or null for an entry without one.
 extendExternalView('entries.entry.', async (ctx, event, data) => {
   const languages = languagesOf(await readSiteSettings(ctx.db))

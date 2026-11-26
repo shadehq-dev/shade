@@ -33,12 +33,12 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Organisations (decision 0054) on Postgres: the team and accounts acting on them as far as their Membership goes,
+ * Organisations (decision 0009) on Postgres: the team and accounts acting on them as far as their Membership goes,
  * invitations through core's signed link, and the rule that an organisation with members always has an owner, also when
  * the last owner's account goes.
  */
 
-describe('organisations (decision 0054)', () => {
+describe('organisations (decision 0009)', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   let counters = memoryCoordination().counters
@@ -122,7 +122,7 @@ describe('organisations (decision 0054)', () => {
     expect(await myOrganisations(site(), ann)).toHaveLength(5)
   })
 
-  it('holds each Membership to what it may do (decision 0054 point 3)', async () => {
+  it('holds each Membership to what it may do (decision 0009 point 23)', async () => {
     const [owner, manager, member, outsider] = [await account('o@example.org'), await account('m@example.org'), await account('p@example.org'), await account('x@example.org')]
     const id = await organisationWith(owner, [[manager, 'manager'], [member, 'member']])
 

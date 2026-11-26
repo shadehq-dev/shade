@@ -11,7 +11,7 @@ import { jsonText, writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
 
 /*
- * Exporting an instance (decision 0003, points 11.1 to 11.6): the producer `instance` of the one way a copy of the
+ * Exporting an instance (decision 0007, points 11.1 to 11.6): the producer `instance` of the one way a copy of the
  * instance's data leaves it (the team's `take-data.ts`: signing in again, the ticket, the limits, the audit entry and the
  * email). An admin (`instance.export`, the admin role only, never a custom role's, a token's, a plugin's or MCP's) takes
  * it. The export reads the instance in one snapshot (a read-only transaction in `repeatable read`): once to measure
@@ -27,7 +27,7 @@ export interface InstanceExport {
   body: AsyncIterable<Uint8Array>
 }
 
-/** What the audit entry and the email say the export holds (decision 0003 point 11.6). */
+/** What the audit entry and the email say the export holds (decision 0007 point 11.6). */
 export interface InstanceExportParts {
   files: number
   collections: number
@@ -40,7 +40,7 @@ export interface InstanceExportParts {
 }
 
 /**
- * The instance export as a copy an admin takes (decision 0003 points 11.1 to 11.6): action `instance.export`, no
+ * The instance export as a copy an admin takes (decision 0007 points 11.1 to 11.6): action `instance.export`, no
  * options. It measures every file in one snapshot; the audit entry holds its parts (`parts`), the email its size and
  * counts. The body is the `.tar`, streamed from the same snapshot; a file that differs from what was measured ends it
  * with an error. The snapshot is given back when the body ends, fails or is dropped.

@@ -22,7 +22,7 @@ import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../.
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * The one way a copy of the instance's data leaves it (decision 0003 point 10), with two made-up kinds: signing in again
+ * The one way a copy of the instance's data leaves it (decision 0007 point 10), with two made-up kinds: signing in again
  * gives a ticket bound to the admin, the session, the kind and what to take, used once; the producer's action decides who
  * may; email must be set up; one of each kind at a time and five a day; audited as `data.taken` and emailed in the
  * producer's wording before the first byte; what the producer holds is given back. Each kind's own file is tested beside
@@ -40,7 +40,7 @@ async function drain(body: AsyncIterable<Uint8Array>): Promise<string> {
   return text
 }
 
-describe('taking a copy of the instance\'s data (decision 0003 point 10)', () => {
+describe('taking a copy of the instance\'s data (decision 0007 point 10)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

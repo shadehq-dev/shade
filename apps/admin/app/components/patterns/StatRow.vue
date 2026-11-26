@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A row of `StatCard`s (an admin pattern, decision 0009 point 16): one column on a phone, two from a small screen,
+ * A row of `StatCard`s (an admin pattern, decision 0012 point 16): one column on a phone, two from a small screen,
  * `columns` (2 to 4, default 4) on a large one.
  */
 withDefaults(defineProps<{ columns?: 2 | 3 | 4 }>(), { columns: 4 })

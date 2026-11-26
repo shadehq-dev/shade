@@ -25,20 +25,20 @@ import { registerProviderSetup } from '../../../../features/providers/server/ind
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * Notify (decision 0010 point 25): a plugin tells a person something now or at a set time,
+ * Notify (decision 0013 point 20): a plugin tells a person something now or at a set time,
  * moves or calls it off by its key, and the worker sends what is due, once, by email.
  */
 
 const salon = definePlugin({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email'] } } })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
-// Declares a second notification method, `text`, which tests give a provider of their own (decision 0049 point 9.6).
+// Declares a second notification method, `text`, which tests give a provider of their own (decision 0002 point 9.6).
 const clinic = definePlugin({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email', 'text'] } } })
 // Declares only `text`: nothing to fall back to.
 const pager = definePlugin({ name: 'pager', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['text'] } } })
 
 const hour = 60 * 60_000
 
-describe('notifications of plugins (decision 0010 point 25)', () => {
+describe('notifications of plugins (decision 0013 point 20)', () => {
   let test: TestDatabase
   const sent: OutgoingEmail[] = []
   const texts: MethodDelivery[] = []
@@ -110,7 +110,7 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
   })
 
-  it('skips a planned message to a blocked address, with the error suppressed (decision 0010 point 29)', async () => {
+  it('skips a planned message to a blocked address, with the error suppressed (decision 0013 point 22)', async () => {
     const at = new Date(Date.now() + hour)
     await notify(salonCtx(), reminder('blocked@example.org'), { key: 'reminder:z9', at })
     await recordSuppression(test.db, { kind: 'complaint', address: 'blocked@example.org', source: 'brevo' })
@@ -119,7 +119,7 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:z9')))[0]).toMatchObject({ status: 'skipped', error: 'suppressed' })
   })
 
-  it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0003 point 8)', async () => {
+  it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0007 point 8)', async () => {
     const jobs = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => ({ queue: row.queue, key: row.key, runAt: row.runAt }))
     const at = new Date(Date.now() + 24 * hour)
     await notify(salonCtx(), reminder(), { key: 'reminder:f6', at })
@@ -204,7 +204,7 @@ describe('notifications of plugins (decision 0010 point 25)', () => {
     await expect(cancelNotification(asPlugin(ctx(), 'quiet'), 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  describe('methods (decision 0049 point 9.6)', () => {
+  describe('methods (decision 0002 point 9.6)', () => {
     const clinicCtx = () => asPlugin(ctx(), 'clinic')
     const status = async (key: string) => (await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, key)))[0]
     /** Ann's account, with the notification methods she chose (her opt-in), as `chooseNotificationMethods` keeps them. */

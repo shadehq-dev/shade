@@ -6,7 +6,7 @@ import { body, FileBody, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
 
 /*
- * Trusted plugins' server packages (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and
+ * Trusted plugins' server packages (routes/api.ts: /api/plugins/packages; decision 0011). Installs, updates and
  * removals take effect after a restart, which `restart` asks every API process for.
  */
 
@@ -15,14 +15,14 @@ export const fileLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2, 'api.errors.ser
 
 /**
  * Installing makes the plugin trusted: the admin's consent is part of the request (`acceptTrusted`), with what the
- * consent screen listed (`accepted`, decision 0008); the service checks it.
+ * consent screen listed (`accepted`, decision 0011); the service checks it.
  */
 const InstallBody = FileBody.loose()
 
 /** Route middleware: up to five server packages at once (batch UP2), each up to 10 MB. */
 export const filesLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2 * MAX_PACKAGES_AT_ONCE, 'api.errors.serverPackagesTooLarge', 'Too much at once: up to five server packages of 10 MB each')
 
-/** What the trust checks read besides a package: the instance's trusted keys and its approval switch (decision 0007). */
+/** What the trust checks read besides a package: the instance's trusted keys and its approval switch (decision 0011). */
 const trustSettings = (c: Ctx): PackageTrustSettings => ({ trustedKeys: c.var.runtime.config.trustedPluginKeys, approvalsOn: c.var.runtime.config.pluginApprovals })
 
 /** What installing would do, for the consent screen; nothing is stored. */

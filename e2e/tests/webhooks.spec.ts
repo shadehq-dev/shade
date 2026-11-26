@@ -2,10 +2,10 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Outgoing webhooks (decision 0010 point 20): an admin adds an address for an event of core's fixture plugin
+ * Outgoing webhooks (decision 0013 point 16): an admin adds an address for an event of core's fixture plugin
  * event-probe (its route `POST /lead` sends `lead.received`), sees the signing secret once, and reads
  * the address's delivery log: a host that doesn't exist is tried (200 ms apart here, e2e/server.ts) until its circuit
- * breaker opens after five failures (decision 0019 point 13); the delivery then waits, with why, its tries not used up. That a
+ * breaker opens after five failures (decision 0018 point 13); the delivery then waits, with why, its tries not used up. That a
  * delivery past its tries is not delivered and can be sent again is tested in
  * `shade/test/features/webhooks/server/webhooks.test.ts`.
  */

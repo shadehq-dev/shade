@@ -3,7 +3,7 @@ import { boolean, check, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
 
 /*
- * Locations (decision 0055 point 7.3): the places of the business, each with its postal address. At most one is the
+ * Locations (decision 0002 point 21.3): the places of the business, each with its postal address. At most one is the
  * main location (a unique index), and there is one whenever there are any (the service keeps it so).
  */
 export const locations = pgTable('locations', {

@@ -3,7 +3,7 @@ import { createTeamMember, setUpEmail, signIn, tearDownEmail } from '../helpers.
 import { expect, test } from '../test.ts'
 
 /*
- * Taking a copy of the instance's data from the Settings screen (decision 0003 points 10 and 11), through the one dialog every
+ * Taking a copy of the instance's data from the Settings screen (decision 0007 points 10 and 11), through the one dialog every
  * copy uses (`TakeDataModal`): a backup from the Backups card (kind `backup`), then the instance's export (kind
  * `instance`). The audit log's export (kind `audit`) is on the audit screen: `audit-export.spec.ts`.
  *

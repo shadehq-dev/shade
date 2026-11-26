@@ -14,7 +14,7 @@ import { signatureOf } from './signatures.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * The plugin catalogue and the first-run step (decision 0007 point 10). The operator puts a folder in the image
+ * The plugin catalogue and the first-run step (decision 0011 point 10). The operator puts a folder in the image
  * (`SHADE_PLUGIN_CATALOGUE`): plugin packages, one `<name>.json` each, and `purposes.json`. A new instance asks what
  * the site is for from it; the admin's choice installs each package through the path a manual upload takes, with its
  * own check, consent and trust. Core reads only files: no outside call, and no plugin named here.

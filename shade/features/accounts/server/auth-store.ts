@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { accountLogins, accounts, accountSessions, accountVerifications } from './accounts.sql.ts'
 
 /*
- * Better Auth's tables for accounts, as SHADE's own code reads and writes them (decision 0006): auth.ts lets Better Auth
+ * Better Auth's tables for accounts, as SHADE's own code reads and writes them (decision 0010): auth.ts lets Better Auth
  * keep them itself, and everything else in the accounts part comes here, so replacing Better Auth touches the two files
  * and one migration. A test holds the accounts part to it (core's team auth.test.ts).
  */

@@ -7,7 +7,7 @@ import { requestLog } from '../../../src/http/middleware/request-log.ts'
 import { inMemoryOtel } from '../../testing/otel.ts'
 
 /*
- * One id and one JSON line per request (decision 0019 points 11.1 and 11.2): the id is in the response, in the async context
+ * One id and one JSON line per request (decision 0018 points 11.1 and 11.2): the id is in the response, in the async context
  * of the handler and on the lines it logs; the request line has the route's pattern, never the path.
  */
 
@@ -91,7 +91,7 @@ describe('the request log', () => {
 })
 
 /*
- * The request's span and the logs that join it (decision 0019 point 11.3): named by the route's pattern with the status, a
+ * The request's span and the logs that join it (decision 0018 point 11.3): named by the route's pattern with the status, a
  * trace of its own unless the proxy is trusted and sent a valid `traceparent`, a log line with the trace id on stdout and
  * over OTLP, and nothing personal in any of it.
  */

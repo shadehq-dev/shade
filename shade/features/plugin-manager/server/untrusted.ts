@@ -51,7 +51,7 @@ import { pluginPackages } from './packages.sql.ts'
 import { pluginPackagePending } from './approvals.sql.ts'
 
 /*
- * Untrusted plugins (decision 0007): checking a sandbox package, the admin's consent, installing and removing, and
+ * Untrusted plugins (decision 0011): checking a sandbox package, the admin's consent, installing and removing, and
  * what an untrusted plugin may call (the bridge). The sandbox itself (workerd, the bridge's HTTP side) is the API's
  * (apps/api/src/sandbox); this file holds the rules.
  */
@@ -75,19 +75,19 @@ export interface SandboxRouteRequest {
 /** How core reaches the sandbox; the API provides it (apps/api/src/sandbox/host.ts). */
 export interface SandboxCaller {
   route(plugin: string, request: SandboxRouteRequest): Promise<Response>
-  /** An event it hears (decision 0051), in its ids view; throws unless the plugin took it. */
+  /** An event it hears (decision 0014), in its ids view; throws unless the plugin took it. */
   event(plugin: string, name: string, payload: unknown): Promise<void>
-  /** Its own health check's answer (decision 0010 point 23); throws when it gives none SHADE can read. */
+  /** Its own health check's answer (decision 0013 point 19); throws when it gives none SHADE can read. */
   health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }>
   /**
-   * One run of its schedule (decision 0008 point 11): resolves when the plugin answered 2xx; throws when it answered
+   * One run of its schedule (decision 0011 point 20): resolves when the plugin answered 2xx; throws when it answered
    * otherwise, took longer than the sandbox's 10 seconds, or `signal` aborted (the run was called off).
    */
   schedule(plugin: string, name: string, signal: AbortSignal): Promise<void>
 }
 
 /**
- * What is wrong with when an untrusted plugin's schedule runs (decision 0008 point 11.3): never more often than every
+ * What is wrong with when an untrusted plugin's schedule runs (decision 0011 point 20.3): never more often than every
  * 15 minutes, by interval or by cron (`shortestCronGapMinutes`), a cron expression SHADE reads and a time zone it
  * knows. Checked at upload and again each time the plugin loads (`untrustedPluginOf`).
  */
@@ -107,7 +107,7 @@ export function sandboxScheduleProblems(schedule: SandboxSchedule): string[] {
 }
 
 /**
- * Answers an untrusted plugin may send: data, and SVG images (decision 0010 point 22), never a page that would run on
+ * Answers an untrusted plugin may send: data, and SVG images (decision 0013 point 18), never a page that would run on
  * SHADE's or the site's origin. An SVG gets SHADE's policy for SVG answers (`SVG_ANSWER_CSP`: no script, sandboxed) and
  * `nosniff` from the API, as a trusted plugin's does.
  */
@@ -120,7 +120,7 @@ function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
 }
 
-/** A sandbox route's realtime topic with its params filled in (decision 0008 point 12); null when a value doesn't make a topic. */
+/** A sandbox route's realtime topic with its params filled in (decision 0011 point 21); null when a value doesn't make a topic. */
 function realtimeTopicOf(template: string, params: Record<string, string>): string | null {
   const topic = template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) => params[name] ?? '')
   return REALTIME_TOPIC.test(topic) ? topic : null
@@ -179,8 +179,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     // The API sets Cache-Control from it (public GET routes only, checked by the package's schema and again by the
     // loader); the plugin's own headers never reach the visitor.
     ...(route.cache ? { cache: route.cache } : {}),
-    // A page asking for realtime updates listens for the topic instead of the answer (decision 0008 point 12).
-    // A realtime route answers an object (decision 0008 point 12): the sandbox's JSON, passed on as it is (an answer that is a whole
+    // A page asking for realtime updates listens for the topic instead of the answer (decision 0011 point 21).
+    // A realtime route answers an object (decision 0011 point 21): the sandbox's JSON, passed on as it is (an answer that is a whole
     // Response is never parsed), with no fields a page may bind to.
     ...(route.realtime ? { realtime: (request: PluginRequest) => realtimeTopicOf(route.realtime!, request.params), answer: z.object({}) } : {}),
     handler: async (ctx: ServiceContext, request: PluginRequest) => {
@@ -209,13 +209,13 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
       })
     }
   }))
-  // The events it hears: each delivered durably in its ids view (decision 0051), posted to the sandbox. An entry's only
+  // The events it hears: each delivered durably in its ids view (decision 0014), posted to the sandbox. An entry's only
   // for a collection with a public API.
   const on = Object.fromEntries((manifest.on ?? []).map(name => [name, async (_ctx: ServiceContext, event: ShadeEvent) => {
     if (name.startsWith('entries.') && !publicCollection(event.subject.type)) return
     await sandbox.event(row.name, name, event)
   }]))
-  // Its schedules (decision 0008 point 11), checked again: a stored package that runs too often never loads. Each run
+  // Its schedules (decision 0011 point 20), checked again: a stored package that runs too often never loads. Each run
   // is a call into its sandbox; while an optional schedule capability is off, a due time does nothing.
   const scheduleProblems = (manifest.schedules ?? []).flatMap(sandboxScheduleProblems)
   if (scheduleProblems.length) throw new Error(`Untrusted plugin "${row.name}": ${scheduleProblems.join('; ')}`)
@@ -227,22 +227,22 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     name: row.name,
     version: row.version,
     description: manifest.description,
-    // Its declaration (decision 0008), which the loader checks again against untrusted trust (`setUntrustedPlugins`).
+    // Its declaration (decision 0011), which the loader checks again against untrusted trust (`setUntrustedPlugins`).
     capabilities: declarationOf(resolved),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields, secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     ...(Object.keys(on).length ? { on } : {}),
     ...(schedules.length ? { schedules } : {}),
-    // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.
+    // What it hands other plugins (decision 0012): checked by the loader, and by each receiver when read.
     ...(manifest.contributes ? { contributes: manifest.contributes } : {}),
-    // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
+    // Its own health check (decision 0013 point 19), asked through the sandbox when its package says it has one.
     ...(manifest.health ? { health: async (_ctx: ServiceContext, signal: AbortSignal) => sandbox.health(row.name, signal) } : {}),
     sandbox: { author: manifest.author ?? null, capabilities: sandboxNames(resolved), hosts: hostsOf(resolved), installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
   }
 }
 
 /**
- * Switches an untrusted plugin off because the sandbox's watchdog stopped it (decision 0007), and keeps the reason for
+ * Switches an untrusted plugin off because the sandbox's watchdog stopped it (decision 0011), and keeps the reason for
  * the Plugins screen. Run by the system (the API process that saw it), not by an editor: no permission of its own.
  * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
  */
@@ -267,7 +267,7 @@ export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[
 /**
  * What the untrusted plugins' sandbox depends on, in one small query: each untrusted plugin with its version time and
  * its switch. Every container compares it every 5 seconds (the API's `UNTRUSTED_SWITCH_REREAD_MS`), so a stop or
- * switch reaches every sandbox within 5 seconds even when its message is lost (decision 0007); it reloads only when
+ * switch reaches every sandbox within 5 seconds even when its message is lost (decision 0011); it reloads only when
  * this changed. No permission check: never sent out.
  */
 export async function untrustedSwitchState(db: DbOrTx): Promise<string> {
@@ -308,7 +308,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
   return signature
 }
 
-/** Allows or refuses untrusted plugins (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.untrusted`. */
+/** Allows or refuses untrusted plugins (decision 0011: off by default). Permission: `plugins.manage`. Audit `plugins.untrusted`. */
 export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: z.input<typeof UntrustedPluginSettings>): Promise<UntrustedPluginSettings> {
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
@@ -327,7 +327,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const parsed = SandboxPackageFile.safeParse(file)
   if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE sandbox package', { key: 'pluginManager.errors.notSandboxPackage' })
   const plugin = parsed.data
-  // Its capabilities (decision 0008): a declaration this SHADE reads, covering its routes and admin pages, and
+  // Its capabilities (decision 0011): a declaration this SHADE reads, covering its routes and admin pages, and
   // nothing an untrusted plugin may not have (a required one is refused in one sentence; an optional one is skipped).
   let resolved: ResolvedCapabilities
   try {
@@ -374,7 +374,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
         adminPages: (installed.manifest.adminPages ?? []).map(page => page.title.en)
       }
     : null
-  // The consent generated from the declaration (decision 0008): each capability, with what is new marked.
+  // The consent generated from the declaration (decision 0011): each capability, with what is new marked.
   const capabilities = capabilityConsent({ plugin: file.name, version: file.version, trust: 'untrusted', resolved, installed: previous, on: on as ReadonlySet<never> })
   // A new route (a public one most of all) or event heard is more the plugin can do, so an update asks again.
   const routeKey = (route: { method: string, path: string, auth: string }) => `${route.method} ${route.path} ${route.auth}`
@@ -405,7 +405,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted
  *   key.
  * - VALIDATION when the file is not a valid sandbox package (the issues say where), its declaration asks for what an
- *   untrusted plugin may not have (one sentence each, decision 0008), or a trusted key's signature does not match (the
+ *   untrusted plugin may not have (one sentence each, decision 0011), or a trusted key's signature does not match (the
  *   file changed after signing).
  */
 export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
@@ -418,12 +418,12 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
 }
 
 /**
- * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0007).
+ * Installs a sandbox package, or updates the untrusted plugin of that name (decision 0011).
  * - Permission: `plugins.manage`. FORBIDDEN while untrusted plugins are not allowed, unless it is signed with a trusted key
- *   (decision 0007; the consent is asked all the same). Who signed it is kept with it.
+ *   (decision 0011; the consent is asked all the same). Who signed it is kept with it.
  * - The consent: `confirm` must be the plugin's name (VALIDATION otherwise). Typing it agrees to its required
  *   capabilities; its optional ones are on only when `accepted` says so (an update keeps what was switched on), and the
- *   states are recorded (`plugin_capabilities`, decision 0008).
+ *   states are recorded (`plugin_capabilities`, decision 0011).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
  * - Audit `plugins.install` with the version, capabilities and hosts consented to.
  */
@@ -468,7 +468,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     })
     return consent
   })
-  // Every container reloads its sandbox with the new code (decision 0003 point 3; decision 0007).
+  // Every container reloads its sandbox with the new code (decision 0007 point 3; decision 0011).
   announce(ctx, 'sandbox', 'installed')
   return asked
 }
@@ -496,7 +496,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
   })
-  // Stopped in every container's sandbox at once (decision 0003 point 3; decision 0007).
+  // Stopped in every container's sandbox at once (decision 0007 point 3; decision 0011).
   announce(ctx, 'sandbox', 'removed')
 }
 
@@ -514,7 +514,7 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
 
 /**
  * What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, rebuilds, and the
- * counters its call limit counts on (decision 0003 point 3).
+ * counters its call limit counts on (decision 0007 point 3).
  */
 export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
 
@@ -528,7 +528,7 @@ async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | '
 
 /**
  * That the untrusted plugin is installed (NOT_FOUND) and on (FORBIDDEN, counted for the plugin), before anything else
- * is looked at: off means unreachable (decision 0007), also while its sandbox has not stopped it yet.
+ * is looked at: off means unreachable (decision 0011), also while its sandbox has not stopped it yet.
  */
 async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
   const state = await untrustedState(db, plugin)
@@ -541,7 +541,7 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
 
 /**
  * The hosts an untrusted plugin may call: those its `network` capability names, while it has it and is on (decision
- * 0008). None otherwise.
+ * 0011). None otherwise.
  */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
   if (await untrustedState(db, plugin) !== 'on') return []
@@ -606,7 +606,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
 }
 
 /**
- * One call of an untrusted plugin, checked against what the admin consented to (decision 0008): each method first
+ * One call of an untrusted plugin, checked against what the admin consented to (decision 0011): each method first
  * checks the capability behind it (`needCapability`: declared, allowed for untrusted plugins and, when optional,
  * switched on). The plugin acts as itself: content is read by its own reader (`pluginReader`: reading only), and only
  * what is public.
@@ -617,8 +617,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
  * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
- * - `realtime.send` (`realtime`, decision 0008 point 12): tells the pages reading its realtime routes that `topic` changed.
- * - `notify.admins` and `notify.cancel` (`notify`, decision 0008 point 12): a message to each of the instance's admins, now or at
+ * - `realtime.send` (`realtime`, decision 0011 point 21): tells the pages reading its realtime routes that `topic` changed.
+ * - `notify.admins` and `notify.cancel` (`notify`, decision 0011 point 21): a message to each of the instance's admins, now or at
  *   `at` under `key` (each admin's copy under `<key>:<admin id>`), and calling a planned one off. Never to other
  *   addresses.
  * Each call counts against the bridge's rate limit per plugin (`sandbox.calls`).
@@ -640,7 +640,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       return kvCall(ctx, plugin, method, params)
     case 'settings.get':
       return settingsOf(ctx, plugin)
-    // A plugin's read models (decision 0013), under its prefix, as the read API answers them: the site's pages are one
+    // A plugin's read models (decision 0012), under its prefix, as the read API answers them: the site's pages are one
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
       await need('content')
@@ -659,7 +659,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const admins = await activeAdmins(ctx.db)
       if (!admins.length) return null
       const result = await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
-      // How many got it and how many were blocked (decision 0010 point 29), never the admins' addresses.
+      // How many got it and how many were blocked (decision 0013 point 22), never the admins' addresses.
       return { sent: result.sent.length, suppressed: result.suppressed.length, limited: result.limited }
     }
     case 'realtime.send': {

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { check, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
- * Background data migrations (decision 0002 point 6.1): one row per task core or a trusted plugin registered, at the version
+ * Background data migrations (decision 0004 point 6.1): one row per task core or a trusted plugin registered, at the version
  * it last ran. The worker runs a task a batch at a time, each batch in one transaction with its row: the cursor it
  * reached, how many rows it did and how many there are. A task's row stays after it is done, so the same version never
  * runs twice; a higher version starts it again from the beginning.

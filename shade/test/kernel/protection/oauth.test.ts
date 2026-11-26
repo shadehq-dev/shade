@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { authorizationUrl, isLocalPath, needsRefresh, OAuthTokenError, oauthState, pkceChallenge, pkcePair, readTokenAnswer } from '../../../kernel/protection/oauth.ts'
 
 /*
- * The OAuth2 client's protocol parts (decision 0049 point 9.9, batch C2): PKCE, the authorization address, reading
+ * The OAuth2 client's protocol parts (decision 0002 point 9.9, batch C2): PKCE, the authorization address, reading
  * the token endpoint's answers, when to refresh and where the callback may lead.
  */
 

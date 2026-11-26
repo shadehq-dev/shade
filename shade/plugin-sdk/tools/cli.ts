@@ -7,7 +7,7 @@ import { buildPluginPackage, loadPluginManifest, neededDeclaration, packageFileN
 import { createPluginRepository } from './template.ts'
 
 /*
- * `shade-plugin`, the plugin SDK's command (decision 0007):
+ * `shade-plugin`, the plugin SDK's command (decision 0011):
  *   shade-plugin build [folder] [--out <folder>]            → <name>-<version>.shade-plugin.json
  *   shade-plugin sign <package> --name <key name> [--key <private key file>]
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
@@ -74,7 +74,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       return 0
     }
     if (command === 'capabilities') {
-      // What its parts need (decision 0008), with what it declares already: to paste into the manifest's `capabilities`.
+      // What its parts need (decision 0011), with what it declares already: to paste into the manifest's `capabilities`.
       const plugin = await loadPluginManifest(resolve(positionals[0] ?? '.'))
       log(`capabilities: ${JSON.stringify(neededDeclaration(plugin), null, 2)}`)
       return 0

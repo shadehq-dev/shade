@@ -7,7 +7,7 @@ import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } fro
 import { deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
- * Server packages at start (decision 0007): each is unpacked into `<root>/<name>@<version>/` (the folder
+ * Server packages at start (decision 0011): each is unpacked into `<root>/<name>@<version>/` (the folder
  * is emptied first, so a removed or updated package leaves nothing behind) and its plugin.mjs imported. The module
  * hooks (plugin-modules.ts) give it the API's own SDK, zod and drizzle. Package paths were checked to stay inside the
  * package (PluginPackageFile), so unpacking never writes outside its folder.
@@ -31,11 +31,11 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
  * Imports each unpacked package's plugin.mjs. One that throws when imported (an error at its top level, or a name the
  * SDK no longer exports) or whose manifest isn't the package it came in (another name or version) is left out with the
  * reason `load`: one broken package never keeps the others, or the API, from starting.
- * A package whose manifest needs more than its signed capabilities and uses say (decision 0008: what the
+ * A package whose manifest needs more than its signed capabilities and uses say (decision 0011: what the
  * admin consented to; `unlistedCapabilities`), or shows in more places of the admin than its signed list says (decision
- * 0009: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
+ * 0012: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
  * signature no longer checks out.
- * So is one whose manifest requires other plugins than its signed `requires` says (decision 0009): the consent named
+ * So is one whose manifest requires other plugins than its signed `requires` says (decision 0012): the consent named
  * those, and installing checked them and the shared collections it uses against them; and one whose `contractAfter`
  * differs from its signed one (reason `contract`): installing checked those.
  */
@@ -93,7 +93,7 @@ function requirementsText(requires: Record<string, string>): string {
 }
 
 /**
- * What the plugins loaded at start use that the SDK's contract deprecates (decision 0009), as warnings naming each
+ * What the plugins loaded at start use that the SDK's contract deprecates (decision 0012), as warnings naming each
  * plugin: the parts its manifest sets, and for a package the SDK's names its plugin.mjs imports. The API logs them; a
  * deprecated name keeps working for at least one minor version, so the plugin's maker has time to move.
  */
@@ -102,7 +102,7 @@ export function pluginDeprecationWarnings(plugins: readonly { plugin: ShadePlugi
 }
 
 /**
- * The experimental manifest parts the plugins loaded at start set (decision 0009 point 6), one notice per plugin that
+ * The experimental manifest parts the plugins loaded at start set (decision 0012 point 6), one notice per plugin that
  * sets any. The API logs them: the parts work, but may change in a minor version of SHADE.
  */
 export function pluginExperimentalNotices(plugins: readonly { plugin: ShadePlugin }[], contract: SdkContract = SDK_CONTRACT): string[] {

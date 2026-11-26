@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../../shared/presence.ts'
 
 /*
- * Who else has the entry open, for the entry editor (decision 0010 point 24). While the editor has an entry open, and
+ * Who else has the entry open, for the entry editor (decision 0014 point 11). While the editor has an entry open, and
  * its tab is visible, it says so every `PRESENCE_HEARTBEAT_MS` (a hidden tab stops, and is forgotten within about 20
  * seconds); it listens to the entry's stream for the others who have it open (`others`) and for a save another
  * member made (`savedBy`: their name, null when the API doesn't know it); it says goodbye when it closes. A refused

@@ -4,7 +4,7 @@ import type { Contact } from '../../../shared/contacts'
 definePageMeta({ can: 'private.read' })
 
 /**
- * One contact of the People screen (decision 0053 point 6): its address, whether the person confirmed it, the language
+ * One contact of the People screen (decision 0002 point 24): its address, whether the person confirmed it, the language
  * last used and whether it belongs to an account; then what each plugin keeps about them, in a panel per plugin
  * (`admin.contactPanels`), each shown only to whom may perform its `requires` and in its own error boundary. A panel
  * reads its plugin's data through the plugin's own routes, with the team member's rights.

@@ -12,7 +12,7 @@ import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
 import { loggerFor, readCapped } from '@shadestack/core/services'
 
 /*
- * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
+ * The sandbox for untrusted plugins (decision 0011): one workerd child process per plugin that is on, its worker
  * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
  * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
  * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `event` call into
@@ -78,7 +78,7 @@ export interface SandboxOptions {
   limits?: SandboxLimits
   /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
-  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0019). */
+  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0018). */
   onCrash?: (plugin: string, code: number | null) => void
   sampler?: UsageSampler
   watchIntervalMs?: number
@@ -184,7 +184,7 @@ export class SandboxHost implements SandboxCaller {
   private running = new Map<string, Running>()
   /**
    * The code of each plugin that crashed after it was up: it is not started again until its code changes, or it is
-   * switched off and on (decision 0007), so a plugin that always crashes is not respawned at every re-read.
+   * switched off and on (decision 0011), so a plugin that always crashes is not respawned at every re-read.
    */
   private crashed = new Map<string, string>()
   /** Plugins whose last start failed: logged once until one succeeds (each sync tries again). */
@@ -415,7 +415,7 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
-   * An event the plugin hears (decision 0051), in its ids view: `POST /__shade/events/<name>`.
+   * An event the plugin hears (decision 0014), in its ids view: `POST /__shade/events/<name>`.
    * Throws unless it answers 2xx, so the delivery is tried again and, at its last try, listed among the failed ones.
    */
   async event(plugin: string, name: string, payload: unknown): Promise<void> {
@@ -431,7 +431,7 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
-   * One run of a schedule (decision 0008 point 11): `POST /__shade/schedules/<name>`, with no body and no actor, as the
+   * One run of a schedule (decision 0011 point 20): `POST /__shade/schedules/<name>`, with no body and no actor, as the
    * plugin's own. The plugin answers when the run is done; anything but 2xx, more than 10 seconds or `signal` aborting
    * (the worker called the run off) throws, and the scheduler counts the run as failed. What it calls meanwhile goes
    * through the bridge as its own, with its capabilities and limits.
@@ -459,7 +459,7 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
-   * An untrusted plugin's own health check (decision 0010 point 23): `GET /__shade/health`, answered with
+   * An untrusted plugin's own health check (decision 0013 point 19): `GET /__shade/health`, answered with
    * `{ ok, note? }` (at most 4 KB). `signal` is the round's limit; anything else throws, which counts as unhealthy.
    */
   async health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }> {
@@ -490,7 +490,7 @@ const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP
 
 /**
  * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, REDIS_URL, APP_SECRET,
- * storage and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0007: workerd is
+ * storage and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0011: workerd is
  * one layer, not the only one).
  */
 export function sandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

@@ -7,7 +7,7 @@ import type { ThirdPartyLicence } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 
 /*
- * What the About screen shows of the build (decision 0020, amended 28 October 2026): the NOTICE file and the list of
+ * What the About screen shows of the build (decision 0005, amended 28 October 2026): the NOTICE file and the list of
  * the third-party packages' licences. `scripts/build.mjs` puts both next to the built server (`/app` in the image),
  * so a fork that keeps the NOTICE keeps the screen right; in development, the NOTICE is the repository's and there is
  * no list.
@@ -58,5 +58,5 @@ let read: Promise<AboutFiles> | null = null
 /** The build's About files, read once. */
 export const aboutFiles = (): Promise<AboutFiles> => (read ??= readAboutFiles())
 
-/** SHADE's version, licence, NOTICE and third-party licences, for the About screen (routes/api.ts: /api/about; decision 0020): every signed-in team member. */
+/** SHADE's version, licence, NOTICE and third-party licences, for the About screen (routes/api.ts: /api/about; decision 0005): every signed-in team member. */
 export const show = async (c: Ctx) => c.json(aboutShade(c.var.ctx, await aboutFiles()))

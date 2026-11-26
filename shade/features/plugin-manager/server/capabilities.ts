@@ -44,7 +44,7 @@ import { sandboxCapabilitiesOf } from './sandbox-capabilities.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * Each plugin's capabilities on this instance (decision 0008): the consent generated from the declaration, their
+ * Each plugin's capabilities on this instance (decision 0011): the consent generated from the declaration, their
  * states (`plugin_capabilities`, recorded when an admin agrees), the optional switch on the Plugins page, and the
  * refusal of what a plugin doesn't have at run time (`requireCapability` for trusted plugins' providers,
  * `needCapability` on the sandbox's bridge).
@@ -52,7 +52,7 @@ import { untrustedPlugins } from './untrusted.sql.ts'
 
 type CapabilityRow = typeof pluginCapabilities.$inferSelect
 
-/** What a capability keeps (decision 0018), from its parameters, or null. */
+/** What a capability keeps (decision 0017), from its parameters, or null. */
 const dataOf = (entry: ResolvedCapability): CapabilityConsentItem['data'] => (isCapabilityData(entry.params.data) ? entry.params.data : null)
 
 /**
@@ -99,7 +99,7 @@ export function capabilityConsent(input: {
 }
 
 /**
- * Checks what an admin agreed to against the consent (decision 0008 point 2): VALIDATION unless it names every
+ * Checks what an admin agreed to against the consent (decision 0011 point 12): VALIDATION unless it names every
  * capability that asks again (all of them on a new install), and refuses when a sentence refuses the install. Gives
  * the optional capabilities that are on after it: those agreed `on` now, and those on before that ask nothing again.
  */
@@ -230,7 +230,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
 }
 
 /**
- * Switches an optional capability on or off (decision 0008 point 2). Permission: `plugins.manage`. NOT_FOUND for an
+ * Switches an optional capability on or off (decision 0011 point 12). Permission: `plugins.manage`. NOT_FOUND for an
  * unknown plugin or a capability it doesn't declare; VALIDATION for a required one (it can't be switched), and for one
  * its trust or this SHADE doesn't allow (it can't be switched on). Switching on asks nothing more: the declaration
  * is the one the admin agreed to at install, and an update that widens it asks again there. Audit
@@ -291,7 +291,7 @@ async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityNa
   return { entry: null, why: state.needsSetup ? 'skipped: accounts are off' : REASON_WORDS[state.reason!] }
 }
 
-/** The calls a minute to each host a plugin declared in its `network` capability (decision 0008 point 3), or null. */
+/** The calls a minute to each host a plugin declared in its `network` capability (decision 0011 point 13), or null. */
 export async function declaredCallsPerMinute(db: DbOrTx, plugin: string): Promise<number | null> {
   const calls = (await declaredOf(db, plugin, 'running'))?.resolved.network?.params.callsPerMinute
   return typeof calls === 'number' ? calls : null
@@ -302,7 +302,7 @@ async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityN
   return (await capabilityOf(db, plugin, capability)).why
 }
 
-/** The refusal (decision 0008 point 8): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
+/** The refusal (decision 0011 point 18): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
 const refusal = (plugin: string, capability: CapabilityName, why: string) =>
   permissionRefused(`capability.${capability}`, `The ${plugin} plugin does not have the ${capability} capability (${why})`, { plugin, reason: why })
 
@@ -315,8 +315,8 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 /**
  * Refuses (FORBIDDEN) unless the plugin core made `ctx` for (`pluginOfContext`, never `ctx.plugin`) has `capability`
  * active: "The readme-cards plugin does not have the process capability (skipped: its trust does not allow it)". The
- * refusal names the plugin, so the API's error handler and `recordError` count it in `plugin_refusals` (decision 0008
- * point 8). Giving the parameters the plugin declared for the capability (normalised, as resolved), or null
+ * refusal names the plugin, so the API's error handler and `recordError` count it in `plugin_refusals` (decision 0011
+ * point 18). Giving the parameters the plugin declared for the capability (normalised, as resolved), or null
  * for core's own contexts: the kernel's run-time check (`requireCapability`), so a provider below the plugin manager
  * reads its quotas from what the admin agreed to (kv's `maxKeys` and `maxValueBytes`).
  */

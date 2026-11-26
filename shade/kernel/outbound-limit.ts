@@ -5,12 +5,12 @@ import { hostOf, OUTBOUND_LIMIT_DEFAULT, OutboundFailure } from './outbound-erro
 import type { Counters } from './ports.ts'
 
 /*
- * The outbound rate limit (decision 0008 point 3; beside the breaker, decision 0019 point 13): every call a plugin, trusted or
+ * The outbound rate limit (decision 0011 point 13; beside the breaker, decision 0018 point 13): every call a plugin, trusted or
  * untrusted, makes out through `guardedFetch` counts against a limit per plugin and per destination host, so one plugin
  * cannot flood a host or use SHADE to attack a third party, and a loop in a plugin cannot spend the instance's name.
  *
  * - One counter per `plugin:<name>` and host (with its port), in a fixed window of one minute, on the instance's
- *   counters (Redis, shared by every container; decision 0003 point 3).
+ *   counters (Redis, shared by every container; decision 0007 point 3).
  * - Over the limit the call is refused at once, never queued: `OutboundFailure` with reason `throttled` and `retryAt`,
  *   the time the window ends. The breaker never sees it (nothing was sent, nothing failed).
  * - The default is 120 calls per minute per host. A plugin may declare a lower limit in its `network` capability
@@ -18,7 +18,7 @@ import type { Counters } from './ports.ts'
  * - Only plugins are limited here: core's own callers (webhooks, publishing, email) keep their breakers and their own
  *   retry rules.
  * - When Redis does not answer, the container's own counters stand in, as the breaker's do: the call is not stopped by
- *   an outage (decision 0019 point 13.6).
+ *   an outage (decision 0018 point 13.6).
  * - Throttled calls are counted for the Plugins page in a second counter over an hour.
  */
 
@@ -31,7 +31,7 @@ const CALLS = 'outbound'
 const THROTTLED = 'outbound-throttled'
 
 const LABELS = { owner: { max: 64 }, host: { max: 50 } } as const
-const throttledTotal = metrics.counter({ name: 'shade_outbound_throttled_total', help: 'Calls out not made because the plugin was over its limit for the host, by owner and host (decision 0008 point 3).', labels: LABELS })
+const throttledTotal = metrics.counter({ name: 'shade_outbound_throttled_total', help: 'Calls out not made because the plugin was over its limit for the host, by owner and host (decision 0011 point 13).', labels: LABELS })
 
 let shared: Counters | null = null
 let fallback: Counters = memoryCoordination().counters

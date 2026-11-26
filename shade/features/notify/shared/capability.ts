@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /**
- * `notify` (decision 0010 point 25; decision 0049 point 9.6): the notification methods a plugin may reach people through, by name
+ * `notify` (decision 0013 point 20; decision 0002 point 9.6): the notification methods a plugin may reach people through, by name
  * (`email`; an SMS or WhatsApp notification method comes with its provider). A declared notification method no provider gives is never used:
  * its messages fall back to email.
  */

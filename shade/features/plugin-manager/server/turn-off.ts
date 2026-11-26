@@ -26,7 +26,7 @@ import { untrustedPlugins } from './untrusted.sql.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
- * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
+ * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
 
@@ -107,9 +107,9 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
  * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a plugin that is on requires it.
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
  *   switch's event (`plugins.plugin.switched`) carries it with the item pages' paths, and the plugin that keeps redirects (the
- *   website plugin, decision 0013) makes them, and removes them when the plugin is switched on again.
+ *   website plugin, decision 0012) makes them, and removes them when the plugin is switched on again.
  * - Audit `plugins.disable` with the choices.
- * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0007,
+ * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0011,
  *   step 6), in their own admin language. Best effort: without email, or when it fails, the switch still stands.
  */
 export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffPluginInput>): Promise<PluginImpact> {
@@ -139,14 +139,14 @@ const REDIRECTED = {
   en: (count: number, to: string) => `${count} item page(s) redirect to ${to}.`
 }
 
-/** Tells the other active admins that a plugin was switched off (decision 0007, step 6), in the wording an admin may edit (decision 0010 point 30). Never throws. */
+/** Tells the other active admins that a plugin was switched off (decision 0011, step 6), in the wording an admin may edit (decision 0013 point 23). Never throws. */
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = await activeAdmins(ctx.db)
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
-      // The line is the admin's text (English and Dutch, decision 0018); the email's language may be any.
+      // The line is the admin's text (English and Dutch, decision 0017); the email's language may be any.
       const redirected = REDIRECTED[fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en']
       const redirects = done.redirectItemsTo && done.redirected ? redirected(done.redirected, done.redirectItemsTo) : ''
       const mail = await composeEmail(ctx.db, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
@@ -209,16 +209,16 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
 
 /**
  * Uninstalls a plugin: backs up its data, then deletes its tables' rows and its settings (secrets included).
- * - Permission: `plugins.manage`. CONFLICT while it is on, or while a plugin that is on requires it (decision 0009);
+ * - Permission: `plugins.manage`. CONFLICT while it is on, or while a plugin that is on requires it (decision 0012);
  *   VALIDATION unless `confirm` is its name.
  * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Its connected OAuth2 accounts go, never backed up, and their tokens are revoked at the providers once the
- *   uninstall committed (decision 0049 point 9.9).
- * - So do the memberships of its user roles (decision 0011), its kv (decision 0010 point 18) and its private files
- *   (point 21), backed up with its data, and its queued jobs that had not finished (decision 0003 point 8.4).
+ *   uninstall committed (decision 0002 point 9.9).
+ * - So do the memberships of its user roles (decision 0009), its kv (decision 0013 point 14) and its private files
+ *   (point 21), backed up with its data, and its queued jobs that had not finished (decision 0007 point 8.4).
  * - Audit `plugins.uninstall` with the backup id and how many rows went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -234,13 +234,13 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict({ key: 'pluginManager.errors.switchOffFirst', params: { plugin: name } }, `Switch the ${name} plugin off before uninstalling it`)
-    // Plugins that build on it (decision 0009) would lose what they use: they go first.
+    // Plugins that build on it (decision 0012) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     // Read under the lock, in the transaction that deletes: nothing written before the switch was held is left out.
     const backup = await collectPluginData(txCtx, plugin)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
-    // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
+    // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(txCtx)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
@@ -248,7 +248,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // What core keeps for it (`registerPluginOwnedData`), backed up above: installed again, it starts with none.
     const forgotten: Record<string, number> = {}
     for (const owned of pluginOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))
-    // Its connected OAuth2 accounts: never backed up, revoked at the providers once this commits (decision 0049 point 9.9).
+    // Its connected OAuth2 accounts: never backed up, revoked at the providers once this commits (decision 0002 point 9.9).
     const oauth = await takeOAuthGrantsForUninstall(tx, txCtx, plugin)
     if (oauth.count) forgotten.oauthAccounts = oauth.count
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
@@ -313,7 +313,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   // NOT_FOUND for names outside the catalog, before anything changes.
   await pluginInfo(ctx.db, name)
-  // Switching an untrusted plugin on again clears why the sandbox stopped it (decision 0007).
+  // Switching an untrusted plugin on again clears why the sandbox stopped it (decision 0011).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
       await tx.update(untrustedPlugins).set({ stoppedReason: null }).where(and(eq(untrustedPlugins.name, name), isNotNull(untrustedPlugins.stoppedReason)))

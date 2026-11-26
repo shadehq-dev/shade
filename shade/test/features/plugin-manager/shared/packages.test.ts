@@ -3,7 +3,7 @@ import { PluginPackageFile } from '../../../../features/plugin-manager/shared/pa
 
 const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], adminPlaces: {}, files })
 
-describe('a plugin package (decision 0007)', () => {
+describe('a plugin package (decision 0011)', () => {
   it('accepts files inside the plugin folder', () => {
     expect(PluginPackageFile.safeParse(pkg({ 'plugin.mjs': 'export default {}', 'migrations/meta/_journal.json': '{}', 'admin/locales/nl.json': '{}' })).success).toBe(true)
   })
@@ -23,7 +23,7 @@ describe('a plugin package (decision 0007)', () => {
   })
 })
 
-describe('a package that declares a capability under a name it had before (decision 0049 point 9.1)', () => {
+describe('a package that declares a capability under a name it had before (decision 0002 point 9.1)', () => {
   const entry = { need: 'optional', params: {}, lines: ['GET /notes/:id', 'socket /rooms/:room (public)'] }
 
   it('takes realtime, and refuses live as an unknown capability', () => {

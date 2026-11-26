@@ -40,22 +40,22 @@ export function pluginBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
  * - `/api/v1/account/<plugin>/*` (public role): routes with `auth: 'public'`, `'account'` or `{ account: '<ability>' }`.
- *   An account route never answers on the admin mount, so an account's session never reaches the admin (decisions 0006,
- *   0011). One that needs an ability answers 403 unless one of the account's roles gives it (decision 0011), read from the
+ *   An account route never answers on the admin mount, so an account's session never reaches the admin (decisions 0010,
+ *   0009). One that needs an ability answers 403 unless one of the account's roles gives it (decision 0009), read from the
  *   memberships on every request, before the handler runs.
  * Authentication happens after matching because the route decides its own auth mode.
- * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007), and so do those of a plugin
- * whose optional `http` capability an admin left off (decision 0008).
+ * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011), and so do those of a plugin
+ * whose optional `http` capability an admin left off (decision 0011).
  * Who the handler acts as: on session and token routes the team member or token (their own rights, never more; a
- * session route also takes an automation token, decision 0006 point 12, within its owner's rights and its actions,
+ * session route also takes an automation token, decision 0010 point 14, within its owner's rights and its actions,
  * unless it is `personal`); on public and account routes, which no team member calls, the plugin's own actor, with what
- * its `uses` lists (decision 0008).
- * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
+ * its `uses` lists (decision 0011).
+ * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0013 point 18): the app
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
- * A realtime route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
+ * A realtime route (decision 0014 point 11) asked for `text/event-stream` runs as any call, then streams its answer's
  * topic's updates instead of the answer (http/realtime.ts); while its plugin's optional `realtime` capability is off, or an admin
- * has the realtime feature switched off (decision 0004 point 20.5), it answers as usual, and the page's repeat asks again instead.
+ * has the realtime feature switched off (decision 0003 point 20.5), it answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/account') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -104,13 +104,13 @@ async function matchedRoute(c: Context<AppEnv>, allowed: readonly PluginAuth[], 
   const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
   const auth = match ? routeAuthKind(match.route) : 'session'
   if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
-  // Routes are the http capability: while an optional one is off, they are not there (decision 0008).
+  // Routes are the http capability: while an optional one is off, they are not there (decision 0011).
   const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
   if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
   // Account routes are the accounts capability: while an optional one is skipped (off, or accounts' accounts off), they are
-  // not there either; a required one needs accounts on before the plugin is switched on (decision 0008).
+  // not there either; a required one needs accounts on before the plugin is switched on (decision 0011).
   if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'accounts')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
@@ -139,7 +139,7 @@ async function routeContext(c: Context<AppEnv>, match: RouteMatch, auth: PluginA
   if (auth === 'session') return { ctx: await sessionContext(c, match) }
   if (auth === 'token') return { ctx: await contextFromToken(c, 'content') }
   if (auth === 'account') return accountContext(c, match, limit, limitName)
-  // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0008).
+  // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0011).
   const ctx = baseContext(c.var.runtime, 'api')
   ctx.actor = pluginActor(match.plugin)
   return { ctx }
@@ -147,10 +147,10 @@ async function routeContext(c: Context<AppEnv>, match: RouteMatch, auth: PluginA
 
 /** A session route's team member (401 without one), or an automation token unless the route is personal. */
 async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch): Promise<ServiceContext> {
-  // A personal route takes the session only, never an automation token (decision 0006 point 12).
+  // A personal route takes the session only, never an automation token (decision 0010 point 14).
   const ctx = await contextFromSession(c, { tokens: !route.personal })
   if (!ctx.actor) throw unauthorized()
-  // A member signed in with the cookie (never a token) may start work the plugin finishes later as them (`startMemberRun`, decision 0050 point 11).
+  // A member signed in with the cookie (never a token) may start work the plugin finishes later as them (`startMemberRun`, decision 0010 point 11).
   if (ctx.via === 'admin') bindRequestMember(ctx, ctx.actor.id, plugin)
   return ctx
 }
@@ -158,15 +158,15 @@ async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch)
 /** An account route's account, with its roles as they are now and the ability the route needs; the plugin acts as itself. */
 async function accountContext(c: Context<AppEnv>, { plugin, route }: RouteMatch, limit: RouteLimit, limitName: string): Promise<{ ctx: ServiceContext, account: PluginAccount }> {
   const signedIn = await signedInAccount(c)
-  // The account is not an actor and holds no permissions (decision 0011): the plugin acts as itself (0008).
+  // The account is not an actor and holds no permissions (decision 0009): the plugin acts as itself (0011).
   const ctx = baseContext(c.var.runtime, 'api')
   ctx.actor = pluginActor(plugin)
-  // Whom this request's context acts for: `assignAccountRole` gives roles only as this account (decision 0011).
+  // Whom this request's context acts for: `assignAccountRole` gives roles only as this account (decision 0009).
   bindRequestAccount(ctx, signedIn.id, plugin)
   if (limit?.key === 'account') {
     await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: signedIn.id }, name: limitName })
   }
-  // Their roles now, never from the session: a role taken away counts at once (decision 0011).
+  // Their roles now, never from the session: a role taken away counts at once (decision 0009).
   const account = { ...signedIn, roles: await accountRolesFor(ctx.db, signedIn.id, plugin) }
   requireAccountAbility(account, route)
   return { ctx, account }
@@ -213,7 +213,7 @@ async function runRoute(c: Context<AppEnv>, call: RouteCall): Promise<Response> 
   // that Response is a refusal: it is passed on, with no stream (security review S8).
   const listening = route.realtime && wantsRealtimeUpdates(c) && isFeatureOn('realtime') && (!(result instanceof Response) || result.ok)
   if (result instanceof Response && !listening) return new Response(result.body, result)
-  // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
+  // A route that says what it answers sends only what fits (decision 0015): pages keep the answer as that type.
   const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null
   const stream = listening && route.realtime ? await realtimeAnswer(c, call, route.realtime) : null
   if (stream) return stream
@@ -234,7 +234,7 @@ async function realtimeAnswer(c: Context<AppEnv>, { match: { plugin }, request, 
 }
 
 /**
- * 403 unless one of the account's roles gives the ability the route (or socket) needs (decision 0011). A route that needs
+ * 403 unless one of the account's roles gives the ability the route (or socket) needs (decision 0009). A route that needs
  * an ability SHADE cannot read (`{ account: 123 }`) is closed, never a plain account route; the loader refuses one, this
  * holds however a route got here.
  */
@@ -255,7 +255,7 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
 }
 
 /**
- * The account an account route is called by (decision 0011), or 401: accounts must be on, and the session's
+ * The account an account route is called by (decision 0009), or 401: accounts must be on, and the session's
  * address confirmed. Before the session is read (403 otherwise):
  * - a request that changes something must come from the site's own origin, as Better Auth checks for its own routes:
  *   the session cookie is sent with any request to the API, so another site could otherwise post with it;

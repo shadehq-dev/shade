@@ -21,8 +21,8 @@ interface RecentEntry {
 
 /**
  * The `limit` entries changed last across the collections the actor may read (`collections.<slug>.read`), everyone's,
- * newest first; never one in the trash (decision 0005 point 14). Only the title is read, which field rules never hide
- * (decision 0006 point 16); it is left out all the same where they would. One query per readable collection, each on
+ * newest first; never one in the trash (decision 0008 point 14). Only the title is read, which field rules never hide
+ * (decision 0010 point 18); it is left out all the same where they would. One query per readable collection, each on
  * its `updated_at` index.
  */
 export async function recentEntries(ctx: ServiceContext, limit: number): Promise<RecentEntry[]> {

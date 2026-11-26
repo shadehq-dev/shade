@@ -9,7 +9,7 @@ import { readCoreSettings, readProviderSecrets, readProviderSettings, writeCoreS
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The store of providers' settings (decision 0010 point 4): settings in the clear, secrets sealed with the vault and
+ * The store of providers' settings (decision 0013 point 1): settings in the clear, secrets sealed with the vault and
  * never handed back except to server code; core's own rows (retention, alerts, backups) read through a schema.
  */
 describe('provider settings storage', () => {

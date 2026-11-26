@@ -5,7 +5,7 @@ import { accountCredentials, accountRoles, accounts, accountSessions } from '../
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * Accounts in an instance's export (decision 0003 point 11.2): an allow-list of what is exported, a page of 500 at a time.
+ * Accounts in an instance's export (decision 0007 point 11.2): an allow-list of what is exported, a page of 500 at a time.
  */
 describe('accounts in the instance export', () => {
   let test: TestDatabase

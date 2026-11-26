@@ -1,4 +1,4 @@
-// Core never knows a plugin (decision 0007): outside a plugin's own repository, its name may appear in
+// Core never knows a plugin (decision 0011): outside a plugin's own repository, its name may appear in
 // comments only. Two halves, both run by `pnpm lint`:
 // - `pluginNamesPlugin`, an ESLint rule for code (strings, template strings, names), used by eslint.config.mjs and
 //   apps/admin/eslint.config.mjs;
@@ -22,7 +22,7 @@ export function pluginNames() {
 }
 
 /**
- * Names that are everyday words as well (decision 0013: `website`; `forms`, the forms plugin, decision 0049 point 3;
+ * Names that are everyday words as well (decision 0012: `website`; `forms`, the forms plugin, decision 0002 point 3;
  * `payments`, batch E2; `editorial`, batch E4, which the Apache licence uses as a word): flagged only as a plugin names itself in code and texts, in its namespaces (`website-pages`,
  * `website_redirects`, `website.theme.read`) and its folder (`plugins/website`), never as the word (Open Graph's
  * `og:type`, "the website" in a sentence, `document.forms`, Mollie's `/v2/payments`).
@@ -51,8 +51,8 @@ export const pluginNamesPlugin = {
     'no-plugin-names': {
       meta: {
         type: 'problem',
-        docs: { description: 'Core never names a plugin; only comments may (decision 0007).' },
-        messages: { named: 'Core never names a plugin ("{{name}}"); only comments may (decision 0007).' },
+        docs: { description: 'Core never names a plugin; only comments may (decision 0011).' },
+        messages: { named: 'Core never names a plugin ("{{name}}"); only comments may (decision 0011).' },
         schema: []
       },
       create(context) {
@@ -129,7 +129,7 @@ export function namedInFiles() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const found = namedInFiles()
   if (found.length) {
-    console.error(`Core never names a plugin; only comments may (decision 0007):\n${found.map(line => `  ${line}`).join('\n')}`)
+    console.error(`Core never names a plugin; only comments may (decision 0011):\n${found.map(line => `  ${line}`).join('\n')}`)
     process.exit(1)
   }
 }

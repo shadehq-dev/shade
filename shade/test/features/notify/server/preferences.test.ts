@@ -18,16 +18,16 @@ import '../../../../features/notify/server/notify.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * A person's own choice of notify notification methods (decision 0049 point 9.6): only the signed-in account of a plugin's account route
+ * A person's own choice of notify notification methods (decision 0002 point 9.6): only the signed-in account of a plugin's account route
  * reads or changes their own, among the notification methods that plugin offers; kept with the account, found, downloaded and
- * erased with them (decision 0018 point 3).
+ * erased with them (decision 0017 point 3).
  */
 
 const clinic = definePlugin({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email', 'text'] } } })
 const salon = definePlugin({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email'] } } })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
-describe('notify method choices (decision 0049 point 9.6)', () => {
+describe('notify method choices (decision 0002 point 9.6)', () => {
   let test: TestDatabase
   let ann = ''
   let bob = ''
@@ -91,7 +91,7 @@ describe('notify method choices (decision 0049 point 9.6)', () => {
     expect(await choices()).toEqual([])
   })
 
-  it('is found, downloaded and erased with the person, and deleted with their account (decision 0018 point 3)', async () => {
+  it('is found, downloaded and erased with the person, and deleted with their account (decision 0017 point 3)', async () => {
     await chooseNotificationMethods(routeOf('clinic', ann), { id: ann }, ['text'])
     await chooseNotificationMethods(routeOf('clinic', bob), { id: bob }, ['text', 'email'])
     const found = JSON.stringify(await findPersonalData(ctx(system), { email: 'ann@example.org' }))

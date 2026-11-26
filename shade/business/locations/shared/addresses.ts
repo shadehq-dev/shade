@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { countryName, isCountry, type Country } from './countries.ts'
 
 /*
- * Postal addresses (decision 0055 point 7.3): postcode checks and address formats per country. A postcode is checked
+ * Postal addresses (decision 0002 point 21.3): postcode checks and address formats per country. A postcode is checked
  * where its country's format is known (the EU's 27 and the countries shops most often ship to) and only measured
  * elsewhere. Browser-safe: the admin, a plugin's checkout and its invoices use the same rules.
  */

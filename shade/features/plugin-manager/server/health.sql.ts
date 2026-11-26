@@ -1,7 +1,7 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
- * The last answer of each plugin's own health check (decision 0010 point 23): `ok`, how it ended, a note, and when.
+ * The last answer of each plugin's own health check (decision 0013 point 19): `ok`, how it ended, a note, and when.
  * Written by the worker's round of checks every 5 minutes. What SHADE measures itself is not stored here: it is read
  * from where it happens (process status, the schedules' last runs, the error log).
  */

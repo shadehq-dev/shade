@@ -5,7 +5,7 @@ import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/tr
 import { importedModules } from './packages.ts'
 
 /*
- * The approval flow's checks of a server package (decision 0007 point 6; plugin platform design §2.3 step 2), worked
+ * The approval flow's checks of a server package (decision 0011 point 6; plugin platform design §2.3 step 2), worked
  * out from the package alone: the source isn't on the instance, and nothing in the package runs. Information for the
  * admin, not a gate: they catch mistakes and show what the code says it does, they do not stop code that sets out to
  * do more. Pure.
@@ -22,7 +22,7 @@ const ENVIRONMENT_READ = /\bprocess\s*(?:\.\s*env\b|\[\s*["'`]env["'`]\s*\])/g
 
 /**
  * Calls of the global `fetch` (`fetch(`, `globalThis.fetch(`, `globalThis['fetch'](`), not a method of the same name
- * (`client.fetch(`): a trusted plugin's outgoing calls go through `pluginFetch` (decision 0008 point 3), and these
+ * (`client.fetch(`): a trusted plugin's outgoing calls go through `pluginFetch` (decision 0011 point 13), and these
  * don't. Its own code and its dependencies alike.
  */
 const DIRECT_FETCH = /(?:(?<![\w$.])|\bglobalThis\s*\.\s*)fetch\s*\(|\bglobalThis\s*\[\s*["'`]fetch["'`]\s*\]\s*\(/g
@@ -119,14 +119,14 @@ export function unscopedRules(css: string, plugin: string): string[] {
 
 /**
  * The checks of one server package (its files, `bundled` list and declaration) against the shipped advisory list
- * (decision 0007 point 6; plugin platform design §2.3 step 2, its seven checks):
+ * (decision 0011 point 6; plugin platform design §2.3 step 2, its seven checks):
  * 1. imports: the modules `plugin.mjs` imports (`importedModules`), risky `node:` built-ins flagged;
  * 2. what it declares it does (capabilities, uses, admin places), which every start holds the code to;
  * 3. known-vulnerable dependencies: `bundled` against the advisory list, "unknown" without `bundled`;
  * 4. outbound hosts: those `network` declares, and those in `https?://` literals of `plugin.mjs` that it doesn't;
  * 5. no testing entries: imports of the SDK's testing entries in `plugin.mjs` and its admin files;
  * 6. environment reads: `process.env` anywhere in `plugin.mjs`, dependencies included; and calls of the global
- *    `fetch`, which `pluginFetch`'s rules don't bound (decision 0008 point 3);
+ *    `fetch`, which `pluginFetch`'s rules don't bound (decision 0011 point 13);
  * 7. stylesheet scoped: every rule of `admin-dist/style.css` under the plugin's own markup.
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
  */

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, Timestamp } from '../../../kernel/common.ts'
 
 /**
- * Payload inside a signed preview token (decision 0013): the plugin that issued it, the record it previews
+ * Payload inside a signed preview token (decision 0012): the plugin that issued it, the record it previews
  * (`subject`: a page's id), the version, the language. Only the issuing plugin reads a token back.
  */
 export const PreviewTokenPayload = z.object({

@@ -38,7 +38,7 @@ import { trace } from '../../../../../kernel/trace.ts'
 
 /*
  * Core's MCP tools: collections, data sources and media. The page tools are the website plugin's
- * (decision 0013), registered through the `mcp` feature part; its tests are its own. The collections under test are the
+ * (decision 0012), registered through the `mcp` feature part; its tests are its own. The collections under test are the
  * entry-probe fixture's:
  * - pages: ai read + write, the ai role reads, creates and updates;
  * - menu: ai read only, although the ai role may update;
@@ -244,7 +244,7 @@ describe('MCP tools (runtime)', () => {
       expect((await getEntry(admin(), PAGES, created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
     })
 
-    it('reads and writes the text of an entry and the alt text of an image in another language (decision 0005)', async () => {
+    it('reads and writes the text of an entry and the alt text of an image in another language (decision 0008)', async () => {
       await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
       const created = await call(createDraftEntryTool, { collection: POSTS, data: { title: 'Nieuws', slug: 'nieuws' } }) as { id: string }
       const english = await call(getEntryTool, { collection: POSTS, id: created.id, locale: 'en' }) as { data: { title: string }, meta: { latestVersionId: string, missing: string[] } }
@@ -387,7 +387,7 @@ describe('MCP tools (runtime)', () => {
       const denied = await callTool('update_draft_entry', { collection: 'entry-probe-cards', id: '00000000-0000-4000-8000-000000000000', data: {}, baseVersionId: null })
       expect(denied.isError).toBe(true)
       expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.entry-probe-cards\.update/)
-      // Counted for the ai user, like a refusal over the API (decision 0019), and not an error for the log.
+      // Counted for the ai user, like a refusal over the API (decision 0018), and not an error for the log.
       await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.entry-probe-cards.update' }]))
 
       const page = await pageWithSections()

@@ -14,7 +14,7 @@ import { ConsentReceiptInput, type ConsentConfigurationView, type ConsentReceipt
 import { consentConfigurations, consentReceipts, type LoggedConsentCategory } from './consent.sql.ts'
 
 /*
- * Proof of consent (decision 0018 point 6, batch B3d):
+ * Proof of consent (decision 0017 point 6, batch B3d):
  * - The configuration log: each distinct set of categories the site's banner asked about (everything their plugins
  *   declared, in both languages, with SHADE's version, whose banner words ship with it), live from when the site
  *   data first gave it until another replaced it. Recorded when the site data is read; kept indefinitely.

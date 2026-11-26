@@ -1,7 +1,7 @@
 import { packageHash, verifiedSigner } from './signing.ts'
 
 /*
- * Whether a plugin is trusted or untrusted (decision 0007): SHADE decides it from the package and the instance's
+ * Whether a plugin is trusted or untrusted (decision 0011): SHADE decides it from the package and the instance's
  * state (the keys in the environment, the approvals table), never from anything a plugin writes. A sandbox package
  * (format 1) is always untrusted; a server package (format 2) is trusted, signed or approved, or doesn't run.
  *
@@ -10,7 +10,7 @@ import { packageHash, verifiedSigner } from './signing.ts'
  * The types are browser-safe (`import type`); the functions run on the server only (`signing.ts` uses node:crypto).
  */
 
-/** A plugin's trust level (decision 0007). */
+/** A plugin's trust level (decision 0011). */
 export type PluginTrustLevel = 'trusted' | 'untrusted'
 
 /**
@@ -62,7 +62,7 @@ export interface TrustInput {
  */
 export function trustOf(input: TrustInput): PluginTrust | null {
   const { format, file, trustedKeys, approvals, approvalsOn, devFolder } = input
-  // A signature says who made a sandbox package, never what it may do (decision 0007 point 7).
+  // A signature says who made a sandbox package, never what it may do (decision 0011 point 7).
   if (format === 1) return { level: 'untrusted', by: 'sandbox', signedBy: verifiedSigner(file, trustedKeys) }
   // Set only outside production (`devPluginsRefusal`): the plugin runs from its own folder, not from a package.
   if (devFolder !== null) return { level: 'trusted', by: 'development', folder: devFolder }

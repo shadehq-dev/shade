@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The update preview and the update history on Settings, Updates (decision 0002 point 6, batch UP1), and the opt-in
+The update preview and the update history on Settings, Updates (decision 0004 point 6, batch UP1), and the opt-in
 update notice (decision 0001 point 10, batch UP3), on the kernel's
 upgrades (`shade/kernel/upgrades`: the plan, the history table). Updating an instance in the docs: [Updating and
 backups](https://docs.shadehq.dev/run/updating-and-backups).

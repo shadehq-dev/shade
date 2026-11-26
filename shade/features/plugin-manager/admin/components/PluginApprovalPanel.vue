@@ -3,7 +3,7 @@ import { MAX_PLUGIN_PACKAGE_BYTES } from '../../shared/packages'
 import type { ApprovedPackageView, PendingApproval } from '../../shared/trust'
 
 /**
- * The approval flow's panel (decision 0007 point 6): upload a server package no trusted key signed, the packages
+ * The approval flow's panel (decision 0011 point 6): upload a server package no trusted key signed, the packages
  * waiting for approval (each reviewed in `PluginApprovalModal`, or discarded), and the approved packages, each with a
  * Revoke. Shown only while the operator switched approvals on (`TrustInfo.approvalsOn`), to admins.
  */

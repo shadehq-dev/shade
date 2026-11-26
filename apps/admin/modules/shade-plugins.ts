@@ -27,7 +27,7 @@ function optionalPackageInstalled(name: string, file: string): boolean {
 
 export interface ClientPluginSidebarEntry {
   plugin: string
-  /** The plugin's own sidebar group (decision 0009); without one, the entry is under the plugin's title. */
+  /** The plugin's own sidebar group (decision 0012); without one, the entry is under the plugin's title. */
   group?: { label: string, icon: string } | null
   /** The main sidebar (`work`, the default) or the settings area (navigation rework N1). */
   area?: 'work' | 'settings'
@@ -40,7 +40,7 @@ export interface ClientPluginSidebarEntry {
 }
 
 /**
- * A development plugin's dashboard widgets, entry panels, contact panels and settings sections (decision 0009), as plain data; their
+ * A development plugin's dashboard widgets, entry panels, contact panels and settings sections (decision 0012), as plain data; their
  * components are in `#build/shade-dev-plugin-parts.mjs`, by `<plugin>/<kind>/<id>`.
  */
 export interface ClientPluginParts {
@@ -66,7 +66,7 @@ export interface ClientPluginCollections {
 
 export interface ClientPluginPermissions {
   plugin: string
-  /** Each action with its classes (decision 0050 point 4). */
+  /** Each action with its classes (decision 0010 point 4). */
   actions: Record<string, string[]>
   grants: Record<string, string[]>
 }
@@ -74,7 +74,7 @@ export interface ClientPluginPermissions {
 /**
  * Plugins in the admin's build:
  * - development mode only: the plugin folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries and group,
- *   dashboard widgets, entry panels and settings sections (decision 0009), permissions and collections through public
+ *   dashboard widgets, entry panels and settings sections (decision 0012), permissions and collections through public
  *   runtime config (plain data only — plugin manifests import server code and must
  *   not reach the browser bundle); server packages' come from the API at runtime (usePluginPackages);
  * - always: the map of the admin's components that server packages' compiled pages use.
@@ -82,7 +82,7 @@ export interface ClientPluginPermissions {
 export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
-    // Development mode (decision 0007): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
+    // Development mode (decision 0011): the dev server builds the plugin folders in SHADE_DEV_PLUGINS (from the
     // repository's .env) into the admin, so a change shows at once. A build never does: server packages' screens
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
     // That data is kept between starts while no file the plugins' load ran has changed (devPlugins below).
@@ -186,7 +186,7 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
 }
 
 /**
- * Their dashboard widgets, entry panels and settings sections (decision 0009): plain data through the runtime config
+ * Their dashboard widgets, entry panels and settings sections (decision 0012): plain data through the runtime config
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevPlugins): ClientPluginParts[] {

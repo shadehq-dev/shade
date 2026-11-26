@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The About screen (decision 0020, amended 28 October 2026): from the user menu, SHADE's version and licence, the
+ * The About screen (decision 0005, amended 28 October 2026): from the user menu, SHADE's version and licence, the
  * NOTICE of the running build and the licences of the packages it carries.
  */
 test('shows the build\'s NOTICE, version and third-party licences, from the user menu', async ({ page }) => {

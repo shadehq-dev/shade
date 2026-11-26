@@ -15,7 +15,7 @@ export type TeamMemberId = Brand<'TeamMemberId'>
 export type AccountId = Brand<'AccountId'>
 /** A team group's id (`team_groups.id`): a group of team members, never of accounts. */
 export type GroupId = Brand<'GroupId'>
-/** An organisation's id: a company, club or school accounts belong to (decision 0054; the table is not built yet). */
+/** An organisation's id: a company, club or school accounts belong to (decision 0009; the table is not built yet). */
 export type OrganisationId = Brand<'OrganisationId'>
 
 /** The id lowercased, or null when it is not a UUID. */
