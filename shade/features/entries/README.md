@@ -465,7 +465,8 @@ Facts the guide used to give, kept here for developers.
   publish/unpublish (refused with VALIDATION), no status filter; each save requests a rebuild when the collection has
   `publicApi`), `titleField` (defaults to the first text field), `slugField` (slug lookups in the public API, item page
   addresses), `itemPages` (needs `slugField` and `publicApi`, not a singleton), `admin.group`, `icon`, `listColumns`,
-  `defaultSort`, `hidden`, `editor`, `access` (default grants for editor and ai), `publicApi` (optionally `fields`;
+  `defaultSort`, `hidden`, `editor`, `editorRoute` (a plugin's own admin path for the entry, `:id` for its id; where
+  `useEditorUrl` leads, for AI changes, the dashboard and media usage), `access` (default grants for editor and ai), `publicApi` (optionally `fields`;
   filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
   default).
 - Collection permissions `collections.<slug>.<verb>` are registered at startup by `registerCollectionActions` in

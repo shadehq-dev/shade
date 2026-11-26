@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { MENU, PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
@@ -125,6 +125,14 @@ describe('AI changes', () => {
     expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])
     await restoreEntry(admin(), POSTS, post.id)
     expect((await listAiChanges(admin(), { pendingOnly: true })).items.map(change => change.entryId)).toEqual([post.id])
+  })
+
+  it('titles a singleton change, which has no title of its own, with the collection\'s label', async () => {
+    const saved = await saveEntry(asAi(), MENU, '1', { data: { items: [], note: null }, baseVersionId: null })
+    expect((await listAiChanges(admin(), { collection: MENU })).items).toMatchObject([{ versionId: saved.meta.latestVersionId, collection: MENU, title: 'Menu' }])
+    // A title the entry does have still wins.
+    await saveEntry(asAi(), MENU, '1', { data: { items: [], note: 'Contact' }, baseVersionId: saved.meta.latestVersionId })
+    expect((await listAiChanges(admin(), { collection: MENU })).items[0]).toMatchObject({ title: 'Contact' })
   })
 
   it('treats a published AI change as reviewed', async () => {
