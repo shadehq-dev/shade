@@ -186,7 +186,7 @@ What changed against the old records:
    **Its tables stay behind one module per part** (batch AU1): only `auth.ts` (Better Auth itself) and `auth-store.ts`
    (SHADE's own reads and writes: setting a password, ending sessions, two-factor's state, purging) use Better Auth's
    tables, which the same test holds. Replacing Better Auth touches those files and one migration.
-6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.18 (`shade/package.json`),
+6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.26 (`shade/package.json`),
    the other Better Auth packages with them. The test checks every `package.json`, that the lockfile resolves every
    Better Auth package to that version, and that `REVIEWED_VERSION` is the version of this record's advisory check:
    changing the version fails it until the check is done again and recorded here and in the release notes. A version
@@ -555,9 +555,9 @@ What changed against the old records:
 | Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |
 | The proxy secret | at least 32 characters | `SHADE_PROXY_SECRET` (`config.ts`) |
-| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.18 | `shade/package.json`, `REVIEWED_VERSION` |
+| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.26 | `shade/package.json`, `REVIEWED_VERSION` |
 
-## The advisory check (19 October, 5 and 12 November 2026)
+## The advisory check (19 October, 5, 12 and 26 November 2026)
 Each check is done with `pnpm advisories:better-auth` and by hand, on both lists. The latest one is for the pinned
 version. Where the two lists give different fixed versions, both are given (repository / Advisory Database).
 
@@ -652,6 +652,43 @@ again for 1.7.18: GHSA-9hm7-xhfp-cx58 (a string `email_verified` of `"false"`), 
 GHSA-g38m-r43w-p2q7 and GHSA-wxw3-q3m9-c3jr are all fixed before 1.7.18. SHADE reads `email_verified` itself as well
 (`oidcAddressProblem`: only `true` or `"true"` count), and links nothing by address alone: the account must be an
 invited team member's with the same address, and the provider's tokens are not kept.
+
+### 26 November 2026: 1.7.26
+Against `1.7.26`, on the repository's advisory list (49 advisories) and the GitHub Advisory Database (28 for the Better
+Auth packages in the lockfile): none covers it; none was published after 3 November 2026. 1.7.26 (18 November 2026)
+was a week old when it was taken, and so was `better-call` 1.4.6, which it pins exactly; both were published from
+their own repositories' release workflows (npm provenance), so nothing was let past `minimumReleaseAge`. The lockfile
+holds one copy of `better-call`.
+
+What changed in the reviewed parts between 1.7.18 and 1.7.26:
+- A sign-up's confirmation email is sent once the new account is saved, and an error thrown from
+  `sendVerificationEmail` or `onExistingUserSignUp` is logged and the sign-up still answers as usual (1.7.21). SHADE
+  never relied on that throw: `sendAccountMail` sends through the email service, which records a failed delivery on
+  the Email screen and does not throw, so a sign-up whose email fails answers like any other, the account stays
+  unconfirmed, and an admin can send the confirmation again. The users' flow test holds it ("answers a sign-up whose
+  email could not be sent like any other"). The accounts limit refuses in `databaseHooks.user.create.before`, as
+  Better Auth now advises.
+- Sessions: `getSession` no longer leaves an expired session in the request's context, and `revokeSession`,
+  `revokeSessions` and `deleteUser` expire the session cookie when they end the current session (1.7.22). Deleting
+  one's own account passes those headers on, so the cookie is cleared by Better Auth as well as by the session's end.
+- Verification values: expired ones are deleted when a lookup finds them, at most once a minute per process for the
+  sweep (1.7.24, 1.7.26). Two-factor sign-in refuses an expired challenge before checking a code or counting a failed
+  attempt (1.7.26); SHADE's team still answers "Invalid code" and audits `team.login-failed`, as for any refusal.
+- One plugin's schema names (`modelName`, fields) no longer leak into another instance of the same plugin in one
+  process (1.7.19): the team's two-factor and passkey plugins are made per instance with SHADE's table names.
+- `generic-oauth`: discovery follows redirects only within the `discoveryUrl`'s origin (1.7.21); Google's, Entra ID's
+  and Keycloak's discovery documents answer at their own address. OAuth state stored in the database survives the
+  hour the clocks go back (1.7.19). Token refresh and `authorizationHeaders` (1.7.21) are not used: no provider's
+  tokens are kept.
+- A failed join's fallback query no longer prints the raw database error, with its SQL and values, to `console.error`
+  (1.7.19).
+- Passkeys: a wildcard in `baseURL.allowedHosts` no longer needs `origin` (1.7.21); the team's passkeys set `origin`
+  and use no `allowedHosts`. `Access-Control-Expose-Headers` set before an error are kept (1.7.25); SHADE's own
+  routes answer the browser, not Better Auth's.
+- No change to the schema or the Drizzle adapter's tables, so no migration; password hashing is SHADE's own and Better
+  Auth's limiter is unchanged. The rest is in plugins, providers and adapters SHADE doesn't use (the OAuth provider,
+  MCP, CIMD, DPoP, SSO, SCIM, Stripe, Expo, Electron, SIWE, organisation, admin, Prisma, MongoDB, Kysely), the CLI and
+  `getTestInstance`.
 
 ## Rejected alternatives
 - **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them
@@ -847,3 +884,4 @@ check it.
 - 24 November 2026: team sign-in through the client's identity provider (point 18; batch KA4): Microsoft Entra ID,
   Google Workspace and Keycloak through Better Auth's `generic-oauth` plugin, set in the environment, with
   `SHADE_OIDC_REQUIRED`; point 4 and the numbers list the plugin, the team's account linking and the limits.
+- 26 November 2026: Better Auth 1.7.26 after its advisory check, approved by Dimitri.
