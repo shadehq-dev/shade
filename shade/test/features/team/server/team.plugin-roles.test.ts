@@ -177,6 +177,18 @@ describe('managing a plugin\'s team members', () => {
     expect((await test.db.select().from(tables.teamMembers)).filter(row => row.active)).toHaveLength(6)
   })
 
+  it('answers an unknown or malformed id as one outside the list, lets the form send back what it read, and audits with the plugin', async () => {
+    const { as } = await manager()
+    const carl = await member('carl@example.test', 'my-shop.clerk')
+    for (const id of ['not-a-uuid', '00000000-0000-4000-8000-000000000001']) {
+      await expect(updateTeamMember(as, id, { active: false }), id).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    }
+    // The address and name as they are count as no change to them.
+    expect(await updateTeamMember(as, carl.id, { email: carl.email, name: carl.name, active: false })).toMatchObject({ email: carl.email, name: carl.name, active: false })
+    const entries = (await listAudit(admin(), { action: 'team.manage' })).items.filter(item => item.targetId === carl.id && item.summary.startsWith('Updated'))
+    expect(entries.map(item => item.meta)).toEqual([{ changes: { active: { from: true, to: false } }, plugin: 'my-shop' }])
+  })
+
   it('never changes its own role, nor makes a role-less editor of a managed one', async () => {
     const { actor, as } = await manager()
     await expect(updateTeamMember(as, actor.id, { customRole: 'my-shop.clerk' })).rejects.toMatchObject({ code: 'CONFLICT' })
