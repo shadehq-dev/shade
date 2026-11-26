@@ -252,6 +252,21 @@ describe('the architecture checks', () => {
     ])
   })
 
+  it('finds a missing or unreadable manifest, and needs or referenceable tables that point nowhere', () => {
+    const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
+    const sources: Record<string, string> = {
+      'features/team/feature.ts': 'export default {}',
+      'features/media/feature.ts': 'export default defineFeature({ needs: [\'kernel\', \'media\'], tables: [], referenceable: [\'ghost\'] })'
+    }
+    expect(featureFindings({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', parts)).toEqual([
+      'audit: no features/audit/feature.ts (a feature declares itself with defineFeature, kernel/feature.ts)',
+      'features/media/feature.ts: "ghost" is referenceable but not in tables',
+      'features/media/feature.ts: needs "kernel", which is no feature (the kernel is every part\'s)',
+      'features/media/feature.ts: needs itself',
+      'features/team/feature.ts: it must be `export default defineFeature({ … })`'
+    ])
+  })
+
   it('reads the list of features and refuses a missing, misplaced or unknown one', () => {
     const parts = { kernel: { layer: 'kernel', role: 'k' }, audit: { layer: 'foundation', role: 'a' }, search: { layer: 'content', role: 'f' }, fields: { layer: 'content', role: 'x' }, exports: { layer: 'entry', role: 'e' } } as const
     const source = (...lines: string[]) => lines.join('\n')
