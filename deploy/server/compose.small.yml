@@ -110,6 +110,7 @@ services:
     ports:
       - '80:8000'
       - '443:8443'
+      - '443:8443/udp'
     volumes:
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./routes:/etc/traefik/routes:ro

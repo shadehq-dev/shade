@@ -310,10 +310,10 @@ describe.each([
     expect(server.redis!.volumes?.some(volume => volume.target === '/etc/valkey/valkey.conf')).toBe(true)
   })
 
-  it('publishes 80 and 443 from Traefik only, and nothing else', () => {
+  it('publishes 80 and 443 from Traefik only, 443 over UDP too for HTTP/3, and nothing else', () => {
     for (const [name, service] of Object.entries(server).filter(([name]) => name !== 'traefik')) expect(service.ports ?? [], name).toEqual([])
-    const ports = (traefik.ports ?? []) as { published: string, target: number }[]
-    expect(ports.map(port => `${port.published}:${port.target}`).sort()).toEqual(['443:8443', '80:8000'])
+    const ports = (traefik.ports ?? []) as { published: string, target: number, protocol: string }[]
+    expect(ports.map(port => `${port.published}:${port.target}/${port.protocol}`).sort()).toEqual(['443:8443/tcp', '443:8443/udp', '80:8000/tcp'])
   })
 
   it('runs Traefik pinned by digest, in the `proxy` profile, as its own user without capabilities, and no container with the Docker socket', () => {

@@ -5,6 +5,7 @@
 #   other users of the server can read it. Only the container role and its few settings are set here.
 # - Postgres reads its passwords from files (POSTGRES_PASSWORD_FILE), and Redis its password from its config file.
 # - Traefik (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
+#   443 over UDP too, for HTTP/3;
 #   it reads its routes from files SHADE writes (routes/), never Docker's socket, and its API and dashboard are off.
 # `shade install` copies this file from SHADE's image and `shade update` copies it again from the new one, with the
 # Traefik version that release pins; your own services (the site) go in compose.override.yml, which neither touches.
@@ -172,7 +173,7 @@ services:
         condition: service_healthy
 
   # HTTPS for every domain (plan OS1). Its own user (1001: never SHADE's, so it can't read shade.env), no capabilities:
-  # it listens on 8000 and 8443, published as 80 and 443. Its routes and certificates are files in /etc/shade.
+  # it listens on 8000 and 8443, published as 80 and 443 (443 over UDP too, for HTTP/3). Its routes and certificates are files in /etc/shade.
   traefik:
     image: traefik:v3.7.19@sha256:aa942a00bce033c909bf1f7e861d93761be4b31a035f10d2410d33e38a8f41cf
     profiles: [proxy]
@@ -191,6 +192,7 @@ services:
     ports:
       - '80:8000'
       - '443:8443'
+      - '443:8443/udp'
     volumes:
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./routes:/etc/traefik/routes:ro

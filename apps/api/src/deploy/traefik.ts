@@ -6,8 +6,8 @@ import { PROXY_HEALTH_PATH, routesFor, upstreamUrls, type ProxyUpstream, type Se
  *
  * Traefik reads its routes from files only (the file provider): it gets no Docker socket. Its API and dashboard are off
  * (no `api` section), it never calls home (no version check, no usage data), and it listens on 8000 and 8443 inside
- * its container as a user without capabilities; the compose file publishes those as 80 and 443, the only ports a
- * server publishes. Certificates come from Let's Encrypt over the HTTP challenge, kept in /etc/shade/acme.
+ * its container as a user without capabilities; the compose file publishes those as 80 and 443 (443 over TCP and UDP,
+ * for HTTP/3), the only ports a server publishes. Certificates come from Let's Encrypt over the HTTP challenge, kept in /etc/shade/acme.
  */
 
 /** Where the files are inside Traefik's container (deploy/server/compose.yml mounts them). */
@@ -58,6 +58,10 @@ export function traefikStaticConfig({ email, caServer }: TraefikStatic): string 
     '    address: \':8443\'',
     '    http:',
     ...ALIAS_HEADERS,
+    // HTTP/3 over UDP beside HTTP/2 over TCP, on the same port. Browsers learn of it from the Alt-Svc header, which
+    // must name the published port (443), not the container's own; a browser that cannot reach UDP stays on HTTP/2.
+    '    http3:',
+    '      advertisedPort: 443',
     // Traefik 3 stops reading a request after 60 seconds: too short for a 200 MB upload to the media library.
     '    transport:',
     '      respondingTimeouts:',
