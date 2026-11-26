@@ -410,6 +410,9 @@ export { actAsTeamMember, endMemberRun, startMemberRun } from '../features/team/
 // The names of team members by id, for a screen that says who started something (the import's result). Experimental.
 export { teamMemberNames } from '../features/team/server/index.ts'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
+// An SVG the plugin drew, checked as an upload is and drawn as a PNG of a given size (decision 0009 point 19; the
+// website's generated social image). Experimental until a second plugin uses it.
+export { svgToPng } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
 export { findMediaTypes } from '../features/media/server/index.ts'
 export type { Media } from '../features/media/shared/media.ts'

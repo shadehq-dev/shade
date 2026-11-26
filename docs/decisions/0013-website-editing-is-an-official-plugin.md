@@ -213,6 +213,12 @@ What changed from the old records:
     and both already depend on it, while core serves the plugin's read models without knowing their shapes. A frontend
     reads them with `@shadestack/client/render`'s site client (`createSiteClient`). Nothing is
     live, so the old unprefixed addresses are gone without aliases.
+    - A published page with neither its own social image nor the site's default is given one drawn from its title,
+      the site name and the theme (its colours and one of its web fonts), 1200×630 PNG, at the plugin's public route
+      `/api/v1/account/website/social-image/…`. Its address ends in a hash of what it shows, so it changes with the
+      title, the site name or the theme. It is laid out as an SVG with its text as outlines (satori) and drawn as a
+      PNG by the SDK's `svgToPng` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 19), on the server only, kept in the process's memory, never stored;
+      a theme without a web font gets none, since no font of the server is used. Previews get none.
 11. **Its MCP tools**, safe for the AI, drafting only: `website_list_pages`, `website_get_page`, `website_get_layout`,
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
     `website_remove_node_from_draft`, `website_replace_nodes`, `website_check_publish`, `website_set_seo`,
@@ -537,3 +543,4 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
   for node edits (point 11).
 - 26 November 2026: a search engine lint beside the accessibility check, warnings only and never stored (points 7 and
   11).
+- 26 November 2026: a generated social image for a published page without one (point 10).

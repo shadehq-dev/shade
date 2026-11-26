@@ -363,6 +363,10 @@ where plugins add modules.
     - The error helpers (`notFound`, `forbidden`, `unauthorized`, `conflict`, `validation`) take a message by key
       first, `{ key, params }` (type `MessageKey`), the key under the plugin's own name in its admin texts
       (`<plugin>.errors.…`), which `checkPluginTexts` checks ([0004](0004-the-code-and-the-api.md) point 19).
+    - `svgToPng(svg, { width, height })` (server, experimental until a second plugin uses it): an SVG the plugin drew,
+      checked as an SVG upload is (`checkSvg`, [0005](0005-collections-fields-languages-and-media.md)) and drawn as a
+      PNG with the image library SHADE already runs (sharp), so a plugin needs no native renderer of its own; the
+      website's generated social image is its first user ([0013](0013-website-editing-is-an-official-plugin.md) point 10).
     - Deprecated names kept by the promise: `createRedirect`, `getPublicPage`, `listPublicPages`, `listPublicRedirects`
       in `/testing` (old 0059 point 10); the shapes they give are the `Published*` ones, and before 0.1.0 is released
       they may go directly (point 6).
@@ -632,3 +636,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 25 November 2026: public surface review (inventory refactor, step 4): `/contract` exports the contract and the plugin
   warnings, while SHADE's release guards are internal; `TEST_DATABASE_URL` left `/testing`; the rest stays public (point 5).
 - 25 November 2026: the public surface rule written into point 5: named lists, test-only names in `/testing`, a name exported when something outside uses it or the docs name it; the website plugin's SDK became named lists (step 4, F6).
+- 26 November 2026: `svgToPng` joins the server entry, experimental, for the website's generated social image (point 19).

@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { build } from 'esbuild'
+import { builtinModules } from 'node:module'
+import { build, type Plugin } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the capabilities below see them all.
 import '../../exports/manifest-parts.ts'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures.ts'
@@ -37,6 +38,18 @@ export type PluginPackage = PluginPackageFile
  * so a plugin never bundles a second copy of them (installing then refuses an import the instance doesn't share).
  */
 const EXTERNAL = ['@shadestack/plugin-sdk/*', 'zod', 'zod/*', 'drizzle-orm', 'drizzle-orm/*']
+
+/**
+ * Node's own modules stay out of the bundle by their `node:` name, the only form installing takes beside the shared
+ * modules: a bundled package that imports one by its bare name (`module`, `fs`) gets the `node:` name instead.
+ */
+const BARE_BUILTIN = new RegExp(`^(?:${builtinModules.filter(name => !name.startsWith('node:')).map(name => name.replace(/[/.]/g, '\\$&')).join('|')})$`)
+const nodeNames: Plugin = {
+  name: 'node-names',
+  setup(build) {
+    build.onResolve({ filter: BARE_BUILTIN }, args => ({ path: `node:${args.path}`, external: true }))
+  }
+}
 
 /** Never packaged: tests, dependencies and local data. */
 const SKIPPED = /(^|\/)(node_modules|\.data)(\/|$)|\.test\.tsx?$/
@@ -193,7 +206,8 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
     write: false,
     legalComments: 'none',
     metafile: true,
-    external: [...EXTERNAL, 'node:*']
+    external: [...EXTERNAL, 'node:*'],
+    plugins: [nodeNames]
   })
   const readers = environmentReaders(dir, Object.keys(bundled.metafile.inputs))
   if (readers.length) {

@@ -237,6 +237,25 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(manifest.server?.routes?.length).toBeGreaterThan(0)
   })
 
+  it('imports Node’s own modules by their node: name, the only form an instance takes, however a package wrote them', async () => {
+    const dir = join(scratch, 'bare-builtin')
+    mkdirSync(join(dir, 'server'), { recursive: true })
+    // As some packages on npm write it (fflate, through satori).
+    writeFileSync(join(dir, 'server', 'require.ts'), 'import { createRequire } from \'module\'\nimport { join } from \'node:path\'\nexport const made = [createRequire, join]\n')
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      'import { made } from \'./server/require\'',
+      'export const used = made',
+      'export default definePlugin({ name: \'bare-builtin\', version: \'0.0.1\', shade: \'*\', description: \'Imports a module by its bare name\', capabilities: { http: {} },',
+      '  server: { routes: [{ method: \'GET\', path: \'/x\', handler: async () => null }] } })',
+      ''
+    ].join('\n'))
+    const code = (await buildPluginPackage(dir)).files['plugin.mjs']!
+    expect(code).toMatch(/from ["']node:module["']/)
+    expect(code).toMatch(/from ["']node:path["']/)
+    expect(code).not.toMatch(/from ["']module["']/)
+  })
+
   it('compiles admin pages to modules that take Vue, components and composables from the admin', async () => {
     const { files } = await buildPluginPackage(probe)
     const page = files['admin-dist/admin/ProbePage.mjs']!
