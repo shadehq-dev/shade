@@ -20,12 +20,12 @@ import {
 import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// Field rules of custom roles (decision 0006 point 16), enforced by the entry services. Integration tests against
+// Field rules of custom roles (decision 0010 point 18), enforced by the entry services. Integration tests against
 // Postgres (kernel/db/testing.ts).
 
 const verbs = (slug: string, ...list: string[]) => list.map(verb => `collections.${slug}.${verb}`)
 
-describe('field rules of custom roles (decision 0006 point 16)', () => {
+describe('field rules of custom roles (decision 0010 point 18)', () => {
   let test: TestDatabase
 
   afterAll(() => {

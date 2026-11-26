@@ -2,7 +2,7 @@ import { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataM
 import type { Ctx } from '../env.ts'
 import { param } from '../input.ts'
 
-/** The background data migrations on Settings, with Pause, Resume and Retry (decision 0002 point 6.1; `features.manage`, admins only, audited). */
+/** The background data migrations on Settings, with Pause, Resume and Retry (decision 0004 point 6.1; `features.manage`, admins only, audited). */
 export const index = async (c: Ctx) => c.json(await listDataMigrations(c.var.ctx))
 export const pause = async (c: Ctx) => c.json(await pauseDataMigration(c.var.ctx, param(c, 'id')))
 export const resume = async (c: Ctx) => c.json(await resumeDataMigration(c.var.ctx, param(c, 'id')))

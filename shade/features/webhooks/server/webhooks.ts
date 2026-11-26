@@ -20,14 +20,14 @@ import { eventCatalog, eventDeclaration, subscribeAll, type EventDeclaration } f
 import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
 import { generateWebhookSecret, webhookHeaders } from './signing.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
-// What the delivery log keeps about people, and for how long (privacy and retention, decision 0018).
+// What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'
 
 /*
- * Outgoing signed webhooks (decision 0010 point 20): plugins send events, admins choose where
+ * Outgoing signed webhooks (decision 0013 point 16): plugins send events, admins choose where
  * they go on the Webhooks screen, and SHADE signs, sends, retries and logs each one.
  *
- * - A plugin declares the events it sends in its manifest part `emits`, each with an external view (decision 0051), and
+ * - A plugin declares the events it sends in its manifest part `emits`, each with an external view (decision 0014), and
  *   sends one with `emit(ctx, 'order.paid', subject, data)`, in the transaction of the change it is about: one delivery
  *   per address that takes `<plugin>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
  *   exists exactly when the change commits. It needs the `webhooks` capability.
@@ -54,7 +54,7 @@ export function setWebhookSeams(given: WebhookOptions): void {
 }
 
 /** The events each plugin that is on declares, as `<plugin>.<event>` with what it means. */
-/** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0019 point 11.1). */
+/** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0018 point 11.1). */
 function requestIdHeader(): Record<string, string> {
   const id = currentRequestId()
   return id ? { 'X-Request-Id': id } : {}
@@ -63,7 +63,7 @@ function requestIdHeader(): Record<string, string> {
 /** Whether a plugin may send its events to webhooks: it is on and declares the `webhooks` capability. */
 const pluginSends = (plugin: string) => isPluginOn(plugin) && !!installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks
 
-/** Whether an event goes to webhooks (decision 0051): it has an external view, and a plugin's own may send it. */
+/** Whether an event goes to webhooks (decision 0014): it has an external view, and a plugin's own may send it. */
 const sendable = (declaration: EventDeclaration) => !!declaration.external && !declaration.immediateOnly && (!declaration.plugin || pluginSends(declaration.source))
 
 function declaredEvents(): WebhookEvent[] {
@@ -250,7 +250,7 @@ async function maySend(ctx: ServiceContext): Promise<boolean> {
 }
 
 /**
- * The webhooks hear every event with an external view (decision 0051 point 6): durably, in that view, on the worker. Each
+ * The webhooks hear every event with an external view (decision 0014 point 6): durably, in that view, on the worker. Each
  * address that takes it gets one delivery, logged, signed and resent as before; a plugin's event only while it may send
  * (on, with `webhooks` active); an entry's drafts only to an address that takes drafts. Delivered twice, it writes no
  * second delivery (one per address and event).
@@ -316,7 +316,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     const body = messageOf(row)
     const result = await postWebhook(endpoint.url, { ...seams, owner: 'webhooks', redirectMessage: webhookRedirectMessage, body, headers: { ...webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body), ...requestIdHeader() } })
     if (result.open) {
-      // The host's breaker is open (decision 0019 point 13.8): nothing was sent, so the delivery waits as it was, its try not
+      // The host's breaker is open (decision 0018 point 13.8): nothing was sent, so the delivery waits as it was, its try not
       // counted, and the queue puts the job back until the breaker's time.
       await settleDelivery(ctx.db, webhookDeliveries, eq(webhookDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open

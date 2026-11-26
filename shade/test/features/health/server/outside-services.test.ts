@@ -7,7 +7,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { listOutsideServices, retryOutsideService } from '../../../../features/health/server/outside-services.ts'
 
 /*
- * The outside services SHADE stopped calling (decision 0019 point 13.10): the breakers that are not closed, for whoever may
+ * The outside services SHADE stopped calling (decision 0018 point 13.10): the breakers that are not closed, for whoever may
  * read the plugins' health, and "Try now" for admins, audited.
  */
 
@@ -15,7 +15,7 @@ const failing = () => Promise.resolve(new Response('', { status: 503 }))
 const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
 const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
 
-describe('outside services (decision 0019 point 13)', () => {
+describe('outside services (decision 0018 point 13)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -41,7 +41,7 @@ describe('outside services (decision 0019 point 13)', () => {
   it('lets an admin try one now: the next call is its probe, and it is audited', async () => {
     for (let i = 0; i < 5; i++) await throughBreaker('email', 'https://smtp.example.org', failing, { timeoutMs: 10_000 })
     await expect(retryOutsideService(ctx(editor), { key: 'email:smtp.example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // Announced, so every container forgets the breaker it saw open and asks again (decision 0019 point 13.10).
+    // Announced, so every container forgets the breaker it saw open and asks again (decision 0018 point 13.10).
     const published: unknown[] = []
     const announcing = { ...ctx(), messages: { publish: async (channel: string, message: unknown) => void published.push([channel, message]) } } as unknown as ServiceContext
     const after = await retryOutsideService(announcing, { key: 'email:smtp.example.org' })

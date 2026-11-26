@@ -2,7 +2,7 @@ import type { Messages, ShadeChannel, ShadeMessage } from '../ports.ts'
 import { systemClock, type CoordinationClock } from './leases.ts'
 
 /*
- * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7). A container that changes something
+ * Messages replacing polling (decision 0007 point 3; plugin platform design §4.7). A container that changes something
  * other containers keep in memory (the plugin switch, custom roles, the untrusted plugins, the Site URL, a restart
  * request) commits it to Postgres and then announces it on a channel; every container following that channel re-reads
  * from Postgres at once. A message only says "re-read": Postgres stays the truth, so a forged message can at most
@@ -131,7 +131,7 @@ export function follow(options: FollowOptions): Follower {
 }
 
 /**
- * Tells the other containers that something they keep in memory changed, after the change committed (decision 0003
+ * Tells the other containers that something they keep in memory changed, after the change committed (decision 0007
  * point 3). Fire and forget: the change is in Postgres, so a message that cannot be sent (Redis down) never fails or
  * slows the change; every container re-reads within `SAFETY_REREAD_MS` anyway, and at once when Redis comes back. The
  * Redis driver logs the outage itself. Without the messages port (tests, scripts) it does nothing.

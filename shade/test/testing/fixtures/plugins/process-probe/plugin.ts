@@ -7,7 +7,7 @@ const untilStopped = (signal: AbortSignal) => new Promise<void>((resolve) => {
 })
 
 /**
- * A fixture of core's tests (decision 0010 point 16): a trusted plugin with two processes. `counter` (one per instance,
+ * A fixture of core's tests (decision 0013 point 12): a trusted plugin with two processes. `counter` (one per instance,
  * on a lease) counts its starts in its kv as the plugin's own actor, then runs until it is stopped; `crash` (on every
  * worker) throws at once, so it goes to backoff and, after one restart, to failed. The process thread's test and the
  * browser tests install it; no instance ever has it.

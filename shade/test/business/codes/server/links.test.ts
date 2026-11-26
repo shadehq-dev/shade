@@ -9,7 +9,7 @@ import { issueLink, registerLinkPurpose, unregisterLinkPurposes, useLink, viewLi
 import type { LinkView } from '../../../../business/codes/shared/codes.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('signed links served by SHADE (decision 0055 point 7.8)', () => {
+describe('signed links served by SHADE (decision 0002 point 21.8)', () => {
   let test: TestDatabase
   let done: string[]
 

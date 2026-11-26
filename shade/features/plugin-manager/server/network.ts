@@ -9,7 +9,7 @@ import { outboundLimitOf } from './outbound-limits.ts'
 import { readPluginSettings } from './plugins.ts'
 
 /*
- * Outgoing requests of trusted plugins (decision 0008 point 3; plugin platform design §4.9): `pluginFetch(ctx, url,
+ * Outgoing requests of trusted plugins (decision 0011 point 13; plugin platform design §4.9): `pluginFetch(ctx, url,
  * init)`, the SDK's `fetch`. The plugin is the one core made `ctx` for (`pluginOfContext`), and its `network`
  * capability says where it may go:
  * - https only, to a host its `hosts` name (`api.example.com`, or `*.example.com` for any name under it) on the
@@ -19,13 +19,13 @@ import { readPluginSettings } from './plugins.ts'
  *   public; the connection goes to the address that was checked (`kernel/outbound.ts`, shared with the sandbox's
  *   `/egress`);
  * - 10 seconds for the whole call, at most 5 MB of answer;
- * - at most the plugin's limit of calls a minute to each host (120 unless it declares or an admin sets fewer, decision 0008
- *   point 3): over it, the call is not sent and throws an `OutboundFailure` with reason `throttled` and `retryAt`.
+ * - at most the plugin's limit of calls a minute to each host (120 unless it declares or an admin sets fewer, decision 0011
+ *   point 13): over it, the call is not sent and throws an `OutboundFailure` with reason `throttled` and `retryAt`.
  * A refusal is FORBIDDEN in the capability refusal's words and counted for the plugin (`plugin_refusals`), here,
  * whether the plugin catches it or not. A timeout, an answer over the cap, a host that is not found or a call over the
  * plugin's limit is an `OutboundFailure`, counted nowhere in `plugin_refusals`: nothing was refused by the capability.
  *
- * The operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`; decision 0010 point 6): the origin the
+ * The operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`; decision 0013 point 3): the origin the
  * operator gave one of the plugin's own providers (`<plugin>.<provider>`, a local stand-in for tests or a proxy) may be
  * called over http and inside the network, at any hop. Only the environment sets it, never an admin, and only the
  * plugin it names gets it.
@@ -34,7 +34,7 @@ import { readPluginSettings } from './plugins.ts'
  * address from a `fromSettings` setting whose path is exactly `/rebuild` (the site runner, on the instance's own
  * network) may be internal and plain http. Only for the address asked for: a redirect from it is not followed.
  *
- * This bounds what core grants a trusted plugin, not what its code can do (decision 0007 point 1, 0008 point 10): a
+ * This bounds what core grants a trusted plugin, not what its code can do (decision 0011 point 1, 0011 point 19): a
  * trusted plugin runs in the API's process and could call Node's `fetch` or `node:https` itself. `pluginFetch` is the
  * documented, required way; the approval checks show code that goes past it, and nothing stops code that sets out to.
  */
@@ -94,7 +94,7 @@ async function settingOrigins(ctx: ServiceContext, plugin: string, names: readon
 
 /**
  * The address the operator gave the calling plugin's provider `name` (`SHADE_PROVIDER_URLS`'s `<plugin>.<provider>`;
- * decision 0010 point 6), or undefined to use the provider's own: `providerUrl(ctx, 'mollie') ?? MOLLIE_API`. Never
+ * decision 0013 point 3), or undefined to use the provider's own: `providerUrl(ctx, 'mollie') ?? MOLLIE_API`. Never
  * another plugin's.
  */
 export function providerUrl(ctx: ServiceContext, name: string): string | undefined {
@@ -150,7 +150,7 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), providers: providerOrigins(ctx, plugin), allowInternal }
   const callsPerMinute = await outboundLimitOf(ctx.db, plugin)
   try {
-    // A span of the plugin's call (decision 0019 point 11.3); the outbound call inside it is a span of its own, host only.
+    // A span of the plugin's call (decision 0018 point 11.3); the outbound call inside it is a span of its own, host only.
     return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error

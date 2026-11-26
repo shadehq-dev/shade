@@ -1,8 +1,8 @@
 import { expect, test } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
-// The site settings (decision 0005). The theme, the build hook and the Preview address are the website plugin's
-// (decision 0013): its own browser tests have them.
+// The site settings (decision 0008). The theme, the build hook and the Preview address are the website plugin's
+// (decision 0012): its own browser tests have them.
 
 test('saves the site name, and keeps editors to the public settings', async ({ page, browser, request }) => {
   await page.goto('/settings')

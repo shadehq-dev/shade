@@ -13,7 +13,7 @@ const probe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/pack
 const scratch = fileURLToPath(new URL('../../../.data/package-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-describe('packaging a plugin (decision 0007)', () => {
+describe('packaging a plugin (decision 0011)', () => {
   it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
     const pkg = await buildPluginPackage(probe)
     expect(pkg).toMatchObject({ format: 2, name: 'dev-probe', version: '0.0.1', shade: '*' })
@@ -50,13 +50,13 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(() => changelogFromMarkdown(`## 1.0.0\n\n${'x'.repeat(4001)}`, 'shop')).toThrow('longer than 4000 characters')
   })
 
-  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0008)', async () => {
+  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0011)', async () => {
     const accountProbe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/account-probe', import.meta.url))
     const pkg = await buildPluginPackage(accountProbe)
-    // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0008).
+    // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0011).
     expect(pkg.capabilities).toEqual({
       http: { need: 'required', params: {}, lines: ['DELETE /notes/:id (account)', 'GET /members/ping (account: ping)', 'GET /notes (account)', 'GET /ping (public)', 'GET /tasks (account: tasks.read)', 'POST /notes (account)', 'POST /roles (account: tasks.manage)'] },
-      // Its user roles (decision 0011): each role, scope, ability and what it assigns, a line each; its user routes and
+      // Its user roles (decision 0009): each role, scope, ability and what it assigns, a line each; its user routes and
       // the roles it shares; its tables referring to accounts.
       accounts: {
         need: 'required',
@@ -72,7 +72,7 @@ describe('packaging a plugin (decision 0007)', () => {
     })
     // What its own actor may do, beside the declaration.
     expect(pkg.uses).toEqual([])
-    // The package-probe: one public route, nothing of accounts, and why its head part needs no consent (decision 0018 point 6).
+    // The package-probe: one public route, nothing of accounts, and why its head part needs no consent (decision 0017 point 6).
     expect((await buildPluginPackage(probe)).capabilities).toEqual({
       http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] },
       consent: { need: 'required', params: {}, lines: ['exempt: Its head part adds one meta tag: no cookie, nothing loaded or sent.'] }
@@ -89,7 +89,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
   })
 
-  it('refuses a plugin whose site head part declares neither consent categories nor an exemption (decision 0049 point 9.3)', async () => {
+  it('refuses a plugin whose site head part declares neither consent categories nor an exemption (decision 0002 point 9.3)', async () => {
     const dir = join(scratch, 'heady')
     mkdirSync(join(dir, 'site'), { recursive: true })
     writeFileSync(join(dir, 'site', 'index.ts'), 'export const head = null\n')
@@ -101,7 +101,7 @@ describe('packaging a plugin (decision 0007)', () => {
     await expect(buildPluginPackage(dir)).rejects.toThrow('Plugin "heady": its site part has a head part: declare consent categories for what it loads, or consent.exempt with the reason it needs no consent')
   })
 
-  it('refuses a manifest whose parts need a capability it does not declare, naming it (decision 0008)', async () => {
+  it('refuses a manifest whose parts need a capability it does not declare, naming it (decision 0011)', async () => {
     // A folder for each version: a manifest is imported once per path.
     let made = 0
     let dir = ''
@@ -135,7 +135,7 @@ describe('packaging a plugin (decision 0007)', () => {
     await expect(buildPluginPackage(dir)).rejects.toThrow(/capabilities\.http/)
   })
 
-  it('writes the packages it bundles, by name and version, for the advisory check (decision 0007)', () => {
+  it('writes the packages it bundles, by name and version, for the advisory check (decision 0011)', () => {
     const root = join(scratch, 'bundled')
     mkdirSync(join(root, 'node_modules', '@scope', 'kit', 'lib'), { recursive: true })
     mkdirSync(join(root, 'node_modules', 'left-pad'), { recursive: true })
@@ -165,7 +165,7 @@ describe('packaging a plugin (decision 0007)', () => {
     await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
-  it('warns when a plugin\'s own code calls out past pluginFetch: the global fetch or node\'s network modules (decision 0008 point 3)', async () => {
+  it('warns when a plugin\'s own code calls out past pluginFetch: the global fetch or node\'s network modules (decision 0011 point 13)', async () => {
     const dir = join(scratch, 'direct-caller')
     mkdirSync(join(dir, 'server'), { recursive: true })
     writeFileSync(join(dir, 'server', 'weather.ts'), [
@@ -185,7 +185,7 @@ describe('packaging a plugin (decision 0007)', () => {
       ''
     ].join('\n'))
     const warnings: string[] = []
-    // A warning, not a refusal: nothing can stop trusted code that sets out to call around pluginFetch (decision 0007).
+    // A warning, not a refusal: nothing can stop trusted code that sets out to call around pluginFetch (decision 0011).
     await expect(buildPluginPackage(dir, { onWarning: message => warnings.push(message) })).resolves.toMatchObject({ name: 'direct-caller' })
     expect(warnings).toEqual([expect.stringMatching(/^Plugin "direct-caller" calls out past pluginFetch \(server\/weather\.ts: fetch, node:https\)\. Use pluginFetch\(ctx, url, init\)/)])
     // The fixture plugin calls nothing itself: no warning.
@@ -194,7 +194,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(quiet.filter(message => message.includes('pluginFetch'))).toEqual([])
   })
 
-  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0011)', async () => {
+  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0009)', async () => {
     const dir = join(scratch, 'test-helper-user')
     for (const folder of ['server', 'site', 'e2e']) mkdirSync(join(dir, folder), { recursive: true })
     const plugin = (imports: string) => writeFileSync(join(dir, 'plugin.ts'), [
@@ -268,7 +268,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(page).toMatch(/export\s*\{\s*[\w$]+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
-    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0009): never on the admin's
+    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0012): never on the admin's
     // own screens, and inside its markup after the admin's classes, at their specificity.
     const root = ':where([data-shade-plugin=dev-probe])'
     expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-plugin=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
@@ -280,7 +280,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(css.split(root).length).toBeGreaterThan(2)
   })
 
-  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0009)', async () => {
+  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0012)', async () => {
     const slots = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/slot-probe', import.meta.url))
     const { files, capabilities } = await buildPluginPackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
@@ -301,7 +301,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(Object.keys(capabilities ?? {})).toEqual(['http', 'teamRoles', 'adminPlaces'])
     expect(asksForMore({ http: capabilities!.http, teamRoles: capabilities!.teamRoles }, capabilities!)).toEqual([])
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
-    // 0009): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
+    // 0012): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
     const css = files['admin-dist/style.css']!
     const root = ':where([data-shade-plugin=slot-probe])'
     const hidden = css.indexOf(`${root} .hidden{display:none}`)
@@ -313,7 +313,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(css).not.toMatch(/(^|[{}])body\{/)
   })
 
-  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0009)', async () => {
+  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0012)', async () => {
     const dir = join(scratch, 'spin-probe')
     mkdirSync(join(dir, 'admin'), { recursive: true })
     const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
@@ -333,7 +333,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
-  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0009)', async () => {
+  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0012)', async () => {
     const deprecated = (since: string, use?: string) => ({ since: '0.1.0', kind: 'value', deprecated: { in: since, ...(use ? { use } : {}) } })
     const contract = {
       entries: {
@@ -356,7 +356,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(none).toEqual([])
   })
 
-  it('gives a notice, naming the plugin, of the experimental manifest parts it uses (decision 0009 point 6)', async () => {
+  it('gives a notice, naming the plugin, of the experimental manifest parts it uses (decision 0012 point 6)', async () => {
     const plugin = await loadPluginManifest(probe)
     const [part] = Object.keys(plugin).filter(key => !['name', 'version', 'description', 'shade'].includes(key))
     const contract = { entries: { manifest: { [part!]: { since: '0.1.0', kind: 'part', experimental: true as const } } }, releases: {} }
@@ -365,7 +365,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(notices).toEqual([`The dev-probe plugin uses the experimental manifest part "${part}". It may change in a minor version of SHADE.`])
   })
 
-  it('writes the plugins it builds on into the package, covered by its signature (decision 0009)', async () => {
+  it('writes the plugins it builds on into the package, covered by its signature (decision 0012)', async () => {
     const dir = join(scratch, 'reader')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'plugin.ts'), [
@@ -383,7 +383,7 @@ describe('packaging a plugin (decision 0007)', () => {
     expect('requires' in await buildPluginPackage(probe)).toBe(false)
   })
 
-  it('writes the data migrations it must find done into the package, covered by its signature (decision 0049 point 9.2)', async () => {
+  it('writes the data migrations it must find done into the package, covered by its signature (decision 0002 point 9.2)', async () => {
     const dir = join(scratch, 'contracting')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'plugin.ts'), [

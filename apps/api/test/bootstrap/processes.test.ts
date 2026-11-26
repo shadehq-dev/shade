@@ -14,7 +14,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
 
 /*
- * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
+ * Plugins' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; plugin platform
  * design §4.4, §7.1 item 10): the supervisor runs what the plugin switch, the process capability and the signed
  * declaration say, follows the `plugins` message (a plugin switched on or off, an optional capability, an admin's
  * Restart on every worker), writes each change to `plugin_process_status` and each crash to the error log, and never
@@ -181,7 +181,7 @@ describe('the worker\'s processes', () => {
     await eventually(async () => expect((await listProcessStatus(admin(worker), 'process-probe')).find(row => row.process === 'crash')).toMatchObject({ status: 'backoff', restarts: 1, lastError: 'The probe crashed on purpose' }))
   })
 
-  it('never runs a process on the admin or public container role (decision 0002 point 3)', async () => {
+  it('never runs a process on the admin or public container role (decision 0004 point 3)', async () => {
     const adminRole = await startWorker('a1', 'admin')
     await startWorker('p1', 'public')
     await setPluginEnabled(admin(adminRole), 'process-probe', { enabled: true })

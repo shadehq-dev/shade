@@ -1,5 +1,5 @@
 /**
- * Checks what an instance needs to run and prints one report (decision 0003 point 13): the environment, the passwords
+ * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, the passwords
  * in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, and the backup
  * key. It reads only: nothing is written, sealed again or stored.
  *

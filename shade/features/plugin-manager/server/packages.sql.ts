@@ -4,7 +4,7 @@ import { teamMembers } from '../../team/server/index.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 
 /**
- * Server packages of trusted plugins (decision 0007): signed by a trusted key or approved by an admin (point 6), loaded
+ * Server packages of trusted plugins (decision 0011): signed by a trusted key or approved by an admin (point 6), loaded
  * by the API at start.
  * `package` is the file as it was signed, signature included, so every start checks it again (a key taken out of
  * SHADE_TRUSTED_PLUGIN_KEYS stops its packages from loading). Their switch and settings are rows of `plugins`.
@@ -17,7 +17,7 @@ export const pluginPackages = pgTable('plugin_packages', {
   /** The trusted key it was signed with; null for an approved package. */
   signedBy: text('signed_by'),
   /**
-   * The approval it was installed with (decision 0007 point 6), or null for a signed package. Only approving replaces
+   * The approval it was installed with (decision 0011 point 6), or null for a signed package. Only approving replaces
    * an approved package's row, so the approved version keeps running until a new one is approved; its trust is still
    * worked out again at every start (`trustOf`, against `plugin_approvals`).
    */
@@ -28,7 +28,7 @@ export const pluginPackages = pgTable('plugin_packages', {
 })
 
 /**
- * Server packages made for a later SHADE version, uploaded ahead of SHADE's update (decision 0002 point 6, batch UP2):
+ * Server packages made for a later SHADE version, uploaded ahead of SHADE's update (decision 0004 point 6, batch UP2):
  * one per plugin, signed by a trusted key, consented to against the installed version. Every start reads a staged
  * package that fits the running SHADE in place of the installed one, and the container that migrates switches it in
  * (`switchInStagedPackages`), so the plugin is never off between the two.
@@ -46,7 +46,7 @@ export const pluginStagedPackages = pgTable('plugin_staged_packages', {
 })
 
 /**
- * The version an update or a switch replaced, one per plugin (decision 0002 point 6, batch UP2), with the capability
+ * The version an update or a switch replaced, one per plugin (decision 0004 point 6, batch UP2), with the capability
  * states it had: an admin may switch back to it while its data still fits (`switchToKeptPackage`).
  */
 export const pluginPreviousPackages = pgTable('plugin_previous_packages', {
@@ -74,7 +74,7 @@ export interface KeptCapabilityState {
 }
 
 /**
- * Restarts an admin asked for (decision 0007: installed, updated and removed packages take effect after a restart).
+ * Restarts an admin asked for (decision 0011: installed, updated and removed packages take effect after a restart).
  * Every API process that started before the latest request stops gracefully, and the platform starts it again.
  */
 export const instanceRestarts = pgTable('instance_restarts', {

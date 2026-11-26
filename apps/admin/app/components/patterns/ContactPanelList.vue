@@ -2,8 +2,8 @@
 import type { ContactPanelItem } from '~/utils/patterns'
 
 /**
- * What a plugin keeps about one person, on a contact of the People screen (an admin pattern, decision 0009 point 16;
- * decision 0053 point 6.5): its newest records in rows, a line for the ones not shown, and the way to the plugin's
+ * What a plugin keeps about one person, on a contact of the People screen (an admin pattern, decision 0012 point 16;
+ * decision 0002 point 24.5): its newest records in rows, a line for the ones not shown, and the way to the plugin's
  * screen. Each item: `key`, `title` (the row's lead: when, a number; `mono` for an id), a `detail` line, a `value` at
  * the end (a total, in tabular figures) and a `status` as a `StatusBadge`. `empty` is said when there are no items,
  * `more` (the screen's own words, such as "and 3 older orders") under them; `to` and `open` are the link and its

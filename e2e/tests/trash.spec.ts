@@ -3,7 +3,7 @@ import { expect, test } from '../test.ts'
 import { toasts } from '../helpers.ts'
 
 /*
- * The trash (decision 0005 point 14): deleting an entry or a media item moves it to the Trash under Content, with Undo
+ * The trash (decision 0008 point 14): deleting an entry or a media item moves it to the Trash under Content, with Undo
  * in the toast right after; the Trash lists both, by type, and restores, deletes forever and empties.
  */
 

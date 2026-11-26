@@ -4,7 +4,7 @@ import { verifyByFetchingBack, verifyWebhook, WEBHOOK_TOLERANCE_MS, type Webhook
 import { webhookHeaders } from '../../../features/webhooks/server/signing.ts'
 
 /*
- * Incoming webhook verification (decision 0049 point 9.9, batch C1): plain HMAC, Stripe's `t=,v1=` and Standard
+ * Incoming webhook verification (decision 0002 point 9.9, batch C1): plain HMAC, Stripe's `t=,v1=` and Standard
  * Webhooks, each with two secrets for rotation and (where signed) a replay window; and verifying by fetching back.
  */
 

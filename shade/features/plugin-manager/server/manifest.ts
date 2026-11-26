@@ -7,7 +7,7 @@ import { repeatProblems } from '../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared/index.ts'
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts.ts'
-// The capabilities without a provider of their own, and those carried from the core parts (decision 0008).
+// The capabilities without a provider of their own, and those carried from the core parts (decision 0011).
 import { adminPlaceLines } from './capability-definitions.ts'
 import { OAUTH_NAME, OAUTH_RESERVED_PARAMS } from '../../../kernel/protection/oauth.ts'
 import type { PluginOAuthProvider } from '../shared/oauth.ts'
@@ -16,7 +16,7 @@ import { isDeclaredHost } from './network.ts'
 declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
-     * Settings edited on the Plugins page with the standard field components (decision 0007). A plugin whose
+     * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
      * required settings are empty "needs setup" and cannot be switched on. Its server code reads them with
      * `getPluginSettings`.
      */
@@ -29,22 +29,22 @@ declare module '../../../kernel/plugins/define' {
       secrets?: readonly string[]
     }
     /**
-     * Where the plugin appears in the admin (decision 0009; `shared/admin-parts.ts`): its pages, sidebar entries (in
+     * Where the plugin appears in the admin (decision 0012; `shared/admin-parts.ts`): its pages, sidebar entries (in
      * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor, panels on a
-     * contact of the People screen (decision 0053 point 6.5) and sections of the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
+     * contact of the People screen (decision 0002 point 24.5) and sections of the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
      * perform their `requires`, settings sections to admins only; nothing shows while the plugin is off. Not for
-     * untrusted plugins, which describe their admin pages with fields instead (decision 0007).
+     * untrusted plugins, which describe their admin pages with fields instead (decision 0011).
      */
     admin?: PluginAdmin<N>
     /**
-     * The origins the plugin's admin screens frame (decision 0013): the website plugin's Preview address, whose
+     * The origins the plugin's admin screens frame (decision 0012): the website plugin's Preview address, whose
      * /preview its theme screen shows. Read when the admin is served (at most every 10 seconds), with the system's
      * context made for the plugin (its settings), so a changed setting needs no restart; only `http(s)://host[:port]`
      * origins count. Added to the admin's `frame-src` while the plugin is on.
      */
     adminFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
     /**
-     * OAuth2 providers the plugin connects accounts at (experimental, decision 0049 point 9.9): the authorization code
+     * OAuth2 providers the plugin connects accounts at (experimental, decision 0002 point 9.9): the authorization code
      * flow with PKCE, run by core. An admin connects an account from `/api/plugins/oauth/<plugin>/<provider>/start`;
      * core keeps the tokens sealed, refreshes them before they end, seals them again on `rotate-secrets` and revokes
      * them when the plugin is uninstalled. The plugin calls the provider's API with `oauthFetch`. Trusted plugins only.
@@ -62,7 +62,7 @@ registerManifestPart({
       if (names.has(field.name)) problems.push(`setting "${field.name}" is declared twice`)
       names.add(field.name)
     }
-    // A json field's check runs when an entry is saved, never on settings (decision 0005).
+    // A json field's check runs when an entry is saved, never on settings (decision 0008).
     if (holdsJson(plugin.settings?.fields ?? [])) problems.push('settings may not hold a json field: only collections run its check')
     const secrets = new Set<string>(plugin.settings?.secrets ?? [])
     for (const secret of secrets) {
@@ -188,10 +188,10 @@ function adminRepeatProblems(admin: PluginAdmin, problems: string[]): void {
 }
 
 /*
- * The admin's parts of a plugin (decision 0009): checked like every part of the manifest (decision 0004), all at
+ * The admin's parts of a plugin (decision 0012): checked like every part of the manifest (decision 0003), all at
  * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
  * plugins' at build time, server packages' from the API). Untrusted plugins may not have this part (its admin places' capability is trusted plugins' only):
- * they describe their admin pages with fields (decision 0007), and admin slots for them would need a decision of
+ * they describe their admin pages with fields (decision 0011), and admin slots for them would need a decision of
  * their own (platform plan, rule 3).
  */
 registerManifestPart({
@@ -213,7 +213,7 @@ registerManifestPart({
     adminSlotProblems(plugin, admin, collections, problems)
     adminRepeatProblems(admin, problems)
   },
-  // Where it shows besides its pages (decision 0009), under the adminPlaces entry: for information only.
+  // Where it shows besides its pages (decision 0012), under the adminPlaces entry: for information only.
   capabilityLines: (plugin) => {
     const lines = adminPlaceLines(plugin.admin)
     return lines.length ? { adminPlaces: lines } : {}

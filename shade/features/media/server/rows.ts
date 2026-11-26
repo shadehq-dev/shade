@@ -18,7 +18,7 @@ export type MediaRow = typeof mediaTable.$inferSelect
 
 /**
  * The item of `id` in the library, locked `FOR UPDATE` with `lock`; NOT_FOUND when there is none or it is in the trash
- * (decision 0005 point 14). The lock is the one a save's `FOR KEY SHARE` waits for (`mediaBriefsOf`).
+ * (decision 0008 point 14). The lock is the one a save's `FOR KEY SHARE` waits for (`mediaBriefsOf`).
  */
 export async function findRow(db: DbOrTx, id: string, lock = false, place: 'library' | 'trash' = 'library'): Promise<MediaRow> {
   const key = normalizeUuid(id)
@@ -31,8 +31,8 @@ export async function findRow(db: DbOrTx, id: string, lock = false, place: 'libr
 
 /**
  * Deletes stored files; one the storage would not delete is remembered in `media_orphans` and retried by the
- * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it. The
- * addresses of the files deleted go to `mediaFilesDeleted` (a CDN in front of them is purged, decision 0017 point 11.3).
+ * `media.orphans` job (decision 0008 point 8), so no file is left in the bucket with nothing pointing at it. The
+ * addresses of the files deleted go to `mediaFilesDeleted` (a CDN in front of them is purged, decision 0016 point 11.3).
  */
 export async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
   const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
@@ -55,7 +55,7 @@ export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boole
     locations: user.locations,
     ...(user.trashed ? { trashed: true as const } : {})
   })).sort((a, b) => Number(a.kind !== 'entry') - Number(b.kind !== 'entry'))
-  // Where plugins use it beyond their collections' fields (decision 0013): the website plugin's theme fonts.
+  // Where plugins use it beyond their collections' fields (decision 0012): the website plugin's theme fonts.
   for (const [plugin, find] of pluginMediaUsers()) {
     for (const use of await find(db, id)) {
       usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })

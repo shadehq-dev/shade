@@ -46,7 +46,7 @@ afterEach(async () => {
   resetPermissions()
 })
 
-describe('calls between plugins (decision 0053 point 3, D8)', () => {
+describe('calls between plugins (decision 0012 point 25, D8)', () => {
   it('runs a call of a plugin it requires, with checked input and answer, as the offering plugin for whoever caused it', async () => {
     await load(['call-giver', 'call-taker'])
     const ctx = ctxOf('call-taker', pluginActor('call-taker'))
@@ -86,7 +86,7 @@ describe('calls between plugins (decision 0053 point 3, D8)', () => {
       'provides "Bad-name": handler must be a function'
     ])
     expect(providesShapeProblems({ provides: [] })).toEqual(['provides must be { <call>: { input, answer, handler } }'])
-    expect(providesShapeProblems({ provides: {}, sandbox: {} })).toEqual(['an untrusted plugin offers no calls (provides; decision 0053 point 3)'])
+    expect(providesShapeProblems({ provides: {}, sandbox: {} })).toEqual(['an untrusted plugin offers no calls (provides; decision 0012 point 25)'])
     expect(() => validatePlugin({ ...offering, name: 'call-bad', provides: { start: { ...CONTRACT.start, handler: 1 } } } as never)).toThrow(/handler must be a function/)
   })
 })

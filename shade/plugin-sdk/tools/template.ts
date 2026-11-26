@@ -4,11 +4,11 @@ import { validatePlugin } from '../../kernel/plugins/loader.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
 
 /*
- * A new plugin repository (decision 0007; roadmap 15.1): `shade-plugin init <name>` writes a plugin that
+ * A new plugin repository (decision 0011; roadmap 15.1): `shade-plugin init <name>` writes a plugin that
  * loads in development mode, passes validation and packages as it is. It shows the parts a plugin has: a permission,
  * a public route and a signed-in one, a service starting with its permission check, an admin page with texts in
  * English and Dutch, and a test. Placeholders in the files below: __NAME__ (kebab-case), __CAMEL__, __PASCAL__,
- * __TITLE__ and __SHADE__ (the SHADE range). The SDK is the published one from npm, in the SHADE range (decision 0020);
+ * __TITLE__ and __SHADE__ (the SHADE range). The SDK is the published one from npm, in the SHADE range (decision 0005);
  * a plugin developed inside the SHADE workspace switches it to the workspace's own (`workspace:^`).
  */
 
@@ -66,7 +66,7 @@ A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadestack/plugin-s
 ## The SDK
 This repository depends on \`@shadestack/plugin-sdk\` __SHADE__ from npm. Inside \`shade-workspace\`, depend on
 the workspace's own instead (\`"workspace:^"\`), so it follows SHADE as you change it. Its names are a promise
-(decision 0009): its \`CHANGELOG.md\` says what each SHADE version added, deprecated or removed.
+(decision 0012): its \`CHANGELOG.md\` says what each SHADE version added, deprecated or removed.
 
 ## Working on it
 In the SHADE workspace (\`shade-workspace\`, with this repository under \`plugins/\`), list its folder in SHADE's
@@ -110,7 +110,7 @@ export default definePlugin({
   shade: '__SHADE__',
   description: '__TITLE__.',
 
-  // What it may do (decision 0008): its routes are the http capability. shade-plugin build refuses a manifest whose
+  // What it may do (decision 0011): its routes are the http capability. shade-plugin build refuses a manifest whose
   // parts need one it does not declare; \`shade-plugin capabilities\` prints what it needs.
   capabilities: { http: {} },
 

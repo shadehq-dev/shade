@@ -27,7 +27,7 @@ import { testContext } from '../../../testing/context.ts'
 const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
 
 /*
- * The approval flow (decision 0007 point 6; plugin platform design §2.3, §8): a server package no trusted key signed is
+ * The approval flow (decision 0011 point 6; plugin platform design §2.3, §8): a server package no trusted key signed is
  * trusted for exactly its hash once an admin approved it, after signing in again with the password and two-factor or a
  * passkey; only while the operator switched approvals on. Real team sign-in (Better Auth) and real two-factor codes.
  */
@@ -51,7 +51,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   ...changes
 })
 
-describe('the approval flow (decision 0007)', () => {
+describe('the approval flow (decision 0011)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let clock: ManualClock
@@ -302,7 +302,7 @@ describe('the approval flow (decision 0007)', () => {
 
     const [audit] = (await listAudit(system(), { action: 'plugins.approve' })).items
     expect(audit).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, version: '1.0.0', hash: packageHash(file), findings: review.checks.findings.map(finding => finding.id) } })
-    // Every admin is told (decision 0019).
+    // Every admin is told (decision 0018).
     expect(await checkAlerts(system())).toContain('plugins')
     expect((await listAlerts(system())).find(alert => alert.rule === 'plugins')?.items.join(' ')).toContain('Approved the approve-probe package 1.0.0')
   })
@@ -326,7 +326,7 @@ describe('the approval flow (decision 0007)', () => {
     expect((await start()).trust['approve-probe']).toMatchObject({ by: 'approval', hash: packageHash(second) })
   })
 
-  it('leaves a package changed after its approval out at the next start: one changed byte is another hash (decision 0007)', async () => {
+  it('leaves a package changed after its approval out at the next start: one changed byte is another hash (decision 0011)', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     await approveAsAnn(file)
@@ -393,7 +393,7 @@ describe('the approval flow (decision 0007)', () => {
   })
 
   it('never approves a sandbox package or one that claims trust: they stay what they are', async () => {
-    // A sandbox package (format 1) is always untrusted (decision 0007 point 7).
+    // A sandbox package (format 1) is always untrusted (decision 0011 point 7).
     const sandbox = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
     await expect(submitForApproval(as(ann), ON, sandbox)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'format', message: expect.stringContaining('always runs untrusted') }] })
     // A package claiming trust itself is refused, as at install.

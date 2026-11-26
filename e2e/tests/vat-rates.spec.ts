@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * VAT (decision 0055 point 7.6): an admin sets a rate of the business's own per EU country, from now or from a date,
+ * VAT (decision 0002 point 21.6): an admin sets a rate of the business's own per EU country, from now or from a date,
  * and back to the default; switches the VIES check on and off; and reads the One-Stop-Shop report of a quarter. The
  * rules are tested in `shade/test/business/tax/`; a plugin's part of the report in its own tests (commerce's invoices).
  */

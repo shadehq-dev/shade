@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { query } from '../input.ts'
 
 /*
- * Plugins' health (routes/api.ts: /api/plugins/health; decision 0010 point 23): what SHADE measured beside each
+ * Plugins' health (routes/api.ts: /api/plugins/health; decision 0013 point 19): what SHADE measured beside each
  * plugin's own check, for the Plugins page. `health` is a reserved plugin name, so this never meets
  * `/api/plugins/<name>/*`, where the plugins' own routes live.
  */

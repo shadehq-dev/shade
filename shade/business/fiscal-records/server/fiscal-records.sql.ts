@@ -10,7 +10,7 @@ const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({
 })
 
 /*
- * Fiscal records (decision 0055 point 7.9): documents a business issued and must keep by law, such as invoices and
+ * Fiscal records (decision 0002 point 21.9): documents a business issued and must keep by law, such as invoices and
  * credit invoices. Each has its number from numbering (point 7.7), its document as issued and the date the law keeps
  * it until. A row is written once and never changed: nothing updates it, and only retention deletes it, once its date
  * has passed. Not a plugin's private file, so neither a plugin's own retention nor its uninstalling reaches it.

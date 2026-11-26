@@ -10,7 +10,7 @@ import { cookieOf, JSON_HEADERS as json } from '../../testing/http.ts'
 import { totp } from '../../../../../shade/test/testing/team-auth.ts'
 
 /*
- * Exporting the audit log through the admin's API (`/api/instance/data/audit/…`, decision 0019 point 12): session only, admins only, signing in again first;
+ * Exporting the audit log through the admin's API (`/api/instance/data/audit/…`, decision 0018 point 12): session only, admins only, signing in again first;
  * the answer is the file to save, with its exact size, its SHA-256 and its entry count in headers.
  */
 describe('the audit log export routes', () => {

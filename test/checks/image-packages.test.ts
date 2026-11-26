@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 /*
- * What the image is built from uses no package of the frontend kit (decision 0020 point 5.6): of SHADE's own packages,
+ * What the image is built from uses no package of the frontend kit (decision 0016 point 12.6): of SHADE's own packages,
  * the API, the admin, core and the plugin SDK depend only on core, the plugin SDK and svg. The kit (client, render, tree
  * and the rest) is shade-frontend's; kit code reaches an instance only bundled inside a plugin's signed package.
  */

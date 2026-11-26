@@ -18,7 +18,7 @@ export const e2ePort = (index: number): number => BASE_PORT + index
 export const e2eBaseUrl = (index: number): string => `http://localhost:${e2ePort(index)}`
 
 /**
- * One more server, after the workers' own, whose admin has an address of its own (`SHADE_ADMIN_URL`, decision 0004
+ * One more server, after the workers' own, whose admin has an address of its own (`SHADE_ADMIN_URL`, decision 0003
  * point 13): the API at `localhost`, the admin at `admin.localhost` (a browser reaches every `*.localhost` on this
  * machine). Only `admin-address.spec.ts` uses it, and starts it (address-server.ts).
  */
@@ -35,7 +35,7 @@ process.env.E2E_RUN ??= randomBytes(4).toString('hex')
 
 /**
  * What server `index`'s keys and channels in the run's Redis start with: its own, so the run's servers never share
- * schedules' due times (decision 0002 point 3) or messages, and this run's own, so no rate-limit count, lease or cache
+ * schedules' due times (decision 0004 point 3) or messages, and this run's own, so no rate-limit count, lease or cache
  * left by an earlier run on the same Redis carries over. A spec that announces to the server uses it too.
  */
 export const e2eRedisPrefix = (index: number): string => `shade-e2e-${index}-${process.env.E2E_RUN}:`

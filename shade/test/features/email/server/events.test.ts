@@ -15,7 +15,7 @@ import { holdLock } from '../../../testing/locks.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Bounces and complaints from Brevo (decision 0010 point 29.1): the webhook only hints, Brevo's API confirms, soft bounces
+ * Bounces and complaints from Brevo (decision 0013 point 22.1): the webhook only hints, Brevo's API confirms, soft bounces
  * come once an hour, and a 429 waits for Brevo's reset time.
  */
 describe('Brevo driver: bounces and complaints', () => {

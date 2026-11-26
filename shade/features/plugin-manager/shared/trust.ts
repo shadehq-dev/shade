@@ -3,8 +3,8 @@ import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
 import { PackageConsentInput } from './capabilities.ts'
 
 /*
- * Trust as the admin sees it (decision 0007): the instance's trust card (`GET /api/plugins/trust`), each plugin's badge
- * (`PluginInfo.trust`), and the approval flow's checks and inputs (decision 0007 point 6; plugin platform design §2.3).
+ * Trust as the admin sees it (decision 0011): the instance's trust card (`GET /api/plugins/trust`), each plugin's badge
+ * (`PluginInfo.trust`), and the approval flow's checks and inputs (decision 0011 point 6; plugin platform design §2.3).
  * Browser-safe.
  */
 
@@ -48,7 +48,7 @@ export type PluginTrustView
     | { level: 'untrusted', by: 'sandbox', signedBy: string | null }
 
 /**
- * A known vulnerability on the advisory list shipped inside each SHADE release (decisions 0007 point 6, 0019): the
+ * A known vulnerability on the advisory list shipped inside each SHADE release (decisions 0011 point 6, 0018): the
  * npm package and the versions it affects, as a range (`<4.17.21`).
  */
 interface Advisory {
@@ -88,7 +88,7 @@ export interface ApprovalFinding {
 }
 
 /**
- * The approval flow's checks of a server package, worked out from the package alone (decision 0007 point 6; plugin
+ * The approval flow's checks of a server package, worked out from the package alone (decision 0011 point 6; plugin
  * platform design §2.3 step 2): information, not a gate. Nothing in the package runs to work them out.
  */
 export interface ApprovalChecks {

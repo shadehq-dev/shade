@@ -9,7 +9,7 @@ import { teamMembersOf } from './directory.ts'
 import { teamMemberRuns } from './member-runs.sql.ts'
 
 /*
- * Work a team member starts in a trusted plugin and the plugin finishes later as them (decision 0050 point 11), such as
+ * Work a team member starts in a trusted plugin and the plugin finishes later as them (decision 0010 point 11), such as
  * an import whose rows a job saves in batches. A job runs as the plugin, so without this it could only save as the
  * plugin's own actor, with the plugin's grants instead of the member's. Narrow on purpose:
  * - Started only in that plugin's session route, for the member signed in there with the cookie (`requestMemberOf`):

@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
 /*
- * Purging frontends' HTTP caches (routes/api.ts: /api/purge-targets, /api/frontends/:id/builds/report; decision 0017
+ * Purging frontends' HTTP caches (routes/api.ts: /api/purge-targets, /api/frontends/:id/builds/report; decision 0016
  * point 11).
  */
 
@@ -26,5 +26,5 @@ export async function destroy(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** A core frontend's builder reports a build, with a build token (decision 0017 point 11.2). */
+/** A core frontend's builder reports a build, with a build token (decision 0016 point 11.2). */
 export const report = async (c: Ctx) => c.json(await reportFrontendBuild(c.var.ctx, param(c, 'id'), await body(c, ReportFrontendBuildInput)))

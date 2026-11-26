@@ -6,7 +6,7 @@ import { resolveModel } from './model.ts'
 import type { Data } from './mapping.ts'
 
 /*
- * What the entries give the search (decision 0005 point 12), and what they ask of it. The search part reads entries through
+ * What the entries give the search (decision 0008 point 12), and what they ask of it. The search part reads entries through
  * `readSearchSource` and keeps its index; the entries' lists ask it for the ids that match (`registerEntrySearch`):
  * the entries cannot import the search (it uses them), so the search registers itself, as parts above register
  * checks here. Without one (the feature is off) a list falls back to its own filter.

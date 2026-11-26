@@ -2,7 +2,7 @@
 import type { TeamOidcSettings } from '../../shared/auth'
 
 /**
- * The team's identity providers (decision 0006 point 18), on the Team screen for admins: which are set, the domains,
+ * The team's identity providers (decision 0009 point 10), on the Team screen for admins: which are set, the domains,
  * whether editors must use them and the redirect address to register at each provider. Read-only: the operator sets
  * them in the environment (`SHADE_OIDC_*`), and the client secrets are never shown.
  */

@@ -20,7 +20,7 @@ export interface AccountMail {
   /**
    * `verify`: confirm the address (the link leads to the site's account page, which asks for the password); `reset`:
    * choose a new password; `exists`: someone signed up with an address that has an account already, so its owner gets
-   * a link to choose a password instead (decision 0006).
+   * a link to choose a password instead (decision 0010).
    */
   kind: 'verify' | 'reset' | 'exists'
   to: string
@@ -79,7 +79,7 @@ function urlOrNull(link: string | null, base?: URL): URL | null {
 }
 
 /**
- * The link in the confirmation email (decision 0006): the site's account page (`accountPage`, from the `callbackURL`
+ * The link in the confirmation email (decision 0010): the site's account page (`accountPage`, from the `callbackURL`
  * in Better Auth's own link) with the token in the fragment, `#confirm=<token>`: a browser never sends a fragment, so
  * the token stays out of the site's and proxies' logs and out of analytics. The page reads it, takes it off the
  * address bar, asks for the account's password and posts both to `POST /api/v1/account/confirm`
@@ -91,7 +91,7 @@ export function confirmationLink(betterAuthLink: string, token: string, siteOrig
 
 /**
  * The link in a reset email, also the one an admin sends and the one for a sign-up with an address that has an account
- * (decision 0006): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
+ * (decision 0010): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
  * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
  * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
  * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to

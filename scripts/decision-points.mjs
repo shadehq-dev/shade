@@ -40,8 +40,8 @@ export function pointsOf(text) {
   return points
 }
 
-// `0019 point 13.10`, `decision 0019 point 13`, `[0019](0019-….md) point 11.6`, `Record 0003, point 9`, `0019's point
-// 6`, `0002 points 6 and 7`, `points 9 to 11`: the record, then each point named after "point" or "points".
+// `0018 point 13.10`, `decision 0018 point 13`, `[0018](0018-….md) point 11.6`, `Record 0007, point 9`, `0018's point
+// 6`, `0004 points 6 and 7`, `points 9 to 11`: the record, then each point named after "point" or "points".
 export const LABEL = String.raw`[1-9]\d*(?:\.[1-9]\d*)*(?![\d-]| (?:January|February|March|April|May|June|July|August|September|October|November|December)\b)`
 const CITATION = new RegExp(String.raw`(?<![\w.#:/\\])(?<!\bold )(00\d\d)(?:\]\(\d{4}-[a-z0-9-]+\.md(?:#[^)]*)?\))?(?:'s)?,? (points?) (${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*)`, 'g')
 

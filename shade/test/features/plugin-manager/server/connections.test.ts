@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
+// Every feature's manifest part, and with them the capabilities' definitions (decision 0011).
 import '../../../../exports/manifest-parts.ts'
 import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
@@ -17,13 +17,13 @@ import { NetworkParamsSchema } from '../../../../features/plugin-manager/shared/
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * `ctx.connections` for trusted plugins' processes (decision 0010 point 28): only what the `streams` of the plugin's `network`
+ * `ctx.connections` for trusted plugins' processes (decision 0014 point 13): only what the `streams` of the plugin's `network`
  * capability name, each refusal counted for the plugin. The transports themselves are tested in `kernel/connections.test.ts`.
  */
 
 const PUBLIC = '8.8.8.8'
 
-describe('the connections rules for one address (decision 0010 point 28.2)', () => {
+describe('the connections rules for one address (decision 0014 point 13.2)', () => {
   const hosts = ['wss://feed.example.test', 'https://*.events.example.test']
   const verdict = (url: string) => connectionVerdict(new URL(url), hosts)
 
@@ -53,7 +53,7 @@ describe('the connections rules for one address (decision 0010 point 28.2)', () 
   })
 })
 
-describe('ctx.connections (decision 0010 point 28)', () => {
+describe('ctx.connections (decision 0014 point 13)', () => {
   let test: TestDatabase
   let server: Server
   let port = 0

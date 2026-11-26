@@ -12,7 +12,7 @@ import { SetFeatureInput, type FeatureInfo, type FeatureProblem } from '../share
 import { featureSwitches } from './features.sql.ts'
 
 /*
- * Switching optional core features on and off (decision 0004, point 20.5) and pausing and resuming them (point 6). The
+ * Switching optional core features on and off (decision 0003, point 20.5) and pausing and resuming them (point 6). The
  * `feature_switches` table says which are off or paused; the feature switch (kernel/features.ts) enforces it in every
  * container: routes, schedules, queues, listeners of core events and plugins' calls into the feature's capability. Rows
  * and tables of a feature that is off or paused stay.
@@ -61,7 +61,7 @@ async function states(db: DbOrTx): Promise<FeatureInfo[]> {
 
 /**
  * Reads which features are off or paused and sets the feature switch: at start, after each change, when another
- * container announces one (the `features` message) and at the 60-second safety re-read (decision 0003 point 3). A row
+ * container announces one (the `features` message) and at the 60-second safety re-read (decision 0007 point 3). A row
  * for a feature that cannot be switched off is ignored.
  */
 export async function refreshFeatureSwitch(db: DbOrTx): Promise<void> {
@@ -128,7 +128,7 @@ export async function setFeature(ctx: ServiceContext, name: string, input: SetFe
 }
 
 /**
- * Pauses an optional feature that keeps failing (decision 0004, point 20.6): called by the worker's health round as the
+ * Pauses an optional feature that keeps failing (decision 0003, point 20.6): called by the worker's health round as the
  * system, never by a person or a plugin (FORBIDDEN for any other actor). `reason` is what it measured. Does nothing
  * for a feature that is off, already paused or required. Audited (`features.pause`, by the system); then this container
  * reads the switch again and the others hear it. Returns whether it paused it.

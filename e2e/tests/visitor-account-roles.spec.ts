@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { setUpEmail, onDatabase } from '../helpers.ts'
 
 /*
- * Account roles (decision 0011) on the built admin and API, with core's account-probe fixture installed as a package
+ * Account roles (decision 0009) on the built admin and API, with core's account-probe fixture installed as a package
  * (e2e/server.ts): an admin gives an account the helper role of one place on the account's screen, the account reads
  * that place's tasks through the plugin, and taking the role away refuses the same session at once.
  */

@@ -33,12 +33,12 @@ import { body, param, query } from '../input.ts'
 import { forwardAuthHeaders } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
 
-/** Switching accounts on, the accounts, deleting one (routes/api.ts: /api/accounts; decision 0006). */
+/** Switching accounts on, the accounts, deleting one (routes/api.ts: /api/accounts; decision 0010). */
 export const settings = async (c: Ctx) => c.json(await getAccountSettings(c.var.ctx))
 export const updateSettings = async (c: Ctx) => c.json(await updateAccountSettings(c.var.ctx, await body(c, AccountSettings.partial())))
 export const index = async (c: Ctx) => c.json(await listAccounts(c.var.ctx, query(c, AccountListQuery)))
 // Helping an account: a typo in the name, the confirmation email again, a link to choose a password, signing out
-// everywhere. Never confirming an address by hand (decision 0006).
+// everywhere. Never confirming an address by hand (decision 0010).
 export const update = async (c: Ctx) => c.json(await updateAccount(c.var.ctx, param(c, 'id'), await body(c, UpdateAccountInput)))
 
 export async function resendConfirmation(c: Ctx) {
@@ -61,7 +61,7 @@ export async function sendPasswordLink(c: Ctx) {
 
 export const signOut = async (c: Ctx) => c.json(await signOutAccount(c.var.ctx, param(c, 'id')))
 
-// Account roles (decision 0011): the roles plugins declare, an account's, giving and taking one. `accounts.roles`.
+// Account roles (decision 0009): the roles plugins declare, an account's, giving and taking one. `accounts.roles`.
 export const roleOptions = async (c: Ctx) => c.json(await listAccountRoleOptions(c.var.ctx))
 /** The account the route is about: its id from the path, or NOT_FOUND. */
 const accountIdOf = (c: Ctx): AccountId => {
@@ -70,7 +70,7 @@ const accountIdOf = (c: Ctx): AccountId => {
   return id
 }
 
-/** The grants with the names of the admins who gave them: the accounts part holds the ids only (decision 0004 point 20.2). */
+/** The grants with the names of the admins who gave them: the accounts part holds the ids only (decision 0003 point 20.2). */
 async function withAdminNames(c: Ctx, grants: AccountRoleGrant[]) {
   const admins = await teamMemberNames(c.var.ctx.db, grants.map(grant => grant.givenBy?.kind === 'admin' ? grant.givenBy.teamMemberId : null))
   return grants.map(grant => grant.givenBy?.kind === 'admin' ? { ...grant, givenBy: { ...grant.givenBy, name: admins.get(grant.givenBy.teamMemberId) ?? null } } : grant)
@@ -85,10 +85,10 @@ export async function destroy(c: Ctx) {
 }
 
 /**
- * Accounts signing up, in and out (routes/account.ts; decision 0006): SHADE's own routes on a fixed list, each calling the
+ * Accounts signing up, in and out (routes/account.ts; decision 0010): SHADE's own routes on a fixed list, each calling the
  * accounts part's sign-in (`signInAccount` …), which answers with SHADE's errors. 404 while accounts are off; 403 from another
  * site's page (`siteRule`, in the route). Rate-limited here, in Redis for every container, before anything is read
- * (decision 0006): each action 10 times a minute per IP (an IPv6 address by its /64), reading the session 120 times.
+ * (decision 0010): each action 10 times a minute per IP (an IPv6 address by its /64), reading the session 120 times.
  * On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up emails an
  * hour, and 3 reset links an hour of their own.
  */
@@ -101,7 +101,7 @@ async function accountAuthStep(c: Ctx, action: AccountAuthAction): Promise<void>
 type AccountAuthAction = 'session' | 'sign-in' | 'sign-up' | 'sign-out' | 'password-reset' | 'password-reset-confirm' | 'delete'
 
 /**
- * Budgets per account (decision 0006), on top of the per-IP ones: guessing one account's password from many networks
+ * Budgets per account (decision 0010), on top of the per-IP ones: guessing one account's password from many networks
  * (a /48 holds 65,536 /64s), and flooding one inbox. Higher than one person needs, so their own typos never lock them
  * out. A reset link has a budget of its own, so sign-up requests (which anyone can send for any address) never keep
  * the owner from choosing a password.
@@ -180,7 +180,7 @@ export async function deleteOwn(c: Ctx) {
 }
 
 /**
- * Confirming an address (routes/account.ts: `POST /api/v1/account/confirm`; decision 0006): the token from the
+ * Confirming an address (routes/account.ts: `POST /api/v1/account/confirm`; decision 0010): the token from the
  * email with the account's password, from the site's account page; signs in. 404 while accounts are off; 403 from
  * another site's page (signing a browser in to someone else's account); rate limited per IP in the route, and here
  * per link (10 a quarter hour, however many addresses ask).

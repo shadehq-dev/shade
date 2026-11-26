@@ -3,7 +3,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { EmptyTrashResult, TrashItem } from '../../shared'
 
 /**
- * The trash (decision 0005 point 14): the entries and media deleted, newest first, with what the signed-in team member
+ * The trash (decision 0008 point 14): the entries and media deleted, newest first, with what the signed-in team member
  * may delete only. Restore puts an item back (an entry as a draft); Delete forever and Empty trash remove for good,
  * after a confirm. Retention empties it after its period, the date each row shows.
  */
@@ -79,7 +79,7 @@ async function emptyTrash() {
   await refresh()
 }
 
-/** An entry outside the member's entry limit (decision 0006 point 17) is listed, its actions off. */
+/** An entry outside the member's entry limit (decision 0010 point 19) is listed, its actions off. */
 function rowActions(item: TrashItem): DropdownMenuItem[] {
   return [
     { label: t('trash.actions.restore'), icon: 'i-lucide-undo-2', disabled: !!item.limited, onSelect: () => void restore(item) },

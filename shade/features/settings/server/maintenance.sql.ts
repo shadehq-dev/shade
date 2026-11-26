@@ -4,7 +4,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * Maintenance mode (decision 0002 point 16): one row (id = 1). A missing row means off. Every container follows it on the
+ * Maintenance mode (decision 0004 point 14): one row (id = 1). A missing row means off. Every container follows it on the
  * `maintenance` channel and re-reads it every 5 seconds.
  */
 export const maintenance = pgTable('maintenance', {

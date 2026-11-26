@@ -8,7 +8,7 @@ import type { Config } from '../config.ts'
 import { appliedStamps, countPending, pluginMigrationsTable, readJournal, type PendingMigrations, type UpgradeBackup } from '@shadestack/core/upgrades'
 
 /*
- * Backups on the worker (decision 0003 point 9): where the settings, the child processes and the files of the instance meet the
+ * Backups on the worker (decision 0007 point 9): where the settings, the child processes and the files of the instance meet the
  * backup engine of core (`features/backups`), which knows none of them. `pg_dump` and `tar` run as child processes whose
  * output streams on through the encryption to the bucket: the worker's memory never holds a dump.
  */
@@ -199,7 +199,7 @@ export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: (
 }
 
 /**
- * The backup before migrations, the kernel's `UpgradeBackup` port (decision 0002 point 6, decision 0003 point 9.5;
+ * The backup before migrations, the kernel's `UpgradeBackup` port (decision 0004 point 6, decision 0007 point 9.5;
  * `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where backups are set up): taken by the admin container before it
  * applies core's migrations the database lacks, named after the last one the database holds
  * (`backup-<time>-from-0038`), or, when only plugins' migrations are pending, before those (`backup-<time>-plugins`).

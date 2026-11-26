@@ -3,8 +3,8 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code (decision 0005 point 14). A
-feature of its own since 15 November 2026 (it was in entries; decision 0049, batch S1), in the content layer above
+What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code (decision 0008 point 14). A
+feature of its own since 15 November 2026 (it was in entries; decision 0002, batch S1), in the content layer above
 entries and media. It has no tables and no mark of its own: each owner keeps its mark and its own trashing, restoring
 and deleting forever (entries: `entry_trash`, `features/entries/server/trash.ts`; media: its row,
 `features/media/server/trash.ts`). This part lists both on one screen and empties them, each item through its owner's

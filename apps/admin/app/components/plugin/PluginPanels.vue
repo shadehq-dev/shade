@@ -2,7 +2,7 @@
 import type { PluginPanelProps } from '@shadestack/core/schema'
 
 /**
- * The entry editor's panel area (decision 0009): the plugins' panels for this collection that this editor may see,
+ * The entry editor's panel area (decision 0012): the plugins' panels for this collection that this editor may see,
  * each in its own error boundary (PluginPart). A panel gets the entry to read, never to change: what it changes goes
  * through the API with the editor's own rights, and it emits `changed` so the editor loads the entry again.
  */

@@ -18,7 +18,7 @@ export const media = pgTable('media', {
   variants: jsonb('variants').$type<MediaVariant[]>().notNull().default([]),
   createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
-  /** When it went to the trash (decision 0005 point 14); null while it is in the library. */
+  /** When it went to the trash (decision 0008 point 14); null while it is in the library. */
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   deletedBy: uuid('deleted_by').references(() => teamMembers.id, { onDelete: 'set null' })
 }, t => [
@@ -27,7 +27,7 @@ export const media = pgTable('media', {
   index('media_deleted_at_idx').on(t.deletedAt)
 ])
 
-/** Alt text in the site's other languages (decision 0005); the default language is `media.alt`. */
+/** Alt text in the site's other languages (decision 0008); the default language is `media.alt`. */
 export const mediaLocales = pgTable('media_locales', {
   id: id(),
   parentId: uuid('parent_id').notNull().references(() => media.id, { onDelete: 'cascade' }),

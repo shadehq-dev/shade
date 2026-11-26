@@ -9,12 +9,12 @@ import { createApiToken, createTeamMember, resolveApiToken, updateTeamMember } f
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Tokens as their member's grants intersected with their own (decision 0050 point 5): every kind holds what its member
+ * Tokens as their member's grants intersected with their own (decision 0010 point 5): every kind holds what its member
  * may now and what its own set allows, so a demoted member's tokens lose the right at the next request; each kind is a
  * preset of the surfaces it is accepted on.
  */
 
-describe('tokens as their member\'s grants and their own (decision 0050 point 5)', () => {
+describe('tokens as their member\'s grants and their own (decision 0010 point 5)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

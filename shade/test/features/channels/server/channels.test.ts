@@ -31,7 +31,7 @@ import {
 } from '../../../../features/channels/server/channels.ts'
 
 /*
- * Channels (decision 0056): admins add the team's chats and pick the kinds of message each takes; a plugin sends its
+ * Channels (decision 0013): admins add the team's chats and pick the kinds of message each takes; a plugin sends its
  * message with its change; SHADE draws it for each chat (Slack, Discord, Matrix, a signed webhook), tries six times,
  * logs every delivery, and an admin sends one that did not get through again.
  */
@@ -49,7 +49,7 @@ const SLACK = 'https://hooks.slack.example/services/T0/B0/secret-part'
 const received: { url: string, method: string, headers: Record<string, string>, body: string }[] = []
 let answer = 200
 
-describe('channels (decision 0056)', () => {
+describe('channels (decision 0013)', () => {
   let test: TestDatabase
   const vault = createVault('channels-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {

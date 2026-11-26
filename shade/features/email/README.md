@@ -21,7 +21,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`, a tag
   each): the business's side of a form, an order or a booking.
 - `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer),
-  `brevo.ts` (fetch). Both send through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
+  `brevo.ts` (fetch). Both send through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
   server's `host:port` (`judgeSmtp`: no connection, a time-out or a 421 is a failure; a refused recipient or a wrong
   password is the server up; a host the rules refused is neither). Before each SMTP send the host is resolved once and
   checked with `checkedAddress` (`shade/kernel/outbound.ts`, security review S7): an address inside the server's own
@@ -42,7 +42,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   [--password-stdin]`, saves the SMTP settings through `updateEmailSettings` as the console, the password from stdin
   only and sealed with the API's vault (APP_SECRET). Tested in `apps/api/test/console/settings.test.ts`.
 - `ServiceContext.mail` (`shade/kernel/context.ts`) replaces the configured driver; only the tests set it today.
-- The wording of core's emails (decision 0010 point 30):
+- The wording of core's emails (decision 0013 point 23):
   - `shade/features/email/shared/templates.ts`: `EMAIL_TEMPLATES` (each email's group and placeholders, with the
     required ones: every link, and what a security notice is about, `{newEmail}`, `{who}`, `{plugin}`), `EmailTemplateId`,
     `placeholdersIn`, `fillEmailText` / `fillEmail` (plain text, once; a line holding only an empty placeholder goes),
@@ -78,7 +78,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     the admin's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
     preview, Save, Reset to default, Send test to me).
 
-**Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0008), so
+**Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0011), so
 the plugin cannot be switched on before email is set up (`sendEmail` refuses a plugin's context without it), then
 call it with the context SHADE gave the plugin's code; the Email screen shows the plugin's name as the source:
 
@@ -88,7 +88,7 @@ await sendEmail(ctx, { to: ['info@example.org'], subject: 'New message', text: '
 
 Wrap it in `try/catch` when the visitor's action must succeed regardless (as every current caller does). See
 [Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained; `SENT_STATUSES` and `startOfSiteDay` in `server/today.ts`, whose `emailsToday` gives the System status page its sent and bounced counts, list mail too). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained; `SENT_STATUSES` and `startOfSiteDay` in `server/today.ts`, whose `emailsToday` gives the System status page its sent and bounced counts, list mail too). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
 
 ## Tests
 
@@ -96,7 +96,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   check out), when email is set up, the context's driver in tests, Brevo refused without its key.
 - `shade/test/features/email/server/events.test.ts`: also the hourly run, tried again next hour when Brevo asks to
   wait.
-- Decision 0019 point 13: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
+- Decision 0018 point 13: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
   the provider's breaker is open), `shade/test/features/email/server/drivers/smtp.test.ts` (`judgeSmtp`).
 
 - `shade/test/features/email/server/email.test.ts`:
@@ -143,12 +143,12 @@ Facts the guide used to give, kept here for developers.
   registered by the team), else the language a contact with that address last used (`setContactLanguages`, registered
   by `business/contacts`), else the site's default language. User-account mails use the language of the page the user
   came from (`linkLanguage`). Either way the email's language that fits it, else the site's default, in the wording an
-  admin edited for it (decision 0010 point 30), else the default from the locale files. The admin's own texts in an
+  admin edited for it (decision 0013 point 23), else the default from the locale files. The admin's own texts in an
   alert (its title and lines, `errors/server/alerts.ts`, `plugin-manager/server/turn-off.ts`) stay English or Dutch
-  (decision 0018), Dutch when the tag fits `nl`.
+  (decision 0017), Dutch when the tag fits `nl`.
 - Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
   `https://api.brevo.com/v3/smtp/email`.
-- Retries (decision 0003 point 8): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
+- Retries (decision 0007 point 8): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
   message waits as a job of the `email.send` queue on the worker container role: five more tries, 1 minute apart and
   doubling, to an hour; after the sixth attempt `Failed`. The message (personal data) is only in the job, cleared once
   it is finished; an entry erased meanwhile is not sent. Column `email_log.attempts`. The test email is sent with
@@ -167,7 +167,7 @@ Facts the guide used to give, kept here for developers.
   `shade/features/email/admin/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
   `settings.update`.
 
-## Bounces and complaints (decision 0010 point 29)
+## Bounces and complaints (decision 0013 point 22)
 
 - `shade/kernel/ports.ts`: `EmailDriver.send` returns `SentEmail` (`messageId`, `rejected`) or nothing; the optional
   `parseEvent`, `confirmEvent` and `recentEvents`; `EmailEvent`, `EmailRejectedError` (a permanent refusal of every
@@ -206,9 +206,9 @@ Facts the guide used to give, kept here for developers.
   `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
 
-## Bulk mail (decision 0010 point 31; experimental)
+## Bulk mail (decision 0013 point 24; experimental)
 
-The lists themselves are the business layer's mailing lists (`shade/business/mailing-lists`, decision 0055 point 7.1),
+The lists themselves are the business layer's mailing lists (`shade/business/mailing-lists`, decision 0002 point 21.1),
 keyed to contacts; email sends their mail, blocks addresses and keeps erased people's objections.
 
 - `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only the
@@ -217,7 +217,7 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
 - `server/bulk-lists.ts`: the registry the lists plug into (`registerBulkLists`: `confirmedAmong` for the queue's retry,
   `endSubscriptions` for a hard bounce or a complaint, called by `recordSuppression`), `addressBlockedNow` (a block that
   stands now, as SQL for the Lists screen's counts) and `bulkSentPerPlugin` (the last 24 hours' bulk mail, for the cap).
-- `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0010 point 31.6). Erasing
+- `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0013 point 24.6). Erasing
   someone who unsubscribed or complained keeps an HMAC-SHA256 of the normalised address in `email_objections`, nothing else.
   The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in
   `provider_settings` (row `email-objections`), which `rotate-secrets` seals again with the providers' secrets: the hashes
@@ -226,7 +226,7 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
 - Tests: `shade/test/features/email/server/objections.test.ts` (erasure, import, rotation); the lists' own tests are in
   `shade/test/business/mailing-lists`.
 
-## Plugins' editable emails and address watchers (decision 0010 point 32; experimental)
+## Plugins' editable emails and address watchers (decision 0013 point 25; experimental)
 
 - `server/manifest.ts`: the manifest part `emailTemplates` (`PluginEmailTemplate`: `{ placeholders: [{ name, required? }] }`, `pluginEmailTemplates()`): checked at load (key, placeholders, nothing else, the `email` capability, no clash with core's ids). Its texts are in the plugin's `locales/<language>.json` (batch ES2): `emails.<key>.title`, `.description`, `.subject`, `.body` and `.samples.<name>`; `validateFolder` (`folderProblems`, so `shade-plugin build` and `loadPlugins`) asks for each in `en.json`, and refuses a file whose subject or body does not fit the placeholders.
 - `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a plugin's (`<plugin>.<key>`, only while the plugin is on); listing, editing, resetting and testing work for both; `composePluginEmail(ctx, key, language, values)` is the plugin's door (its own declaration only, every placeholder needs a value).

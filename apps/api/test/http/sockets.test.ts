@@ -20,8 +20,8 @@ import { testRuntimeOn } from '../testing/app.ts'
 import { signUpAccount } from '../testing/auth.ts'
 
 /*
- * Two-way connections with visitors (decision 0011 point 21), end to end: a real server on a free port, the real app, real
- * WebSocket clients. Each test is a row of 0011 point 21's threat model, or a point of the decision.
+ * Two-way connections with visitors (decision 0014 point 15), end to end: a real server on a free port, the real app, real
+ * WebSocket clients. Each test is a row of 0014 point 15's threat model, or a point of the decision.
  */
 
 const SITE = 'https://www.example.test'
@@ -65,7 +65,7 @@ const chat = definePlugin({
   ] }
 })
 
-describe('two-way connections with visitors (decision 0011 point 21)', () => {
+describe('two-way connections with visitors (decision 0014 point 15)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

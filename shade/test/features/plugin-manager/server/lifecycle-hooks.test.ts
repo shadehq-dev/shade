@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -10,7 +10,7 @@ import { listPluginBackups, setPluginEnabled, turnOffPlugin, uninstallPlugin } f
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The plugin's lifecycle hooks (decision 0007; C10, the sweep of capabilities and manifest parts without a test):
+ * The plugin's lifecycle hooks (decision 0011; C10, the sweep of capabilities and manifest parts without a test):
  * `onEnable` and `onDisable` run after a switch committed and never undo it; `onUninstall` runs with the backup safe,
  * and when it throws nothing is removed.
  */

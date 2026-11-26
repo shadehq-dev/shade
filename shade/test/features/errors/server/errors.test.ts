@@ -15,7 +15,7 @@ import { log } from '../../../../kernel/log.ts'
 import { permissionRefused } from '../../../../kernel/errors.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-// What a forwarder hears in `on` (decision 0051): the immediate event `errors.error.reported` written with each record.
+// What a forwarder hears in `on` (decision 0014): the immediate event `errors.error.reported` written with each record.
 let heard: { occurrence: string, count: number }[] = []
 subscribe('errors.error.reported', 'test.errors-heard', (_ctx, event) => {
   const { group, occurrence } = event.data as { group: { count: number }, occurrence: string }
@@ -24,7 +24,7 @@ subscribe('errors.error.reported', 'test.errors-heard', (_ctx, event) => {
 
 const HOUR = 60 * 60 * 1000
 
-describe('the error log (decision 0019)', () => {
+describe('the error log (decision 0018)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -72,7 +72,7 @@ describe('the error log (decision 0019)', () => {
     expect((await listErrors(context(admin), {}, now)).total).toBe(2)
   })
 
-  it('keeps a warning in a group of its own, an error by default, and lists either by level (decision 0019 point 2)', async () => {
+  it('keeps a warning in a group of its own, an error by default, and lists either by level (decision 0018 point 2)', async () => {
     const now = new Date('2026-10-18T10:30:00Z')
     const error = await recordError(context(), { source: 'api', error: sameError() }, now)
     const warning = await recordError(context(), { source: 'api', error: sameError(), level: 'warning' }, now)
@@ -167,7 +167,7 @@ describe('the error log (decision 0019)', () => {
     expect((await listErrors(context(admin), { source: 'api' })).items[0]).toMatchObject({ release: null })
   })
 
-  describe('plugins’ admin parts (decision 0009)', () => {
+  describe('plugins’ admin parts (decision 0012)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { listUpgrades, recordUpgrade, updateRebuildReason, type UpgradeRecord, type UpgradeReport } from '../../../kernel/upgrades/history.ts'
 
-describe('the upgrade history (decision 0002 point 6)', () => {
+describe('the upgrade history (decision 0004 point 6)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -64,7 +64,7 @@ describe('the upgrade history (decision 0002 point 6)', () => {
   })
 })
 
-describe('the rebuild after an update (decision 0002 point 5)', () => {
+describe('the rebuild after an update (decision 0004 point 5)', () => {
   const row = (over: Partial<UpgradeRecord> = {}): UpgradeRecord => ({
     id: 'row-1',
     shadeFrom: '0.1.0',

@@ -1,7 +1,7 @@
 import type { TeamOidcProvider } from './auth-common.ts'
 
 /*
- * SHADE's rule for an identity provider's address (decision 0006 point 18), apart from Better Auth: when a signed and
+ * SHADE's rule for an identity provider's address (decision 0009 point 10), apart from Better Auth: when a signed and
  * checked ID token's address may be taken as the team member's. Better Auth has verified the token (signature, issuer,
  * audience, expiry, nonce) before this runs.
  */

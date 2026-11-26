@@ -16,7 +16,7 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 /*
- * The entry events of the bus (decision 0051, P2b part 1): `entries.entry.saved`, `.published`, `.unpublished` and
+ * The entry events of the bus (decision 0014, P2b part 1): `entries.entry.saved`, `.published`, `.unpublished` and
  * `.deleted`, written in the transaction of each change, storing the version they are about (never the entry), with a
  * full view that reads that version and an external view without the fields' data.
  */
@@ -24,7 +24,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const text = (id: string, words: string) => ({ id, type: 'text', props: { text: words } })
 
-describe('entry events (decision 0051)', () => {
+describe('entry events (decision 0014)', () => {
   let test: TestDatabase
   let root: string
 

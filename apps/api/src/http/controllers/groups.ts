@@ -3,7 +3,7 @@ import { CreateTeamGroupInput, UpdateTeamGroupInput } from '@shadestack/core/sch
 import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
-/** Team groups (routes/api.ts: /api/team/groups; decision 0006 point 17). Admins only. */
+/** Team groups (routes/api.ts: /api/team/groups; decision 0010 point 19). Admins only. */
 export const index = async (c: Ctx) => c.json(await listTeamGroups(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createTeamGroup(c.var.ctx, await body(c, CreateTeamGroupInput)), 201)
 export const update = async (c: Ctx) => c.json(await updateTeamGroup(c.var.ctx, param(c, 'id'), await body(c, UpdateTeamGroupInput)))

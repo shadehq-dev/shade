@@ -4,9 +4,9 @@ import type { KeyOf } from './keys.ts'
 import { HIT } from './scripts.ts'
 
 /**
- * The counters port on Redis (`counter:<key>`). Rate limits count here (decision 0003 point 3), and a request waits for
+ * The counters port on Redis (`counter:<key>`). Rate limits count here (decision 0007 point 3), and a request waits for
  * its count. While the connection is down, a count fails at once instead of waiting for reconnection attempts (up to
- * seconds each): the caller refuses the request (decision 0006 point 7), so a lost Redis answers 503 quickly rather
+ * seconds each): the caller refuses the request (decision 0009 point 7), so a lost Redis answers 503 quickly rather
  * than holding every request open.
  */
 export function createCounters(client: Redis, key: KeyOf): Counters {

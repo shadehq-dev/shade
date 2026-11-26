@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
- * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0007), with
+ * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0011), with
  * AES-256-GCM under a key derived from the instance's APP_SECRET.
  *
- * Rotating APP_SECRET (decision 0003 point 12): the vault holds the current key and the previous ones
+ * Rotating APP_SECRET (decision 0007 point 12): the vault holds the current key and the previous ones
  * (`APP_SECRET_PREVIOUS`), for reading only. A value is sealed as `v2.<key id>.<iv>.<tag>.<data>`, the key id derived
  * from the secret that sealed it (`secretKeyId`), so the vault opens it with that key. A `v1` value (sealed before key
  * ids, `v1.<iv>.<tag>.<data>`) is tried with each key in turn: GCM refuses a wrong key, and there are only a few.
@@ -160,7 +160,7 @@ export function countOldSealed(vault: Vault, rows: readonly SealedRow[]): number
 }
 
 /**
- * Seals a table's stored values again with the current key (`rotate-secrets`, decision 0003 point 12): `page` reads
+ * Seals a table's stored values again with the current key (`rotate-secrets`, decision 0007 point 12): `page` reads
  * `limit` rows after `after` (by key, in order; null for the first page), and `write` stores a row's new values only
  * if they are still `before`, resolving to whether it did. Idempotent: a row whose values are all current is not
  * written. A value no key opens stays as it was (`unreadable`); a row that changed meanwhile is left (`skipped`):

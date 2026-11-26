@@ -9,7 +9,7 @@ import { contextFromSession } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
 
 /*
- * Who else has an entry open (routes/api.ts: /api/collections/:slug/:id/presence; decision 0010 point 24, realtime updates
+ * Who else has an entry open (routes/api.ts: /api/collections/:slug/:id/presence; decision 0014 point 11, realtime updates
  * on team members' screens). The entry editor sends a heartbeat (POST) every 10 seconds while it is open and visible,
  * says goodbye (DELETE) when it closes, and listens (GET with `text/event-stream`) for:
  * - `presence`: the other members who have it open, `{ others: [{ id, name }] }`, at once and whenever that changes;

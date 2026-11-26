@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { batchVersion, contractAfterShapeProblems, contractProblems, queuesAgain } from '../../../kernel/upgrades/data-migrations.ts'
 
-describe('the data migrations\' version rule (decision 0002 point 6.1)', () => {
+describe('the data migrations\' version rule (decision 0004 point 6.1)', () => {
   it('runs a task the database has not seen or holds at a lower version, and leaves a higher stored version alone', () => {
     expect(queuesAgain(1, undefined)).toBe(true)
     expect(queuesAgain(2, 1)).toBe(true)
@@ -17,7 +17,7 @@ describe('the data migrations\' version rule (decision 0002 point 6.1)', () => {
   })
 })
 
-describe('contractAfter (decision 0049 point 9.2)', () => {
+describe('contractAfter (decision 0002 point 9.2)', () => {
   const done = (id: string, version: number, state = 'done') => ({ id, version, state })
 
   it('is met by its migration done at that version or a later one', () => {

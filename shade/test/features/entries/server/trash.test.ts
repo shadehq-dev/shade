@@ -34,11 +34,11 @@ import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../te
 
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 
-describe('the trash (decision 0005 point 14)', () => {
+describe('the trash (decision 0008 point 14)', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
@@ -66,7 +66,7 @@ describe('the trash (decision 0005 point 14)', () => {
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const admin = () => context()
-  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0014), and paths' moves ask for theirs. */
   const settle = async (ctx: ServiceContext = admin()) => {
     for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
   }

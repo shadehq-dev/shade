@@ -14,7 +14,7 @@ import { VatRateChange, type VatRatesView } from '../shared/settings.ts'
 import { taxSettings, vatRates } from './tax.sql.ts'
 
 /*
- * The business's VAT rates (decision 0055 point 7.6; moved from commerce, V1a): the defaults (`EU_VAT_RATES`, dated
+ * The business's VAT rates (decision 0002 point 21.6; moved from commerce, V1a): the defaults (`EU_VAT_RATES`, dated
  * `EU_VAT_RATES_AS_OF`) unless the business set a rate of its own for a country and kind, now or from a date. A pending
  * rate is in force from 00:00 on its date in the site's time zone; plugins read the rates in force when they charge
  * (`vatRatesAt`), so a sale just after midnight gets the new rate. What was charged keeps its rates.

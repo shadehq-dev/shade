@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-/** The longest search text the API takes (decision 0005 point 12.5). */
+/** The longest search text the API takes (decision 0008 point 12.5). */
 export const SEARCH_MAX_LENGTH = 200
 /** The most hits a page holds, and the most a search reaches in all. */
 export const SEARCH_MAX_PER_PAGE = 50
@@ -46,7 +46,7 @@ export interface SearchResult {
   next: string | null
 }
 
-/** How a build of the search index from Settings is going (decision 0005 point 12.4). */
+/** How a build of the search index from Settings is going (decision 0008 point 12.4). */
 export interface SearchRebuildStatus {
   /** Whether any collection's build is still queued or running. */
   rebuilding: boolean

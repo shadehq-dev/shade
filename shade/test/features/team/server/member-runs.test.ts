@@ -9,10 +9,10 @@ import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { actAsTeamMember, endMemberRun, startMemberRun } from '../../../../features/team/server/member-runs.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// Work a team member starts in a trusted plugin's session route and the plugin finishes later as them (decision 0050
+// Work a team member starts in a trusted plugin's session route and the plugin finishes later as them (decision 0010
 // point 11). Integration tests against Postgres.
 
-describe('member runs (decision 0050 point 11)', () => {
+describe('member runs (decision 0010 point 11)', () => {
   let test: TestDatabase
   let member: typeof tables.teamMembers.$inferSelect
 

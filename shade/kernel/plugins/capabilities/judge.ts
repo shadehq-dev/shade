@@ -71,7 +71,7 @@ export function validateCapabilities(resolved: ResolvedCapabilities, trust: Plug
 }
 
 /**
- * The parts an untrusted plugin may have that need no capability (decision 0007; kept open, Dimitri, 16 November 2026):
+ * The parts an untrusted plugin may have that need no capability (decision 0011; kept open, Dimitri, 16 November 2026):
  * who it is, its declaration, its sandbox, its settings, health check and contributions.
  */
 export const UNTRUSTED_OPEN_PARTS: readonly string[] = ['name', 'version', 'description', 'shade', 'capabilities', 'sandbox', 'settings', 'health', 'contributes']
@@ -80,7 +80,7 @@ export const UNTRUSTED_OPEN_PARTS: readonly string[] = ['name', 'version', 'desc
 const CORE_LINE_PARTS: readonly string[] = ['server', 'schedules', 'processes', 'allowedSources', 'shares']
 
 /**
- * What an untrusted plugin may not have of its manifest's parts (decision 0007; batch B4a of decision 0049): trust is
+ * What an untrusted plugin may not have of its manifest's parts (decision 0011; batch B4a of decision 0002): trust is
  * one property of a capability (`CapabilityDefinition.untrusted`), so a part is its capabilities' to allow. A part is
  * allowed when it is open (`UNTRUSTED_OPEN_PARTS`), or when each capability it needs (the lines it gives,
  * `derivedCapabilities` of the part alone) is one an untrusted plugin may have, within its limits: a user route, a
@@ -128,7 +128,7 @@ export function capabilityProblems(plugin: ShadePlugin, trust: PluginTrustLevel,
  * (`personal: 'person'`) has a personal data source of the plugin's named after the capability (`personalData`).
  */
 export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities): string[] {
-  // Feature parts the kernel can't import (decision 0004): read as whatever the manifest holds.
+  // Feature parts the kernel can't import (decision 0003): read as whatever the manifest holds.
   const keys = (list: unknown) => new Set((Array.isArray(list) ? list : []).map((item: unknown) => (isPlainObject(item) ? item.key : undefined)))
   const kinds = keys('retention' in plugin ? plugin.retention : undefined)
   const sources = keys('personalData' in plugin ? plugin.personalData : undefined)

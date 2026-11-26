@@ -9,7 +9,7 @@ import { applyRateLimit } from '../middleware/protection.ts'
 import { requireAccountAbility, signedInAccount } from './plugins.ts'
 
 /**
- * The checks before a plugin's socket opens (decision 0011 point 21.2): the same as for a call to an account route, in this
+ * The checks before a plugin's socket opens (decision 0014 point 15.2): the same as for a call to an account route, in this
  * order, so a refused upgrade is an ordinary HTTP answer the page can read: the socket exists and its plugin, the live
  * feature and capability are on; the page's origin is the site's or another frontend's; the upgrade's rate limits; the
  * signed-in account and their ability; the plugin's own `topics`; and the open connections of this address. Only then the

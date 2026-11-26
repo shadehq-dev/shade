@@ -8,7 +8,7 @@ import type { Model } from './model.ts'
 import type { Translations } from './translations.ts'
 
 /*
- * Field rules of custom roles (decision 0006 point 16), as the entry services apply them: a hidden field is left out of
+ * Field rules of custom roles (decision 0010 point 18), as the entry services apply them: a hidden field is left out of
  * everything the admin's API reads, and a read-only or hidden field keeps what it holds on every write. Rules are per
  * top-level field: the fields inside a group, repeater or blocks field follow theirs. The content API (published
  * content) never applies them: they are about team members.

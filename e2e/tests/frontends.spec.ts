@@ -1,7 +1,7 @@
 import { expect, test } from '../test.ts'
 
 /*
- * Other frontends (decision 0017): an admin lists another site in the settings; its visitors may then call the
+ * Other frontends (decision 0016): an admin lists another site in the settings; its visitors may then call the
  * user routes (CORS), and removing it takes that away again.
  */
 test('lists another frontend whose visitors may use the visitor routes', async ({ page }) => {

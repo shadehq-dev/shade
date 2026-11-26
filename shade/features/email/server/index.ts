@@ -1,7 +1,7 @@
-// Email's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
+// Email's front door for other parts' server code (decision 0003). Grows as parts move off its internals.
 export { setContactLanguages, setEditorLanguages } from './editors.ts'
 export { isEmailConfigured, languageGroups, sendEmail, sendEmailInLanguages } from './email.ts'
-// Bulk mail for the mailing lists (decision 0055 point 7.1): they keep the lists, email sends, blocks and keeps objections.
+// Bulk mail for the mailing lists (decision 0002 point 21.1): they keep the lists, email sends, blocks and keeps objections.
 export { deliverEmail } from './email.ts'
 export { addressBlockedNow, bulkSentPerPlugin, registerBulkLists } from './bulk-lists.ts'
 export { countObjections, keepObjection, liftObjection, objectedAmong, objectionSince } from './objections.ts'

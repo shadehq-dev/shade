@@ -5,7 +5,7 @@ import { useBreakers } from '../../../../../kernel/breaker.ts'
 import type { OutboundRequest, OutboundSeams } from '../../../../../kernel/outbound.ts'
 
 /*
- * The Netlify driver against Netlify's documented purge API (decision 0017 point 11.5), on a fake Netlify at the
+ * The Netlify driver against Netlify's documented purge API (decision 0016 point 11.5), on a fake Netlify at the
  * network's seam: https://docs.netlify.com/platform/caching/ (POST /api/v1/purge with `site_id` and `cache_tags`; the
  * whole site without them; 429 past twice every 5 seconds), https://open-api.netlify.com/ (`purgeCache`: 202, 404 for
  * an unknown site) and https://docs.netlify.com/api/get-started/ (`Authorization: Bearer` with a personal access
@@ -30,7 +30,7 @@ const seams: OutboundSeams = {
 
 const purge = (request: Partial<PurgeRequest>) => netlify.purge({ cdnId: SITE, url: null, token: TOKEN }, { hosts: [], tags: [], urls: [], ...request }, seams)
 
-describe('the Netlify purge driver (decision 0017 point 11.5)', () => {
+describe('the Netlify purge driver (decision 0016 point 11.5)', () => {
   beforeEach(() => {
     useBreakers(null)
     calls.length = 0

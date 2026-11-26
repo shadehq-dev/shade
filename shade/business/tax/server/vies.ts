@@ -11,7 +11,7 @@ import { VatNumberCheckInput, type VatNumberCheck } from '../shared/settings.ts'
 import { taxSettings } from './tax.sql.ts'
 
 /*
- * Checking a VAT number in VIES (decision 0055 point 7.6, decision 0018 point 9): the European Commission's register of
+ * Checking a VAT number in VIES (decision 0002 point 21.6, decision 0002 point 25): the European Commission's register of
  * EU VAT numbers. An outside call, so the business's choice (decision 0001 point 10): off by default, switched on by an
  * admin on the VAT rates screen, made through the kernel's outbound path with tax's own breaker. Only the number goes:
  * its country code and the digits. When VIES does not answer (a timeout, an error, a member state's service down, the

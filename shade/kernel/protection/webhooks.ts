@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /*
- * Incoming webhook verification (decision 0049 point 9.9, batch C1). A provider's server calls a route of SHADE's;
+ * Incoming webhook verification (decision 0002 point 9.9, batch C1). A provider's server calls a route of SHADE's;
  * before anything parses the body, the call is checked in this order:
  * 1. the timestamp, against a replay window of five minutes either way (`WEBHOOK_TOLERANCE_MS`), for the schemes that
  *    sign one, so a captured request cannot be sent again later;

@@ -5,7 +5,7 @@ import type { ErasedPersonalData, PersonalData } from '../../shared/privacy'
 definePageMeta({ can: 'settings.update' })
 
 /**
- * Personal data of one person (decision 0018): look up an email address, see what SHADE and its plugins keep, hand
+ * Personal data of one person (decision 0017): look up an email address, see what SHADE and its plugins keep, hand
  * it over as a JSON file, and delete what may be deleted when the person asks. Admins only.
  */
 const { t, te } = useI18n()
@@ -43,7 +43,7 @@ function download() {
 }
 
 /*
- * Consent receipts (decision 0018 point 6): a visitor who was not signed in reads their receipt's reference in the
+ * Consent receipts (decision 0017 point 6): a visitor who was not signed in reads their receipt's reference in the
  * banner's settings; with it an admin finds what they chose, and deletes it when they ask. The banner's configurations
  * show what each choice was answering.
  */

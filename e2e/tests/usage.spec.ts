@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Usage limits (decision 0002 point 17): the Usage card in Settings shows each limit whoever runs the server set, as used of its
+ * Usage limits (decision 0004 point 15): the Usage card in Settings shows each limit whoever runs the server set, as used of its
  * maximum with a bar, and "no limit" for the others. Nothing on it can be changed: the limits are in the environment
  * (the test server sets team members and storage, e2e/server.ts).
  */

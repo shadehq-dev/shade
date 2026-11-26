@@ -1,10 +1,10 @@
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { forgetPluginEvents, isEventDataSchema, registerPluginEvent, type EventDataSchema } from './catalog.ts'
-// The manifest part `on` and the subscribe capability: plugins' subscriptions (decision 0051 point 5).
+// The manifest part `on` and the subscribe capability: plugins' subscriptions (decision 0014 point 5).
 import './plugin-subscriptions.ts'
 
 /*
- * The manifest part `emits` (decision 0051 points 2 and 9): the events a plugin publishes, each declared once, with
+ * The manifest part `emits` (decision 0014 points 2 and 9): the events a plugin publishes, each declared once, with
  * what it means, its data's shape and its external view. Other plugins hear them in `on`, webhooks send their external
  * view (each a line of the `webhooks` capability).
  */
@@ -28,7 +28,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The events it publishes (decision 0051): `{ 'order.paid': { description, data?, external?, personal? } }`, each
+     * The events it publishes (decision 0014): `{ 'order.paid': { description, data?, external?, personal? } }`, each
      * emitted with `emit(ctx, 'order.paid', subject, data)` in the transaction of its change, as `<plugin>.order.paid`.
      * Trusted plugins only.
      */

@@ -6,7 +6,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import '../../../../features/queue/server/manifest.ts'
 
 /*
- * The queue capability and the manifest part `jobs` (decision 0003 point 8.4): what the consent says, what asks again
+ * The queue capability and the manifest part `jobs` (decision 0007 point 8.4): what the consent says, what asks again
  * on an update, and what the loader refuses. Running jobs: plugin-jobs.test.ts.
  */
 

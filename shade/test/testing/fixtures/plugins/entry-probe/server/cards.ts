@@ -4,7 +4,7 @@ import type { ProbeCard } from '../shared/cards.ts'
 const asCard = (value: unknown): Partial<ProbeCard> => (value && typeof value === 'object' && !Array.isArray(value) ? value as Partial<ProbeCard> : {})
 
 /**
- * The fixture's field check (decision 0005), `entry-probe:card`: a card is `{ label, size }`; the label is trimmed and
+ * The fixture's field check (decision 0008), `entry-probe:card`: a card is `{ label, size }`; the label is trimmed and
  * the size is 1 unless given (1 to 3); a picture (`{ mediaId }`) is kept, anything else left out. A label is needed to
  * publish, not for a draft. Its changes are the card's, changed in the keys that differ, with its new label as its
  * words (and the language asked for, for the tests).

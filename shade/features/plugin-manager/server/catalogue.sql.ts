@@ -3,7 +3,7 @@ import { check, pgTable, smallint, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * The first-run plugin step, once an admin went through it or skipped it (decision 0007 point 10): one row, and the
+ * The first-run plugin step, once an admin went through it or skipped it (decision 0011 point 10): one row, and the
  * step doesn't ask again. No row: it asks while the catalogue has packages and no plugin is installed.
  */
 export const pluginSetup = pgTable('plugin_setup', {

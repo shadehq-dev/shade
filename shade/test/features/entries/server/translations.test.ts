@@ -62,7 +62,7 @@ describe('entries in other languages', () => {
     expect(generic.data).toMatchObject({ title: 'About' })
   })
 
-  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0014), and paths' moves ask for theirs. */
   const settle = async (ctx: ServiceContext = admin()) => {
     for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
   }

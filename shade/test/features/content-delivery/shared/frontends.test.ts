@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildHookProblem, FrontendInput } from '../../../../features/content-delivery/shared/frontends.ts'
 
 /*
- * The build hook's rule (decision 0017): strictly https. One function, `buildHookProblem` (`features/content-delivery/shared/build-hooks.ts`),
+ * The build hook's rule (decision 0016): strictly https. One function, `buildHookProblem` (`features/content-delivery/shared/build-hooks.ts`),
  * for the admin's form, this input schema and `postWebhook`.
  */
 

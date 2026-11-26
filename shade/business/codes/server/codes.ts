@@ -15,7 +15,7 @@ import {
 import { codes } from './codes.sql.ts'
 
 /*
- * Codes and signed links (decision 0055 point 7.8). An owner (a plugin, or core's own parts) issues a secret for one
+ * Codes and signed links (decision 0002 point 21.8). An owner (a plugin, or core's own parts) issues a secret for one
  * purpose and one subject, with an expiry and a use limit. Redeeming is one conditional update, so two redeems at once
  * never pass the limit. A refusal never says why: wrong, expired, used up and another owner's are all the same `null`.
  * - A link carries a token of 256 random bits (`issueLink`), in base64url.
@@ -23,7 +23,7 @@ import { codes } from './codes.sql.ts'
  *   owner's route limits how often it can be tried. Or its owner gives the text (`text`, a shop's `SUMMER25`): letters and
  *   digits, read back by case only. One text works for one subject of a purpose at a time.
  * - `releaseCode` gives a use back, for what used it and then did not happen (an order never paid).
- * A link that names the contact it was sent to confirms that contact when it is redeemed (decision 0053 point 6.3).
+ * A link that names the contact it was sent to confirms that contact when it is redeemed (decision 0002 point 24.3).
  *
  * Only a keyed hash of the secret is kept (HMAC-SHA256): a short typed code has too little entropy for a plain hash,
  * and with the key out of the database a dump cannot be used to check guesses. The key is derived once from APP_SECRET

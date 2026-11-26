@@ -6,7 +6,7 @@ import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
 import { EMAIL_TEMPLATES, emailTextIssues } from '../shared/templates.ts'
 
 /*
- * The email capability (decision 0008 point 1, decision 0010 point 7), registered by email, its provider: send email
+ * The email capability (decision 0011 point 11, decision 0013 point 4), registered by email, its provider: send email
  * through the instance's email provider. Untrusted plugins send only to the instance's admins (the bridge's
  * `email.admins`), never to other addresses. A plugin with it is switched on only once email is set up, and email
  * cannot be switched off while a plugin that is on needs it (provider settings, `CAPABILITY_SERVICE`). No manifest
@@ -24,7 +24,7 @@ registerCapability<Record<string, never>>({
 })
 
 /**
- * An email of a plugin an admin may edit (decision 0010 point 32): the placeholders it fills. Its texts are in the plugin's
+ * An email of a plugin an admin may edit (decision 0013 point 25): the placeholders it fills. Its texts are in the plugin's
  * locale files (`locales/<language>.json`, batch ES2): `emails.<key>.title` and `.description` (what admins call it on the
  * Messages screen, and when it is sent), `.subject` and `.body` (the wording that goes until an admin edits it, plain
  * text) and `.samples.<name>` (what fills the preview and the test email), each in `en.json` at least.
@@ -40,7 +40,7 @@ declare module '../../../kernel/plugins/define' {
     /**
      * The plugin's emails whose wording an admin may edit, by key (`order-confirmation`; lower case, digits and hyphens): their
      * id on the Messages screen is `<plugin>.<key>`, their texts `emails.<key>.…` in its locale files. The plugin writes one
-     * with `composePluginEmail`. Experimental (decision 0009 point 6). Needs the `email` capability.
+     * with `composePluginEmail`. Experimental (decision 0012 point 6). Needs the `email` capability.
      */
     emailTemplates?: Record<string, PluginEmailTemplate>
   }

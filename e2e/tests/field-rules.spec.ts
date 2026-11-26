@@ -2,9 +2,9 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Field rules of custom roles (decision 0006 point 16): an admin sets a field Hidden and another Read only for a role
+ * Field rules of custom roles (decision 0010 point 18): an admin sets a field Hidden and another Read only for a role
  * on the Roles screen; a member with that role doesn't see the first, can't change the second, and an API save that
- * tries to change it is refused. The posts are the entry-probe fixture's (decision 0013).
+ * tries to change it is refused. The posts are the entry-probe fixture's (decision 0012).
  */
 test('a custom role hides one field and makes another read only', async ({ page, browser }) => {
   const stamp = Date.now()

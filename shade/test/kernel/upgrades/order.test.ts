@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { upgradeInOrder, type UpgradeSteps } from '../../../kernel/upgrades/order.ts'
 
-describe('upgradeInOrder (decision 0002 point 6)', () => {
+describe('upgradeInOrder (decision 0004 point 6)', () => {
   /** Steps that write down when each runs; `fail` names one that throws. */
   const steps = (calls: string[], fail?: string): UpgradeSteps<{ name: string }> => {
     const step = <T>(name: string, value: T) => async () => {

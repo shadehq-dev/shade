@@ -27,7 +27,7 @@ const plugin = (sockets: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin
 
 afterEach(() => setUntrustedPlugins([]))
 
-describe('a plugin\'s sockets (decision 0011 point 21)', () => {
+describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   it('loads a valid socket of each kind of auth, and finds it by path with its params', () => {
     const sockets = [
       socket(),

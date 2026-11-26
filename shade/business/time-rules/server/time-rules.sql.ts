@@ -3,7 +3,7 @@ import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
 import type { TimeRules } from '../shared/time-rules.ts'
 
 /*
- * Time rules (decision 0055 point 7.4): a plugin's named rules for when something is open (appointments' hours, one
+ * Time rules (decision 0002 point 21.4): a plugin's named rules for when something is open (appointments' hours, one
  * per location), in the site's time zone. The plugin names them, as it names its holds' resources.
  */
 export const timeRules = pgTable('time_rules', {

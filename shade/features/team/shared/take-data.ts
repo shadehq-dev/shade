@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * The one way a copy of an instance's data leaves it (decision 0003 point 10): the shared inputs of the routes
+ * The one way a copy of an instance's data leaves it (decision 0007 point 10): the shared inputs of the routes
  * `/api/instance/data/:kind/…`, whatever the copy (`kind`: `backup`, `instance` or `audit`).
  */
 

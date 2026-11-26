@@ -3,7 +3,7 @@ import type { ReleaseFile, UpdatePreview } from '@shadestack/core/schema'
 import { previewLines, runUpdatePreview, type UpdatePreviewDeps } from '../../src/console/update-preview.ts'
 
 /*
- * `update-preview` (decision 0002 point 6, batch UP1): the update preview from the command line, from a release file or
+ * `update-preview` (decision 0004 point 6, batch UP1): the update preview from the command line, from a release file or
  * this image's own, and writing this image's release file for a release.
  */
 

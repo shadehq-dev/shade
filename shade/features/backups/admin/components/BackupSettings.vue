@@ -2,12 +2,12 @@
 import type { BackupOverview, BackupRunRow } from '../../shared/backups'
 
 /**
- * Settings card: how backups are doing and when they run (decision 0003 point 9). Shows when the last good backup and the last good
+ * Settings card: how backups are doing and when they run (decision 0007 point 9). Shows when the last good backup and the last good
  * restore rehearsal were, the recent runs with how each ended, and the two things an admin sets: when backups run (a cron
  * expression, in the site's time zone) and how many are kept. Saved on its own (PATCH /api/backups, audited). "Back up now" asks
  * the worker for a backup (POST /api/backups/run, audited); it waits while one runs. The bucket, its keys and the encryption
  * key stay in the environment. Shown to admins (`errors.read`); saving and backing up need `settings.update`; downloading a backup
- * (`BackupDownloads`, decision 0003 point 10) needs `backups.download`.
+ * (`BackupDownloads`, decision 0007 point 10) needs `backups.download`.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -213,7 +213,7 @@ const outcomeColor = (run: BackupRunRow) => (run.outcome === 'ok' ? 'success' : 
             </tbody>
           </table>
         </div>
-        <!-- Downloading a backup, still encrypted, after signing in again (decision 0003 point 10); admins only. -->
+        <!-- Downloading a backup, still encrypted, after signing in again (decision 0007 point 10); admins only. -->
         <BackupDownloads v-if="can('backups.download')" />
       </template>
 

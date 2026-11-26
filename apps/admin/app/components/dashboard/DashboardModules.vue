@@ -3,7 +3,7 @@ import type { DashboardModule } from '@shadestack/core/schema'
 import type { DashboardModuleDefinition } from '~/composables/useDashboardModules'
 
 /**
- * A dashboard layout on its 12-column grid (decision 0009 point 22): `small` 4 columns, `medium` 6, `wide` 12, every module full
+ * A dashboard layout on its 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12, every module full
  * width on narrow screens. Each module in a card with its label (the greeting without one); a plugin's with its label, inside its error
  * boundary (PluginPart), so a failing one leaves the dashboard working. It gets its settings as the prop `settings`.
  */

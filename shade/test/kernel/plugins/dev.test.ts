@@ -5,7 +5,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../testing/fixtures/plugins/${name}`, import.meta.url))
 
-describe('development mode: plugins from folders (decision 0007)', () => {
+describe('development mode: plugins from folders (decision 0011)', () => {
   it('reads SHADE_DEV_PLUGINS as folders relative to the repository', () => {
     expect(devPluginFolders('', '/repo')).toEqual([])
     expect(devPluginFolders(' ../shade-plugin-bookings , /abs/shop ', '/repo').map(path => path.replaceAll(String.fromCharCode(92), '/')))

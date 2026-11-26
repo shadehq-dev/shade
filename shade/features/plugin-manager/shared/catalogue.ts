@@ -2,7 +2,7 @@ import * as z from 'zod'
 import type { InstallPath, InstallSigner } from './install.ts'
 
 /*
- * The plugin catalogue (decision 0007 point 10): a folder the operator puts in the image (`SHADE_PLUGIN_CATALOGUE`)
+ * The plugin catalogue (decision 0011 point 10): a folder the operator puts in the image (`SHADE_PLUGIN_CATALOGUE`)
  * with plugin packages, one `<name>.json` each, and `purposes.json`, which says what a site may be for and which of
  * those packages each purpose preselects. A new instance's first-run step asks what the site is for from it; core
  * names no plugin, the catalogue does. Each chosen package then goes through the install path a manual upload takes,
@@ -43,7 +43,7 @@ export interface CataloguePackage {
   name: string
   version: string
   description: string
-  /** The plugins it requires (decision 0009): installed before it. */
+  /** The plugins it requires (decision 0012): installed before it. */
   requires: string[]
   /** Who signed it, as the install screen says it. */
   signer: InstallSigner['status']
@@ -72,7 +72,7 @@ export function preselectedPlugins(catalogue: Pick<PluginCatalogue, 'purposes' |
 }
 
 /**
- * The chosen packages in install order: each after the chosen ones it requires (decision 0009), otherwise as listed.
+ * The chosen packages in install order: each after the chosen ones it requires (decision 0012), otherwise as listed.
  * A requirement that isn't chosen is left to the install's own check, which names it.
  */
 export function installOrder(packages: readonly Pick<CataloguePackage, 'name' | 'requires'>[], chosen: readonly string[]): string[] {

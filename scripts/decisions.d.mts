@@ -24,5 +24,7 @@ export function unknownCitationsIn(checkout?: string, known?: Map<string, string
 export function submodulesOf(checkout?: string): string[]
 /** Each record's points: number → labels. */
 export function recordPoints(dir?: string): Map<string, Set<string>>
-/** Every point a checkout cites that its record no longer has. */
+/** Records' history appendices, which cite by the numbers of their day. */
+export const HISTORY: string
+/** Every point a checkout cites that its record no longer has (not in the history appendices). */
 export function missingPointsIn(checkout?: string, points?: Map<string, Set<string>>): string[]

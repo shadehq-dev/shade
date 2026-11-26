@@ -1,5 +1,5 @@
 /**
- * Exports an instance's content and settings from the command line (decision 0003 point 11.12): for a developer's machine
+ * Exports an instance's content and settings from the command line (decision 0007 point 11.12): for a developer's machine
  * (Shade Desk's pull) or another instance, loaded there with `import --content`. It holds no person and no secret.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/export.mjs`):

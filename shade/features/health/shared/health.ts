@@ -1,12 +1,12 @@
 /*
- * The health feature's shapes (decision 0004 point 20.6, decision 0019 point 13.10), browser-safe: each core feature's
+ * The health feature's shapes (decision 0003 point 20.6, decision 0018 point 13.10), browser-safe: each core feature's
  * health and the outside services SHADE stopped calling for a while, on the Plugins page beside the plugins' health.
  */
 import * as z from 'zod'
 import type { FeatureProblem, FeatureState } from '../../settings/shared/index.ts'
 
 /*
- * Each core feature's health, beside the plugins' (decision 0004, point 20.6): from `GET /api/features/health`. Measured the
+ * Each core feature's health, beside the plugins' (decision 0003, point 20.6): from `GET /api/features/health`. Measured the
  * same way as a plugin's, from the feature's schedules, queued jobs and the errors SHADE recorded for them.
  */
 
@@ -34,7 +34,7 @@ export interface FeatureHealth {
 }
 
 /**
- * An outside service SHADE has stopped calling for a while (decision 0019 point 13.10): a breaker that is not closed. The
+ * An outside service SHADE has stopped calling for a while (decision 0018 point 13.10): a breaker that is not closed. The
  * owner is a core feature (`payments`, `email`…) or `plugin:<name>`; the last failure a status or a reason only.
  */
 export interface OutsideService {

@@ -1,7 +1,7 @@
 import { defineCollection } from '../../../features/entries/shared/define.ts'
 
 /**
- * A collection whose entries hold personal data no plugin or program may reach (decision 0050 point 4): its actions
+ * A collection whose entries hold personal data no plugin or program may reach (decision 0010 point 4): its actions
  * carry the class `never-plugin`. Core has no built-in collection of its own, so the tests that check what stays with
  * admins register this one.
  */

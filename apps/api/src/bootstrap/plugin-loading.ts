@@ -30,7 +30,7 @@ export const NO_PLUGINS_AT_START: PluginsAtStart = { loadedPackages: {}, install
 
 /**
  * The plugins whose `contractAfter` names a data migration of their own that is not done at that version (decision
- * 0002 point 6.1), each with the first such problem; a plugin none of whose schema migrations ran (a first install)
+ * 0004 point 6.1), each with the first such problem; a plugin none of whose schema migrations ran (a first install)
  * has nothing to wait for. The database is read only when a plugin has marks.
  */
 export async function unmetContracts<P extends Pick<ShadePlugin, 'name' | 'version' | 'contractAfter'>>(db: Database, plugins: readonly P[]): Promise<{ plugin: P, problem: string }[]> {
@@ -51,7 +51,7 @@ function loadFailure(message: string): Error {
 }
 
 /**
- * The plugins to start: the installed server packages (decision 0007) and, in development, the folders of
+ * The plugins to start: the installed server packages (decision 0011) and, in development, the folders of
  * SHADE_DEV_PLUGINS, which join them or replace one of the same name. What is left out is said in the log and recorded
  * through `reportError`.
  */
@@ -75,7 +75,7 @@ export async function loadInstalledAndDevPlugins(
   for (const { plugin, dir } of dev) log.info(`development: ${plugin.name} ${plugin.version} from ${dir}`)
   const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
   const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
-  // A plugin whose `contractAfter` names a data migration of its own not done yet is left out (decision 0002 point
+  // A plugin whose `contractAfter` names a data migration of its own not done yet is left out (decision 0004 point
   // 6.1): installing refused it, so this is a development folder or a package stored before. Before its migrations run.
   const contracted = new Set<string>()
   for (const { plugin, problem } of await unmetContracts(db, withDev.plugins)) {
@@ -84,7 +84,7 @@ export async function loadInstalledAndDevPlugins(
     contracted.add(plugin.name)
   }
   // A plugin whose required plugins are missing, of another version, left out themselves or in a cycle is left out
-  // too (decision 0009), so the rest still start; the loader would refuse the whole set.
+  // too (decision 0012), so the rest still start; the loader would refuse the whole set.
   const met = withRequirementsMet(withDev.plugins.filter(plugin => !contracted.has(plugin.name)))
   for (const { plugin, problem } of met.leftOut) {
     await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
@@ -92,10 +92,10 @@ export async function loadInstalledAndDevPlugins(
   }
   const running = installed.filter(({ plugin }) => !unmet.some(entry => entry.name === plugin.name))
   for (const { plugin } of running) log.info(`installed package: ${plugin.name} ${plugin.version}`)
-  // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
+  // Deprecated names of the SDK they use (decision 0012): they still work; the log names the plugin to move.
   const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
   for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) log.warn(warning)
-  // Experimental manifest parts they set (decision 0009 point 6): they work, but may change in a minor version.
+  // Experimental manifest parts they set (decision 0012 point 6): they work, but may change in a minor version.
   for (const notice of pluginExperimentalNotices([...running, ...devLoaded])) log.info(notice)
   const dirs: Record<string, string> = { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs }
   // A folder's plugin is its plugin.ts, a package's its plugin.mjs (dev.ts, plugin-packages.ts).
@@ -105,7 +105,7 @@ export async function loadInstalledAndDevPlugins(
     leftOutPackages: Object.fromEntries([...skipped, ...refused, ...unmet].map(({ name, ...why }) => [name, why])),
     installedPackages: running.map(({ plugin, pkg }) => ({ plugin, pkg })),
     loadedPackages: Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version])),
-    // Their trust, as worked out at this start (decision 0007): signed or approved packages, and a folder replaces a
+    // Their trust, as worked out at this start (decision 0011): signed or approved packages, and a folder replaces a
     // package of the same name.
     pluginTrust: {
       ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),

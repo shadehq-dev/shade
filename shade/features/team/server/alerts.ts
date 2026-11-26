@@ -4,7 +4,7 @@ import { accountIds, audited, burst, FAILED_SIGN_IN_BURST, line, permissionRefus
 import { activeAdmins, teamMembersOf } from './directory.ts'
 import { registerAddressWatcher } from '../../email/server/index.ts'
 
-// The alert rules about the team (decision 0019; review foundation 9): read from the team's audit entries.
+// The alert rules about the team (decision 0018; review foundation 9): read from the team's audit entries.
 
 registerAlertRule({
   name: 'failed-sign-ins',
@@ -90,7 +90,7 @@ setTeamPeople({
   accountIdOf: async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null
 })
 
-// The team's own addresses (decision 0010 point 29.3): when one is blocked, the email-suppressed alert names the member.
+// The team's own addresses (decision 0013 point 22.3): when one is blocked, the email-suppressed alert names the member.
 registerAddressWatcher('team', async (db, addresses) => (await db.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers)
   .where(inArray(sql`lower(${teamMembers.email})`, [...addresses])))
   .map(member => ({ address: member.email.toLowerCase(), label: `the team member ${member.name}` })))

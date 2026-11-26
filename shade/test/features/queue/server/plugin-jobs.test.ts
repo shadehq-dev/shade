@@ -12,7 +12,7 @@ import { cancelPluginJob, enqueueJob, failedJobsOf } from '../../../../features/
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 
 /*
- * Plugins' jobs (decision 0003 point 8.4): declared in the manifest with their parameters in the queue capability, asked
+ * Plugins' jobs (decision 0007 point 8.4): declared in the manifest with their parameters in the queue capability, asked
  * for with `enqueueJob` in the plugin's change, run later as the plugin's own actor; one that gave up counts against it.
  */
 
@@ -34,7 +34,7 @@ const shop = definePlugin({
 })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Declares no queue' })
 
-describe('plugins\' jobs (decision 0003 point 8)', () => {
+describe('plugins\' jobs (decision 0007 point 8)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

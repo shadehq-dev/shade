@@ -21,14 +21,14 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 /**
  * App-wide error handler: ShadeError → status + `ApiErrorBody`; Hono's HTTPException (body limit,
  * malformed JSON) keeps its status; anything else is logged with the request id, recorded in the error log (decision
- * 0019: the request's id, method and path, never its query string, body, headers or address) and answered with a
+ * 0018: the request's id, method and path, never its query string, body, headers or address) and answered with a
  * generic 500 — never a stack trace. UNAVAILABLE (503, the server too busy, such as too many passwords waiting to be
  * checked) is the server's doing too: answered with its message and recorded the same way. A permission refusal
  * (`assertCan`) is counted for the actor, for the surge alert; a plugin acting as itself is counted for the plugin
- * instead, for the plugin refusal alert (decision 0008). None of it is waited for (all never throw): a slow or broken
+ * instead, for the plugin refusal alert (decision 0011). None of it is waited for (all never throw): a slow or broken
  * database must not hold up the answer.
  *
- * An outside service's open breaker (decision 0019 point 13.7), thrown as such or as a service's UNAVAILABLE around it, is
+ * An outside service's open breaker (decision 0018 point 13.7), thrown as such or as a service's UNAVAILABLE around it, is
  * answered 503 with `Retry-After` until the breaker's next try, and recorded nowhere: the breaker is doing its job.
  */
 /** When an UNAVAILABLE (503) was last reported: a flood of them is reported once a few seconds, not once a request. */
@@ -45,7 +45,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const report = () => {
     // The request's id is on the line (its async context); the route is its pattern, never the path with its ids.
     log.error('request failed', { method: c.req.method, route: c.req.routePath, error })
-    // A plugin route's error is the plugin's, counted in its health (decision 0010 point 23).
+    // A plugin route's error is the plugin's, counted in its health (decision 0013 point 19).
     const plugin = c.var.pluginAnswer?.plugin ?? null
     void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
   }
@@ -57,7 +57,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   }
   if (isShadeError(error)) {
     if (error.code === 'UNAVAILABLE' && isMaintenanceRefusal(error)) {
-      // Maintenance mode (decision 0002 point 16): chosen by an admin, so nothing to report; clients come back in two minutes.
+      // Maintenance mode (decision 0004 point 14): chosen by an admin, so nothing to report; clients come back in two minutes.
       c.header('Retry-After', String(MAINTENANCE_RETRY_AFTER_S))
     } else if (error.code === 'UNAVAILABLE') {
       // Reported at most once per interval: during the flood that causes them, a write per refused request would only
@@ -77,16 +77,16 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     const via = ctx?.via ?? 'api'
     // Recorded on the runtime's own database, never the request's transaction, so a refusal that rolls the request
     // back is still counted, and audited once an hour (plan F2).
-    // A plugin acting as itself is no account (decision 0008): anyone on the internet can make a public route try what
+    // A plugin acting as itself is no account (decision 0011): anyone on the internet can make a public route try what
     // its uses leave out, so it is recorded for its own alert, never for the accounts' one.
     if (action && plugin && runtime) void recordPermissionRefusal(runtime.db, { kind: 'plugin', plugin, action, reason, via })
-    // A program's token is no account either (decision 0002 point 14): it holds only what its declaration uses.
+    // A program's token is no account either (decision 0006 point 2): it holds only what its declaration uses.
     else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void recordPermissionRefusal(runtime.db, { kind: 'permission', actor, action, reason, via })
     const body: ApiErrorBody = {
       error: {
         code: error.code,
         message: error.message,
-        // By key too (decision 0004 point 19): the admin shows it in the editor's language, other clients read the message.
+        // By key too (decision 0003 point 19): the admin shows it in the editor's language, other clients read the message.
         ...(error.key ? { key: error.key, ...(error.params ? { params: error.params } : {}) } : {}),
         ...(error.issues ? { issues: error.issues } : {})
       }

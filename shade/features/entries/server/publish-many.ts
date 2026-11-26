@@ -64,7 +64,7 @@ const refusedAsNull = (error: unknown): null => {
 }
 
 /**
- * The publish items' prechecks (decision 0013), run before the transaction so slow checks (the website's accessibility
+ * The publish items' prechecks (decision 0012), run before the transaction so slow checks (the website's accessibility
  * check) hold no lock and no connection while they run; by key. An item whose prechecks failed is left out: in the
  * transaction its publish runs them again, and refuses as quickly.
  */
@@ -102,7 +102,7 @@ async function runItem(ctx: ServiceContext, item: PublishManyItem, note: string 
  *   (or `publish()` alone): every item as a savepoint, skipping what is already in the wanted state.
  * - VALIDATION (`entries.errors.nothingPublished`) when any item fails: one issue per failing item (`path` = its `key`,
  *   message `<title>: <reason>`), and nothing goes live.
- * - Rebuilds wait for the commit; the items' events are written in the transaction (decision 0051).
+ * - Rebuilds wait for the commit; the items' events are written in the transaction (decision 0014).
  */
 export async function publishMany(ctx: ServiceContext, items: PublishManyItem[], options: PublishManyOptions = {}): Promise<void> {
   if (!ctx.actor) throw unauthorized()

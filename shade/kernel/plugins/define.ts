@@ -14,7 +14,7 @@ import type { PluginProvides } from './calls.ts'
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
 
 /**
- * An action a plugin's own actor may be granted (decision 0008): a core action, a collection's
+ * An action a plugin's own actor may be granted (decision 0011): a core action, a collection's
  * (`collections.posts.read`) or one of the plugin's own. The loader refuses an unknown one, and one that stays with
  * admins (`CEILINGS.plugin`).
  */
@@ -32,7 +32,7 @@ export interface PluginRequest {
   headers: Record<string, string | undefined>
   ip: string | null
   /**
-   * The account, on account routes only (`auth: 'account'` or `{ account: '<ability>' }`, decision 0011): their account's id,
+   * The account, on account routes only (`auth: 'account'` or `{ account: '<ability>' }`, decision 0009): their account's id,
    * verified email address and account roles. Not an actor: `ctx.actor` is the plugin's own and an account holds no
    * permissions. Pass it to `ownedBy` to read only the account's own rows, and to `inScope` for the rows of the scopes
    * where their roles give an ability.
@@ -41,14 +41,14 @@ export interface PluginRequest {
 }
 
 /**
- * An account as a plugin's account route sees them (decision 0011). The email address is verified. `roles` are read from
+ * An account as a plugin's account route sees them (decision 0009). The email address is verified. `roles` are read from
  * the account's memberships on every request, never kept in the session, so a role taken away counts at once.
  */
 export interface PluginAccount {
   id: string
   email: string
   /**
-   * The account's roles this plugin can see (decision 0011): its own, by their short name (`host`), and the shared roles
+   * The account's roles this plugin can see (decision 0009): its own, by their short name (`host`), and the shared roles
    * of the plugins it requires, as `<plugin>:<role>`. Each with its scope (the id of a row of the role's scope table,
    * or null for a role without a scope) and every ability it gives, those of the roles it includes too, named the
    * same way (`bookings.read`; `appointments:bookings.read`).
@@ -56,7 +56,7 @@ export interface PluginAccount {
   roles: readonly PluginAccountRole[]
 }
 
-/** One of an account's roles, as a plugin sees it (decision 0011); see `PluginAccount.roles`. */
+/** One of an account's roles, as a plugin sees it (decision 0009); see `PluginAccount.roles`. */
 export interface PluginAccountRole {
   role: string
   scope: string | null
@@ -65,7 +65,7 @@ export interface PluginAccountRole {
 
 /**
  * Who may call a plugin route; see `PluginRoute.auth`. `{ account: '<ability>' }` is an account route that needs an ability
- * of the account's roles (decision 0011): one of the plugin's own (`bookings.manage`), or one a plugin it requires gives
+ * of the account's roles (decision 0009): one of the plugin's own (`bookings.manage`), or one a plugin it requires gives
  * through a shared role (`appointments:bookings.read`).
  */
 export type PluginRouteAuth = 'session' | 'token' | 'public' | 'account' | { account: string }
@@ -90,7 +90,7 @@ export function routeAuthKind(route: Pick<PluginRoute, 'auth'>): PluginRouteAuth
   return (typeof auth === 'object' && auth !== null ? 'account' : auth) as PluginRouteAuthKind
 }
 
-/** The ability an account route needs (decision 0011), as the manifest names it; null for every other route. */
+/** The ability an account route needs (decision 0009), as the manifest names it; null for every other route. */
 export function routeAccountAbility(route: Pick<PluginRoute, 'auth'>): string | null {
   const auth = route.auth as unknown
   if (!auth || typeof auth !== 'object') return null
@@ -98,17 +98,17 @@ export function routeAccountAbility(route: Pick<PluginRoute, 'auth'>): string | 
   return typeof ability === 'string' ? ability : null
 }
 
-/** An account route's rate limit when it declares none (decision 0011): 60 a minute per account. */
+/** An account route's rate limit when it declares none (decision 0009): 60 a minute per account. */
 export const DEFAULT_USER_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'account' } as const
 
 /**
  * Every account route's limit per IP, counted before the session is read and on top of the route's own limit
- * (decision 0011): 300 a minute, so callers without a session cannot make the API read sessions endlessly.
+ * (decision 0009): 300 a minute, so callers without a session cannot make the API read sessions endlessly.
  */
 export const ACCOUNT_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
 
 /**
- * A plugin's schedule (manifest part `schedules`, capability `schedule`; decision 0010 points 14 and 17): a short name
+ * A plugin's schedule (manifest part `schedules`, capability `schedule`; decision 0013 points 10 and 13): a short name
  * (`release-reservations`), when it runs, and the work. When it runs is one of:
  * - `intervalMs`: every so many milliseconds, due at the multiples of the interval since 1970 (`60_000` runs at the
  *   start of every minute);
@@ -140,12 +140,12 @@ export interface PluginRoute {
    * - `session`: team members (cookie), like core admin routes. The default.
    * - `token`: read-scope API token (the site build).
    * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
-   *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0008).
+   *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0011).
    *   Needs a `rateLimit`.
-   * - `account`: an account, signed in with a confirmed address (decision 0011), handed over as `request.account`; anyone else
-   *   gets 401. `{ account: '<ability>' }` also needs one of the account's roles to give that ability (decision 0011): 403
+   * - `account`: an account, signed in with a confirmed address (decision 0009), handed over as `request.account`; anyone else
+   *   gets 401. `{ account: '<ability>' }` also needs one of the account's roles to give that ability (decision 0009): 403
    *   otherwise, before the handler runs, read from the account's memberships on every request. The account is not an
-   *   actor: `ctx.actor` is the plugin's own (decision 0008), as on public routes. Only trusted plugins (server
+   *   actor: `ctx.actor` is the plugin's own (decision 0011), as on public routes. Only trusted plugins (server
    *   packages); the site's browser sends the session cookie, a request that changes something must come from the
    *   site's origin, and a request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A
    *   account `GET` route must never change anything: the account's browser sends the cookie when another site links to it.
@@ -162,7 +162,7 @@ export interface PluginRoute {
    */
   rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'account' }
   /**
-   * Session routes only, experimental (decision 0005 point 15; the import plugin's file): the largest request body in
+   * Session routes only, experimental (decision 0008 point 15; the import plugin's file): the largest request body in
    * bytes, a whole number up to `PLUGIN_ROUTE_MAX_BODY` (10 MB), instead of the API's default (`BODY_LIMIT_BYTES`, 1 MB).
    * A larger body is refused (413) before the handler runs.
    */
@@ -170,25 +170,25 @@ export interface PluginRoute {
   /** Require an `Idempotency-Key` header and replay stored responses for retries (a checkout). */
   idempotent?: boolean
   /**
-   * An incoming webhook (experimental, decision 0049 point 9.9): checked before the handler runs, over the raw body
+   * An incoming webhook (experimental, decision 0002 point 9.9): checked before the handler runs, over the raw body
    * (also in `request.rawBody`). See `PluginRouteWebhook`.
    */
   webhook?: PluginRouteWebhook
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, verifying by fetching back). */
   rawBody?: boolean
   /**
-   * Session routes only (experimental, decision 0049 point 8, D7): a signed-in team member's session, never an
-   * automation token, as core's own `personal` routes (decision 0006 point 12): a bulk export of personal data, such
+   * Session routes only (experimental, decision 0002 point 8, D7): a signed-in team member's session, never an
+   * automation token, as core's own `personal` routes (decision 0010 point 14): a bulk export of personal data, such
    * as a form's submissions as CSV. A request with an `Authorization` header gets 401.
    */
   personal?: true
   /**
    * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
-   * script they include (decision 0010). Otherwise the API's answers are same-origin.
+   * script they include (decision 0013). Otherwise the API's answers are same-origin.
    */
   crossOrigin?: boolean
   /**
-   * Public `GET` routes only: how long caches (the browser, a CDN, a proxy) may keep a 200 answer (decision 0010 point
+   * Public `GET` routes only: how long caches (the browser, a CDN, a proxy) may keep a 200 answer (decision 0013 point
    * 22). SHADE sets `Cache-Control` on every plugin route's answer, replacing the handler's own: `public,
    * max-age=<maxAgeSeconds>` (with `, stale-while-revalidate=<staleWhileRevalidateSeconds>` when given) on a 200 answer
    * that sets no cookie, `no-store` on everything else: other statuses, answers that set a cookie, and every route
@@ -198,7 +198,7 @@ export interface PluginRoute {
    */
   cache?: PluginRouteCache
   /**
-   * How a public or account route appears in the API's OpenAPI document (decision 0011), so frontends get types for
+   * How a public or account route appears in the API's OpenAPI document (decision 0009), so frontends get types for
    * it: a summary, and the schemas its handler parses the query and body with. Only described; the handler still
    * parses.
    */
@@ -206,20 +206,20 @@ export interface PluginRoute {
   /**
    * Public and account routes only: what the route answers, as a schema of what a page can show (objects, lists, text,
    * URLs, numbers, on/off, each maybe nothing; `answers.ts`). A client island may then keep the answer in an answer
-   * state, its bindings checked when the page is saved and offered by the website editor (decision 0014). SHADE checks
+   * state, its bindings checked when the page is saved and offered by the website editor (decision 0015). SHADE checks
    * every answer against it before sending it, and sends what it parsed (an object's unknown keys left out); an answer
    * that doesn't fit is an error (500, in the error log), never sent. Times and prices go out written in the visitor's
    * language.
    */
   answer?: z.ZodType
   /**
-   * Public and account `GET` routes with an `answer` only (decision 0010 point 24): the topic of this request's answer
+   * Public and account `GET` routes with an `answer` only (decision 0014 point 11): the topic of this request's answer
    * (`order:<id>`), or nothing when it has none. A page that keeps the answer (a client island's call with
    * `repeat.realtime`) listens at the route's own address for server-sent events, and asks again as soon as the plugin
    * says the topic changed (`sendRealtimeUpdate`). Before a stream opens the route runs as for any call (its rate limit,
    * auth and handler), so only someone who may read the answer listens; an update says only "ask again", never what
    * changed. A topic is 1 to 200 letters, digits and `:._-`. Not with `cache`. Gives the plugin the `realtime`
-   * capability (its updates channel; decision 0049 point 9.1).
+   * capability (its updates channel; decision 0002 point 9.1).
    */
   realtime?: (request: PluginRequest) => string | null | undefined
   /**
@@ -233,7 +233,7 @@ export interface PluginRoute {
  * Manifest of an extension plugin. The core parts are declared here; the parts a feature owns (settings,
  * collections, data sources, publish checks, MCP tools, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
- * added by that feature's `manifest.ts` (module augmentation, decision 0004), which also checks and registers
+ * added by that feature's `manifest.ts` (module augmentation, decision 0003), which also checks and registers
  * them. See shade-docs: content/4.developers/3.plugins/2.manifest.md.
  */
 export interface ShadePlugin<N extends string = string> {
@@ -243,13 +243,13 @@ export interface ShadePlugin<N extends string = string> {
   version: string
   description: string
   /**
-   * The SHADE versions it works with (decision 0007), e.g. `^0.1.0`: the loader refuses it on any other. Required for
+   * The SHADE versions it works with (decision 0011), e.g. `^0.1.0`: the loader refuses it on any other. Required for
    * server packages; plugins in the image may leave it out while they move with core.
    */
   shade?: string
 
   /**
-   * Other plugins it builds on (decision 0009), by name, each with the versions it works with, within one major version
+   * Other plugins it builds on (decision 0012), by name, each with the versions it works with, within one major version
    * of it: an exact version (`1.2.0`), a caret (`^1.2.0`; for 0.x within the minor, as npm has it) or a tilde range
    * (`~1.2.0`), such as `{ website: '^1.0.0' }`; never `*`, an open end (`>=1.0.0`) or a range across major versions,
    * so a patch or minor release of `website` needs no new release of this plugin. The loader refuses it while one of them is missing or of another version, loads them
@@ -260,21 +260,21 @@ export interface ShadePlugin<N extends string = string> {
   requires?: Readonly<Record<string, string>>
 
   /**
-   * What it offers the plugins that require it (decision 0009). `collections`: its own collections whose actions
+   * What it offers the plugins that require it (decision 0012). `collections`: its own collections whose actions
    * another plugin's `uses` may list, when that plugin requires this one; the rest of its collections stay its own.
-   * `accountRoles` (shared roles, decision 0011): its own account roles whose abilities the account routes and `inScope` of a
+   * `accountRoles` (shared roles, decision 0009): its own account roles whose abilities the account routes and `inScope` of a
    * plugin that requires it may check; giving and taking them stays with this plugin. Signed and shown on the consent
    * screen; an update that shares more asks again. Any other key is refused.
    */
   shares?: { collections?: readonly string[], accountRoles?: readonly string[] }
   /**
-   * Calls it offers the plugins that require it (decision 0053 point 3, D8; experimental): typed functions by name,
+   * Calls it offers the plugins that require it (decision 0012 point 25, D8; experimental): typed functions by name,
    * each with a Zod input and answer (`definePluginCalls`). A caller reaches them with `callPlugin`; trusted plugins
    * only. Its contract (the schemas) is published from a browser-safe entry of its package, for the callers.
    */
   provides?: PluginProvides
   /**
-   * What it hands other plugins, by their name and the key they accept (decision 0009, `contributions.ts`): plain JSON,
+   * What it hands other plugins, by their name and the key they accept (decision 0012, `contributions.ts`): plain JSON,
    * such as `{ website: { starters: [...] } }`, the components it gives the website editor. Counted only while the
    * other plugin is installed and on, and checked against that plugin's `accepts` when read; never a requirement. At
    * most 256 KB in all. Untrusted plugins may contribute too.
@@ -292,13 +292,13 @@ export interface ShadePlugin<N extends string = string> {
   onDisable?: (ctx: ServiceContext) => Promise<void>
 
   /**
-   * Called when an admin uninstalls the plugin (decision 0007): after the backup, before its data and settings are
+   * Called when an admin uninstalls the plugin (decision 0011): after the backup, before its data and settings are
    * removed, inside the same transaction (`ctx.db` is it). For cleaning up what core doesn't know about (a webhook
    * at an outside service, files). Throwing stops the uninstall; nothing is removed then.
    */
   onUninstall?: (ctx: ServiceContext) => Promise<void>
   /**
-   * Seals the plugin's own sealed values again when the operator rotates APP_SECRET (`rotate-secrets`, decision 0003
+   * Seals the plugin's own sealed values again when the operator rotates APP_SECRET (`rotate-secrets`, decision 0007
    * point 12); trusted plugins only. For what it keeps in its own tables with `ctx.vault.seal`: `ctx.vault.isCurrent(value)`
    * says whether a value is sealed with the current key, and `ctx.vault.reseal(value)` gives it sealed with that key (the
    * same string when it already is). Runs as the plugin, whether it is on or off, and again on every run of the
@@ -307,7 +307,7 @@ export interface ShadePlugin<N extends string = string> {
    */
   onSecretsRotated?: (ctx: ServiceContext) => Promise<number>
   /**
-   * Checks before the plugin is switched off (decision 0007): open business it knows about. `block` stops the
+   * Checks before the plugin is switched off (decision 0011): open business it knows about. `block` stops the
    * switch (bookings in the next 24 hours), `warn` is shown in the impact report (unpaid orders).
    */
   guards?: (ctx: ServiceContext) => Promise<PluginGuard[]>
@@ -336,7 +336,7 @@ export interface ShadePlugin<N extends string = string> {
 
   permissions?: {
     /**
-     * Every action the plugin checks, with its classes (decision 0050 point 4): what may never hold it (`admin`,
+     * Every action the plugin checks, with its classes (decision 0010 point 4): what may never hold it (`admin`,
      * `in-person`, `reauth`, `never-plugin`, `never-ai`; `[]` for none). Each must also be declared in
      * `ActionRegistry` (declaration merging).
      */
@@ -353,7 +353,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   /**
-   * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
+   * What the plugin's own actor may do (decision 0011): the core actions, collections' actions (core's and its own,
    * never another plugin's) and its own actions its schedules, its public and account routes and the
    * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
    * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
@@ -365,17 +365,17 @@ export interface ShadePlugin<N extends string = string> {
   uses?: readonly PluginUse<N>[]
 
   /**
-   * Set only for untrusted plugins (decision 0007), by the code that builds them from their sandbox package:
+   * Set only for untrusted plugins (decision 0011), by the code that builds them from their sandbox package:
    * they run in the sandbox, with what the admin consented to. `validatePlugin` refuses it on a trusted plugin.
    */
   sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string, stoppedReason?: string | null, signedBy?: string | null }
 
   /**
    * Schedules: timed work (e.g. releasing expired stock reservations), each with a short name and an interval or a
-   * cron expression (`PluginSchedule`). Trusted plugins only. Run by the worker container role only (decision 0002
+   * cron expression (`PluginSchedule`). Trusted plugins only. Run by the worker container role only (decision 0004
    * point 3), on one worker per due time, never overlapping with itself; each run is one transaction with a
    * ServiceContext with `via: 'cli'` and the plugin's own actor, which may do what `uses` lists and nothing more
-   * (decision 0008). `signal` aborts when the run's lease is lost (another worker may then run it): the run's
+   * (decision 0011). `signal` aborts when the run's lease is lost (another worker may then run it): the run's
    * transaction is rolled back, so stop early and keep the work idempotent.
    */
   schedules?: PluginSchedule[]
@@ -389,7 +389,7 @@ export interface ShadePlugin<N extends string = string> {
   allowedSources?: { site?: ContentSources, admin?: ContentSources }
 
   /**
-   * What the plugin may do (decision 0008 point 1): each capability required (the default) or optional, with its
+   * What the plugin may do (decision 0011 point 11): each capability required (the default) or optional, with its
    * parameters, such as `{ http: {}, email: {}, network: { hosts: ['api.example.com'] } }`. Strict: a capability or
    * parameter SHADE doesn't know is refused. Each capability is allowed for trusted plugins, untrusted ones or both;
    * the loader refuses a required one the plugin's trust doesn't allow. `shade-plugin build` refuses a manifest whose
@@ -400,7 +400,7 @@ export interface ShadePlugin<N extends string = string> {
    */
   capabilities?: PluginCapabilities
   /**
-   * Processes (decision 0010 point 16): long-running work, such as a connection the plugin keeps open. Trusted plugins
+   * Processes (decision 0013 point 12): long-running work, such as a connection the plugin keeps open. Trusted plugins
    * only. Each `{ name, run(ctx, signal) }` runs on the worker container role only, in a worker thread of its own with
    * a heap limit, as the plugin's own actor (what `uses` lists, nothing more), until `signal` aborts; ending or
    * throwing before that is a crash: it starts again with backoff (1 s doubling to 5 min), and is marked failed after
@@ -411,7 +411,7 @@ export interface ShadePlugin<N extends string = string> {
    */
   processes?: readonly PluginProcess[]
   /**
-   * Thread tasks (decision 0010 point 26): work a trusted plugin runs in a worker thread with a time and a memory
+   * Thread tasks (decision 0013 point 21): work a trusted plugin runs in a worker thread with a time and a memory
    * budget, so it never holds up the API (the website's accessibility check). Trusted plugins only. Each is a function
    * of plain data that returns plain data (both cross to the thread and back as structured clones), started with
    * `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })`: the thread loads the plugin's entry, runs the task and
@@ -419,7 +419,7 @@ export interface ShadePlugin<N extends string = string> {
    */
   threadTasks?: Readonly<Record<string, PluginThreadTask>>
   /**
-   * The plugin's own health check (decision 0010 point 23), for what only it knows, such as an expired provider key:
+   * The plugin's own health check (decision 0013 point 19), for what only it knows, such as an expired provider key:
    * `(ctx, signal) => Promise<{ ok, note? }>`. The worker calls it every 5 minutes as the plugin's own actor, with a
    * 10 s limit (`signal` aborts then); no answer in time, or throwing, counts as unhealthy. The Plugins page shows it
    * beside what SHADE measures itself (its processes, schedules and errors). Not a capability. An untrusted plugin
@@ -429,24 +429,24 @@ export interface ShadePlugin<N extends string = string> {
 }
 
 /**
- * A plugin's own health check (decision 0010 point 23): `ok` and an optional note for the Plugins page. SHADE measures
+ * A plugin's own health check (decision 0013 point 19): `ok` and an optional note for the Plugins page. SHADE measures
  * the rest of a plugin's health itself; this is only what the plugin alone knows.
  */
 export type PluginHealthCheck = (ctx: ServiceContext, signal: AbortSignal) => Promise<{ ok: boolean, note?: string }>
 
 /**
- * A plugin's thread task (decision 0010 point 26): its input as plain data, and what it returns (or resolves to) as
+ * A plugin's thread task (decision 0013 point 21): its input as plain data, and what it returns (or resolves to) as
  * plain data. It runs in a worker thread of its own, without SHADE's context: what it needs comes in its input.
  */
 export type PluginThreadTask = (input: unknown) => unknown
 
 /**
- * How long a public `GET` route's answer may be cached (`PluginRoute.cache`, decision 0010 point 22): SHADE sets
+ * How long a public `GET` route's answer may be cached (`PluginRoute.cache`, decision 0013 point 18): SHADE sets
  * `Cache-Control: public, max-age=…, stale-while-revalidate=…` from it on 200 answers that set no cookie, and drops
  * the plugin's own cache headers.
  */
 /**
- * How an incoming webhook route is checked (experimental, decision 0049 point 9.9; `kernel/protection/webhooks.ts`): the
+ * How an incoming webhook route is checked (experimental, decision 0002 point 9.9; `kernel/protection/webhooks.ts`): the
  * scheme (`hmac` with its `header` and maybe `deliveryIdHeader`, Stripe's `stripe`, or Standard Webhooks' `standard`),
  * the timestamp within five minutes for the schemes that sign one, then the signature with `secret` or, while the
  * provider rotates, `previousSecret`: each names one of the plugin's secret settings (`settings.secrets`, sealed in the
@@ -462,11 +462,11 @@ export interface PluginRouteCache {
   staleWhileRevalidateSeconds?: number
 }
 
-/** The longest a route's `cache` may keep an answer, fresh or stale: a day (decision 0010 point 22). */
+/** The longest a route's `cache` may keep an answer, fresh or stale: a day (decision 0013 point 18). */
 export const MAX_ROUTE_CACHE_SECONDS = 86_400
 
 /**
- * What is wrong with a route's `cache` (decision 0010 point 22): only on public `GET` routes, as
+ * What is wrong with a route's `cache` (decision 0013 point 18): only on public `GET` routes, as
  * `{ maxAgeSeconds, staleWhileRevalidateSeconds? }`, each a whole number of seconds from 1 to a day. One check for
  * trusted plugins (the loader) and untrusted ones (the sandbox package's schema).
  */
@@ -489,7 +489,7 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
 /** A realtime topic (`PluginRoute.realtime`, `sendRealtimeUpdate`, a socket's topics): 1 to 200 letters, digits and `:._-`. */
 export const REALTIME_TOPIC = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/
 
-/** What is wrong with a route's `realtime` (decision 0010 point 24): a function, on a public or account GET route with an answer and no cache. */
+/** What is wrong with a route's `realtime` (decision 0014 point 11): a function, on a public or account GET route with an answer and no cache. */
 export function routeRealtimeProblems(route: { method: string, auth?: unknown, answer?: unknown, cache?: unknown }, realtime: unknown): string[] {
   if (realtime === undefined) return []
   if (typeof realtime !== 'function') return ['realtime must be a function of the request that gives its topic']

@@ -5,7 +5,7 @@ import { forgetPluginSubscriptions, subscribe, type ShadeEvent } from '../../eve
 import { realtimeChannel } from './updates.ts'
 
 /*
- * Events as realtime updates (decision 0051 point 6): a plugin maps events to the topics of its routes in its `realtime`
+ * Events as realtime updates (decision 0014 point 6): a plugin maps events to the topics of its routes in its `realtime`
  * part (`events: { 'commerce.order.paid': event => `order:${event.subject.id}` }`), and each such event tells the pages
  * that keep those topics to ask again. An immediate subscription, right after the commit: an update says only "ask
  * again", so a lost one is put right by the pages' own repeat. The direct `sendRealtimeUpdate` stays for what is no

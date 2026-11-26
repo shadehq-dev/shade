@@ -9,7 +9,7 @@ export interface QueueStatus {
 }
 
 /**
- * The System status page (decision 0019 point 11.8): one collector's answer, the numbers an admin (and later the fleet
+ * The System status page (decision 0018 point 11.8): one collector's answer, the numbers an admin (and later the fleet
  * view's status endpoint) reads to see whether the instance is well. Nothing about content, people, settings or secrets.
  */
 export interface SystemStatus {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * "Maintenance mode is on" (decision 0002 point 16.2): on every screen while it is on, for admins, who are the only ones
+ * "Maintenance mode is on" (decision 0004 point 14.2): on every screen while it is on, for admins, who are the only ones
  * the API still serves; with who switched it on and since when, the message visitors get, and the switch. Asks
  * `GET /api/maintenance` on opening, every 30 seconds and when the window gets focus. A team member the API refuses
  * meanwhile goes to the "back soon" screen.

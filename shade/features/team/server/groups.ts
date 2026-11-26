@@ -11,7 +11,7 @@ import { CreateTeamGroupInput, UpdateTeamGroupInput, type TeamGroup } from '../s
 import { teamGroupMembers, teamGroups } from './groups.sql.ts'
 
 /*
- * Team groups (decision 0006 point 17): named sets of team members, made by admins (`team.manage`) on the Team screen. A
+ * Team groups (decision 0010 point 19): named sets of team members, made by admins (`team.manage`) on the Team screen. A
  * member may be in several. An entry belongs to its creator's groups when it is made (the entries part keeps them), and
  * a custom role may limit what its members change to their groups' entries. Deleting a group takes it off every member
  * and every entry (the foreign keys cascade).

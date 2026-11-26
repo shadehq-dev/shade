@@ -13,7 +13,7 @@ test.describe('login', () => {
     const logo = page.getByRole('img', { name: 'SHADE' })
     await expect(logo).toHaveAttribute('src', /^\/brand\/shade-logo-(ink|white)\.svg$/)
     await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
-    // The sign-in screen meets WCAG 2.1 AA (decision 0016 point 10).
+    // The sign-in screen meets WCAG 2.1 AA (decision 0015 point 44).
     await expectAccessible(page)
   })
 
@@ -48,7 +48,7 @@ test.describe('login', () => {
     await expectAccessible(page)
   })
 
-  test('offers the identity providers the operator set, goes to the one chosen, and says once when it refused (decision 0006 point 18)', async ({ page }) => {
+  test('offers the identity providers the operator set, goes to the one chosen, and says once when it refused (decision 0009 point 10)', async ({ page }) => {
     // The test instance has none set: the API's answers stand in for an instance with Keycloak, editors made to use it.
     // The sign-in itself, through to Better Auth's callback, is apps/api/test/flows/team-oidc.test.ts.
     await page.route('**/api/auth/providers', route => route.fulfill({ json: { providers: ['keycloak'], required: true } }))

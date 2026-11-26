@@ -9,7 +9,7 @@ import { isEuCountry, type EuCountry } from '../../locations/shared/index.ts'
 import { Quarter, type OssLine, type OssReport } from '../shared/settings.ts'
 
 /*
- * The One-Stop-Shop split (decision 0055 point 7.6, decision 0018 point 9): per quarter, the VAT charged at other EU
+ * The One-Stop-Shop split (decision 0002 point 21.6, decision 0002 point 25): per quarter, the VAT charged at other EU
  * countries' rates to consumers there, per country and rate, as the business declares it in its One-Stop-Shop return.
  * SHADE files nothing: the report is for the business's bookkeeper. Plugins that sell feed it (the manifest part
  * `taxSales`): each gives its sales and refunds of the period charged at another EU country's VAT, and the report adds
@@ -49,7 +49,7 @@ function quarterDays(quarter: string): { first: string, next: string } {
   return { first, next }
 }
 
-/** The report's currency: SHADE sells in one currency, the euro (decision 0055, Rejected alternatives). */
+/** The report's currency: SHADE sells in one currency, the euro (decision 0002, Rejected alternatives). */
 const CURRENCY = 'EUR'
 
 /**

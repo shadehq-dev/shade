@@ -5,7 +5,7 @@ import { publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } fro
 import type { PluginSignatureStatus } from '../shared/untrusted.ts'
 
 /*
- * Signed sandbox packages and server packages (decision 0007, points 5 and 7): an Ed25519 signature over the file
+ * Signed sandbox packages and server packages (decision 0011, points 5 and 7): an Ed25519 signature over the file
  * without its `signature`, as canonical JSON. An instance trusts the public keys in its own configuration
  * (`SHADE_TRUSTED_PLUGIN_KEYS`), by name. Node's own crypto: no dependency, no registry, no external service. The canonical
  * JSON (`kernel/canonical-json.ts`) and the check of a signature (`kernel/plugins/signing.ts`) are the kernel's, which `trustOf` uses too.

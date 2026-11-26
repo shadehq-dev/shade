@@ -10,7 +10,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 - `shade/features/webhooks/shared/webhooks.ts`: `WebhookEndpointInput` (an https `url`, 1 to 100 `events` as
   `<plugin>.<event>`, `description`, `enabled`) and the types `WebhookEvent`, `WebhookEndpoint`,
   `WebhookEndpointCreated` (with the `secret`, once), `WebhookDelivery`, `WebhookDeliveryPage`.
-- `shade/features/webhooks/server/webhooks.ts` (foundation, decision 0010 point 20):
+- `shade/features/webhooks/server/webhooks.ts` (foundation, decision 0013 point 16):
   - `listWebhookEvents`, `listWebhookEndpoints`, `createWebhookEndpoint` (a new `whsec_…` secret sealed with the
     vault, given back once), `updateWebhookEndpoint` (locks the row; `baseUpdatedAt`, the `updatedAt` the form
     loaded, refuses a change over a newer one with CONFLICT `common.errors.changedMeanwhile`; NOT_FOUND once it is
@@ -18,7 +18,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     `resendWebhookDelivery` (only a `failed` one: back to `queued` with a new job; CONFLICT otherwise), all
     `plugins.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
     event no plugin that is on declares is VALIDATION.
-  - The adapter (decision 0051): `subscribeAll('webhooks.send', …)` hears every catalog event with an external view,
+  - The adapter (decision 0014): `subscribeAll('webhooks.send', …)` hears every catalog event with an external view,
     on the worker, in that view. Per event: a plugin's only while it declares the `webhooks` capability (skipped
     optional: none; a check that fails for any other reason is thrown, so the event is tried again, never dropped);
     `entries.entry.saved` (`externalOptIn`) only for addresses with `sendDrafts`. One `queued` row
@@ -28,7 +28,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     `personal`; an address with a drafts event and no `sendDrafts` is VALIDATION `webhooks.errors.draftsNotAsked`.
   - The delivery machine is `shade/kernel/deliveries.ts`, shared with channels: `claimDelivery` (a `queued` delivery, or one cut off while `sending` for longer than `SENDING_CUT_OFF_MS`, becomes `sending` with its try counted), `settleTry` (through `settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`), `giveUpDelivery` (the queue's last word), `deliveryPage` (the log) and `shownStatus` (a delivery cut off shows as `queued`). A try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
-    message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0019 point 13: while the address's host has its
+    message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0018 point 13: while the address's host has its
     breaker open nothing is sent, the delivery goes back to `queued` with its try not counted and the job waits;
     `kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
     `webhookRedirectMessage` of `kernel/webhook-addresses.ts`: a redirect is never followed, and says where it points in a webhook's words); a failed
@@ -60,11 +60,11 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0004 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0003 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0003 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 
-- Decision 0019 point 13: `shade/test/features/webhooks/server/webhooks.test.ts` (a delivery waits while its host's breaker is
+- Decision 0018 point 13: `shade/test/features/webhooks/server/webhooks.test.ts` (a delivery waits while its host's breaker is
   open: queued, not counted, nothing in the error log or the plugin's health).
 
 - `shade/test/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change

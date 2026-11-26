@@ -1,6 +1,6 @@
-// The alert rule its approvals and revocations raise (decision 0019), registered as the API loads this part.
+// The alert rule its approvals and revocations raise (decision 0018), registered as the API loads this part.
 import './alerts.ts'
-// What the programs keep about people, found and erased through the host (decisions 0018, 0002 point 14; step H5).
+// What the programs keep about people, found and erased through the host (decisions 0017, 0006 point 2; step H5).
 import './kept-data.ts'
 import { asc, eq } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
@@ -18,7 +18,7 @@ import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
 import { programs } from './programs.sql.ts'
 
 /*
- * The client's programs (decision 0002 point 14; programs host plan step H2): an admin registers a program's declaration
+ * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a program's declaration
  * (`program.json`), approves it after signing in again, and may revoke it. Approving gives the program a token of its
  * own (`api_tokens`, kind `program`), which acts as the program with exactly the actions its declaration uses
  * (`programActor`, `can`), never one a plugin may not hold (`mayHold('program', …)`). Revoking deletes the token. With
@@ -29,7 +29,7 @@ import { programs } from './programs.sql.ts'
  * Admins only: `programs.read` and `programs.manage` are never a custom role's, a plugin's, a program's, MCP's or the
  * system's. Every change takes the `programs` lock, writes in one transaction and is audited: `programs.register`,
  * `programs.approve`, `programs.approve-failed` and `programs.revoke`; approving and revoking raise the `programs`
- * security alert to every admin (decision 0019).
+ * security alert to every admin (decision 0018).
  */
 
 /** Signing in again to approve a program: at most five attempts per team member per quarter hour. */
@@ -38,7 +38,7 @@ export const PROGRAM_APPROVAL_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as 
 /** What an admin with neither two-factor nor a passkey is told: approving needs one of them. */
 export const NEEDS_SECOND_FACTOR_FOR_PROGRAM = 'Set up two-factor or a passkey on your account page before you approve a program'
 
-/** Who is at this request, for signing in again (decision 0006): the team's Better Auth and the request's headers. */
+/** Who is at this request, for signing in again (decision 0010): the team's Better Auth and the request's headers. */
 export interface ProgramIdentity {
   auth: TeamAuth
   headers: Headers
@@ -83,7 +83,7 @@ export async function listPrograms(ctx: ServiceContext): Promise<ProgramView[]> 
 
 /**
  * What is wrong with the actions a declaration uses: one a plugin may never hold (what stays with admins), or one SHADE
- * doesn't know. A program's token holds exactly what remains (decision 0002 point 14.5).
+ * doesn't know. A program's token holds exactly what remains (decision 0006 point 2.5).
  */
 function usesProblems(uses: readonly string[]): ValidationIssue[] {
   const known = new Set(listActions())
@@ -114,7 +114,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
   const repeated = declaration.ports.filter((port, index) => declaration.ports.indexOf(port) !== index)
   const problems: ValidationIssue[] = [
     ...repeated.map(port => ({ path: 'ports', message: `Port ${port} is listed twice`, key: 'programs.errors.portTwice', params: { port } })),
-    // Personal data is found and erased through a call on its port (step H5, decision 0018): such a program serves one.
+    // Personal data is found and erased through a call on its port (step H5, decision 0017): such a program serves one.
     ...(declaration.capabilities.personalData && !declaration.ports.length ? [{ path: 'ports', message: 'A program that keeps personal data serves a port, where it answers find and erase', key: 'programs.errors.personalDataPort' }] : []),
     ...usesProblems(declaration.capabilities.uses ?? [])
   ]
@@ -178,8 +178,8 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
 }
 
 /**
- * Approves a pending program (decision 0002 point 14.4): the admin types its name and signs in again with the password
- * and a two-factor code or a passkey, never the password alone (as approving a plugin, decision 0007 point 6).
+ * Approves a pending program (decision 0006 point 2.4): the admin types its name and signs in again with the password
+ * and a two-factor code or a passkey, never the password alone (as approving a plugin, decision 0011 point 6).
  * Permission: `programs.manage`, a signed-in team member.
  * - VALIDATION when `confirm` isn't the program's name.
  * - NOT_FOUND for no such program; CONFLICT unless it is pending.
@@ -252,7 +252,7 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
 }
 
 /**
- * Revokes an approved program (decision 0002 point 14): its token is deleted at once, so its next call is refused; the row
+ * Revokes an approved program (decision 0006 point 2): its token is deleted at once, so its next call is refused; the row
  * stays, revoked, and a new declaration may be registered for it. Then, with a host, it is taken off the host (stopped,
  * its container and network removed). Permission: `programs.manage`. NOT_FOUND; CONFLICT unless it is approved, or
  * revoked and still on the host (revoking again takes it off). Audit `programs.revoke`, which raises the `programs`

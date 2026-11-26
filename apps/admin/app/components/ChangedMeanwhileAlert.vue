@@ -4,7 +4,7 @@
  * refused because what it was based on changed since it was loaded (`common.errors.changedMeanwhile`, see
  * `isChangedMeanwhile`). Nothing was saved, so the other change is not lost; Reload loads what is there now. The same
  * warning the entry editor's and the website plugin's styles give. The entry editor also shows it, with a `title` and
- * `description` of its own, as soon as another team member saves the entry it has open (decision 0010 point 24).
+ * `description` of its own, as soon as another team member saves the entry it has open (decision 0014 point 11).
  */
 defineProps<{ testId?: string, title?: string, description?: string }>()
 const emit = defineEmits<{ reload: [] }>()

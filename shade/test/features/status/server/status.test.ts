@@ -9,10 +9,10 @@ import { getSystemStatus } from '../../../../features/status/server/status.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The System status page's collector (decision 0019 point 11.8): queues and the jobs that gave up this week, the
+ * The System status page's collector (decision 0018 point 11.8): queues and the jobs that gave up this week, the
  * worker, the database and storage, the last backup and today's emails, for admins.
  */
-describe('system status (decision 0019 point 11.8)', () => {
+describe('system status (decision 0018 point 11.8)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

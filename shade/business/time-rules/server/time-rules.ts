@@ -12,7 +12,7 @@ import { closedRules, TimeRules, withoutPast } from '../shared/time-rules.ts'
 import { timeRules } from './time-rules.sql.ts'
 
 /*
- * Time rules (decision 0055 point 7.4): a plugin keeps named rules for when something is open, and reads them with
+ * Time rules (decision 0002 point 21.4): a plugin keeps named rules for when something is open, and reads them with
  * the site's time zone, which they are in. What open means for the plugin (bookable slots, delivery windows) is its
  * own: the browser-safe `periodsOn`, `openIntervals` and `isOpen` answer from the rules. No permission checks here:
  * a plugin calls these after its own, as with holds.

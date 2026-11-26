@@ -39,7 +39,7 @@ export function redirectTarget(location: string | null | undefined, hook: string
 }
 
 /**
- * The same for an address on the Webhooks screen (decision 0010 point 20): its delivery failed with a redirect, never
+ * The same for an address on the Webhooks screen (decision 0013 point 16): its delivery failed with a redirect, never
  * followed. The admin shows it in Dutch too (`serverMessage`).
  */
 export function webhookRedirectMessage(location: string | null | undefined, address: string | URL): string {

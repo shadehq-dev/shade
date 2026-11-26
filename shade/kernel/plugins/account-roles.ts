@@ -1,12 +1,12 @@
 /*
- * Account roles (decision 0011): what a plugin declares in its manifest part `accounts`, read the same way by the accounts
+ * Account roles (decision 0009): what a plugin declares in its manifest part `accounts`, read the same way by the accounts
  * feature part (which checks and registers them), the plugin requirements (shared roles of a required plugin) and the
  * consent. Browser-safe, no imports: a manifest is read here before it is checked, so everything here takes malformed
  * input without throwing and finds only a role's own entries (never `constructor` through the prototype).
  */
 
 /**
- * The grant that lets an account role's members give and take the plugin's roles it names (decision 0050 point 9):
+ * The grant that lets an account role's members give and take the plugin's roles it names (decision 0010 point 9):
  * `{ ability: 'accounts.roles.give', roles: ['host'] }`, in the role's `can`. Each role it names is one the
  * role includes (directly or through others), never itself or one at its level or above; in its own scope when it has
  * one.
@@ -20,7 +20,7 @@ export interface AccountsRolesGiveGrant {
 export const USERS_ROLES_GIVE = 'accounts.roles.give'
 
 /**
- * An account role as a plugin declares it (decision 0011), by a short name (`host`):
+ * An account role as a plugin declares it (decision 0009), by a short name (`host`):
  * - `can`: its abilities, what its members may do on the plugin's account routes and in `inScope`, such as
  *   `bookings.read`; and the grant `accounts.roles.give` with the roles its members give and take (`AccountsRolesGiveGrant`);
  * - `includes`: the plugin's lower roles whose abilities it has too (a manager has everything a host member has);
@@ -28,14 +28,14 @@ export const USERS_ROLES_GIVE = 'accounts.roles.give'
  *   prefix (`locations` for `appointments_locations`), such as a location or a team; a role without one is given as it
  *   is;
  * - `default`: every account with a confirmed address has the role while the plugin is loaded, without anyone giving
- *   it (decision 0011 point 11): no scope, never one that gives roles or includes one that does, and nobody gives or
+ *   it (decision 0010 point 20): no scope, never one that gives roles or includes one that does, and nobody gives or
  *   takes it. Core stores no membership for it.
- * - `scope: 'organisation'`: core's own scope kind (decision 0054 point 5), a role given in one organisation to one of
+ * - `scope: 'organisation'`: core's own scope kind (decision 0009 point 25), a role given in one organisation to one of
  *   its members; leaving the organisation ends it. `givenByRank` lets that organisation's owners (`'owner'`), or its
  *   owners and managers (`'manager'`), give and take it in their own organisation.
  */
 export interface PluginAccountRoleDefinition {
-  /** Every account with a confirmed address has it (decision 0011 point 11). */
+  /** Every account with a confirmed address has it (decision 0010 point 20). */
   default?: boolean
   can?: readonly (string | AccountsRolesGiveGrant)[]
   includes?: readonly string[]
@@ -44,18 +44,18 @@ export interface PluginAccountRoleDefinition {
   givenByRank?: OrganisationGiverRank
 }
 
-/** The Memberships that may give an organisation's roles (decision 0054 point 5): owners, or owners and managers. */
+/** The Memberships that may give an organisation's roles (decision 0009 point 25): owners, or owners and managers. */
 export type OrganisationGiverRank = 'owner' | 'manager'
 export const ORGANISATION_GIVER_RANKS: readonly OrganisationGiverRank[] = ['owner', 'manager']
 
-/** Core's own scope kind: a role given per organisation (decision 0054 point 5). */
+/** Core's own scope kind: a role given per organisation (decision 0009 point 25). */
 export const ORGANISATION_SCOPE = 'organisation'
 
 /** A plugin's account roles: each role by its short name. */
 export type PluginAccountRoles = Readonly<Record<string, PluginAccountRoleDefinition>>
 
 /**
- * A plugin's profile table (decision 0011 point 6): what it keeps about an account, one row per account. `table` is the
+ * A plugin's profile table (decision 0009 point 16): what it keeps about an account, one row per account. `table` is the
  * table's SQL name (one of the plugin's `db.tables`), `column` its column referring to the account (`accountReference`),
  * unique. Core finds and exports the row with the account's data and erases it with the account; the plugin lists the
  * table in no `personalData` source of its own.
@@ -65,7 +65,7 @@ export interface PluginAccountProfile {
   column: string
 }
 
-/** The manifest part `accounts` (decision 0011): the plugin's account roles and its profile table. */
+/** The manifest part `accounts` (decision 0009): the plugin's account roles and its profile table. */
 export interface PluginAccounts {
   roles?: PluginAccountRoles
   profile?: PluginAccountProfile
@@ -197,7 +197,7 @@ export function abilityRef(ref: unknown): { plugin: string | null, ability: stri
 export const storedAccountRole = (plugin: string, role: string): string => `${plugin}:${role}`
 
 /**
- * The consent's lines for a plugin's roles (decision 0011), each a name the signature covers, so an update that adds a
+ * The consent's lines for a plugin's roles (decision 0009), each a name the signature covers, so an update that adds a
  * role or an ability (its own or through `includes`), changes a scope or widens the roles it gives (`accounts.roles.give`)
  * lists a new line and asks again:
  * `host`, `host per locations`, `host: bookings.read`, `manager can give host`. A role without a scope is

@@ -12,7 +12,7 @@ async function received(ctx: ServiceContext, scheme: 'stripe' | 'standard', requ
 const rateLimit = { limit: 120, windowMs: 60_000, key: 'ip' } as const
 
 /**
- * A fixture of core's tests (decision 0049 point 9.9, batch C1): a plugin receiving signed webhooks, as a payments
+ * A fixture of core's tests (decision 0002 point 9.9, batch C1): a plugin receiving signed webhooks, as a payments
  * plugin taking Stripe's events or a calendar plugin taking a Standard Webhooks provider's would, written against the
  * public plugin SDK only. `POST /stripe` checks Stripe's `t=,v1=` signature and `POST /standard` Standard Webhooks',
  * each with its signing secret and, while the provider rotates, the previous one (secret settings, sealed). `GET

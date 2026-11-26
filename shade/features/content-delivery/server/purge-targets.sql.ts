@@ -2,7 +2,7 @@ import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle
 import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 import { frontends } from './frontends.sql.ts'
 
-/** What waits to be purged on a target: merged from every burst until its next purge (decision 0017 point 11.7). */
+/** What waits to be purged on a target: merged from every burst until its next purge (decision 0016 point 11.7). */
 export interface PendingPurge {
   /** Everything on the target's host (a site after a build, Clear cache now). */
   everything?: true
@@ -11,7 +11,7 @@ export interface PendingPurge {
 }
 
 /**
- * Caches in front of what SHADE serves (decision 0017 point 11): one row per purge target, with its driver's
+ * Caches in front of what SHADE serves (decision 0016 point 11): one row per purge target, with its driver's
  * settings, its token sealed with the vault, what waits to be purged and how the last purge went.
  */
 export const purgeTargets = pgTable('purge_targets', {

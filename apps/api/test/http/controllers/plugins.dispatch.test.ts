@@ -18,7 +18,7 @@ import { signUpAccount } from '../../testing/auth.ts'
 /*
  * How the dispatcher hands a request to a plugin's route and its answer back, end to end on the real app: the path at
  * the plugin's root, repeated query keys, a handler that answers nothing, an idempotent GET, a GET webhook, a realtime
- * route's topic, and the routes an optional capability takes away while it is off (decision 0008).
+ * route's topic, and the routes an optional capability takes away while it is off (decision 0011).
  */
 
 const SITE = 'https://www.example.test'
@@ -107,7 +107,7 @@ describe('the plugin route dispatcher', () => {
 
   it('answers null for a handler that answers nothing, and an error where the route declares an answer', async () => {
     expect(await (await call('/dispatch-echo/nothing')).json()).toBeNull()
-    // Null is not the object it declares: the plugin's bug, never sent (decision 0014).
+    // Null is not the object it declares: the plugin's bug, never sent (decision 0015).
     expect((await call('/dispatch-echo/nothing-declared')).status).toBe(500)
   })
 

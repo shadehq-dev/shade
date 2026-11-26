@@ -52,10 +52,10 @@ test('switches a plugin on and off', async ({ page }) => {
 })
 
 /*
- * A plugin's capabilities on the Plugins page (decision 0008), with core's fixture plugin `event-probe` (installed as a
+ * A plugin's capabilities on the Plugins page (decision 0011), with core's fixture plugin `event-probe` (installed as a
  * package by server.ts): what it may do, active or skipped with the reason, and a switch for its optional email.
  */
-test('shows a plugin\'s capabilities, and switches an optional one on and off (decision 0008)', async ({ page }) => {
+test('shows a plugin\'s capabilities, and switches an optional one on and off (decision 0011)', async ({ page }) => {
   await page.goto('/plugins')
   const card = page.getByTestId('plugin-event-probe')
   await card.getByRole('button', { name: 'Capabilities' }).click()

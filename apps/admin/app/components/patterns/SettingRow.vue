@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One setting that is on or off (an admin pattern, decision 0009 point 16): its `label` and one line of what it does
+ * One setting that is on or off (an admin pattern, decision 0012 point 16): its `label` and one line of what it does
  * (`description`) on the left, the switch on the right. It is Nuxt UI's form field laid out across, so the label names
  * the switch, the description and `error` (the server's message) describe it, and a form's validation finds it by
  * `name`. The `hint` slot sits beside the label (a lock for a setting the team member may only read). Every toggle

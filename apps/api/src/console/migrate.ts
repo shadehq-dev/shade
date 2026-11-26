@@ -1,7 +1,7 @@
 /**
  * Applies core's migrations the database lacks, then exits: for a deploy script, CI or Shade Desk that migrates before
  * it starts SHADE, instead of `MIGRATE_ON_START` on the admin container. The plugins' migrations still run when SHADE
- * starts, after the plugins are read (decision 0002 point 6).
+ * starts, after the plugins are read (decision 0004 point 6).
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/migrate.mjs`):
  *   migrate

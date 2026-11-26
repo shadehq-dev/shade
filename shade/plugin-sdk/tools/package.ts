@@ -18,15 +18,15 @@ import { compileAdminPages } from './admin.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
- * Packaging a plugin (decision 0007, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
+ * Packaging a plugin (decision 0011, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
  * Its `files` mirror the plugin's folder, so installing is unpacking them: `plugin.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
- * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0009)
+ * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0012)
  * with the admin texts, and the site and shared parts as sources, which the site build
  * compiles with the site (roadmap 15.3). Next to them, `capabilities`: its capabilities declaration resolved, what
- * the consent screen is generated from (decision 0008), `uses`: what its own actor may do, `adminPlaces`: where it
- * shows in the admin besides its pages, for information there (decision 0009), and `bundled`: the packages bundled
- * into plugin.mjs, for the approval flow's advisory check (decision 0007). Signed like the files of decision 0007:
+ * the consent screen is generated from (decision 0011), `uses`: what its own actor may do, `adminPlaces`: where it
+ * shows in the admin besides its pages, for information there (decision 0012), and `bundled`: the packages bundled
+ * into plugin.mjs, for the approval flow's advisory check (decision 0011). Signed like the files of decision 0011:
  * Ed25519 over the canonical JSON without its signature.
  */
 
@@ -85,9 +85,9 @@ const GLOBAL_FETCH = /(?:(?<![\w$.])|\bglobalThis\s*\.\s*)fetch\s*\(/
 
 /**
  * The plugin's own source files the server bundle was made of (not its dependencies) that call out past `pluginFetch`
- * (decision 0008 point 3): the global `fetch`, or Node's network modules (`node:https`, `node:net`…) and `undici`, as
+ * (decision 0011 point 13): the global `fetch`, or Node's network modules (`node:https`, `node:net`…) and `undici`, as
  * `path: what`. A warning, not a refusal: a trusted plugin runs in SHADE's process and nothing can stop code that sets
- * out to call around `pluginFetch` (decision 0007 point 9); the build tells its author, and the approval checks tell an
+ * out to call around `pluginFetch` (decision 0011 point 9); the build tells its author, and the approval checks tell an
  * admin.
  */
 function directNetworkCalls(dir: string, inputs: readonly string[]): string[] {
@@ -104,7 +104,7 @@ function directNetworkCalls(dir: string, inputs: readonly string[]): string[] {
 }
 
 /**
- * The SDK's entry points for tests only (decision 0011): `testing` makes what core alone makes on an instance (a
+ * The SDK's entry points for tests only (decision 0009): `testing` makes what core alone makes on an instance (a
  * user route's context, `accountRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
  * tables; `test-database` points at SHADE's test server. A plugin's tests (`*.test.ts`) and browser tests (`e2e/`) use
  * them; the code it ships never does. This is a lint, for the imports as written (a name put together at run time
@@ -144,11 +144,11 @@ function testEntryImports(dir: string, inputs: Record<string, { imports: readonl
  */
 interface BuildOptions {
   /**
-   * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0009): the manifest's parts, the
+   * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0012): the manifest's parts, the
    * SDK's names its server code imports, the admin host's names its screens use. The build goes on.
    */
   onWarning?: (message: string) => void
-  /** Told each notice, such as the experimental manifest parts the plugin uses (decision 0009 point 6). */
+  /** Told each notice, such as the experimental manifest parts the plugin uses (decision 0012 point 6). */
   onNotice?: (message: string) => void
   /** The contract the warnings and notices come from; SHADE's own unless a test gives another. */
   contract?: SdkContract
@@ -246,7 +246,7 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
 }
 
 /**
- * The deprecated names a plugin uses (decision 0009), as warnings naming it: its manifest's parts and the SDK's names
+ * The deprecated names a plugin uses (decision 0012), as warnings naming it: its manifest's parts and the SDK's names
  * its bundled server code imports (as the API warns when it loads the package), and the admin host's names its admin
  * folder and screens mention, which the compiled screens no longer show.
  */
@@ -270,7 +270,7 @@ export function signPluginPackage(pkg: PluginPackage, privateKeyPem: string, key
 }
 
 /**
- * The plugin's capabilities declaration resolved (decision 0008), what the package carries. Refuses a manifest whose
+ * The plugin's capabilities declaration resolved (decision 0011), what the package carries. Refuses a manifest whose
  * parts need a capability or a line it doesn't declare, naming each ("its manifest needs the http capability for GET
  * /hello (public): add capabilities.http"); `shade-plugin capabilities` prints the declaration they need.
  */
@@ -294,7 +294,7 @@ export function neededDeclaration(plugin: ShadePlugin): Record<string, Record<st
 
 /**
  * The packages esbuild bundled into plugin.mjs, `name@version`, from its inputs under `node_modules` (each package's
- * own package.json gives the version). For the approval flow's check against the advisory list (decision 0007).
+ * own package.json gives the version). For the approval flow's check against the advisory list (decision 0011).
  */
 export function bundledPackagesOf(inputs: readonly string[]): string[] {
   const found = new Set<string>()

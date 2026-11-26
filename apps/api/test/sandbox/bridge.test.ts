@@ -9,7 +9,7 @@ import { testRedis } from '../testing/redis.ts'
 import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
 
 /*
- * The sandbox's `/egress` (decision 0007 point 7; decision 0008 point 3): an untrusted plugin's `fetch` under the same
+ * The sandbox's `/egress` (decision 0011 point 7; decision 0011 point 13): an untrusted plugin's `fetch` under the same
  * rules as a trusted plugin's `pluginFetch`. Its declared hosts over https on the default port; every address a host
  * resolves to public, and the connection to the address checked; redirects followed here, each hop checked, at most
  * five; 10 seconds and 5 MB. Refusals are counted for the plugin. The outgoing connection is a stand-in: nothing here
@@ -26,7 +26,7 @@ describe('egressVerdict', () => {
   })
 })
 
-describe('the sandbox\'s egress (decision 0008 point 3)', () => {
+describe('the sandbox\'s egress (decision 0011 point 13)', () => {
   let test: TestDatabase
   const sent: string[] = []
   /** What the stand-in internet answers, by path. */
@@ -86,7 +86,7 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
   const refusals = async () => (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'counter')))[0]?.count ?? 0
   const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
 
-  it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0019 point 13)', async () => {
+  it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0018 point 13)', async () => {
     for (let i = 0; i < 5; i++) expect((await egress('https://api.example.test/down')).status).toBe(503)
     const calls = sent.length
     const answer = await egress('https://api.example.test/ok')
@@ -98,7 +98,7 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0008 point 3)', async () => {
+  it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0011 point 13)', async () => {
     await test.db.insert(tables.pluginOutboundLimits).values({ plugin: 'counter', callsPerMinute: 2 })
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
@@ -197,7 +197,7 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
   })
 
   /*
-   * The call limit (decision 0007; decision 0003 point 3): 600 calls and requests per plugin a minute, counted in Redis
+   * The call limit (decision 0011; decision 0007 point 3): 600 calls and requests per plugin a minute, counted in Redis
    * since the rate-limits pull request (plugin platform design §7.1 item 13), so it holds across every container
    * rather than in each process. Two bridges on one Valkey stand for two containers.
    */

@@ -3,7 +3,7 @@ import { BaseUpdatedAt, Id } from '../../../kernel/common.ts'
 import { mayHold, TEAM_ROLES_GIVE, type Grant } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
-/* Roles (decision 0006, decision 0050 point 3): named sets of grants; built-in, an admin's own, or a plugin's. */
+/* Roles (decision 0010, decision 0010 point 3): named sets of grants; built-in, an admin's own, or a plugin's. */
 
 /**
  * Whether an action may be part of a custom role: every action under the team roles' ceiling (`CEILINGS.member`), but
@@ -14,7 +14,7 @@ export function isAssignable(action: string): boolean {
 }
 
 /**
- * One grant of a custom role as the Roles screen sends it (decision 0050 point 2): an action, with a collection's
+ * One grant of a custom role as the Roles screen sends it (decision 0010 point 2): an action, with a collection's
  * field rules (`fields`, per top-level field `read` or `hidden`) and, on its update, delete and publish, its entry
  * limit (`entries`). A collection's grants carry the same conditions; the role service refuses them otherwise.
  * `team.roles.give` is never sent: only a plugin's manifest gives it.
@@ -25,10 +25,10 @@ export const GrantInput = z.object({
   entries: z.enum(['own', 'group']).optional()
 }).strict()
 
-/** Where a role comes from (decision 0050 point 3): SHADE itself, an admin, or a plugin's manifest. */
+/** Where a role comes from (decision 0010 point 3): SHADE itself, an admin, or a plugin's manifest. */
 export type RoleOrigin = 'core' | 'admin' | `plugin:${string}`
 
-/** A role an admin made, or a plugin declared (decision 0006, decision 0050 point 3), as the Roles screen shows it. */
+/** A role an admin made, or a plugin declared (decision 0010, decision 0010 point 3), as the Roles screen shows it. */
 export interface CustomRole {
   key: string
   name: string
@@ -42,7 +42,7 @@ export interface CustomRole {
   /** A plugin role's actions it always holds: they can't be taken off. Empty for an admin's own role. */
   required: string[]
   /**
-   * Its grants (decision 0050 point 2), A–Z: each action with its conditions (`fields`, `entries`), and a plugin role's
+   * Its grants (decision 0010 point 2), A–Z: each action with its conditions (`fields`, `entries`), and a plugin role's
    * `team.roles.give` with the roles its holders give (fixed by the plugin).
    */
   grants: Grant[]
@@ -51,7 +51,7 @@ export interface CustomRole {
   updatedAt: string
 }
 
-/** A built-in role (decision 0050 point 3: origin `core`): shown on the Roles screen, never changed there. */
+/** A built-in role (decision 0010 point 3: origin `core`): shown on the Roles screen, never changed there. */
 export interface BuiltInRole {
   key: 'admin' | 'editor' | 'ai'
   origin: 'core'
@@ -78,7 +78,7 @@ export const WhyQuery = z.object({ member: Id, action: z.string().min(1).max(200
 export type WhyQuery = z.infer<typeof WhyQuery>
 
 /**
- * `decide`'s answer for a member and an action (decision 0050 point 7): allowed, or why not: the plugin or feature is
+ * `decide`'s answer for a member and an action (decision 0010 point 7): allowed, or why not: the plugin or feature is
  * off, a ceiling keeps it from them (with the class), their role holds no grant of it, or (for one entry) a condition.
  */
 export interface WhyAnswer {

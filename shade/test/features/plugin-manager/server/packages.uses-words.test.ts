@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PLUGIN_GRANTABLE_CORE_ACTIONS, PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginUseText } from '../../../../features/plugin-manager/shared/packages.ts'
 
-describe('the consent’s words for what a plugin’s own actor may do (decision 0008)', () => {
+describe('the consent’s words for what a plugin’s own actor may do (decision 0011)', () => {
   const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../../../../features/plugin-manager/admin/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>
   const lookup = (messages: Record<string, unknown>, key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages)
 
@@ -30,7 +30,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     expect(words('nl', 'media.update')).toBe('Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen')
     expect(words('en', 'content.read')).toBe('Read the published site: its entries and settings, data sources and what is scheduled to publish')
     expect(words('nl', 'content.read')).toBe('De gepubliceerde site lezen: de items en instellingen, gegevensbronnen en wat gepland staat om te publiceren')
-    // Asking for a rebuild on its own (decision 0013).
+    // Asking for a rebuild on its own (decision 0012).
     expect(words('en', 'rebuild.request')).toBe('Ask for a new build of the site and the other frontends after a change of its own')
     expect(words('nl', 'rebuild.request')).toBe('Na een eigen wijziging een nieuwe build van de site en de andere frontends vragen')
   })

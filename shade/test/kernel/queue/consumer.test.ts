@@ -7,7 +7,7 @@ import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsume
 import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 
 /*
- * The queue consumer (decision 0010 point 19) on the memory queue and a test clock: jobs run and are acked, a failing
+ * The queue consumer (decision 0013 point 15) on the memory queue and a test clock: jobs run and are acked, a failing
  * job comes back after a growing wait and gives up past its retries, a try that takes too long counts as failed, a
  * queue runs at most its concurrency, and stopping waits for the jobs under way.
  */
@@ -34,7 +34,7 @@ function setup(overrides: Partial<ConsumedQueue> = {}, options: { stopWaitMs?: n
   return { clock, ports, handled, settled, errors, queue, consumer }
 }
 
-describe('the queue consumer (decision 0010 point 19)', () => {
+describe('the queue consumer (decision 0013 point 15)', () => {
   it('runs each job once, acks it and says it is done', async () => {
     const { clock, ports, handled, settled, errors, queue, consumer } = setup()
     await ports.queue.add('test.jobs', { n: 1 })
@@ -55,7 +55,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await consumer.stop()
   })
 
-  it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0004 point 20.5)', async () => {
+  it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0003 point 20.5)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
     setFeatureSwitch(['forms'])
@@ -73,7 +73,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     }
   })
 
-  it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0002 point 16.8)', async () => {
+  it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0004 point 14.8)', async () => {
     const { clock, ports, handled, queue, consumer } = setup()
     await ports.queue.add('test.jobs', { n: 1 })
     setMaintenance({ on: true, message: null, since: null, by: null })
@@ -91,7 +91,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     }
   })
 
-  it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0004 point 20.6)', async () => {
+  it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0003 point 20.6)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
     setFeatureSwitch([], ['forms'])
@@ -146,7 +146,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await consumer.stop()
   })
 
-  it('puts a job that met an open breaker back until its time, its try not counted, for at most a day (decision 0019 point 13)', async () => {
+  it('puts a job that met an open breaker back until its time, its try not counted, for at most a day (decision 0018 point 13)', async () => {
     const tries: number[] = []
     const gaveUp: unknown[] = []
     let open = true
@@ -185,7 +185,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await consumer.stop()
   })
 
-  it('gives a job its handler hands back to the queue after the delay asked, as often as it takes, its try never counted (decision 0002 point 6.1)', async () => {
+  it('gives a job its handler hands back to the queue after the delay asked, as often as it takes, its try never counted (decision 0004 point 6.1)', async () => {
     const tries: number[] = []
     const gaveUp: unknown[] = []
     let handBack = true
@@ -261,7 +261,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     expect(stopped).toBe(true)
   })
 
-  it('gives a job not done by the stop deadline back to its queue at once, its signal aborted and its try not counted (decision 0002 point 15.3)', async () => {
+  it('gives a job not done by the stop deadline back to its queue at once, its signal aborted and its try not counted (decision 0004 point 13.3)', async () => {
     let signal: AbortSignal | null = null
     const { clock, ports, settled, errors, queue, consumer } = setup({
       handle: async (_job, given) => {
@@ -341,7 +341,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
   })
 })
 
-describe('the queue consumer metrics (decision 0019 point 11.4)', () => {
+describe('the queue consumer metrics (decision 0018 point 11.4)', () => {
   it('counts jobs done, retried and given up per queue', async () => {
     const { metrics } = await import('../../../kernel/metrics.ts')
     const { clock, ports, queue, consumer } = setup({

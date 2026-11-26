@@ -14,10 +14,10 @@ import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
 
 /*
  * Core's read models for the public API (the site build and /preview): the site data, media, and what plugins add
- * through the read API's manifest part (decision 0013: the website plugin's pages, layout, theme and redirects). Callers are API
+ * through the read API's manifest part (decision 0012: the website plugin's pages, layout, theme and redirects). Callers are API
  * tokens with the `read` scope, whose user needs `content.read` and `media.read`. Never expose drafts here.
  *
- * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
+ * Languages (decision 0008): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  * Hidden languages ("being prepared") are not public.
  */
 

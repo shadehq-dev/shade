@@ -6,7 +6,7 @@ import { hasDataSource, registerDataSource, unregisterDataSource, type DataSourc
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
-    /** Data sources a page's loops read (decision 0005); names are `<plugin>.<name>`. */
+    /** Data sources a page's loops read (decision 0008); names are `<plugin>.<name>`. */
     dataSources?: DataSource[]
   }
 }
@@ -20,7 +20,7 @@ registerManifestPart({
     for (const source of plugin.dataSources ?? []) {
       const problem = namespaceProblem(plugin.name, 'data source', source.name, 'dot')
       if (problem) problems.push(problem)
-      // A json field's check runs when an entry is saved, never on a source's parameters (decision 0005).
+      // A json field's check runs when an entry is saved, never on a source's parameters (decision 0008).
       if (holdsJson(source.parameters ?? [])) problems.push(`data source "${source.name}": its parameters may not hold a json field`)
     }
     problems.push(...repeatProblems('data source', (plugin.dataSources ?? []).map(source => source.name)))

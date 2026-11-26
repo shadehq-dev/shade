@@ -5,7 +5,7 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /**
- * One person's data, by email address (routes/api.ts: /api/privacy; decision 0018). POST for both, so the address
+ * One person's data, by email address (routes/api.ts: /api/privacy; decision 0017). POST for both, so the address
  * travels in the body and never ends up in a URL or a server log.
  */
 export const find = async (c: Ctx) => c.json(await findPersonalData(c.var.ctx, await body(c, PersonQuery)))

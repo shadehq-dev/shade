@@ -20,7 +20,7 @@ import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
 
 const RestoreBody = z.object({ baseVersionId: Id.nullable() })
-/** `locale`: read in one of the site's other languages (decision 0005); default: the default language. */
+/** `locale`: read in one of the site's other languages (decision 0008); default: the default language. */
 const Locale = z.object({ locale: z.string().max(10).optional() })
 const Read = Locale.extend({ depth: z.coerce.number().int().min(0).max(2).default(0) })
 /** `since`: the version compared from (none: an empty entry). */
@@ -55,6 +55,6 @@ export const restoreVersion = async (c: Ctx) =>
 /** What changed from `since` to this version, field by field (with `locale`: read in that language). */
 export const versionChanges = async (c: Ctx) =>
   c.json(await compareEntryVersions(c.var.ctx, param(c, 'slug'), param(c, 'id'), param(c, 'versionId'), query(c, Compare)))
-/** The team groups an entry belongs to, and setting them (decision 0006 point 17): admins only, session only. */
+/** The team groups an entry belongs to, and setting them (decision 0010 point 19): admins only, session only. */
 export const groups = async (c: Ctx) => c.json(await getEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id')))
 export const setGroups = async (c: Ctx) => c.json(await setEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, EntryGroupsInput)))

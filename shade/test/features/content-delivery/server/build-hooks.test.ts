@@ -7,7 +7,7 @@ import { createRebuildTrigger } from '../../../../features/content-delivery/serv
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 
 /*
- * The one build-hook path (decision 0017, batch ES5): every call of a build hook, a frontend's or a plugin's, is a row
+ * The one build-hook path (decision 0016, batch ES5): every call of a build hook, a frontend's or a plugin's, is a row
  * in one delivery log on the kernel's delivery machine. The plugin's own calls are tested with the website plugin.
  */
 describe('the build hooks\' delivery log', () => {

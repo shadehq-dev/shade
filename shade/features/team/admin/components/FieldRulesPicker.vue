@@ -2,7 +2,7 @@
 import { titleFieldOf, type FieldAccess, type FieldRules } from '../../../../kernel/permissions'
 
 /**
- * A custom role's field rules (decision 0006 point 16): per collection, expanded, each top-level field as Edit, Read
+ * A custom role's field rules (decision 0010 point 18): per collection, expanded, each top-level field as Edit, Read
  * only or Hidden. Edit is the collection's own permission, so it is never kept: a role without rules changes nothing.
  * Fields inside a group, repeater or blocks field follow theirs. A collection's title field can't be Hidden (it shows in
  * pickers, the trash and the audit log), only Read only: the server refuses it too (`fieldRuleProblem`).

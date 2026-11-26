@@ -7,7 +7,7 @@ import type { Paginated } from '../../../../kernel/common'
 definePageMeta({ can: 'settings.update' })
 
 /**
- * The email service (decision 0010): which driver sends the site's email (SMTP or Brevo), the sender,
+ * The email service (decision 0013): which driver sends the site's email (SMTP or Brevo), the sender,
  * the driver's settings, a test email, and the log of what was sent. Secrets are never shown: a field says
  * whether one is stored; typing replaces it.
  */
@@ -47,7 +47,7 @@ const drivers = computed(() => [
   { label: t('email.drivers.brevo'), value: 'brevo' }
 ])
 
-/** Brevo's webhook address, shown only in the answer that made it (decision 0010 point 29): kept here until the page is left. */
+/** Brevo's webhook address, shown only in the answer that made it (decision 0013 point 22): kept here until the page is left. */
 const shownWebhook = ref<string | null>(null)
 const { busy: saving, run: save } = useApiAction(async () => {
   // A copy: what is typed while the save runs is not what was sent.
@@ -229,7 +229,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
                 />
               </UFormField>
             </fieldset>
-            <!-- Bounces and complaints (decision 0010 point 29): the address to paste into Brevo, shown once. -->
+            <!-- Bounces and complaints (decision 0013 point 22): the address to paste into Brevo, shown once. -->
             <section class="mt-4 flex flex-col gap-2 text-sm" data-testid="email-webhook">
               <h3 class="font-medium text-highlighted">
                 {{ t('email.webhook.title') }}

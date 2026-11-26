@@ -1,12 +1,12 @@
 /*
- * The plugin SDK, site part (`@shadestack/plugin-sdk/site`, decision 0009): the browser-safe names of the shared part
+ * The plugin SDK, site part (`@shadestack/plugin-sdk/site`, decision 0012): the browser-safe names of the shared part
  * and the props SHADE gives a site part. The Astro components a site part renders are the frontend kit's
- * (`@shadestack/astro/site`, in shade-frontend), which the plugin SDK does not depend on (decision 0020 point 5).
+ * (`@shadestack/astro/site`, in shade-frontend), which the plugin SDK does not depend on (decision 0016 point 12).
  */
 export * from './shared.ts'
 
 /**
- * What a site part's `head` component (decision 0009) receives: rendered in every page's `<head>` while the plugin
+ * What a site part's `head` component (decision 0012) receives: rendered in every page's `<head>` while the plugin
  * is on, also in the editors' preview (`preview`), where most head parts render nothing.
  */
 export interface SiteHeadProps {

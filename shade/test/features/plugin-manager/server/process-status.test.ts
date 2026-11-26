@@ -9,12 +9,12 @@ import { listProcessStatus, processHealthOf, processRestartRequests, purgeProces
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Plugins' processes as the workers run them (`plugin_process_status`, decision 0010 point 16; plugin platform design
+ * Plugins' processes as the workers run them (`plugin_process_status`, decision 0013 point 12; plugin platform design
  * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `plugins.read`, restarted for `plugins.manage`
  * through the `plugins` message, and purged a day after a worker is gone.
  */
 
-describe('process status (decision 0010 point 16)', () => {
+describe('process status (decision 0013 point 12)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -68,14 +68,14 @@ describe('process status (decision 0010 point 16)', () => {
     // One plugin's only.
     await recordProcessStatus(test.db, change({ plugin: 'other', process: 'sync', mode: 'per-instance' }))
     expect((await listProcessStatus(as(), 'other')).map(row => row.process)).toEqual(['sync'])
-    // Its measured health (decision 0010 point 23): a process in backoff or failed counts as unhealthy.
+    // Its measured health (decision 0013 point 19): a process in backoff or failed counts as unhealthy.
     expect(await processHealthOf(test.db, 'readme-cards')).toEqual([
       { process: 'presence', status: 'backoff', restarts: 1, healthy: false },
       { process: 'presence', status: 'stopped', restarts: 0, healthy: true }
     ])
   })
 
-  it('keeps the connections of a process with the status, their errors scrubbed (decision 0010 point 28.4)', async () => {
+  it('keeps the connections of a process with the status, their errors scrubbed (decision 0014 point 13.4)', async () => {
     const connections = [{ kind: 'websocket' as const, target: 'wss://feed.example.test', state: 'reconnecting' as const, reconnects: 2, lastError: 'wss://feed.example.test could not be reached for ops@example.com at 10.1.2.3' }]
     await recordProcessStatus(test.db, change({ connections }))
     const [row] = await listProcessStatus(as())

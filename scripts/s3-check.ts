@@ -1,11 +1,11 @@
-// Checks SHADE's own S3 client against a real bucket (decision 0005 point 13): put, read, check, delete, and a refused
+// Checks SHADE's own S3 client against a real bucket (decision 0008 point 13): put, read, check, delete, and a refused
 // signature, with the settings the API reads (STORAGE_S3_*). Run by hand before merging a change to the client, against
 // AWS S3 and Cloudflare R2:
 //
 //   STORAGE_S3_BUCKET=… STORAGE_S3_REGION=… [STORAGE_S3_ENDPOINT=…] [STORAGE_S3_FORCE_PATH_STYLE=true] \
 //   STORAGE_S3_ACCESS_KEY_ID=… STORAGE_S3_SECRET_ACCESS_KEY=… pnpm s3:check
 //
-// It also streams 11 MiB as a multipart upload (3 parts of 5 MiB, decision 0005 point 13), lists it and reads it back.
+// It also streams 11 MiB as a multipart upload (3 parts of 5 MiB, decision 0008 point 13), lists it and reads it back.
 // It writes and deletes its objects under `shade-s3-check/`, and prints only what it did: never the keys.
 import { createHash, randomUUID } from 'node:crypto'
 import { createS3Files } from '../shade/features/media/server/files/s3.ts'

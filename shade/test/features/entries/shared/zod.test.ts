@@ -4,7 +4,7 @@ import { buildEntrySchema } from '../../../../features/entries/shared/zod.ts'
 
 const ID = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
 
-// Collections shaped like a site's (the built-in collections are forms only, decision 0013).
+// Collections shaped like a site's (the built-in collections are forms only, decision 0012).
 const link = [{ kind: 'text', name: 'label', label: 'Label', required: true }, { kind: 'link', name: 'link', label: 'Link', required: true }] as const
 const pagesCollection = defineCollection({
   slug: 'pages',

@@ -27,7 +27,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3a7' } }).jpeg().toBuffer())
 
-describe('the Trash screen and its period (decision 0005 point 14)', () => {
+describe('the Trash screen and its period (decision 0008 point 14)', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
@@ -132,7 +132,7 @@ describe('the Trash screen and its period (decision 0005 point 14)', () => {
     await deleteMedia(admin(), image.id)
     const now = Date.now()
 
-    // The changes' events (decision 0051) are kept 7 days, and longer while their deliveries wait (none ran here): only
+    // The changes' events (decision 0014) are kept 7 days, and longer while their deliveries wait (none ran here): only
     // the upload's, which nothing here hears, goes. The trash is kept 30 days.
     expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 1 })
     // Both pages go in one run: the one that links first, then the one it linked to.

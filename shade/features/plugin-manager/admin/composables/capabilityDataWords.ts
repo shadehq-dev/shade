@@ -2,7 +2,7 @@ import type { PluginCapabilityView } from '../../shared/capabilities.ts'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
-/** What a capability keeps, in words (decision 0018); null for one that stores no data. */
+/** What a capability keeps, in words (decision 0017); null for one that stores no data. */
 export function capabilityDataWords(t: Translate, capability: { data: PluginCapabilityView['data'] }): string | null {
   const { data } = capability
   if (!data) return null

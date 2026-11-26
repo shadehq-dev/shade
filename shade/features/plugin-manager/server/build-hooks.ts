@@ -6,12 +6,12 @@ import { buildHookRedirectMessage } from '../../content-delivery/shared/index.ts
 import { pluginFetch } from './network.ts'
 
 /*
- * A plugin's call of the build hook of the site it keeps (the website plugin's, decision 0013), on the one build-hook
+ * A plugin's call of the build hook of the site it keeps (the website plugin's, decision 0012), on the one build-hook
  * path: kept in the same delivery log as the frontends' calls (`deliverBuildHook`), through `pluginFetch`.
  */
 
 /**
- * POSTs to the plugin's build hook through `pluginFetch` (decision 0008 point 3), under its `network` capability: https
+ * POSTs to the plugin's build hook through `pluginFetch` (decision 0011 point 13), under its `network` capability: https
  * to a declared host or a setting's own host, never an address inside the server's network, except the site runner's
  * `/rebuild` (`allowInternal: 'rebuild'`), which lives on that network and may be plain http. A redirect is not
  * followed (a public address could send the call on): the failed call says where it points, scheme and host only, and

@@ -6,7 +6,7 @@ definePageMeta({ can: 'plugins.manage' })
 
 /**
  * A plugin's settings (navigation rework N1), a page of the settings area's Plugins group: its fields
- * (`settings.fields`, decision 0007) and then its own settings sections (`admin.settings`, decision 0009), which were a
+ * (`settings.fields`, decision 0011) and then its own settings sections (`admin.settings`, decision 0012), which were a
  * slideover on the Plugins page and tabs of Settings.
  */
 const route = useRoute()

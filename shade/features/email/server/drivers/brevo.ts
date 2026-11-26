@@ -4,7 +4,7 @@ import type { EmailDriver } from './types.ts'
 
 const BREVO_API = 'https://api.brevo.com/v3'
 
-/** Brevo's blocked list reasons that are a hard bounce or a complaint (decision 0010 point 29). */
+/** Brevo's blocked list reasons that are a hard bounce or a complaint (decision 0013 point 22). */
 const BLOCKED_KINDS: Readonly<Record<string, EmailEvent['kind']>> = { hardBounce: 'hard', contactFlaggedAsSpam: 'complaint' }
 /** The webhook's event names SHADE reads; every other event is ignored. */
 const WEBHOOK_KINDS: Readonly<Record<string, EmailEvent['kind']>> = { hard_bounce: 'hard', soft_bounce: 'soft', spam: 'complaint', complaint: 'complaint' }
@@ -15,15 +15,15 @@ const day = (at: Date) => at.toISOString().slice(0, 10)
 const lower = (value: unknown) => (typeof value === 'string' ? value.trim().toLowerCase() : '')
 
 /**
- * Brevo's transactional email API over fetch (decision 0010), and what it tells of bounces and complaints (decision
- * 0010 point 29): its webhook is only a hint (Brevo signs nothing), confirmed with Brevo's own API and the stored key. A hard
+ * Brevo's transactional email API over fetch (decision 0013), and what it tells of bounces and complaints (decision
+ * 0013 point 22): its webhook is only a hint (Brevo signs nothing), confirmed with Brevo's own API and the stored key. A hard
  * bounce or complaint is looked for in the blocked list (the sending rate limit); soft bounces are read once an hour
  * from the events endpoint (300 requests an hour on the general plans), never once per webhook. A `429` throws
  * `EmailRateLimitedError` with Brevo's reset time, so a queued job tries again then.
  */
 export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetch }): EmailDriver {
   const plainFetch = options.fetch ?? globalThis.fetch
-  // Every call through the `email` breaker for Brevo's host (decision 0019 point 13).
+  // Every call through the `email` breaker for Brevo's host (decision 0018 point 13).
   const fetchImpl = (url: string, init: RequestInit) => throughBreaker('email', url, () => plainFetch(url, init), { timeoutMs: 15_000 })
   const headers = { 'api-key': options.apiKey, 'accept': 'application/json' }
 

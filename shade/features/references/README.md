@@ -3,10 +3,10 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-"Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data, while the parts
+"Who uses this?" (decision 0003). A part low on the map sometimes has to know what refers to its data, while the parts
 holding those references sit above it. They answer here instead: each registers its answer when it loads, and the asking
 part reads them all without importing the answering one. This part owns no tables. Named `references` since 15 November
-2026 (it was `usage`, decision 0049 batch S3), so it no longer shares its word with the limits' Usage card.
+2026 (it was `usage`, decision 0002 batch S3), so it no longer shares its word with the limits' Usage card.
 
 ## Code
 

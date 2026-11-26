@@ -10,15 +10,15 @@ import type { TrustInfo } from '../../shared/trust'
 definePageMeta({ can: 'plugins.read' })
 
 /**
- * The plugin catalog (decision 0007): every plugin with its state, a switch to turn it on or off, and its
+ * The plugin catalog (decision 0011): every plugin with its state, a switch to turn it on or off, and its
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
- * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0007) show what
+ * Switching reloads the plugin switch, so the sidebar follows at once. Untrusted plugins (decision 0011) show what
  * they may do, and are removed instead of uninstalled; admins allow and upload them above the list. Trust is visible
- * (decision 0007): the instance's trust in a card at the top (InstanceTrustCard), and each plugin's in
- * its badge (PluginTrustBadge), both as SHADE worked them out. A plugin with processes (decision 0010 point 16) shows
- * them on its card (PluginProcessesTable), and a plugin that is on its health (decision 0010 point 23, PluginHealthCard),
+ * (decision 0011): the instance's trust in a card at the top (InstanceTrustCard), and each plugin's in
+ * its badge (PluginTrustBadge), both as SHADE worked them out. A plugin with processes (decision 0013 point 12) shows
+ * them on its card (PluginProcessesTable), and a plugin that is on its health (decision 0013 point 19, PluginHealthCard),
  * both refreshed every 10 seconds while the page is open.
  */
 const { t, te } = useI18n()
@@ -30,18 +30,18 @@ useSeoMeta({ title: () => t('pluginManager.title') })
 
 const { data: plugins, error, refresh: refreshPlugins } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
 const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
-// Plugins' processes on every worker (decision 0010 point 16), refreshed every 10 seconds while the page is open.
+// Plugins' processes on every worker (decision 0013 point 12), refreshed every 10 seconds while the page is open.
 const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessStatusView[]>('/api/plugins/processes', { default: () => [] })
 const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
-// Each plugin's health (decision 0010 point 23): what SHADE measured beside the plugin's own check.
+// Each plugin's health (decision 0013 point 19): what SHADE measured beside the plugin's own check.
 const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>('/api/plugins/health', { default: () => [] })
-// The core features' health beside it (decision 0004 point 20.6): a paused or failing feature shows on top of the list.
+// The core features' health beside it (decision 0003 point 20.6): a paused or failing feature shows on top of the list.
 const { data: featureHealth, refresh: refreshFeatureHealth } = await useFetch<FeatureHealth[]>('/api/features/health', { default: () => [] })
 const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
-// The outside services SHADE stopped calling for a while (decision 0019 point 13.10): on top, and a plugin's on its card.
+// The outside services SHADE stopped calling for a while (decision 0018 point 13.10): on top, and a plugin's on its card.
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
 const outsideOf = (plugin: PluginInfo) => outsideServices.value.filter(service => service.owner === `plugin:${plugin.name}`)
-// The plugins' calls out and the limits on them (decision 0008 point 3), beside the breakers.
+// The plugins' calls out and the limits on them (decision 0011 point 13), beside the breakers.
 const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/plugins/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
@@ -153,7 +153,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
         <OutboundCallsCard :outbound="outbound" @changed="value => (outbound = value)" />
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
-        <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
+        <!-- Approvals (decision 0011 point 6): only while the operator switched them on. -->
         <PluginApprovalPanel v-if="manage && trust?.approvalsOn" :approved="trust.approved" @changed="onApprovalsChanged" />
         <PluginUntrustedPanel v-if="manage" @installed="onInstalled" @changed="refreshTrust" />
         <ListError v-if="error" :error="error" @retry="refresh()" />
@@ -212,7 +212,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
                   ({{ plugin.untrusted.hosts.join(', ') }})
                 </template>
               </p>
-              <!-- The sandbox stopped it for using too much CPU or memory (decision 0007); the detail in the tooltip. -->
+              <!-- The sandbox stopped it for using too much CPU or memory (decision 0011); the detail in the tooltip. -->
               <p
                 v-if="plugin.untrusted?.stoppedReason"
                 class="mt-1 text-xs text-error"
@@ -227,9 +227,9 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
               <p v-if="plugin.requiredBy.length" class="mt-1 text-xs text-muted">
                 {{ t('pluginManager.requiredBy', { names: plugin.requiredBy.map(titleNamed).join(', ') }) }}
               </p>
-              <!-- Its capabilities (decision 0008): active or skipped, with a switch for each optional one. -->
+              <!-- Its capabilities (decision 0011): active or skipped, with a switch for each optional one. -->
               <PluginCapabilitiesList :plugin="plugin.name" class="mt-1" />
-              <!-- Its processes on every worker (decision 0010 point 16): state, restarts, last error, Restart. -->
+              <!-- Its processes on every worker (decision 0013 point 12): state, restarts, last error, Restart. -->
               <PluginProcessesTable
                 v-if="processesOf(plugin).length"
                 :plugin="plugin.name"
@@ -237,7 +237,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
                 class="mt-2"
                 @restarted="refreshProcesses()"
               />
-              <!-- Its health (decision 0010 point 23), while it is on: a badge, and what is wrong when something is. -->
+              <!-- Its health (decision 0013 point 19), while it is on: a badge, and what is wrong when something is. -->
               <PluginHealthCard
                 v-if="plugin.enabled && healthOf(plugin)"
                 :health="healthOf(plugin)!"

@@ -2,7 +2,7 @@
 import type { StatusTone } from '~/utils/patterns'
 
 /**
- * A state in a dot and a word (an admin pattern, decision 0009 point 16): an order's `paid`, a build's `failed`. The
+ * A state in a dot and a word (an admin pattern, decision 0012 point 16): an order's `paid`, a build's `failed`. The
  * screen keeps one map of its states to tones (`tones`: `success`, `warning`, `error`, `info`, else `neutral`) and
  * passes the state (`status`) and its word (`label`); the colour only repeats the word, so the word is always shown.
  * `tone` sets the tone directly, without a map.

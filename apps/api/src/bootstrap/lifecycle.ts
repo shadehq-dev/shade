@@ -1,5 +1,5 @@
 /**
- * What `/health` says about this container besides its dependencies (decision 0002 point 15): whether start-up is still going
+ * What `/health` says about this container besides its dependencies (decision 0004 point 13): whether start-up is still going
  * on, whether the database holds every migration of the image, and whether the container is stopping. Server.ts sets
  * `starting` before it listens; `start` sets `migrations`; the shutdown (bootstrap/shutdown.ts) sets `stopping`. A
  * runtime made without server.ts (tests) is ready.

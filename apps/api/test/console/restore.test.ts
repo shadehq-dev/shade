@@ -16,7 +16,7 @@ import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../..
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.org' }
 
-describe('the restore command (decision 0003 point 9.6)', () => {
+describe('the restore command (decision 0007 point 9.6)', () => {
   let live: TestDatabase
   let other: TestDatabase
   const key = randomBytes(32)
@@ -106,7 +106,7 @@ describe('the restore command (decision 0003 point 9.6)', () => {
     expect(run.asked).toEqual([])
     const rows = await other.db.select().from(teamMembers)
     expect(rows.map(row => row.email)).toEqual(['anna@example.org'])
-    // The instance starts closed (decision 0002 point 16.5): on in the restored database, audited as the restore.
+    // The instance starts closed (decision 0004 point 14.5): on in the restored database, audited as the restore.
     expect(await other.db.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
     expect(run.out).toContain('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
     // Nothing the plugins cached from the database that was there before comes back.
@@ -252,7 +252,7 @@ describe('the restore command (decision 0003 point 9.6)', () => {
       expect(await runRestore(['list', '--show-secrets'], run.real)).toBe(1)
     })
 
-    // Rotating APP_SECRET (decision 0003 point 12): backups taken before the last rotation hold values sealed with the old one.
+    // Rotating APP_SECRET (decision 0007 point 12): backups taken before the last rotation hold values sealed with the old one.
     it('prints APP_SECRET_PREVIOUS too with --show-secrets, when it is set, and says what it is for', async () => {
       const without = deps(await backedUp(), other)
       expect(await runRestore(['handover', folder, '--show-secrets'], without.real)).toBe(0)
@@ -288,7 +288,7 @@ describe('the restore command (decision 0003 point 9.6)', () => {
       expect(await readdir(again).catch(() => null)).toBeNull()
     })
   })
-  describe('--from a downloaded backup (decision 0003 point 10.7)', () => {
+  describe('--from a downloaded backup (decision 0007 point 10.7)', () => {
     let dir: string
     beforeEach(async () => {
       dir = await mkdtemp(join(tmpdir(), 'from-'))

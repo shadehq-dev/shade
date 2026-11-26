@@ -20,7 +20,7 @@ import { log } from '../../../kernel/log.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
 
 /*
- * The error log (decision 0019). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
+ * The error log (decision 0018). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
  * fails with `recordError`; sites report their browsers' errors through `reportSiteError`. Errors are grouped by
  * fingerprint, with a count per hour and one sample, and never hold a request's body, headers, cookies or IP address.
  * Admins read them on the Errors screen (`errors.read`) and resolve them (`errors.manage`); a resolved group opens
@@ -31,7 +31,7 @@ import { currentRequestId } from '../../../kernel/log-context.ts'
 export interface ErrorReport {
   source: ErrorSource
   /**
-   * `warning` for something that went wrong while the work around it went on (decision 0019 point 2): listed and
+   * `warning` for something that went wrong while the work around it went on (decision 0018 point 2): listed and
    * counted, never the `new-error` alert, never a plugin's health. `error` when left out.
    */
   level?: ErrorLevel
@@ -39,7 +39,7 @@ export interface ErrorReport {
   error: unknown
   /** The plugin whose code failed. */
   plugin?: string | null
-  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0004 point 20.6). */
+  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0003 point 20.6). */
   feature?: string | null
   /** The hook or job it came from. */
   scope?: string | null
@@ -100,14 +100,14 @@ function prepare(report: ErrorReport, now: Date) {
 
 /**
  * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. With it, the event `errors.error.reported` (decision 0051), heard immediately only: a plugin's
+ * group opens again. With it, the event `errors.error.reported` (decision 0014), heard immediately only: a plugin's
  * `on` hears it after the commit, never waited for. No permission check: core's
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
  * A permission refusal of a plugin acting as itself (its job or subscription failed on it) is counted for that plugin too
- * and audited once an hour (`recordPermissionRefusal`, decision 0008).
+ * and audited once an hour (`recordPermissionRefusal`, decision 0011).
  */
-// An error was recorded (decision 0051 point 6): heard immediately only, so a subscriber that fails can't feed itself
+// An error was recorded (decision 0014 point 6): heard immediately only, so a subscriber that fails can't feed itself
 // through the error log. Its data is `{ group, occurrence }`: the group with its latest sample, already scrubbed, and
 // whether it is `new`, `reopened` (it was resolved) or a `repeat`; never sent to webhooks, never heard by untrusted
 // plugins. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
@@ -157,7 +157,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
     return null
   }
   const { group } = recorded
-  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0019 point 11.5); never waited for.
+  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0018 point 11.5); never waited for.
   reportOutside(ctx, group, recorded.occurrence)
   return group
 }
@@ -190,10 +190,10 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 
 /**
  * A plugin's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
- * (`POST /api/errors/plugin-parts`, decision 0019): the admin's error boundary caught it and the rest of the screen
+ * (`POST /api/errors/plugin-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
  * went on. Stored as `source: 'plugin:<name>'`, with the plugin, the part as its scope (`widget notes`) and the
  * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
- * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0019), and in
+ * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0018), and in
  * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the plugin's
  * server code made. Any signed-in editor may report (the part was shown to them); a plugin acting as itself may not.
  * `knownPart` says whether an installed plugin that is on has that part: anything else is NOT_FOUND, so nobody fills
@@ -237,7 +237,7 @@ export async function reportPluginPartError(
 
 /**
  * One permission refusal to record (`recordPermissionRefusal`): an account's (`permission`), or a plugin's acting as
- * itself (`plugin`, decision 0008), with the action refused and why when known.
+ * itself (`plugin`, decision 0011), with the action refused and why when known.
  */
 export type PermissionRefusal = {
   /** The action refused: `settings.update`, `capability.network`, `plugin.off`. */
@@ -249,7 +249,7 @@ export type PermissionRefusal = {
 } & ({ kind: 'permission', actor: Actor } | { kind: 'plugin', plugin: string })
 
 /**
- * Records one permission refusal (plan F2, decision 0019 point 6): counted per account or plugin per hour for the
+ * Records one permission refusal (plan F2, decision 0018 point 6): counted per account or plugin per hour for the
  * surge rules (`permission-refusals`, `plugin-refusals`), and the first of the hour also written to the audit log as
  * `refusal.permission` or `refusal.plugin`, with the action and reason in `meta`. The hour's count is the marker, so a
  * flood of refusals is one entry while the count keeps the exact number. Called where a refusal is answered (the API's
@@ -320,8 +320,8 @@ export async function pluginRefusalSurges(db: DbOrTx, since: Date, now: Date, at
 /**
  * How many errors SHADE's own capture points recorded for `plugin` in this hour and the hour before (the error log
  * counts per hour): its routes, hooks, schedules, processes and sandbox. What browsers reported is left out, since
- * anyone can send it. For the plugin's measured health (decision 0010 point 23); every caller checks first. `level`
- * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0019 point 2).
+ * anyone can send it. For the plugin's measured health (decision 0013 point 19); every caller checks first. `level`
+ * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0018 point 2).
  */
 export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
   const [row] = await db.select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
@@ -333,7 +333,7 @@ export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Dat
 
 /**
  * The errors SHADE recorded for optional core features' schedules and queued jobs (`ErrorReport.feature`), per feature and
- * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0004 point 20
+ * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0003 point 20
  * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports and warnings are left
  * out. Every caller checks first.
  */
@@ -443,7 +443,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
   return toGroup(row, (await dailyCounts(ctx.db, [row.id], now)).get(row.id))
 }
 
-/** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0019 point 11.4). */
+/** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0018 point 11.4). */
 export async function countErrorGroupsOpenedSince(db: DbOrTx, since: Date): Promise<number> {
   const [row] = await db.select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
   return row?.value ?? 0

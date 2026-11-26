@@ -2,7 +2,7 @@ import type { ServiceContext } from '../context.ts'
 import { createRegistry } from '../registry.ts'
 
 /*
- * Data migrations, the copy step of expand and contract (decision 0002 point 6.1; decision 0049 point 9.2): their
+ * Data migrations, the copy step of expand and contract (decision 0004 point 6.1; decision 0002 point 9.2): their
  * types, registry and version rule, in the kernel, named as data migrations (batch B2). The runner stays on the queue
  * (`features/data-migrations`); it and the stored names keep "data migration" (the folder and feature `data-migrations`, the table
  * `data_migrations`, the queue `data-migrations.run`, audit actions, the ids).

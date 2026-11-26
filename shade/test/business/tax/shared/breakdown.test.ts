@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { totalVat, vatBreakdown } from '../../../../business/tax/shared/breakdown.ts'
 
-describe('the VAT per rate (decision 0055 point 7.6)', () => {
+describe('the VAT per rate (decision 0002 point 21.6)', () => {
   it('works out the VAT in prices that include it', () => {
     // €121 at 21% holds €21 VAT; €109 at 9% holds €9.
     expect(vatBreakdown([{ totalCents: 12100, vatRate: 21 }, { totalCents: 10900, vatRate: 9 }], 0, 21, 'EUR')).toEqual([

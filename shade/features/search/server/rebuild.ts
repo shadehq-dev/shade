@@ -8,7 +8,7 @@ import { queueBuilds, rebuildQueue } from './jobs.ts'
 import { searchDocuments } from './search.sql.ts'
 
 /*
- * Building the index again from Settings (decision 0005 point 12.4): an admin's button for an index that went wrong
+ * Building the index again from Settings (decision 0008 point 12.4): an admin's button for an index that went wrong
  * (a job lost between an entry's commit and its queue, a database restored without it). Admins only
  * (`settings.update`): it reads every collection's text, which the screen never shows.
  */

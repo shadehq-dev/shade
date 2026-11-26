@@ -3,7 +3,7 @@ import { SHADE_VERSION, type ErrorReporter, type ReportedError, throughBreaker }
 import type { Config, SentryDsn } from '../config.ts'
 
 /*
- * The error reporting port's sender (decision 0019 point 11.5): one Sentry envelope with one `event` item, posted with
+ * The error reporting port's sender (decision 0018 point 11.5): one Sentry envelope with one `event` item, posted with
  * `fetch` to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator named in
  * SHADE_ERROR_REPORTING_DSN. No Sentry package. Only the scrubbed fields of the error group go: name, message, stack,
  * source, plugin, request id and version, and the container role; no user, request, server name or breadcrumbs.
@@ -54,7 +54,7 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, ro
     event_id: options.eventId,
     timestamp: options.now.getTime() / 1000,
     platform: 'node',
-    // Sentry's levels include both of the error log's (decision 0019 point 2).
+    // Sentry's levels include both of the error log's (decision 0018 point 2).
     level: error.level,
     // A site's error carries its build's release; the rest SHADE's version.
     release: error.release ?? `shade@${error.version}`,
@@ -90,7 +90,7 @@ export function createSentrySender(options: SentrySenderOptions): (error: Report
     try {
       const now = clock()
       const event = sentryEvent(error, { eventId: randomUUID().replaceAll('-', ''), role: options.role, environment: options.environment ?? null, now })
-      // Through the `errors` breaker for the endpoint's host (decision 0019 point 13): a down endpoint is not waited for each time.
+      // Through the `errors` breaker for the endpoint's host (decision 0018 point 13): a down endpoint is not waited for each time.
       const response = await throughBreaker('errors', options.dsn.envelopeUrl, () => doFetch(options.dsn.envelopeUrl, {
         method: 'POST',
         headers: {

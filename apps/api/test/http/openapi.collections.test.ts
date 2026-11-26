@@ -18,7 +18,7 @@ const variantsOf = (schema: Schema) => schema.oneOf ?? schema.anyOf ?? [schema]
 const slugsOf = (schema: Schema) => variantsOf(schema).map(variant => variant.properties!.collection!.const)
 
 /*
- * The OpenAPI document with a read token (KA17, decision 0004 point 16): the content API's collection reads answer
+ * The OpenAPI document with a read token (KA17, decision 0003 point 16): the content API's collection reads answer
  * each public collection's published entry, so a frontend's types can be written from it (`shade-types`). Without a
  * token the document is as before: an instance's content model is shown only to a token that may read it.
  */

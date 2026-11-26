@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
 /*
- * Each plugin's capabilities (routes/api.ts: /api/plugins/capabilities; decision 0008): their states for the Plugins
+ * Each plugin's capabilities (routes/api.ts: /api/plugins/capabilities; decision 0011): their states for the Plugins
  * page, and an admin's switch of an optional one. `capabilities` is a reserved plugin name, so this never meets
  * `/api/plugins/<name>/*`, where the plugins' own routes live.
  */

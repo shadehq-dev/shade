@@ -11,7 +11,7 @@ import type { FailedEventDelivery } from '../shared/events.ts'
 import { events } from './events.sql.ts'
 
 /*
- * The delivery records of durable subscribers (decision 0051 point 4): each delivery is its job's outbox row, with its
+ * The delivery records of durable subscribers (decision 0014 point 4): each delivery is its job's outbox row, with its
  * outcome, tries and last error. Admins read the ones that gave up (`errors.read`) and send one again
  * (`errors.manage`): failed work is the error log's, as its other failures are.
  */
@@ -76,7 +76,7 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
 }
 
 /**
- * Whether a delivery of an event named one of `names` still waits or runs (decision 0051): the rebuild trigger waits
+ * Whether a delivery of an event named one of `names` still waits or runs (decision 0014): the rebuild trigger waits
  * while the path moves' deliveries (the website's redirects) are under way, so a site never builds without them.
  */
 export async function deliveriesUnfinished(db: DbOrTx, names: readonly string[]): Promise<boolean> {

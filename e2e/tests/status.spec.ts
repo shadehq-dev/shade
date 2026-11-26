@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * The System status page (decision 0019 point 11.8): an admin opens it from the Settings area's sidebar and sees
+ * The System status page (decision 0018 point 11.8): an admin opens it from the Settings area's sidebar and sees
  * background work, the space used, the last backup, today's emails and the queues. The test API runs the `all`
  * container role, so background work runs in its own process, and sets a storage limit of 10 GB (e2e/server.ts).
  * What the collector counts is proven in shade/test/features/status/server/status.test.ts; editors are refused by the

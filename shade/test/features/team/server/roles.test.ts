@@ -7,7 +7,7 @@ import type { Action } from '../../../../kernel/actions.ts'
 import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleGrants, roleView } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
-// Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
+// Collections with a site's pages and posts (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -63,7 +63,7 @@ describe('custom roles', () => {
   /** The blog editor's grants with changes: actions, field rules and entry limits, as the Roles screen sends them. */
   const blogGrants = (view: { actions?: string[], fieldRules?: Parameters<typeof roleGrants>[0]['fieldRules'], entryLimits?: Parameters<typeof roleGrants>[0]['entryLimits'] } = {}) => roleGrants({ actions: view.actions ?? blogActions, fieldRules: view.fieldRules, entryLimits: view.entryLimits })
 
-  it('shows the built-in roles with what they hold now, for admins only (decision 0050 point 3)', async () => {
+  it('shows the built-in roles with what they hold now, for admins only (decision 0010 point 3)', async () => {
     const roles = await listBuiltInRoles(admin())
     expect(roles.map(role => [role.key, role.origin])).toEqual([['admin', 'core'], ['editor', 'core'], ['ai', 'core']])
     const editor = roles.find(role => role.key === 'editor')!
@@ -73,7 +73,7 @@ describe('custom roles', () => {
     await expect(listBuiltInRoles(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eva' }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('answers why a member may or may not do something, with decide\'s reason (decision 0050 point 7)', async () => {
+  it('answers why a member may or may not do something, with decide\'s reason (decision 0010 point 7)', async () => {
     await createCustomRole(admin(), blogEditor)
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
     const ida = await createTeamMember(admin(), { email: 'ida@example.test', name: 'Ida', role: 'editor', password: PASSWORD })
@@ -160,7 +160,7 @@ describe('custom roles', () => {
     expect(role).toMatchObject({ key: 'blog-editor', teamMembers: 0 })
     expect(roleView(role.grants).actions).toEqual([...blogActions].sort())
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor', password: PASSWORD })
-    // The member carries the role's grants (decision 0050 point 3), one per action.
+    // The member carries the role's grants (decision 0010 point 3), one per action.
     expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', grants: [...blogActions].sort().map(action => ({ action })) })
 
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
@@ -197,7 +197,7 @@ describe('custom roles', () => {
     expect((await updateTeamMember(admin(), eva.id, { role: 'admin' })).customRole).toBeNull()
   })
 
-  it('keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)', async () => {
+  it('keeps field rules per collection, which reach the permission check, the session and the audit (decision 0010 point 18)', async () => {
     // A rule of `edit` is the collection's own permission: dropped before it reaches the grants.
     const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } } as const
     const created = await createCustomRole(admin(), { ...blogEditor, grants: blogGrants({ fieldRules: rules }) })
@@ -223,7 +223,7 @@ describe('custom roles', () => {
     await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ fieldRules: { 'entry-probe-posts': { title: 'hidden' } } }) })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants', message: expect.stringContaining('title field') }] })
   })
 
-  it('keeps entry limits per collection, which reach the permission check and the audit (decision 0006 point 17)', async () => {
+  it('keeps entry limits per collection, which reach the permission check and the audit (decision 0010 point 19)', async () => {
     // A limit of `all` is every entry: dropped before it reaches the grants.
     const created = await createCustomRole(admin(), { ...blogEditor, grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'own' } }) })
     expect(roleView(created.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
@@ -335,7 +335,7 @@ describe('plugin roles', () => {
       await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }) }), action).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     expect(roleView((await roleOf('my-shop.manager'))!.grants).actions).toEqual(['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'])
-    // It holds no collection's actions, so no field rules either (decision 0006 point 16).
+    // It holds no collection's actions, so no field rules either (decision 0010 point 18).
     await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: [{ action: 'my-shop.orders.read', fields: { excerpt: 'hidden' } }, { action: 'my-shop.orders.refund' }] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants' }] })
     // Only a plugin makes its roles: an admin can't make one in its name.
     await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', grants: [] })).rejects.toMatchObject({ code: 'VALIDATION' })

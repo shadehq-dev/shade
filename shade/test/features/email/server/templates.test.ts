@@ -18,7 +18,7 @@ import { configureCoreLocales, coreCatalogue } from '../../../../kernel/messages
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The wording of core's emails (decision 0010 point 30): edited per email and language, with its placeholders, reset to the
+ * The wording of core's emails (decision 0013 point 23): edited per email and language, with its placeholders, reset to the
  * default, and a test to the admin's own address.
  */
 

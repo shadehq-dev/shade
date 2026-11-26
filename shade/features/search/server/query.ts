@@ -12,7 +12,7 @@ import { SEARCH_MAX_REACH, SearchInput, type SearchHighlight, type SearchHit, ty
 import { configSql, normalizeSql } from './language.ts'
 
 /*
- * Searching the index (decision 0005 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
+ * Searching the index (decision 0008 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
  * `-word`; any text is safe) in the language's configuration, and run under a statement timeout. One word being typed
  * comes newest first; anything else in the order of `ts_rank_cd` over the weighted vector, among the newest
  * `RANKED_MATCHES`, newer first on a tie (`matches`).
@@ -82,7 +82,7 @@ function isOneWord(text: string): boolean {
 /**
  * The rows of the index that match the query `q.query` (a `q` the statement defines) and `where`, best first, with their
  * `rank`, as a subquery: one word being typed newest first (rank 0); anything else ranked among the newest
- * `RANKED_MATCHES` (decision 0005 point 12.6).
+ * `RANKED_MATCHES` (decision 0008 point 12.6).
  */
 function matches(text: string, where: SQL, limit: number, offset = 0): SQL {
   const matching = sql`select d.* from ${documents} d, q where ${where} and d.vector @@ q.query order by d.entry_at desc, d.entry_id`

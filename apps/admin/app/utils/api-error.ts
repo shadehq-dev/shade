@@ -38,7 +38,7 @@ const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => 
 }]
 
 /**
- * A message from the API in the admin's language (known issue 3.3, decision 0004 point 19). One with a key (`keyed`) is said by
+ * A message from the API in the admin's language (known issue 3.3, decision 0003 point 19). One with a key (`keyed`) is said by
  * that admin text with its values filled in, when the admin has it: every message of core has one. Otherwise by its
  * English sentence: a plugin's fixed ones have a Dutch translation in its own `errors.nl.json` (utils/plugin-texts.ts);
  * the stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern

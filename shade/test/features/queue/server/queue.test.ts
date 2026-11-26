@@ -16,14 +16,14 @@ import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJob
 import '../../../../features/queue/server/kept-data.ts'
 
 /*
- * Core's queues (decision 0010 point 19, decision 0003 point 8): a job is written with its change (the outbox), exists only when
+ * Core's queues (decision 0013 point 15, decision 0007 point 8): a job is written with its change (the outbox), exists only when
  * the change commits, waits in Postgres until it is due, is sent to the queue once while it is in flight, again when
  * Redis lost it, and is kept finished, without its data, for its retention period.
  */
 
 const seen: string[] = []
 let failures = 0
-/** What a job saw of the request that queued it (decision 0019 point 11.1): the async context and the context it got. */
+/** What a job saw of the request that queued it (decision 0018 point 11.1): the async context and the context it got. */
 const requests: { inContext: string | undefined, onCtx: string | undefined }[] = []
 const asked = defineQueue<{ fail?: boolean }>({
   name: 'test.asked',
@@ -54,7 +54,7 @@ const probe = defineQueue<{ text: string }>({
   giveUp: async (_ctx, { text }) => void seen.push(`gave up ${text}`)
 })
 
-/** A queue of an optional core feature (decision 0004 point 20.5). */
+/** A queue of an optional core feature (decision 0003 point 20.5). */
 const ofForms = defineQueue<{ text: string }>({
   name: 'test.of-forms',
   feature: 'forms',
@@ -66,7 +66,7 @@ const ofForms = defineQueue<{ text: string }>({
   giveUp: async () => {}
 })
 
-describe('core\'s queues (decision 0010 point 19)', () => {
+describe('core\'s queues (decision 0013 point 15)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -131,7 +131,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
   })
 
-  it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0004 point 20.5)', async () => {
+  it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0003 point 20.5)', async () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
     await enqueue(test.db, probe, { text: 'now' })
@@ -150,7 +150,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     }
   })
 
-  it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0004 point 20.6)', async () => {
+  it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0003 point 20.6)', async () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
     setFeatureSwitch([], ['forms'])
@@ -169,7 +169,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(featureOfQueue('test.probe')).toBeNull()
   })
 
-  it('keeps a job for later in Postgres until it is due (decision 0003 point 8)', async () => {
+  it('keeps a job for later in Postgres until it is due (decision 0007 point 8)', async () => {
     const clock = manualClock()
     const ports = memoryCoordination(clock)
     const now = new Date()
@@ -184,7 +184,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(seen).toEqual(['tomorrow'])
   })
 
-  it('keeps one waiting job per key, replaced by the next, and takes it back (decision 0003 point 8)', async () => {
+  it('keeps one waiting job per key, replaced by the next, and takes it back (decision 0007 point 8)', async () => {
     const now = Date.now()
     await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1', runAt: new Date(now + 3600_000) })
     await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(now + 7200_000) })
@@ -298,7 +298,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     }
   })
 
-  it('purges finished jobs after 7 days, never waiting ones (decision 0003 point 8)', async () => {
+  it('purges finished jobs after 7 days, never waiting ones (decision 0007 point 8)', async () => {
     await enqueue(test.db, probe, { text: 'old' })
     await runQueuedJobs(ctx())
     await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
@@ -307,7 +307,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
   })
 
-  it('carries the request id of the request that queued a job to its handler and its error (decision 0019 point 11.1)', async () => {
+  it('carries the request id of the request that queued a job to its handler and its error (decision 0018 point 11.1)', async () => {
     await runWithRequestId('req-queued', () => enqueue(test.db, asked, {}))
     await runWithRequestId('req-failing', () => enqueue(test.db, asked, { fail: true }))
     await enqueue(test.db, asked, {})
@@ -331,7 +331,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
     expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
   })
 
-  it('runs a job in a span of its own that links to the span that queued it (decision 0019 point 11.3)', async () => {
+  it('runs a job in a span of its own that links to the span that queued it (decision 0018 point 11.3)', async () => {
     const recording = recordSpans()
     try {
       await runWithRequestId('req-traced', () => traceSpan('request', {}, () => enqueue(test.db, asked, { fail: true }), { root: true }))
@@ -379,7 +379,7 @@ describe('core\'s queues (decision 0010 point 19)', () => {
   })
 })
 
-describe('the outbox backlog for the metrics (decision 0019 point 11.4)', () => {
+describe('the outbox backlog for the metrics (decision 0018 point 11.4)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

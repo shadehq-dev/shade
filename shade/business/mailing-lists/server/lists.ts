@@ -12,13 +12,13 @@ import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import { BULK_PER_DAY } from './subscriptions.ts'
 
 /*
- * The Lists screen (decision 0010 point 31.8): every plugin's lists, who is subscribed, waiting, unsubscribed and
+ * The Lists screen (decision 0013 point 24.8): every plugin's lists, who is subscribed, waiting, unsubscribed and
  * suppressed, and each plugin's bulk mail of the last 24 hours against its cap. Read only: people join and leave
  * through the plugin's own routes, and an admin blocks an address on the Email screen. Permission: `private.read`
  * (admins), as the email log: it shows addresses.
  */
 
-/** A block that stands now on the subscriber's address (decision 0010 point 29: a soft bounce only while it lasts). */
+/** A block that stands now on the subscriber's address (decision 0013 point 22: a soft bounce only while it lasts). */
 const blockedNow = (now: Date) => addressBlockedNow(contactEmail(subs.contactId), now)
 
 /** The rows of each status as the screen shows it: a confirmed address with a block standing counts as suppressed. */

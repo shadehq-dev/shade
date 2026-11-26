@@ -8,7 +8,7 @@ import type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, memoryBreakers, openTime } from './coordination/breakers.ts'
 
 /*
- * Circuit breakers for outside services (decision 0019 point 13): wrapped around a call out, not its caller, at these points
+ * Circuit breakers for outside services (decision 0018 point 13): wrapped around a call out, not its caller, at these points
  * only: `guardedFetch` (plugins' calls, webhooks, build hooks), the email drivers, the S3 client
  * and the error reporter. Not the OTLP exporters, process connections, Postgres or Redis (point 2).
  *
@@ -26,13 +26,13 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 export const PLUGIN_BREAKER_KEYS = 50
 
 /*
- * The metrics (point 12, decision 0019 point 11.4), per container: the owner from the code only (core's features and the
+ * The metrics (point 12, decision 0018 point 11.4), per container: the owner from the code only (core's features and the
  * installed plugins' names, at most 64), the host capped at 50 values, past that `other`.
  */
 const LABELS = { owner: { max: 64 }, host: { max: 50 } } as const
-const stateGauge = metrics.gauge({ name: 'shade_breaker_state', help: 'Each outside service\'s breaker as this container last saw it: 0 closed, 1 half-open, 2 open (decision 0019 point 13).', labels: LABELS })
-const opensTotal = metrics.counter({ name: 'shade_breaker_opens_total', help: 'Breakers this container saw open after repeated failures, by owner and host (decision 0019 point 13).', labels: LABELS })
-const refusedTotal = metrics.counter({ name: 'shade_breaker_refused_total', help: 'Calls out not made because their breaker was open, by owner and host (decision 0019 point 13).', labels: LABELS })
+const stateGauge = metrics.gauge({ name: 'shade_breaker_state', help: 'Each outside service\'s breaker as this container last saw it: 0 closed, 1 half-open, 2 open (decision 0018 point 13).', labels: LABELS })
+const opensTotal = metrics.counter({ name: 'shade_breaker_opens_total', help: 'Breakers this container saw open after repeated failures, by owner and host (decision 0018 point 13).', labels: LABELS })
+const refusedTotal = metrics.counter({ name: 'shade_breaker_refused_total', help: 'Calls out not made because their breaker was open, by owner and host (decision 0018 point 13).', labels: LABELS })
 const STATE_VALUE: Record<BreakerState, number> = { 'closed': 0, 'half-open': 1, 'open': 2 }
 /** A failing Redis is said at most this often. */
 const WARN_EVERY_MS = 60_000

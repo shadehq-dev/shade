@@ -10,7 +10,7 @@ import { LIMIT_NAMES, LIMITS_IN_MB, type LimitName, type LimitUsage, type UsageO
 import { limitUsage } from './limit-usage.sql.ts'
 
 /*
- * Usage limits per instance (decision 0002 point 17). The operator sets them in the server's environment; apps/api reads them
+ * Usage limits per instance (decision 0004 point 15). The operator sets them in the server's environment; apps/api reads them
  * in config.ts and hands them over at start (`setLimits`). Nothing here reads them from the database, and no route
  * writes them. Empty means no limit.
  *
@@ -227,7 +227,7 @@ export async function limitsToAlert(db: DbOrTx, now = new Date()): Promise<{ lim
 }
 
 /**
- * The database limit for what the team creates (decision 0002 point 17.4): refused for a team member (or their token), never
+ * The database limit for what the team creates (decision 0004 point 15.4): refused for a team member (or their token), never
  * for a visitor's write, a plugin acting for one, or the system, so a full database never loses a customer's order.
  */
 export async function assertTeamRoom(db: DbOrTx, actor: { role: string } | null | undefined, now = new Date()): Promise<void> {

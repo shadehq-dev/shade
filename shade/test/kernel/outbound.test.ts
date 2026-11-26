@@ -10,7 +10,7 @@ import { recordSpans } from '../testing/trace.ts'
 import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, type OutboundPolicy } from '../../kernel/outbound.ts'
 
 /*
- * One way out for plugins (decision 0008 point 3): the rules `pluginFetch` and the sandbox's `/egress` share. A local
+ * One way out for plugins (decision 0011 point 13): the rules `pluginFetch` and the sandbox's `/egress` share. A local
  * https server with its own certificate stands in for the internet: names resolve through a stub to a public address,
  * and `dial` sends the connection for a checked address to the local server. Nothing here leaves the
  * machine.
@@ -61,7 +61,7 @@ describe('isInternalAddress', () => {
   })
 })
 
-describe('guardedFetch (decision 0008 point 3)', () => {
+describe('guardedFetch (decision 0011 point 13)', () => {
   let server: Server
   let port = 0
   // Each case with fresh breakers: a failing host in one case does not stop the next one's calls.
@@ -148,7 +148,7 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     ca: TEST_TLS_CERT
   })
 
-  it('makes each call a client span with the host and the status, never the path or the query (decision 0019 point 11.3)', async () => {
+  it('makes each call a client span with the host and the status, never the path or the query (decision 0018 point 11.3)', async () => {
     const recording = recordSpans()
     try {
       await guardedFetch('https://api.example.test/ok?email=eva@example.org', {}, onlyApi, local())
@@ -163,13 +163,13 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     }
   })
 
-  it('stops calling a host whose breaker opened, per owner (decision 0019 point 13)', async () => {
+  it('stops calling a host whose breaker opened, per owner (decision 0018 point 13)', async () => {
     const failures = local(() => [PUBLIC])
     for (let i = 0; i < 5; i++) await failure(guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, resolve: async () => [] }))
     const before = seen.length
     const recording = recordSpans()
     const open = await guardedFetch('https://api.example.test/ok', {}, onlyApi, failures).catch((error: unknown) => error).finally(() => recording.restore())
-    // The span says the breaker refused it (decision 0019 point 13.12).
+    // The span says the breaker refused it (decision 0018 point 13.12).
     expect(recording.spans.map(span => [span.name, span.attributes, span.failed])).toEqual([['outbound', { host: 'api.example.test', breaker: 'open' }, true]])
     expect(open).toBeInstanceOf(OutboundFailure)
     expect(open).toMatchObject({ reason: 'open', target: 'api.example.test' })

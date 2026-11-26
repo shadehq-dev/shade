@@ -32,7 +32,7 @@ import { sendSettingsTest } from './email.ts'
 import { emailTemplates } from './email.sql.ts'
 
 /*
- * The wording of core's emails (decision 0010 point 30): admins edit the subject and body of each email per language, with
+ * The wording of core's emails (decision 0013 point 23): admins edit the subject and body of each email per language, with
  * the placeholders it declares (`EMAIL_TEMPLATES`); only edited versions are stored. The defaults are texts in locale
  * files (batch ES2): core's in `shade/locales`, a plugin's in its own `locales`, so a language is one more file. An email
  * is kept in the site's languages and those its files add. Core's parts compose their emails with `composeEmail`, which
@@ -153,7 +153,7 @@ async function composeResolved(db: DbOrTx, resolved: Resolved, language: string,
 }
 
 /**
- * A plugin's own email in a language (decision 0010 point 32; experimental): the admin's edited wording or the plugin's
+ * A plugin's own email in a language (decision 0013 point 25; experimental): the admin's edited wording or the plugin's
  * default for `key` (declared in its manifest's `emailTemplates`, its texts in its locale files), filled with `values` as
  * plain text, as core's are: a value is never read as a placeholder, and the subject is one line. Every declared
  * placeholder needs a value (the plugin's bug otherwise, thrown). Send the result with `sendEmail`. FORBIDDEN outside a
@@ -280,7 +280,7 @@ export async function sendEmailTemplateTest(ctx: ServiceContext, id: string, inp
 }
 
 /**
- * Every edited wording, for the instance export's `settings.json` (decision 0003 point 11): plain text an admin wrote, no
+ * Every edited wording, for the instance export's `settings.json` (decision 0007 point 11): plain text an admin wrote, no
  * personal data. No permission check: the export checked `instance.export` before it reads anything.
  */
 export async function exportedEmailTemplates(db: DbOrTx): Promise<{ template: string, language: string, subject: string, body: string, updatedAt: string }[]> {

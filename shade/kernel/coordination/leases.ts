@@ -1,7 +1,7 @@
 import type { Lease, Leases } from '../ports.ts'
 
 /*
- * Leases on top of a store (decision 0003 point 3; plugin platform design §4.5): what a lease is, how it is held and
+ * Leases on top of a store (decision 0007 point 3; plugin platform design §4.5): what a lease is, how it is held and
  * when it is lost, written once for the memory ports (`memory.ts`) and the Redis driver (`apps/api/src/redis/`), so
  * both keep the same rules. The store does the atomic steps: take (SET NX PX with a new token from INCR), extend
  * (compare-and-extend), drop (compare-and-delete) and claim (SET NX PX, for what is done once: a schedule's due time).

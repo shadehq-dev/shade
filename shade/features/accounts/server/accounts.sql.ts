@@ -4,7 +4,7 @@ import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
- * Accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so an account can never
+ * Accounts (decision 0010): a second Better Auth instance with its own tables and cookie, so an account can never
  * reach the admin. Its tables (`account_logins`, `account_sessions`, `account_credentials`, `account_verifications`) have the shapes
  * of the team's `auth_*` tables, under Better Auth's field names; only auth.ts (Better Auth itself) and auth-store.ts
  * write them.
@@ -85,7 +85,7 @@ export const accountVerifications = pgTable('account_verifications', {
 markSecret(accountVerifications, ['identifier', 'value'])
 
 /**
- * Accounts' roles (decision 0011): which account has which plugin's role, for which scope. Core's own table, so a plugin
+ * Accounts' roles (decision 0009): which account has which plugin's role, for which scope. Core's own table, so a plugin
  * gives and takes roles only through `assignAccountRole` and admins on the account's screen. Read on every request of an account
  * route that needs an ability, never kept in the session: a role taken away counts at once.
  */

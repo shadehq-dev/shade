@@ -4,7 +4,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 
 /*
- * The team in an instance's export (decision 0003 point 11.2), a page at a time. An allow-list: never a password hash,
+ * The team in an instance's export (decision 0007 point 11.2), a page at a time. An allow-list: never a password hash,
  * session, passkey, two-factor secret or token (point 3), and a column added later is out until someone adds it here.
  * No permission check: the export checked `instance.export` and reads in its snapshot.
  */
@@ -16,7 +16,7 @@ interface ExportedTeamMember {
   name: string
   email: string
   role: string
-  /** An editor's custom role (decision 0006). */
+  /** An editor's custom role (decision 0010). */
   customRole: string | null
   active: boolean
   createdAt: string

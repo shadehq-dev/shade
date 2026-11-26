@@ -1,7 +1,7 @@
 import { expect, test } from '../test.ts'
 import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 
-// Every instance has Redis (decision 0003): the test API runs on the test Redis, and its health check says so.
+// Every instance has Redis (decision 0007): the test API runs on the test Redis, and its health check says so.
 test('answers its readiness and liveness checks with its role and every check up', async ({ request }) => {
   const response = await request.get('/health')
   expect(response.status()).toBe(200)
@@ -9,7 +9,7 @@ test('answers its readiness and liveness checks with its role and every check up
   expect((await request.get('/health/live')).status()).toBe(200)
 })
 
-// The worker container role (decision 0002 point 3): the test API runs `all`, which runs the background work itself,
+// The worker container role (decision 0004 point 3): the test API runs `all`, which runs the background work itself,
 // so its admin never says that no worker answers.
 test('says background work runs on the all container role, and shows no error on any screen', async ({ page }) => {
   expect(await (await page.request.get('/api/health/worker')).json()).toEqual({ running: true })
@@ -39,7 +39,7 @@ test('shows every screen the error, in English and Dutch, while no worker contai
   }
 })
 
-// Rotating APP_SECRET (decision 0003 point 12): the test instance has no APP_SECRET_PREVIOUS, so Settings warns of nothing;
+// Rotating APP_SECRET (decision 0007 point 12): the test instance has no APP_SECRET_PREVIOUS, so Settings warns of nothing;
 // with one set, the admin's answer below makes Settings say what is left to seal again (plugin-manager's
 // secrets-rotation.test.ts proves the count itself).
 test('warns on Settings while APP_SECRET_PREVIOUS is set, with what is left to seal again', async ({ page }) => {

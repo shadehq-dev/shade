@@ -1,5 +1,5 @@
-// The events entries sends (decision 0051): `entries.entry.*`, written in the change's transaction. The parts above it
-// subscribe instead of being called (decision 0004: entries never imports them): search indexes, paths follow moved
+// The events entries sends (decision 0014): `entries.entry.*`, written in the change's transaction. The parts above it
+// subscribe instead of being called (decision 0003: entries never imports them): search indexes, paths follow moved
 // addresses, plugins keep their own records of an entry, editors who have the entry open hear of a save.
 import * as z from 'zod'
 import { eq } from 'drizzle-orm'
@@ -15,7 +15,7 @@ import { loadTranslations } from './translations.ts'
 import { readVersion } from './versions.ts'
 
 /**
- * What an entry event stores (decision 0051 point 8: never the entry itself, which may pass 64 KB): its collection, the
+ * What an entry event stores (decision 0014 point 8: never the entry itself, which may pass 64 KB): its collection, the
  * version it is about (its latest for a save and a deletion, the one that went live for a publish, the one that was
  * live for an unpublish; null in a collection without drafts), the language a translation was saved in, and its
  * status and title then. Its subject is `{ type: <collection>, id: <entry id> }`.
@@ -41,7 +41,7 @@ const EntryEventExternal = z.object({
 })
 
 /**
- * The full view (decision 0051 point 2): the stored data and `entry`, the entry with the data of the event's version (in
+ * The full view (decision 0014 point 2): the stored data and `entry`, the entry with the data of the event's version (in
  * its language), so a subscriber that runs later gets what was saved then; without a version, the entry as it is now. A
  * deleted entry is read from the trash; one purged since is `entry: null`.
  */
@@ -100,7 +100,7 @@ export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, 
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
 }
 
-// The plugins' cache drops what it kept of the entry and its collection (decision 0003 point 3: its tags
+// The plugins' cache drops what it kept of the entry and its collection (decision 0007 point 3: its tags
 // `entry:<slug>:<id>` and `collection:<slug>`) before the answer. Lost, it is repaired: a clear that could not be made
 // is owed, and every cached value reads as a miss once Redis answers again (`clearContentTags`).
 for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {

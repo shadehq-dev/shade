@@ -4,7 +4,7 @@ import type { Actor } from '../shared/auth.ts'
 
 /*
  * Who a caller may manage on the Team screen (plugin roles). An admin (`team.manage`) manages everyone. An editor whose
- * plugin role holds `team.roles.give` (decision 0050 point 3) manages only the members whose role its
+ * plugin role holds `team.roles.give` (decision 0010 point 3) manages only the members whose role its
  * grant names, and may give them only those: the member's current role and the role given must both be among them.
  * The grant is the plugin's declaration, kept by core with the role (`team_roles.grants`): never a grant the
  * plugin's own actor can hold.

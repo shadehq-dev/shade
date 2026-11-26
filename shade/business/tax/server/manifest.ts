@@ -6,7 +6,7 @@ declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
      * Its sales and refunds charged at another EU country's VAT under One-Stop-Shop, for the business's One-Stop-Shop
-     * report (decision 0055 point 7.6; trusted plugins only, experimental).
+     * report (decision 0002 point 21.6; trusted plugins only, experimental).
      */
     taxSales?: TaxSalesSource
   }

@@ -4,11 +4,11 @@ import type { FieldDescriptor } from '../../../fields/index.ts'
 type Data = Record<string, unknown>
 
 /**
- * The text of one language to send to the server (decision 0005), from the entry as the editor shows it in that
+ * The text of one language to send to the server (decision 0008), from the entry as the editor shows it in that
  * language (`data`: the server's translation laid over the default language).
  *
  * Translatable fields only: group members as objects, repeater items as `{ id, …members }`. A json field (a page's tree holds every
- * language itself) is never sent here (decision 0014). Text that was `missing` when loaded (it shows
+ * language itself) is never sent here (decision 0015). Text that was `missing` when loaded (it shows
  * the default language) and was not changed is left out, so it keeps falling back instead of being saved as a
  * copy; a save replaces the language's text, so everything else is sent.
  */

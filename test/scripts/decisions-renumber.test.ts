@@ -64,6 +64,17 @@ describe('the renumbering of the decision records', () => {
     expect(renumberText('x.md', `In ${b}.`, plugin, undefined, 'probe')).toEqual({ text: 'In probe:0001.', changed: 1, review: [] })
   })
 
+  it('rewrites a citation wrapped over two lines, in prose and in comments', () => {
+    expect(renumberText('x.md', `see [${b}](${b}-old.md)\n   point 2). Then`, map).text).toBe(`see [${n(3)}](${n(3)}-three.md)\n   point 8). Then`)
+    expect(renumberText('x.ts', `// as decision ${a}\n// points 4 and 5, and ${b} point 1`, map).text)
+      .toBe(`// as decision ${n(2)}\n// points 1 and 3, and ${n(3)} point 7`)
+  })
+
+  it('leaves a path into a plugin\'s repository alone', () => {
+    const url = `https://github.com/shadehq-dev/shade-plugin-probe/blob/main/docs/decisions/${b}-old.md`
+    expect(line(url).text).toBe(url)
+  })
+
   it('rewrites only the lines asked for', () => {
     expect(renumberText('x.md', `${b}\n${b}\n`, map, new Set([2])).text).toBe(`${b}\n${n(3)}\n`)
   })
@@ -71,8 +82,12 @@ describe('the renumbering of the decision records', () => {
   it('leaves its map, itself and the records\' history alone', () => {
     expect(isRenumbered('scripts/decisions-map.json')).toBe(false)
     expect(isRenumbered('scripts/decisions-renumber.mjs')).toBe(false)
+    expect(isRenumbered('scripts/decision-points.mjs')).toBe(false)
     expect(isRenumbered('docs/decisions/history/0019.md')).toBe(false)
     expect(isRenumbered('docs/decisions/index.md')).toBe(false)
+    expect(isRenumbered(`docs/decisions/${n(1)}-one.md`)).toBe(false)
+    expect(isRenumbered('test/scripts/decisions.test.ts')).toBe(false)
+    expect(isRenumbered('e2e/fixtures/dev-probe-0.0.1.shade-plugin.json')).toBe(false)
     expect(isRenumbered('shade/features/team/README.md')).toBe(true)
   })
 

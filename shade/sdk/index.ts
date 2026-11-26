@@ -29,7 +29,7 @@ export class ShadeApiError extends Error {
   readonly status: number
   readonly code: ApiErrorCode | undefined
   readonly issues: ValidationIssue[] | undefined
-  /** The message's key (decision 0004 point 19), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0002 point 16). */
+  /** The message's key (decision 0003 point 19), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0004 point 14). */
   readonly key: string | undefined
 
   constructor(status: number, message: string, code?: ApiErrorCode, issues?: ValidationIssue[], key?: string) {
@@ -40,7 +40,7 @@ export class ShadeApiError extends Error {
     this.key = key
   }
 
-  /** SHADE is in maintenance mode (decision 0002 point 16): `message` is the admin's, when they gave one. */
+  /** SHADE is in maintenance mode (decision 0004 point 14): `message` is the admin's, when they gave one. */
   get isMaintenance(): boolean {
     return this.status === 503 && this.key === 'api.errors.maintenance'
   }
@@ -64,7 +64,7 @@ export interface ShadeClient<Collections extends object = Record<never, never>> 
   /** Media items by id (unknown ids are omitted), alt text in a language. */
   media(ids: string[], locale?: string): Promise<PublishedMedia[]>
   /**
-   * Items of a data source with its settings, in a language, and how to show their fields (0005). `page`: the address
+   * Items of a data source with its settings, in a language, and how to show their fields (0008). `page`: the address
    * of the page they are shown on (`/en/about`), so a menu can mark its current item.
    */
   data(source: string, parameters?: Record<string, unknown>, locale?: string, page?: string): Promise<DataResult>
@@ -76,7 +76,7 @@ export interface ShadeClient<Collections extends object = Record<never, never>> 
   collection<Slug extends keyof Collections & string>(slug: Slug): CollectionClient<Collections[Slug]>
   collection<T = Record<string, unknown>>(slug: string): CollectionClient<T>
   /**
-   * Full-text search over the published entries of the collections with a public API (decision 0005 point 12): word endings,
+   * Full-text search over the published entries of the collections with a public API (decision 0008 point 12): word endings,
    * ranking and highlights as plain text with ranges (never HTML). `collections`: slugs to search (all by default);
    * `cursor`: the `next` of the page before.
    */
@@ -88,7 +88,7 @@ export interface ShadeClient<Collections extends object = Record<never, never>> 
    */
   contentPreview(token: string): Promise<ContentPreview>
   /**
-   * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0013), as the plugin gives it:
+   * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0012), as the plugin gives it:
    * core knows no plugin's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
    * reads the website plugin's pages this way). Throws ShadeApiError for an error answer.
    */

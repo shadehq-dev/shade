@@ -1,4 +1,4 @@
-// The word check (AC1b, decision 0004 point 18): the two sides of the wall keep their own words.
+// The word check (AC1b, decision 0003 point 18): the two sides of the wall keep their own words.
 //
 //   - the team's side never says "user" (a team member is a team member, an account is an account);
 //   - the accounts' side never says "group" (groups are the team's: sets of team members; accounts have organisations);
@@ -33,7 +33,7 @@ const USER_OK = [
 /** Files where Better Auth's `user` model is the topic: only these may use the `USER_OK` shapes above. */
 const BETTER_AUTH_FILES = [/^shade\/features\/team\/server\/auth(-store)?\.ts$/, /^shade\/test\/features\/team\/server\/auth\.test\.ts$/, /^shade\/features\/team\/README\.md$/]
 
-// The places in an organisation (decision 0054) are owner, manager and member: the place's own name ("member": "Member",
+// The places in an organisation (decision 0009) are owner, manager and member: the place's own name ("member": "Member",
 // a "membership" value) and the three named together are no bare "member".
 const PLACES = /^\s*"(member|membership)":\s*"(Member|member)"|\bowner, manager (and|or) member\b/gi
 /** A JSON line's text without its key (keys are names, not words people read), the places and {placeholders}. */

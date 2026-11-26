@@ -10,7 +10,7 @@ import { hostRefusal } from './host.ts'
 import { programs } from './programs.sql.ts'
 
 /*
- * What the client's programs keep about people (decisions 0018 and 0002 point 14.8; programs host plan step H5). A
+ * What the client's programs keep about people (decisions 0017 and 0006 point 2.8; programs host plan step H5). A
  * program that declares `personalData` answers find and erase through the host (its fixed paths, shade-programs'
  * README), so an admin's lookup, export and erase and a user's own download reach it like any other source:
  * - `kept: 'person'`: by the person's email address;

@@ -6,7 +6,7 @@ import { backoffDelay } from '../backoff.ts'
 import { span } from '../trace.ts'
 
 /*
- * The process supervisor (decision 0010 point 16; plugin platform design §4.4, §4.5): runs plugins' processes on the
+ * The process supervisor (decision 0013 point 12; plugin platform design §4.4, §4.5): runs plugins' processes on the
  * worker container role, each in its own worker thread with a heap limit and a heartbeat, restarts them with
  * exponential backoff, and holds a lease for singleton processes. Kernel, beside the plugin loader; the threads
  * themselves are made by `apps/api` (`ThreadFactory`), and it uses the leases port only. Never "worker" in its name, so
@@ -59,7 +59,7 @@ export interface ProcessThread {
   readonly exited: Promise<{ code: number, error?: string }>
   /** Called at the thread's 'ready' and at every heartbeat. */
   onHeartbeat(listener: () => void): void
-  /** Called when the states of the process's long-lived connections change (decision 0010 point 28): all of them, each time. */
+  /** Called when the states of the process's long-lived connections change (decision 0014 point 13): all of them, each time. */
   onConnections?(listener: (connections: ConnectionStatus[]) => void): void
   /** Posts 'stop' (the worker thread aborts its signal). */
   stop(): void
@@ -95,7 +95,7 @@ export interface ProcessStatusChange {
   startedAt: number | null
   /** A note beside the status, such as "standby on <holder>" for a singleton another worker runs. */
   note: string | null
-  /** The process's long-lived connections and their states (decision 0010 point 28.4); none while it is not running. */
+  /** The process's long-lived connections and their states (decision 0014 point 13.4); none while it is not running. */
   connections: ConnectionStatus[]
   at: number
 }
@@ -144,7 +144,7 @@ export const PROCESS_STABLE_MS = 600_000
 /** A singleton's lease: 30 s, renewed every 10 s; a worker in standby tries again every 10 s. */
 export const PROCESS_LEASE_TTL_MS = 30_000
 const PROCESS_STANDBY_RETRY_MS = 10_000
-/** A process's parameters when it gives none (the `process` capability, decision 0010 point 16). */
+/** A process's parameters when it gives none (the `process` capability, decision 0013 point 12). */
 export const PROCESS_DEFAULTS = { memoryMb: 64, stopTimeoutMs: 10_000, maxRestarts: 10 } as const
 
 /** A process's parameters with the defaults filled in. */
@@ -298,7 +298,7 @@ export class ProcessSupervisor {
 
   /** Starts a thread for the entry: the lease first for a singleton, then the budget. */
   #launch(entry: Entry): Promise<void> {
-    // A start, or a restart after a crash (`restarts` above 0), is a span of its own (decision 0019 point 11.3).
+    // A start, or a restart after a crash (`restarts` above 0), is a span of its own (decision 0018 point 11.3).
     const { plugin, process } = entry.wanted
     return span(entry.restarts > 0 ? 'process restart' : 'process start', { plugin, process, restarts: entry.restarts }, () => this.#launchThread(entry), { root: true })
   }

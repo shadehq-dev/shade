@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them kv's capability and privacy entry (decisions 0008, 0018).
+// Every feature's manifest part, and with them kv's capability and privacy entry (decisions 0011, 0017).
 import '../../../../exports/manifest-parts.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -22,14 +22,14 @@ import { holdLock } from '../../../testing/locks.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * kv for every plugin (decision 0010 point 18; decision 0003 point 4; plugin platform design §4.9, §8): one service for
+ * kv for every plugin (decision 0013 point 14; decision 0007 point 4; plugin platform design §4.9, §8): one service for
  * trusted plugins (`pluginKv`) and untrusted ones (the bridge's `kv.*`), with the same checks and quotas.
  */
 
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 const keepsNothing = { purpose: 'labels.cards', personal: 'none' } as const
 
-describe('pluginKv (decision 0010)', () => {
+describe('pluginKv (decision 0013)', () => {
   let test: TestDatabase
   const vault = createVault('kv-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {
@@ -68,7 +68,7 @@ describe('pluginKv (decision 0010)', () => {
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
 
-  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0019 point 11.3)', async () => {
+  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0018 point 11.3)', async () => {
     await load(counter())
     const recording = recordSpans()
     try {

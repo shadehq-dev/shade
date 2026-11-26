@@ -20,11 +20,11 @@ import { ChannelInput, ChannelMessage, UpdateChannelInput, type Channel, type Ch
 import { ChannelsParamsSchema } from '../shared/capability.ts'
 import { channelDeliveries, channels } from './channels.sql.ts'
 import { discordBody, matrixBody, slackBody, webhookBody } from './format.ts'
-// What the delivery log keeps about people, and for how long (privacy and retention, decision 0018).
+// What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'
 
 /*
- * Channels (decision 0056): the team's chats (a Slack or Discord channel, a Matrix room, a generic webhook) that
+ * Channels (decision 0013): the team's chats (a Slack or Discord channel, a Matrix room, a generic webhook) that
  * plugins' messages go to. Core owns the transport; a plugin owns its message.
  *
  * - A plugin declares the kinds of message it sends in its `channels` capability (`{ kinds: { submission: '…' } }`)
@@ -233,7 +233,7 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
 }
 
 /**
- * A plugin's message to the team's chats (decision 0056): one delivery to each channel that is on and takes
+ * A plugin's message to the team's chats (decision 0013): one delivery to each channel that is on and takes
  * `<plugin>.<kind>`, sent after the caller's change commits; none when no channel takes it. Needs the `channels`
  * capability with `kind` declared in it (VALIDATION otherwise). Gives how many channels it goes to.
  */
@@ -347,7 +347,7 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
     const request = requestFor(channel, ctx.vault.open(channel.secretSealed), row)
     const result = await postWebhook(request.url, { ...seams, owner: 'channels', method: request.method, redirectMessage: webhookRedirectMessage, body: request.body, headers: request.headers })
     if (result.open) {
-      // The host's breaker is open (decision 0019 point 13.8): nothing was sent, so the try is not counted.
+      // The host's breaker is open (decision 0018 point 13.8): nothing was sent, so the try is not counted.
       await settleDelivery(ctx.db, channelDeliveries, eq(channelDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open
     }

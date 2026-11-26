@@ -16,12 +16,12 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/svg.ts`: `checkSvg`, the strict XML reader an SVG upload passes (refused, never rewritten), against the
     allow-list of SVG elements and attributes in `@shadestack/svg` (`packages/svg/src/index.ts`, a package of its
     own without dependencies); `looksLikeXml`, which keeps SVG and other XML away from sharp.
-  - `server/directory.ts`: `mediaBriefsOf(db, ids)` (name, type and alt text by id, for the entries' checks; decision 0004 point 20.2).
+  - `server/directory.ts`: `mediaBriefsOf(db, ids)` (name, type and alt text by id, for the entries' checks; decision 0003 point 20.2).
   - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
     audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
     `updateMedia`, `getMediaUsage`; `findMediaTypes(db, ids)` (each file's type, without permission:
     for a plugin's json field check, which holds for whoever saves; the website plugin's images).
-  - `server/trash.ts`: the library's part of the trash (decision 0005 point 14): `deleteMedia` (to the trash: the row
+  - `server/trash.ts`: the library's part of the trash (decision 0008 point 14): `deleteMedia` (to the trash: the row
     locked `FOR UPDATE`, refused while something outside the trash uses it, files kept), `restoreMedia`, `purgeMedia`
     (refused while anything uses it, entries in the trash included; then its files), `trashedMedia` (for the Trash
     screen, entries' `listTrash`) and `purgeExpiredMedia` (retention's `trash` kind: files through `media_orphans`; at most 500 per hourly run, the oldest first).
@@ -32,9 +32,9 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an uploaded SVG.
     `svgToPng` (the SDK's, experimental) draws a plugin's own SVG as a PNG, only after it passes `checkSvg`.
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
-    checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
+    checked before anything else: kept as uploaded, metadata and all (decision 0008, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
-    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0005 point 13; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0003 point 9 and 0005 point 13),
+    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0008 point 13; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0007 point 9 and 0008 point 13),
     on the service context as `ctx.files`. The driver is chosen
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.
@@ -49,7 +49,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     (`object-contain` on the tile's background), never a crop; the focal point is shown where crops are: the detail
     panel's previews and the image field.
   - The responsive image is shade-frontend's `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
-- **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0004),
+- **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0003),
   answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
   `missingReferenceIssues` for publishing); trees are scanned by `findMediaReferences`
   (`shade/fields/references.ts`).
@@ -65,19 +65,19 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
 - **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.trash`, `media.untrash`,
   `media.purge`. **Event**
-  `media.file.uploaded`, written with the upload, which a plugin hears in `on` (decision 0051: a durable subscription,
+  `media.file.uploaded`, written with the upload, which a plugin hears in `on` (decision 0014: a durable subscription,
   as the plugin; its full view reads the item, `media: null` once it is gone). Updates may call `ctx.rebuild.request`.
 - **Deleted files** (`server/deleted-files.ts`): `mediaFilesDeleted(ctx, keys)` writes `media.file.deleted` (data and
-  external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0051).
+  external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0014).
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
 - **Site build**: shade-frontend's `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
-- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
-- **A content export's import** (decision 0003 point 11.12): `importMedia` in `server/media.ts`, an item's original through every check of an upload (`storeUpload`, which `uploadMedia` is), its id, name and time kept, then its alt text per language. Permission `media.upload`. Tested in `shade/test/features/instance-export/server/import.test.ts`.
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
+- **An instance's export** (decision 0007 point 11): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **A content export's import** (decision 0007 point 11.12): `importMedia` in `server/media.ts`, an item's original through every check of an upload (`storeUpload`, which `uploadMedia` is), its id, name and time kept, then its alt text per language. Permission `media.upload`. Tested in `shade/test/features/instance-export/server/import.test.ts`.
 
 ## Tests
 
-- Decision 0019 point 13: `shade/test/features/media/server/files/s3.test.ts` (three attempts count as one failure; open, it
+- Decision 0018 point 13: `shade/test/features/media/server/files/s3.test.ts` (three attempts count as one failure; open, it
   calls no more; backups keep a breaker of their own).
 
 - `shade/test/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata

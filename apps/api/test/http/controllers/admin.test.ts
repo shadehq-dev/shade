@@ -7,7 +7,7 @@ import { createApp } from '../../../src/bootstrap/app.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * Decision 0004: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
+ * Decision 0003: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
  * the admin's Content-Security-Policy; and the icons the admin asks for.
  */
 const INLINE = 'window.__NUXT__={}'

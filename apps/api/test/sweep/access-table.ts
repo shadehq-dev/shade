@@ -1,5 +1,5 @@
 /**
- * What every route answers each kind of actor (decision 0019), checked by `access.test.ts`. One line per
+ * What every route answers each kind of actor (decision 0018), checked by `access.test.ts`. One line per
  * route the app serves (both roles, with core's fixture plugins, the test's own plugin and an untrusted one), A–Z; a
  * new route needs a line before its tests pass. A line `METHOD /path#variant` is the route called again in another way
  * (`variantsOf` in `access.test.ts`): `#pages` on the pages, a collection the custom role and the data tokens were not
@@ -7,13 +7,13 @@
  * user and of another user; `#signed` with a valid webhook signature; `#tools` with a real MCP call.
  *
  * The actors: `anonymous` (nothing), `account` (an account's cookie), `editor` (an editor's session),
- * `custom` (an editor with a custom role that may read media and the posts only, decision 0006), `read`, `build`,
+ * `custom` (an editor with a custom role that may read media and the posts only, decision 0010), `read`, `build`,
  * `data` (the posts, write) and `data-read` (the posts, read) tokens of an admin, `data-custom` (the posts, write, of
  * the custom editor, who may only read them), `mcp` (an ai user's token), `mcp-admin` (an MCP token whose owner was
- * made an admin since), `automation` (an admin's automation token, decision 0006 point 12, that may read and upload
+ * made an admin since), `automation` (an admin's automation token, decision 0010 point 14, that may read and upload
  * media, read and edit the posts, and read the settings and the plugins; 401 where a route takes a session only),
  * `admin` (an admin's session). Plugins act as themselves on their public and user routes
- * (decision 0008), with what their manifests' `uses` list: those lines are the plugin actor's.
+ * (decision 0011), with what their manifests' `uses` list: those lines are the plugin actor's.
  *
  * Each call sends input that passes the route's schema (`INPUT` in `access.test.ts`) with made-up ids, wrong passwords
  * and nobody's addresses, so an allowed call often answers 404 (no such row) or 422 (refused by the service after its

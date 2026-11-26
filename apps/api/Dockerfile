@@ -1,4 +1,4 @@
-# SHADE: the API (apps/api), which also serves the admin screens' built files (decision 0004). Build from the
+# SHADE: the API (apps/api), which also serves the admin screens' built files (decision 0003). Build from the
 # repository root:
 #   docker build -f apps/api/Dockerfile -t shade .
 #
@@ -8,8 +8,8 @@
 #   worker  schedules, the queue and processes; answers health checks only               (one container)
 #   all     all three in one process (development, small sites, self-hosting): the default when it is not set.
 #
-# Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0007), needs glibc.
-# The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
+# Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0011), needs glibc.
+# The base is pinned to a digest, so every build of a version is the same image (decision 0004); to take Node's
 # patches, look up the tag's digest (`docker buildx imagetools inspect node:26-trixie-slim`) and update both lines.
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
@@ -43,7 +43,7 @@ RUN pnpm --filter @shadestack/admin build \
  && npm install --prefix /out/app --omit=dev --no-audit --no-fund
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
-# The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0003 point 9): the major version of the database
+# The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0007 point 9): the major version of the database
 # the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian trixie carries 17, so the
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
 # published fingerprint. Build with --build-arg POSTGRES_CLIENT_MAJOR=17 for a database of another major version.
@@ -51,7 +51,7 @@ ARG POSTGRES_CLIENT_MAJOR=18
 # bash with pipefail, so a failing step before a pipe fails the build (hadolint DL4006).
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
-# Debian's security fixes released since the digest above (decision 0019: Trivy fails the image on fixable ones).
+# Debian's security fixes released since the digest above (decision 0018: Trivy fails the image on fixable ones).
 # npm and yarn come with the Node image (corepack too before Node 25) but nothing runs them here (the build stage
 # installed every package), so they go, with the advisories of the packages they bundle.
 # Debian's package versions are not pinned (hadolint DL3008): a pinned version disappears from the mirrors once Debian
@@ -100,7 +100,7 @@ VOLUME ["/app/data"]
 # hadolint ignore=DL3066
 USER node
 EXPOSE 4000
-# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0002 point 15): 200 only when Postgres and Redis
+# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0004 point 13): 200 only when Postgres and Redis
 # answer, the image's migrations are applied and the container is not stopping; /health/live only says the process runs.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

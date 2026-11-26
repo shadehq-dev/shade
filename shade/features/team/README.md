@@ -23,17 +23,17 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   - `GET /api/auth/me` (`CurrentTeamMember`: the team member with `siteTimeZone`, the site's time zone, which the admin
     shows every date in), `PUT /api/me/locale`, `POST /api/me/password` (own password, or another team member's with
     `userId`)
-- **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `team_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
+- **Asked by other parts** (`server/directory.ts`, decision 0003 point 20.2; the team owns `team_members` and `team_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
 - **Tables**: `team_members` (`teamMembers`; email, name, role, active, last_login_at, locale…), `team_links` (SHADE's
   own password, email-change and passkey-leave links), plus Better Auth's `team_logins` (its copy of a member with a
   password: address, name, `email_verified`, `image`, `two_factor_enabled`), `team_sessions`, `team_credentials`,
   `team_verifications`, `team_two_factors`, `team_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
-  (decision 0008), which no account can have: the team schemas take `TeamRole`.
+  (decision 0011), which no account can have: the team schemas take `TeamRole`.
 - **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
   by declaration merging), `shade/kernel/permissions.ts` (`ROLE_PERMISSIONS`, `can`, `assertCan`,
   `registerActions`, `registerCollectionActions`, `listActions`; for plugin actors `setPluginGrants`,
-  `CEILINGS`, `mayHold`, `decide`, decisions 0008 and 0050). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
+  `CEILINGS`, `mayHold`, `decide`, decisions 0011 and 0010). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
   role lacks the action; a plugin actor holds only its plugin's `uses`. `can` also returns false for actions of plugins that are off
   (`isAvailable` in `shade/kernel/plugins/switch.ts`).
 - **Plugin permissions**: a plugin's manifest has `permissions: { actions, grants }`; the plugin loader calls
@@ -42,7 +42,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   plugin author's explicit choice. The admin repeats the same registration in the browser
   (`apps/admin/app/plugins/plugin-permissions.ts`, from `apps/admin/modules/shade-plugins.ts`). See
   [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
-- **Custom roles** (decision 0006):
+- **Custom roles** (decision 0010):
   - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `admin` class; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
     `TeamMember`, `Actor`, `CreateTeamMemberInput` and `UpdateTeamMemberInput` in `shared/auth.ts`;
   - table: `team_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
@@ -59,12 +59,12 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     [Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling));
   - API: `GET /api/roles`, `GET /api/roles/actions`, `GET /api/roles/built-in` (`listBuiltInRoles`: the admin,
     editor and AI roles with what they hold now, `builtInGrantsOf`), `GET /api/roles/why?member=&action=`
-    (`explainPermission`: `decide`'s answer for a member as they sign in, decision 0050 point 7; the caller is checked
+    (`explainPermission`: `decide`'s answer for a member as they sign in, decision 0010 point 7; the caller is checked
     before the question is read), `POST /api/roles`, `PUT` and `DELETE /api/roles/:key` (`controllers/roles.ts`);
   - admin: `admin/pages/roles.vue` (every role: the built-in ones read only, custom and plugin roles, and the
     "Why can't they?" card), the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan` registers the
     signed-in team member's own role from `/api/auth/me`.
-  - A custom role is stored as one `team_roles.grants` list (decision 0050 points 2 and 3): an action with optional conditions, `fields` on a
+  - A custom role is stored as one `team_roles.grants` list (decision 0010 points 2 and 3): an action with optional conditions, `fields` on a
     collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The API
     takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `plugin:<name>`); `checkGrants`
     refuses conditions that are not a collection's (the same `fields` on each of its grants, `entries` only on update,
@@ -72,25 +72,25 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     limits per collection: `roleView(grants)` and `roleGrants(view)` (`kernel/permissions.ts`) convert. The member
     payload's `customRole` carries `grants`. The audit log's meta says `grants` (on an update `added`, `removed`, and
     the grants with conditions when those changed), and `gives` for the roles a plugin role gives.
-  - field rules (decision 0006 point 16): the `fields` of a collection's grants, per collection the top-level
+  - field rules (decision 0010 point 18): the `fields` of a collection's grants, per collection the top-level
     fields that are `read` or `hidden`, checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
     top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
     role (as `grants`). The entries apply them (`../entries/README.md`, "Field rules").
-  - entry limits (decision 0006 point 17): the `entries` of a collection's grants, per collection `group` or `own`, checked by
+  - entry limits (decision 0010 point 19): the `entries` of a collection's grants, per collection `group` or `own`, checked by
     `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
     plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
     role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in
     `admin/components/EntryLimitsPicker.vue` for each collection the role may edit, delete or publish. The entries
     apply them (`../entries/README.md`, "Entry groups and entry limits").
-- **Team groups** (decision 0006 point 17): `server/groups.sql.ts` (`team_groups`, unique name;
+- **Team groups** (decision 0010 point 19): `server/groups.sql.ts` (`team_groups`, unique name;
   `team_group_members`, cascading with the group and the member), `server/groups.ts` (`listTeamGroups`,
   `createTeamGroup`, `updateTeamGroup` with `baseUpdatedAt`, `deleteTeamGroup`, all `team.manage` and audited
   `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door), `shared/groups.ts`, the
   routes `/api/team/groups` (`controllers/groups.ts`, session only) and the Team screen's Groups tab
   (`admin/components/TeamGroups.vue`).
-- **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
+- **Plugin roles** (decision 0010): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `team_roles.plugin`, `required`,
   and `declared`; a role gives the plugin's roles with the grant
@@ -121,7 +121,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   `pnpm create-token`; `node console/create-member.mjs` and `create-token.mjs` in the production container), for setting an
   instance up without the admin. `create-member --role admin|editor|ai` takes the same password rules as `create-admin`
   (stdin or the terminal; an AI account has none). `create-token --kind build|read|mcp|data|automation` calls `createApiToken`
-  as the console for the member named by `--email`, or, for an automation token, as that member (decision 0006 point 12),
+  as the console for the member named by `--email`, or, for an automation token, as that member (decision 0010 point 14),
   so core's rules hold: an MCP token for an AI account only, an automation token with the member's own actions. The token
   is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file), stdout
   (`--stdout`), or one JSON object on stdout with its id, prefix and member (`--json`); the log goes to stderr, so stdout
@@ -130,13 +130,13 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
 - **Secret columns**: the team's tables mark what signs someone in (`markSecret`, `shade/kernel/db/columns.ts`): sessions'
   tokens, credentials' passwords and OAuth tokens, Better Auth's one-time values, two-factor secrets and backup codes,
   links' keys and API tokens' hashes. The console's `schema --secrets` lists them with every other part's.
-- **Rotating `APP_SECRET`** (decision 0003 point 12): the team's Better Auth gets versioned secrets
+- **Rotating `APP_SECRET`** (decision 0007 point 12): the team's Better Auth gets versioned secrets
   (`teamAuthSecrets` in `server/auth-common.ts`: `APP_SECRET` and `APP_SECRET_PREVIOUS`, each under its key id as a
   number), so two-factor secrets and backup codes encrypted with a previous secret still open; sessions are signed with
   `APP_SECRET` alone, so a new one signs everyone out. `server/secrets-rotation.ts`: `countOldTwoFactorSecrets` and
   `resealTwoFactorSecrets` (batches, a row written only if unchanged), the encryption itself `reencryptTwoFactorValue`
   in `auth.ts` (loaded on first use). Tested in `shade/test/features/team/server/secrets-rotation.test.ts` (Postgres).
-- **Taking a copy of the instance's data** (decision 0003 point 10): `server/take-data.ts`, the one way a copy leaves the
+- **Taking a copy of the instance's data** (decision 0007 point 10): `server/take-data.ts`, the one way a copy leaves the
   instance, for every kind. A kind is a `DataProducer` (`kind`, its admin-only `action`, `source`, an `options` schema,
   `assertAvailable`, `check`, `prepare`), passed in by the API (`apps/api/src/http/controllers/take-data.ts`, which lists
   them: `backup` from `features/backups`, `instance` from `features/instance-export` and `audit` from
@@ -158,14 +158,14 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   title, button and wording in its props and default slot; `blocked` holds the button while the kind's own fields are
   not ready, `show-result` asks for the result and shows it in the `done` slot, and `factors` hands the kind its details. Tested in
   `shade/test/features/team/server/take-data.test.ts` (two made-up kinds) and per kind beside the kind.
-- **Member runs** (decision 0050 point 11; batch E5): `server/member-runs.ts`, table `team_member_runs`
+- **Member runs** (decision 0010 point 11; batch E5): `server/member-runs.ts`, table `team_member_runs`
   (`server/member-runs.sql.ts`). `startMemberRun` starts one in a trusted plugin's session route for the member the
   dispatcher recorded there (`bindRequestMember` and `requestMemberOf` in `kernel/context.ts`; a cookie, never a token),
   `actAsTeamMember` gives a job the member's actor as they are now (refused for another plugin's run, an ended one, a
   member no longer active, an untrusted plugin), `endMemberRun` ends it; a plugin's runs go with its uninstall
   (`registerPluginOwnedData`). In the SDK, experimental; the import plugin is the first to use it. Tested in
   `shade/test/features/team/server/member-runs.test.ts`.
-- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0007 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
 
@@ -243,7 +243,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   (`passwordHashOf`), purges expired sessions and codes, and reseals two-factor values when APP_SECRET rotates.
   Created lazily in `apps/api/src/bootstrap/runtime.ts` (`runtime.auth` is a promise, awaited where it is used; the
   `admin` and `all` roles start loading it once they listen) from `APP_SECRET` and `SHADE_ADMIN_URL` (else `SHADE_API_URL`): Better Auth answers, and binds passkeys, on the admin's address. With an address of its own, `apps/api/src/http/controllers/admin.ts` leads admin screens opened elsewhere there (308), and `apps/api/test/config.addresses.test.ts` and e2e `admin-address.spec.ts` test it.
-- Identity providers (decision 0006 point 18): Microsoft Entra ID, Google Workspace and Keycloak through Better Auth's
+- Identity providers (decision 0009 point 10): Microsoft Entra ID, Google Workspace and Keycloak through Better Auth's
   `generic-oauth` plugin, set only in the environment (`SHADE_OIDC_*` in `apps/api/src/config.ts`, `config.oidc`,
   passed to `createTeamAuth` as `oidc`). `auth.ts` (`oidcProviderConfig`) holds every provider to the reviewed
   options: discovery, PKCE, state and nonce, a verified ID token, only `openid email profile`, no sign-up and no
@@ -275,12 +275,12 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   `confirmTwoFactor`, `disableTwoFactor`, `resetTwoFactor`, `signOut`, `resolveSession`, `getCurrentTeamMember`,
   `changePassword`. They call `auth-loader.ts`'s functions and map refusals to `ShadeError`, telling them from
   failures with `isAuthRefusal`: the service imports nothing of Better Auth itself.
-- **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `accounts/server/auth.ts` and the
+- **Better Auth within bounds** (decision 0010): only `team/server/auth.ts`, `accounts/server/auth.ts` and the
   admin's `team/admin/composables/usePasskeys.ts` import Better Auth. The team's instance loads `two-factor`,
   `passkey`, `generic-oauth` (with no provider unless one is set) and SHADE's `shade-sign-in`; the accounts' none. `better-auth` and `@better-auth/passkey` are pinned to
   exactly 1.7.26 (`shade/package.json`). `pnpm advisories:better-auth` (`scripts/better-auth-advisories.mjs`) reads
   Better Auth's advisories on GitHub (the repository's and the Advisory Database's) for every Better Auth package in
-  the lockfile and fails on one that covers an installed version and is not named in 0006 (`GITHUB_TOKEN` optional,
+  the lockfile and fails on one that covers an installed version and is not named in 0010 (`GITHUB_TOKEN` optional,
   for GitHub's rate limit). An advisory that names no package (no `vulnerabilities`, or a package without a name)
   counts as covering `better-auth`, so it shows as UNREVIEWED instead of being dropped. CI runs it weekly and by hand
   (`.github/workflows/ci.yml`, the `advisories` job, with `GITHUB_TOKEN`; not running while GitHub Actions is blocked
@@ -319,7 +319,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   is one, method `two-factor`).
 - `apps/api/test/http/controllers/auth.test.ts`: ten password attempts per IP in fifteen minutes, then 429
   without trying the password; the code step's own budget, backup codes included; passkey sign-in's budget.
-- `shade/test/features/team/server/auth.test.ts` (unit, decision 0006): the plugins each Better Auth instance loads,
+- `shade/test/features/team/server/auth.test.ts` (unit, decision 0010): the plugins each Better Auth instance loads,
   exactly (`EDITOR_PLUGINS`, `VISITOR_PLUGINS`); the OIDC provider, MCP and device authorisation plugins neither
   loaded nor imported anywhere; every Better Auth import in `shade/`, `apps/`, `packages/`, `e2e/` and `scripts/`
   (imports, re-exports, `import()`, `require()`, type imports; `.ts`, `.js`, `.vue`, `.svelte`, `.astro`) by file,
@@ -329,12 +329,12 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
   `account.accountLinking` and the team's only for its own providers, by the same address; the team's `disableSignUp`;
   every identity provider's options, point 18; the accounts' limiter off, `requireEmailVerification`, `/verify-email` disabled,
   `beforeEmailVerification`, `autoSignInAfterVerification: false`, `onPasswordReset`,
-  `revokeSessionsOnPasswordReset`); decision 0006 naming every plugin id, importing file and module in backticks, and
+  `revokeSessionsOnPasswordReset`); decision 0010 naming every plugin id, importing file and module in backticks, and
   its latest advisory check being for `REVIEWED_VERSION` (the section *The advisory check of …*, or a later dated
-  *Since then* note under the Status line once 0006 is accepted, since an accepted record's body is not rewritten).
+  *Since then* note under the Status line once 0010 is accepted, since an accepted record's body is not rewritten).
   Checked to fail with `deviceAuthorization()` loaded for visitors,
   with an `APIError` import in the accounts service, with `^1.7.6`, with the cookie cache on and with `REVIEWED_VERSION`
-  changed without 0006.
+  changed without 0010.
 - `apps/api/test/flows/team-oidc.test.ts` (Postgres, the real app against a stand-in Keycloak realm,
   `apps/api/test/testing/oidc-provider.ts`): PKCE, state, nonce and scopes; an invited member signed in by their
   verified address, the invitation accepted, no provider tokens kept, `team.login` with `method: oidc`; an unknown
@@ -346,7 +346,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/people-and-security/sign
 - `test/scripts/better-auth-advisories.test.ts` (unit): the advisory check's version order (prereleases included),
   GitHub's vulnerable ranges, the installed packages read from the lockfile, the advisories that cover them from both
   lists once each (withdrawn ones left out), an advisory from Better Auth's repository that names no package counted
-  as covering `better-auth` (checked to fail when it was dropped), and the GHSA ids 0006 names.
+  as covering `better-auth` (checked to fail when it was dropped), and the GHSA ids 0010 names.
 - `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Postgres and Valkey, the real app, Better Auth replaced by a stand-in that lets
   every attempt through): the team's password sign-in and accounts' sign-in and sign-up are refused by SHADE's limiter
   after ten attempts from one IPv4 address, from ten addresses of one IPv6 /64, and from an address and its
@@ -409,18 +409,18 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   - `GET /api/tokens/:id/requests` — a token's recent calls (below).
   - `DELETE /api/tokens/:id` — revoke; 204.
 - **Token authentication** (`apps/api/src/http/middleware/auth.ts`): `contextFromToken(c, surface)` and the middleware
-  `withToken(surface)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0004):
+  `withToken(surface)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0003):
   `api.ts` the session cookie, and:
   - `/api/v1/content/*` → `withToken('content')` (`routes/content.ts`, actions in `controllers/content.ts`); a build
     token and a program's token pass too, because their presets list `content`. On the `public` container role
     `readTokenOnly` follows (`http/middleware/auth.ts`): `token.kind === 'read'` only, never a build or program token
-    (decision 0002 point 3).
+    (decision 0004 point 3).
   - `/api/mcp` → `withToken('mcp')` and the rate limit (`routes/mcp.ts`); `controllers/ai.ts` (`mcp`) also refuses any
     actor that is not `ai`, then hands over to `handleMcpHttpRequest` in `shade/features/ai/server/mcp/http.ts`
     (stateless Streamable HTTP).
   - `/api/plugins/<plugin>/*` routes with `auth: 'token'` → `contextFromToken(c, 'content')`
     (`apps/api/src/http/controllers/plugins.ts`). See [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
-- **Token presets** (decision 0050 point 5): a member acting through an API token carries one field on the actor,
+- **Token presets** (decision 0010 point 5): a member acting through an API token carries one field on the actor,
   `token: { kind, actions }` (`kind`: `read`, `build`, `data`, `automation`, `mcp`; `actions`: the actions chosen for it, a
   data token's collection actions, an automation token's actions, empty for the others). Each kind is a preset in
   `TOKEN_PRESETS` (`shade/kernel/permissions.ts`): the surfaces it is accepted on and its own set of actions:
@@ -443,7 +443,7 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   owner's role (admin, editor). `reportBuild`
   (the website plugin's `server/builds.ts`) asserts `build.report`. Admin: the kind *Build* on the tokens
   screen.
-- **Automation tokens** (decision 0006 point 12):
+- **Automation tokens** (decision 0010 point 14):
   - kind `automation`, its actions in `api_tokens.actions` (as a program token's), `actions` on `ApiToken` and
     `CreateApiTokenInput`. `createApiToken` makes one only for the caller, with an expiry and at least one action of
     `automationActionsOf` (the caller's actions that `can` allows now, without the `in-person` class);
@@ -460,7 +460,7 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
     refuses a request with both; the plugins' session routes take it too (`controllers/plugins.ts`);
   - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen; it names actions with
     the shell's `useActionLabel`, never by their ids) and the action count in the list, each action's name on hover.
-- **Recent calls** (decision 0006 point 12; KA9): `server/token-requests.ts` and the table `api_token_requests`
+- **Recent calls** (decision 0010 point 14; KA9): `server/token-requests.ts` and the table `api_token_requests`
   (`team.sql.ts`: `token_id` on delete cascade, `at`, `method`, `route`, `status`, `duration_ms`,
   `client_key`; indexes on (`token_id`, `at`) and `at`).
   - `resolveApiTokenUse(ctx, raw, surface)` (`team.ts`) is `resolveApiToken` with the token's id; `contextFromToken` sets
@@ -479,12 +479,12 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
     up to 100, `status` `2xx`/`4xx`/`5xx`), never the client key; NOT_FOUND for an unknown token.
     `GET /api/tokens/:id/requests` (session only).
   - Retention: the kind `token-requests` (`kept-data.ts`), 30 days by default, at least 7 (`purgeTokenRequests`). Not in
-    the instance export (API tokens are left out, decision 0003 point 11.3) nor in a person's own export: tokens are the
+    the instance export (API tokens are left out, decision 0007 point 11.3) nor in a person's own export: tokens are the
     team's.
   - Admin: **Recent calls** on each row of the tokens screen opens `admin/components/TokenRecentCalls.vue` in a
     slideover (texts under `team.tokens.calls.*`).
 - **Site**: `SHADE_API_TOKEN` (a build token) in `.env.example`, `site/astro.config.mjs`, `site/src/lib/shade.ts`.
-- **Data tokens** (decision 0017):
+- **Data tokens** (decision 0016):
   - kind `data` and `TokenGrants` (collection slug → `read` | `write`) in `shared/auth.ts`; `api_tokens.grants`. `createApiToken` requires grants for data tokens (existing collections, not
     `pages`) and refuses them for the other kinds;
   - `resolveApiToken` gives the actor `token: { kind: 'data', actions }` with `dataTokenActions(grants)`: only
@@ -594,7 +594,7 @@ Facts the guide used to give, kept here for developers.
   no session, only a short-lived cookie that remembers it). TOTP codes, issuer *SHADE*, shown as an `otpauth://` QR
   code generated in the browser; the secret is stored encrypted with `APP_SECRET`. Repeated wrong codes lock the code
   step for a while (Better Auth; the table has `failed_verification_count` and `locked_until`).
-- Better Auth within bounds (decision 0006): SHADE never uses Better Auth's OIDC provider, MCP or device authorisation
+- Better Auth within bounds (decision 0010): SHADE never uses Better Auth's OIDC provider, MCP or device authorisation
   plugins (where most of Better Auth's 2026 security advisories were), nor social sign-in, its session cookie cache,
   secondary storage, account linking, changing an address, or rate-limit records in the database; a test fails when one
   of these is switched on without a review. The version is pinned exactly (1.7.26). Sign-in attempts are limited by
@@ -662,4 +662,4 @@ Facts the guide used to give, kept here for developers.
 
 ## Usage limits
 
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.

@@ -54,7 +54,7 @@ function withoutIds(value: unknown): unknown {
 describe('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
@@ -63,7 +63,7 @@ describe('collection service', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    // Collections with a tree, a slug, a singleton (decision 0013: the built-in collections are forms only).
+    // Collections with a tree, a slug, a singleton (decision 0012: the built-in collections are forms only).
     // Posts keep their summary out of the public API, for the test of public fields.
     const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
     await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
@@ -80,7 +80,7 @@ describe('collection service', () => {
     rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} }
   })
   const admin = () => context()
-  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0014), and paths' moves ask for theirs. */
   const settle = async (ctx: ServiceContext = admin()) => {
     for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
   }
@@ -96,7 +96,7 @@ describe('collection service', () => {
   const save = (entry: Entry, data: Record<string, unknown>) =>
     saveEntry(admin(), PAGES, entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
 
-  it('answers a publish that committed even when an immediate subscriber fails after it (codebase review F4; decision 0051)', async () => {
+  it('answers a publish that committed even when an immediate subscriber fails after it (codebase review F4; decision 0014)', async () => {
     const heard: string[] = []
     const repair = 'a test: nothing to repair'
     subscribe('entries.entry.published', 'test.fails', () => {
@@ -134,7 +134,7 @@ describe('collection service', () => {
     expect(await eventNames()).toContain('entries.entry.published')
   })
 
-  it('stores a json field as its check gives it back, and refuses what the check refuses (decision 0005)', async () => {
+  it('stores a json field as its check gives it back, and refuses what the check refuses (decision 0008)', async () => {
     const page = await createPage('Home', '', tree(heading('h1', 'Hi')))
     expect(page.data.content).toEqual(tree(heading('h1', 'Hi')))
     const again = await save(page, { content: tree(heading('h1', 'Hi again')) })

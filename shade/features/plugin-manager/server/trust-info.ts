@@ -12,7 +12,7 @@ import { pluginPackages } from './packages.sql.ts'
 import { untrustedPluginSettings } from './untrusted.sql.ts'
 
 /*
- * Trust as the Plugins page shows it (decision 0007): the instance's trust card (which keys it trusts, whether approvals
+ * Trust as the Plugins page shows it (decision 0011): the instance's trust card (which keys it trusts, whether approvals
  * are on and what was approved, whether untrusted plugins are allowed, how many plugins of each kind it runs) and each
  * plugin's badge. Both are read from what SHADE worked out (`trustOf`, at start) and its records, never from a plugin.
  */
@@ -20,7 +20,7 @@ import { untrustedPluginSettings } from './untrusted.sql.ts'
 /** What the API's configuration says about trust (`config.ts` is the only reader of the environment). */
 export interface InstanceTrustConfig {
   trustedPluginKeys: readonly { name: string, publicKey: string }[]
-  /** `SHADE_PLUGIN_APPROVAL` (decision 0007 point 6). */
+  /** `SHADE_PLUGIN_APPROVAL` (decision 0011 point 6). */
   pluginApprovals: boolean
   /** Development folders loaded (`SHADE_DEV_PLUGINS`). */
   devPlugins: readonly string[]

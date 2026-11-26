@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { installOrder, preselectedPlugins, PurposesFile } from '../../../../features/plugin-manager/shared/catalogue.ts'
 
-/* The first-run step's choice (decision 0007 point 10): what purposes preselect, and the order packages install in. */
+/* The first-run step's choice (decision 0011 point 10): what purposes preselect, and the order packages install in. */
 
 const packages = [
   { name: 'letters', requires: ['pages'] },

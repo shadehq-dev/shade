@@ -11,7 +11,7 @@ import { onError } from '../../../src/http/errors.ts'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 
 /*
- * Each answered call of a token is handed to the runtime's buffer of tokens' calls (decision 0006 point 12; KA9): the
+ * Each answered call of a token is handed to the runtime's buffer of tokens' calls (decision 0010 point 14; KA9): the
  * route's pattern, never the path or the query; the client's keyed hash, never the IP; nothing for a call without a
  * token, and the request never fails because of it.
  */

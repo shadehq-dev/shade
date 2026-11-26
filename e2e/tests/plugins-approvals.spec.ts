@@ -4,7 +4,7 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, signIn, toasts } from '../helpers.ts'
 
 /*
- * The approval flow (decision 0007 point 6; plugin platform design §2.3): the test instance has approvals switched on
+ * The approval flow (decision 0011 point 6; plugin platform design §2.3): the test instance has approvals switched on
  * (SHADE_PLUGIN_APPROVAL, e2e/server.ts). An admin uploads a server package no trusted key signed, made here from a
  * fixture with its signature taken off (no fixture is re-signed), reviews its checks, signs in again with the password
  * and a passkey (Chromium's virtual authenticator), types its name and approves it; then revokes the approval.
@@ -22,7 +22,7 @@ function unsignedPackage(): Record<string, unknown> {
   return { ...file, name: 'approve-probe', description: 'A package nobody signed' }
 }
 
-test('approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)', async ({ page, browser }) => {
+test('approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0011)', async ({ page, browser }) => {
   // A whole approval, from a new account's passkey to the revocation: longer than 30 seconds on a CI runner.
   test.slow()
   // A fresh admin, signed in in a browser of their own with a passkey authenticator.

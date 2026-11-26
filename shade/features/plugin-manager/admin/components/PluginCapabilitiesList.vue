@@ -3,7 +3,7 @@ import { capabilityDataWords } from '../composables/capabilityDataWords'
 import { capabilityDescriptionKeys, type PluginCapabilitiesView, type PluginCapabilityView } from '../../shared/capabilities'
 
 /**
- * A plugin's capabilities (decision 0008), inside its card: one row per capability with its lines, its parameters in
+ * A plugin's capabilities (decision 0011), inside its card: one row per capability with its lines, its parameters in
  * words and its data declaration; active (success) or skipped (neutral) with the reason; a switch for each optional one
  * for `plugins.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
  * `PUT /api/plugins/capabilities/:name/:capability`.

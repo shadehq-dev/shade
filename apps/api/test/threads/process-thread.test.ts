@@ -9,7 +9,7 @@ import { testConfig } from '../testing/runtime.ts'
 import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } from '../../src/threads/process-thread.ts'
 
 /*
- * A plugin's process in its worker thread (decision 0010 point 16; plugin platform design §4.4): the thread loads the
+ * A plugin's process in its worker thread (decision 0013 point 12; plugin platform design §4.4): the thread loads the
  * plugins the worker loaded, runs the process as the plugin's own actor with its own context, says 'ready' and beats
  * while it runs, ends when told to stop, and ends with its error when the process throws or returns on its own. Run
  * here in the test's thread (`runProcessThread`), with core's process-probe fixture.
@@ -67,7 +67,7 @@ describe('runProcessThread', () => {
     expect(await counter.exited).toBe(0)
     const rows = await test.db.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'process-probe')).orderBy(tables.pluginKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
-      // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0010 point 28).
+      // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
       { key: 'started-as', value: { role: 'plugin', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
       { key: 'starts', value: null, counter: 1 }
     ])

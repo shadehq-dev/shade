@@ -8,7 +8,7 @@ import { secondFactorsOf } from './auth-store.ts'
 export { secondFactorsOf }
 
 /*
- * Signing in again for one step that needs it (decision 0006; the plugin approval flow of decision 0007 point 6): the
+ * Signing in again for one step that needs it (decision 0010; the plugin approval flow of decision 0011 point 6): the
  * signed-in team member gives their password and a second factor, a two-factor (or backup) code or a passkey, never the
  * password alone. Nothing here makes or changes a session: it only answers whether the person at this session is the
  * team member, now.
@@ -16,7 +16,7 @@ export { secondFactorsOf }
 
 /**
  * The id of the session the request came with, when it is the signed-in team member's; else UNAUTHORIZED. FORBIDDEN
- * for an automation token (decision 0006 point 12): signing in again is a person's.
+ * for an automation token (decision 0010 point 14): signing in again is a person's.
  */
 export async function currentSessionId(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<string> {
   assertInPerson(ctx.actor)

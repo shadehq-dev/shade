@@ -6,7 +6,7 @@ import { requestRebuild } from '../../../../features/content-delivery/server/reb
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
+ * A plugin asks for a rebuild after a change of its own (decision 0012): gathered with every other request by the
  * rebuild trigger, named after the plugin in the reasons it keeps, and never from a request that changes nothing.
  */
 describe('requestRebuild', () => {
@@ -41,7 +41,7 @@ describe('requestRebuild', () => {
     expect(() => requestRebuild(context(editor), 'x')).toThrow('requestRebuild needs the context SHADE gave the plugin’s code: not one made up')
   })
 
-  it('needs rebuild.request in the uses of a program calling a plugin’s route with its token (decision 0002 point 14)', () => {
+  it('needs rebuild.request in the uses of a program calling a plugin’s route with its token (decision 0006 point 2)', () => {
     requests.length = 0
     expect(() => requestRebuild(context(programActor('price-model', ['content.read']), 'site-builder'), 'x')).toThrow(/Program "price-model" may not ask for a rebuild/)
     requestRebuild(context(programActor('price-model', ['rebuild.request']), 'site-builder'), 'prices')

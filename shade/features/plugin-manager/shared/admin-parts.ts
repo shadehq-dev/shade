@@ -4,9 +4,9 @@ import type { Action } from '../../../kernel/actions.ts'
 import type { PluginAction } from '../../../kernel/plugins/define.ts'
 
 /*
- * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of
+ * Where a plugin appears in the admin (decision 0012): its pages and sidebar entries (decision 0011), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`), panels on a contact of the
- * People screen (`contactPanels`, decision 0053 point 6.5), sections of the Settings
+ * People screen (`contactPanels`, decision 0002 point 24.5), sections of the Settings
  * screen (`settings`), and the entry editor's and list's slots (`entryActions`, `entryChips`, `entryColumns`; E4). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's feature part
  * (server/manifest.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-plugin build`) and shown only while the plugin is on; widgets and panels only to editors who may perform
@@ -43,7 +43,7 @@ export interface PluginSidebarEntry<N extends string = string> {
   area?: 'work' | 'settings'
 }
 
-/** The title of the plugin's group in the main sidebar (decision 0009); without one, the plugin's own title. */
+/** The title of the plugin's group in the main sidebar (decision 0012); without one, the plugin's own title. */
 export interface PluginSidebarGroup {
   /** Translation key from the plugin's admin texts, or plain text. */
   label: string
@@ -52,14 +52,14 @@ export interface PluginSidebarGroup {
 }
 
 /**
- * How wide a dashboard module is on a 12-column grid (decision 0009 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
+ * How wide a dashboard module is on a 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
  * narrow screens every module takes the full width.
  */
 export const WIDGET_SIZES = ['small', 'medium', 'wide'] as const
 export type PluginWidgetSize = (typeof WIDGET_SIZES)[number]
 
 /**
- * A dashboard module (decision 0009 point 22; decision 0009's widget). Shown to editors who may perform `requires`, while the
+ * A dashboard module (decision 0012 point 22; decision 0012's widget). Shown to editors who may perform `requires`, while the
  * plugin is on, where their dashboard's layout places it.
  */
 export interface PluginWidget<N extends string = string> {
@@ -83,7 +83,7 @@ export interface PluginWidget<N extends string = string> {
 }
 
 /**
- * A panel beside the entry editor of the named collections (decision 0009): core's collections (not the pages, which
+ * A panel beside the entry editor of the named collections (decision 0012): core's collections (not the pages, which
  * have the visual editor) or the plugin's own, or every collection when `collections` is left out (batch E4: the
  * editorial plugin's translations and comments). It gets the entry to read (`PluginPanelProps`); whatever it changes
  * goes through the API, with the editor's own rights.
@@ -97,7 +97,7 @@ export interface PluginPanel<N extends string = string> {
 }
 
 /**
- * A panel on a contact of the People screen (decision 0053 point 6.5): what the plugin keeps about that person (their
+ * A panel on a contact of the People screen (decision 0002 point 24.5): what the plugin keeps about that person (their
  * orders, their bookings). It gets the contact to read (`PluginContactPanelProps`) and reads its own data through the
  * plugin's own routes, with the team member's rights; shown only to whom may perform `requires`, the plugin's read
  * action. Experimental.
@@ -110,7 +110,7 @@ export interface PluginContactPanel<N extends string = string> {
 }
 
 /**
- * A panel on an organisation of the Organisations screen (decision 0054 point 8): what the plugin keeps for that
+ * A panel on an organisation of the Organisations screen (decision 0009 point 28): what the plugin keeps for that
  * organisation (its orders, its addresses). It gets the organisation to read (`PluginOrganisationPanelProps`) and reads
  * its own data through the plugin's own routes, with the team member's rights; shown only to whom may perform
  * `requires`, the plugin's read action. Experimental.
@@ -123,7 +123,7 @@ export interface PluginOrganisationPanel<N extends string = string> {
 }
 
 /**
- * A section of the Settings screen, as a tab of its own (decision 0009). Plugin configuration: shown to admins only,
+ * A section of the Settings screen, as a tab of its own (decision 0012). Plugin configuration: shown to admins only,
  * whatever the plugin's own actions (only admins do anything plugin-related), so it has no `requires`.
  */
 export interface PluginSettingsSection {
@@ -225,7 +225,7 @@ export interface PluginEntrySlotProps extends PluginPanelProps {
   dirty: boolean
 }
 
-/** What a contact panel gets: the contact it is shown on, read-only (decision 0053 point 6). */
+/** What a contact panel gets: the contact it is shown on, read-only (decision 0002 point 24). */
 export interface PluginContactPanelProps {
   contact: {
     readonly id: string
@@ -237,7 +237,7 @@ export interface PluginContactPanelProps {
   }
 }
 
-/** What an organisation panel gets: the organisation it is shown on, read-only (decision 0054 point 8). */
+/** What an organisation panel gets: the organisation it is shown on, read-only (decision 0009 point 28). */
 export interface PluginOrganisationPanelProps {
   organisation: {
     readonly id: string
@@ -414,7 +414,7 @@ export interface PluginSettingsView {
   module: string
 }
 
-/** What the admin gets of a plugin's places (decision 0009), next to its pages and sidebar entries. */
+/** What the admin gets of a plugin's places (decision 0012), next to its pages and sidebar entries. */
 export interface PluginAdminPartsView {
   sidebarGroup: { label: string, icon: string } | null
   widgets: PluginWidgetView[]
@@ -473,7 +473,7 @@ const slotView = (slot: PluginEntrySlot, moduleOf: (file: string) => string): Pl
 const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
- * Where a package's code shows in the admin besides its own pages (decision 0009): its dashboard widgets (by id), the
+ * Where a package's code shows in the admin besides its own pages (decision 0012): its dashboard widgets (by id), the
  * collections its entry panels sit beside, its panels on the People screen's contacts and on organisations, its settings sections, and
  * its entry actions, chips and columns (by id). `shade-plugin build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the

@@ -6,10 +6,10 @@ import { ERROR_STATUS } from '../http/errors.ts'
 import { loggerFor } from '@shadestack/core/services'
 
 /*
- * The bridge (decision 0007): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
+ * The bridge (decision 0011): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
  * each plugin's gate worker, which adds the plugin's token. `/rpc` runs the plugin's calls (checked in core,
  * `sandboxCall`); `/egress` runs its `fetch`, to the hosts it was allowed, over https, under the same rules as a
- * trusted plugin's `pluginFetch` (`guardedFetch`, decision 0008 point 3): every address a host resolves to must be
+ * trusted plugin's `pluginFetch` (`guardedFetch`, decision 0011 point 13): every address a host resolves to must be
  * public and the connection goes to the one checked; redirects are followed here, at most five, each checked like the
  * first; 10 seconds and 5 MB. A refusal is counted for the plugin.
  */
@@ -29,7 +29,7 @@ export interface BridgeOptions {
   resolve?: (host: string) => Promise<string[]>
 }
 
-/** An untrusted plugin's hosts: named public hosts over https on the default port, nothing else (decision 0007). */
+/** An untrusted plugin's hosts: named public hosts over https on the default port, nothing else (decision 0011). */
 export function egressVerdict(url: URL, hosts: readonly string[]): OutboundVerdict {
   if (url.protocol !== 'https:') return { allow: false, reason: 'scheme' }
   if (!hosts.includes(url.hostname)) return { allow: false, reason: 'host' }
@@ -44,7 +44,7 @@ const refuse = (code: ErrorCode, message: string) =>
 const badGateway = (message: string, status: 502 | 504) =>
   new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message } }), { status, headers: { 'content-type': 'application/json' } })
 
-/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body; a call over the plugin's limit gets the same with 429 and reason `throttled` (decision 0008 point 3). */
+/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body; a call over the plugin's limit gets the same with 429 and reason `throttled` (decision 0011 point 13). */
 const unavailable = (message: string, retryAt: number, reason: 'open' | 'throttled' = 'open') => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason, retryAt: new Date(retryAt).toISOString() } }), {
   status: reason === 'open' ? 503 : 429,
   headers: { 'content-type': 'application/json', 'retry-after': String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))) }
@@ -61,7 +61,7 @@ export function createBridge(options: BridgeOptions): Hono {
 
   /**
    * At most CALL_LIMIT calls (and requests) per plugin per minute, across every container of the instance: counted on
-   * the counters port (Redis, decision 0003 point 3) in a window that starts at the plugin's first call. A refusal
+   * the counters port (Redis, decision 0007 point 3) in a window that starts at the plugin's first call. A refusal
    * when the call is over the limit (429), or UNAVAILABLE (503) while Redis does not answer: an untrusted plugin's
    * calls are never let through uncounted.
    */
@@ -139,7 +139,7 @@ export function createBridge(options: BridgeOptions): Hono {
         await recordPermissionRefusal(options.ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
-      // The host's breaker is open (decision 0019 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
+      // The host's breaker is open (decision 0018 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
       if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
       if (error instanceof OutboundFailure && error.reason === 'throttled' && error.retryAt !== null) return unavailable(error.message, error.retryAt, 'throttled')
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')

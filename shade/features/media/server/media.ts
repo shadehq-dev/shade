@@ -21,7 +21,7 @@ import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
-// What media count toward the storage limit (decision 0002 point 17).
+// What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
@@ -64,7 +64,7 @@ declare module '../../events/shared' {
   }
 }
 
-// A file was uploaded to the media library (decision 0051): its name and type; the full view reads the item.
+// A file was uploaded to the media library (decision 0014): its name and type; the full view reads the item.
 defineEvent({
   name: 'media.file.uploaded',
   source: 'media',
@@ -122,7 +122,7 @@ function sanitizeFilename(filename: string): string {
  * Lists media, newest first.
  * - Permission: `media.read`.
  * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
- * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0005:
+ * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0008:
  *   on the site a missing translation falls back to the default alt, so this is where editors find them). Paginate.
  * - Map rows to `Media` adding `url`/variant urls via `ctx.files.url(key)`.
  */
@@ -286,7 +286,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   let row: MediaRow
   try {
     row = await inTransaction(ctx, async ({ db: tx }) => {
-      // The instance's limits (decision 0002 point 17): its storage, and the database for what the team adds.
+      // The instance's limits (decision 0004 point 15): its storage, and the database for what the team adds.
       await assertRoom(tx, 'storage', file.data.byteLength)
       await assertTeamRoom(tx, ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
@@ -377,7 +377,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
       stored.push(variant.storageKey)
     }
     row = await inTransaction(ctx, async ({ db: tx }) => {
-      // The instance's limits (decision 0002 point 17): the original and every variant, and the database for what the team adds.
+      // The instance's limits (decision 0004 point 15): the original and every variant, and the database for what the team adds.
       await assertRoom(tx, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
       await assertTeamRoom(tx, ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
@@ -415,7 +415,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
 }
 
 /**
- * Loads an item of a content export's media library (decision 0003 point 11.12): its original through every check of an
+ * Loads an item of a content export's media library (decision 0007 point 11.12): its original through every check of an
  * upload (`uploadMedia`: its type sniffed, an SVG checked, an image's metadata stripped and its variants made again), with
  * its id, name and time kept, then its alt text in the default language and the others. Returns the item as stored, before its alt text.
  * - Permission: `media.upload`. VALIDATION when the file is not what the item says (another type), or for what an
@@ -635,7 +635,7 @@ async function swapFile(
       // file meanwhile is CONFLICT, so neither change is lost and no file is left behind.
       const current = await findRow(tx, row.id, true)
       if (current.storageKey !== row.storageKey) throw conflict({ key: 'media.errors.changedMeanwhile' }, 'This file was changed by someone else just now. Reload and try again.')
-      // The storage limit (decision 0002 point 17), for what the new file adds over the old one.
+      // The storage limit (decision 0004 point 15), for what the new file adds over the old one.
       const bytesOf = (sized: { size?: number, variants?: readonly { size: number }[] }) => (sized.size ?? 0) + (sized.variants ?? []).reduce((total, variant) => total + variant.size, 0)
       const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(tx, 'storage', growth)
@@ -685,7 +685,7 @@ export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ delete
       await ctx.db.update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
     }
   }
-  // A CDN in front of the files purges their addresses (decision 0017 point 11.3): retention's trash ends here.
+  // A CDN in front of the files purges their addresses (decision 0016 point 11.3): retention's trash ends here.
   await mediaFilesDeleted(ctx, gone)
   return { deleted: gone.length, failed: rows.length - gone.length }
 }

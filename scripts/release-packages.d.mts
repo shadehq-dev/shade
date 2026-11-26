@@ -30,7 +30,7 @@ export const INTERNAL_EXPORT: Record<string, string>
 export const NPM_REGISTRY: 'https://registry.npmjs.org/'
 /** SHADE's version, from shade/kernel/version.ts. */
 export function shadeVersion(repo?: string): string
-/** Every package's licence (decision 0020): Apache-2.0. */
+/** Every package's licence (decision 0005): Apache-2.0. */
 export const LICENCE: 'Apache-2.0'
 /** Whether a text is the Apache License 2.0, by its title and version lines. */
 export function isApacheLicence(text: string): boolean

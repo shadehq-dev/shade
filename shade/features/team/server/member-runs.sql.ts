@@ -4,7 +4,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
  * Work a team member started in a trusted plugin's session route, which the plugin finishes later on its own jobs as
- * that member (decision 0050 point 11): the row is the proof that the member started it there. The plugin keeps the
+ * that member (decision 0010 point 11): the row is the proof that the member started it there. The plugin keeps the
  * id and ends the run when the work is done; a member who is deleted takes their runs with them.
  */
 export const teamMemberRuns = pgTable('team_member_runs', {

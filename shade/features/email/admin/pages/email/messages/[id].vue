@@ -5,7 +5,7 @@ import { emailTextIssues, fillEmail, sampleValues, type EmailTemplateView, type 
 definePageMeta({ can: 'settings.update' })
 
 /**
- * One email's wording (decision 0010 point 30): the subject and body per language (a tab for each the email is kept in), the placeholders it fills (inserted at
+ * One email's wording (decision 0013 point 23): the subject and body per language (a tab for each the email is kept in), the placeholders it fills (inserted at
  * the cursor), a preview with sample values, Save, Reset to default and a test to the admin's own address. Plain text only.
  * A required placeholder (a sign-in or reset link) must stay in the body; the screen says so before the API refuses it.
  */
@@ -19,7 +19,7 @@ const { nameOf } = useLanguages()
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const template = computed(() => data.value.items.find(item => item.id === id.value) ?? null)
-// A plugin's email is named by the plugin (decision 0010 point 32), in the admin's language or else English; core's by this screen's texts.
+// A plugin's email is named by the plugin (decision 0013 point 25), in the admin's language or else English; core's by this screen's texts.
 const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
 const title = computed(() => (template.value ? words(template.value, 'title') : t('email.messages.title')))
 useSeoMeta({ title: () => title.value })

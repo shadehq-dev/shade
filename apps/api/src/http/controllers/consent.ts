@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /*
- * Proof of consent (decision 0018 point 6): a visitor's receipt on the account API (routes/account.ts), and the banner's
+ * Proof of consent (decision 0017 point 6): a visitor's receipt on the account API (routes/account.ts), and the banner's
  * configurations and the receipts by id for admins (routes/api.ts). A receipt id travels in the body, never in a URL.
  */
 

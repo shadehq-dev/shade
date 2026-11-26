@@ -2,7 +2,7 @@ import { index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { teamGroups } from '../../team/server/index.ts'
 
 /**
- * The team groups each entry belongs to (decision 0006 point 17): its creator's when it was made, changed later by admins
+ * The team groups each entry belongs to (decision 0010 point 19): its creator's when it was made, changed later by admins
  * only. A collection's tables are its own (a plugin's in the plugin), so this is one table for all of them, without a
  * foreign key to the entry, keyed as the trash keys its entries. A group that is deleted leaves every entry.
  */

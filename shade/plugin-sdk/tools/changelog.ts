@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { changelogOf } from '../contract-guards.ts'
 
 /*
- * Writes the SDK's changelog, CHANGELOG.md, from its contract (contract.json, decision 0009): `pnpm sdk:changelog`
+ * Writes the SDK's changelog, CHANGELOG.md, from its contract (contract.json, decision 0012): `pnpm sdk:changelog`
  * after changing the contract. `sdk.test.ts` fails while the file differs from what this writes.
  */
 export const CHANGELOG_PATH = fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))

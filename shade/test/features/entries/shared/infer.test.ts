@@ -19,7 +19,7 @@ export const teamMembers = defineCollection({
   ]
 })
 
-/** Collections shaped like a site's (decision 0013: the built-in collections are forms only). */
+/** Collections shaped like a site's (decision 0012: the built-in collections are forms only). */
 const link = [{ kind: 'text', name: 'label', label: 'Label', required: true }, { kind: 'link', name: 'link', label: 'Link', required: true }] as const
 export const pages = defineCollection({
   slug: 'pages',

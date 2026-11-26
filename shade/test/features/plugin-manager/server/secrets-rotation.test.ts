@@ -16,7 +16,7 @@ const NEW = 'the-app-secret-after-the-rotation!'
 const PURPOSE = 'shade:plugin-settings'
 
 /*
- * Rotating APP_SECRET (decision 0003 point 12): `rotate-secrets` seals core's stores and the plugins' own values again
+ * Rotating APP_SECRET (decision 0007 point 12): `rotate-secrets` seals core's stores and the plugins' own values again
  * with the current key, and the admin's status counts what is left.
  */
 describe('rotating APP_SECRET', () => {

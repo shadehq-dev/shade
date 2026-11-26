@@ -3,11 +3,11 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-A feature of its own since 15 November 2026 (it was in entries; decision 0049, batch S1), in the content layer above
+A feature of its own since 15 November 2026 (it was in entries; decision 0002, batch S1), in the content layer above
 entries, which it asks whether the member may have the entry open and who saved it last (`entryLastSave`). It has no
 tables: who is there lives in the cache (Redis) only. It follows the realtime feature's switch.
 
-Decision 0010 point 24's realtime updates on team members' screens, their first user (KA2): the entry editor shows the
+Decision 0014 point 11's realtime updates on team members' screens, their first user (KA2): the entry editor shows the
 other team members who have the same entry open, and tells it at once when one of them saves.
 
 ## Code
@@ -16,7 +16,7 @@ other team members who have the same entry open, and tells it at once when one o
   `PRESENCE_TTL_MS`, 20 seconds; a member who joins is announced), `leaveEntry`, `entryPresence` (the others, by name)
   and `entrySavedBy` (who saved last). Each checks a team member in person through the admin (`assertInPerson`,
   `via: 'admin'`), then asks entries (`entryLastSave`) for the collection's `read` action and that the entry exists; on
-  every call. Its immediate subscriber of `entries.entry.saved` (decision 0051) announces every save, in any language and from any surface, on the entry's
+  every call. Its immediate subscriber of `entries.entry.saved` (decision 0014) announces every save, in any language and from any surface, on the entry's
   team topic (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the
   realtime feature is on. `shared/presence.ts`: `PRESENCE_HEARTBEAT_MS` (10 seconds) and `PresentMember`.
 - **Admin API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session

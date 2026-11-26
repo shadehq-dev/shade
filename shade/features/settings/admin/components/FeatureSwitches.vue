@@ -2,7 +2,7 @@
 import type { FeatureInfo } from '../../shared/features'
 
 /**
- * Settings card: which optional core features are on (decision 0004 point 20.5). Every feature is on until an admin switches
+ * Settings card: which optional core features are on (decision 0003 point 20.5). Every feature is on until an admin switches
  * it off; switching off asks first (what stops, and that the data stays), each switch saves at once
  * (PUT /api/settings/features/:name, audited) and the admin hides the screens of a feature that is off. Admins only
  * (`features.manage`). A feature SHADE paused after repeated failures (point 6) shows why, with a Resume button that asks

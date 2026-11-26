@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A value to copy (an admin pattern, decision 0009 point 16): a script tag, a key, a DSN, in mono, with a Copy button.
+ * A value to copy (an admin pattern, decision 0012 point 16): a script tag, a key, a DSN, in mono, with a Copy button.
  * `label` names the value and its buttons, as a group, for assistive technology ("Script tag"). `masked` hides it behind dots until "Show" is
  * pressed; Copy copies the value either way. A refused copy (no permission, an http address) says so, and the value
  * stays there to select by hand: `failedText` says what to select ("select the script tag and copy it yourself").

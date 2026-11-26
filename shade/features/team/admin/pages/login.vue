@@ -19,7 +19,7 @@ const errorMessage = ref<string>()
 const { login, verifyTwoFactor, enterAfterPasskey } = useSession()
 const passkeys = usePasskeys()
 
-/** The identity providers the operator set (decision 0006 point 18); `required` when editors sign in only through them. */
+/** The identity providers the operator set (decision 0009 point 10); `required` when editors sign in only through them. */
 const { data: oidc } = await useFetch<{ providers: Array<'microsoft' | 'google' | 'keycloak'>, required: boolean }>('/api/auth/providers', {
   default: () => ({ providers: [], required: false })
 })

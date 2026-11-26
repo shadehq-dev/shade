@@ -1,9 +1,9 @@
 /*
- * Metrics (decision 0019 point 11.4): a small registry of counters, gauges and histograms with fixed label sets, rendered in
+ * Metrics (decision 0018 point 11.4): a small registry of counters, gauges and histograms with fixed label sets, rendered in
  * the Prometheus text exposition format (version 0.0.4). No dependency, no Node import (the admin's browser bundle reaches
  * the kernel through `context.ts`): the API serves it on a port of its own (`apps/api/src/metrics/`).
  *
- * Privacy and memory (decision 0019 point 11.6): every label is declared with the values it may take. A value outside them
+ * Privacy and memory (decision 0018 point 11.6): every label is declared with the values it may take. A value outside them
  * is counted as `other`, so neither a visitor nor a plugin can add a series or put text in one. A label is one of:
  * - a list or a set of values (a set may grow as the code registers queues, plugins and schedules);
  * - a function that gives the values when a series is recorded (the installed plugins' names);

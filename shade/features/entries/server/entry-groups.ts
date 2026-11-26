@@ -18,7 +18,7 @@ import { column, resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
 
 /*
- * Entry groups and entry limits (decision 0006 point 17). An entry belongs to the team groups its creator was in when it
+ * Entry groups and entry limits (decision 0010 point 19). An entry belongs to the team groups its creator was in when it
  * was made, copied in the create's transaction; admins change them later. A custom role may limit what its members
  * edit, delete and publish per collection to the entries of their groups and their own (`group`) or to their own
  * (`own`, `createdBy`): the entry services check it on every write after their own permission check, and viewing is
@@ -36,7 +36,7 @@ async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly string[])
 }
 
 /**
- * Gives a new entry its creator's groups, in the create's transaction (decision 0006 point 17). The creator is the team
+ * Gives a new entry its creator's groups, in the create's transaction (decision 0010 point 19). The creator is the team
  * member behind the actor: a person, or the owner of the token that made it (any kind: each acts as its owner). Core's
  * own work, a plugin acting as itself and a service have no team member, so their entries start in no group.
  */
@@ -56,7 +56,7 @@ function outsideLimit(model: Model, limit: EntryLimit) {
 }
 
 /**
- * FORBIDDEN when the actor's entry limit on the collection (decision 0006 point 17) leaves this entry out of `verb`
+ * FORBIDDEN when the actor's entry limit on the collection (decision 0010 point 19) leaves this entry out of `verb`
  * (`update`, `delete` or `publish`): an entry created by someone else (`own`), or sharing no group with them (`group`).
  * `createdBy` is the entry's row's, read under the caller's lock. Nothing to check without a limit.
  */
@@ -70,7 +70,7 @@ export async function assertWithinLimit(ctx: ServiceContext, db: DbOrTx, model: 
 }
 
 /**
- * The ids among `entries` that the actor's entry limit leaves out (decision 0006 point 17): those they may view but not
+ * The ids among `entries` that the actor's entry limit leaves out (decision 0010 point 19): those they may view but not
  * edit, delete or publish. Empty without a limit.
  */
 export async function limitedIds(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx, model: Model, entries: readonly { id: string, createdBy: string | null }[]): Promise<Set<string>> {
@@ -83,7 +83,7 @@ export async function limitedIds(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx,
   return new Set(others.filter(entry => !(groups.get(entry.id) ?? []).some(group => memberGroups.includes(group))).map(entry => entry.id))
 }
 
-/** `entries` with `meta.limited` on those the actor may view but not change (decision 0006 point 17). */
+/** `entries` with `meta.limited` on those the actor may view but not change (decision 0010 point 19). */
 export async function markLimited(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx, model: Model, entries: Entry[]): Promise<Entry[]> {
   const limited = await limitedIds(ctx, db, model, entries.map(entry => ({ id: entry.id, createdBy: entry.meta.createdBy })))
   if (!limited.size) return entries
@@ -120,7 +120,7 @@ export async function getEntryGroups(ctx: ServiceContext, slug: string, id: stri
 const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
 
 /**
- * Sets the groups an entry belongs to (decision 0006 point 17): admins only (`team.manage`). NOT_FOUND for an entry that
+ * Sets the groups an entry belongs to (decision 0010 point 19): admins only (`team.manage`). NOT_FOUND for an entry that
  * does not exist or is in the trash; VALIDATION for a group that does not exist, and for a singleton. Audit
  * `collections.<slug>.groups` with the groups added and removed.
  */

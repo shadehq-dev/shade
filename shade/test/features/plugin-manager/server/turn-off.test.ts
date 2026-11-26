@@ -1,4 +1,4 @@
-// Every feature's manifest part, as the API loads them (decision 0004).
+// Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -19,7 +19,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The plugin switch as an event (decisions 0013 and 0051: `plugins.plugin.switched`): the plugins
+ * The plugin switch as an event (decisions 0012 and 0014: `plugins.plugin.switched`): the plugins
  * hear a plugin switched on or off, with where the admin sent its item pages while it is off; the website plugin's
  * redirects follow it. Every plugin that is on after the switch hears it: the plugin itself only when switched on.
  */
@@ -89,7 +89,7 @@ describe('the plugin switch as an event', () => {
     expect(heard.filter(entry => entry.by === 'shop')).toEqual([{ by: 'shop', payload: on }])
   })
 
-  it('tells the other admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+  it('tells the other admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     const sent: { to: string[], subject: string, text: string }[] = []
     const mailing: ServiceContext = Object.create(admin(), { mail: { value: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } } })
     await updateEmailSettings(mailing, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })

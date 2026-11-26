@@ -5,7 +5,7 @@ import { processResourceLimits } from './thread-factory.ts'
 import type { TaskThreadAnswer, TaskThreadData } from './task-thread.ts'
 
 /*
- * Trusted plugins' thread tasks (decision 0010 point 26): one `node:worker_threads` Worker per run, from the API's
+ * Trusted plugins' thread tasks (decision 0013 point 21): one `node:worker_threads` Worker per run, from the API's
  * thread entry (`task-thread.mjs`, or its source in development), with the run's heap limit and no environment, stopped
  * (`terminate`, which stops even a busy loop) once it answers or past its time budget. `resourceLimits` caps the V8
  * heap only, as for processes (thread-factory.ts).

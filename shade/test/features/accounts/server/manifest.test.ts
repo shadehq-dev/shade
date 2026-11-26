@@ -7,13 +7,13 @@ import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../ex
 import { accountReference } from '../../../../plugin-sdk/server.ts'
 
 /*
- * The manifest's `accounts` (decision 0011), checked when a plugin loads and when `shade-plugin build` packages
+ * The manifest's `accounts` (decision 0009), checked when a plugin loads and when `shade-plugin build` packages
  * it: names, includes, scopes, can give, the abilities its routes need, and what a plugin that requires it may check.
  */
 
 const locations = pgTable('shop_locations', { id: uuid('id').primaryKey(), name: text('name').notNull() })
 const unusedDb = {} as never
-// Profile tables (decision 0011 point 6): one row per account, and ones that are not.
+// Profile tables (decision 0009 point 16): one row per account, and ones that are not.
 const profiles = pgTable('shop_profiles', { id: uuid('id').primaryKey(), accountId: accountReference('account_id').notNull().unique(), street: text('street') })
 const loose = pgTable('shop_loose', { id: uuid('id').primaryKey(), accountId: accountReference('account_id') })
 const uniqueByConstraint = pgTable('shop_by_constraint', { accountId: accountReference('account_id').notNull() }, t => [unique('shop_by_constraint_user').on(t.accountId)])
@@ -40,7 +40,7 @@ function shop(extra: Partial<ShadePlugin> = {}, name = 'shop'): ShadePlugin {
 
 const rolesWith = (roles: unknown) => shop({ accounts: { roles: roles as never } })
 
-describe('account roles in the manifest (decision 0011)', () => {
+describe('account roles in the manifest (decision 0009)', () => {
   it('accepts layered roles with a scope on one of the plugin\'s own tables, and routes that need their abilities', () => {
     expect(() => validatePlugin(shop())).not.toThrow()
   })
@@ -51,7 +51,7 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ hen: { includes: ['egg'] }, egg: { includes: ['hen'] } }))).toThrow('account roles "hen" → "egg" → "hen" include each other in a cycle')
   })
 
-  it('reads accounts.roles.give in can as the roles a role gives, and refuses canGive, its name until batch K2 (decision 0050)', () => {
+  it('reads accounts.roles.give in can as the roles a role gives, and refuses canGive, its name until batch K2 (decision 0010)', () => {
     const roles = { customer: { can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' } }
     const giving = (manager: Record<string, unknown>) => rolesWith({ ...roles, manager: { includes: ['staff'], scope: 'locations', ...manager } })
     expect(() => validatePlugin(giving({ can: ['staff.assign', { ability: 'accounts.roles.give', roles: ['staff'] }] }))).not.toThrow()
@@ -152,7 +152,7 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(shop({ accounts: [] as never }))).toThrow('accounts must be { roles, profile }')
   })
 
-  it('accepts a default role every account has, which others may include (decision 0011 point 11)', () => {
+  it('accepts a default role every account has, which others may include (decision 0010 point 20)', () => {
     expect(() => validatePlugin(rolesWith({ customer: { default: true, can: ['bookings.own'] }, staff: { includes: ['customer'], can: ['bookings.read'], scope: 'locations' } }))).not.toThrow()
     expect(() => validatePlugin(rolesWith({ customer: { default: false, can: ['bookings.own'] }, staff: { can: ['bookings.read'] } }))).not.toThrow()
     expect(() => validatePlugin(rolesWith({ customer: { default: 'yes', can: ['bookings.own'] } }))).toThrow('account role "customer": default is true, false or left out')
@@ -166,7 +166,7 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ customer: { default: true }, boss: { includes: ['customer'], can: [{ ability: 'accounts.roles.give', roles: ['customer'] }] } }))).toThrow('account role "boss" can give "customer", a default role every account has: nobody gives it')
   })
 
-  it('reads the scope name organisation as core\'s own scope kind, given by an organisation\'s Membership (decision 0054 point 5)', () => {
+  it('reads the scope name organisation as core\'s own scope kind, given by an organisation\'s Membership (decision 0009 point 25)', () => {
     // A plugin table named after it is never the scope: the role is given per organisation, which core keeps.
     const organisation = pgTable('shop_organisation', { id: uuid('id').primaryKey() })
     expect(() => validatePlugin(shop({ db: { tables: { locations, organisation }, migrationsFolder: 'migrations' }, accounts: { roles: { buyer: { scope: 'organisation', can: ['orders.place', 'bookings.read'], givenByRank: 'manager' } } } }))).not.toThrow()
@@ -175,7 +175,7 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ buyer: { scope: 'organisation', can: ['orders.place'] }, staff: { scope: 'locations', can: ['orders.place'] } }))).toThrow('ability "orders.place" is given by account roles per locations and per organisation')
   })
 
-  it('accepts a profile table: one of the plugin\'s tables, keyed to the account by a unique column (decision 0011 point 6)', () => {
+  it('accepts a profile table: one of the plugin\'s tables, keyed to the account by a unique column (decision 0009 point 16)', () => {
     const withProfile = (table: unknown, profile: unknown) => shop({ db: { tables: { locations, extra: table as never }, migrationsFolder: 'migrations' }, accounts: { roles: shop().accounts!.roles, profile: profile as never } })
     expect(() => validatePlugin(withProfile(profiles, { table: 'shop_profiles', column: 'account_id' }))).not.toThrow()
     expect(() => validatePlugin(withProfile(uniqueByConstraint, { table: 'shop_by_constraint', column: 'account_id' }))).not.toThrow()

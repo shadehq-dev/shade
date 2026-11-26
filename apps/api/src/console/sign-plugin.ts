@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { signPluginFile } from '@shadestack/core/services'
 
 /**
- * Signs a sandbox package (decision 0007; server packages are signed with `shade-plugin sign`):
+ * Signs a sandbox package (decision 0011; server packages are signed with `shade-plugin sign`):
  *   pnpm --filter @shadestack/api plugin:sign <file.shade-plugin.json> <private-key-file> <key-name>
  * The signature covers everything in the file; changing anything afterwards makes instances refuse it.
  */

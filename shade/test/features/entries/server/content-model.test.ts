@@ -11,7 +11,7 @@ describe('registerContentModel', () => {
     resetPermissions()
   })
 
-  it('registers no built-in collection: core has none since the forms moved to a plugin (decision 0049 point 3)', () => {
+  it('registers no built-in collection: core has none since the forms moved to a plugin (decision 0002 point 3)', () => {
     registerContentModel()
     expect(listCollections()).toEqual([])
     for (const slug of ['forms', 'pages', 'posts', 'navigation', 'footer']) expect(getCollection(slug), slug).toBeUndefined()

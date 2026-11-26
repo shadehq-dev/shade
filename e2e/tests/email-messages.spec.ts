@@ -3,7 +3,7 @@ import { setUpEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The wording of core's emails (decision 0010 point 30): an admin opens Settings › Email › Messages, edits an email's
+ * The wording of core's emails (decision 0013 point 23): an admin opens Settings › Email › Messages, edits an email's
  * subject and text with its placeholders, sees the preview, cannot save without the link, saves, sends a test to
  * themselves and resets it to the default.
  */

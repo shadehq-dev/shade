@@ -8,7 +8,7 @@ import { checkRedis } from '../../src/bootstrap/start.ts'
 import { createRedisPorts } from '../../src/redis/driver.ts'
 
 /*
- * The Redis driver (decision 0003 point 3) on a real Redis: SHADE_TEST_REDIS_URL, the `redis-test` container's
+ * The Redis driver (decision 0007 point 3) on a real Redis: SHADE_TEST_REDIS_URL, the `redis-test` container's
  * database of this test slot (scripts/test-redis.mjs) unless another is configured. It keeps the same contract as the
  * memory ports (`shade/kernel/coordination/contract.ts`). Each case has a key prefix of its own and removes its keys.
  */
@@ -85,7 +85,7 @@ describe('the Redis driver', () => {
     }
   })
 
-  it('carries the data of a socket topic between containers, and refuses data that is too long or not text (decision 0011 point 21)', async () => {
+  it('carries the data of a socket topic between containers, and refuses data that is too long or not text (decision 0014 point 15)', async () => {
     const redis = createRedisPorts(url, { prefix: `shade-test-${randomUUID()}:` })
     try {
       const heard: unknown[] = []

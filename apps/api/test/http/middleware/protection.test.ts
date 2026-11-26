@@ -174,7 +174,7 @@ describe('request protection', () => {
     expect((await post('/hook', `${body} `, { 'x-signature': signature })).status).toBe(401)
   })
 
-  it('runs a delivery once: its retry gets the first answer, a failed one runs again (decision 0049 point 9.9)', async () => {
+  it('runs a delivery once: its retry gets the first answer, a failed one runs again (decision 0002 point 9.9)', async () => {
     const sign = (body: string) => createHmac('sha256', 'hook-secret').update(body).digest('hex')
     const first = await post('/hook', '{"a":1}', { 'x-signature': sign('{"a":1}'), 'x-delivery': 'd-1' })
     expect(await first.json()).toEqual({ handled: 1 })

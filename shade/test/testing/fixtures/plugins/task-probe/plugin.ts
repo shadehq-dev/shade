@@ -1,7 +1,7 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
 
 /**
- * A fixture of core's tests (decision 0010 point 26): a trusted plugin with thread tasks. `double` doubles the number
+ * A fixture of core's tests (decision 0013 point 21): a trusted plugin with thread tasks. `double` doubles the number
  * it is given, after a promise; `fail` throws; `fn` returns a function, which can't cross back. The thread tasks' tests
  * run it; no instance ever has it.
  */

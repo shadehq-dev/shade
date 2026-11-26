@@ -11,7 +11,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Personal data the plugin keeps about people, by email address (decision 0018): what to show and export when
+     * Personal data the plugin keeps about people, by email address (decision 0017): what to show and export when
      * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
      * Keys are short; SHADE registers them as `<plugin>.<key>`. Labels are admin translation keys.
      */
@@ -31,8 +31,8 @@ registerManifestPart({
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
-    // A table referring to a user's account holds that user's data: a source must find and erase it (0011), unless core
-    // does so itself with the account (a profile table, 0011 point 6).
+    // A table referring to a user's account holds that user's data: a source must find and erase it (0009), unless core
+    // does so itself with the account (a profile table, 0009 point 16).
     const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
     const covered = coveredAccountTables(plugin)
     const listed = new Set((plugin.personalData ?? []).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
@@ -40,12 +40,12 @@ registerManifestPart({
       if (refersToAccount(table) && !erased.has(getTableName(table)) && !covered.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to accounts: list it in the tables of a personal data source that erases`)
       }
-      // A table whose rows go with an organisation (0054 point 7): a source lists it, to find it for a person and to
+      // A table whose rows go with an organisation (0009 point 27): a source lists it, to find it for a person and to
       // say what happens to it (an organisation's rows go with the organisation, never with one person).
       if (refersToOrganisation(table) && !listed.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to organisations: list it in the tables of a personal data source`)
       }
-      // Likewise a table referring to a contact (0053 point 6): privacy finds and erases the person by contact.
+      // Likewise a table referring to a contact (0002 point 24): privacy finds and erases the person by contact.
       if (refersToContact(table) && !erased.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to contacts: list it in the tables of a personal data source that erases`)
       }
@@ -77,7 +77,7 @@ registerManifestPart({
   }
 })
 
-// The personalData entry (decision 0008 point 1): its sources, by key. Trusted plugins only; never optional, since core
+// The personalData entry (decision 0011 point 11): its sources, by key. Trusted plugins only; never optional, since core
 // finds, exports and erases what the sources keep whether or not the plugin is on.
 registerCapability<Record<string, never>>({
   name: 'personalData',
@@ -88,7 +88,7 @@ registerCapability<Record<string, never>>({
   available: () => true
 })
 
-/** True when one of the table's foreign keys points at a table of contacts (`contactReference`, 0053 point 6). */
+/** True when one of the table's foreign keys points at a table of contacts (`contactReference`, 0002 point 24). */
 function refersToContact(table: PgTable): boolean {
   return getTableConfig(table).foreignKeys.some(key => isContactTable(key.reference().foreignTable))
 }

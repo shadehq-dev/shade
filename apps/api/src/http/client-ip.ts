@@ -57,7 +57,7 @@ export function proxiedClientIp(secret: string, sentSecret: string | undefined, 
  * What per-IP rate limits count: an IPv4 address as it is, an IPv6 address by its /64 network. One connection often
  * holds a whole /64 (2^64 addresses), so counting single IPv6 addresses would let a client pick a fresh one for every
  * request (Better Auth's own limiter had that bug, GHSA-p6v2-xcpg-h6xw; SHADE's limits stay in front of it, decision
- * 0006). An IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, or `::ffff:cb00:7107` in hex) counts as the IPv4 address
+ * 0010). An IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, or `::ffff:cb00:7107` in hex) counts as the IPv4 address
  * it carries, so one client never has two budgets.
  */
 export function rateLimitSubject(ip: string): string {

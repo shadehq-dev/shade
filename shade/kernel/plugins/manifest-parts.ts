@@ -3,7 +3,7 @@ import type { ShadePlugin } from './define.ts'
 import { createRegistry, type Registry } from '../registry.ts'
 
 /*
- * The feature parts of the plugin manifest: the parts a feature owns (decision 0004), such as retention kinds, MCP
+ * The feature parts of the plugin manifest: the parts a feature owns (decision 0003), such as retention kinds, MCP
  * tools, data sources and collections; the core parts are the kernel's own (`CORE_PARTS`, define.ts). The
  * feature declares its key on `ShadePlugin` (module augmentation in its `manifest.ts`) and registers a manifest part
  * here that checks and registers it. The loader runs the manifest parts and never names a feature;
@@ -20,7 +20,7 @@ interface ManifestPart {
   /** Adds what is wrong with the plugin's part to `problems` (every problem is listed at once). Registers nothing. */
   validate?: (plugin: ShadePlugin, problems: string[]) => void
   /**
-   * Adds what is wrong with the plugin's files to `problems` (its site part's head, decision 0018 point 6): asked by
+   * Adds what is wrong with the plugin's files to `problems` (its site part's head, decision 0017 point 6): asked by
    * `shade-plugin build` and by `loadPlugins` for every plugin with a folder (`folderProblems`). Registers nothing.
    */
   validateFolder?: (plugin: ShadePlugin, dir: string, problems: string[]) => void
@@ -35,7 +35,7 @@ interface ManifestPart {
   /** Runs once every plugin registered (the content model is registered as a whole). */
   finish?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * The lines its part needs of each capability (decision 0008), which the install consent lists: personal data, account
+   * The lines its part needs of each capability (decision 0011), which the install consent lists: personal data, account
    * roles and tables referring to accounts, read models, rebuilds, payments, admin places. Read when a
    * package is built and again when it is loaded (`derivedCapabilities`), so the declaration grows with the feature
    * parts. A capability named with no lines is needed all the same. The definitions of the capabilities a feature gives

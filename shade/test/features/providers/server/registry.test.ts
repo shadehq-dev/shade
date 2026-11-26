@@ -10,7 +10,7 @@ registerProviderSetup({ name: 'test-mail', configured: async () => state.mailCon
 registerProviderSetup({ name: 'test-accounts', enabled: async () => state.accountsOn, dependsOn: ['test-mail'] })
 registerProviderSetup({ name: 'test-stats', enabled: async () => state.statsOn })
 
-describe('the provider registry (decision 0010 point 2)', () => {
+describe('the provider registry (decision 0002 point 13)', () => {
   afterEach(() => {
     Object.assign(state, { mailConfigured: true, accountsOn: false, statsOn: true })
     setPluginCapabilityNeeds([])

@@ -2,7 +2,7 @@
 import type { TrustInfo } from '../../shared/trust'
 
 /**
- * The instance's trust (decision 0007), a card at the top of the Plugins page. First what trusted and untrusted mean,
+ * The instance's trust (decision 0011), a card at the top of the Plugins page. First what trusted and untrusted mean,
  * in plain words; then what runs (how many of each kind) and whether untrusted plugins are allowed. The keys this
  * instance trusts (names and the first 8 characters of each key's SHA-256, never the key), approvals and development
  * folders are technical: they sit in a section that is closed until opened, for checking who signed a plugin or why

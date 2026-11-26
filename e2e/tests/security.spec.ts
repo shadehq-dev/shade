@@ -36,7 +36,7 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await editor.page.getByLabel('Your password').fill(editor.password)
   await editor.page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(editor.page.getByLabel('QR code for your authenticator app')).toBeVisible()
-  // Setting two-factor up meets WCAG 2.1 AA (decision 0016 point 10), the QR code showing.
+  // Setting two-factor up meets WCAG 2.1 AA (decision 0015 point 44), the QR code showing.
   await expectAccessible(editor.page)
   const secret = (await editor.page.locator('code').first().textContent())!.trim()
   await editor.page.getByLabel('Code from the app').fill(totp(secret))

@@ -112,7 +112,7 @@ function onUpdated(media: Media) {
 }
 
 const undoToast = useUndoToast()
-/** A deleted item went to the trash (decision 0005 point 14): Undo puts it back. */
+/** A deleted item went to the trash (decision 0008 point 14): Undo puts it back. */
 async function onDeleted(id: string) {
   selected.value = null
   forget(id)

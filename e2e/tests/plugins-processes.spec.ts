@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../test.ts'
 
 /*
- * Plugins' processes on the Plugins page (decision 0010 point 16; plugin platform design §5 item 5), with core's
+ * Plugins' processes on the Plugins page (decision 0013 point 12; plugin platform design §5 item 5), with core's
  * process-probe fixture installed as a signed server package (e2e/server.ts): `counter` runs on one worker until it is
  * stopped, `crash` throws at once, so it goes to backoff and then to failed after its one restart. The test instance
  * runs the `all` container role, so its processes run in worker threads of the built API (`process-thread.mjs`).
@@ -37,7 +37,7 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   await expect(table.getByTestId('plugin-process-status-process-probe-counter')).toHaveText('Running')
   await expect(table.getByTestId('plugin-process-status-process-probe-crash')).toHaveText('Failed')
   await expect(table.getByTestId('plugin-process-error-process-probe-crash')).toContainText('The probe crashed on purpose')
-  // Its health (decision 0010 point 23), measured by SHADE: the failed process needs attention, said in plain words.
+  // Its health (decision 0013 point 19), measured by SHADE: the failed process needs attention, said in plain words.
   const health = page.getByTestId('plugin-health-process-probe')
   await expect(health).toContainText('Needs attention')
   await expect(health).toContainText('Something in this plugin is not working as it should.')

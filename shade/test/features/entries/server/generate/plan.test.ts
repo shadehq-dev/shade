@@ -225,7 +225,7 @@ describe('planCollection — system columns and versions', () => {
 })
 
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
-// apps/api/src/console/collections.test.ts: core never imports plugins (decision 0004).
+// apps/api/src/console/collections.test.ts: core never imports plugins (decision 0003).
 describe('planCollection: a json field', () => {
   it('is one nullable jsonb column, typed with its valueType, imported from its module', () => {
     const cards = collection([

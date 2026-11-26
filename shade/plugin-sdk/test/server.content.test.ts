@@ -34,10 +34,10 @@ import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
 
 /*
- * The SDK's content services (decision 0008) are core's own: a plugin acting as itself may do exactly what its
+ * The SDK's content services (decision 0011) are core's own: a plugin acting as itself may do exactly what its
  * manifest's `uses` lists, each write is audited with the plugin's name, and code running for an editor keeps the
  * editor's rights, never the plugin's on top. The collections are the entry-probe fixture's pages and posts, which it
- * shares with the plugins that require it (decision 0009): core's own collections are forms only (decision 0013).
+ * shares with the plugins that require it (decision 0012): core's own collections are forms only (decision 0012).
  */
 
 const requires = { 'entry-probe': '^0.1.0' }
@@ -54,7 +54,7 @@ const writer = definePlugin({
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
 /** May read the media library, and nothing else. */
 const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
-/** May upload to the media library, and add, publish and delete pages (decision 0008). */
+/** May upload to the media library, and add, publish and delete pages (decision 0011). */
 const publisher = definePlugin({
   name: 'sdk-publisher',
   version: '1.0.0',
@@ -99,7 +99,7 @@ const shelf = definePlugin({
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
-describe('the plugin SDK’s content services (decision 0008)', () => {
+describe('the plugin SDK’s content services (decision 0011)', () => {
   let test: TestDatabase
   let root: string
 
@@ -241,7 +241,7 @@ describe('the plugin SDK’s content services (decision 0008)', () => {
   it('runs another plugin’s subscription as that plugin, with its own uses and its own name in the audit log', async () => {
     heard.clear()
     await createEntry(context(pluginActor(writer.name), writer.name), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
-    // The subscriptions hear it on the worker (decision 0051), each as its own plugin.
+    // The subscriptions hear it on the worker (decision 0014), each as its own plugin.
     await runQueuedJobs(context(pluginActor(writer.name), writer.name))
     // The writer may add posts; the mute plugin's subscription may not, though the writer caused it.
     expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })

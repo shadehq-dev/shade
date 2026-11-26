@@ -12,7 +12,7 @@ import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The rebuild as a durable subscriber (decision 0051 point 6): the entries' changes ask for it on the worker, and a
+ * The rebuild as a durable subscriber (decision 0014 point 6): the entries' changes ask for it on the worker, and a
  * publish of a collection with addresses only after the path moves, whose deliveries (the website's redirects) the
  * trigger waits for: a site never builds without the redirects of the publish that rebuilt it.
  */
@@ -35,7 +35,7 @@ const listener = definePlugin({
   rebuild: async (_ctx, { reasons }) => void builds.push({ reasons: [...reasons], redirectsSeen: [...redirects] })
 })
 
-describe('the rebuild as a subscriber (decision 0051)', () => {
+describe('the rebuild as a subscriber (decision 0014)', () => {
   let test: TestDatabase
   let trigger: RebuildTrigger
   afterAll(() => resetEntryProbe())

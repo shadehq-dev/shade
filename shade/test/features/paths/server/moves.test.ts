@@ -17,7 +17,7 @@ import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/int
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
+ * The paths feature part and moved addresses (decision 0012): a plugin's address sources say where entries live while it is
  * on; after a publish core compares where they are with where they were, remembers it, and tells the plugins
  * (`paths.addresses.moved`), whose redirects follow. The entry-probe fixture gives its pages an address at their slug.
  */
@@ -60,7 +60,7 @@ describe('moved addresses', () => {
   })
 
   const admin = (): ServiceContext => testContext(test.db)
-  // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0051): the
+  // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0014): the
   // deliveries run as the worker would run them, round after round while one writes more.
   const deliver = async () => {
     for (let round = 0; round < 5 && (await runQueuedJobs(admin())).length; round++);

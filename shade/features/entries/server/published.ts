@@ -55,7 +55,7 @@ function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot
  * become null / are left out of lists); otherwise working copies.
  * Each target is checked on its own: a collection the actor may not read (role, custom role, a data token's grants),
  * or for `published` one without `publicApi`, keeps its plain ids; working copies come without the fields the actor's role
- * hides (decision 0006 point 16). Published targets get only their `publicApi.fields`,
+ * hides (decision 0010 point 18). Published targets get only their `publicApi.fields`,
  * in `locale` when one is asked for (the content API's language), falling back where a text is missing.
  */
 export async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean, locale?: string): Promise<void> {
@@ -73,7 +73,7 @@ export async function populate(ctx: ServiceContext, fields: readonly FieldDescri
           .map(entry => ({ id: entry.id, data: entry.data }))
     const allowed = published && target.config.publicApi && target.config.publicApi.fields ? new Set<string>(target.config.publicApi.fields) : null
     if (allowed) for (const item of loaded) item.data = Object.fromEntries(Object.entries(item.data).filter(([key]) => allowed.has(key)))
-    // The admin's reads: the related entries without the fields the actor's role hides (decision 0006 point 16).
+    // The admin's reads: the related entries without the fields the actor's role hides (decision 0010 point 18).
     if (!published) {
       const guard = fieldGuardOf(ctx, target)
       for (const item of loaded) item.data = withoutHidden(guard, item.data)
@@ -166,7 +166,7 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
   }
   if (!model.config.publicApi) throw notFound()
   // A plugin's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
-  // published entries, as the read API serves them to a read token (decision 0013: the website plugin's item pages of
+  // published entries, as the read API serves them to a read token (decision 0012: the website plugin's item pages of
   // another plugin's collection); never their drafts, which need the collection's own read action.
   if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'content.read')) return model
   can(ctx, model, 'read')
@@ -377,7 +377,7 @@ export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug
  * would give once it is published. For the preview read only, with the context of the preview's maker, so it shows
  * nothing they could not read in the admin.
  * - The collection must have `publicApi` and drafts (NOT_FOUND otherwise); permission: the collection's read action.
- * - The maker's hidden fields (decision 0006 point 16) and the fields outside `publicApi.fields` are left out.
+ * - The maker's hidden fields (decision 0010 point 18) and the fields outside `publicApi.fields` are left out.
  * - `locale` may be a hidden language: a preview shows a language being prepared. Media and page links as published;
  *   `publishedAt` and `updatedAt` are the version's time. NOT_FOUND unless the version belongs to the entry.
  */

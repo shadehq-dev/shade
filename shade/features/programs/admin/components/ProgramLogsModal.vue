@@ -2,7 +2,7 @@
 import type { ProgramLogs, ProgramMetrics, ProgramMetricSample } from '../../shared/programs'
 
 /**
- * A program's log and use on the host (decision 0002 point 14; programs host plan step H6), for whoever may see the programs
+ * A program's log and use on the host (decision 0006 point 2; programs host plan step H6), for whoever may see the programs
  * (`programs.read`): the last lines it and the host wrote about it (starts, failures, egress decisions, calls), and its
  * use from the samples of the last day: the latest, and the highest CPU and memory. Read again with **Refresh**.
  */

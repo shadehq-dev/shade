@@ -176,7 +176,7 @@ describe('createUntrustedSync', () => {
     })
   })
 
-  describe('following (decision 0008 point 11)', () => {
+  describe('following (decision 0011 point 20)', () => {
     it('tells its listeners once the switches are read, before the sandbox syncs, and again after', async () => {
       const sync = create()
       const said: string[] = []

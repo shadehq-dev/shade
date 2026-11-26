@@ -8,11 +8,11 @@ import { conflict, forbidden, validation } from '../../../kernel/errors.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { pluginFileData } from './files.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
-// What private files count toward the storage limit (decision 0002 point 17).
+// What private files count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 
 /*
- * Private files (decision 0010 point 21): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind
+ * Private files (decision 0013 point 17): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind
  * the `files` capability, never served by SHADE. A foundation provider: a plugin calls `pluginFiles(ctx)`.
  *
  * - The plugin is the one core made the context for (`pluginOfContext`): a plugin can't name another's files.
@@ -76,7 +76,7 @@ async function checked(ctx: ServiceContext): Promise<{ plugin: string, maxBytes:
   return { plugin, maxBytes: typeof params?.maxBytes === 'number' ? params.maxBytes : PLUGIN_FILE_MAX_BYTES }
 }
 
-/** One plugin's private files (decision 0010 point 21), in the context's database or transaction. */
+/** One plugin's private files (decision 0013 point 17), in the context's database or transaction. */
 export function pluginFiles(ctx: ServiceContext): PluginFiles {
   return {
     async put(key, body, options) {
@@ -91,7 +91,7 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
         await advisoryLock(tx, `files:${plugin}`)
         const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
           .where(and(eq(t.plugin, plugin), sql`${t.key} <> ${name}`))
-        // The instance's storage limit (decision 0002 point 17), for what this write adds over the file it replaces.
+        // The instance's storage limit (decision 0004 point 15), for what this write adds over the file it replaces.
         const [before] = await tx.select({ size: t.size }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
         if (body.byteLength > (before?.size ?? 0)) await assertRoom(tx, 'storage', body.byteLength - (before?.size ?? 0))
         if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)

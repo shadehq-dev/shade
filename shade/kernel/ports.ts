@@ -1,5 +1,5 @@
 /*
- * The ports of the service context (decision 0004): what the kernel lends every service, defined here and
+ * The ports of the service context (decision 0003): what the kernel lends every service, defined here and
  * implemented by the parts that own them (storage by media, email drivers by email,
  * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
@@ -28,12 +28,12 @@ export interface OutgoingEmail {
   replyTo?: string
   /** Files sent with it (an invoice), each body as base64. */
   attachments?: { filename: string, contentType: string, content: string }[]
-  /** Extra headers, only ever set by core itself (bulk mail's `List-Unsubscribe`, decision 0010 point 31); never from a plugin. */
+  /** Extra headers, only ever set by core itself (bulk mail's `List-Unsubscribe`, decision 0013 point 24); never from a plugin. */
   headers?: Record<string, string>
   from: { name: string, address: string }
 }
 
-/** What a driver knows once a message went out (decision 0010 point 29): its id at the provider, and the recipients refused at once. */
+/** What a driver knows once a message went out (decision 0013 point 22): its id at the provider, and the recipients refused at once. */
 export interface SentEmail {
   /** The provider's id of the message (Brevo's `messageId`), to match a later bounce or complaint to the log. */
   messageId?: string
@@ -41,7 +41,7 @@ export interface SentEmail {
   rejected?: string[]
 }
 
-/** A bounce or a complaint a provider tells about (decision 0010 point 29): only a hint until the provider confirms it. */
+/** A bounce or a complaint a provider tells about (decision 0013 point 22): only a hint until the provider confirms it. */
 export interface EmailEvent {
   kind: 'hard' | 'soft' | 'complaint'
   /** The address, lower case. */
@@ -73,7 +73,7 @@ export class EmailRateLimitedError extends Error {
 
 /**
  * Sends one message. Throws with a readable message when delivery fails (`EmailRejectedError` for a permanent refusal
- * of every recipient). A driver whose provider reports bounces and complaints (decision 0010 point 29) also reads its webhook's
+ * of every recipient). A driver whose provider reports bounces and complaints (decision 0013 point 22) also reads its webhook's
  * body (`parseEvent`), confirms an event with the provider (`confirmEvent`), and lists what happened lately
  * (`recentEvents`: the hourly backstop).
  */
@@ -85,7 +85,7 @@ export interface EmailDriver {
 }
 
 /**
- * Asks the frontends to rebuild (decision 0017). Services call `ctx.rebuild.request(...)` after committing a change
+ * Asks the frontends to rebuild (decision 0016). Services call `ctx.rebuild.request(...)` after committing a change
  * that affects the live site.
  */
 export interface RebuildTrigger {
@@ -100,7 +100,7 @@ export interface RebuildTrigger {
 }
 
 /**
- * What a signed preview token says (decision 0013): which plugin issued it, the record it previews (`subject`, such as
+ * What a signed preview token says (decision 0012): which plugin issued it, the record it previews (`subject`, such as
  * a page's id), the version, and the language. Tokens are only ever read back by the plugin that issued them.
  */
 export interface PreviewTokenClaims {
@@ -111,7 +111,7 @@ export interface PreviewTokenClaims {
 }
 
 /**
- * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0013). The API
+ * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0012). The API
  * makes one from APP_SECRET; plugins reach it through the SDK (`createPreviewToken`, `readPreviewToken`), which name
  * the plugin themselves.
  */
@@ -138,7 +138,7 @@ export interface CorePreviewClaims {
   share?: string | undefined
 }
 
-/** How a thread task ended (decision 0010 point 26): what it returned, or past its time budget, or it failed. */
+/** How a thread task ended (decision 0013 point 21): what it returned, or past its time budget, or it failed. */
 export type ThreadTaskResult
   = | { status: 'done', result: unknown }
     | { status: 'timeout', timeoutMs: number }
@@ -151,12 +151,12 @@ export interface ThreadTaskRun {
   input: unknown
   timeoutMs: number
   memoryMb: number
-  /** The request that asked for it (decision 0019 point 11.1): the thread logs under it. */
+  /** The request that asked for it (decision 0018 point 11.1): the thread logs under it. */
   requestId?: string
 }
 
 /**
- * Trusted plugins' thread tasks (decision 0010 point 26): each run in a worker thread of its own with a time and a
+ * Trusted plugins' thread tasks (decision 0013 point 21): each run in a worker thread of its own with a time and a
  * memory budget, so slow work (the website's accessibility check) never holds up the API: past the budget the thread
  * is stopped. The API makes one with the thread entry of its build; without it (scripts, tests) a task runs in the
  * calling thread (`runThreadTask`).
@@ -165,16 +165,16 @@ export interface ThreadTasks {
   run(run: ThreadTaskRun): Promise<ThreadTaskResult>
 }
 
-/** How a long-lived connection stands (decision 0010 point 28.4). */
+/** How a long-lived connection stands (decision 0014 point 13.4). */
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed'
 
 /** What a connection is: a WebSocket (`wss://`) or a stream read from an `https://` answer. */
 export type ConnectionKind = 'websocket' | 'stream'
 
-/** Why a connection that was open ended (`closed` event, decision 0010 points 28.3 and 28.4). */
+/** Why a connection that was open ended (`closed` event, decision 0014 points 13.3 and 13.4). */
 export type ConnectionCloseReason = 'server' | 'closed' | 'idle' | 'too-large' | 'too-slow' | 'protocol'
 
-/** What a plugin's process hears of a connection (decision 0010 point 28.4). */
+/** What a plugin's process hears of a connection (decision 0014 point 13.4). */
 export interface ConnectionHandlers {
   /** The connection opened (the first time, and after each reconnect). */
   open?: (info: { reconnects: number }) => void | Promise<void>
@@ -197,7 +197,7 @@ export interface ConnectionOptions extends ConnectionHandlers {
   protocols?: string[]
 }
 
-/** One long-lived connection a process opened (decision 0010 point 28). */
+/** One long-lived connection a process opened (decision 0014 point 13). */
 export interface Connection {
   readonly kind: ConnectionKind
   readonly state: ConnectionState
@@ -208,7 +208,7 @@ export interface Connection {
 }
 
 /**
- * `ctx.connections` (decision 0010 point 28): long-lived connections out of a trusted plugin's process, under the `connections`
+ * `ctx.connections` (decision 0014 point 13): long-lived connections out of a trusted plugin's process, under the `connections`
  * capability and the same address rules as `pluginFetch`. Only a process's context has it.
  */
 export interface Connections {
@@ -222,7 +222,7 @@ export interface Connections {
   open(url: string | URL, options: ConnectionOptions): Promise<Connection>
 }
 
-/** One connection as the Plugins page shows it, next to its process (decision 0010 point 28.4). */
+/** One connection as the Plugins page shows it, next to its process (decision 0014 point 13.4). */
 export interface ConnectionStatus {
   kind: ConnectionKind
   /** The scheme and host, never the path or query (they can hold a token). */
@@ -235,12 +235,12 @@ export interface ConnectionStatus {
 }
 
 /*
- * The ports for work in flight (decision 0003 point 3): leases, the queue, messages between containers, counters and
+ * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and
  * the cache. The kernel declares them only; the providers in foundation use them, and the driver that implements them
  * on Redis lives in `apps/api/src/redis/` (the only place a Redis client is imported).
  */
 
-/** A lease one holder has (decision 0003 point 3): the single-runner lock of schedules and singleton processes. */
+/** A lease one holder has (decision 0007 point 3): the single-runner lock of schedules and singleton processes. */
 export interface Lease {
   readonly name: string
   /** Grows on every new holder (INCR): writes that must not race a takeover compare it. */
@@ -268,7 +268,7 @@ export interface Leases {
   once(name: string, ttlMs: number, holder: string): Promise<boolean>
 }
 
-/** A queued job in flight (decision 0010 point 19). */
+/** A queued job in flight (decision 0013 point 15). */
 export interface QueuedJob {
   id: string
   queue: string
@@ -276,7 +276,7 @@ export interface QueuedJob {
   attempt: number
   enqueuedAt: number
   /**
-   * When it was first put back for an open breaker without counting a try (`postpone`, decision 0019 point 13.8). Kept
+   * When it was first put back for an open breaker without counting a try (`postpone`, decision 0018 point 13.8). Kept
    * while it waits that way, so tries count again after a day; absent for a job never postponed.
    */
   postponedSince?: number
@@ -292,13 +292,13 @@ export interface WorkQueue {
   /** Back in the queue after `delayMs` with attempt + 1. */
   retry(queue: string, job: QueuedJob, delayMs: number): Promise<void>
   /**
-   * Back in the queue after `delayMs` with the same attempt (decision 0019 point 13.8): a breaker was open, so the try
+   * Back in the queue after `delayMs` with the same attempt (decision 0018 point 13.8): a breaker was open, so the try
    * did not count. Sets `postponedSince` the first time.
    */
   postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
   /**
    * Back in the queue with the same attempt, at once or after `delayMs`: its worker stopped before the job was done
-   * (decision 0002 point 15.3), or its handler left it to another container (decision 0002 point 6.1), so the try did
+   * (decision 0004 point 13.3), or its handler left it to another container (decision 0004 point 6.1), so the try did
    * not count.
    */
   release(queue: string, job: QueuedJob, delayMs?: number): Promise<void>
@@ -312,11 +312,11 @@ export interface WorkQueue {
  */
 interface ShadeChannels {
   plugins: true
-  /** Which optional core features are switched off (decision 0004 point 20.5, `kernel/features.ts`). */
+  /** Which optional core features are switched off (decision 0003 point 20.5, `kernel/features.ts`). */
   features: true
-  /** Maintenance mode (decision 0002 point 16, `kernel/maintenance.ts`). */
+  /** Maintenance mode (decision 0004 point 14, `kernel/maintenance.ts`). */
   maintenance: true
-  /** An outside service's breaker was tried now (decision 0019 point 13.10, `kernel/breaker.ts`). */
+  /** An outside service's breaker was tried now (decision 0018 point 13.10, `kernel/breaker.ts`). */
   breakers: true
   roles: true
   site: true
@@ -327,12 +327,12 @@ interface ShadeChannels {
 
 /**
  * The channels of messages between containers: a named one, a plugin's realtime topic, a plugin's socket topic, or a topic
- * of team members' screens (`team:<topic>`, decision 0010 point 24: who has an entry open, `entries:<slug>:<id>`).
+ * of team members' screens (`team:<topic>`, decision 0014 point 11: who has an entry open, `entries:<slug>:<id>`).
  */
 export type ShadeChannel = keyof ShadeChannels | `realtime:${string}` | `socket:${string}` | `team:${string}`
 
 /**
- * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0011 point 21
+ * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0014 point 15
  * point 4) carries `data`, the JSON text of what a plugin sent to visitors; Postgres still holds every record.
  */
 export interface ShadeMessage {
@@ -341,7 +341,7 @@ export interface ShadeMessage {
   data?: string
 }
 
-/** Messages between containers (decision 0003 point 3), replacing polling; a slow re-read stays as the safety net. */
+/** Messages between containers (decision 0007 point 3), replacing polling; a slow re-read stays as the safety net. */
 export interface Messages {
   /** Tells every process something changed; the message says "re-read", never the truth. */
   publish(channel: ShadeChannel, message: ShadeMessage): Promise<void>
@@ -349,7 +349,7 @@ export interface Messages {
   subscribe(channel: ShadeChannel, handler: (message: ShadeMessage) => void, onReconnect?: () => void): Promise<() => Promise<void>>
 }
 
-/** Rate-limit counters (decision 0003 point 3). */
+/** Rate-limit counters (decision 0007 point 3). */
 export interface Counters {
   /** One attempt, counted atomically (Lua: INCR, then PEXPIRE on the first), in a fixed window. */
   hit(key: string, window: { limit: number, windowMs: number }): Promise<{ count: number, allowed: boolean, resetAt: number }>
@@ -361,7 +361,7 @@ export interface Counters {
 }
 
 /**
- * The values of one owner kept together (a plugin's cache, decision 0003 point 3): at most `limit` of them; past it, the
+ * The values of one owner kept together (a plugin's cache, decision 0007 point 3): at most `limit` of them; past it, the
  * oldest written is dropped, as a breaker group's least used key is.
  */
 export interface CacheGroup {
@@ -380,7 +380,7 @@ export interface Cache {
   take<T>(key: string): Promise<T | null>
 }
 
-/** A breaker's state (decision 0019 point 13.5). */
+/** A breaker's state (decision 0018 point 13.5). */
 export type BreakerState = 'closed' | 'open' | 'half-open'
 
 /** A breaker as a call leaves it. */
@@ -409,8 +409,8 @@ export interface BreakerOutcome {
 }
 
 /**
- * Circuit breakers for outside services (decision 0019 point 13), one per `<owner>:<host>`, shared by every container role.
- * Each change is one atomic step; nothing in it outlives a quiet stretch (0003 point 5).
+ * Circuit breakers for outside services (decision 0018 point 13), one per `<owner>:<host>`, shared by every container role.
+ * Each change is one atomic step; nothing in it outlives a quiet stretch (0007 point 5).
  */
 export interface Breakers {
   /**
@@ -422,7 +422,7 @@ export interface Breakers {
   record(key: string, outcome: BreakerOutcome): Promise<BreakerView>
   /** The breakers that are not closed, oldest stretch first (the admin's list, the alert rule). */
   list(): Promise<BreakerStatus[]>
-  /** "Try now" (decision 0019 point 13.10): an open breaker goes half-open with its probe free, so the next call tries. False when it is closed. */
+  /** "Try now" (decision 0018 point 13.10): an open breaker goes half-open with its probe free, so the next call tries. False when it is closed. */
   reset(key: string): Promise<boolean>
 }
 
@@ -446,7 +446,7 @@ export interface CoordinationPorts {
 }
 
 /*
- * The client's programs (decision 0002 point 14): the host that runs them beside the instance, `shade-programs`, reached through
+ * The client's programs (decision 0006 point 2): the host that runs them beside the instance, `shade-programs`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
  * `memoryProgramHost` (features/programs). An instance without a host has no port: programs can be approved there,
  * never run or called.
@@ -469,7 +469,7 @@ export interface HostedProgram {
   startedAt?: string
 }
 
-/** One call to a program (decision 0002 point 14.5): a path on it, never an address. */
+/** One call to a program (decision 0006 point 2.5): a path on it, never an address. */
 export interface ProgramHostCall {
   method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** A path on the program: `/predict?x=1`. */
@@ -501,7 +501,7 @@ export interface ProgramMetricSample {
   blockWriteBytes: number
 }
 
-/** A person, as a program that keeps personal data knows them (decision 0018): by address, or by user account ids. */
+/** A person, as a program that keeps personal data knows them (decision 0017): by address, or by user account ids. */
 export type PersonalDataSubject = { email: string } | { accountIds: string[] }
 
 /**
@@ -522,7 +522,7 @@ export class ProgramHostError extends Error {
   }
 }
 
-/** The host of the client's programs (decision 0002 point 14; shade-programs' API). Every method throws `ProgramHostError`. */
+/** The host of the client's programs (decision 0006 point 2; shade-programs' API). Every method throws `ProgramHostError`. */
 export interface ProgramHost {
   list(): Promise<HostedProgram[]>
   /** Registers an approved declaration; a stopped or failed program takes it, a running one is a CONFLICT. */
@@ -548,7 +548,7 @@ export interface ProgramHost {
 }
 
 /**
- * One error as it leaves the instance (decision 0019 point 11.5): the error group's scrubbed fields and nothing else.
+ * One error as it leaves the instance (decision 0018 point 11.5): the error group's scrubbed fields and nothing else.
  * Never a request or answer body, a header, a cookie, an address, a query string, a person's id or a path with ids.
  * Sent to the operator's error endpoint by the `ErrorReporter` port, or to the forwarding plugin first.
  */
@@ -557,7 +557,7 @@ export interface ReportedError {
   groupId: string
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: string
-  /** `error` or `warning` (decision 0019 point 2): an error server's level of the same name. */
+  /** `error` or `warning` (decision 0018 point 2): an error server's level of the same name. */
   level: 'error' | 'warning'
   plugin: string | null
   name: string
@@ -582,7 +582,7 @@ export interface ReportedError {
 }
 
 /**
- * Copies stored errors to a Sentry-compatible endpoint (decision 0019 point 11.5), off until `SHADE_ERROR_REPORTING_DSN`
+ * Copies stored errors to a Sentry-compatible endpoint (decision 0018 point 11.5), off until `SHADE_ERROR_REPORTING_DSN`
  * is set. The API makes one (`apps/api/src/error-reporting/`); the error log stays the record. Core calls it after an
  * error group is stored, never waits for it, and logs a failing send once and drops it. A forwarding plugin
  * (`errorForwarding`) is tried before it; this sends only when the plugin is off, failed to load, declined, failed or

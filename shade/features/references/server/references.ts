@@ -2,7 +2,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
- * "Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data: media, which
+ * "Who uses this?" (decision 0003). A part low on the map sometimes has to know what refers to its data: media, which
  * entries use an image; settings, whether there is any content before the default language may change. The parts that
  * hold those references (entries, for every collection, plugins' own included) sit above them, so they answer here:
  * each registers its answer when it loads, and the asking part reads them all without importing the answering one.
@@ -24,7 +24,7 @@ export interface MediaUser {
   /** Field paths holding the reference. */
   locations: string[]
   /**
-   * The entry is in the trash (decision 0005 point 14): it doesn't keep the item out of the trash, but does keep it from
+   * The entry is in the trash (decision 0008 point 14): it doesn't keep the item out of the trash, but does keep it from
    * being deleted forever.
    */
   trashed?: true

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 /** The repository's root, for the checks that read the admin texts of every folder. */
 export const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
-/** The folders that hold one core part each: the features and the business layer's parts (decision 0055). */
+/** The folders that hold one core part each: the features and the business layer's parts (decision 0002). */
 export const PART_FOLDERS = ['shade/features', 'shade/business']
 
 /** Each feature's folder of admin texts (a feature without one is left out). */

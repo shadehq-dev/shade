@@ -5,8 +5,8 @@ import { can } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 
 /*
- * Rebuilds (decision 0013): core's rebuild trigger gathers every request for a rebuild of the frontends into one burst
- * (rebuild-trigger.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0017) is a plugin's business. A
+ * Rebuilds (decision 0012): core's rebuild trigger gathers every request for a rebuild of the frontends into one burst
+ * (rebuild-trigger.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0016) is a plugin's business. A
  * plugin adds a rebuild target with the manifest's `rebuild` (the website plugin calls the site's own build hook
  * and keeps its builds), and asks for a rebuild after a change of its own with `requestRebuild`.
  */
@@ -44,14 +44,14 @@ export function rebuildTargets(): { plugin: string, run: RebuildTarget }[] {
 const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason).replace(/\s+/g, ' ').trim().slice(0, 200) || 'rebuild'}`
 
 /**
- * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0013;
+ * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0012;
  * `@shadestack/plugin-sdk/server`): the theme, a redirect. Gathered with every other request (one rebuild per burst,
  * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
  * - Only from the plugin's own code, with the context SHADE gave it: the reason the rebuild keeps names the plugin.
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
  *   plugin's own actor (its schedules, public and user routes) needs `rebuild.request` in the manifest's `uses`, shown on
  *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so. A program's token
- *   (decision 0002 point 14) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
+ *   (decision 0006 point 2) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {
   const plugin = requirePluginOfContext(ctx, 'requestRebuild')

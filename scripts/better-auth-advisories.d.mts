@@ -1,4 +1,4 @@
-/** Where decision 0006 lives, whose advisory check names every advisory reviewed. */
+/** Where decision 0010 lives, whose advisory check names every advisory reviewed. */
 export const DECISION: string
 /** The Better Auth packages pnpm's lockfile installs, each with its versions. */
 export function installedPackages(lockfile: string): Record<string, string[]>

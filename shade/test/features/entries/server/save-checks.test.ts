@@ -12,7 +12,7 @@ import type { SaveCheck } from '../../../../features/entries/server/save-checks.
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's save checks on its own collections (the `saveChecks` feature part, decision 0013): every write path runs them in
+ * A plugin's save checks on its own collections (the `saveChecks` feature part, decision 0012): every write path runs them in
  * its transaction before writing, with the saving caller's context; issues refuse the save, and what a check tidies
  * in the transaction is undone with a save that fails.
  */

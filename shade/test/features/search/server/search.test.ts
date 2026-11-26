@@ -20,7 +20,7 @@ import { testContext } from '../../../testing/context.ts'
 
 const doc = (...paragraphs: string[]) => ({ type: 'doc', content: paragraphs.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 
-describe('search (decision 0005 point 12)', () => {
+describe('search (decision 0008 point 12)', () => {
   let test: TestDatabase
 
   afterAll(() => {
@@ -49,7 +49,7 @@ describe('search (decision 0005 point 12)', () => {
   const documents = () => test.db.select().from(tables.searchDocuments)
   const titles = async (search: string) => (await listEntries(admin(), POSTS, { search, sort: undefined })).items.map(item => String(item.data.title))
 
-  it('never finds an entry by a field the team member\'s role hides (decision 0006 point 16)', async () => {
+  it('never finds an entry by a field the team member\'s role hides (decision 0010 point 18)', async () => {
     setCustomRoles([{ key: 'writer', actions: ['collections.entry-probe-posts.read'], fieldRules: { [POSTS]: { excerpt: 'hidden' } } }])
     const writer = context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer' })
     const entry = await post('Concept', { excerpt: 'geheim plan' })
@@ -268,7 +268,7 @@ describe('search (decision 0005 point 12)', () => {
     const entry = await post('Te verwijderen')
     await publish(entry.id)
     const queued = () => test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'events:search.index'))
-    // Create, publish: one delivery each, written with the change (decision 0051).
+    // Create, publish: one delivery each, written with the change (decision 0014).
     expect(await queued()).toHaveLength(2)
     await indexEntry(admin(), POSTS, entry.id)
     expect(await documents()).not.toHaveLength(0)

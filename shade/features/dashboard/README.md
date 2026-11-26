@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What the dashboard's modules and layouts are (decision 0009 point 22): a list of modules, each with a size and settings, an
+What the dashboard's modules and layouts are (decision 0012 point 22): a list of modules, each with a size and settings, an
 instance default that admins set and a layout of each team member on top of it.
 
 ## Code
@@ -20,7 +20,7 @@ instance default that admins set and a layout of each team member on top of it.
   that are not installed are kept as they are. A save locks `dashboard:<owner or default>` first, so two first saves
   at once take turns and the second replaces the first. Audited as `dashboard.update` and `dashboard.reset`, target type
   `dashboard`, target id the member's id or `default`.
-- Core's module "Edited lately" (`core:edited-lately`, decision 0009 point 22.1): `server/edited-lately.ts`,
+- Core's module "Edited lately" (`core:edited-lately`, decision 0012 point 22.1): `server/edited-lately.ts`,
   `editedLately` (a team member's only), on the entries' `recentEntries` (`features/entries/server/recent.ts`: the ten
   entries changed last across the collections the viewer may read, never one in the trash, the title only), as
   `EditedEntry`; its component is `apps/admin/app/components/dashboard/DashboardEditedLately.vue`, registered in

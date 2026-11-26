@@ -8,7 +8,7 @@ import { OutboundRefusal, type OutboundVerdict } from '../../kernel/outbound.ts'
 import type { ConnectionOptions } from '../../kernel/ports.ts'
 
 /*
- * Long-lived connections (decision 0010 point 28), the manager's part that needs no WebSocket library: the rules at `open`,
+ * Long-lived connections (decision 0014 point 13), the manager's part that needs no WebSocket library: the rules at `open`,
  * and streams (`https://` answers read as they come). A local https server with its own certificate stands in for the
  * internet, as in `outbound.test.ts`: names resolve through a stub to a public address and `dial` sends the
  * connection for a checked address to the local server. WebSockets are tested with their client in
@@ -27,7 +27,7 @@ const until = async (check: () => boolean, ms = 3000) => {
   }
 }
 
-describe('long-lived connections: rules and streams (decision 0010 point 28)', () => {
+describe('long-lived connections: rules and streams (decision 0014 point 13)', () => {
   let server: Server
   let port = 0
   const routes: Record<string, (request: IncomingMessage, response: ServerResponse) => void> = {}
@@ -229,7 +229,7 @@ describe('long-lived connections: rules and streams (decision 0010 point 28)', (
   })
 })
 
-describe('the shared count of a plugin\'s connections across its threads (decision 0010 point 28.3)', () => {
+describe('the shared count of a plugin\'s connections across its threads (decision 0014 point 13.3)', () => {
   it('raises the total only below the limit, keeps each thread\'s share in its slot, and frees a thread\'s slot at once', () => {
     // Two threads' slots, then the total.
     const view = new Int32Array(new SharedArrayBuffer(3 * 4))

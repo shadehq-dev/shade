@@ -9,11 +9,11 @@ import { confirmedAmong, purgeExpiredAccountSignIns } from './auth-store.ts'
 import './account-table.ts'
 
 /*
- * What accounts keep about accounts, and for how long (decisions 0006, 0018). Registered by accounts
+ * What accounts keep about accounts, and for how long (decisions 0010, 0017). Registered by accounts
  * itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// Their account roles (decision 0011): which roles of which plugins, for which scope, and when. Kept while the
+// Their account roles (decision 0009): which roles of which plugins, for which scope, and when. Kept while the
 // account exists (they go with it, on delete cascade); an account can see and download them, and erasing removes them.
 // Registered before the account, so the count says how many went.
 registerPersonalData({
@@ -27,7 +27,7 @@ registerPersonalData({
     .returning({ id: accountRoles.id })).length
 })
 
-// The organisations they belong to, and their Membership in each (decision 0054 point 3.6): found, exported and erased
+// The organisations they belong to, and their Membership in each (decision 0009 point 23.6): found, exported and erased
 // with the account, by its id. Erasing ends the memberships the way a deleted account does: the next in rank becomes
 // owner, and an organisation left with nobody is deleted. What the organisation owns stays with it.
 registerAccountData({
@@ -40,7 +40,7 @@ registerAccountData({
   erase: async (db, accountIds) => leaveAllOrganisations(db, accountIds)
 })
 
-// Invitations to an address (decision 0054 point 4): the address and the organisation, until accepted, withdrawn or
+// Invitations to an address (decision 0009 point 24): the address and the organisation, until accepted, withdrawn or
 // erased.
 registerPersonalData({
   key: 'organisation-invites',

@@ -5,7 +5,7 @@ import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { LinkView } from '../shared/codes.ts'
 
 /*
- * SHADE's own page for a signed link (decision 0055 point 7.8): the default, when no frontend shows links on a page of
+ * SHADE's own page for a signed link (decision 0002 point 21.8): the default, when no frontend shows links on a page of
  * its own. It renders a `LinkView` (an owner gives words, never HTML): a title, paragraphs and, while the link works,
  * one form that POSTs back (a mail scanner that follows a link changes nothing), with the link in hidden fields and an
  * optional choice as radio buttons. No script; its one stylesheet is SHADE's few rules on the site's theme variables

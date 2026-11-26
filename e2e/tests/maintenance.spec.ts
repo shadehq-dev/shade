@@ -3,7 +3,7 @@ import { expectAccessible } from '../a11y.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Maintenance mode (decision 0002 point 16): an admin switches it on in Settings with a message, after a question. Admins keep
+ * Maintenance mode (decision 0004 point 14): an admin switches it on in Settings with a message, after a question. Admins keep
  * working under a banner; visitors get 503 with the message and `Retry-After: 120`; an editor who signs in gets the
  * "back soon" screen with the message, until an admin switches it off from the banner. What visitors and the health
  * check get, and the audit entries, are proven below the browser (apps/api/test/http/middleware/maintenance.test.ts,

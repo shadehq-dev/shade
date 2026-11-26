@@ -6,7 +6,7 @@ import { recordAudit, type AuditInput } from '../../../features/audit/server/ind
 import { emit, type EventSubject } from '../../../features/events/server/index.ts'
 
 /*
- * The lifecycle guard (decision 0055 point 7.10): an SDK helper, not a workflow engine. A plugin gives the table of
+ * The lifecycle guard (decision 0002 point 21.10): an SDK helper, not a workflow engine. A plugin gives the table of
  * where each status may go; a change writes the new status only where the row is still in one of the statuses it may
  * come from (`where status in sources`), with its audit entry and its event in the same transaction, the shape the
  * deliveries keep (`kernel/deliveries.ts`). Two changes that race: the first wins, the second changes nothing and is

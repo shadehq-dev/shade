@@ -50,7 +50,7 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
 }
 
 /**
- * Why a site rebuilds after this upgrade, or null when it needn't (decision 0002 point 5): SHADE's version or a
+ * Why a site rebuilds after this upgrade, or null when it needn't (decision 0004 point 5): SHADE's version or a
  * plugin's changed (installed, updated or removed), so what frontends read or render may have changed. Not on the first
  * start (nothing was built from an earlier version) and not when only migrations ran. One line of at most 200
  * characters, as a rebuild keeps its reasons: "update: SHADE 0.1.0 to 0.2.0, shop 1.0.0 to 1.1.0".

@@ -25,12 +25,12 @@ import { publishMany } from '../../../../features/entries/server/publish-many.ts
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// Entry limits of custom roles and entry groups (decision 0006 point 17), enforced by the entry services. Integration
+// Entry limits of custom roles and entry groups (decision 0010 point 19), enforced by the entry services. Integration
 // tests against Postgres (kernel/db/testing.ts).
 
 const posts = (...verbs: string[]) => verbs.map(verb => `collections.${POSTS}.${verb}`)
 
-describe('entry limits and entry groups (decision 0006 point 17)', () => {
+describe('entry limits and entry groups (decision 0010 point 19)', () => {
   let test: TestDatabase
 
   afterAll(() => {

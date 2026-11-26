@@ -8,7 +8,7 @@ import { captureLog } from '../../../testing/log.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * A token's recent calls (decision 0006 point 12; KA9): written in batches off the request's path, at most a number per
+ * A token's recent calls (decision 0010 point 14; KA9): written in batches off the request's path, at most a number per
  * token, listed for admins newest first by status class.
  */
 

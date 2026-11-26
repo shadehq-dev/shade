@@ -47,13 +47,13 @@ export interface LoadedPlugins {
 export type BackgroundSchedule = {
   name: string
   plugin?: string
-  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0004 point 20.5). */
+  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0003 point 20.5). */
   feature?: string
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 } & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })
 
 /**
- * What is wrong with when a plugin's schedule runs (decision 0010 points 14 and 17): an interval of whole
+ * What is wrong with when a plugin's schedule runs (decision 0013 points 10 and 13): an interval of whole
  * milliseconds, at least one, or a five-field cron expression (`parseCron`) with an optional IANA time zone; one of the
  * two, and a time zone only with a cron expression.
  */
@@ -84,7 +84,7 @@ export function scheduleTimingProblems(schedule: Readonly<{ name?: unknown, inte
 
 /** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
 let startPlugins: readonly ShadePlugin[] = []
-/** Untrusted plugins (decision 0007), set at start and after every change by `setUntrustedPlugins`. */
+/** Untrusted plugins (decision 0011), set at start and after every change by `setUntrustedPlugins`. */
 let untrusted: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUntrustedPlugins` adds the untrusted plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
@@ -96,7 +96,7 @@ export function installedPlugins(): readonly ShadePlugin[] {
   return [...startPlugins, ...untrusted]
 }
 
-/** A route visitors may call (decision 0011): a `account` or `public` route of a plugin that is on. */
+/** A route visitors may call (decision 0014): a `account` or `public` route of a plugin that is on. */
 export interface VisitorRoute {
   plugin: string
   method: PluginRoute['method']
@@ -120,7 +120,7 @@ function answerOf(route: PluginRoute): AnswerType | undefined {
 
 /**
  * Every route visitors may call, of the installed plugins that are on: what a client island's `callRoute` may name
- * (decision 0014), offered by the website editor.
+ * (decision 0015), offered by the website editor.
  */
 export function visitorRouteList(): VisitorRoute[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).flatMap(plugin => (plugin.server?.routes ?? []).flatMap((route) => {
@@ -145,7 +145,7 @@ export function findVisitorRoute(plugin: string, method: string, path: string): 
 }
 
 /**
- * What the installed plugins that are on contribute to `receiver` under `key` (decision 0009, `contributions.ts`), each
+ * What the installed plugins that are on contribute to `receiver` under `key` (decision 0012, `contributions.ts`), each
  * parsed by the receiver's schema; nothing while the receiver is off. What doesn't fit is `contributionIssues`'. `T` is
  * what that schema gives (`pluginContributions<ContributedStarter[]>('website', 'starters')`): only what fits it comes.
  */
@@ -159,7 +159,7 @@ export function contributionIssues(receiver: string, key: string): ContributionI
 }
 
 /**
- * A thread task of a plugin loaded at start (decision 0010 point 26): those are the trusted plugins, so an untrusted
+ * A thread task of a plugin loaded at start (decision 0013 point 21): those are the trusted plugins, so an untrusted
  * plugin's name finds none. Undefined when the plugin or its task isn't there.
  */
 export function loadedThreadTask(plugin: string, task: string): PluginThreadTask | undefined {
@@ -168,7 +168,7 @@ export function loadedThreadTask(plugin: string, task: string): PluginThreadTask
 }
 
 /**
- * Calls `name` of the plugin `plugin` offers (`provides`; decision 0053 point 3, D8; experimental) from the plugin whose
+ * Calls `name` of the plugin `plugin` offers (`provides`; decision 0012 point 25, D8; experimental) from the plugin whose
  * code `ctx` runs: only a plugin that requires it, only while it is on, and both trusted (loaded at start). The input
  * is checked by the caller's contract and by the offering plugin's own schema, the answer by both again, so neither
  * side trusts the other's types. The handler runs for whoever caused the call (`forPlugin`), in the caller's
@@ -190,7 +190,7 @@ export async function callPlugin<C extends PluginCallContract, K extends keyof C
 
 /**
  * A thread task of a plugin's manifest: one of its `threadTasks`, or `searchText:<field check>`, its `searchText` for a
- * json field (decision 0005 point 12), which takes `{ value, language }`. The worker thread resolves a task the same way.
+ * json field (decision 0008 point 12), which takes `{ value, language }`. The worker thread resolves a task the same way.
  */
 export function threadTaskOf(plugin: Pick<ShadePlugin, 'threadTasks' | 'searchText'>, task: string): PluginThreadTask | undefined {
   const prefix = 'searchText:'
@@ -209,7 +209,7 @@ export function isUntrustedPlugin(name: string): boolean {
 }
 
 /**
- * Replaces the untrusted plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
+ * Replaces the untrusted plugins (decision 0011): they join the plugins loaded at start (the Plugins screen, the switch, settings),
  * the route table and the events they hear, without a restart. What each may have is `validatePlugin`'s for an untrusted plugin,
  * its parts included (`untrustedPartProblems`: what its capabilities allow). A name a plugin loaded at start has, or
  * one that fails `validatePlugin`, is refused (Error) and nothing changes.
@@ -226,7 +226,7 @@ export function onUntrustedPlugins(follow: (plugins: readonly ShadePlugin[]) => 
 export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
   for (const plugin of plugins) {
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
-    // Its parts and capabilities against its trust (decision 0008): a sandbox package asking for what only trusted
+    // Its parts and capabilities against its trust (decision 0011): a sandbox package asking for what only trusted
     // plugins have is refused at install already; this is the second wall.
     validatePlugin(plugin, 'untrusted')
   }
@@ -244,7 +244,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
 }
 
 /**
- * The untrusted plugins' schedules (decision 0008 point 11), named as the trusted plugins' (`<plugin>.<name>`): the
+ * The untrusted plugins' schedules (decision 0011 point 20), named as the trusted plugins' (`<plugin>.<name>`): the
  * worker's scheduler runs them beside the schedules loaded at start, kept in line at each reload of the untrusted
  * plugins. Each run is a call into the plugin's sandbox.
  */
@@ -261,7 +261,7 @@ export interface LoadPluginsOptions {
   /** Otherwise a folder holding one folder per plugin (`<pluginsDir>/<name>/`), as core's tests keep their fixtures. */
   pluginsDir?: string
   /**
-   * With `migrate`: the kernel's port for the backup before migrations (decision 0002 point 6), called with the plugins'
+   * With `migrate`: the kernel's port for the backup before migrations (decision 0004 point 6), called with the plugins'
    * pending migrations once every check passed and before any runs. When it throws, nothing is migrated or loaded.
    */
   backup?: Pick<UpgradeBackup, 'before'>
@@ -276,7 +276,7 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 
 /**
  * What the feature parts find wrong with a plugin's files (`validateFolder`: a site head part without consent,
- * decision 0018 point 6), every problem at once. `shade-plugin build` refuses with them, and `loadPlugins` too.
+ * decision 0017 point 6), every problem at once. `shade-plugin build` refuses with them, and `loadPlugins` too.
  */
 export function folderProblems(plugin: ShadePlugin, dir: string): string[] {
   const problems: string[] = []
@@ -300,14 +300,14 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'dashboard',
-  // The account API's sign-in routes (decision 0006), beside the plugins' account routes under `/api/v1/account/<name>`.
+  // The account API's sign-in routes (decision 0010), beside the plugins' account routes under `/api/v1/account/<name>`.
   'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'delete', 'confirm', 'consent-receipt',
-  // Organisations (decision 0054): core's tables and the account API's `/organisations` routes.
+  // Organisations (decision 0009): core's tables and the account API's `/organisations` routes.
   'organisation', 'organisations',
-  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
-  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
-  // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007); `oauth`, plugins' OAuth2
-  // connections (decision 0049 point 9.9); `setup`, the first-run plugin step (decision 0007 point 10).
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0011; `trust` and
+  // `approvals`, decision 0011; `processes`, decision 0013 point 12; `health`, decision 0013 point 19).
+  // `untrusted`, the untrusted plugins' own area (decisions 0003 point 18 and 0011); `oauth`, plugins' OAuth2
+  // connections (decision 0002 point 9.9); `setup`, the first-run plugin step (decision 0011 point 10).
   'catalog', 'setup', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   'backup', 'email', 'team', 'accounts', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
@@ -339,17 +339,17 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case, not reserved (`RESERVED_NAMES`), and its table prefix starts no core table (`registerCoreTables`).
- * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007). No
+ * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0011). No
  *   `sandbox` either unless `trust` is untrusted: only the code that builds a sandbox package's plugin sets it.
- * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
+ * - `capabilities` (decision 0011) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
  *   plugins). The manifest's `services` is gone: a plugin declares the email or accounts capability instead.
  * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
- * - `uses` (decision 0008) lists core actions, collections' actions and the plugin's own, each once, none that stays
+ * - `uses` (decision 0011) lists core actions, collections' actions and the plugin's own, each once, none that stays
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
- *   rate limit, and only account routes count per account (decision 0011).
+ *   rate limit, and only account routes count per account (decision 0014).
  * - Then each feature part's own checks (collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
@@ -359,10 +359,10 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = 't
   const featureParts = manifestParts()
   problems.push(...nameProblems(plugin))
   problems.push(...partKeyProblems(plugin, featureParts.map(part => part.key), trust))
-  // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
+  // The capabilities declaration (decision 0011): strict, and checked against the plugin's trust (§3.5 of the plugin
   // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.
   problems.push(...capabilityProblems(plugin, trust))
-  // An untrusted plugin's parts, by what their capabilities allow (decision 0007; batch B4a of decision 0049).
+  // An untrusted plugin's parts, by what their capabilities allow (decision 0011; batch B4a of decision 0002).
   if (trust === 'untrusted') problems.push(...untrustedPartProblems(plugin, partsOf(plugin).filter(key => !(TRUST_CLAIM_KEYS as readonly string[]).includes(key))))
 
   problems.push(...tableAndSourceProblems(plugin))
@@ -406,13 +406,13 @@ function nameProblems(plugin: ShadePlugin): string[] {
 /** The manifest keys that claim trust or that no loaded feature owns; `knownParts` are the feature parts' keys. */
 function partKeyProblems(plugin: ShadePlugin, knownParts: readonly string[], trust: PluginTrustLevel): string[] {
   const known = new Set([...CORE_PARTS, ...knownParts])
-  // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
+  // Trust is SHADE's to decide (decision 0011): a manifest claiming it is refused, even if a feature took the key.
   const problems = [...trustClaimProblems(plugin)]
   // A trusted plugin runs in the API's process: one setting `sandbox` would show as untrusted on the Plugins screen.
   if (trust === 'trusted' && plugin.sandbox !== undefined) problems.push('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
-    // The foundation services became capabilities (decision 0008 point 1).
+    // The foundation services became capabilities (decision 0011 point 11).
     if (key === 'services') problems.push('services is gone: declare the email or accounts capability instead (capabilities: { email: {} })')
     else if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins-all.ts)`)
   }
@@ -469,7 +469,7 @@ function scheduleProblems(plugin: ShadePlugin): string[] {
 function grantProblems(plugin: ShadePlugin, actions: ReadonlySet<string>): string[] {
   const problems: string[] = []
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
-    // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
+    // A plugin's actor holds its own plugin's `uses` only (decision 0011): no plugin grants to every plugin.
     if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
     for (const action of granted ?? []) {
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
@@ -509,9 +509,9 @@ function routeProblems(route: PluginRoute, seen: Set<string>): string[] {
 function routeAuthProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
   const problems: string[] = []
   if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
-  // Only a team member's session can be refused a token (decision 0006 point 12).
+  // Only a team member's session can be refused a token (decision 0010 point 14).
   if (route.personal !== undefined && (route.personal !== true || auth !== 'session')) problems.push(`route ${key}: only a session route is personal (personal: true)`)
-  // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
+  // Answers that know who is calling are never kept by a cache (decision 0013 point 18).
   for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
   for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)
   if (typeof route.auth === 'object' && route.auth !== null) problems.push(...accountAbilityAuthProblems(key, route.auth))
@@ -522,7 +522,7 @@ function routeAuthProblems(route: PluginRoute, key: string, auth: PluginRouteAut
 /** What is wrong with a route's rate limit and body limit. */
 function routeLimitProblems(route: PluginRoute, key: string, auth: PluginRouteAuthKind): string[] {
   const problems: string[] = []
-  // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).
+  // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0014).
   if (auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
   if (route.rateLimit) problems.push(...rateLimitProblems(key, auth, route.rateLimit))
   if (route.bodyLimit !== undefined) {
@@ -553,7 +553,7 @@ function routeAnswerProblems(route: PluginRoute, key: string, auth: PluginRouteA
 }
 
 /**
- * What is wrong with an account route's `{ account: '<ability>' }` (decision 0011): only that key, naming an ability of the
+ * What is wrong with an account route's `{ account: '<ability>' }` (decision 0014): only that key, naming an ability of the
  * plugin's own (`bookings.read`) or of a plugin it requires (`appointments:bookings.read`). Whether one of the plugin's
  * roles gives it, or a shared role of the required plugin, is the accounts feature part's check.
  */
@@ -563,11 +563,11 @@ function accountAbilityAuthProblems(key: string, auth: object): string[] {
   return [`route ${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
 }
 
-/** What a plugin may share, each a list of its own names (decisions 0009, 0011). */
+/** What a plugin may share, each a list of its own names (decisions 0012, 0014). */
 const SHARE_KINDS: Readonly<Record<string, string>> = { collections: 'collection slugs', accountRoles: 'account role names' }
 
 /**
- * What is wrong with `shares` (decisions 0009, 0011): `collections` and `accountRoles` (shared roles), each a list of names
+ * What is wrong with `shares` (decisions 0012, 0014): `collections` and `accountRoles` (shared roles), each a list of names
  * given once. Whether each is one of the plugin's own is the check of the feature part that owns them (collections, accounts). Any
  * other key is refused, never ignored.
  */
@@ -575,7 +575,7 @@ function sharesProblems(plugin: ShadePlugin): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
   if (!isPlainObject(shares)) return ['shares must be { collections: [...], accountRoles: [...] }']
-  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its account roles (decisions 0009, 0011)`)
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its account roles (decisions 0012, 0014)`)
   for (const [kind, what] of Object.entries(SHARE_KINDS)) {
     const names = shares[kind]
     if (names === undefined) continue
@@ -589,14 +589,14 @@ function sharesProblems(plugin: ShadePlugin): string[] {
 export const PLUGIN_ROUTE_MAX_BODY = 10 * 1024 * 1024
 
 /**
- * What a route may count its rate limit by (decision 0011): a public route per IP only, since anyone can send a new
+ * What a route may count its rate limit by (decision 0014): a public route per IP only, since anyone can send a new
  * token or none; an account route per IP or per account; a team member's or the site build's route per IP or per token.
  */
 const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], account: ['ip', 'account'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
 /**
  * What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too.
- * `what` names what it limits in the problems (a socket's upgrade, decision 0011 point 21).
+ * `what` names what it limits in the problems (a socket's upgrade, decision 0014 point 15).
  */
 export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: Readonly<{ key?: unknown, limit?: unknown, windowMs?: unknown }>, what = 'route'): string[] {
   const problems: string[] = []
@@ -613,7 +613,7 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
 }
 
 /**
- * What is wrong with a webhook route's check (decision 0049 point 9.9): a scheme SHADE knows, a header for `hmac`, and
+ * What is wrong with a webhook route's check (decision 0002 point 9.9): a scheme SHADE knows, a header for `hmac`, and
  * secret setting names (whether they are secret settings is the settings part's to say).
  */
 export function webhookProblems(key: string, webhook: Readonly<Record<string, unknown>>): string[] {
@@ -629,12 +629,12 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
 }
 
 /**
- * Loads every installed plugin once at API start (decision 0007: all are loaded, their tables exist; the
+ * Loads every installed plugin once at API start (decision 0011: all are loaded, their tables exist; the
  * plugin switch decides which are on).
  *
  * Steps, in order, all before the API serves requests:
  * 1. The given plugins (packages and development folders), rejecting duplicate names, and plugins whose required
- *    plugins (`requires`, decision 0009) are not among them, are of a version outside the range, or require each
+ *    plugins (`requires`, decision 0012) are not among them, are of a version outside the range, or require each
  *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
  * 2. `validatePlugin` each, and check that no action is already taken; read its texts for visitors from its folder's
  *    `locales/<language>.json` (`readLocales`; a broken file refuses the load), set once the load succeeded.
@@ -642,7 +642,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    plugin with `db` runs drizzle's migrator on `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table
  *    `__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`).
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
- *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
+ *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0011),
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/account/<name>/*`).
  * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
@@ -650,7 +650,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    retention, personal data, consent, the events a plugin hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's tables are.
  *
- * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their feature part and
+ * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0012) are checked by their feature part and
  * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),
  * server packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
@@ -662,7 +662,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is given twice`)
     names.add(plugin.name)
   }
-  // The plugins they build on (decision 0009): there, of a version in range, never in a cycle; and loaded first.
+  // The plugins they build on (decision 0012): there, of a version in range, never in a cycle; and loaded first.
   const unmet = requirementProblems(all as readonly ShadePlugin[])
   if (unmet.length) throw new Error(`The plugins' requirements are not met:\n- ${[...new Set(unmet.map(entry => entry.problem))].join('\n- ')}`)
   const plugins: readonly ShadePlugin[] = orderByRequirements(all as readonly ShadePlugin[])
@@ -707,7 +707,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   if (options.migrate) {
     const sources = pluginMigrationSources(plugins, options)
     migrated = (await pendingMigrations(options.db, { plugins: sources })).plugins
-    // The backup first (decision 0002 point 6): when it fails, nothing is migrated.
+    // The backup first (decision 0004 point 6): when it fails, nothing is migrated.
     if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
     for (const { name, folder } of sources) await runMigrations(options.db, folder, { migrationsTable: pluginMigrationsTable(name) })
   }
@@ -766,7 +766,7 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
 }
 
 /**
- * What is wrong with a plugin's processes (decision 0010 point 16): trusted plugins only; each `{ name, run }` with a
+ * What is wrong with a plugin's processes (decision 0013 point 12): trusted plugins only; each `{ name, run }` with a
  * short name, once; and each with its parameters under its name in the `process` capability, which names no process
  * the manifest doesn't have. Without them the supervisor wouldn't know its mode or limits.
  */
@@ -804,7 +804,7 @@ export function processProblems(plugin: ShadePlugin, trust: PluginTrustLevel): s
 }
 
 /**
- * What is wrong with a plugin's thread tasks (decision 0010 point 26): trusted plugins only; a record of functions,
+ * What is wrong with a plugin's thread tasks (decision 0013 point 21): trusted plugins only; a record of functions,
  * each under a short name.
  */
 export function threadTaskProblems(plugin: ShadePlugin, trust: PluginTrustLevel): string[] {
@@ -872,7 +872,7 @@ export function matchPath(pattern: string, path: string): Record<string, string>
   return matches ? params : null
 }
 
-/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0009). */
+/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0012). */
 export function pluginsOn(): string[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
 }

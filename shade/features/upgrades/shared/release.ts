@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /*
- * The release file and the update preview (decision 0002 point 6, batch UP1). Each release ships one release file,
+ * The release file and the update preview (decision 0004 point 6, batch UP1). Each release ships one release file,
  * `shade-<version>.release.json`: its version, core's migrations with what each does, and the steps an operator takes
  * before or after updating. An admin uploads it on Settings, Updates, to see what updating this instance to it means;
  * nothing is fetched and nothing runs. The file comes from outside, so it is read as untrusted data: capped and checked.

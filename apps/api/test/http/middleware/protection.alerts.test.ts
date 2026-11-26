@@ -5,7 +5,7 @@ import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RATE_LIMITED_REPEAT } from '../../../src/http/middleware/protection.ts'
 
-/* The rate-limit refusals' alert rule, registered where the refusals are recorded (decision 0019, plan F2c). */
+/* The rate-limit refusals' alert rule, registered where the refusals are recorded (decision 0018, plan F2c). */
 describe('the rate-limited alert rule', () => {
   let test: TestDatabase
   beforeEach(async () => {

@@ -33,7 +33,7 @@ import { pluginTrustView } from './trust-info.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
- * Switching plugins on and off, and their settings (decision 0007). Every plugin of the catalog is loaded at
+ * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
  * start; the `plugins` table says which are on, and the plugin switch (kernel/plugins/switch.ts) enforces it.
  */
 
@@ -64,7 +64,7 @@ export interface PluginSwitchedData {
   itemPaths: string[]
 }
 
-// A plugin was switched on or off (decisions 0007, 0013, 0051). Switching off: `redirectItemsTo` is where the admin chose
+// A plugin was switched on or off (decisions 0011, 0012, 0014). Switching off: `redirectItemsTo` is where the admin chose
 // to send its item pages while it is off (or null), `itemPaths` their paths, every language counted, in parts of
 // `ITEM_PATHS_PER_EVENT`; the website plugin's redirects follow them, and remove them when it is switched on again.
 defineEvent({
@@ -79,7 +79,7 @@ defineEvent({
     return switched.enabled ? null : switched.plugin
   }
 })
-// A plugin's settings were saved: the names of those that changed, never a value (decision 0051).
+// A plugin's settings were saved: the names of those that changed, never a value (decision 0014).
 defineEvent({
   name: 'plugins.plugin.settings-changed',
   source: 'plugins',
@@ -94,10 +94,10 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
 
 /**
  * Reads which plugins are on and sets the plugin switch: at start, after each change, when another container announces
- * one (the `plugins` message) and at the 60-second safety re-read (decision 0003 point 3).
+ * one (the `plugins` message) and at the 60-second safety re-read (decision 0007 point 3).
  */
 // The provider registry asks Postgres which plugins are on (under its lock), not this container's switch: a plugin
-// switched on elsewhere a moment ago still needs its providers (decision 0010).
+// switched on elsewhere a moment ago still needs its providers (decision 0013).
 readPluginsOnWith(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name))
 
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
@@ -107,7 +107,7 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
 
 /**
  * What the admin switches on and off: the installed plugins and the ones that are on, and the optional core features
- * that are off (decision 0004 point 20.5), so their screens are hidden. Any signed-in user.
+ * that are off (decision 0003 point 20.5), so their screens are hidden. Any signed-in user.
  */
 export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], offFeatures: string[] }> {
   // Every installed plugin, whatever kind (a server package, a development folder, a sandbox package): the admin's switch
@@ -126,7 +126,7 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
 }
 
 // A plugin whose capabilities need settings that are not set up needs setup (provider settings, decision
-// 0008 point 1; the provider registry, `readyProviders`): email and accounts' accounts for its required capabilities.
+// 0011 point 11; the provider registry, `readyProviders`): email and accounts' accounts for its required capabilities.
 const missingCapabilities = (plugin: ShadePlugin, ready: ReadonlySet<string>) => settingsOfCapabilities(plugin.capabilities).filter(name => !ready.has(name))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
@@ -172,7 +172,7 @@ export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<st
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
   const ready = await readyProviders(ctx.db)
-  // An approved plugin's badge names who approved it (decision 0007 point 6): their name, never their id.
+  // An approved plugin's badge names who approved it (decision 0011 point 6): their name, never their id.
   const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
   const approvers = await teamMemberNames(ctx.db, approverIds)
   return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust, approvers)))
@@ -182,7 +182,7 @@ export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<st
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
   assertSignedIn(ctx.actor)
   const all = await rows(ctx.db)
-  // A plugin counts as off while a plugin it requires is off (decision 0009), as the server's switch has it.
+  // A plugin counts as off while a plugin it requires is off (decision 0012), as the server's switch has it.
   const on = (name: string, seen: ReadonlySet<string> = new Set()): boolean => {
     const plugin = installedPlugins().find(candidate => candidate.name === name)
     if (!plugin || !all.get(name)?.enabled || seen.has(name)) return false
@@ -203,7 +203,7 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * - Off: CONFLICT while a plugin that is on requires it.
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
  * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`plugins.plugin.switched`, with the
- *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0013), and the
+ *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0012), and the
  *   site rebuilds when the plugin shows anything there (a head part, collections, user routes).
  */
 export async function switchPlugin(
@@ -218,7 +218,7 @@ export async function switchPlugin(
   const plugin = pluginNamed(name)
   const changed = await inTransaction(ctx, async ({ db: tx }) => {
     // One switch at a time, so two admins cannot switch a plugin and its requirement off together; and none while a
-    // provider it may need is switched or set up (the provider lock, decision 0010), always taken in this order.
+    // provider it may need is switched or set up (the provider lock, decision 0013), always taken in this order.
     await advisoryLock(tx, 'plugins')
     await withProviderLock(tx)
     const all = await rows(tx)
@@ -233,7 +233,7 @@ export async function switchPlugin(
       if (needsSetup(plugin, row, ready)) throw conflict({ key: 'pluginManager.errors.needsSettings', params: { plugin: name } }, `"${name}" needs setup first: fill in its required settings`)
       const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)
       if (missing.length) throw conflict({ key: 'pluginManager.errors.needsPlugins', params: { plugin: name, plugins: missing.map(required => `"${required}"`).join(', ') } }, `"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
-      // A package whose approval was revoked (decision 0007 point 6) stays off: its code is loaded until the restart.
+      // A package whose approval was revoked (decision 0011 point 6) stays off: its code is loaded until the restart.
       const [revoked] = await tx.select({ at: pluginApprovals.revokedAt }).from(pluginPackages)
         .innerJoin(pluginApprovals, eq(pluginApprovals.id, pluginPackages.approvalId))
         .where(and(eq(pluginPackages.name, name), isNotNull(pluginApprovals.revokedAt)))
@@ -252,8 +252,8 @@ export async function switchPlugin(
       ...(meta ? { meta } : {})
     })
     await alsoInTransaction?.(tx)
-    // The other plugins hear it (decision 0013): its item pages are gone or back. A switch-off's paths in parts, each
-    // event under 64 KB (decision 0051).
+    // The other plugins hear it (decision 0012): its item pages are gone or back. A switch-off's paths in parts, each
+    // event under 64 KB (decision 0014).
     const paths = enabled ? [] : turnOff.itemPaths
     const parts: string[][] = []
     for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) parts.push(paths.slice(at, at + ITEM_PATHS_PER_EVENT))
@@ -263,7 +263,7 @@ export async function switchPlugin(
 
   if (changed) {
     await refreshPluginSwitch(ctx.db)
-    // Every other container re-reads the switch and brings its sandbox in line (decision 0003 point 3).
+    // Every other container re-reads the switch and brings its sandbox in line (decision 0007 point 3).
     announce(ctx, 'plugins', enabled ? 'enabled' : 'disabled')
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
@@ -276,7 +276,7 @@ export async function switchPlugin(
 }
 
 /**
- * The plugins that are on and build on `name` (`requires`, decision 0009): while there is one, `name` can't be switched
+ * The plugins that are on and build on `name` (`requires`, decision 0012): while there is one, `name` can't be switched
  * off, uninstalled or removed. `rows` is the `plugins` table by name.
  */
 export function enabledDependents(name: string, rows: ReadonlyMap<string, { enabled: boolean }>): string[] {
@@ -367,7 +367,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
     return changed
   })
   // A plugin's settings may hold an address the admin frames (the website plugin's Preview address, `adminFrames`):
-  // every container reads the framed origins again (decision 0003 point 3).
+  // every container reads the framed origins again (decision 0007 point 3).
   if (saved) {
     announce(ctx, 'site', 'plugin-settings')
   }
@@ -377,7 +377,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 /**
  * A plugin's settings with secrets decrypted, for the plugin's own server code (the plugin SDK's
  * `getPluginSettings`). No permission check: never return this to a client.
- * - Only on a context core made for that plugin (`forPlugin`, `asPlugin`; `pluginOfContext`, decision 0008):
+ * - Only on a context core made for that plugin (`forPlugin`, `asPlugin`; `pluginOfContext`, decision 0011):
  *   any other context is FORBIDDEN, so plugin code can't name another plugin through a copied context
  *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
  *   Plugin tests make such a context with `pluginContext` from `@shadestack/plugin-sdk/testing`.

@@ -21,14 +21,14 @@ import './purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
 
 /*
- * More than one frontend (decision 0017): sites besides SHADE's own that show its content. Admins list them in the
+ * More than one frontend (decision 0016): sites besides SHADE's own that show its content. Admins list them in the
  * settings; the account API's routes accept their origins (CORS) and every rebuild calls their build hooks too.
  */
 
 type Row = typeof frontendsTable.$inferSelect
 
 /**
- * Where SHADE's signed links land (decision 0055 point 7.8): the links page of the frontend that declares one (the first
+ * Where SHADE's signed links land (decision 0002 point 21.8): the links page of the frontend that declares one (the first
  * by name when several do), so links open on a page of the client's own frontend; without, SHADE's own page.
  */
 registerLinkLanding('frontends', async (db) => {
@@ -88,7 +88,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
-  // Every container reads the frontends' origins again (CORS on the account API's routes; decision 0003 point 3).
+  // Every container reads the frontends' origins again (CORS on the account API's routes; decision 0007 point 3).
   announce(ctx, 'site', 'frontends')
   return (await frontendsOf(ctx.db, [row]))[0]!
 }
@@ -138,9 +138,9 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
 }
 
 /**
- * A frontend's builder reports how a build went (decision 0017 point 11.2), with a build token: the outcome is kept on
+ * A frontend's builder reports how a build went (decision 0016 point 11.2), with a build token: the outcome is kept on
  * the frontend beside its last rebuild, and a build that `succeeded` writes `content-delivery.build.succeeded`, which
- * purges the caches in front of it (decision 0051).
+ * purges the caches in front of it (decision 0014).
  * - Permission `build.report`, which only a build token gets. NOT_FOUND for a frontend that isn't listed.
  * - Audit `build.report` with the outcome.
  */

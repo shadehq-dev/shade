@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHostAdapter } from '../../src/orchestrators/host.ts'
 
 /*
- * The adapter `host` (decision 0002 point 14; programs host plan steps H5 and H6): shade-programs' API with its token, its
+ * The adapter `host` (decision 0006 point 2; programs host plan steps H5 and H6): shade-programs' API with its token, its
  * refusals kept, and a host that cannot be reached, refuses the token or is not shade-programs told apart.
  */
 
@@ -24,7 +24,7 @@ function fakeHost(answer: (url: URL, init: RequestInit) => Response | Promise<Re
 const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
 const program = { name: 'model', status: 'running', desired: 'running', isolation: 'container', restarts: 0 }
 
-describe('the host adapter (decision 0002 point 14)', () => {
+describe('the host adapter (decision 0006 point 2)', () => {
   it('speaks shade-programs\' API with the token on every request', async () => {
     const { host, asked } = fakeHost((url) => {
       if (url.pathname === '/v1/programs') return json(asked.at(-1)!.init.method === 'POST' ? 201 : 200, asked.at(-1)!.init.method === 'POST' ? { program } : { programs: [program] })

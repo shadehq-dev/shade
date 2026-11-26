@@ -2,7 +2,7 @@
 import type { EntryLimit, EntryLimits } from '../../../../kernel/permissions'
 
 /**
- * A custom role's entry limits (decision 0006 point 17): per collection, whether its members edit, delete and publish
+ * A custom role's entry limits (decision 0010 point 19): per collection, whether its members edit, delete and publish
  * every entry (All entries, never kept), the entries of their groups and their own, or only their own. Viewing and
  * creating stay as the collection's actions say.
  */

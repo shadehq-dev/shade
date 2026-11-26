@@ -5,7 +5,7 @@ import type { TeamRole } from '../../../kernel/actor.ts'
 import { apiTokens } from './team.sql.ts'
 
 /*
- * What other parts ask the team about its members (decision 0004, point 20.2): the team owns `team_members`, so a name for
+ * What other parts ask the team about its members (decision 0003, point 20.2): the team owns `team_members`, so a name for
  * an id, the active admins and the like are answered here, batched (one query for any number of ids), never by a join
  * in the asking part. They take a database or transaction and no actor: every caller checked its own permission first,
  * and shows only the fields it needs.
@@ -16,7 +16,7 @@ interface TeamMemberBrief {
   id: string
   name: string
   role: TeamRole
-  /** An editor's custom role (decision 0006). */
+  /** An editor's custom role (decision 0010). */
   customRole: string | null
   active: boolean
 }

@@ -19,7 +19,7 @@ import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
 
 /*
- * The trash (decision 0005 point 14). Deleting an entry moves it here: it is unpublished, and every read but the trash's
+ * The trash (decision 0008 point 14). Deleting an entry moves it here: it is unpublished, and every read but the trash's
  * own leaves it out (`notTrashed`, `lockRow`), while its rows, versions and translations stay. Restoring gives it back
  * as a draft; deleting it forever removes it. Permission: the collection's `delete` action for all three. Each entry's
  * mark is its row in `entry_trash`, kept here; the Trash screen, which lists entries and media together, and
@@ -34,7 +34,7 @@ const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', 
  * - CONFLICT while entries outside the trash refer to it (relations, page links, links inside json fields, in working
  *   copies or published versions), listing them.
  * - Unpublishes it. Its title is kept for the Trash screen. Audit `collections.<slug>.trash`.
- * - With it, `entries.entry.deleted` (decision 0051): its addresses, reviews and search rows go, the site rebuilds when
+ * - With it, `entries.entry.deleted` (decision 0014): its addresses, reviews and search rows go, the site rebuilds when
  *   it was live, and the plugins that hear it in `on` do.
  */
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
@@ -183,7 +183,7 @@ export async function trashedEntries(db: DbOrTx, slugs: readonly string[], limit
 }
 
 /**
- * The entries among `items` (by `<collection>/<id>`) the actor's entry limit leaves out (decision 0006 point 17): in the
+ * The entries among `items` (by `<collection>/<id>`) the actor's entry limit leaves out (decision 0010 point 19): in the
  * trash, but not theirs to restore or delete forever.
  */
 export async function limitedTrashedEntries(ctx: ServiceContext, items: readonly { collection: string, id: string }[]): Promise<Set<string>> {

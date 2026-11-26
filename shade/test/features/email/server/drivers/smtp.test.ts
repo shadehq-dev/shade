@@ -4,7 +4,7 @@ import { useBreakers } from '../../../../../kernel/breaker.ts'
 import { OutboundRefusal } from '../../../../../kernel/outbound.ts'
 import { createSmtpDriver, judgeSmtp, permanentRefusal } from '../../../../../features/email/server/drivers/smtp.ts'
 
-/* A mail server's answer while sending (decision 0010 point 29.1): only a 5xx to a recipient is a hard bounce. */
+/* A mail server's answer while sending (decision 0013 point 22.1): only a 5xx to a recipient is a hard bounce. */
 describe('permanentRefusal', () => {
   it('reads a 5xx envelope refusal as a hard bounce, with the refused addresses and the code', () => {
     expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO', rejected: ['Gone@Example.org'] })).toEqual({ addresses: ['gone@example.org'], code: '550' })
@@ -29,7 +29,7 @@ describe('permanentRefusal', () => {
   })
 })
 
-describe('judgeSmtp (decision 0019 point 13)', () => {
+describe('judgeSmtp (decision 0018 point 13)', () => {
   it('counts no connection, a time-out and a 421 as the server down, and any other answer as the server up', () => {
     expect(judgeSmtp({ error: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' }) })).toEqual({ kind: 'failure', note: 'connection' })
     expect(judgeSmtp({ error: Object.assign(new Error('Greeting never received'), { code: 'ETIMEDOUT' }) })).toEqual({ kind: 'failure', note: 'timeout' })

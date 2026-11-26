@@ -4,7 +4,7 @@ import type { Grant } from '../permissions.ts'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
 
 /*
- * Who can act in SHADE, as the kernel knows it (decision 0004): the team's table, their roles and the surfaces a
+ * Who can act in SHADE, as the kernel knows it (decision 0003): the team's table, their roles and the surfaces a
  * call comes through. What an actor is (`kernel/actor.ts`) is stored here, so every part may refer to a team member
  * (audit's actor, a version's author) without using the team part. Signing in, tokens and managing team members stay
  * in the team part (features/team), with Better Auth's tables (its own copy of a member, `team_logins`, among them).
@@ -14,7 +14,7 @@ export const roleEnum = pgEnum('role', enumValues(TeamRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**
- * Custom roles (decision 0006): a named set of grants (decision 0050 point 3), made by an admin on the Roles screen or
+ * Custom roles (decision 0010): a named set of grants (decision 0010 point 3), made by an admin on the Roles screen or
  * declared by a plugin. An editor with one holds exactly these grants instead of the editor defaults.
  */
 export const teamRoles = pgTable('team_roles', {
@@ -23,8 +23,8 @@ export const teamRoles = pgTable('team_roles', {
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   /**
-   * Its grants (decision 0050 point 2): each an action, with the conditions that narrow it: `fields` on a collection's
-   * grants (field rules, decision 0006 point 16), `entries` on its update, delete and publish (entry limits, point 17),
+   * Its grants (decision 0010 point 2): each an action, with the conditions that narrow it: `fields` on a collection's
+   * grants (field rules, decision 0010 point 18), `entries` on its update, delete and publish (entry limits, point 17),
    * `roles` on a plugin role's `team.roles.give` (the roles a holder gives and takes on the Team screen).
    */
   grants: jsonb('grants').$type<Grant[]>().notNull().default([]),
@@ -50,7 +50,7 @@ export const teamMembers = pgTable('team_members', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: roleEnum('role').notNull(),
-  /** Editors only: a custom role whose actions replace the editor defaults (decision 0006). */
+  /** Editors only: a custom role whose actions replace the editor defaults (decision 0010). */
   customRole: text('custom_role').references(() => teamRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
   /**

@@ -4,7 +4,7 @@ import { countOldSealed, resealRows, type SealedCount, type Vault } from '../../
 import { providerSettings } from './providers.sql.ts'
 
 /*
- * The providers' sealed secrets (an SMTP password, a payment key) while APP_SECRET is rotated (decision 0003 point 12):
+ * The providers' sealed secrets (an SMTP password, a payment key) while APP_SECRET is rotated (decision 0007 point 12):
  * counted and sealed again with the current key by `rotate-secrets`.
  */
 

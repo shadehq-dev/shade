@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { check, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 
 /*
- * Numbering (decision 0055 point 7.7): one row per series and year, holding the last number taken. The next number is
+ * Numbering (decision 0002 point 21.7): one row per series and year, holding the last number taken. The next number is
  * taken by raising `last` in the caller's transaction, so the row stays locked until it commits and a rollback gives
  * the number back: no gaps and no duplicates, as Dutch invoice law asks. A Postgres sequence leaves gaps and is not used.
  */

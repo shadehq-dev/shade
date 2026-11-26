@@ -6,7 +6,7 @@ import { body, FileBody, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
 
 /*
- * Untrusted plugins (routes/api.ts: /api/plugins/untrusted; decision 0007). After every change the sandbox is
+ * Untrusted plugins (routes/api.ts: /api/plugins/untrusted; decision 0011). After every change the sandbox is
  * brought in line at once in this process (other processes follow within seconds).
  */
 
@@ -27,7 +27,7 @@ export async function remove(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** Admin pages described with fields (decision 0007): the sidebar's list, one page, saving it. */
+/** Admin pages described with fields (decision 0011): the sidebar's list, one page, saving it. */
 export const pages = async (c: Ctx) => c.json(await listUntrustedPluginPages(c.var.ctx))
 export const page = async (c: Ctx) => c.json(await getUntrustedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug')))
 export const savePage = async (c: Ctx) => c.json(await saveUntrustedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug'), await body(c, SaveUntrustedPluginPageInput)))

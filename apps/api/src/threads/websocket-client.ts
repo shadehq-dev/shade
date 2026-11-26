@@ -4,8 +4,8 @@ import { OutboundFailure, OutboundRefusal, targetOf, type WebSocketConnector, ty
 import { WebSocket, type RawData } from 'ws'
 
 /*
- * The WebSocket client of a plugin's long-lived connections (decision 0010 point 28), the process thread's
- * `webSocket` for `ctx.connections`. With `http/sockets.ts` (visitors' sockets, decision 0011 point 21) the only place that
+ * The WebSocket client of a plugin's long-lived connections (decision 0014 point 13), the process thread's
+ * `webSocket` for `ctx.connections`. With `http/sockets.ts` (visitors' sockets, decision 0014 point 15) the only place that
  * knows the WebSocket library (`ws`), so the kernel has none.
  *
  * Every property of the way out is kept here: the connection goes to the address the kernel checked and to no other

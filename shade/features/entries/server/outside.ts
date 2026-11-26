@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 
 /*
- * What entries asks of the parts above it, without importing them (decision 0004): they register here at load.
+ * What entries asks of the parts above it, without importing them (decision 0003): they register here at load.
  * Where linked entries live (content-delivery): which collections have public addresses, so their entries can be linked, and
  * the paths of linked entries for entries' public reads. Until content delivery registers, nothing can be linked and links
  * resolve to nothing, as on an instance without a site.

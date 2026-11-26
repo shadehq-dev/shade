@@ -15,7 +15,7 @@ import { contacts } from './contacts.sql.ts'
 import './kept-data.ts'
 
 /*
- * Contacts (decision 0053 point 6): one row per email address a plugin met, with or without an account. A plugin
+ * Contacts (decision 0002 point 24): one row per email address a plugin met, with or without an account. A plugin
  * finds or adds the contact of an address (`findOrAddContact`) and refers to it from its own tables
  * (`contactReference`); the contact holds nothing a plugin knows about the person. A contact is confirmed only when
  * the person proves the address (`confirmContact` after a plugin's confirmation link, or signing in), and linked to an
@@ -24,7 +24,7 @@ import './kept-data.ts'
 
 type ContactRow = typeof contacts.$inferSelect
 
-// What email writes to a contact in: the language they last used (decision 0053 point 6, batch ES2).
+// What email writes to a contact in: the language they last used (decision 0002 point 24, batch ES2).
 setContactLanguages(async (db, emails) => new Map(emails.length
   ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
       .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
@@ -41,7 +41,7 @@ const toContact = (row: ContactRow): Contact => ({
 
 /**
  * The id of the contact of this address, added when there is none; the language given becomes its language last
- * used. Answers the same whether the contact was new or not (0053's threat model: nobody learns whether an address is
+ * used. Answers the same whether the contact was new or not (0002's threat model: nobody learns whether an address is
  * known), and never links an account or confirms anything: anyone can type an address. For trusted plugins' code
  * (the SDK's `findOrAddContact`), in the caller's transaction when there is one. Not audited: the plugin's own change
  * (an order, a booking) is the event. VALIDATION for a malformed address or language.
@@ -98,7 +98,7 @@ export function contactEmail(column: PgColumn): SQL<string> {
 }
 
 /**
- * Whether the contact a column refers to proved its address (0053 point 6.3), as an SQL expression to select
+ * Whether the contact a column refers to proved its address (0002 point 24.3), as an SQL expression to select
  * (`confirmed: contactConfirmed(submissions.contactId)`): a plugin leaves out a confirm-your-address link for a person
  * who already did (the forms plugin's confirmation, batch FO1). False for no contact.
  */
@@ -120,7 +120,7 @@ export async function confirmContact(ctx: Pick<ServiceContext, 'db'>, contactId:
 
 /**
  * A user signed in with a confirmed address (the accounts part's sign-in): the contact of that address is confirmed and
- * linked to their account, added when there is none (0053 point 6.3). A contact linked to another account before (an
+ * linked to their account, added when there is none (0002 point 24.3). A contact linked to another account before (an
  * address that moved to a new account) follows the one that signed in with it.
  */
 export async function confirmAccountContact(db: DbOrTx, account: { id: string, email: string }): Promise<void> {

@@ -16,12 +16,12 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * Each plugin's health (decision 0010 point 23; plugin platform design §4.9, §8): measured by SHADE from its
+ * Each plugin's health (decision 0013 point 19; plugin platform design §4.9, §8): measured by SHADE from its
  * processes, its schedules' last runs and its errors, the same for trusted and untrusted plugins, beside the plugin's
  * own check, which the worker calls within a time limit; and the `plugin-health` alert after 10 minutes unhealthy.
  */
 
-describe('plugin health (decision 0010)', () => {
+describe('plugin health (decision 0013)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -110,7 +110,7 @@ describe('plugin health (decision 0010)', () => {
     await recordScheduleRun(coordination.cache, 'shop.tidy', { ok: false, at: now.getTime() })
     for (let i = 1; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     // What a browser sent is anyone's text: not counted.
-    // Warnings are counted apart and never a problem, however many (decision 0019 point 2).
+    // Warnings are counted apart and never a problem, however many (decision 0018 point 2).
     for (let i = 0; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', level: 'warning', error: new Error('Live updates could not go out') }, now)
     await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', reported: 'browser', error: new Error('Made up') }, now)
     const sick = await pluginHealth(context(), 'shop', now)

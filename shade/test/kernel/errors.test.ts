@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
 import { conflict, notFound, parseInput, ShadeError, validation } from '../../kernel/errors.ts'
 
-describe('errors by key (decision 0004 point 19)', () => {
+describe('errors by key (decision 0003 point 19)', () => {
   it('carry a key and values beside the English sentence, which stays for the log and other clients', () => {
     const error = conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
     expect(error).toMatchObject({ code: 'CONFLICT', message: 'A role "blog" already exists', key: 'team.errors.roleTaken', params: { key: 'blog' } })

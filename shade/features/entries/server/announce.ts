@@ -4,7 +4,7 @@ import type { Model } from './model.ts'
 
 /*
  * What the entry services (collections.ts, trash.ts) say about a change: the reason of a rebuild, and who changed it.
- * What happened goes out as an event of the bus, in the change's transaction (`events.ts`, decision 0051).
+ * What happened goes out as an event of the bus, in the change's transaction (`events.ts`, decision 0014).
  */
 
 export const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`

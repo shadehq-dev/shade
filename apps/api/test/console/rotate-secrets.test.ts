@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { runRotateSecrets, type RotateSecretsDeps } from '../../src/console/rotate-secrets.ts'
 import type { RotateSecretsResult } from '@shadestack/core/services'
 
-/* `node console/rotate-secrets.mjs [--batch-size <n>]` (decision 0003 point 12): seals everything again with APP_SECRET. */
+/* `node console/rotate-secrets.mjs [--batch-size <n>]` (decision 0007 point 12): seals everything again with APP_SECRET. */
 describe('the rotate-secrets command', () => {
   const none = { resealed: 0, unreadable: 0, skipped: 0 }
   const done: RotateSecretsResult = {

@@ -73,7 +73,7 @@ services:
       retries: 20
     <<: *logging
 
-  # The restore rehearsal's scratch database (decision 0003 point 9.7), as in deploy/compose.yml.
+  # The restore rehearsal's scratch database (decision 0007 point 9.7), as in deploy/compose.yml.
   postgres-rehearsal:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped

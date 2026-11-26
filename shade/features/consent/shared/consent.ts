@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Consent (decision 0018). SHADE's own parts need no consent: analytics set no cookies and store nothing
+ * Consent (decision 0017). SHADE's own parts need no consent: analytics set no cookies and store nothing
  * about a visitor, and the visitor-account cookie is needed for signing in. Plugins that add something needing
  * consent (an embedded map or video, a marketing pixel) declare a category; the site shows its consent banner only
  * while at least one switched-on plugin has one.
@@ -32,7 +32,7 @@ export const ConsentCookie = z.object({
 export type ConsentCookie = z.infer<typeof ConsentCookie>
 
 /**
- * What a plugin declares in its manifest (`consent.categories`, decisions 0018 point 6 and 0049 point 9.3): what the
+ * What a plugin declares in its manifest (`consent.categories`, decisions 0017 point 6 and 0002 point 9.3): what the
  * visitor is asked, why, which outside hosts it loads from, which cookies it sets and for how long, where the outside
  * party's privacy statement is (required once it names hosts), and whether each choice needs a receipt kept as proof.
  */
@@ -91,7 +91,7 @@ export type GivenConsent = z.infer<typeof GivenConsent>
 export const ConsentReceiptChoice = z.object({ key: z.string().min(1).max(120), version: z.string().regex(/^[0-9a-f]{16}$/), granted: z.boolean() }).strict()
 
 /**
- * A choice's receipt as the banner sends it (decision 0018 point 6): the random id its browser keeps with the choice,
+ * A choice's receipt as the banner sends it (decision 0017 point 6): the random id its browser keeps with the choice,
  * the banner configuration it answered, and each category asked. Nothing else: no address, browser or page.
  */
 export const ConsentReceiptInput = z.object({

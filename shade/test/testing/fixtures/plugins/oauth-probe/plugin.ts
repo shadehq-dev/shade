@@ -15,7 +15,7 @@ async function read(ctx: ServiceContext, provider: 'mock' | 'google', url: strin
 }
 
 /**
- * A fixture of core's tests (decision 0049 point 9.9, batch C2): a plugin connecting accounts at OAuth2 providers, as
+ * A fixture of core's tests (decision 0002 point 9.9, batch C2): a plugin connecting accounts at OAuth2 providers, as
  * the calendar, Exact and Moneybird plugins will, written against the public plugin SDK only. `mock` is the mock
  * authorization server of the API's tests (`apps/api/test/testing/oauth-server.ts`, behind the plugins' network
  * stand-ins); `google` is for the one manual check against Google, read-only (the calendar list). `GET /accounts`

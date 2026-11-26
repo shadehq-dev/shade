@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { customerCountry } from '../../../../business/locations/shared/evidence.ts'
 
-describe('where a customer of digital services is (decision 0055 points 7.3 and 7.6)', () => {
+describe('where a customer of digital services is (decision 0002 points 21.3 and 21.6)', () => {
   it('settles the country when two kinds of evidence agree', () => {
     expect(customerCountry([{ kind: 'billing-address', country: 'NL' }, { kind: 'ip-address', country: 'NL' }]))
       .toEqual({ country: 'NL', agreeing: ['billing-address', 'ip-address'], contradicted: false })

@@ -25,7 +25,7 @@ import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../test
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * A content export (decision 0003 point 11.12): the console's `export --content`. Content and settings in the export's
+ * A content export (decision 0007 point 11.12): the console's `export --content`. Content and settings in the export's
  * format, and no person or secret: the team, accounts, tokens, passwords, provider and plugin secrets
  * are seeded and searched for byte for byte.
  */
@@ -38,7 +38,7 @@ const SEALED_PLUGIN_SECRET = 'sealed-plugin-secret-0044'
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const lines = (bytes: Buffer | undefined) => (bytes?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, unknown>)
 
-describe('a content export (decision 0003 point 11.12)', () => {
+describe('a content export (decision 0007 point 11.12)', () => {
   let test: TestDatabase
   let root: string
   const vault = createVault('v'.repeat(32))

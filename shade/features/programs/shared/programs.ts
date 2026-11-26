@@ -4,9 +4,9 @@ import type { HostedProgram, ProgramMetricSample } from '../../../kernel/ports.t
 export type { HostedProgram, ProgramMetricSample }
 
 /*
- * The client's programs (decision 0002 point 14): programs in any language that run beside the instance, approved here before
+ * The client's programs (decision 0006 point 2): programs in any language that run beside the instance, approved here before
  * anything runs. A program's declaration, `program.json`, mirrors shade-programs' (`src/declaration.ts`): what one
- * program is and what it needs, in the words of the capabilities declaration (decision 0008): the hosts it calls
+ * program is and what it needs, in the words of the capabilities declaration (decision 0011): the hosts it calls
  * (`network`), the SHADE actions its token may perform (`uses`) and the personal data it keeps (`personalData`). Keep
  * both in step.
  */
@@ -23,7 +23,7 @@ const PublicHost = z.string().max(253)
   .regex(/^(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
   .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name, not an address or a local name')
 
-/** A SHADE action the program's token may perform (decision 0002 point 14.5): `collections.posts.read`. */
+/** A SHADE action the program's token may perform (decision 0006 point 2.5): `collections.posts.read`. */
 const Action = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/, 'Use an action\'s name, such as collections.posts.read').max(200)
 
 export const ProgramDeclaration = z.strictObject({
@@ -110,7 +110,7 @@ export interface ProgramSecondFactors {
 }
 
 /**
- * The host as the Programs screen sees it (decision 0002 point 14; programs host plan step H5): not set up (no
+ * The host as the Programs screen sees it (decision 0006 point 2; programs host plan step H5): not set up (no
  * `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`), not reachable (with why), or the programs it holds, by name.
  */
 export type ProgramHostState
@@ -119,7 +119,7 @@ export type ProgramHostState
     | { configured: true, reachable: true, programs: Record<string, HostedProgram> }
 
 /**
- * The `programs` capability (decision 0002 point 14.5; programs host plan step H5): the programs a trusted plugin may
+ * The `programs` capability (decision 0006 point 2.5; programs host plan step H5): the programs a trusted plugin may
  * call with `callProgram`, by name. A new name is a new line, so an update that adds one asks again.
  */
 export const ProgramsParamsSchema = z.strictObject({ names: z.array(ProgramName).min(1).max(20) })

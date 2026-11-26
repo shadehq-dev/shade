@@ -5,7 +5,7 @@ import { memoryCoordination, type MemoryCoordination } from '@shadestack/core/te
 import { createRedisPorts, type RedisPorts } from '../../src/redis/driver.ts'
 
 /*
- * Redis for the API's tests (decision 0003): every runtime needs the ports for work in flight, and rate limits count on
+ * Redis for the API's tests (decision 0007): every runtime needs the ports for work in flight, and rate limits count on
  * them. `memoryRedis` gives a runtime the memory ports; `testRedis` the test Redis (SHADE_TEST_REDIS_URL, this test
  * slot's database of the `redis-test` container, scripts/test-redis.mjs) under a key prefix of its own, which two
  * runtimes share to stand for two containers of one instance. For tests only.

@@ -5,7 +5,7 @@ import { reencryptTwoFactorValue } from './auth-loader.ts'
 import { countTwoFactorValuesToReseal, replaceTwoFactorValues, twoFactorValuesToReseal } from './auth-store.ts'
 
 /*
- * Two-factor secrets and backup codes while APP_SECRET is rotated (decision 0003 point 12). Better Auth encrypts them
+ * Two-factor secrets and backup codes while APP_SECRET is rotated (decision 0007 point 12). Better Auth encrypts them
  * with its versioned secrets (`teamAuthSecrets`): `$ba$<version>$<hex>`, or bare hex from before versions. The team's
  * Better Auth opens either with APP_SECRET and APP_SECRET_PREVIOUS; `rotate-secrets` encrypts them again with
  * APP_SECRET here, so the previous secrets can go. The encryption itself is auth.ts's (`reencryptTwoFactorValue`),

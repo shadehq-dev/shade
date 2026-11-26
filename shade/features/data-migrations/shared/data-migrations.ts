@@ -1,4 +1,4 @@
-/** A background data migration's state (decision 0002 point 6.1). */
+/** A background data migration's state (decision 0004 point 6.1). */
 export const DATA_MIGRATION_STATES = ['pending', 'running', 'done', 'failed', 'paused'] as const
 export type DataMigrationState = (typeof DATA_MIGRATION_STATES)[number]
 

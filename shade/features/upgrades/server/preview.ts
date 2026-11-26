@@ -11,7 +11,7 @@ import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
 import { readReleaseFile } from './release-file.ts'
 
 /*
- * The update preview (decision 0002 point 6, batch UP1): what moving this instance to a release file's version means,
+ * The update preview (decision 0004 point 6, batch UP1): what moving this instance to a release file's version means,
  * before anything changes. It reads the instance (core's applied migrations, the installed server packages and those
  * staged for a later SHADE, the data migrations' rows) and hands both to the kernel's `upgradePlan`; the operator steps are the release file's for the
  * versions after the running one, up to the target, that apply here. Nothing is stored and nothing runs; the preview is

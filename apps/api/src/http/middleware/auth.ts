@@ -49,7 +49,7 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent:
 /** Which credentials an admin route takes: the session cookie only, or an automation token too. */
 export interface SessionOptions {
   /**
-   * Also take an automation token (`Authorization: Bearer`, decision 0006 point 12) instead of the session: the admin
+   * Also take an automation token (`Authorization: Bearer`, decision 0010 point 14) instead of the session: the admin
    * API's routes. Never the routes of a person's own account, signing in, the team and tokens, accounts' accounts,
    * services, or plugin packages and approvals (routes/api.ts), which refuse any `Authorization` header.
    */
@@ -65,7 +65,7 @@ export interface SessionOptions {
  * ServiceContext with the actor from the session cookie (may be null — services decide; login accepts it,
  * everything else throws UNAUTHORIZED). Forwards the renewed cookie when Better Auth extended the session.
  *
- * A request with an `Authorization` header is a token's, never a session's (decision 0006 point 12): its cookie is
+ * A request with an `Authorization` header is a token's, never a session's (decision 0010 point 14): its cookie is
  * never read. Where `tokens` allows it, the header must be an automation token's (`via: api`), and a request that also
  * sends a cookie is refused, so one request is never both; elsewhere any `Authorization` header is refused (401).
  * The same-origin check (`sameOrigin`) runs before either.
@@ -81,13 +81,13 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
   const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: !options.background && c.req.header('x-shade-background') !== '1' })
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
-  // In maintenance only admins work, and everyone may sign in and out (decision 0002 point 16.3).
+  // In maintenance only admins work, and everyone may sign in and out (decision 0004 point 14.3).
   allowTeamMember(ctx, c.req.path)
   return ctx
 }
 
 /**
- * ServiceContext for `Authorization: Bearer <token>` on the API `surface` (decision 0050 point 5): a token whose kind
+ * ServiceContext for `Authorization: Bearer <token>` on the API `surface` (decision 0010 point 5): a token whose kind
  * serves it (`TOKEN_PRESETS`); throws UNAUTHORIZED without a valid one.
  */
 export async function contextFromToken(
@@ -119,7 +119,7 @@ export function withSession(options: SessionOptions = {}): MiddlewareHandler<App
 }
 
 /**
- * The content API on the `public` container role (decision 0002 point 3): a read token only. A build token, which also
+ * The content API on the `public` container role (decision 0004 point 3): a read token only. A build token, which also
  * reports builds, and a program's token stay on the `admin` role, as the data API and MCP do. After `withToken('content')`.
  */
 export const readTokenOnly: MiddlewareHandler<AppEnv> = async (c, next) => {

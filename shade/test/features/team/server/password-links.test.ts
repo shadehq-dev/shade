@@ -99,7 +99,7 @@ describe('password links', () => {
     await refused(before)
   })
 
-  it('announces a changed address as an event, for the plugins whose records follow it (decision 0010 point 32)', async () => {
+  it('announces a changed address as an event, for the plugins whose records follow it (decision 0013 point 25)', async () => {
     await emailOn()
     const admin = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
     const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
@@ -267,7 +267,7 @@ describe('password links', () => {
     expect(entries).toEqual(expect.arrayContaining(['Changed their name to Bea de Vries', 'Asked to change their email to bea.new@example.org', 'Changed their email from bea@example.org to bea.new@example.org']))
   })
 
-  it('sends the wording an admin edited, in each member\'s language, and the default in the other (decision 0010 point 30)', async () => {
+  it('sends the wording an admin edited, in each member\'s language, and the default in the other (decision 0013 point 23)', async () => {
     await emailOn()
     await test.db.insert(tables.emailTemplates).values([
       { template: 'team.invite', language: 'nl', subject: 'Welkom, {name}', body: 'Kies je wachtwoord voor {siteName}: {link}' },

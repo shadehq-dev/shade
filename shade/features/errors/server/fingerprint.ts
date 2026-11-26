@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { scrub } from '../../../kernel/scrub.ts'
 
 /*
- * What the error log keeps of an error, and how errors are grouped (decision 0019). Pure functions: no database.
+ * What the error log keeps of an error, and how errors are grouped (decision 0018). Pure functions: no database.
  *
  * - `scrub` (`kernel/scrub.ts`, shared with the logger) takes out what may be personal or secret before anything is
  *   stored: email addresses, IP addresses, query strings, credentials in URLs, API tokens, bearer and basic credentials,

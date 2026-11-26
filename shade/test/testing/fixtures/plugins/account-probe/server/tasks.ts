@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { accountProbeTasks } from './places.sql.ts'
 
 /*
- * Tasks per place, behind the probe's account roles (decision 0011): core lets only an account whose role gives `tasks.read`
+ * Tasks per place, behind the probe's account roles (decision 0009): core lets only an account whose role gives `tasks.read`
  * reach the list, and `inScope` narrows it to the places where they have it. A keeper gives and takes the helper role
  * in their own places, through `assignAccountRole`, the only way a plugin gives roles.
  */

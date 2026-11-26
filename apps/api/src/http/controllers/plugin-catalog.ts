@@ -19,7 +19,7 @@ import { body, param } from '../input.ts'
 const stamp = () => new Date().toISOString().slice(0, 10)
 
 /*
- * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0007). `catalog` is a reserved plugin name, so this
+ * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0011). `catalog` is a reserved plugin name, so this
  * never meets `/api/plugins/<name>/*`, where the plugins' own routes live (controllers/plugins.ts).
  */
 export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx, c.var.runtime.pluginTrust()))

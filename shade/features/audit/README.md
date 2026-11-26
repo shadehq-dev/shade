@@ -12,22 +12,22 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
   - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
     `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
     `toAuditEntry`.
-  - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0019 point 6): a refusal as an audit entry,
+  - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0018 point 6): a refusal as an audit entry,
     one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
     counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason` in `meta`. It never
     throws: a refusal stands when it cannot be recorded, and `report` (else the log) says why. The API's rate limits
     (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed sign-ins
     (`team.login-failed`, every one) record through it.
-  - `server/export.ts` — the file of an export (decision 0019 point 12): `writeAuditExport(db, query, format, counted?)` reads by
+  - `server/export.ts` — the file of an export (decision 0018 point 12): `writeAuditExport(db, query, format, counted?)` reads by
     keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
     writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
     return) or NDJSON, the fields in `AUDIT_EXPORT_FIELDS` order; `earliestAuditDay(db)`. No actor: the team's service
     checks first.
-  - `server/search.ts` — what other parts ask the log (decision 0004 point 20.2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
+  - `server/search.ts` — what other parts ask the log (decision 0003 point 20.2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
   - `shared/audit.ts` — `AuditEntry`, `AuditQuery` and `AuditAction` (Zod), exported via `@shadestack/core/schema`;
     the export's `AuditExportQuery` (the screen's filters, days required, at most `AUDIT_EXPORT_MAX_DAYS`),
     `AuditExportFormat` and `AuditExportOptions` (the format and the query: the options of the kind `audit`).
-  - Exporting (decision 0019 point 12) is the kind `audit` of the one way a copy of the instance's data leaves it (the
+  - Exporting (decision 0018 point 12) is the kind `audit` of the one way a copy of the instance's data leaves it (the
     team's `server/take-data.ts`, which signs the admin in again, gives the ticket, holds the limits, audits `data.taken`
     and emails every admin, and which the audit part may not use): `shade/features/team/server/audit-export.ts`,
     `auditDataProducer` (options `{ format, query }`, bound to the ticket; ten a day, `AUDIT_EXPORTS_PER_DAY`; the
@@ -53,7 +53,7 @@ put
   AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
   (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the plugin's own actor
-  (`pluginActor`, name `plugin:<name>`, decision 0008) for plugins' public and user routes, their schedules, their
+  (`pluginActor`, name `plugin:<name>`, decision 0011) for plugins' public and user routes, their schedules, their
   payment handlers and the events they hear (`asPlugin`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
   actor's role; the screen shows *Plugin {name}* (`audit.plugin`) only from it,

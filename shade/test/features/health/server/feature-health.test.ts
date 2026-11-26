@@ -19,11 +19,11 @@ import { PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun }
 import { resumeFeature, setFeature } from '../../../../features/settings/server/features.ts'
 
 /*
- * The fault boundary per feature (decision 0004, point 20.6): a feature's schedules, queued jobs and errors are counted as a
+ * The fault boundary per feature (decision 0003, point 20.6): a feature's schedules, queued jobs and errors are counted as a
  * plugin's are; an optional feature that keeps failing is paused (stored, audited, announced), a required one is only
  * reported; an admin resumes it, and what failed before is not counted against it again.
  */
-describe('feature health (decision 0004 point 20.6)', () => {
+describe('feature health (decision 0003 point 20.6)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

@@ -3,7 +3,7 @@ import { linkPage } from '../../../../business/codes/server/landing.ts'
 
 const form = { action: 'links', hidden: { owner: 'bookings', purpose: 'booking-cancel', token: 't"<' } }
 
-describe('SHADE\'s page for a signed link (decision 0055 point 7.8)', () => {
+describe('SHADE\'s page for a signed link (decision 0002 point 21.8)', () => {
   it('renders the owner\'s words only, escaped, with one form that posts the link back in hidden fields', async () => {
     const response = linkPage({ status: 'open', language: 'nl', title: 'Afspraak <annuleren>', text: ['Wil je "dit" annuleren?'], action: { button: 'Annuleren' } }, form)
     expect(response.status).toBe(200)

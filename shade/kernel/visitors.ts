@@ -1,7 +1,7 @@
 import type { ServiceContext } from './context.ts'
 
 /*
- * Visitors without knowing who they are (decision 0018 point 3, batch ES3): a key for an IP address that is only good
+ * Visitors without knowing who they are (decision 0017 point 3, batch ES3): a key for an IP address that is only good
  * for one purpose, and whether a user agent is a bot. Core, analytics, the shop and bookings each needed them
  * and had written their own (a tag's primary language is in `languages.ts`).
  */

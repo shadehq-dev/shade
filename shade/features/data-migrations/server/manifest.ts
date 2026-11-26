@@ -9,7 +9,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2), by short name: work on its stored
+     * The plugin's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), by short name: work on its stored
      * data done once on the worker, a batch at a time, such as filling a column its migration added. Trusted plugins
      * only. The admin calls them background tasks.
      * `dataMigrations: { prices: { version: 1, run: async (ctx, { cursor, signal }) => ({ cursor, done, processed, total }) } }`;
@@ -17,8 +17,8 @@ declare module '../../../kernel/plugins/define' {
      */
     dataMigrations?: Readonly<Record<string, DataMigration>>
     /**
-     * The plugin's own data migrations that must be done before this version runs (decision 0002 point 6.1; decision
-     * 0049 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
+     * The plugin's own data migrations that must be done before this version runs (decision 0004 point 6.1; decision
+     * 0002 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
      * `prices` copied. Installing the package is refused, and the API leaves it out at start, until that migration is
      * done at that version or a later one; a first install has nothing to wait for. Written into the signed package by
      * `shade-plugin build`. Trusted plugins only.

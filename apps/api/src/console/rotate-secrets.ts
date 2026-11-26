@@ -1,5 +1,5 @@
 /**
- * Seals everything SHADE keeps sealed with APP_SECRET again with the current one (decision 0003 point 12): the step
+ * Seals everything SHADE keeps sealed with APP_SECRET again with the current one (decision 0007 point 12): the step
  * after a new APP_SECRET, so the old one can leave APP_SECRET_PREVIOUS.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/rotate-secrets.mjs`), with

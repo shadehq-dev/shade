@@ -6,7 +6,7 @@ import { derivedKey, storedDerivedKey } from '../../providers/server/index.ts'
 import { emailObjections } from './email.sql.ts'
 
 /*
- * An erased person's objection to list mail (GDPR Art. 21(3); decision 0010 point 31.6, decision 0018 point 3).
+ * An erased person's objection to list mail (GDPR Art. 21(3); decision 0013 point 24.6, decision 0017 point 3).
  * Erasing a person removes their subscriptions, and with them the record that they left. So that no list mails them
  * again through an import, erasing someone who had unsubscribed or complained keeps one row: a keyed hash of the
  * normalised address, nothing else. It is checked before every bulk send and on every import, and lifted only when the

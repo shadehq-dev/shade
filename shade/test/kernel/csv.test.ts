@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { csvCell, CsvSyntaxError, parseCsv } from '../../kernel/csv.ts'
 
-describe('CSV (decision 0005 point 15)', () => {
+describe('CSV (decision 0008 point 15)', () => {
   it('reads back what csvCell writes, formula guard and quotes included', () => {
     const values = ['plain', '=SUM(1)', '-5', 'a,b', 'say "hi"', 'two\nlines']
     const text = `${values.map(csvCell).join(',')}\r\n`

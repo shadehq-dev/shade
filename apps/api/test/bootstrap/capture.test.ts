@@ -10,10 +10,10 @@ import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
+ * The capture points of the API process (decision 0018), each on a real runtime whose error log is a test database:
  * what fails ends up in the log with its source.
  */
-describe('where the API catches what fails (decision 0019)', () => {
+describe('where the API catches what fails (decision 0018)', () => {
   let test: TestDatabase
   let runtime: Runtime
   let captured: ReturnType<typeof captureLog>

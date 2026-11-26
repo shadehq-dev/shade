@@ -4,7 +4,7 @@ import { openApiJson } from '../../src/console/openapi.ts'
 import { apiContractOf, CONTRACT_FILE, contractChanges, contractMessage, type ApiContract } from '../../src/http/api-contract.ts'
 
 /*
- * The versioned API's promise (decision 0004 points 15 and 16): a breaking change to /api/v1 comes as /api/v2. The
+ * The versioned API's promise (decision 0003 points 15 and 16): a breaking change to /api/v1 comes as /api/v2. The
  * committed snapshot, `api-contract.json`, is compared with the document today's routes build; the rules are tried on
  * small documents of their own first.
  */
@@ -50,7 +50,7 @@ const submitSchema = (document: { paths: Record<string, Record<string, Json>> })
 const answerSchema = (document: { paths: Record<string, Record<string, Json>> }) =>
   ((document.paths[LIST]!.get!.responses as Record<string, Json>)['2XX']!.content as Record<string, { schema: Json & { properties: Record<string, Json>, required: string[] } }>)['application/json']!.schema
 
-describe('the API contract (decision 0004 points 15 and 16)', () => {
+describe('the API contract (decision 0003 points 15 and 16)', () => {
   it('keeps what a client relies on and leaves out words: summaries, descriptions and tags', () => {
     const contract = apiContractOf(base())
     expect(Object.keys(contract.operations)).toEqual([`POST ${SUBMIT}`, `GET ${LIST}`])

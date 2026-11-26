@@ -5,7 +5,7 @@ import { idColumn, notTrashed } from './entry-rows.ts'
 import { column, resolveModel } from './model.ts'
 
 /*
- * What other parts ask the collections engine about a collection's entries without reading its table (decision 0004 point 20,
+ * What other parts ask the collections engine about a collection's entries without reading its table (decision 0003 point 20,
  * point 2): that they exist, their title and which version is published. Read with a database alone, for checks and
  * lists that every caller made its own permission check for first.
  */

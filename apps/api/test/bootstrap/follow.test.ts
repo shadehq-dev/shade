@@ -174,7 +174,7 @@ describe('followChanges', () => {
       expect(reload).toHaveBeenCalledWith({ action: 'the 60-second safety re-read of the plugins' })
     })
 
-    it('makes good a content clear of the plugins\' cache owed while Redis was down every 5 seconds, until it can (decision 0003 point 3)', async () => {
+    it('makes good a content clear of the plugins\' cache owed while Redis was down every 5 seconds, until it can (decision 0007 point 3)', async () => {
       await start()
       reads.settleContentClears.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
       await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)

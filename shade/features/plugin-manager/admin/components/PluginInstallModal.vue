@@ -4,7 +4,7 @@ import { acceptedCapabilities, optionalSwitches, type InstallConsent } from '../
 import { pluginUseText } from '../../shared/packages'
 
 /**
- * The one install screen (decision 0008 point 2; batch B4b of decision 0049 point 7), for every way a plugin arrives:
+ * The one install screen (decision 0011 point 12; batch B4b of decision 0002 point 7), for every way a plugin arrives:
  * a server package signed by a trusted key, one an admin approves, and a sandbox package. In one order: the plugin and
  * who vouches for it, what trusting it means, its capabilities generated from its declaration with what an update
  * newly asks for marked and a switch for each optional one, what its own actor may do, what it builds on, where it
@@ -61,19 +61,19 @@ const confirmLabel = computed(() => {
 const confirmed = computed(() => byName.value ? typedName.value.trim() === props.consent?.name : agreed.value)
 const canConfirm = computed(() => !!props.consent && !props.consent.capabilities.refused.length && props.ready && confirmed.value)
 
-/** What a granted action lets the plugin do, in plain words (decision 0008); a collection by its name when known. */
+/** What a granted action lets the plugin do, in plain words (decision 0011); a collection by its name when known. */
 const collections = useCollections()
 function useWords(action: string): string {
   const { key, params } = pluginUseText(action)
   const words = t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
-  // Another plugin's shared collection (decision 0009): the consent names that plugin too.
+  // Another plugin's shared collection (decision 0012): the consent names that plugin too.
   const shared = params.collection ? props.consent?.sharedUses.find(use => use.collection === params.collection) : undefined
   return shared ? `${words} ${t('pluginManager.packages.consent.uses.sharedBy', { plugin: shared.plugin })}` : words
 }
 const isNewUse = (use: string) => update.value && !!props.consent?.newUses.includes(use)
-/** The shared collections of a required plugin this one uses, by their names when known (decision 0009). */
+/** The shared collections of a required plugin this one uses, by their names when known (decision 0012). */
 const sharedOf = (plugin: string) => (props.consent?.sharedUses ?? []).filter(use => use.plugin === plugin).map(use => collections.bySlug.get(use.collection)?.labels.plural ?? use.collection)
-/** Where it shows in the admin besides its pages, in the screen's order (decision 0009). */
+/** Where it shows in the admin besides its pages, in the screen's order (decision 0012). */
 const placeKinds = computed(() => ADMIN_PLACE_KINDS.filter(kind => props.consent?.adminPlaces?.[kind]?.length))
 const isNewPlace = (kind: AdminPlaceKind, name: string) => update.value && !!props.consent?.newAdminPlaces[kind]?.includes(name)
 /** A panel's collection by its name when known; widgets and sections by their ids. */
@@ -143,7 +143,7 @@ function confirm() {
         <slot name="notice" />
 
         <template v-if="consent">
-          <!-- Who vouches for it (decision 0007): a signature says who made it, an approval who checked it; neither says what it may do. -->
+          <!-- Who vouches for it (decision 0011): a signature says who made it, an approval who checked it; neither says what it may do. -->
           <UAlert
             :color="consent.signer.status === 'trusted' || consent.signer.status === 'approval' ? 'success' : 'warning'"
             variant="subtle"
@@ -161,7 +161,7 @@ function confirm() {
           <p v-if="consent.replacesDevelopment" class="text-muted">
             {{ t('pluginManager.install.replacesDevelopment') }}
           </p>
-          <!-- What trusting it means: one line for each kind of plugin (decision 0007). -->
+          <!-- What trusting it means: one line for each kind of plugin (decision 0011). -->
           <UAlert
             v-if="trusted"
             color="error"
@@ -173,7 +173,7 @@ function confirm() {
 
           <slot name="checks" />
 
-          <!-- Generated from its capabilities declaration (decision 0008): a switch for each optional capability. -->
+          <!-- Generated from its capabilities declaration (decision 0011): a switch for each optional capability. -->
           <CapabilityConsentList
             v-model:on="optionalOn"
             :consent="consent.capabilities"
@@ -185,7 +185,7 @@ function confirm() {
             {{ t('pluginManager.install.never') }}
           </p>
 
-          <!-- What its own actor may do with core's actions (decision 0008 point 4): not a capability, worded per action. -->
+          <!-- What its own actor may do with core's actions (decision 0011 point 14): not a capability, worded per action. -->
           <div v-if="consent.uses.length" data-testid="plugin-install-uses">
             <p class="text-muted">
               {{ t('pluginManager.install.usesTitle') }}

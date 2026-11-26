@@ -3,7 +3,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 
 /**
- * Counts a request to the content API or the account API for the instance's monthly count (decision 0002 point 17.5): one
+ * Counts a request to the content API or the account API for the instance's monthly count (decision 0004 point 15.5): one
  * counter per hour in Redis, added to Postgres by the worker. Counted only, never refused, and never waited for.
  */
 export function countRequests(): MiddlewareHandler<AppEnv> {

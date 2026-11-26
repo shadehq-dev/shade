@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /*
- * Accounts (decisions 0006, 0011): people sign up on the site (customers, members). Off until an admin
+ * Accounts (decisions 0010, 0009): people sign up on the site (customers, members). Off until an admin
  * switches them on; they need email for confirming addresses and resetting passwords.
  */
 
@@ -19,7 +19,7 @@ export type Account = z.infer<typeof Account>
 
 export const AccountSettings = z.object({
   enabled: z.boolean(),
-  /** Accounts may start organisations of their own from the site (decision 0054); off: only the team starts them. */
+  /** Accounts may start organisations of their own from the site (decision 0009); off: only the team starts them. */
   createOrganisations: z.boolean().default(false)
 })
 export type AccountSettings = z.infer<typeof AccountSettings>
@@ -31,7 +31,7 @@ export interface AccountSettingsView extends AccountSettings {
 }
 
 /**
- * What an admin may change for an account: a typo in the name. Never the address's confirmation (decision 0006): that
+ * What an admin may change for an account: a typo in the name. Never the address's confirmation (decision 0010): that
  * would confirm whatever password the account has, whoever chose it; the admin sends a link to choose a password
  * instead. Anything else, `emailVerified` included, is refused.
  */
@@ -41,7 +41,7 @@ export const UpdateAccountInput = z.strictObject({
 export type UpdateAccountInput = z.infer<typeof UpdateAccountInput>
 
 /**
- * Confirming an address (decision 0006): the token from the confirmation email and the password the account was
+ * Confirming an address (decision 0010): the token from the confirmation email and the password the account was
  * created with. Following the link alone confirms nothing, so a mail scanner opening it, or someone who signed up with
  * another person's address, never gets a confirmed account.
  */
@@ -52,7 +52,7 @@ export const ConfirmAccountAddressInput = z.object({
 export type ConfirmAccountAddressInput = z.infer<typeof ConfirmAccountAddressInput>
 
 /*
- * The account API's sign-in routes (decision 0006; routes/account.ts): SHADE's own shapes, whatever signs accounts in. A refusal
+ * The account API's sign-in routes (decision 0010; routes/account.ts): SHADE's own shapes, whatever signs accounts in. A refusal
  * is SHADE's error body (`{ error: { code, key } }`): `accounts.errors.passwordWrong`, `accounts.errors.notConfirmed`,
  * `accounts.errors.passwordLength`, `accounts.errors.linkExpired`, `limits.errors.accounts`.
  */

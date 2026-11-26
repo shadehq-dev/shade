@@ -3,11 +3,11 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Each core feature's health and fault boundary (decision 0004 point 20.6), and the outside services SHADE stopped calling
-for a while (decision 0019 point 13.10). A feature of its own since 15 November 2026 (it was in the plugin manager;
-decision 0049, batch S2), in the foundation layer. It has no tables: it reads the feature switches through settings,
+Each core feature's health and fault boundary (decision 0003 point 20.6), and the outside services SHADE stopped calling
+for a while (decision 0018 point 13.10). A feature of its own since 15 November 2026 (it was in the plugin manager;
+decision 0002, batch S2), in the foundation layer. It has no tables: it reads the feature switches through settings,
 failed jobs through the queue and errors through the error log, and keeps a stretch of trouble in Redis. Each plugin's
-health stays in the plugin manager (`features/plugin-manager/server/health.ts`, decision 0010 point 23), which measures
+health stays in the plugin manager (`features/plugin-manager/server/health.ts`, decision 0013 point 19), which measures
 with this feature's thresholds. The feature switches stay in settings (`features/settings/server/features.ts`).
 
 ## Code

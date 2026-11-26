@@ -12,7 +12,7 @@ export interface AccessibleOptions {
 }
 
 /**
- * Checks the page against WCAG 2.1 A and AA with axe (decision 0016 point 10) and fails on any violation, with a
+ * Checks the page against WCAG 2.1 A and AA with axe (decision 0015 point 44) and fails on any violation, with a
  * readable list of what is wrong: the rule, its impact, how many elements, the first few selectors and why.
  */
 export async function expectAccessible(page: Page, options: AccessibleOptions = {}): Promise<void> {

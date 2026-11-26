@@ -3,7 +3,7 @@ import type { AccountRoleOption, AccountRoleGrant } from '../../shared/roles'
 import type { Account } from '../../shared/accounts'
 
 /**
- * An account's roles (decision 0011): the roles plugins declare, given and taken by admins (`accounts.roles`). A
+ * An account's roles (decision 0009): the roles plugins declare, given and taken by admins (`accounts.roles`). A
  * role with a scope is given for one of its rows (a location, a team); a role whose members give roles themselves
  * says so, since giving it raises a security alert. Taking one away counts at once, on the account's next request.
  */

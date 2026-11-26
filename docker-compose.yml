@@ -1,11 +1,11 @@
-# Local development only: Postgres and Redis (decision 0003). SHADE and the site run on the host via `pnpm dev`.
+# Local development only: Postgres and Redis (decision 0007). SHADE and the site run on the host via `pnpm dev`.
 # - `postgres`: the development database (`pnpm dev` starts it), kept in a volume.
 # - `postgres-test`: the tests' server (scripts/test-database.mjs starts it): throwaway databases only, in memory.
 # - `redis`: the development Redis (`pnpm dev` starts it; REDIS_URL=redis://:shade@localhost:6379 in .env).
 # - `redis-test`: the tests' Redis (scripts/test-redis.mjs starts it): one database per test slot, nothing on disk.
 # Both Redis keep the deployment template's settings (deploy/compose.yml): a password, `noeviction` (a full Redis
 # refuses writes instead of dropping a lease) and no persistence (it holds only work in flight). The server is Valkey
-# (BSD-licensed, speaks the Redis protocol; decision 0003); "Redis" stays the name of the role.
+# (BSD-licensed, speaks the Redis protocol; decision 0007); "Redis" stays the name of the role.
 services:
   postgres:
     image: postgres:18-alpine

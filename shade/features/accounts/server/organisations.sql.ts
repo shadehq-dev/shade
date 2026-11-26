@@ -6,7 +6,7 @@ import type { OrganisationId } from '../../../kernel/identity/ids.ts'
 import { accounts } from './accounts.sql.ts'
 
 /*
- * Organisations (decision 0054): accounts bundled together, a customer company, club or school of the instance's business.
+ * Organisations (decision 0009): accounts bundled together, a customer company, club or school of the instance's business.
  * Never a tenant: it has a name and members, nothing of its own outside plugins' tables.
  */
 
@@ -19,7 +19,7 @@ export const organisations = pgTable('organisations', {
 })
 
 /**
- * Who belongs to an organisation, and their place in it (decision 0054 point 3): `owner`, `manager` or `member`, shown as
+ * Who belongs to an organisation, and their place in it (decision 0009 point 23): `owner`, `manager` or `member`, shown as
  * the Membership. An organisation with members always has an owner. Personal data of the account: found, exported and
  * erased with it. `created_at` is when they joined: the longest-standing manager, else member, becomes owner when the
  * last owner's account goes.
@@ -37,7 +37,7 @@ export const organisationMembers = pgTable('organisation_members', {
 ])
 
 /**
- * An invitation to join (decision 0054 point 4): an address and the Membership it gives, valid for 7 days. Its link is a
+ * An invitation to join (decision 0009 point 24): an address and the Membership it gives, valid for 7 days. Its link is a
  * signed link of core's (`organisation-invite`, the invite's id as its subject). One open invite per address and
  * organisation: inviting again replaces it, and its old link stops working.
  */

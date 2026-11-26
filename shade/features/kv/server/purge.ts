@@ -8,7 +8,7 @@ import { pluginKvData } from './kv.sql.ts'
 import { ADMIN_KV_PREFIX } from './admin-values.ts'
 
 /*
- * kv's purge (decision 0018; plugin platform design §3.6): a core schedule on the worker container role deletes the
+ * kv's purge (decision 0017; plugin platform design §3.6): a core schedule on the worker container role deletes the
  * keys that expired (`set(…, { ttlMs })`). The keys of each plugin whose kv declares a retention kind
  * (`capabilities.kv.data.retention`), not written within that kind's period (by `updated_at`), go with retention's own
  * purge, also while the plugin is off: switching off keeps the data, so its period still applies.

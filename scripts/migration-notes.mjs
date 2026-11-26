@@ -1,7 +1,7 @@
 // What core's migrations say about themselves (`pnpm migrations:notes`; shade/kernel/db/migrations/README.md, "Adding
 // one"): every migration starts with a comment (its first lines start with `--`) and has a row in the README's table,
 // and, from 0.1.0 on, one that renames a table or a column names its test in that row ("Tested in `<test file>`"), a
-// file that exists. Until 0.1.0 a rename is a plain generated migration with no test on data (decision 0002 point 6).
+// file that exists. Until 0.1.0 a rename is a plain generated migration with no test on data (decision 0004 point 6).
 // The workspace's `pnpm migrations:check` runs the migrations themselves. test/scripts/migration-notes.test.ts runs this
 // over core's migrations as they are.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

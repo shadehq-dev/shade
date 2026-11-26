@@ -5,7 +5,7 @@ import { registerErrorForwarder, unregisterErrorForwarder, type ErrorForwardAnsw
 import { burst, registerAlertRule, unregisterPluginAlertRule } from './alerts.ts'
 import type { AlertRuleText } from '../shared/errors.ts'
 
-/** What a trusted plugin offers to forward errors (decision 0019 point 11.5): one plugin per instance. */
+/** What a trusted plugin offers to forward errors (decision 0018 point 11.5): one plugin per instance. */
 export interface PluginErrorForwarding {
   /**
    * Called for each error stored, with a time limit of 5 seconds, before core sends it itself. Send the scrubbed error

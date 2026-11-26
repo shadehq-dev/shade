@@ -103,7 +103,7 @@ async function toggle(version: VersionSummary) {
   }
 }
 
-/** An outlined part as its plugin names it (decision 0004 point 19: by its key when the admin has it). */
+/** An outlined part as its plugin names it (decision 0003 point 19: by its key when the admin has it). */
 const labelOf = (part: ValueChange) => keyedServerMessage(part.label.message, part.label)
 
 async function restore(version: VersionSummary) {

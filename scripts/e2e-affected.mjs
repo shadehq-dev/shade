@@ -35,9 +35,9 @@ export const FEATURE_SPECS = {
   'backups': ['backups', 'take-data', 'maintenance'],
   'cache': [],
   'consent': ['privacy'],
-  // Codes and signed links (decision 0055 point 7.8): no screen; appointments' links are tested in its own suite.
+  // Codes and signed links (decision 0002 point 21.8): no screen; appointments' links are tested in its own suite.
   'codes': [],
-  // Contacts (decision 0053 point 6): privacy finds and erases by them; the People screen has no spec of its own yet.
+  // Contacts (decision 0002 point 24): privacy finds and erases by them; the People screen has no spec of its own yet.
   'contacts': ['privacy'],
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists'],
@@ -45,29 +45,29 @@ export const FEATURE_SPECS = {
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
   'errors': ['errors', 'outside-services'],
-  // The event bus (decision 0051): entries emit its first events.
+  // The event bus (decision 0014): entries emit its first events.
   'events': ['entries', 'trash'],
   'files': ['plugins-processes'],
-  // Fiscal records (decision 0055 point 7.9): no screen; the Personal data screen lists them, and retention's purges them.
+  // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
   'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
-  // Holds (decision 0055 point 7.5): no screen; commerce's checkout uses them.
+  // Holds (decision 0002 point 21.5): no screen; commerce's checkout uses them.
   'holds': [],
-  // Time rules (decision 0055 point 7.4): the opening-hours field, on appointments' screen.
+  // Time rules (decision 0002 point 21.4): the opening-hours field, on appointments' screen.
   'time-rules': [],
   'instance-export': ['take-data'],
   'kv': ['plugins-untrusted'],
-  // The lifecycle guard (decision 0055 point 7.10): a helper with no screen; plugins' tests cover its accounts.
+  // The lifecycle guard (decision 0002 point 21.10): a helper with no screen; plugins' tests cover its accounts.
   'lifecycle': [],
   'limits': ['usage'],
   'locations': ['locations'],
   'media': ['media', 'trash'],
-  // The mailing lists (decision 0055 point 7.1): the Lists screen and the newsletter fixture's flow.
+  // The mailing lists (decision 0002 point 21.1): the Lists screen and the newsletter fixture's flow.
   'mailing-lists': ['email-lists'],
-  // Money (decision 0055 point 7.2): its unit tests cover it; the money field shows it in lists.
+  // Money (decision 0002 point 21.2): its unit tests cover it; the money field shows it in lists.
   'money': ['entries', 'lists'],
   'notify': ['visitor-account-routes'],
-  // Numbering (decision 0055 point 7.7): no screen; commerce's checkout and invoices use it.
+  // Numbering (decision 0002 point 21.7): no screen; commerce's checkout and invoices use it.
   'numbering': [],
   'paths': ['entries', 'frontends'],
   'plugin-manager': ['plugin-setup', 'plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
@@ -86,16 +86,16 @@ export const FEATURE_SPECS = {
   // tokens, the programs' tokens and the dialog that takes a copy of the instance's data (`TakeDataModal`).
   'team': ['team', 'team-profile', 'tokens', 'token-calls', 'programs', 'take-data', 'audit-export'],
   // Accounts sign in on the site (FULL below too); a targeted batch runs their screens, their roles and routes, the
-  // organisations they belong to (decision 0054) and the personal data they leave.
+  // organisations they belong to (decision 0009) and the personal data they leave.
   'accounts': ['visitor-accounts', 'visitor-account-roles', 'visitor-account-routes', 'organisations', 'privacy'],
-  // Terms acceptance (decision 0055 point 7.11): no screen; the Personal data screen lists them, retention purges them.
+  // Terms acceptance (decision 0002 point 21.11): no screen; the Personal data screen lists them, retention purges them.
   'terms': ['privacy', 'retention'],
-  // Tax (decision 0055 point 7.6): the VAT rates screen.
+  // Tax (decision 0002 point 21.6): the VAT rates screen.
   'tax': ['vat-rates'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
   'webhooks': ['webhooks'],
-  // Channels (decision 0056): the team's chats.
+  // Channels (decision 0013): the team's chats.
   'channels': ['channels']
 }
 
@@ -252,8 +252,8 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       SVG_SPECS.forEach(name => picked.add(name))
       continue
     }
-    // Core's texts for visitors (decision 0018; ES2): the consent banner and the site show them (the renderers' own
-    // browser tests are shade-frontend's, decision 0020 point 5.6).
+    // Core's texts for visitors (decision 0017; ES2): the consent banner and the site show them (the renderers' own
+    // browser tests are shade-frontend's, decision 0016 point 12.6).
     if (/^shade\/locales\/[^/]+\.json$/.test(file)) {
       picked.add('privacy')
       site = true

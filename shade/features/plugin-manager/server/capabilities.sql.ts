@@ -3,7 +3,7 @@ import { check, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzl
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * Each plugin's capabilities on this instance (decision 0008): active, or skipped with the reason, and what was agreed
+ * Each plugin's capabilities on this instance (decision 0011): active, or skipped with the reason, and what was agreed
  * to. Scaffold (plugin platform, Phase 3): nothing reads or writes it yet.
  */
 export const pluginCapabilities = pgTable('plugin_capabilities', {

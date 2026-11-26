@@ -3,7 +3,7 @@ import { freeConnectionSlot, type ConnectionStatus, type ProcessThread, type Pro
 import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread.ts'
 
 /*
- * The process supervisor's worker threads (decision 0010 point 16; plugin platform design §4.4): one
+ * The process supervisor's worker threads (decision 0013 point 12; plugin platform design §4.4): one
  * `node:worker_threads` Worker per process, with a V8 heap limit, heartbeats over its `MessagePort`, a graceful stop
  * (`stop` posted: the thread aborts the process's signal) and a hard `terminate`, which stops even a busy loop. The
  * thread gets its config values in `workerData` and no environment: `config.ts` stays the only reader of it.
@@ -41,7 +41,7 @@ function describeError(error: unknown, memoryMb: number): string {
   return String(error).slice(0, ERROR_MAX)
 }
 
-/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0010 point 28.3). */
+/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0014 point 13.3). */
 const CONNECTION_SLOTS = 32
 
 /** A `ThreadFactory` on `node:worker_threads`. */

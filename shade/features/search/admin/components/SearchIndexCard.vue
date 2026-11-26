@@ -2,7 +2,7 @@
 import type { SearchRebuildStatus } from '../../shared'
 
 /**
- * On the Settings screen, for admins (`settings.update`) while search is on (decision 0005 point 12.4): building the search
+ * On the Settings screen, for admins (`settings.update`) while search is on (decision 0008 point 12.4): building the search
  * index again. The button queues a build of every collection (POST /api/search/rebuild, audited); the worker runs it a
  * page at a time, so the card looks again every few seconds and shows how many entries it indexed until it is done.
  */

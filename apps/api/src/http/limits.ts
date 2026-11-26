@@ -9,7 +9,7 @@ const QUARTER_HOUR = 15 * MINUTE
 const HOUR = 60 * MINUTE
 
 export const LIMITS = {
-  // ── The team's sign-in (routes/api.ts, controllers/auth.ts; decision 0006) ──
+  // ── The team's sign-in (routes/api.ts, controllers/auth.ts; decision 0010) ──
   /** Sign-in and its steps, per IP: 10 a quarter hour. */
   teamSignIn: { limit: 10, windowMs: QUARTER_HOUR, key: 'ip', audit: 'admin' },
   /**
@@ -20,7 +20,7 @@ export const LIMITS = {
   /** Reset emails per account: 3 an hour (flooding one inbox). */
   teamResetAccount: { limit: 3, windowMs: HOUR },
 
-  // ── Accounts on the frontends (routes/account.ts, controllers/accounts.ts; decisions 0006, 0011) ──
+  // ── Accounts on the frontends (routes/account.ts, controllers/accounts.ts; decisions 0010, 0009) ──
   /** Reading Better Auth's endpoints (the session), per IP. */
   accountAuthRead: { limit: 120, windowMs: MINUTE, key: 'ip', name: 'account.auth.read' },
   /** Changing anything through them (sign-in, sign-up, resets), per IP and action. */
@@ -37,7 +37,7 @@ export const LIMITS = {
   accountConfirmLink: { name: 'account.confirm-link', limit: 10, windowMs: QUARTER_HOUR, audit: 'api' },
   /** A user's own data as JSON, per IP. */
   accountData: { limit: 10, windowMs: HOUR, key: 'ip', name: 'account.data' },
-  /** Reading the signed-in account's organisations (decision 0054), per IP. */
+  /** Reading the signed-in account's organisations (decision 0009), per IP. */
   accountOrganisationsRead: { limit: 120, windowMs: MINUTE, key: 'ip', name: 'account.organisations.read' },
   /** Changing them (starting, inviting, members), per IP; invitations have their own limits per organisation and inviter. */
   accountOrganisationsWrite: { limit: 30, windowMs: MINUTE, key: 'ip', name: 'account.organisations.write', audit: 'api' },
@@ -45,13 +45,13 @@ export const LIMITS = {
   // ── Visitors and providers (routes/account.ts) ──
   /** Browser errors from the site's own pages, per IP. */
   siteErrors: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'errors.report' },
-  /** Consent receipts from the site's banner (decision 0018 point 6), per IP: 20 choices in ten minutes. */
+  /** Consent receipts from the site's banner (decision 0017 point 6), per IP: 20 choices in ten minutes. */
   consentReceipt: { limit: 20, windowMs: 10 * MINUTE, key: 'ip', name: 'consent.receipt' },
-  /** Opening a signed link (decision 0055 point 7.8), per IP: SHADE's page or a frontend's peek. */
+  /** Opening a signed link (decision 0002 point 21.8), per IP: SHADE's page or a frontend's peek. */
   linkView: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'links.view' },
   /** Using a signed link, per IP. */
   linkUse: { limit: 10, windowMs: 10 * MINUTE, key: 'ip', name: 'links.use' },
-  // Brevo's bounce webhook (decision 0010 point 29): far above what bounces need, so a flood never reaches Brevo's API.
+  // Brevo's bounce webhook (decision 0013 point 22): far above what bounces need, so a flood never reaches Brevo's API.
   emailEvents: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'email.events' },
 
   // ── The team's tools ──
@@ -62,9 +62,9 @@ export const LIMITS = {
    * per tab, so a few tabs fit and a script can't churn the cache.
    */
   entryPresence: { limit: 30, windowMs: MINUTE, name: 'entries.presence' },
-  /** The content API's search, per token (routes/content.ts; decision 0005 point 12.5). */
+  /** The content API's search, per token (routes/content.ts; decision 0008 point 12.5). */
   contentSearch: { limit: 120, windowMs: MINUTE, key: 'token', name: 'content.search' },
-  /** A core frontend's builder reporting a build, per token (routes/api.ts; decision 0017 point 11.2), as the website's. */
+  /** A core frontend's builder reporting a build, per token (routes/api.ts; decision 0016 point 11.2), as the website's. */
   buildReport: { limit: 30, windowMs: MINUTE, key: 'token', name: 'frontends.build-report' },
   /** MCP, per token (routes/mcp.ts). */
   mcp: { limit: 120, windowMs: MINUTE, key: 'token', name: 'mcp' }

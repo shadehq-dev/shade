@@ -4,7 +4,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * An admin's tighter limit on a plugin's calls out (decision 0008 point 3): calls a minute to each host, at most the
+ * An admin's tighter limit on a plugin's calls out (decision 0011 point 13): calls a minute to each host, at most the
  * default. No row: the plugin's own declared limit, or the default.
  */
 export const pluginOutboundLimits = pgTable('plugin_outbound_limits', {

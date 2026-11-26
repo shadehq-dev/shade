@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ListQuery } from '../../../kernel/common.ts'
 
 /*
- * The error log and security alerts (decision 0019): browser-safe types and input schemas, for the API, the admin's
+ * The error log and security alerts (decision 0018): browser-safe types and input schemas, for the API, the admin's
  * Errors screen and the site's error reports.
  */
 
@@ -12,11 +12,11 @@ import { ListQuery } from '../../../kernel/common.ts'
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 
-/** Who wrote an error's sample: SHADE's own code, or a browser (decision 0019). */
+/** Who wrote an error's sample: SHADE's own code, or a browser (decision 0018). */
 export type ErrorAuthor = 'server' | 'browser'
 
 /**
- * How bad it is (decision 0019 point 2): `error`, something failed (the default, and every group before levels); or
+ * How bad it is (decision 0018 point 2): `error`, something failed (the default, and every group before levels); or
  * `warning`, something went wrong that the work around it survived (a courtesy message that could not go out). A
  * warning is listed and counted like an error, never fires the `new-error` alert and never makes a plugin unhealthy.
  */
@@ -28,7 +28,7 @@ export type ErrorLevel = z.infer<typeof ErrorLevel>
 export interface ErrorGroup {
   id: string
   source: ErrorSource
-  /** `error` or `warning` (decision 0019 point 2). */
+  /** `error` or `warning` (decision 0018 point 2). */
   level: ErrorLevel
   /** The plugin whose code failed (a subscription, a job, a sandbox), when it was one. */
   plugin: string | null
@@ -36,8 +36,8 @@ export interface ErrorGroup {
   scope: string | null
   /**
    * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
-   * an editor's browser (decision 0019). A browser's name, message and stack are its text, or an attacker's: a
-   * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0019).
+   * an editor's browser (decision 0018). A browser's name, message and stack are its text, or an attacker's: a
+   * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0018).
    */
   reported: ErrorAuthor
   name: string
@@ -100,13 +100,13 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
-/** The places of the admin a plugin's screen parts fill (decision 0009), each in an error boundary of its own. */
+/** The places of the admin a plugin's screen parts fill (decision 0012), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const
 export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
  * What the admin reports when a plugin's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/plugin-parts`, decision 0019): which part of which plugin, the error, and the admin's
+ * browser (`POST /api/errors/plugin-parts`, decision 0018): which part of which plugin, the error, and the admin's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
 export const PluginPartErrorInput = z.object({
@@ -162,7 +162,7 @@ export interface SecurityAlert {
 }
 
 /**
- * Whether background work runs (decision 0002 point 3, decision 0019): the worker container role writes a heartbeat;
+ * Whether background work runs (decision 0004 point 3, decision 0018): the worker container role writes a heartbeat;
  * without one for two minutes, every admin screen says so. The details are for those who read the error log.
  */
 export interface BackgroundWorkStatus {

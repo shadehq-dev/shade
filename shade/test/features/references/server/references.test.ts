@@ -5,7 +5,7 @@ import { findMediaUsers, hasContent, referenceSources, registerContentCheck, reg
 const db = {} as DbOrTx
 const user = (collection: string, id: string): MediaUser => ({ collection, id, title: id, in: ['latest'], locations: ['image'] })
 
-describe('references (decision 0004)', () => {
+describe('references (decision 0003)', () => {
   it('gathers every answer, and a name registered again replaces its answer', async () => {
     registerMediaUsers('test-a', async (_db, id) => id === 'm1' ? [user('posts', 'p1')] : [])
     registerMediaUsers('test-b', async () => [user('team', 't1')])

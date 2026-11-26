@@ -18,7 +18,7 @@ const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boole
 /** Who may read a collection's entries: its own read action (`collections.<slug>.read`, pages too). */
 const readAction = (slug: string) => `collections.${slug}.read` as never
 
-/** The versioned collections this actor may read (decision 0012 point 14: every one, not only pages). */
+/** The versioned collections this actor may read (decision editorial:0001 point 10: every one, not only pages). */
 function readable(ctx: ServiceContext, only?: string): Model[] {
   return listCollections()
     .map(collection => resolveModel(collection.slug))
@@ -52,7 +52,7 @@ function partsOf(model: Model) {
 /** One collection's AI changes matching `conditions`, newest first, at most `limit`. */
 async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[], limit: number): Promise<{ items: AiChange[], total: number }> {
   const parts = partsOf(model)
-  // An entry in the trash has nothing to publish or revert until it is restored (decision 0005 point 14).
+  // An entry in the trash has nothing to publish or revert until it is restored (decision 0008 point 14).
   const where = and(writtenByAi(model.slug, parts.id), notInTrash(model.slug, parts.mainId), ...conditions)
   const query = ctx.db
     .select({
@@ -104,7 +104,7 @@ function pending(model: Model): SQL[] {
 /**
  * Entries changed through MCP, newest first: versions an AI account wrote (recorded when they were saved, whatever
  * role the author has now), in every versioned collection the reader may read (pages, posts, a plugin's; decision
- * 0012 point 14).
+ * editorial:0001 point 10).
  * - Permission: `content.read`; each collection also needs its own read action.
  * - Filters: `collection`, `entryId`, `pendingOnly` (nobody published it yet: still the entry's latest version, and
  *   not published — a person publishing it counts as a review).

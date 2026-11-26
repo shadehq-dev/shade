@@ -4,12 +4,12 @@ import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { AdminPartKind } from '../../errors/shared/index.ts'
 
 /*
- * The admin's parts of the plugins this process loaded (decision 0009), for what the server checks of them. The
+ * The admin's parts of the plugins this process loaded (decision 0012), for what the server checks of them. The
  * admin shows them; the server only needs to know which exist.
  */
 
 /**
- * The origins the admin may frame for the plugins that are on (`adminFrames`, decision 0013): each an
+ * The origins the admin may frame for the plugins that are on (`adminFrames`, decision 0012): each an
  * `http(s)://host[:port]` origin, at most 10 per plugin; a plugin whose answer fails or is not an origin adds nothing.
  */
 export async function adminFrameOrigins(ctx: ServiceContext): Promise<string[]> {
@@ -31,7 +31,7 @@ export async function adminFrameOrigins(ctx: ServiceContext): Promise<string[]> 
 /**
  * Whether a trusted plugin that is on has this dashboard widget, entry panel, contact or organisation panel, settings section, entry action or chip:
  * the error log takes reports of those parts only (`reportPluginPartError`). The admin shows no part of a plugin that
- * is off, so a report of one is made up. Untrusted plugins have none (decision 0007).
+ * is off, so a report of one is made up. Untrusted plugins have none (decision 0011).
  */
 export function pluginHasAdminPart(plugin: string, part: AdminPartKind, id: string): boolean {
   if (isUntrustedPlugin(plugin) || !isPluginOn(plugin)) return false

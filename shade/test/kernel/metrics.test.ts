@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MetricsRegistry } from '../../kernel/metrics.ts'
 
 /*
- * The metrics registry (decision 0019 point 11.4): the Prometheus text format (0.0.4), labels from fixed sets only, and
+ * The metrics registry (decision 0018 point 11.4): the Prometheus text format (0.0.4), labels from fixed sets only, and
  * collectors that run at the scrape within a time limit.
  */
 

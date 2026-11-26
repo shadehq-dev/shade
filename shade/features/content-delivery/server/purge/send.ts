@@ -3,10 +3,10 @@ import { webhookVerdict } from '../../../../kernel/post-webhook.ts'
 import type { PurgeError } from '../../shared/purge-targets.ts'
 
 /*
- * One call of a purge driver to its CDN or purge webhook (decision 0017 point 11.7), through `guardedFetch` under the
+ * One call of a purge driver to its CDN or purge webhook (decision 0016 point 11.7), through `guardedFetch` under the
  * outbound rules build hooks and webhooks follow (`kernel/post-webhook.ts`): https only, every address public, the
  * connection pinned to the address checked, no redirect followed, 10 seconds, through content delivery's breaker for the
- * host (decision 0019 point 13). What is kept of a failure is SHADE's own word for it and the status, never the
+ * host (decision 0018 point 13). What is kept of a failure is SHADE's own word for it and the status, never the
  * other side's text.
  */
 
@@ -45,7 +45,7 @@ function errorOfStatus(status: number): PurgeError {
 
 /**
  * POSTs `body` (JSON, or nothing when null) to `url` and reads the answer with `accept` (the status alone, or the
- * answer's JSON too); never throws. The breaker's `open` is handed back, so the queue waits for it (decision 0019
+ * answer's JSON too); never throws. The breaker's `open` is handed back, so the queue waits for it (decision 0018
  * point 13.8).
  */
 export async function postPurge(url: string, body: string | null, headers: Record<string, string>, seams: OutboundSeams, accept: (response: Response) => Promise<boolean> = async response => response.ok): Promise<PurgeResult> {

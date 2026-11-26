@@ -11,7 +11,7 @@ function check(settings: Record<string, string>) {
   return spawnSync(process.execPath, [script], { env: { ...env, ...settings }, encoding: 'utf8' })
 }
 
-// The check itself runs by hand against a real bucket (decision 0005 point 13); here only that it asks for one first.
+// The check itself runs by hand against a real bucket (decision 0008 point 13); here only that it asks for one first.
 describe('pnpm s3:check (scripts/s3-check.ts)', () => {
   it('names every missing setting and exits 1 before calling anything', () => {
     const run = check({})

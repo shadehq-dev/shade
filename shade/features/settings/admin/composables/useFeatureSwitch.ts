@@ -1,7 +1,7 @@
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 
 /**
- * Which optional core features are off, in the admin (decision 0004 point 20.5): their sidebar entries and screens are
+ * Which optional core features are off, in the admin (decision 0003 point 20.5): their sidebar entries and screens are
  * hidden, and `useCan` refuses what they do. `set` takes the features that are off, from the plugin switch's load
  * (`usePluginSwitch`) or from Settings' feature switches after a switch; the server enforces the same on every request.
  */

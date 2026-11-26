@@ -7,7 +7,7 @@ import {
 } from '../../scripts/release-gates.mjs'
 
 /*
- * The release gates (decisions 0019 point 9 and 0020 point 1; `pnpm release:gates`): the checks a release must pass,
+ * The release gates (decisions 0018 point 9 and 0005 point 1; `pnpm release:gates`): the checks a release must pass,
  * every one run, the report naming which failed. The gates that reuse SHADE's other checks (the scans, the audit, the
  * packages, the tests) are tested where those live; here are the gates written for the release, each passing and
  * failing, and the runner.
@@ -133,7 +133,7 @@ describe('running the gates', () => {
     expect(() => chooseGates('imgae', undefined)).toThrow(/No gate imgae: the gates are version, changelog/)
   })
 
-  it('has the gates of decisions 0019 and 0020, each once', () => {
+  it('has the gates of decisions 0018 and 0005, each once', () => {
     const names = GATES.map(each => each.name)
     expect(new Set(names).size).toBe(names.length)
     for (const name of ['better-auth', 'image', 'tests', 'smoke', 'packages', 'secrets', 'audit', 'osv', 'semgrep', 'hadolint']) expect(names).toContain(name)

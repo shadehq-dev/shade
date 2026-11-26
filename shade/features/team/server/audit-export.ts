@@ -6,7 +6,7 @@ import { composeEmail } from '../../email/server/index.ts'
 import type { DataProducer } from './take-data.ts'
 
 /*
- * Exporting the audit log (decision 0019 point 12): the producer `audit` of the one way a copy of the instance's data
+ * Exporting the audit log (decision 0018 point 12): the producer `audit` of the one way a copy of the instance's data
  * leaves it (`take-data.ts`: signing in again, the ticket, the limits, the audit entry and the email). An admin
  * (`audit.export`, the admin role only) takes one export: its format and its filters, bound to the ticket. The export
  * reads the log in one snapshot (a read-only transaction in `repeatable read`) twice: first to count the entries and hash
@@ -15,7 +15,7 @@ import type { DataProducer } from './take-data.ts'
  * result). Ten a day, one at a time.
  */
 
-/** Exports of the audit log per instance in 24 hours (decision 0019 point 12.8). */
+/** Exports of the audit log per instance in 24 hours (decision 0018 point 12.8). */
 export const AUDIT_EXPORTS_PER_DAY = 10
 
 const formatName = (format: AuditExportFormat) => format === 'csv' ? 'CSV' : 'NDJSON'

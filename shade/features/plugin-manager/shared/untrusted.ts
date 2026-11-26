@@ -6,12 +6,12 @@ import { PluginChangelog, type PluginChangelogEntry } from './changelog.ts'
 import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 
 /*
- * Untrusted plugins (decision 0007): a sandbox package, one JSON file with the manifest and the code, run in the
+ * Untrusted plugins (decision 0011): a sandbox package, one JSON file with the manifest and the code, run in the
  * sandbox. Browser-safe: the Plugins screen checks a file with the same schema before it is sent.
  */
 
 /**
- * The sandbox's names for what an untrusted plugin's declaration gives it beyond kv (decision 0008), as the consent,
+ * The sandbox's names for what an untrusted plugin's declaration gives it beyond kv (decision 0011), as the consent,
  * the Plugins screen and the audit list them (each definition's `sandboxName`). Its settings need no capability.
  */
 export const SANDBOX_CAPABILITIES = ['content:read', 'email:send', 'kv', 'network:request'] as const
@@ -19,7 +19,7 @@ export const SandboxCapability = z.enum(SANDBOX_CAPABILITIES)
 export type SandboxCapability = z.infer<typeof SandboxCapability>
 
 /**
- * The sandbox package's format version (decision 0051): 2 hears events by name in `on`. A file of another version, or
+ * The sandbox package's format version (decision 0014): 2 hears events by name in `on`. A file of another version, or
  * none, is refused. The version is part of the signed file.
  */
 export const SANDBOX_FORMAT_VERSION = 2
@@ -61,7 +61,7 @@ export type SandboxSettingField = z.infer<typeof SandboxSettingField>
 const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
 /**
- * An admin page described with fields (decision 0007): a form SHADE renders in the admin, for admins. What is saved
+ * An admin page described with fields (decision 0011): a form SHADE renders in the admin, for admins. What is saved
  * is kept in the plugin's own kv under `admin:<slug>`, where its code reads it.
  */
 export const SandboxAdminPage = z.object({
@@ -83,7 +83,7 @@ export const SandboxRoute = z.object({
   auth: z.enum(['public', 'session']),
   rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional(),
   /**
-   * Public `GET` routes only: how long caches may keep a 200 answer that sets no cookie (decision 0010 point 22), as a
+   * Public `GET` routes only: how long caches may keep a 200 answer that sets no cookie (decision 0013 point 18), as a
    * trusted plugin's route's `cache`. SHADE sets the header; the plugin's own answer headers are never passed on.
    */
   cache: z.object({
@@ -91,7 +91,7 @@ export const SandboxRoute = z.object({
     staleWhileRevalidateSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS).optional()
   }).strict().optional(),
   /**
-   * `GET` routes only, with the `realtime` capability (decision 0008 point 12): the realtime topic of its answer, with
+   * `GET` routes only, with the `realtime` capability (decision 0011 point 21): the realtime topic of its answer, with
    * the route's `:params` as `{name}` (`order:{id}`). A page reading it asks again when the plugin says the topic
    * changed (`realtime.send` on the bridge).
    */
@@ -102,15 +102,15 @@ export type SandboxRoute = z.infer<typeof SandboxRoute>
 /** The `{name}` placeholders of a sandbox route's realtime topic. */
 export const realtimeTopicParams = (topic: string): string[] => [...topic.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g)].map(match => match[1]!)
 
-/** The shortest time between two runs of an untrusted plugin's schedule, by interval or cron (decision 0008 point 11.3). */
+/** The shortest time between two runs of an untrusted plugin's schedule, by interval or cron (decision 0011 point 20.3). */
 export const MIN_SANDBOX_SCHEDULE_MINUTES = 15
-/** The most schedules an untrusted plugin may have (decision 0008 point 11.3). */
+/** The most schedules an untrusted plugin may have (decision 0011 point 20.3). */
 export const MAX_SANDBOX_SCHEDULES = 5
 /** The longest interval: a week; anything rarer is a cron expression. */
 const MAX_SANDBOX_INTERVAL_MINUTES = 7 * 24 * 60
 
 /**
- * A schedule of an untrusted plugin (decision 0008 point 11): its name, and every so many minutes or a five-field cron
+ * A schedule of an untrusted plugin (decision 0011 point 20): its name, and every so many minutes or a five-field cron
  * expression, in `timeZone` or the site's. SHADE's worker posts to `/__shade/schedules/<name>` in the sandbox at
  * each due time. A cron expression's own check, that it never runs more often than every 15 minutes, is the server's
  * (`sandboxScheduleProblems`), so the admin's screens need no cron parser.
@@ -133,7 +133,7 @@ export const SandboxPackageFile = z.object({
   /** What changed in each version, newest first (`shared/changelog.ts`); covered by the signature. */
   changelog: PluginChangelog.optional(),
   /**
-   * What it may do (decision 0008): the capabilities declaration, as a manifest's (`{ http: {}, kv: { data: … },
+   * What it may do (decision 0011): the capabilities declaration, as a manifest's (`{ http: {}, kv: { data: … },
    * network: { hosts: [...] } }`), each checked against untrusted trust when installed.
    */
   capabilities: PluginCapabilitiesShape,
@@ -143,31 +143,31 @@ export const SandboxPackageFile = z.object({
   }).strict().optional(),
   routes: z.array(SandboxRoute).max(30).default([]),
   /**
-   * The catalog events it hears (decision 0051), each by its full name, with the `subscribe` capability.
+   * The catalog events it hears (decision 0014), each by its full name, with the `subscribe` capability.
    * SHADE posts each, in its ids view (`{ id, name, subject, at, … }`, never its data), to `POST /__shade/events/<name>`
    * on the worker, again until the plugin answers 2xx.
    */
   on: z.array(z.string().regex(EVENT_NAME, 'Use an event\'s full name, such as entries.entry.published').max(200)).max(MAX_SANDBOX_EVENTS).default([]),
   /**
-   * Whether it has its own health check (decision 0010 point 23): the worker asks `GET /__shade/health` every 5
+   * Whether it has its own health check (decision 0013 point 19): the worker asks `GET /__shade/health` every 5
    * minutes, with a 10-second limit, and expects `{ ok, note? }`. Left out, it has none.
    */
   health: z.boolean().optional(),
   /**
-   * Its schedules (decision 0008 point 11), with the `schedule` capability: at most 5, none more often than every 15
+   * Its schedules (decision 0011 point 20), with the `schedule` capability: at most 5, none more often than every 15
    * minutes. The worker posts to `POST /__shade/schedules/<name>` at each due time, one run of each at a time, with
    * the sandbox's 10-second limit.
    */
   schedules: z.array(SandboxSchedule).max(MAX_SANDBOX_SCHEDULES, `At most ${MAX_SANDBOX_SCHEDULES} schedules`).default([]),
-  /** Admin pages described with fields (decision 0007). */
+  /** Admin pages described with fields (decision 0011). */
   adminPages: z.array(SandboxAdminPage).max(5).default([]),
   /**
-   * What it hands other plugins by name and key (decision 0009, a manifest's `contributes`): plain JSON, such as
+   * What it hands other plugins by name and key (decision 0012, a manifest's `contributes`): plain JSON, such as
    * components for the website editor; the loader checks its shape and the receiver its content.
    */
   contributes: z.record(z.string().max(64), z.record(z.string().max(64), z.json())).optional(),
   code: z.string().min(1).max(MAX_SANDBOX_PACKAGE_BYTES),
-  /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0007). */
+  /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0011). */
   signature: z.object({
     key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use the key\'s name, such as rg-digital'),
     value: z.base64().max(200)
@@ -192,7 +192,7 @@ export const SandboxPackageFile = z.object({
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
     if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit', params: { key: 'pluginManager.errors.publicRateLimit' } })
-    // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0010 point 22).
+    // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0013 point 18).
     for (const message of routeCacheProblems(route, route.cache)) issue.addIssue({ code: 'custom', path: ['routes', index, 'cache'], message })
     if (route.realtime !== undefined) {
       if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'realtime'], message: 'Only a public GET route has realtime updates', params: { key: 'pluginManager.errors.realtimePublicGet' } })
@@ -207,7 +207,7 @@ export const SandboxPackageFile = z.object({
 export type SandboxPackageFile = z.infer<typeof SandboxPackageFile>
 
 /**
- * Who signed a sandbox package (decision 0007): a key this instance trusts, a key it does not know (counted as
+ * Who signed a sandbox package (decision 0011): a key this instance trusts, a key it does not know (counted as
  * unsigned), or nobody.
  */
 export interface PluginSignatureStatus {
@@ -232,7 +232,7 @@ export interface PluginConsent {
   installed: { version: string, capabilities: SandboxCapability[], hosts: string[], adminPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
-  /** The consent generated from its capabilities declaration (decision 0008), what the screen shows. */
+  /** The consent generated from its capabilities declaration (decision 0011), what the screen shows. */
   consent: CapabilityConsent
   signature: PluginSignatureStatus
   /** The installed version was signed with a trusted key and this one is not (or by another key): warned about. */
@@ -247,9 +247,9 @@ export interface UntrustedPluginInfo {
   capabilities: SandboxCapability[]
   hosts: string[]
   installedAt: string
-  /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0007). */
+  /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0011). */
   stoppedReason: string | null
-  /** The trusted key it was signed with when it was installed, if any (decision 0007). */
+  /** The trusted key it was signed with when it was installed, if any (decision 0011). */
   signedBy: string | null
 }
 
@@ -257,7 +257,7 @@ export const InstallPluginInput = z.object({
   file: z.unknown(),
   /** The plugin's name, typed by the admin: the consent, to its required capabilities among the rest. */
   confirm: z.string().max(40),
-  /** Its optional capabilities the admin switched on (or off) on the consent (decision 0008); off when not named. */
+  /** Its optional capabilities the admin switched on (or off) on the consent (decision 0011); off when not named. */
   accepted: AcceptedCapabilities.optional()
 })
 export type InstallPluginInput = z.infer<typeof InstallPluginInput>
@@ -291,6 +291,6 @@ export type UntrustedPluginSettings = z.infer<typeof UntrustedPluginSettings>
 
 /** Whether untrusted plugins are allowed, as the Plugins screen sees it: with the names of the keys this instance trusts. */
 export interface UntrustedPluginSettingsInfo extends UntrustedPluginSettings {
-  /** Sandbox packages signed with one of these install even while untrusted plugins are not allowed (decision 0007). */
+  /** Sandbox packages signed with one of these install even while untrusted plugins are not allowed (decision 0011). */
   trustedKeys: string[]
 }

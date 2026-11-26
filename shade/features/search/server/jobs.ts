@@ -9,14 +9,14 @@ import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/s
 import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.ts'
 
 /*
- * What keeps the index current (decision 0005 point 12.4). A save, publish, unpublish or delete of an entry is an event
- * (decision 0051) this part subscribes to, durably (`search.index`): each delivery writes the entry's rows from its
+ * What keeps the index current (decision 0008 point 12.4). A save, publish, unpublish or delete of an entry is an event
+ * (decision 0014) this part subscribes to, durably (`search.index`): each delivery writes the entry's rows from its
  * state then, so the order of deliveries never matters, a publish is never slowed, and a crash after the commit loses
  * none. A collection whose fields, languages or
  * `searchText` changed, or that was never indexed, is built again by `search.rebuild`, found by a schedule.
  */
 
-/** The jobs wait while an admin has the feature off, and run when it is on again (decision 0004 point 20.5). */
+/** The jobs wait while an admin has the feature off, and run when it is on again (decision 0003 point 20.5). */
 const SETTINGS = { feature: 'search', concurrency: 2, retries: 5, backoffMs: 30_000, timeoutMs: 55_000 } as const
 
 const failure = async (ctx: ServiceContext, what: string, error: unknown): Promise<void> => {
@@ -24,7 +24,7 @@ const failure = async (ctx: ServiceContext, what: string, error: unknown): Promi
 }
 
 // Every change of an entry, from any surface: its rows written again from its state then. While an admin has the search
-// off, the deliveries wait, so the index is current when it is on again (decision 0004 point 20.5).
+// off, the deliveries wait, so the index is current when it is on again (decision 0003 point 20.5).
 for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {
   subscribe(`entries.entry.${verb}`, 'search.index', async (ctx, event) => {
     await indexEntry(ctx, (event.data as { collection: string }).collection, event.subject.id)

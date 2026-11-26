@@ -1,5 +1,5 @@
 /**
- * Makes an API token for a team member from the command line (decision 0006): a frontend's build token, a read or
+ * Makes an API token for a team member from the command line (decision 0010): a frontend's build token, a read or
  * data token, an AI account's MCP token or an automation token, without signing in to the admin. For deploy scripts, CI
  * and local tools such as Shade Desk.
  *
@@ -132,7 +132,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
   // refuses what it would have given.
   const { leftOut } = await deps.plugins()
   if (leftOut.length) deps.err(`Not loaded: ${leftOut.join(', ')} (could not be loaded, or switched on but not installed here). The log says why.`)
-  // An automation token always acts as the member who makes it (decision 0006 point 12): the console makes it as them.
+  // An automation token always acts as the member who makes it (decision 0010 point 14): the console makes it as them.
   // Every other kind is made by the console's admin actor for the member.
   const actor: Actor = args.kind === 'automation'
     ? { id: member.id, role: member.role, name: member.name, ...(member.role === 'editor' && member.customRole ? { customRole: member.customRole } : {}) }

@@ -3,7 +3,7 @@ import { capabilityDefinition, capabilityNames } from './registry.ts'
 import type { CapabilityData, CapabilityName, CapabilityNeed, CapabilityRefusalReason, PluginCapabilities, ResolvedCapabilities } from './types.ts'
 
 /**
- * What an update asks for beyond what was agreed to (decision 0008 point 2), as `<capability>: <what>`; empty when it
+ * What an update asks for beyond what was agreed to (decision 0011 point 12), as `<capability>: <what>`; empty when it
  * asks nothing again: a new capability, a new line (route, host, schedule, role, ability, table…), an optional one made
  * required, and what the definition calls wider (more memory, a higher quota). Taking something away asks nothing, and
  * neither does the entry for information (`adminPlaces`).
@@ -77,7 +77,7 @@ const CONNECTION_WHY: Record<NetworkRefusalReason, string> = {
 }
 
 /**
- * The plain sentence that refuses one stream (decision 0010 point 28; a `network` option, decision 0049 point 9.5):
+ * The plain sentence that refuses one stream (decision 0014 point 13; a `network` option, decision 0002 point 9.5):
  * the address's scheme and host only.
  */
 export function connectionRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
@@ -85,7 +85,7 @@ export function connectionRefusal(plugin: string, target: string, why: NetworkRe
 }
 
 /**
- * The provider settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
+ * The provider settings a declaration needs (decision 0011 point 11): those of its required capabilities (each
  * definition's `settings`), and of optional ones only while they are active.
  */
 export function settingsOfCapabilities(capabilities: PluginCapabilities | ResolvedCapabilities | undefined, active: readonly string[] = []): string[] {

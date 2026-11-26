@@ -21,7 +21,7 @@ const team = defineCollection({
 })
 
 /*
- * What a collection's published data looks like in the content API's answers (KA17, decision 0004 point 16): only
+ * What a collection's published data looks like in the content API's answers (KA17, decision 0003 point 16): only
  * `publicApi.fields`, as it was published; a relation is an id, or with `depth` the related entry, null when it is not
  * published.
  */

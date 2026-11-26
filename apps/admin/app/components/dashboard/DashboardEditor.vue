@@ -3,7 +3,7 @@ import type { DashboardModule, PluginWidgetSize } from '@shadestack/core/schema'
 import type { DashboardModuleDefinition } from '~/composables/useDashboardModules'
 
 /**
- * Customize (decision 0009 point 22.6, step D2): the layout being arranged. Add a module from the list (name and what it
+ * Customize (decision 0012 point 22.6, step D2): the layout being arranged. Add a module from the list (name and what it
  * shows), remove one, move it (dragging, or Move up and Move down by keyboard), choose its size among those it allows,
  * and fill in its settings. The draft is the parent's (`v-model`); saving is the parent's too.
  */

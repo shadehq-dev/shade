@@ -2,9 +2,9 @@
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0019 points 11 and 13 decide, as built.
+`kernel/db/migrations/README.md`; this page holds what decision 0018 points 11 and 13 decide, as built.
 
-## Logs, traces and metrics (decision 0019 point 11)
+## Logs, traces and metrics (decision 0018 point 11)
 
 - **The request id (11.1).** It lives in the request's async context (`AsyncLocalStorage`, `kernel/log-context.ts`:
   `runWithRequestId`, `currentRequestId`) and on the `ServiceContext` as `requestId`. The API's first middleware
@@ -69,7 +69,7 @@ code it describes. The kernel's other parts are described where they are used (t
   GlitchTip setup. The deploy template carries the metrics port as a comment only; `SHADE_LOG_FORMAT`,
   `SHADE_TRUST_PROXY_IDS`, the `OTEL_*` and error-reporting settings are in `.env.example` and the docs.
 
-## Circuit breakers (decision 0019 point 13)
+## Circuit breakers (decision 0018 point 13)
 
 - **The calls out it wraps (13.1).** `kernel/breaker.ts` (`throughBreaker`), around the call, not the caller:
   `guardedFetch` (`kernel/outbound.ts`, 10 seconds and 5 MB per call, every hop checked; so `pluginFetch`, the sandbox's
@@ -78,7 +78,7 @@ code it describes. The kernel's other parts are described where they are used (t
   socket; a failed first send is queued, 4 retries from 1 minute), the S3 client for media and backups (30 seconds per
   attempt, 3 attempts, which count as one failure) and the `ErrorReporter` port. The rules and the in-memory breakers
   are `kernel/coordination/breakers.ts`; `OutboundFailure` and `OutboundRefusal` are in `kernel/outbound-errors.ts`.
-  The outbound rate limit (`kernel/outbound-limit.ts`, decision 0008 point 3) is checked before the breaker, which never
+  The outbound rate limit (`kernel/outbound-limit.ts`, decision 0011 point 13) is checked before the breaker, which never
   sees a throttled call.
 - **Keys (13.3).** `<owner>:<host>[:port]`; the owner is `payments`, `email`, `media`, `backups`, `webhooks`,
   `content-delivery`, `errors` or `plugin:<name>`. A plugin has at most 50 keys; past that its least used key is dropped.
@@ -98,7 +98,7 @@ code it describes. The kernel's other parts are described where they are used (t
   minute.
 - **Answers (13.7).** "SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC" (UTC:
   the server does not know the reader's time zone); the key `common.errors.outsideServiceOpen`, or the service's own
-  (`payments.errors.unavailable`), decision 0004 point 19. A first email send is queued as before; a build hook fails
+  (`payments.errors.unavailable`), decision 0003 point 19. A first email send is queued as before; a build hook fails
   the rebuild at once.
 - **Waiting (13.8).** `WorkQueue.postpone` keeps the attempt and sets `postponedSince` the first time; nothing goes to
   the error log, a webhook or form delivery row goes back to `queued`, a queued email's log entry keeps its attempts,

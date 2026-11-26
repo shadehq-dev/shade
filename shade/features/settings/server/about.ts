@@ -10,7 +10,7 @@ export interface AboutFiles {
 }
 
 /**
- * The About screen (decision 0020, amended 28 October 2026): SHADE's version, its licence and NOTICE, and the
+ * The About screen (decision 0005, amended 28 October 2026): SHADE's version, its licence and NOTICE, and the
  * licences of the packages the build carries. Every signed-in team member may read it; what it shows is public.
  */
 export function aboutShade(ctx: ServiceContext, files: AboutFiles): AboutShade {

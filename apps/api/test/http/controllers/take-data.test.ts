@@ -19,7 +19,7 @@ vi.mock('../../../src/bootstrap/backups.ts', async (importOriginal) => {
 })
 
 /*
- * Taking a copy of the instance's data through the admin's API (decision 0003 point 10), with the backup: session only,
+ * Taking a copy of the instance's data through the admin's API (decision 0007 point 10), with the backup: session only,
  * admins only, signing in again first; the copy is a form post answered with the file to save, its exact size given.
  */
 describe('the routes that take a copy of the instance data', () => {

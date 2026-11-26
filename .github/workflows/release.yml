@@ -1,6 +1,6 @@
 name: Release
 
-# A release (decision 0020, point 1): pushing a tag `v<version>` that matches SHADE_VERSION (shade/kernel/version.ts)
+# A release (decision 0005, point 1): pushing a tag `v<version>` that matches SHADE_VERSION (shade/kernel/version.ts)
 # runs the full suites and the release gates (`pnpm release:gates`; one failing stops the release), publishes SHADE's packages to npm under @shadestack from this run with npm
 # provenance, and builds, scans, starts and pushes the image to GitHub's container registry as
 # ghcr.io/shadehq-dev/shade:<version> and its channel (stable, or next for a prerelease). Nothing is published by hand.
@@ -10,7 +10,7 @@ name: Release
 # The registry login for the image is the run's own GITHUB_TOKEN.
 #
 # The frontend kit and its framework adapters are released from shade-frontend, with version lines of their own
-# (decision 0020 point 5).
+# (decision 0016 point 12).
 on:
   push:
     tags: ['v*.*.*']
@@ -31,7 +31,7 @@ jobs:
       contents: read
 
   gates:
-    # The release gates (scripts/release-gates.mjs, decisions 0019 point 9 and 0020 point 1): the version and the
+    # The release gates (scripts/release-gates.mjs, decisions 0018 point 9 and 0005 point 1): the version and the
     # changelog, the experimental parts on the docs' list, the shipped advisory list, the licences, npm's and Better
     # Auth's advisories, gitleaks, OSV-Scanner, Semgrep, hadolint and Trivy's configuration scan, the packages packed and
     # checked, lint, the typecheck and every test. Every gate runs, the report names each that failed, and one failing
@@ -143,7 +143,7 @@ jobs:
         with:
           node-version: 26
 
-      # Built once: the scans, the smoke test and the push all use this one image (old decision 0017).
+      # Built once: the scans, the smoke test and the push all use this one image (old decision 0016).
       - run: >-
           docker build -f apps/api/Dockerfile
           --label "org.opencontainers.image.version=${VERSION}"

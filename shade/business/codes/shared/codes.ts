@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Codes and signed links (decision 0055 point 7.8): what an owner gives to issue one, and the alphabet of codes people
+ * Codes and signed links (decision 0002 point 21.8): what an owner gives to issue one, and the alphabet of codes people
  * type.
  */
 
@@ -78,7 +78,7 @@ export function normalizeChosenCode(input: string): string | null {
 }
 
 /*
- * What a signed link shows (decision 0055 point 7.8): data, never HTML, so SHADE's own page and a frontend's page of its
+ * What a signed link shows (decision 0002 point 21.8): data, never HTML, so SHADE's own page and a frontend's page of its
  * own render the same answer. The owner of the link's purpose gives the words; SHADE gives the answer for a link that
  * does not work.
  */

@@ -2,7 +2,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import { roleView, type FieldRule } from '../../../../kernel/permissions.ts'
 
 /**
- * The signed-in team member's field rules for a collection (decision 0006 point 16), by top-level field name: `read`
+ * The signed-in team member's field rules for a collection (decision 0010 point 18), by top-level field name: `read`
  * (shown disabled) or `hidden` (left out); a field not listed is editable. Only an editor with a custom role has any.
  * A convenience for the screens: the API leaves hidden fields out and refuses changes to the others.
  */

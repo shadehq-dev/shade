@@ -6,7 +6,7 @@ import { ACTIONS } from './shared/actions.ts'
 import { itemsCollection } from './shared/collections.ts'
 
 /**
- * The fixture plugin of core's tests (decision 0007): the e2e tests' packages (`e2e/fixtures/dev-probe-*`, made by
+ * The fixture plugin of core's tests (decision 0011): the e2e tests' packages (`e2e/fixtures/dev-probe-*`, made by
  * e2e/fixtures/make-packages.ts) and the packaging tests. A public route and a signed-in one on a table of its own,
  * a collection with tables of its own (both in its migrations), an admin page with its texts and sidebar entry, and
  * a head part for the site, all from a server package (roadmap 15.2, 15.3, 15.5). The version is set when the e2e packages are made.
@@ -16,9 +16,9 @@ export default definePlugin({
   version: '0.0.1',
   shade: '*',
   description: 'Loaded from a folder',
-  // What it may do (decision 0008): what its parts need, declared.
+  // What it may do (decision 0011): what its parts need, declared.
   capabilities: { http: {}, consent: {} },
-  // Its head part only adds a meta tag (decision 0018 point 6).
+  // Its head part only adds a meta tag (decision 0017 point 6).
   consent: { exempt: { reason: 'Its head part adds one meta tag: no cookie, nothing loaded or sent.' } },
   server: {
     routes: [

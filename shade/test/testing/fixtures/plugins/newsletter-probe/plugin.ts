@@ -11,7 +11,7 @@ const routeUrl = (ctx: ServiceContext, path: string) => `${(ctx.accountUrl ?? 'h
 const token = (request: PluginRequest): string => (typeof request.query.token === 'string' ? request.query.token : '')
 
 /**
- * A fixture of core's tests (decision 0049 point 9.9, batch C4): the newsletter plugin's planned flow (NW1 of
+ * A fixture of core's tests (decision 0002 point 9.9, batch C4): the newsletter plugin's planned flow (NW1 of
  * plans/newsletter-next-2026-11-17.md), written against the public plugin SDK only: a sign-up with double opt-in,
  * one-click unsubscribe and suppression per list. The visitor's answers never say whether an address is known.
  * `POST /subscribe` takes `{ address, list? }`, `POST /confirm?token=` confirms, `POST /unsubscribe?token=` leaves (a mail

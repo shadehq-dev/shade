@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { unmetContracts } from '../../src/bootstrap/plugin-loading.ts'
 
-describe('the plugins left out at start for a data migration not done (decision 0049 point 9.2)', () => {
+describe('the plugins left out at start for a data migration not done (decision 0002 point 9.2)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

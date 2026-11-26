@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Channel, ChannelCreated, ChannelDelivery, ChannelKind, ChannelTransport } from '../../shared/channels'
 
 /**
- * Channels (decision 0056): the team's chats plugins' messages go to. An admin adds a Slack or Discord channel (its
+ * Channels (decision 0013): the team's chats plugins' messages go to. An admin adds a Slack or Discord channel (its
  * incoming webhook's address), a Matrix room (its server, the room's id and a bot's access token) or a generic webhook
  * (signed, its secret shown once), picks the kinds of message it takes, and sends it a test. Each channel has its
  * delivery log, where a message that did not get through after all its tries is sent again. Admins only

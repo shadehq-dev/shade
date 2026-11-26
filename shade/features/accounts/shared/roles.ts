@@ -2,7 +2,7 @@ import type { TeamMemberId } from '../../../kernel/identity/ids.ts'
 import * as z from 'zod'
 
 /*
- * Account roles as the admin sees them (decision 0011): the roles plugins declare, and an account's memberships. Plugins
+ * Account roles as the admin sees them (decision 0009): the roles plugins declare, and an account's memberships. Plugins
  * declare roles in their manifests (`accounts.roles`); admins give and take them on the account's screen.
  */
 

@@ -4,7 +4,7 @@ import { streamSSE } from 'hono/streaming'
 import type { AppEnv } from './env.ts'
 
 /**
- * Realtime updates' streams (decision 0010 point 24): a page that keeps a realtime route's answer asks the route's own address
+ * Realtime updates' streams (decision 0014 point 11): a page that keeps a realtime route's answer asks the route's own address
  * for `text/event-stream`; the dispatcher runs the route as for any call (its rate limit, auth and handler), and only
  * then opens the stream on the answer's topic. Each update is a `changed` event that says "ask again", never what
  * changed; so is Redis coming back after it was away (something may have changed meanwhile). A stream ends after
@@ -23,7 +23,7 @@ const openStreams = new Map<string, number>()
 const endings = new Set<() => void>()
 
 /**
- * Ends every open stream with a `reconnect` event (a stopping container, decision 0002 point 15.3): the page opens a new
+ * Ends every open stream with a `reconnect` event (a stopping container, decision 0004 point 13.3): the page opens a new
  * stream at once, on another container, instead of waiting for this one's 5 minutes to pass.
  */
 export function endRealtimeStreams(): void {

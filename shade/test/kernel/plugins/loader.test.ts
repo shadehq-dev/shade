@@ -103,7 +103,7 @@ describe('validatePlugin', () => {
       expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: [action] } })), action).toThrow(`"${action}" in actions is not one of the plugin's own actions`)
     }
     expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the plugin\'s own actions')
-    // The roles a role gives (`team.roles.give` in `required`, decision 0050 point 3) are the plugin's own only, never
+    // The roles a role gives (`team.roles.give` in `required`, decision 0010 point 3) are the plugin's own only, never
     // a core role, a custom role or another plugin's.
     for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.manager', 'other-shop.clerk', 'other-shop:clerk']) {
       expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: [other] }] } })), other).toThrow(`"${other}" in team.roles.give is not one of the plugin's own roles`)
@@ -154,7 +154,7 @@ describe('validatePlugin', () => {
     }))).toThrow(/only a session route is personal/)
   })
 
-  it('allows cross-origin answers on public routes only (decision 0010)', () => {
+  it('allows cross-origin answers on public routes only (decision 0013)', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }
@@ -164,7 +164,7 @@ describe('validatePlugin', () => {
     }))).not.toThrow()
   })
 
-  it('makes public and account GET routes that say what they answer live, never cached ones, and gives the plugin the realtime capability (decision 0010 point 24)', () => {
+  it('makes public and account GET routes that say what they answer live, never cached ones, and gives the plugin the realtime capability (decision 0014 point 11)', () => {
     const handler = async () => ({ status: 'paid' })
     const limit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
     const answer = z.object({ status: z.string() })
@@ -183,7 +183,7 @@ describe('validatePlugin', () => {
     expect(derivedLinesOf(plugin({ auth: 'public', rateLimit: limit, answer }), 'realtime')).toEqual([])
   })
 
-  it('takes a cache on public GET routes only, never on account, session or token routes, and at most a day (decision 0010 point 22)', () => {
+  it('takes a cache on public GET routes only, never on account, session or token routes, and at most a day (decision 0013 point 18)', () => {
     const handler = async () => null
     const limit = { limit: 600, windowMs: 60_000, key: 'ip' } as const
     const plugin = (route: Partial<PluginRoute>) => testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/card.svg', handler, ...route } as PluginRoute] } })
@@ -215,7 +215,7 @@ describe('validatePlugin', () => {
     }
   })
 
-  it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0011)', () => {
+  it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0009)', () => {
     const handler = async () => null
     const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', handler }))))
@@ -258,7 +258,7 @@ describe('validatePlugin', () => {
       .toThrow(/an account route cannot be a webhook/)
   })
 
-  it('refuses a webhook route SHADE cannot check: an unknown scheme, hmac without its header, headers on a scheme that has its own, secrets not named, idempotent (decision 0049 point 9.9)', () => {
+  it('refuses a webhook route SHADE cannot check: an unknown scheme, hmac without its header, headers on a scheme that has its own, secrets not named, idempotent (decision 0002 point 9.9)', () => {
     const handler = async () => null
     const settings = { fields: [{ kind: 'text' as const, name: 'signing', label: 'Signing secret' }, { kind: 'text' as const, name: 'signingBefore', label: 'Previous signing secret' }], secrets: ['signing', 'signingBefore'] }
     const hook = (webhook: unknown, extra: Record<string, unknown> = {}) => testPlugin('my-shop', { settings, server: { routes: [{ method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, webhook: webhook as never, handler, ...extra }] } })
@@ -275,7 +275,7 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(hook({ scheme: 'standard', secret: 'signing', previousSecret: 'region' }))).toThrow(/webhook route \/hook: "region" is not a secret setting/)
   })
 
-  it('takes what a visitor route says it answers only when a page can show it (decision 0014)', () => {
+  it('takes what a visitor route says it answers only when a page can show it (decision 0015)', () => {
     const handler = async () => null
     const route = (answer: unknown, auth: 'account' | 'session' = 'account') => testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/x', auth, answer: answer as z.ZodType, handler }] } })
     expect(() => validatePlugin(route(z.object({ days: z.array(z.object({ label: z.string(), free: z.number().int(), more: z.url().optional() })), note: z.string().nullable() })))).not.toThrow()
@@ -287,7 +287,7 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(route(z.record(z.string(), z.string())))).toThrow(/fields that aren't named/)
   })
 
-  it('refuses a table referring to accounts unless a personal data source erases it (decision 0011)', () => {
+  it('refuses a table referring to accounts unless a personal data source erases it (decision 0009)', () => {
     const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), accountId: accountReference('account_id').notNull() })
     const db = { tables: { notes }, migrationsFolder: 'migrations' }
     const source = { key: 'notes', label: 'x', find: async () => [], erase: async () => 0 }
@@ -302,7 +302,7 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { items }, migrationsFolder: 'migrations' } }))).not.toThrow()
   })
 
-  it('refuses a table referring to contacts unless a personal data source erases it (decision 0053 point 6)', () => {
+  it('refuses a table referring to contacts unless a personal data source erases it (decision 0002 point 24)', () => {
     const orders = pgTable('my_shop_orders', { id: serial('id').primaryKey(), contactId: contactReference('contact_id').notNull() })
     const db = { tables: { orders }, migrationsFolder: 'migrations' }
     expect(() => validatePlugin(testPlugin('my-shop', { db }))).toThrow(/table "my_shop_orders" refers to contacts/)
@@ -325,7 +325,7 @@ describe('validatePlugin', () => {
     expect(error).toMatch(/schedule "Tidy Up"/)
   })
 
-  it('rejects collections without their generated tables (decision 0007)', () => {
+  it('rejects collections without their generated tables (decision 0011)', () => {
     const collection = { slug: 'my-shop-items' } as never
     expect(() => validatePlugin(testPlugin('my-shop', { collections: [collection] }))).toThrow(/"my-shop-items" has no tables: run shade-plugin collections/)
     expect(() => validatePlugin(testPlugin('my-shop', {
@@ -410,9 +410,9 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
-    // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
+    // Its capabilities too (decision 0011): one only trusted plugins may have is refused, whatever the sandbox package said.
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { webhooks: {} } })])).toThrow(/requires the webhooks capability, which needs a trusted plugin/)
-    // Schedules run in the sandbox (decision 0008 point 11), by interval or by cron, with the capability, at most 5.
+    // Schedules run in the sandbox (decision 0011 point 20), by interval or by cron, with the capability, at most 5.
     const nightly = (name: string) => ({ name, cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} })
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: [nightly('nightly')] })])).not.toThrow()
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { schedule: {} }, schedules: ['a', 'b', 'c', 'd', 'e', 'f'].map(nightly) })])).toThrow(/at most 5 schedules: it has 6/)
@@ -420,7 +420,7 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
   })
 })
 
-describe('the SHADE versions a plugin works with (decision 0007)', () => {
+describe('the SHADE versions a plugin works with (decision 0011)', () => {
   it('rejects a range it cannot read', () => {
     expect(() => validatePlugin(testPlugin('bad-range', { shade: 'latest' }))).toThrow(/shade "latest" must be a version range/)
   })
@@ -470,7 +470,7 @@ describe('loadPlugins', () => {
     expect(activeMcpTools()).toHaveLength(MCP_TOOLS.length)
   })
 
-  it('refuses a part no kernel code or feature slot owns, instead of ignoring it (decision 0004)', () => {
+  it('refuses a part no kernel code or feature slot owns, instead of ignoring it (decision 0003)', () => {
     expect(() => validatePlugin({ ...testPlugin('unknown-part'), widgets: [] } as never)).toThrow(/"widgets" is not a part SHADE knows/)
   })
 
@@ -479,7 +479,7 @@ describe('loadPlugins', () => {
     expect(loaded.schedules.map(schedule => schedule.name)).toEqual(['jobs-test.tidy'])
   })
 
-  it('loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)', async () => {
+  it('loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0013 point 13)', async () => {
     const run = async () => {}
     const loaded = await loadPlugins([testPlugin('cron-test', { schedules: [
       { name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run },
@@ -501,7 +501,7 @@ describe('loadPlugins', () => {
     expect(refused({ intervalMs: 0.5 })).toThrow(/intervalMs must be a whole number of milliseconds, at least 1/)
   })
 
-  it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0010 point 16)', async () => {
+  it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0013 point 12)', async () => {
     const run = async () => {}
     const processes = [{ name: 'presence', run }, { name: 'sync', run }]
     const capabilities = { process: { processes: { presence: { mode: 'singleton' as const }, sync: { mode: 'per-instance' as const, memoryMb: 128 } } } }
@@ -517,12 +517,12 @@ describe('loadPlugins', () => {
     expect(refused({ processes: [{ name: 'presence', run }, { name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" is declared twice/)
     expect(refused({ processes: [{ name: 'presence' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow('each process must be { name, run(ctx, signal) }')
     expect(refused({ processes: [{ name: 'presence', run, mode: 'singleton' }] as never, capabilities: { process: { processes: { presence: { mode: 'singleton' } } } } })).toThrow(/process "presence" has keys SHADE does not know: mode/)
-    // Its parameters within their limits (decision 0010 point 16).
+    // Its parameters within their limits (decision 0013 point 12).
     expect(refused({ processes: [{ name: 'presence', run }], capabilities: { process: { processes: { presence: { mode: 'singleton', memoryMb: 512 } } } } })).toThrow('capabilities.process.processes.presence.memoryMb: memoryMb must be at most 256 MB')
     await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
   })
 
-  it('loads a plugin\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0010 point 23)', () => {
+  it('loads a plugin\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0013 point 19)', () => {
     const health = async () => ({ ok: true })
     expect(() => validatePlugin(testPlugin('health-test', { health }))).not.toThrow()
     expect(() => validatePlugin(testPlugin('health-test', { health, permissions: undefined }), 'untrusted')).not.toThrow()
@@ -544,7 +544,7 @@ describe('loadPlugins', () => {
     expect(capabilityWords('process', resolveCapabilities(plugin()).process!.params)).toEqual(['presence: singleton, 64 MB, at most 10 restarts'])
   })
 
-  it('refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)', () => {
+  it('refuses processes in an untrusted plugin, as a part and as a capability (decision 0013 point 12)', () => {
     const run = async () => {}
     const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
     const processes = [{ name: 'presence', run }]
@@ -589,7 +589,7 @@ describe('loadPlugins', () => {
     }
   })
 
-  it('refuses account routes in an uploaded plugin: they keep public and session routes (decision 0011)', async () => {
+  it('refuses account routes in an uploaded plugin: they keep public and session routes (decision 0009)', async () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     const route = { method: 'GET' as const, path: '/mine', auth: 'account' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
@@ -620,7 +620,7 @@ describe('loadPlugins', () => {
     }
   }, 30_000)
 
-  it('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0002 point 6)', async () => {
+  it('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0004 point 6)', async () => {
     const test = await createTestDatabase()
     try {
       resetPermissions()
@@ -797,7 +797,7 @@ describe('one way to register (cleanup step 6)', () => {
   })
 })
 
-describe('a plugin acting as itself, with what it declares in uses (decision 0008)', () => {
+describe('a plugin acting as itself, with what it declares in uses (decision 0011)', () => {
   afterEach(async () => {
     await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     clearCollections()
@@ -835,7 +835,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
     // A collection of personal data carries the class `never-plugin`.
     const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
-    // site (a website plugin's own changes, decision 0013).
+    // site (a website plugin's own changes, decision 0012).
     const mcpForbidden = CORE_ACTIONS.filter(action => isMcpForbidden(action))
     const mcp = mcpForbidden.filter(action => !['media.upload', 'rebuild.request'].includes(action))
     expect(mcpForbidden.length - mcp.length).toBe(2)
@@ -903,7 +903,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   })
 })
 
-describe('plugins that build on other plugins, and the collections they share (decision 0009)', () => {
+describe('plugins that build on other plugins, and the collections they share (decision 0012)', () => {
   afterEach(() => {
     clearCollections()
     resetPermissions()
@@ -923,12 +923,12 @@ describe('plugins that build on other plugins, and the collections they share (d
     expect(() => validatePlugin(testPlugin('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a plugin name')
     expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: 'latest' } }))).toThrow('Plugin "needy" requires "shelf" "latest": a plugin requires another with a range within one major version of it')
     expect(() => validatePlugin(testPlugin('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a plugin cannot require itself')
-    // Within one major version (decision 0009): an exact version, a caret range (for 0.x within the minor) or a tilde range.
+    // Within one major version (decision 0012): an exact version, a caret range (for 0.x within the minor) or a tilde range.
     expect(() => validatePlugin(testPlugin('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '~1.2.0', 'shelf-plus': '1.2.0', 'shelf-zero': '^0.2.0' } }))).not.toThrow()
     // Not *, x, an open end or a range across major versions, each refused naming the plugins and the rule.
     for (const range of ['*', 'x', '1.x', '>=1.0.0', '>1.0.0', '>=1.0.0 <3.0.0', '1.x || 2.x', '^1.0.0 || ^2.0.0']) {
       expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: range } })), range)
-        .toThrow(`Plugin "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0009)`)
+        .toThrow(`Plugin "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0012)`)
     }
   })
 

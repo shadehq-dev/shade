@@ -3,7 +3,7 @@ import { id } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../contacts/server/index.ts'
 
 /*
- * Terms acceptances (decision 0055 point 7.11): the proof that a person accepted a text a plugin offered (a shop's
+ * Terms acceptances (decision 0002 point 21.11): the proof that a person accepted a text a plugin offered (a shop's
  * terms at checkout, a booking's consent to how details are used): the text as accepted, its version, whom, what it was
  * for and when, and which right of withdrawal the sale had. Written once, never changed.
  */

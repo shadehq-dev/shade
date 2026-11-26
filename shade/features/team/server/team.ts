@@ -1,6 +1,6 @@
 import { actorOf } from './actor.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
-// What counts toward the team members limit (decision 0002 point 17).
+// What counts toward the team members limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { programActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -84,7 +84,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
     email: row.email,
     name: row.name,
     role: row.role,
-    // The role's name and grants from the roles the API loaded (decision 0006, decision 0050 point 3).
+    // The role's name and grants from the roles the API loaded (decision 0010, decision 0010 point 3).
     customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, grants: [] } : null,
     active: row.active,
     needsRole: row.needsRole,
@@ -112,7 +112,7 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
 }
 
 /**
- * A custom role may be given to editors only, and must exist (decision 0006). In the save's transaction: the role is
+ * A custom role may be given to editors only, and must exist (decision 0010). In the save's transaction: the role is
  * held (FOR SHARE) until the save commits, so a delete of it at the same moment waits and then finds it in use, or goes
  * first and this answers that it does not exist (concurrency pass CP1).
  */
@@ -140,7 +140,7 @@ async function loadTeamMember(ctx: ServiceContext, memberId: string): Promise<Te
  *   which emails have accounts; inactive and ai team members are refused only after the password check (auth.ts).
  * - Editors with two-factor get `twoFactorRequired` and a short-lived cookie for `verifyTwoFactor`; no session yet.
  * - New sessions set `last_login_at` and are audited as `team.login` (auth.ts); every refusal is audited as
- *   `team.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0019).
+ *   `team.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0018).
  * - `headers`: the request's headers (IP and team member agent are stored with the session). Returns the cookies to set.
  */
 export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<LoginResponse>> {
@@ -151,7 +151,7 @@ export async function signIn(ctx: ServiceContext, auth: TeamAuth, input: LoginIn
   } catch (error) {
     if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email, method: 'password', ip: request.ip })
-      // SHADE_OIDC_REQUIRED: the password was right, and they are told where to sign in instead (decision 0006 point 18).
+      // SHADE_OIDC_REQUIRED: the password was right, and they are told where to sign in instead (decision 0009 point 10).
       if (error.code === 'SHADE_PROVIDER_REQUIRED') throw unauthorized({ key: 'team.errors.signInThroughProvider' }, 'Sign in through your organisation\'s account')
       throw invalidLogin()
     }
@@ -184,7 +184,7 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
 }
 
 /**
- * Starts a sign-in through one of the team's identity providers (decision 0006 point 18). No permission check
+ * Starts a sign-in through one of the team's identity providers (decision 0009 point 10). No permission check
  * (anonymous by definition). The provider sends the browser back to the admin's home, or to its sign-in page with
  * `?error=` when the sign-in was refused there or here. NOT_FOUND for a provider that isn't set up.
  */
@@ -200,7 +200,7 @@ export async function startOidcSignIn(ctx: ServiceContext, auth: TeamAuth, provi
 }
 
 /**
- * The team's identity providers for the Team screen (decision 0006 point 18): which are set, the domains and whether
+ * The team's identity providers for the Team screen (decision 0009 point 10): which are set, the domains and whether
  * editors must use them, with the redirect address each provider needs. `null` when none is set. Admins only.
  */
 export function describeTeamOidc(ctx: ServiceContext, oidc: TeamOidcOptions | null | undefined, address: string): TeamOidcSettings | null {
@@ -214,13 +214,13 @@ export function describeTeamOidc(ctx: ServiceContext, oidc: TeamOidcOptions | nu
   }
 }
 
-/** Audits a sign-in through an identity provider that was refused (decision 0006 point 18), like a wrong password. */
+/** Audits a sign-in through an identity provider that was refused (decision 0009 point 10), like a wrong password. */
 export async function oidcSignInFailed(ctx: ServiceContext, attempt: { provider: string, ip?: string | null }): Promise<void> {
   await signInFailed(ctx, { email: null, method: 'oidc', provider: attempt.provider, ip: attempt.ip })
 }
 
 /**
- * Audits a refused sign-in (decision 0019; `recordRefusal`, every one, which the failed sign-ins' rule counts): the
+ * Audits a refused sign-in (decision 0018; `recordRefusal`, every one, which the failed sign-ins' rule counts): the
  * address tried (lowercase) and the IP as a keyed hash, like a successful sign-in's. Kept for the audit log's period.
  * The refusal stands when it cannot be recorded.
  */
@@ -380,7 +380,7 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
 
 /**
  * The id of the team member's session the cookie in `headers` names, or null: what a flow that leaves the admin and
- * comes back (an OAuth2 connection, decision 0049 point 9.9) binds itself to, so it finishes only in the session that
+ * comes back (an OAuth2 connection, decision 0002 point 9.9) binds itself to, so it finishes only in the session that
  * started it. Never extends the session; no audit entry.
  */
 export async function teamSessionId(auth: TeamAuth, headers: Headers): Promise<string | null> {
@@ -401,14 +401,14 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
 }
 
 /**
- * Turns a `Authorization: Bearer <token>` value into an actor, for the API `surface` it was sent to (decision 0050
+ * Turns a `Authorization: Bearer <token>` value into an actor, for the API `surface` it was sent to (decision 0010
  * point 5).
  *
  * - Returns `null` when the token is unknown, expired, its team member is inactive, or its kind does not serve `surface`
  *   (`TOKEN_PRESETS`): read and build tokens the content API, data tokens the data API, automation tokens the admin
  *   API by bearer, MCP tokens MCP, and a program's token the content and data APIs.
  * - `mcp` tokens only resolve when the owning team member has role `ai` (defence in depth; `createApiToken` enforces it too).
- * - A `program` token (decision 0002 point 14) acts as its program (`programActor`, named by the token), its own
+ * - A `program` token (decision 0006 point 2) acts as its program (`programActor`, named by the token), its own
  *   principal, with exactly its actions; its owner, the admin who approved it, must still be active.
  * - Every other token acts as its member, with the member's role as it is now **and** the token's own set
  *   (`TOKEN_PRESETS`): what the member loses, the token loses at once. An automation token is never an ai team member's.
@@ -459,9 +459,9 @@ export async function resolveApiTokenUse(
       .set({ lastUsedAt: new Date() })
       .where(and(eq(apiTokens.id, row.id), or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, stale))))
   }
-  // A program's token acts as the program, with what its declaration uses (decision 0002 point 14).
+  // A program's token acts as the program, with what its declaration uses (decision 0006 point 2).
   if (row.kind === 'program') return { actor: programActor(row.name, row.actions ?? []), tokenId: row.id }
-  // Every other token acts as its member, within its own set (decision 0050 point 5).
+  // Every other token acts as its member, within its own set (decision 0010 point 5).
   const actions = row.kind === 'data' ? dataTokenActions(row.grants ?? {}) : row.kind === 'automation' ? [...row.actions ?? []] : []
   return { actor: { ...actorOf(row.teamMember), token: { kind: row.kind, actions } }, tokenId: row.id }
 }
@@ -582,12 +582,12 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   try {
     teamMember = await ctx.db.transaction(async (tx) => {
       if (customRole) await checkCustomRole(tx, role, customRole)
-      // The instance's limits (decision 0002 point 17): one more active team member, and the database.
+      // The instance's limits (decision 0004 point 15): one more active team member, and the database.
       await assertRoom(tx, 'team-members')
       await assertTeamRoom(tx, ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
       if (passwordHash) await storePasswordHash(tx, created!.id, passwordHash)
-      // An invited member can sign in through an identity provider before choosing a password (decision 0006 point 18).
+      // An invited member can sign in through an identity provider before choosing a password (decision 0009 point 10).
       else if (role !== 'ai') await keepTeamLogin(tx, created!.id)
       await recordAudit(tx, ctx, {
         action: 'team.manage',
@@ -652,7 +652,7 @@ async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTe
     email: changes.email ?? before.email,
     name: changes.name ?? before.name,
     role,
-    // Custom roles are for editors only (decision 0006): another role clears it.
+    // Custom roles are for editors only (decision 0010): another role clears it.
     customRole: role === 'editor' ? (changes.customRole !== undefined ? changes.customRole : before.customRole) : null,
     active: changes.active ?? before.active
   }
@@ -663,7 +663,7 @@ async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTe
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
   }
   const needsRole = before.needsRole && !roleChosen
-  // Made active again: one more active team member (decision 0002 point 17).
+  // Made active again: one more active team member (decision 0004 point 15).
   if (after.active && !before.active) await assertRoom(tx, 'team-members')
   return { after, needsRole }
 }
@@ -699,7 +699,7 @@ async function runSideEffects(tx: DbOrTx, memberId: string, before: TeamMemberRo
   const becameAi = after.role === 'ai' && before.role !== 'ai'
   if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
   if (becameAi) await removePassword(tx, memberId)
-  // An identity provider's account was linked by the address, and an AI account never signs in (decision 0006 point 18).
+  // An identity provider's account was linked by the address, and an AI account never signs in (decision 0009 point 10).
   if (diff.email || becameAi) await removeProviderLinks(tx, memberId)
   if (before.role === 'ai' && after.role !== 'ai') {
     await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
@@ -729,7 +729,7 @@ async function writeMember(
     summary: `Updated teamMember ${updated!.email}`,
     meta: { changes: diff, ...scopeMeta(scope) }
   })
-  // A plugin's own records follow the address (decision 0010 point 32).
+  // A plugin's own records follow the address (decision 0013 point 25).
   if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
   return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
 }
@@ -889,7 +889,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  * - `mcp` kind requires the target team member to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
- * - An `automation` token (decision 0006 point 12) belongs to the caller, a team member who signed in (never the CLI),
+ * - An `automation` token (decision 0010 point 14) belongs to the caller, a team member who signed in (never the CLI),
  *   needs `expiresAt` and at least one action, each one the caller may do now (`listAutomationActions`); VALIDATION
  *   otherwise. Other kinds take no actions.
  * - raw = `generateToken('shd')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
@@ -898,7 +898,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
   const { name, kind, teamMemberId, expiresAt, grants, actions: requested } = parseInput(CreateApiTokenInput, input)
-  // A data token names its collections (decision 0006); the other kinds have none.
+  // A data token names its collections (decision 0010); the other kinds have none.
   if (kind === 'data') {
     const slugs = Object.keys(grants)
     if (!slugs.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: 'Choose at least one collection', key: 'team.errors.chooseCollection' }])
@@ -911,7 +911,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   }
   const actions = [...new Set(requested)].sort()
   if (kind === 'automation') {
-    // Its owner's own actions, chosen one by one (decision 0006 point 12).
+    // Its owner's own actions, chosen one by one (decision 0010 point 14).
     if (teamMemberId && teamMemberId.toLowerCase() !== ctx.actor.id.toLowerCase()) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'teamMemberId', message: 'An automation token acts as the team member who makes it', key: 'team.errors.automationOwnerOnly' }])
     if (expiresAt === null) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'expiresAt', message: 'An automation token needs an expiry date', key: 'team.errors.automationNeedsExpiry' }])
     if (!actions.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: 'Choose at least one action', key: 'team.errors.chooseAction' }])
@@ -961,7 +961,7 @@ function automationActionsOf(actor: Actor): string[] {
 }
 
 /**
- * The actions the caller may give an automation token they make (decision 0006 point 12): their own, now, without
+ * The actions the caller may give an automation token they make (decision 0010 point 14): their own, now, without
  * those that stay with people (the `in-person` class). Permission: `tokens.manage`.
  */
 export async function listAutomationActions(ctx: ServiceContext): Promise<string[]> {
@@ -972,7 +972,7 @@ export async function listAutomationActions(ctx: ServiceContext): Promise<string
 /**
  * Revokes (deletes) an API token.
  * - Permission: `tokens.manage`. NOT_FOUND for unknown id.
- * - FORBIDDEN for a program's token: revoking the program on the Programs screen revokes it (decision 0002 point 14).
+ * - FORBIDDEN for a program's token: revoking the program on the Programs screen revokes it (decision 0006 point 2).
  * - Audits `tokens.manage` "Revoked token <name>".
  */
 export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<void> {

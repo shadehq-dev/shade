@@ -10,7 +10,7 @@ import { testApp } from '../../testing/app.ts'
 import { signInTeam, systemContext, TEST_PASSWORD as PASSWORD } from '../../testing/auth.ts'
 import { JSON_HEADERS as json } from '../../testing/http.ts'
 
-/* Maintenance mode's gate (decision 0002 points 16.2, 16.3 and 16.7). */
+/* Maintenance mode's gate (decision 0004 points 14.2, 14.3 and 14.7). */
 describe('what maintenance mode lets through', () => {
   const pass = (method: string, path: string, token = false, forced = false) => maintenancePass({ method, path, token }, forced)
 

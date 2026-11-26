@@ -125,7 +125,7 @@ describe('team service', () => {
     expect(await sessionsOf(old.id)).toHaveLength(0)
   })
 
-  it('audits every failed sign-in with the address tried and the IP hashed (decision 0019)', async () => {
+  it('audits every failed sign-in with the address tried and the IP hashed (decision 0018)', async () => {
     const ann = await create('ann@example.com', 'admin')
     const vault = { hash: (value: string) => `hash-of-${value.length}`, seal: () => '', open: () => '' } as unknown as NonNullable<ServiceContext['vault']>
     await expect(signInUser(Object.create(anonymous(), { vault: { value: vault } }) as ServiceContext, auth, { email: 'Ann@Example.com', password: 'wrong password' }, new Headers(), { ip: '203.0.113.5' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
@@ -468,7 +468,7 @@ describe('team service', () => {
     }
   })
 
-  it('makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0006 point 12)', async () => {
+  it('makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0010 point 14)', async () => {
     const ann = await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')
     await create('bo@example.com', 'admin')
@@ -622,7 +622,7 @@ describe('team service', () => {
     await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
   })
 
-  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)', async () => {
+  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0011)', async () => {
     const bea = await create('bea@example.com', 'editor')
     for (const name of ['plugin:storefront', 'Plugin:storefront', 'plugin :storefront']) {
       await expectCode(updateOwnProfile(as(bea), { name }), 'VALIDATION')
@@ -639,7 +639,7 @@ describe('team service', () => {
     expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorPlugin: 'storefront' }])
   })
 
-  it('refuses a plugin acting as itself where any signed-in teamMember may go (decision 0008)', async () => {
+  it('refuses a plugin acting as itself where any signed-in teamMember may go (decision 0011)', async () => {
     const plugin = context(pluginActor('storefront'), 'api')
     await expectCode(getCurrentTeamMember(plugin), 'FORBIDDEN')
     await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')

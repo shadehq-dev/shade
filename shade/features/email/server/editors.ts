@@ -1,11 +1,11 @@
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
- * What email asks of accounts without importing them (decision 0004; accounts registers at load): the admin language an
+ * What email asks of accounts without importing them (decision 0003; accounts registers at load): the admin language an
  * editor chose, so emails to the business are written in it. Until accounts registers, nobody has chosen one.
  */
 
-/** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0018). */
+/** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0017). */
 export type EmailLanguage = string
 
 interface EditorLanguages {
@@ -13,7 +13,7 @@ interface EditorLanguages {
   byEmail: (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
   /** The chosen language of one editor, or null. */
   byId: (db: DbOrTx, id: string) => Promise<EmailLanguage | null>
-  /** One active team member's own address, or null: where a test of an email's wording goes (decision 0010 point 30). */
+  /** One active team member's own address, or null: where a test of an email's wording goes (decision 0013 point 23). */
   addressOf: (db: DbOrTx, id: string) => Promise<string | null>
 }
 
@@ -31,7 +31,7 @@ type ContactLanguages = (db: DbOrTx, emails: readonly string[]) => Promise<Map<s
 
 let contacts: ContactLanguages = async () => new Map()
 
-/** Contacts register how a contact's stored language is found (decision 0053 point 6), above email's layer. */
+/** Contacts register how a contact's stored language is found (decision 0002 point 24), above email's layer. */
 export function setContactLanguages(registered: ContactLanguages): void {
   contacts = registered
 }

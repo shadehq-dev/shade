@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
 import { backupKeyCheck, envCheck, redisCheck, runDoctor, sealedValuesCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
-/* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0003 point 13). */
+/* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
 const SECRET = 'the current app secret of at least 32 characters'
 const OLD = 'the previous app secret of at least 32 characters'

@@ -13,7 +13,7 @@ import { memoryRedis } from '../../testing/redis.ts'
 import { testRuntimeOn } from '../../testing/app.ts'
 
 /*
- * Incoming webhooks on plugins' routes (decision 0049 point 9.9, batch C1), end to end on the real app: core's
+ * Incoming webhooks on plugins' routes (decision 0002 point 9.9, batch C1), end to end on the real app: core's
  * webhook-probe fixture, written against the public plugin SDK, receiving Stripe's `t=,v1=` and Standard Webhooks'
  * signed deliveries with its sealed secret settings, the previous secret while it rotates, and each delivery once.
  */
@@ -38,7 +38,7 @@ function standardHeaders(secret: string, id: string, body: string, now = Date.no
   return { 'webhook-id': id, 'webhook-timestamp': String(t), 'webhook-signature': `v1,${signature}` }
 }
 
-describe('incoming webhooks on a plugin\'s routes (decision 0049 point 9.9)', () => {
+describe('incoming webhooks on a plugin\'s routes (decision 0002 point 9.9)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let redis: RedisPorts

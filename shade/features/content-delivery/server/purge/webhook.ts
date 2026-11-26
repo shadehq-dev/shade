@@ -3,7 +3,7 @@ import { webhookHeaders } from '../../../webhooks/server/index.ts'
 import { batches, postPurge, type PurgeDriver } from './send.ts'
 
 /*
- * The purge webhook (decision 0017 point 11.5): a signed POST to an https address of the operator's (a reverse proxy, a
+ * The purge webhook (decision 0016 point 11.5): a signed POST to an https address of the operator's (a reverse proxy, a
  * script), signed as outgoing webhooks are (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`
  * with the target's own secret). The body names what to purge:
  *

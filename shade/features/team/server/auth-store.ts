@@ -5,7 +5,7 @@ import { hashPassword } from '../../../kernel/passwords.ts'
 import { teamCredentials, teamLinks, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
 
 /*
- * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0006): auth.ts lets Better Auth
+ * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0009): auth.ts lets Better Auth
  * keep them itself, and everything else in the team part comes here, so replacing Better Auth touches the two files and
  * one migration. A test holds the team part to it (core's auth.test.ts).
  */
@@ -15,7 +15,7 @@ const credential = (memberId: string) => and(eq(teamCredentials.memberId, member
 
 /**
  * Better Auth's copy of a member (`team_logins`), made or brought in step with their row: the address and name it signs
- * in by. Made when the member is created (an identity provider finds an invited member by it, decision 0006 point 18)
+ * in by. Made when the member is created (an identity provider finds an invited member by it, decision 0009 point 10)
  * or gets a password.
  */
 export async function keepTeamLogin(tx: DbOrTx, memberId: string): Promise<void> {
@@ -61,7 +61,7 @@ export async function passwordHashOf(db: DbOrTx, memberId: string): Promise<stri
 }
 
 /**
- * Removes the member's links to identity providers' accounts (decision 0006 point 18): once their address changed or
+ * Removes the member's links to identity providers' accounts (decision 0009 point 10): once their address changed or
  * they became an AI account, the provider's account must be linked again, by the address they have now.
  */
 export async function removeProviderLinks(tx: DbOrTx, memberId: string): Promise<void> {
@@ -138,7 +138,7 @@ export async function replaceTwoFactorValues(db: DbOrTx, read: TwoFactorValues, 
 }
 
 /**
- * A member's first sign-in through an identity provider accepts their invitation (decision 0006 point 18): the provider
+ * A member's first sign-in through an identity provider accepts their invitation (decision 0009 point 10): the provider
  * proved the address, so a member without a password has no use for the link sent to it any more. A member with a
  * password keeps a reset link they asked for. Here, beside the Better Auth tables, so `auth.ts` needs nothing of the
  * link services (and their email).

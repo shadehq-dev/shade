@@ -14,7 +14,7 @@ import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The plugin catalogue and the first-run step (decision 0007 point 10): the operator's folder of packages and
+ * The plugin catalogue and the first-run step (decision 0011 point 10): the operator's folder of packages and
  * purposes, read as data; each package listed with the path a manual upload of it takes.
  */
 
@@ -29,7 +29,7 @@ const purposes = {
 const serverPackage = (name: string, requires?: Record<string, string>) => ({ format: 2, name, version: '1.0.0', description: `The ${name} plugin.`, ...(requires ? { requires } : {}), code: '' })
 const sandboxPackage = { format: 1, formatVersion: 2, name: 'loader', version: '0.2.0', description: 'Loads things.', capabilities: {}, routes: [], code: 'export default {}' }
 
-describe('the plugin catalogue (decision 0007 point 10)', () => {
+describe('the plugin catalogue (decision 0011 point 10)', () => {
   let test: TestDatabase
   let dir: string
   const keys = generatePluginKeys()

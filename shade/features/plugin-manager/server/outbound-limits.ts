@@ -14,7 +14,7 @@ import { pluginOutboundLimits } from './outbound-limits.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * The limit on a plugin's calls out (decision 0008 point 3; `kernel/outbound-limit.ts`): the default, lowered by what
+ * The limit on a plugin's calls out (decision 0011 point 13; `kernel/outbound-limit.ts`): the default, lowered by what
  * the plugin declares (`network.callsPerMinute`) and by an admin, never raised. `outboundLimitOf` is what
  * `pluginFetch` and the sandbox's `/egress` pass to `guardedFetch`; the Plugins page lists the use beside the breakers.
  */

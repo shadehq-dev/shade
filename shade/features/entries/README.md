@@ -21,7 +21,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     `listPublishedSummaries`, the light read for lists of addresses: id, slug, title, dates and named plain fields
     in one query per collection and language, without populate, media or links (read and publish speed RP2;
     `shade/test/features/entries/server/published.test.ts`). `publicCollectionSchemas` gives the published entry
-    of each public collection an actor may read, for the OpenAPI document a read token gets (KA17, decision 0004
+    of each public collection an actor may read, for the OpenAPI document a read token gets (KA17, decision 0003
     point 16), from `publishedDataSchema` (`shared/zod.ts`: only `publicApi.fields`; a relation an id or the
     populated entry) and `publishedEntrySchema` (`shared/entries.ts`); `@shadestack/client`'s `shade-types` writes a
     frontend's types from it.
@@ -30,8 +30,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); the bus's `entries.entry.saved`, `.published`, `.unpublished` and `.deleted`
-    with their views (`events.ts`, decision 0051; `emitEntryEvent`).
-  - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
+    with their views (`events.ts`, decision 0014; `emitEntryEvent`).
+  - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0008 point 6a): a
     plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
     publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
     check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
@@ -40,7 +40,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable (the entries found held
     `FOR KEY SHARE` until the save commits, so a delete under way is waited for and then found gone), and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
-  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0005 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
+  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0008 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so other parts read entries without the table); `recentEntries(ctx, limit)` (`server/recent.ts`: the entries changed last across the collections the actor may read, never one in the trash, their title only; the dashboard's "Edited lately").
   `writtenByAi(collection, versionId)` (`server/ai-versions.ts`): the condition "an AI account wrote this version", from
@@ -80,13 +80,13 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   the website plugin's `server/read.ts` (`getPublicPage`).
 - **MCP:** `shade/features/ai/server/mcp/collection-tools.ts` provides `list_collections`, `list_entries`,
   `get_entry`, `create_draft_entry` and `update_draft_entry`.
-- **Events:** `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` (`server/events.ts`, decision 0051),
+- **Events:** `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` (`server/events.ts`, decision 0014),
   which a plugin hears in `on` (with the `subscribe` capability), durably, on the worker, as the plugin; their full view
   is `{ collection, entry }`, the entry at its version, or `entry: null` once that version is purged; `.deleted` when an
   entry goes to the trash, below.
 - **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish`, and the trash's (below).
-- **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
-- **A content export's import** (decision 0003 point 11.12): `server/import-rows.ts`, `importEntryShell` (pass 1: the row with its id and times, relations empty) and `importEntryContent` (pass 2: the working copy whole, every language, and with drafts the published version and the draft as versions, status and times as exported), in the import's transaction. Each checks the collection's `create` and runs the schema, json checks and reference checks of a save; no audit entry or hook per entry. Tested in `shade/test/features/instance-export/server/import.test.ts`.
+- **An instance's export** (decision 0007 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **A content export's import** (decision 0007 point 11.12): `server/import-rows.ts`, `importEntryShell` (pass 1: the row with its id and times, relations empty) and `importEntryContent` (pass 2: the working copy whole, every language, and with drafts the published version and the draft as versions, status and times as exported), in the import's transaction. Each checks the collection's `create` and runs the schema, json checks and reference checks of a save; no audit entry or hook per entry. Tested in `shade/test/features/instance-export/server/import.test.ts`.
 
 ### Tests
 
@@ -143,7 +143,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   and `restore` without the `collections.*` check, for the layout facade.
 - **The plugins' cache**: an immediate subscriber of the entry events (`server/events.ts`, `cache.entries`) clears the
   tags `collection:<slug>` and `entry:<slug>:<id>` of the plugins' cache (`../cache/README.md`) right after the commit.
-- **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
+- **Pages** are the website plugin's collection (decision 0012): its `server/pages.ts` has typed views over the same
   checked collection service.
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`
   (`shade/features/entries/shared/entries.ts`).
@@ -175,10 +175,10 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `collections.<slug>.publish` with the `versionId` (and the note) for publish, and `collections.<slug>.unpublish`
   for unpublish. Pages are audited as
   `collections.website-pages.*`.
-- **Events** (decision 0051): `entries.entry.saved`, `.published` and `.unpublished`, which plugins hear in `on`, an
+- **Events** (decision 0014): `entries.entry.saved`, `.published` and `.unpublished`, which plugins hear in `on`, an
   untrusted plugin's in their ids view, through its sandbox. Only when something changed.
 - **Rebuilds**: asked for from the entries' events by publishing (`content-delivery/server/rebuild-events.ts`, decision
-  0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
+  0014): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
 - **Publishing several at once** (batch E4 point 1; `@shadestack/plugin-sdk/server`, experimental): `publishMany(ctx,
   items, { note, around })` (`server/publish-many.ts`). Each publish item's prechecks run first (`precheckPublish`),
@@ -203,7 +203,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   conflict guard and no snapshot for unchanged saves; drafts kept off the public API until published; restore as a
   new version with a "Restored from" note; what changed between two versions, and from nothing; unpublish
   idempotent with one rebuild.
-- The collection tests run on the `entry-probe` fixture's pages and posts (core has no built-in collection since decision 0049 point 3).
+- The collection tests run on the `entry-probe` fixture's pages and posts (core has no built-in collection since decision 0002 point 3).
 - `shade/test/features/entries/server/translations.test.ts` (Postgres): snapshots hold every language, and restoring
   brings them all back.
 - `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
@@ -272,7 +272,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
     `slug`, `path`).
   - The SDK (`shade/sdk/index.ts`) passes `locale` on `site`, `page`, `media`, `data` and collection reads.
 - **Events**: `entries.entry.saved` is written after a language save too, its full view the entry in that language.
-- **Out-of-date translations** (decision 0005 point 7.1) are the editorial plugin's (`shade-plugin-editorial`, batch E4): core keeps no
+- **Out-of-date translations** (decision 0008 point 7.1) are the editorial plugin's (`shade-plugin-editorial`, batch E4): core keeps no
   translation state. The entry editor shows a plugin's panel, chip and actions (`panels`, `entryChips`, `entryActions`), and the
   list a plugin's columns (`entryColumns`), for that.
 
@@ -301,7 +301,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 
 #### Text view
 
-The old page editor's **Text view** (`EditorTextView.vue`) went with it (decision 0013); the new editor will have one.
+The old page editor's **Text view** (`EditorTextView.vue`) went with it (decision 0012); the new editor will have one.
 What it did, for reference: It opens every text of the page in one
 list: the page's title and SEO text, then each block's text fields and the texts of its repeater items (the
 blocks are gone since editor plan C9), in page order. The default language's text is on the left and the translation on the right, and texts not translated yet
@@ -323,7 +323,7 @@ delivery's is Preview.
 
 ## Field rules
 
-What a custom role's field rules (decision 0006 point 16; [Field rules](https://docs.shadehq.dev/guide/people-and-security/team#field-rules) in the docs)
+What a custom role's field rules (decision 0010 point 18; [Field rules](https://docs.shadehq.dev/guide/people-and-security/team#field-rules) in the docs)
 do to entries, in the code, and its tests.
 
 ### Code
@@ -354,7 +354,7 @@ do to entries, in the code, and its tests.
 
 ## Entry groups and entry limits
 
-What team groups and a custom role's entry limits (decision 0006 point 17;
+What team groups and a custom role's entry limits (decision 0010 point 19;
 [Which entries](https://docs.shadehq.dev/guide/people-and-security/team#which-entries) in the docs) do to entries, in
 the code, and its tests.
 
@@ -390,7 +390,7 @@ the code, and its tests.
 
 ## The trash
 
-What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code, and its tests (decision 0005
+What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code, and its tests (decision 0008
 point 14).
 
 ### Code
@@ -437,7 +437,7 @@ point 14).
 ## What the import plugin builds on
 
 Importing entries into one collection, and the entries CSV, are the official `import` plugin's
-(`shadehq-dev/shade-plugin-import`, decision 0005 point 15; batch E5). What it uses of the entry engine is in the SDK
+(`shadehq-dev/shade-plugin-import`, decision 0008 point 15; batch E5). What it uses of the entry engine is in the SDK
 (experimental):
 
 ### Code
@@ -487,7 +487,7 @@ Facts the guide used to give, kept here for developers.
   defining feature's `admin/locales/labels.nl.json` (`useLabel`, `useLabelledField`); a label that is a translation key
   (`commerce.settings.…`) goes through the locale files instead. `apps/admin/test/checks/labels.test.ts` fails when a core
   definition has a text without a Dutch entry, or the dictionary has one no longer used; a plugin keeps its own Dutch
-  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0004 point 19) and the admin shows it
+  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0003 point 19) and the admin shows it
   by that key's admin text, with values (`{item} not found`); `apps/admin/test/checks/messages.test.ts` fails on a message
   without a key or a key without its texts.
 - Item pages: the website plugin builds them in `getPublicPage` (`server/read.ts`); data source items of a collection with a template carry their
@@ -526,14 +526,14 @@ Facts the guide used to give, kept here for developers.
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
   thinned by retention kind `versions`, never one something waits to publish (plugins through `keptVersions`, `server/waiting.ts`, as queries the purge's own DELETE runs,
   so one kept while it runs is seen).
-- In each change's transaction, an event of the bus (decision 0051, P2b part 1): `entries.entry.saved` (created, saved,
+- In each change's transaction, an event of the bus (decision 0014, P2b part 1): `entries.entry.saved` (created, saved,
   translated, restored from the trash or an earlier version), `.published`, `.unpublished` and `.deleted` (moved to the
   trash), with the subject `{ type: <collection>, id }`. It stores the version it is about, never the entry (64 KB at
   most): the latest for a save and a deletion, the one that went live for a publish, the one that was live for an
   unpublish (null in a collection without drafts), with the language of a translation, its status and title. Its
   `full` view reads that version (`{ collection, entry }`, `entry: null` once purged); its `external` view leaves the
   fields' data out. A change refused or rolled back writes none. Tested in `shade/test/features/entries/server/events.test.ts`.
-- The parts above subscribe to these events instead of being called (decision 0051): search and path moves
+- The parts above subscribe to these events instead of being called (decision 0014): search and path moves
   durably (on the worker, retried, recorded), presence and the plugins' cache immediately (right after the
   commit). The entry services run their transactions with `inTransaction`, so immediate subscribers run once the
   outermost transaction commits (a `publishMany`'s, whose items publish inside it). A subscriber
@@ -561,4 +561,4 @@ Facts the guide used to give, kept here for developers.
 
 ## Usage limits
 
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts every collection's entries for the worker's snapshot; `create` past the entries limit is refused, and the team's at the database limit (`assertTeamRoom`).
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts every collection's entries for the worker's snapshot; `create` past the entries limit is refused, and the team's at the database limit (`assertTeamRoom`).

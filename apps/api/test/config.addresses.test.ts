@@ -4,7 +4,7 @@ import { addressProblem, loadConfig } from '../src/config.ts'
 import { TEST_ENV, testRuntime } from './testing/runtime.ts'
 
 /*
- * The API's addresses (decision 0004 points 12 and 13, naming pull request 10): `SHADE_API_URL` is where the API answers,
+ * The API's addresses (decision 0003 points 12 and 13, naming pull request 10): `SHADE_API_URL` is where the API answers,
  * `SHADE_ADMIN_URL` where the team opens the admin, the API's address when empty. With an address of its own, one
  * container answers both: the admin, its sign-in and its passkeys belong to the admin's host, which is the only origin
  * the team's API takes changes from, and an admin screen opened at the API's address leads there.

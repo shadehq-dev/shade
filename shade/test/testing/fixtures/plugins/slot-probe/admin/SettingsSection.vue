@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The probe's settings section, built from the admin host's field components. It saves through core's plugin
- * settings route, and checks the connection through a route of its own: both only admins may call (decision 0009).
+ * settings route, and checks the connection through a route of its own: both only admins may call (decision 0012).
  */
 const props = defineProps<{ plugin: string }>()
 const { t } = useI18n()

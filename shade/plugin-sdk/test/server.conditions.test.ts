@@ -9,10 +9,10 @@ import { pluginActor } from '../../kernel/actor.ts'
 import { testContext } from '../../test/testing/context.ts'
 
 /*
- * `conditionsOf` (decision 0050 point 8, experimental): the `entries` condition of the caller's grant of a plugin's own
+ * `conditionsOf` (decision 0010 point 8, experimental): the `entries` condition of the caller's grant of a plugin's own
  * action, as a filter for the plugin's own tables: `own` with the member, `group` with the member's groups, or null.
  */
-describe('conditionsOf (decision 0050 point 8)', () => {
+describe('conditionsOf (decision 0010 point 8)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

@@ -1,7 +1,7 @@
 import type { ChannelMessage } from '../shared/channels.ts'
 
 /*
- * A plugin's message drawn in each chat's own syntax (decision 0056). The plugin gives plain text in parts; every part
+ * A plugin's message drawn in each chat's own syntax (decision 0013). The plugin gives plain text in parts; every part
  * is escaped here for the chat it goes to, so a visitor's words can never become markup, a mention or a link. Two
  * layouts: `compact` (the title and the link on one line) and `detailed` (the default: title, text, fields, sections
  * and link, with the status as a colour where the chat has one).

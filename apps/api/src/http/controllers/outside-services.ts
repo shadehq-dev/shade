@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /*
- * The outside services SHADE stopped calling for a while (routes/api.ts: /api/outside-services; decision 0019 point 13 point
+ * The outside services SHADE stopped calling for a while (routes/api.ts: /api/outside-services; decision 0018 point 13 point
  * 10): their breakers that are not closed (`plugins.read`), and "Try now" (`features.manage`).
  */
 

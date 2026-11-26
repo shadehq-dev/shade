@@ -18,14 +18,14 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Roles per organisation (decision 0054 points 5 to 7) on Postgres, with core's organisation-probe fixture, a client
+ * Roles per organisation (decision 0009 points 25 to 27) on Postgres, with core's organisation-probe fixture, a client
  * portal: `client` reads its organisation's documents (given by owners and managers), `editor` also adds them (given
  * by owners). Leaving ends the roles; deleting the organisation takes its documents with it.
  */
 
 const fixtures = fileURLToPath(new URL('../../../testing/fixtures/plugins', import.meta.url))
 
-describe('roles per organisation (decision 0054)', () => {
+describe('roles per organisation (decision 0009)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

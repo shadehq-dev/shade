@@ -7,7 +7,7 @@ const key = randomBytes(32).toString('base64')
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
 const BACKUPS = { ...BASE, SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade/prod', SHADE_BACKUP_KEY: key, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret' }
 
-describe('the settings of backups (decision 0003 point 9)', () => {
+describe('the settings of backups (decision 0007 point 9)', () => {
   it('are off until SHADE_BACKUP_URL is set', () => {
     expect(loadConfig(BASE).backups).toBeNull()
   })
@@ -49,7 +49,7 @@ describe('the settings of backups (decision 0003 point 9)', () => {
   })
 })
 
-describe('the backup key for the restore command (decision 0003 point 10.7)', () => {
+describe('the backup key for the restore command (decision 0007 point 10.7)', () => {
   it('is read by config.ts alone: with --from only the key is needed, so a key without a bucket is not refused there', () => {
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: key })).toBe(key)
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: ` ${key}\n` })).toBe(key)

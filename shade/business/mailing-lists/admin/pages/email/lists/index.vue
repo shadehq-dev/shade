@@ -6,7 +6,7 @@ import type { BulkListView, BulkListsView } from '../../../../shared/mailing-lis
 definePageMeta({ can: 'private.read' })
 
 /**
- * Plugins' mailing lists (decision 0010 point 31.8): how many people are subscribed, waiting for their confirmation,
+ * Plugins' mailing lists (decision 0013 point 24.8): how many people are subscribed, waiting for their confirmation,
  * unsubscribed and suppressed on each list, and each plugin's bulk mail of the last 24 hours against its cap. Read only:
  * people join and leave through the plugin's own pages; an address is blocked on the Settings tab. Opening a list shows
  * who is on it.

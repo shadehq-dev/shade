@@ -7,7 +7,7 @@ import type { UntrustedPluginPage } from '../../../../shared/untrusted'
 definePageMeta({ can: 'plugins.manage' })
 
 /**
- * An admin page of an untrusted plugin (decision 0007): a form described with fields in the sandbox package, rendered with
+ * An admin page of an untrusted plugin (decision 0011): a form described with fields in the sandbox package, rendered with
  * the standard field components. What is saved goes to the plugin's own kv; no plugin code runs here.
  */
 const route = useRoute()

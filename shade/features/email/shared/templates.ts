@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BaseUpdatedAt, type ValidationIssue } from '../../../kernel/common.ts'
 
 /*
- * The wording of core's emails (decision 0010 point 30): each email has an id and the placeholders it fills; its
+ * The wording of core's emails (decision 0013 point 23): each email has an id and the placeholders it fills; its
  * default subject, body and sample values are texts in core's locale files (`shade/locales/<language>.json`, keys
  * `emails.<id>.subject`, `.body` and `.samples.<placeholder>`, batch ES2), so a language is one more file. An admin's
  * edited version is stored per id and language (`email_templates`); without one the default goes. Plain text only:
@@ -147,7 +147,7 @@ export type SendEmailTemplateTestInput = z.input<typeof SendEmailTemplateTestInp
  * languages are the site's (the default first, then the others in order) and then those its locale files add, each once.
  */
 export interface EmailTemplateView {
-  /** Core's id (`team.invite`) or a plugin's (`<plugin>.<key>`, decision 0010 point 32). */
+  /** Core's id (`team.invite`) or a plugin's (`<plugin>.<key>`, decision 0013 point 25). */
   id: string
   group: EmailTemplateGroup
   /** Only for a plugin's email: whose it is and what it is called in each language of its locale files (core's are named in the admin's texts). */

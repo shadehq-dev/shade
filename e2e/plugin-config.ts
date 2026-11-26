@@ -6,7 +6,7 @@ import { e2eAuthFile, e2eBaseUrl } from './servers.ts'
 import site from './site.config.ts'
 
 /*
- * Playwright configs for a plugin's own browser tests (decision 0007), against SHADE's test instance with the plugin
+ * Playwright configs for a plugin's own browser tests (decision 0011), against SHADE's test instance with the plugin
  * installed as a package (plugins.ts). In a plugin repository, inside the SHADE workspace:
  *
  *   // e2e/playwright.config.ts
@@ -19,7 +19,7 @@ import site from './site.config.ts'
  */
 const here = fileURLToPath(new URL('.', import.meta.url))
 
-/** Other plugins a site's tests install first, each its folder (decision 0013: the plugin that keeps the website's pages). */
+/** Other plugins a site's tests install first, each its folder (decision 0012: the plugin that keeps the website's pages). */
 export interface SiteE2eOptions {
   plugins?: readonly (URL | string)[]
   /** `cloudflare`: the site built for Cloudflare and served by its Worker on workerd (`wrangler dev`, plan FK1). */
@@ -27,7 +27,7 @@ export interface SiteE2eOptions {
   /**
    * The plugins' outside providers the site tests' stand-ins answer, by `<plugin>.<provider>`: `{ '<plugin>.mollie':
    * 'mollie' }` points that plugin's Mollie at the stand-in for Mollie's API (`fake-mollie.ts`), through
-   * SHADE_PROVIDER_URLS (decision 0010 point 6).
+   * SHADE_PROVIDER_URLS (decision 0013 point 3).
    */
   standIns?: Readonly<Record<string, 'mollie'>>
 }
@@ -67,8 +67,8 @@ export function pluginE2eConfig(pluginDir: URL | string, options: SiteE2eOptions
 }
 
 /**
- * SHADE's own site (`shade-site`, decision 0017): its browser tests in `e2e/`, against the test instance with the generic
- * content, the site built from that folder. Its pages are a plugin's (decision 0013): `plugins` names the folders to
+ * SHADE's own site (`shade-site`, decision 0016): its browser tests in `e2e/`, against the test instance with the generic
+ * content, the site built from that folder. Its pages are a plugin's (decision 0012): `plugins` names the folders to
  * install as packages, switched on, with their `e2e/site-seed.ts` content (the website plugin's, next to the site in
  * the SHADE workspace), as SHADE_E2E_PLUGINS does. The workspace's `pnpm test:site` runs them.
  */

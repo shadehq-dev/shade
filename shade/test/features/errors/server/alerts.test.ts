@@ -31,7 +31,7 @@ import type { BreakerStatus } from '../../../../kernel/ports.ts'
 
 const MINUTE = 60_000
 
-describe('security alerts (decision 0019)', () => {
+describe('security alerts (decision 0018)', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   /** Every test's clock: the job looked last at T, the events happen after it. */
@@ -83,7 +83,7 @@ describe('security alerts (decision 0019)', () => {
     test.db.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
   const user = async (email: string) => (await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, email)))[0]!
 
-  it('emails the wording an admin edited in each admin\'s language, else the default (decision 0010 point 30)', async () => {
+  it('emails the wording an admin edited in each admin\'s language, else the default (decision 0013 point 23)', async () => {
     await test.db.insert(tables.emailTemplates).values({ template: 'alerts.security', language: 'nl', subject: 'Let op: {title} ({siteName})', body: '{items}\n\n— {title}' })
     for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(0.5), { email: `user${i % 3}@example.org`, ipHash: 'h' })
     await checkAlerts(context(), at(1))
@@ -145,7 +145,7 @@ describe('security alerts (decision 0019)', () => {
     const [ed] = await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, 'ed@example.org'))
     for (let i = 0; i < REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(0.5))
     await recordError(context(null), { source: 'api', error: new Error('Something broke') }, at(0.5))
-    // A warning is listed, never alerted (decision 0019 point 2).
+    // A warning is listed, never alerted (decision 0018 point 2).
     await recordError(context(null), { source: 'api', level: 'warning', error: new Error('Something went wrong around it') }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
     await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(1.5))
@@ -155,7 +155,7 @@ describe('security alerts (decision 0019)', () => {
     expect(alerts.find(alert => alert.rule === 'new-error')).toMatchObject({ count: 1, items: ['api: Error: Something broke'] })
   })
 
-  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)', async () => {
+  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0011)', async () => {
     expect(PLUGIN_REFUSAL_SURGE).toBe(10)
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
     // Another plugin's refusals are its own: they never add up to the shop's.
@@ -280,10 +280,10 @@ describe('security alerts (decision 0019)', () => {
       for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(minute))
     },
     // A new group each time: another name.
-    // A team member's address blocked after a hard bounce (decision 0010 point 29): named, never by the address.
+    // A team member's address blocked after a hard bounce (decision 0013 point 22): named, never by the address.
     'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
-    // A breaker that has been open for ten minutes at that minute (decision 0019 point 13.11).
+    // A breaker that has been open for ten minutes at that minute (decision 0018 point 13.11).
     'outside-service': async (minute) => {
       openBreakers.push({ key: `email:api-${minute}.example.org`, state: 'open', since: at(minute).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(minute + 1).getTime(), lastFailure: '503' })
     }
@@ -296,7 +296,7 @@ describe('security alerts (decision 0019)', () => {
   })
   afterEach(() => useBreakers(null))
 
-  it('names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0019 point 13)', async () => {
+  it('names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0018 point 13)', async () => {
     openBreakers.push(
       { key: 'plugin:shop:api.example.com', state: 'open', since: at(0.5).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(2).getTime(), lastFailure: 'timeout' },
       { key: 'email:smtp.example.org:587', state: 'half-open', since: at(0.5).getTime() - 5 * MINUTE, retryAt: at(2).getTime(), lastFailure: '421' }
@@ -336,7 +336,7 @@ describe('security alerts (decision 0019)', () => {
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
   })
 
-  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0004 point 20.6)', async () => {
+  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0003 point 20.6)', async () => {
     const finding = { count: 1, items: ['The webhooks feature was paused: its task webhooks.sweep, which runs at set times, failed the last time'], actorIds: [] }
     expect(await raiseAlert(context(), 'feature-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)
@@ -351,7 +351,7 @@ describe('security alerts (decision 0019)', () => {
     expect(await checkAlerts(context(), at(91))).toEqual([])
   })
 
-  it('raises the plugin-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0010 point 23)', async () => {
+  it('raises the plugin-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0013 point 19)', async () => {
     const finding = { count: 1, items: ['The plugin shop has been unhealthy for 10 minutes: its process sync failed'], actorIds: [] }
     expect(await raiseAlert(context(), 'plugin-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)
@@ -393,7 +393,7 @@ describe('security alerts (decision 0019)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
   })
 
-  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0019)', async () => {
+  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0018)', async () => {
     const ed = await user('ed@example.org')
     const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
     // Any signed-in editor may post this, with any text: it looks like a trusted plugin's error.
@@ -413,7 +413,7 @@ describe('security alerts (decision 0019)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from the team\'s browsers')
   })
 
-  it('raises the account-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0011)', async () => {
+  it('raises the account-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0009)', async () => {
     await audit('accounts.roles', 'Gave the user role shop:staff in locations 1', at(0.5), { change: 'give', role: 'shop:staff', scope: '1', givesRoles: false })
     await audit('accounts.roles', 'Took the user role shop:manager in locations 1', at(0.5), { change: 'take', role: 'shop:manager', scope: '1', givesRoles: true })
     expect(await checkAlerts(context(), at(1))).toEqual([])

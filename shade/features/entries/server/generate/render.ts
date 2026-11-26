@@ -77,7 +77,7 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   // No collections, no tables: nothing to import (core has none of its own).
   if (plans.length) imports.push(`import { ${[...pgCore, 'type AnyPgColumn'].join(', ')} } from 'drizzle-orm/pg-core'`)
   if (plugin) {
-    // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0009).
+    // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0012).
     const names = [...used.helpers, ...(used.coreTables.size ? ['collectionReferences'] : [])].sort()
     if (names.length) imports.push(`import {\n${names.map(name => `  ${name}`).join(',\n')}\n} from '@shadestack/plugin-sdk/server'`)
     if (used.coreTables.size) imports.push('', `const { ${[...used.coreTables].sort().join(', ')} } = collectionReferences`)

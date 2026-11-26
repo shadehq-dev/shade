@@ -2,7 +2,7 @@ import type { ImageValue } from '../../../fields/index.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
- * Links and images of the layout (navigation, footer, theme) as a frontend shows them (decision 0017): an entry link
+ * Links and images of the layout (navigation, footer, theme) as a frontend shows them (decision 0016): an entry link
  * by the path the read API gives for it, a media library image by the page's or site's media. Pages themselves are
  * node trees, which `@shadestack/render` resolves.
  */

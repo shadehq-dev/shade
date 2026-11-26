@@ -2,7 +2,7 @@
 import { MAX_RELEASE_FILE_BYTES, type UpdateNotice, type UpdatePreview, type UpgradeView } from '../../shared'
 
 /**
- * Settings card: updates (decision 0002 point 6, batch UP1). An admin chooses a release file
+ * Settings card: updates (decision 0004 point 6, batch UP1). An admin chooses a release file
  * (`shade-<version>.release.json`, attached to each release) to preview what updating this instance to it means: the
  * operator's steps for the releases in between, the migrations it will run, the installed plugins that won't run after
  * it, and the background tasks not done (POST /api/upgrades/preview; nothing changes, the preview is audited). Below it,

@@ -21,6 +21,8 @@ export function readMap(file = fileURLToPath(new URL('decisions-map.json', impor
 }
 
 const SEPARATOR = /(, and |, | and | to | or )/
+// A path into a plugin's repository: its own records, numbered on their own.
+const IN_PLUGIN = /shade-plugin-[a-z0-9-]+\/blob\/[^/\s]+\/docs\/$/
 // A record, in one pass so nothing is rewritten twice: a path (`decisions/0007-….md`, in a link or a URL too), or a
 // link (`[0007](0007-….md#x)`) or a number standing alone, then maybe its points.
 const REFERENCE = new RegExp(String.raw`decisions\/(?<path>00\d\d)-[a-z0-9-]+\.md`
@@ -59,7 +61,7 @@ export function renumberLine(line, map, mains = {}) {
     const { path, link: linkNumber, prefix: linkPrefix, file: linkFile, anchor, bare, cited } = args.at(-1)
     if (path) {
       const entry = map.old[path]
-      if (!entry) return match
+      if (!entry || IN_PLUGIN.test(whole.slice(Math.max(0, offset - 100), offset))) return match
       const target = map.records[entry.record]
       if (target.repository) {
         review.push(`path to a plugin's record, left: ${match}`)
@@ -140,26 +142,58 @@ export function mainsOf(text, map, plugin) {
   return mains
 }
 
+// A citation wrapped over two lines: a record at the end of one (`[0006](0006-….md)`, `decision 0006`), its points at
+// the start of the next, after any comment marker (`// point 14`, ` * points 3 and 4`).
+const ENDS_IN_RECORD = /(?:\[00\d\d\]\([^)\s]*\)|(?<![\w.#:/\\-])00\d\d)(?:'s)?,?[ \t]*$/
+const STARTS_WITH_POINTS = new RegExp(String.raw`^([ \t]*(?:\/\/+|\*|#+|--)?[ \t]*)(points? ${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*)`)
+const TRAILING_POINTS = new RegExp(String.raw` (points? ${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*)$`)
+
 /** A text rewritten, only on the lines `only` holds (1-based) when given; `plugin` names the plugin whose repository it is. */
 export function renumberText(file, text, map, only, plugin) {
   const review = []
   let changed = 0
   const mains = mainsOf(text, map, plugin)
-  const lines = text.split('\n').map((line, index) => {
-    if (only && !only.has(index + 1)) return line
-    const result = renumberLine(line, map, mains)
+  const lines = text.split('\n')
+  const asked = index => !only || only.has(index + 1)
+  const note = (index, result) => {
     changed += result.changed
     for (const item of result.review) review.push(`${file}:${index + 1}: ${item}`)
-    return result.text
-  })
+  }
+  for (let index = 0; index < lines.length; index++) {
+    if (!asked(index)) continue
+    const line = lines[index]
+    const next = index + 1 < lines.length && asked(index + 1) ? STARTS_WITH_POINTS.exec(lines[index + 1]) : null
+    if (next && ENDS_IN_RECORD.test(line)) {
+      const body = line.replace(/[ \t]+$/, '')
+      const result = renumberLine(`${body} ${next[2]}`, map, mains)
+      const moved = TRAILING_POINTS.exec(result.text)
+      if (moved) {
+        note(index, result)
+        lines[index] = result.text.slice(0, moved.index) + line.slice(body.length)
+        const rest = renumberLine(lines[index + 1].slice(next[0].length), map, mains)
+        note(index + 1, rest)
+        lines[index + 1] = next[1] + moved[1] + rest.text
+        index++
+        continue
+      }
+    }
+    const result = renumberLine(line, map, mains)
+    note(index, result)
+    lines[index] = result.text
+  }
   return { text: lines.join('\n'), changed, review }
 }
 
-/** Files the renumbering skips: the map, this script, and the appendices that keep what records were. */
+/**
+ * Files the renumbering skips: the map, the decisions scripts, the records themselves (the fold writes them renumbered), and the
+ * checks' tests, whose examples name records on purpose, and signed plugin packages, whose bytes are signed.
+ */
 export function isRenumbered(file) {
   return isChecked(file)
-    && !/(^|\/)scripts\/decisions-(map\.json|renumber\.mjs)$/.test(file)
-    && !/(^|\/)docs\/decisions\/(history\/|index\.md$)/.test(file)
+    && !/(^|\/)scripts\/(decisions-map\.json|(decisions|decisions-renumber|decision-points)\.(mjs|d\.mts))$/.test(file)
+    && !/(^|\/)test\/scripts\/decisions(-renumber)?\.test\.ts$/.test(file)
+    && !/(^|\/)docs\/decisions\//.test(file)
+    && !/\.shade-plugin\.json$/.test(file)
 }
 
 /** The lines each file added since `ref`: file → set of line numbers. */

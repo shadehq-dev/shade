@@ -5,7 +5,7 @@ import type { Organisation, OrganisationInvite, OrganisationKept, OrganisationMe
 definePageMeta({ can: 'accounts.organisations.read' })
 
 /**
- * One organisation (decision 0054 point 8): its members with their Membership (owner, manager or member), its open
+ * One organisation (decision 0009 point 28): its members with their Membership (owner, manager or member), its open
  * invitations, and inviting, changing, removing, renaming and deleting for the team. The rules are the organisation's
  * own: it always keeps an owner, so the last one can't be removed or given another place.
  */
@@ -19,7 +19,7 @@ const { data: organisation, error, refresh } = await useFetch<Organisation>(() =
 useSeoMeta({ title: () => organisation.value?.name ?? t('accounts.organisations.title') })
 const manages = computed(() => can('accounts.organisations.manage'))
 
-// What each plugin keeps for the organisation (decision 0054 point 8), a panel per plugin, each shown only to whom may
+// What each plugin keeps for the organisation (decision 0009 point 28), a panel per plugin, each shown only to whom may
 // perform its `requires` and in its own error boundary. Read-only all the way down.
 const { organisationPanels } = usePluginParts()
 const shown = computed(() => organisation.value ? readonly({ id: organisation.value.id, name: organisation.value.name }) : null)

@@ -8,7 +8,7 @@ import { recordSpans } from '../testing/trace.ts'
 import * as tables from '../../exports/tables-all.ts'
 
 /*
- * Spans on the context (decision 0019 point 11.3): a transaction is a span, and so is every query a plugin's `ctx.db` runs, with
+ * Spans on the context (decision 0018 point 11.3): a transaction is a span, and so is every query a plugin's `ctx.db` runs, with
  * the plugin's name and the kind of statement, never the SQL's text or values. With no exporter the plugin gets the plain
  * handle.
  */

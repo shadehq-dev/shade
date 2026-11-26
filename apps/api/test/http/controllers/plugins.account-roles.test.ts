@@ -16,9 +16,9 @@ import { testRuntimeOn } from '../../testing/app.ts'
 import { signUpAccount } from '../../testing/auth.ts'
 
 /*
- * Account roles (decision 0011), end to end on the real app: core's account-probe fixture (helpers read a place's
+ * Account roles (decision 0009), end to end on the real app: core's account-probe fixture (helpers read a place's
  * tasks, keepers also give the helper role there), a plugin that builds on it, and plugins that try to give roles
- * they may not. Each test is a row of 0011's threat model.
+ * they may not. Each test is a row of 0009's threat model.
  */
 
 const SITE = 'https://www.example.test'
@@ -72,7 +72,7 @@ const forger = definePlugin({
   }
 })
 
-describe('account roles on plugins’ account routes (decision 0011)', () => {
+describe('account roles on plugins’ account routes (decision 0009)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

@@ -5,7 +5,7 @@ import { accountRoles, accounts } from './accounts.sql.ts'
 import { confirmedAmong, lastSeenOf } from './auth-store.ts'
 
 /*
- * Accounts in an instance's export (decision 0003 point 11.2), a page at a time. An allow-list: never a password hash,
+ * Accounts in an instance's export (decision 0007 point 11.2), a page at a time. An allow-list: never a password hash,
  * session, account link or verification (point 3), and a column added later is out until someone adds it here. No
  * permission check: the export checked `instance.export` and reads in its snapshot.
  */
@@ -17,7 +17,7 @@ export interface ExportedAccount {
   name: string
   email: string
   emailVerified: boolean
-  /** Their account roles (decision 0011): `<plugin>:<role>`, with the scope's table and row for a scoped one. */
+  /** Their account roles (decision 0009): `<plugin>:<role>`, with the scope's table and row for a scoped one. */
   roles: { role: string, scopeTable: string | null, scope: string | null }[]
   createdAt: string
   /** The last activity of a session that is still kept (sessions go when they expire); null without one. */

@@ -37,7 +37,7 @@ import { untrustedPlugins } from './untrusted.sql.ts'
 export type { PluginPackageSummary } from '../shared/packages.ts'
 
 /*
- * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key, or approved by an admin
+ * Server packages of trusted plugins (decision 0011): a server package signed by a trusted key, or approved by an admin
  * for exactly its hash where approvals are on (point 6, `approvalId`), is stored here and loaded by the API at its next
  * start (installs, updates and removals take effect after a restart, which an admin asks for here too). The API
  * unpacks and imports them (apps/api/src/plugins/plugin-packages.ts); this file decides what may be installed.
@@ -61,19 +61,19 @@ export function importedModules(code: string): string[] {
 
 /**
  * Checks a package as it was uploaded to install and says what installing it would do. Its trust is worked out by
- * `trustOf` (decision 0007), over the file exactly as uploaded (parsing would change the signed bytes).
+ * `trustOf` (decision 0011), over the file exactly as uploaded (parsing would change the signed bytes).
  * - VALIDATION: not a package (the issues say where), a package claiming trust itself (`trust`, `trusted` or
  *   `approval`), made for another SHADE version, or importing a module the instance doesn't share (a library that
  *   should have been bundled, or a part of zod or drizzle SHADE doesn't share).
  * - FORBIDDEN: not signed with a key this instance trusts. Installing needs a signature; a package nobody signed is
- *   approved instead, where the operator switched approvals on (decision 0007 point 6, `approvals.ts`).
+ *   approved instead, where the operator switched approvals on (decision 0011 point 6, `approvals.ts`).
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted plugin of the same name must be removed first (VALIDATION).
  */
 function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string, staged: boolean } {
   const checked = checkedPackage(file, trusted, undefined, null, { later: true })
   if ('error' in checked) {
-    // The way left for a package nobody signed (decision 0007 point 6), said where the admin meets the refusal.
+    // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
       throw forbidden(`${checked.error.message}. An admin can approve a server package nobody signed under Approvals, where the operator switched approvals on (SHADE_PLUGIN_APPROVAL)`)
     }
@@ -100,7 +100,7 @@ function signatureRefusal(file: Record<string, unknown>, trusted: readonly Trust
     : 'Only server packages signed with a trusted key can be installed as trusted plugins')
 }
 
-/** The approvals `trustOf` reads besides the keys: `plugin_approvals` and whether approvals are on (decision 0007 point 6). */
+/** The approvals `trustOf` reads besides the keys: `plugin_approvals` and whether approvals are on (decision 0011 point 6). */
 export interface ApprovalsForTrust {
   approvals: readonly TrustApproval[]
   approvalsOn: boolean
@@ -138,7 +138,7 @@ function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTru
 /**
  * What a server package is checked for besides its trust, saying which check failed: a package (the schema), claiming
  * no trust itself, made for this SHADE, importing only what SHADE shares. Approving checks the same as signing (decision
- * 0007 point 6).
+ * 0011 point 6).
  */
 export function packageProblems(file: unknown, options: { later?: boolean } = {}): { pkg: PluginPackageFile, later?: true } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
@@ -167,7 +167,7 @@ export function packageProblems(file: unknown, options: { later?: boolean } = {}
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
 export const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
-/** Where a stored package lists it shows in the admin (decision 0009); none when the list doesn't parse. */
+/** Where a stored package lists it shows in the admin (decision 0012); none when the list doesn't parse. */
 const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces => {
   const parsed = PluginAdminPlaces.safeParse(pkg.adminPlaces)
   return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
@@ -247,7 +247,7 @@ interface InstalledForRequirements {
 }
 
 /**
- * The installed plugins, for the requirement checks (decision 0009): the packages (also those waiting for a restart,
+ * The installed plugins, for the requirement checks (decision 0012): the packages (also those waiting for a restart,
  * from their signed files) and the plugins this process runs from development folders.
  */
 async function installedForRequirements(db: DbOrTx, options: InstallAlongside = {}): Promise<Map<string, InstalledForRequirements>> {
@@ -298,7 +298,7 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
 }
 
 /**
- * What a package builds on, checked against what is installed (decision 0009), for the consent screen. VALIDATION,
+ * What a package builds on, checked against what is installed (decision 0012), for the consent screen. VALIDATION,
  * naming both plugins, when:
  * - it requires a plugin with a range that isn't within one major version (`*`, `>=1.0.0`, `1.x || 2.x`);
  * - a plugin it requires is not installed, or is of a version outside its range;
@@ -394,16 +394,16 @@ function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: P
 /**
  * Installs a server package, or updates an installed one, as a trusted plugin; it runs after the next restart.
  * - Permission: `plugins.manage`. Errors as `checkPackage`.
- * - Its capabilities against its trust (decision 0008; plugin platform design §3.5): VALIDATION, one sentence each,
+ * - Its capabilities against its trust (decision 0011; plugin platform design §3.5): VALIDATION, one sentence each,
  *   when it requires one a trusted plugin may not have or this SHADE does not offer yet.
- * - The consent (decision 0008 point 2): `consent.capabilities` must name every capability that asks again (all of
+ * - The consent (decision 0011 point 12): `consent.capabilities` must name every capability that asks again (all of
  *   them for a new install), each required one on; optional ones are on only when named on (an update keeps what was
  *   on, unless it asks again). `consent.uses` must cover every action its own actor may perform that the installed
  *   version's could not. Otherwise VALIDATION: an update that asks for more is consented to again.
  * - Records the capabilities' states (`plugin_capabilities`) in the same transaction.
  * - A package made for a later SHADE is staged instead (batch UP2, `storePackage`).
  * - Audit `plugins.install` (or `plugins.stage`), with the capabilities and uses, the plugins it requires and the shared
- *   collections it uses (0009).
+ *   collections it uses (0012).
  */
 export async function installPluginPackage(ctx: ServiceContext, file: unknown, consent: InstallPluginPackageConsent): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -477,7 +477,7 @@ export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy:
 
 /**
  * Refuses a package whose `contractAfter` names a data migration of the plugin not done yet at that version (decision
- * 0002 point 6.1), so the version installed now keeps running until it is: VALIDATION, naming the first. A plugin none
+ * 0004 point 6.1), so the version installed now keeps running until it is: VALIDATION, naming the first. A plugin none
  * of whose schema migrations ran (a first install) has nothing to wait for.
  */
 export async function assertContractMet(db: DbOrTx, pkg: Pick<PluginPackageFile, 'name' | 'version' | 'contractAfter'>): Promise<void> {
@@ -538,7 +538,7 @@ export async function keepReplaced(tx: DbOrTx, name: string, version: string): P
  * Removes a server package: it is switched off now and stops running after the next restart. Its tables, data
  * and settings stay, like a plugin that is switched off; installed again, it starts off. Its team roles go now, and
  * their members are deactivated (plugin roles). Permission: `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is
- * on requires it (decision 0009). Audit `plugins.remove`, with how many roles went and members were deactivated.
+ * on requires it (decision 0012). Audit `plugins.remove`, with how many roles went and members were deactivated.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -546,7 +546,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     // Not while an install is in flight (its lock first, as an install takes it): the install read what was agreed to
     // for the version this removes, and would ask consent only for what is new against it.
     await advisoryLock(tx, 'plugin-packages')
-    // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0009) is not switched on meanwhile.
+    // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0012) is not switched on meanwhile.
     await advisoryLock(tx, 'plugins')
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
     if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
@@ -564,7 +564,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
   })
   await customRolesChanged(ctx)
   await refreshPluginSwitch(ctx.db)
-  // Switched off in every container at once (decision 0003 point 3).
+  // Switched off in every container at once (decision 0007 point 3).
   announce(ctx, 'plugins', 'removed')
 }
 
@@ -578,7 +578,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
 export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: Omit<InstalledPluginPackage, 'staged' | 'kept'>[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
   const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
-  // An approved package's approval (decision 0007 point 6): who approved it, when, and whether it was revoked since.
+  // An approved package's approval (decision 0011 point 6): who approved it, when, and whether it was revoked since.
   const approvalIds = rows.flatMap(row => row.approvalId ? [row.approvalId] : [])
   const approvalRows = approvalIds.length
     ? await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedById: pluginApprovals.approvedBy })
@@ -607,7 +607,7 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
 
 /**
  * Asks every API process to restart (they stop gracefully; the platform starts them again). The row is the request;
- * the `restart` message makes every container check it at once (decision 0003 point 3), and each checks it every 60
+ * the `restart` message makes every container check it at once (decision 0007 point 3), and each checks it every 60
  * seconds anyway. Permission: `plugins.manage`. Audit `plugins.restart`.
  */
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
@@ -661,7 +661,7 @@ export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly Trust
 const PlanFields = PluginPackageFile.pick({ shade: true, requires: true, contractAfter: true })
 
 /**
- * The installed server packages as the update preview's plan needs them (decision 0002 point 6, batch UP1): each one's
+ * The installed server packages as the update preview's plan needs them (decision 0004 point 6, batch UP1): each one's
  * version, the SHADE versions it works with, what it requires and its `contractAfter` marks, from the stored package.
  * No permission check: the caller's (`previewUpdate`) checked `upgrades.preview`.
  */
@@ -690,7 +690,7 @@ export interface UnlistedCapabilities {
 }
 
 /**
- * What a loaded package's manifest does beyond its signed declaration (decision 0008): its derived capabilities
+ * What a loaded package's manifest does beyond its signed declaration (decision 0011): its derived capabilities
  * (`derivedCapabilities`) against the declaration (`capabilitiesBeyond`), and its `uses` against the signed ones. The
  * API leaves a package out for which this is not empty (`hasUnlistedCapabilities`): the consent the admin gave covered
  * the declaration, not the code.
@@ -711,7 +711,7 @@ export function describeUnlisted(unlisted: UnlistedCapabilities): string {
 }
 
 /**
- * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0009; nothing when
+ * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0012; nothing when
  * the list covers it). The API refuses to load a package for which this is not empty, as for its capabilities: what the
  * consent screen showed is what runs.
  */
@@ -752,7 +752,7 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
 
 /**
  * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
- * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0009), permissions, texts
+ * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0012), permissions, texts
  * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
  * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
  * own rights. Settings sections are plugin configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED

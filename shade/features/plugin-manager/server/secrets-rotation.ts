@@ -16,7 +16,7 @@ import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 
 /*
- * Rotating APP_SECRET (decision 0003 point 12). The operator sets a new APP_SECRET with the old one in
+ * Rotating APP_SECRET (decision 0007 point 12). The operator sets a new APP_SECRET with the old one in
  * APP_SECRET_PREVIOUS, restarts, and runs `rotate-secrets` (apps/api/src/console/rotate-secrets.ts), which calls
  * `rotateSecrets`: everything core keeps sealed or encrypted with APP_SECRET is sealed again with the current key, in
  * batches, and each trusted plugin's `onSecretsRotated` does the same for its own tables. Then APP_SECRET_PREVIOUS can
@@ -25,7 +25,7 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
  * Core's sealed values: plugins' secret settings (`plugins.secrets`, untrusted plugins' too), providers' secrets
  * (`provider_settings.secrets`, with the key of erased people's objections to list mail: email's `objections.ts`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
  * secrets and backup codes (`team_two_factors`, Better Auth's encryption), and the tokens of trusted plugins' connected
- * OAuth2 accounts (`plugin_oauth_grants`, decision 0049 point 9.9).
+ * OAuth2 accounts (`plugin_oauth_grants`, decision 0002 point 9.9).
  */
 
 /**
@@ -76,7 +76,7 @@ export interface RotateSecretsOptions {
 }
 
 /**
- * Seals everything again with the current APP_SECRET (decision 0003 point 12): core's stores in batches, then every
+ * Seals everything again with the current APP_SECRET (decision 0007 point 12): core's stores in batches, then every
  * trusted plugin's own values through `onSecretsRotated` (run as the plugin; one that throws is reported, the others
  * still run). Idempotent: a second run seals nothing again. Values no key opens stay and are counted (they have to be
  * entered again). Needs `settings.update` (the console acts as the system). Audited as `secrets.rotate`, with the counts.

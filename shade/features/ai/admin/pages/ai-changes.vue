@@ -8,10 +8,10 @@ import { aiChangeTitle } from '../utils/ai-change-title.ts'
 definePageMeta({ can: 'content.read' })
 
 /**
- * Changes the AI made through MCP, to pages and to the entries of other collections (decision 0012 point 14), for a
+ * Changes the AI made through MCP, to pages and to the entries of other collections (decision editorial:0001 point 10), for a
  * person to look at: awaiting review (still the latest version, not published) or all. Each can be opened in its editor,
  * compared with the version before it (field by field, a json field as the plugin checking it describes its changes),
- * published (the AI's version goes live as the person who clicks, decision 0049 point 3), or reverted, which restores
+ * published (the AI's version goes live as the person who clicks, decision 0002 point 3), or reverted, which restores
  * the previous version as a new version.
  */
 const { t } = useI18n()

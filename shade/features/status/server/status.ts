@@ -9,7 +9,7 @@ import { failedJobsByQueue, queueBacklog, queueNames } from '../../queue/server/
 import type { QueueStatus, SystemStatus } from '../shared/status.ts'
 
 /*
- * The System status page's collector (decision 0019 point 11.8): one read of how the instance is doing, from the parts
+ * The System status page's collector (decision 0018 point 11.8): one read of how the instance is doing, from the parts
  * that own each number. It writes nothing. The fleet view's status endpoint is to read the same collector.
  */
 

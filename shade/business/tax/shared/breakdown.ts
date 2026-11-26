@@ -2,7 +2,7 @@ import { addMoney, allocateMoney, money, sumMoney } from '../../money/shared/ind
 import { vatInGross } from './vat.ts'
 
 /*
- * The VAT in a sale per rate (decision 0055 point 7.6): what an order, an invoice and the One-Stop-Shop report list.
+ * The VAT in a sale per rate (decision 0002 point 21.6): what an order, an invoice and the One-Stop-Shop report list.
  * Amounts are gross (including VAT) in a currency's minor units. Shipping and other costs that follow the goods are
  * split in proportion to the goods at each rate (the Dutch tax office's rule for mixed sales). Browser-safe.
  */

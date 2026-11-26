@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
- * Who else has an entry open (decision 0010 point 24): two team members, each in a browser of their own, on the same
+ * Who else has an entry open (decision 0014 point 11): two team members, each in a browser of their own, on the same
  * post of the entry-probe fixture. Each sees the other in the editor's header, and one sees the other's save at once.
  */
 

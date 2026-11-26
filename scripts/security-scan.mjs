@@ -1,4 +1,4 @@
-// The scans of decision 0019 that run in containers, at the versions CI pins, so they run the same locally until CI is
+// The scans of decision 0018 that run in containers, at the versions CI pins, so they run the same locally until CI is
 // back (points 4 and 5). Docker is the only thing needed; nothing is installed on the machine.
 //
 //   node scripts/security-scan.mjs secrets [<repository folder>]   gitleaks over the repository's whole history

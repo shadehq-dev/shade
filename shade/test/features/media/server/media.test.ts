@@ -36,7 +36,7 @@ describe('media service', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
@@ -105,7 +105,7 @@ describe('media service', () => {
     expect(await files()).toBe(0)
   })
 
-  it('refuses an upload past the storage limit and keeps what is there; deleting forever makes room, the trash does not (decision 0002 point 17)', async () => {
+  it('refuses an upload past the storage limit and keeps what is there; deleting forever makes room, the trash does not (decision 0004 point 15)', async () => {
     const pdf = new Uint8Array(await readFile(new URL('../../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
     // A document of 600 KB: the PDF with room after it.
     const big = new Uint8Array(600 * 1024)
@@ -207,7 +207,7 @@ describe('media service', () => {
     expect(font.storageKey).toMatch(/\.woff2$/)
     expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
 
-    // A plugin uses it beyond its collections (decision 0013: the website plugin's theme): a use like any other.
+    // A plugin uses it beyond its collections (decision 0012: the website plugin's theme): a use like any other.
     expect(await getMediaUsage(admin(), font.id)).toEqual([])
     fontInUse = font.id
     expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'plugin', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])
@@ -365,7 +365,7 @@ describe('media service', () => {
     expect(await getMediaUsage(admin(), media.id)).toContainEqual({ kind: 'entry', collection: PAGES, id: other.id, title: 'Home', in: ['latest'], locations: ['content'] })
   })
 
-  it('moves an unused item to the trash with its files, and deleting it forever removes the row and every file (decision 0005 point 14)', async () => {
+  it('moves an unused item to the trash with its files, and deleting it forever removes the row and every file (decision 0008 point 14)', async () => {
     const media = await uploadMedia(admin(), { filename: 'a.jpg', data: await photo(400, 200) })
     const stored = await files()
     expect(stored).toBeGreaterThan(1)
@@ -421,7 +421,7 @@ describe('media service', () => {
     expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
   })
 
-  it('refuses a replace past the storage limit, for what it grows by (decision 0002 point 17)', async () => {
+  it('refuses a replace past the storage limit, for what it grows by (decision 0004 point 15)', async () => {
     const media = await uploadMedia(admin(), { filename: 'klein.jpg', data: await photo(40, 40) })
     const noise = new Uint8Array(await sharp(Buffer.from(Array.from({ length: 800 * 800 * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: 800, height: 800, channels: 3 } }).png().toBuffer())
     setLimits({ storage: 1 })
@@ -488,7 +488,7 @@ describe('media service', () => {
     expect(await storage.exists(media.storageKey)).toBe(false)
   })
 
-  it('writes media.file.deleted with the address of each deleted file, when it deletes it, for a CDN purge (decisions 0017 point 11.3, 0051)', async () => {
+  it('writes media.file.deleted with the address of each deleted file, when it deletes it, for a CDN purge (decisions 0016 point 11.3, 0014)', async () => {
     const heard: string[] = []
     const deleted = async () => (await test.db.select({ name: tables.events.name, data: tables.events.data }).from(tables.events))
       .filter(row => row.name === 'media.file.deleted').map(row => (row.data as { url: string }).url)

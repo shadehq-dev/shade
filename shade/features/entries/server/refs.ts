@@ -255,5 +255,5 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
   return accounts
 }
 
-// Media asks which entries use an item (decision 0004).
+// Media asks which entries use an item (decision 0003).
 registerMediaUsers('entries', findMediaUsers)

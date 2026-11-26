@@ -53,7 +53,7 @@ describe('visitor routes', () => {
     expect(res.headers.get('access-control-allow-credentials')).toBe('true')
   })
 
-  it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)', async () => {
+  it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0016)', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const preflight = (origin: string) => app().request('/api/v1/account/links/peek', {
       method: 'OPTIONS',
@@ -64,7 +64,7 @@ describe('visitor routes', () => {
     expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
   })
 
-  it('sends the accounts\' cookies to the Site URL\'s origin only, never another frontend (decision 0006 point 3; security review S6)', async () => {
+  it('sends the accounts\' cookies to the Site URL\'s origin only, never another frontend (decision 0009 point 3; security review S6)', async () => {
     await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const preflight = (origin: string, path: string) => app().request(path, {
       method: 'OPTIONS',

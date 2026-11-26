@@ -45,7 +45,7 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
   '/passkey/verify-authentication': 'auth.passkey'
 }
 
-/** An identity provider's answer (decision 0006 point 18): counted like a password sign-in, as its start is. */
+/** An identity provider's answer (decision 0009 point 10): counted like a password sign-in, as its start is. */
 const OIDC_CALLBACK = '/callback/'
 
 /*
@@ -59,7 +59,7 @@ export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
   await signInLimit(c, 'auth.login')
   await accountLimit(c, 'auth.login-account', input.email, LIMITS.teamSignInAccount)
-  // A refusal is audited with the IP hashed (decision 0019).
+  // A refusal is audited with the IP hashed (decision 0018).
   const result = await signIn(c.var.ctx, await c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
@@ -98,7 +98,7 @@ export async function confirmEmail(c: Ctx) {
 }
 
 /**
- * The team's identity providers and whether the team must use them (decision 0006 point 18), for the sign-in page.
+ * The team's identity providers and whether the team must use them (decision 0009 point 10), for the sign-in page.
  * Public: the operator's environment says it, and the sign-in page shows the buttons before anyone signed in.
  */
 export const oidcProviders = (c: Ctx) => {
@@ -124,7 +124,7 @@ export const me = async (c: Ctx) => c.json(await getCurrentTeamMember(c.var.ctx)
 /**
  * Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable. The path
  * is read as a router would match it (repeated slashes as one, any case, no trailing slash), so another spelling of a
- * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0006).
+ * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0009).
  */
 export async function betterAuth(c: Ctx, next: Next) {
   const path = teamAuthPath(c.req.path)
@@ -158,7 +158,7 @@ export function teamAuthPath(path: string): string {
   return path.slice('/api/auth'.length).replace(/\/{2,}/g, '/').toLowerCase()
 }
 
-// The editor's admin language, so emails to them use it (decision 0018).
+// The editor's admin language, so emails to them use it (decision 0017).
 export const setLocale = async (c: Ctx) => c.json(await setOwnLocale(c.var.ctx, await body(c, SetOwnLocaleInput)))
 export const updateProfile = async (c: Ctx) => c.json(await updateOwnProfile(c.var.ctx, await body(c, UpdateOwnProfileInput)))
 export const changeEmail = async (c: Ctx) => c.json(await requestEmailChange(c.var.ctx, await body(c, RequestEmailChangeInput)))

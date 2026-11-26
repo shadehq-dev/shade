@@ -6,7 +6,7 @@ import type { Organisation, OrganisationSummary } from '../../../shared/organisa
 definePageMeta({ can: 'accounts.organisations.read' })
 
 /**
- * Organisations (decision 0054): the companies, clubs or schools accounts belong to. Never a tenant: an organisation has
+ * Organisations (decision 0009): the companies, clubs or schools accounts belong to. Never a tenant: an organisation has
  * no admin, settings or content of its own. The team starts one by naming its first owner; accounts start their own
  * from the site only where the Accounts screen allows it.
  */

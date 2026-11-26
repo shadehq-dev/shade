@@ -16,7 +16,7 @@ import { pluginCatalogue, setPluginMessages } from '../../../../kernel/messages.
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's editable emails (decision 0010 point 32, batch C8): declared in the manifest's `emailTemplates`, edited on the
+ * A plugin's editable emails (decision 0013 point 25, batch C8): declared in the manifest's `emailTemplates`, edited on the
  * Messages screen beside core's, written with `composePluginEmail`. Its texts are in the plugin's locale files (batch ES2).
  */
 

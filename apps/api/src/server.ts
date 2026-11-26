@@ -18,9 +18,9 @@ import { startMetricsServer, type MetricsServer } from './metrics/server.ts'
 import { startTelemetry } from './telemetry/start.ts'
 
 /**
- * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
+ * The API's own server (decision 0003): parses the environment (exits on invalid configuration), starts up
  * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
- * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0002 point 3) and only then
+ * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0004 point 3) and only then
  * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only the health checks answer until then). On SIGTERM
  * or SIGINT the shutdown (bootstrap/shutdown.ts) turns readiness down, lets requests in flight and the role's
  * background work end within `SHADE_STOP_GRACE_MS`, fires a pending rebuild and closes Redis and the database pool.
@@ -28,24 +28,24 @@ import { startTelemetry } from './telemetry/start.ts'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // SHADE_MAINTENANCE=true (decision 0002 point 16.1): this container is in maintenance whatever the switch says.
+  // SHADE_MAINTENANCE=true (decision 0004 point 14.1): this container is in maintenance whatever the switch says.
   setMaintenanceForced(config.SHADE_MAINTENANCE)
-  // The operator's usage limits (decision 0002 point 17): from the environment only.
+  // The operator's usage limits (decision 0004 point 15): from the environment only.
   setLimits(config.limits)
-  // Every line from here on is a JSON object with this container's role (decision 0019 point 11.2).
+  // Every line from here on is a JSON object with this container's role (decision 0018 point 11.2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   configureCoreLocales(config.LOCALES_DIR)
-  // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0019 point 11.3).
+  // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0018 point 11.3).
   const telemetry = await startTelemetry(config)
-  // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.
+  // Trusted plugins' thread tasks (decision 0013 point 21): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
-  // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
+  // A promise nobody waited for that failed (decision 0018): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
   process.on('unhandledRejection', (reason) => {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
   })
   // The server listens before start-up is done: until then it answers only `/health` (not ready) and `/health/live`,
-  // so a container waiting for the admin's migrations says so (decision 0002 point 15.2; app.ts holds the other routes back).
+  // so a container waiting for the admin's migrations says so (decision 0004 point 13.2; app.ts holds the other routes back).
   runtime.lifecycle.starting = true
   const app = createApp(runtime)
 
@@ -54,10 +54,10 @@ async function main(): Promise<void> {
     log.info('listening', { port: info.port })
   })
 
-  // Plugins' two-way connections with visitors (decision 0011 point 21), where visitors are served.
+  // Plugins' two-way connections with visitors (decision 0014 point 15), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
 
-  // The Prometheus endpoint on a port of its own, when the operator set one (decision 0019 point 11.4); it stops with the rest.
+  // The Prometheus endpoint on a port of its own, when the operator set one (decision 0018 point 11.4); it stops with the rest.
   // Not with SHADE_MAINTENANCE=true: its collectors read the database.
   let metricsServer: MetricsServer | undefined
   let unregisterCollectors = () => {}
@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     log.info('metrics listening', { port: config.metrics.port })
   }
 
-  // One shutdown for every role (bootstrap/shutdown.ts; decision 0002 point 15.3).
+  // One shutdown for every role (bootstrap/shutdown.ts; decision 0004 point 13.3).
   let stopRoleWork = async () => {}
   const shutdown = createShutdown({
     lifecycle: runtime.lifecycle,
@@ -98,14 +98,14 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
 
-  // Maintenance mode going on ends open realtime streams and sockets with a `reconnect` (decision 0002 point 16.2); new ones are refused.
+  // Maintenance mode going on ends open realtime streams and sockets with a `reconnect` (decision 0004 point 14.2); new ones are refused.
   onMaintenanceChange((on) => {
     if (!on) return
     endRealtimeStreams()
     endSockets()
   })
 
-  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0002 point 16.1). The health checks
+  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0004 point 14.1). The health checks
   // answer and everything else is refused, until the container starts again without it.
   if (config.SHADE_MAINTENANCE) {
     runtime.lifecycle.starting = false
@@ -113,15 +113,15 @@ async function main(): Promise<void> {
     return
   }
 
-  // Server packages take effect after a restart (decision 0007). When an admin asks for one, every process
+  // Server packages take effect after a restart (decision 0011). When an admin asks for one, every process
   // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it
   // again. In development `pnpm dev` would not, so it says what to do instead. The `restart` message makes each
-  // process check at once; each also checks every 60 seconds (decision 0003 point 3).
+  // process check at once; each also checks every 60 seconds (decision 0007 point 3).
   const startup = startUp({
     start: () => start(runtime),
     // Background work runs on the worker container role (and `all`, the small profile's) only, with no fallback on `admin`,
-    // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
-    // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
+    // which says in the error log and on every screen when no worker answers (decision 0004 point 3).
+    // Plugins' processes run in worker threads from this entry, beside the server (decision 0013 point 12).
     startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),
     started: () => {
       runtime.lifecycle.starting = false

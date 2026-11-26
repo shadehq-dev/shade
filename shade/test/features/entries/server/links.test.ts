@@ -4,7 +4,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
-// Links resolve to paths through the address sources (decision 0013), as in the API.
+// Links resolve to paths through the address sources (decision 0012), as in the API.
 import '../../../../features/paths/server/index.ts'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -12,7 +12,7 @@ import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
- * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0013) gives them an
+ * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0012) gives them an
  * address. The reference checks refuse what cannot be linked and protect what is.
  */
 describe('links to entries', () => {

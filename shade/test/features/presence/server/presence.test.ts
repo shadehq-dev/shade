@@ -12,7 +12,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// Who else has an entry open (decision 0010 point 24, KA2), on Postgres with the ports in memory.
+// Who else has an entry open (decision 0014 point 11, KA2), on Postgres with the ports in memory.
 
 describe('who else has an entry open', () => {
   let test: TestDatabase

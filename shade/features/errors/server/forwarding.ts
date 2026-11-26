@@ -5,7 +5,7 @@ import type { ReportedError } from '../../../kernel/ports.ts'
 import type { ErrorGroup } from '../shared/errors.ts'
 
 /*
- * Where a stored error goes besides the error log (decision 0019 point 11.5, and its answer of 11 November 2026): the
+ * Where a stored error goes besides the error log (decision 0018 point 11.5, and its answer of 11 November 2026): the
  * forwarding plugin first, when one is on and loaded, else the `ErrorReporter` port (`SHADE_ERROR_REPORTING_DSN`). An
  * error goes once, and never nowhere while a DSN is set. Nothing here waits for the caller or throws into it.
  */
@@ -17,7 +17,7 @@ const WARN_EVERY_MS = 60_000
 
 /**
  * What a forwarding plugin answers: it sent the error on; it keeps it in the instance by its admin's settings (a
- * browser's error kept in, a sample left out: the port sends nothing either, decision 0019 point 11.5); or it leaves it
+ * browser's error kept in, a sample left out: the port sends nothing either, decision 0018 point 11.5); or it leaves it
  * to the port.
  */
 export type ErrorForwardAnswer = 'sent' | 'kept' | 'declined'

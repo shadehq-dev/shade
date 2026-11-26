@@ -12,7 +12,7 @@ import { LocationInput, UpdateLocationInput, type Location } from '../shared/loc
 import { locations } from './locations.sql.ts'
 
 /*
- * Locations (decision 0055 point 7.3): the places of the business with their addresses, on the Locations screen in
+ * Locations (decision 0002 point 21.3): the places of the business with their addresses, on the Locations screen in
  * Settings. Admins change them (`settings.update`), the team reads them (`settings.read`), and plugins read them
  * through the SDK (`mainLocation`: the seller on a shop's invoices). There is one main location whenever there are
  * any: the first one added, or the one an admin chose; removing it makes the oldest of the rest the main one.

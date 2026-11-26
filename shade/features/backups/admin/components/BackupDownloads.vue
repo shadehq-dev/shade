@@ -2,7 +2,7 @@
 import type { DownloadableBackup } from '../../shared/backups'
 
 /**
- * On the Backups card, for admins (`backups.download`, decision 0003 point 10): the good backups still in the bucket, each with
+ * On the Backups card, for admins (`backups.download`, decision 0007 point 10): the good backups still in the bucket, each with
  * a Download button that asks to sign in again first (the team's `TakeDataModal`, kind `backup`). The key is never here: the card says who
  * has it.
  */

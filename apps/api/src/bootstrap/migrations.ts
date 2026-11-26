@@ -11,7 +11,7 @@ export interface MigrationWait {
 }
 
 /**
- * Waits until the database holds every migration of `sources` (decision 0002 point 15.2): core's this image carries,
+ * Waits until the database holds every migration of `sources` (decision 0004 point 13.2): core's this image carries,
  * before the plugins are read, and then the plugins' of this start, before they load. It checks every 5 seconds;
  * `/health` says not ready meanwhile (`lifecycle.migrations`). Fails with what to do when they never come. Returns
  * early when the container starts to stop.

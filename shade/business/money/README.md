@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The money amount type (decision 0018 point 9; C9), a part of the business layer since decision 0055 point 7.2 (batch
+The money amount type (decision 0002 point 25; C9), a part of the business layer since decision 0002 point 21.2 (batch
 EB1). Browser-safe: the server, the admin, plugins and frontends use the same code.
 
 ## Code

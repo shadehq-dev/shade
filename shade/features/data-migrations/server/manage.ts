@@ -12,7 +12,7 @@ import { dataMigrationsTable } from './data-migrations.sql.ts'
 import { dataMigrationKey, dataMigrationQueue, queueBatch } from './tasks.ts'
 
 /*
- * The background data migrations on Settings (decision 0002 point 6.1): each task's state, how far it got and its last error,
+ * The background data migrations on Settings (decision 0004 point 6.1): each task's state, how far it got and its last error,
  * with Pause, Resume and Retry. Admins only (`features.manage`, as the features' switches beside it): a task's error may
  * name the data it was working on. Each change is audited.
  */

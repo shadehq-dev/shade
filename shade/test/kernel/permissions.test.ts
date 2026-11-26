@@ -5,7 +5,7 @@ import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf,
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
-// Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
+// Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
@@ -63,7 +63,7 @@ describe('editor role', () => {
   })
 })
 
-describe('data tokens (decision 0006)', () => {
+describe('data tokens (decision 0010)', () => {
   it('reach only their collections, read or write, within the role of their owner', () => {
     registerCollectionActions([{ slug: 'posts' }, { slug: 'notes' }] as never)
     try {
@@ -95,7 +95,7 @@ describe('admin role', () => {
 })
 
 describe('read tokens', () => {
-  it('only read, whatever the owner may do, and never what a person reads only in person (decision 0050)', () => {
+  it('only read, whatever the owner may do, and never what a person reads only in person (decision 0010)', () => {
     const token = { ...actor('admin'), token: { kind: 'read' as const, actions: [] } }
     const inPerson = ['team.read', 'tokens.read', 'programs.read', 'upgrades.read']
     for (const action of CORE_ACTIONS) expect(can(token, action), action).toBe(action.endsWith('.read') && !inPerson.includes(action))
@@ -175,7 +175,7 @@ describe('registerActions (modules)', () => {
     expect(() => registerActions('test-module', { 'test-module.things.read': [] })).toThrow()
   })
 
-  it('refuses an action without decided classes, or with unknown ones (decision 0050 point 4)', () => {
+  it('refuses an action without decided classes, or with unknown ones (decision 0010 point 4)', () => {
     expect(() => registerActions('test-module', { 'test-module.things.read': undefined as never })).toThrow('"test-module.things.read" needs its classes')
     expect(() => registerActions('test-module', { 'test-module.things.read': ['sometimes'] as never })).toThrow('unknown classes: sometimes')
     expect(listActions()).not.toContain('test-module.things.read')
@@ -205,7 +205,7 @@ describe('collection actions', () => {
   })
 })
 
-describe('plugin actors (decision 0008)', () => {
+describe('plugin actors (decision 0011)', () => {
   afterEach(() => resetPermissions())
 
   it('hold nothing by default, and are refused with what to declare', () => {
@@ -233,7 +233,7 @@ describe('plugin actors (decision 0008)', () => {
   })
 })
 
-describe('the system actor (decision 0006 point 14)', () => {
+describe('the system actor (decision 0010 point 16)', () => {
   afterEach(() => resetPermissions())
   const system = systemActor('retention')
 
@@ -261,8 +261,8 @@ describe('the system actor (decision 0006 point 14)', () => {
   })
 })
 
-describe('the plugin role is no user’s (decision 0008)', () => {
-  it('cannot be given to an account, so it never gets a custom role either (0006)', () => {
+describe('the plugin role is no user’s (decision 0011)', () => {
+  it('cannot be given to an account, so it never gets a custom role either (0010)', () => {
     expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
     expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
     // A plugin actor that says it has a custom role still holds only its plugin's grants.
@@ -270,7 +270,7 @@ describe('the plugin role is no user’s (decision 0008)', () => {
   })
 })
 
-describe('custom roles (decision 0006)', () => {
+describe('custom roles (decision 0010)', () => {
   afterEach(() => resetPermissions())
 
   it('never grant an action that stays with admins, whatever the stored role lists', () => {
@@ -288,7 +288,7 @@ describe('custom roles (decision 0006)', () => {
   })
 })
 
-describe('field rules of custom roles (decision 0006 point 16)', () => {
+describe('field rules of custom roles (decision 0010 point 18)', () => {
   afterEach(() => resetPermissions())
   const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } } as const
 
@@ -323,7 +323,7 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
   })
 })
 
-describe('entry limits of custom roles (decision 0006 point 17)', () => {
+describe('entry limits of custom roles (decision 0010 point 19)', () => {
   afterEach(() => resetPermissions())
   const posts = (...verbs: string[]) => verbs.map(verb => `collections.entry-probe-posts.${verb}`)
   const member = '11111111-1111-4111-8111-111111111111'
@@ -383,9 +383,9 @@ describe('entry limits of custom roles (decision 0006 point 17)', () => {
 })
 
 /*
- * The lists `CEILINGS` and the classes replaced (decision 0050 point 4), as they were at shade 2bb5da1f. Each must come
+ * The lists `CEILINGS` and the classes replaced (decision 0010 point 4), as they were at shade 2bb5da1f. Each must come
  * out of the classes exactly: the same actions refused to custom roles, plugins and programs, automation tokens and MCP.
- * Two changes were decided with 0050 (16 November 2026): a read or build token is a token too, so never holds the
+ * Two changes were decided with 0010 (16 November 2026): a read or build token is a token too, so never holds the
  * `in-person` reads (`read tokens` above), and a collection never grants the ai role publishing or deleting. Added
  * since: `upgrades.*` (batch UP1, 24 November 2026), the admin's in person only, on every list.
  */
@@ -398,7 +398,7 @@ const OLD = {
 const onList = (list: { actions: readonly string[], prefixes: readonly string[] }, action: string) => list.actions.includes(action) || list.prefixes.some(prefix => action.startsWith(prefix))
 const catalog = [{ slug: 'forms', classes: ['never-plugin'] }, { slug: 'notes' }] as never
 
-describe('the classes of every action (decision 0050 point 4)', () => {
+describe('the classes of every action (decision 0010 point 4)', () => {
   afterEach(() => resetPermissions())
 
   it('decides the classes of every core action, from the known ones', () => {
@@ -420,7 +420,7 @@ describe('the classes of every action (decision 0050 point 4)', () => {
 
   it('refuses to custom roles exactly what stayed with admins', () => {
     registerCollectionActions(catalog)
-    // Since part 2 (decision 0050 point 3): `team.roles.give` is a plugin role's, for its own plugin's roles only
+    // Since part 2 (decision 0010 point 3): `team.roles.give` is a plugin role's, for its own plugin's roles only
     // (`isAssignable` keeps it from admins' custom roles), as `manages` was.
     for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action) || action === 'team.roles.give')
   })
@@ -459,7 +459,7 @@ describe('the classes of every action (decision 0050 point 4)', () => {
   })
 })
 
-describe('decide (decision 0050 point 7)', () => {
+describe('decide (decision 0010 point 7)', () => {
   afterEach(() => resetPermissions())
 
   it('says why it refuses: the ceiling with its class, before the grants', () => {
@@ -488,7 +488,7 @@ describe('decide (decision 0050 point 7)', () => {
   })
 })
 
-describe('roles as grants (decision 0050 points 2 and 3)', () => {
+describe('roles as grants (decision 0010 points 2 and 3)', () => {
   afterEach(() => resetPermissions())
 
   it('gives the roles of a plugin role\'s team.roles.give to its holder in person, never to a token of theirs or the AI', () => {
@@ -522,7 +522,7 @@ describe('roles as grants (decision 0050 points 2 and 3)', () => {
   })
 })
 
-describe('conditions on any grant, and the built-in roles (decision 0050 points 2, 3 and 8)', () => {
+describe('conditions on any grant, and the built-in roles (decision 0010 points 2, 3 and 8)', () => {
   afterEach(() => resetPermissions())
 
   it('reads a plugin action\'s entries condition from its grant, and a collection\'s from its limit', () => {

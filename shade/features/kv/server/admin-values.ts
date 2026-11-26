@@ -4,7 +4,7 @@ import { assertUnchangedSince, changedMeanwhile } from '../../../kernel/errors.t
 import { pluginKvData } from './kv.sql.ts'
 
 /*
- * What the plugin manager asks kv for an admin's own values (decision 0004, point 20.2): the values of an untrusted
+ * What the plugin manager asks kv for an admin's own values (decision 0003, point 20.2): the values of an untrusted
  * plugin's admin page are kept in the plugin's kv, under a key core makes. Not the capability's calls: these are core's,
  * after the caller's own permission check, so they work on the plugin named, whatever it declared.
  */

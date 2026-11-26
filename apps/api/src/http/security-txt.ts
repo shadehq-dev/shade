@@ -1,5 +1,5 @@
 /**
- * `/.well-known/security.txt` (RFC 9116; decision 0019): where whoever finds a hole in this instance reports
+ * `/.well-known/security.txt` (RFC 9116; decision 0018): where whoever finds a hole in this instance reports
  * it. The contact is the instance's own (`SHADE_SECURITY_CONTACT`, the SHADE project's by default); the file expires a year
  * after the day it is asked for, so it is never out of date however long the instance runs; the languages are Dutch
  * and English.

@@ -4,11 +4,11 @@ import { contractProblems, queuesAgain, type DataMigrationRecord } from './data-
 import { missingTags, type JournalEntry, type PendingMigrations } from './migrations.ts'
 
 /*
- * The upgrade plan (decision 0002 point 6; decision 0049 point 9.2): what moving this instance to a target SHADE
+ * The upgrade plan (decision 0004 point 6; decision 0002 point 9.2): what moving this instance to a target SHADE
  * version, with the plugins it will run then, means, before anything changes. Pure: the caller reads the instance
  * (applied stamps, data migration rows, installed plugins) and the target (its version, its journals, staged plugins),
  * and the plan only compares. The heart of the update preview (U1) and of the native module's check before it switches
- * (decision 0052 point 5).
+ * (decision 0005 point 7).
  */
 
 /** A plugin as the plan needs it: its version, the SHADE versions it works with, what it requires and must find done. */

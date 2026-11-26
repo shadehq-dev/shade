@@ -22,7 +22,7 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * The Lists screen's reads (decision 0010 point 31.8): every plugin's lists with who stands how, the sends of the last
+ * The Lists screen's reads (decision 0013 point 24.8): every plugin's lists with who stands how, the sends of the last
  * 24 hours against the cap, and one list's subscribers; admins only (`private.read`).
  */
 

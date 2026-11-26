@@ -5,7 +5,7 @@ import { MAX_PLUGIN_PACKAGE_BYTES, type InstalledPluginPackage, type KeptPackage
 import type { UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
- * Server packages of trusted plugins (decision 0007): signed by a key this instance trusts, they run like SHADE's own
+ * Server packages of trusted plugins (decision 0011): signed by a key this instance trusts, they run like SHADE's own
  * plugins. Chosen packages (up to five at once, batch UP2) are checked by the API together and shown on the install
  * screen one after another (PluginInstallModal), where the admin agrees to each by typing its name; they are installed
  * together after the last. A package made for a later SHADE is staged until that SHADE starts. Installs, updates,
@@ -214,7 +214,7 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
           <p v-if="item.signedBy" class="text-muted">
             {{ t('pluginManager.packages.signedBy', { key: item.signedBy }) }}
           </p>
-          <!-- An approved package (decision 0007 point 6): who approved it and when, and whether it was revoked since. -->
+          <!-- An approved package (decision 0011 point 6): who approved it and when, and whether it was revoked since. -->
           <p v-else-if="item.approval" class="text-muted" data-testid="plugin-package-approval">
             {{ item.approval.approvedBy ? t('pluginManager.packages.approvedBy', { name: item.approval.approvedBy, date: formatDate(item.approval.approvedAt) }) : t('pluginManager.packages.approvedByUnknown', { date: formatDate(item.approval.approvedAt) }) }}
             <UBadge

@@ -6,7 +6,7 @@ import { searchSql } from './filters.ts'
 import type { Model } from './model.ts'
 
 /*
- * What the entries' lists ask of the search (decision 0005 point 12). The entries cannot import the search part (it uses
+ * What the entries' lists ask of the search (decision 0008 point 12). The entries cannot import the search part (it uses
  * them), so the search registers itself here, as parts above register checks. Without one (the feature is off) a
  * list falls back to its own text filter.
  */
@@ -37,7 +37,7 @@ async function searchedIds(db: DbOrTx, request: EntrySearchRequest): Promise<str
 }
 
 /**
- * A list's `search` as SQL (decision 0005 point 12): the entries the index finds, best first (`order`), or the list's own text
+ * A list's `search` as SQL (decision 0008 point 12): the entries the index finds, best first (`order`), or the list's own text
  * filter when search is not available. `visible` is the model as the list may see it (the public API's fields only).
  */
 export async function searchCondition(

@@ -9,7 +9,7 @@ import { getPublicSettings, getSettings, readLanguages, readSiteSettings, shareS
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its
+ * The site settings (decision 0008). The theme and the build hook are the website plugin's (decision 0012): its
  * own table, and a secret setting of the plugin.
  */
 describe('site settings', () => {

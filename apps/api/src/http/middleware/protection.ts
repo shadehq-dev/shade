@@ -36,7 +36,7 @@ export interface RateLimitOptions {
   /**
    * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, `{ account }`: one
    * account however many addresses ask for it (sign-in, on top of the per-IP limit), or `{ user }`: one user
-   * by their account's id (plugins' user routes, decision 0011).
+   * by their account's id (plugins' user routes, decision 0009).
    */
   key: 'ip' | 'token' | { account: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
@@ -53,7 +53,7 @@ export interface RateLimitOptions {
  * `RateLimit-Remaining` and `RateLimit-Reset` on every response. Clients are keyed by an HMAC of their IP or token,
  * so neither is stored. Counted in Redis (the counters port, keys `<REDIS_PREFIX>counter:<name>:<client>:<window>`),
  * shared by every container; while Redis does not answer the request is refused with 503 (`UNAVAILABLE`), never let
- * through uncounted (decision 0006 point 7).
+ * through uncounted (decision 0009 point 7).
  */
 export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<void> {
   const client = subjectOf(c, options.key)
@@ -87,7 +87,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
 /** Rate-limit refusals (`protection.rate-limited`, once per client and window) that count as repeated. */
 export const RATE_LIMITED_REPEAT = { count: 3, windowMs: 60 * 60_000 }
 
-// The alert rule over the refusals recorded above (decision 0019, plan F2c): registered where they are made.
+// The alert rule over the refusals recorded above (decision 0018, plan F2c): registered where they are made.
 registerAlertRule({
   name: 'rate-limited',
   mode: 'checked',

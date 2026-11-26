@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { attachmentHeaders } from '../download.ts'
 import { body } from '../input.ts'
 
-/** The VAT rates screen (routes/api.ts: /api/tax; decision 0055 point 7.6): the rates, the VIES switch and the One-Stop-Shop report. */
+/** The VAT rates screen (routes/api.ts: /api/tax; decision 0002 point 21.6): the rates, the VIES switch and the One-Stop-Shop report. */
 export const rates = async (c: Ctx) => c.json(await listVatRates(c.var.ctx))
 export const setRate = async (c: Ctx) => c.json(await setVatRate(c.var.ctx, await body(c, VatRateChange)))
 export const setVies = async (c: Ctx) => c.json(await setVatNumberCheck(c.var.ctx, await body(c, VatNumberCheckInput)))

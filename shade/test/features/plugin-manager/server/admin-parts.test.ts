@@ -13,7 +13,7 @@ import { adminFrameOrigins, pluginHasAdminPart } from '../../../../features/plug
 import { pluginPackagesAdmin, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 
 /*
- * The admin's parts of a plugin (decision 0009): checked by their feature part like every part of the manifest, refused
+ * The admin's parts of a plugin (decision 0012): checked by their feature part like every part of the manifest, refused
  * whole when anything is off, and handed to the admin with settings sections for admins only.
  */
 
@@ -47,7 +47,7 @@ const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
 
 afterEach(() => resetPermissions())
 
-describe('the admin slot (decision 0009)', () => {
+describe('the admin slot (decision 0012)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
       widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'wide' }],
@@ -59,7 +59,7 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(slotProbe)).not.toThrow()
   })
 
-  it('takes panels on the People screen’s contacts, each with an action the plugin has, once each (decision 0053 point 6.5)', () => {
+  it('takes panels on the People screen’s contacts, each with an action the plugin has, once each (decision 0002 point 24.5)', () => {
     const contactPanel = { id: 'orders', label: 'Orders', file: 'admin/ContactOrders.vue', requires: 'slot-test.read' }
     expect(() => validatePlugin(withAdmin({ contactPanels: [contactPanel] }))).not.toThrow()
     expect(adminPlacesOf({ contactPanels: [contactPanel] } as PluginAdmin)).toEqual({ contactPanels: ['orders'] })
@@ -69,7 +69,7 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
-  it('takes panels on the Organisations screen\'s organisations, each with an action the plugin has, once each (decision 0054 point 8)', () => {
+  it('takes panels on the Organisations screen\'s organisations, each with an action the plugin has, once each (decision 0009 point 28)', () => {
     const panel = { id: 'orders', label: 'Orders', file: 'admin/OrganisationOrders.vue', requires: 'slot-test.read' }
     expect(() => validatePlugin(withAdmin({ organisationPanels: [panel] }))).not.toThrow()
     expect(adminPlacesOf({ organisationPanels: [panel] } as PluginAdmin)).toEqual({ organisationPanels: ['orders'] })
@@ -289,7 +289,7 @@ describe('the admin parts the server knows of', () => {
   it('gives a plugin without a group of its own none, and every part a default size', () => {
     expect(adminPartsView({ sidebar: [], widgets: [widget] as never }, file => file, true)).toEqual({
       sidebarGroup: null,
-      // A module's defaults (decision 0009 point 22): every size, in the default layout, no settings.
+      // A module's defaults (decision 0012 point 22): every size, in the default layout, no settings.
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       contactPanels: [],
@@ -303,7 +303,7 @@ describe('the admin parts the server knows of', () => {
   })
 })
 
-describe('frames in the admin (the adminFrames slot, decision 0013)', () => {
+describe('frames in the admin (the adminFrames slot, decision 0012)', () => {
   const plugin = (name: string, adminFrames: unknown): ShadePlugin => ({ name, version: '1.0.0', description: 'Test', adminFrames: adminFrames as ShadePlugin['adminFrames'] })
   const ctx = { db: unusedDb, actor: null, via: 'admin' } as unknown as ServiceContext
 

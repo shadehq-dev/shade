@@ -4,7 +4,7 @@ import type { BaseField } from '../base.ts'
 import type { SharedFieldType } from '../types.ts'
 
 /**
- * A JSON value that a plugin checks (decision 0005): the plugin that registers the check named by `check` (its
+ * A JSON value that a plugin checks (decision 0008): the plugin that registers the check named by `check` (its
  * manifest's `fieldChecks`) decides what the value may be, normalises it and gives the empty one; core stores what the
  * check gives back, in one jsonb column, and finds the links and media inside it. The value is one, never stored per
  * language. Collections only: settings and data source parameters are never checked by a plugin, so they may not hold

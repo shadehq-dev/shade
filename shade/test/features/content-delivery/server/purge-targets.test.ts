@@ -32,7 +32,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 
 /*
- * Purging frontends' HTTP caches on publish (decision 0017 point 11): purge targets with Cloudflare and the purge
+ * Purging frontends' HTTP caches on publish (decision 0016 point 11): purge targets with Cloudflare and the purge
  * webhook, a fake Cloudflare and a fake receiver on the network's seam; the moments (burst, a builder's `succeeded`
  * report, a deleted media file, Clear cache now), merged into one purge a minute per target; failures kept and never
  * thrown; the token never returned.
@@ -45,7 +45,7 @@ const TOKEN = 'cf-token-only-cache-purge-0123456789'
 const received: { url: string, headers: Record<string, string>, body: string }[] = []
 let answer: { status: number, body?: unknown } = { status: 200, body: { success: true } }
 
-describe('purging frontends\' caches (decision 0017 point 11)', () => {
+describe('purging frontends\' caches (decision 0016 point 11)', () => {
   let test: TestDatabase
   const vault = createVault('purge-test-secret-0123456789abcdef-0123456789')
 
@@ -89,7 +89,7 @@ describe('purging frontends\' caches (decision 0017 point 11)', () => {
   const builder = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Builder', token: { kind: 'build', actions: [] } })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'System' })
   // A build or a deleted file is an event, which the purge hears on the worker and turns into purge jobs (decision
-  // 0051): two rounds of queued work, as the worker runs them.
+  // 0014): two rounds of queued work, as the worker runs them.
   const runAll = async () => {
     for (let round = 0; round < 5 && (await runQueuedJobs(system())).length; round++);
   }

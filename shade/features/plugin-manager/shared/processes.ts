@@ -1,5 +1,5 @@
 /*
- * Plugins' processes as the Plugins page shows them (decision 0010 point 16; plugin platform design §5 item 5):
+ * Plugins' processes as the Plugins page shows them (decision 0013 point 12; plugin platform design §5 item 5):
  * one row per process and worker, from `GET /api/plugins/processes`. Browser-safe.
  */
 
@@ -23,7 +23,7 @@ export interface ProcessStatusView {
   startedAt: string | null
   /** Beside the status: "standby on <holder>" for a singleton another worker runs, "lease lost: …". */
   note: string | null
-  /** Its long-lived connections and their states (decision 0010 point 28.4). */
+  /** Its long-lived connections and their states (decision 0014 point 13.4). */
   connections: ConnectionStatus[]
   updatedAt: string
   /** Its worker wrote or touched the row in the last few minutes: false for a worker that is gone. */

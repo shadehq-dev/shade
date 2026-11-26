@@ -15,7 +15,7 @@ import { testActor, testContext } from '../../../testing/context.ts'
 const OLD_SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const NEW_SECRET = 'another-test-secret-long-enough-to-use-too'
 
-describe('codes and signed links (decision 0055 point 7.8)', () => {
+describe('codes and signed links (decision 0002 point 21.8)', () => {
   let test: TestDatabase
   let vault: Vault
 
@@ -76,7 +76,7 @@ describe('codes and signed links (decision 0055 point 7.8)', () => {
     expect(row!.uses).toBe(3)
   })
 
-  it('confirms the contact a link was sent to when it is redeemed (decision 0053 point 6.3)', async () => {
+  it('confirms the contact a link was sent to when it is redeemed (decision 0002 point 24.3)', async () => {
     const contactId = await findOrAddContact(base(), { email: 'ann@example.org' })
     const token = await issueToken(plugin(), { purpose: 'appointment-confirm', subject: 'a1', expiresInMs: HOUR, contactId })
     await peekToken(plugin(), { purpose: 'appointment-confirm', secret: token })

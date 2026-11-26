@@ -2,7 +2,7 @@
 import type { KeyValueItem } from '~/utils/patterns'
 
 /**
- * Label and value rows (an admin pattern, decision 0009 point 16): an order's facts, a booking's details. Each item:
+ * Label and value rows (an admin pattern, decision 0012 point 16): an order's facts, a booking's details. Each item:
  * `key`, `label`, `value`, `mono` for codes and ids. A row without a value is left out, so a screen passes every fact
  * and only those it has show. A slot named by an item's `key` draws its value (a badge, a link) and keeps the row.
  */

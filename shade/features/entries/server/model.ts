@@ -45,7 +45,7 @@ type GeneratedTables = Readonly<Record<string, {
 }>>
 
 /**
- * Plugins' collections' tables (decision 0007): a plugin generates them with its own migrations
+ * Plugins' collections' tables (decision 0011): a plugin generates them with its own migrations
  * (`shade-plugin collections`) and declares the lookup in its manifest (`db.collectionTables`); the plugin loader
  * registers it here. Core's generated file holds only the built-in collections.
  */
@@ -115,7 +115,7 @@ export function childTable(side: Side, path: readonly string[]): PgTable {
   return table
 }
 
-// Settings asks whether there is content before the default language may change (decision 0004): any entry of any
+// Settings asks whether there is content before the default language may change (decision 0003): any entry of any
 // collection.
 registerContentCheck('entries', async (db) => {
   for (const table of Object.values(collectionMainTables())) {

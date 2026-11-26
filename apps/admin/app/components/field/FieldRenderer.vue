@@ -7,9 +7,9 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
  * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
  * In another language than the default, fields that are the same in every language are locked, and text that is
- * not translated yet says so (decision 0005). `readOnly`: the team member's role may read the field, not change it
- * (decision 0006 point 16): it is shown disabled, with a note screen readers read with the field.
- * A toggle is drawn as a `SettingRow` (an admin pattern, decision 0009 point 16): its label and one line of help beside
+ * not translated yet says so (decision 0008). `readOnly`: the team member's role may read the field, not change it
+ * (decision 0010 point 18): it is shown disabled, with a note screen readers read with the field.
+ * A toggle is drawn as a `SettingRow` (an admin pattern, decision 0012 point 16): its label and one line of help beside
  * the switch, so every form's on/off settings look the same, a plugin's settings among them.
  */
 const props = defineProps<{
@@ -17,7 +17,7 @@ const props = defineProps<{
   modelValue: unknown
   /** Dotted path from the form's root, e.g. `seo.title` or `items.2.label`. Defaults to the field name. */
   path?: string
-  /** The team member's role may read this field, not change it (decision 0006 point 16). */
+  /** The team member's role may read this field, not change it (decision 0010 point 18). */
   readOnly?: boolean
 }>()
 

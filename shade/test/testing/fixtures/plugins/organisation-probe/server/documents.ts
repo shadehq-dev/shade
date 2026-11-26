@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { organisationProbeDocuments } from './documents.sql.ts'
 
 /*
- * A client portal's documents (decision 0054): core lets only an account whose role gives `documents.read` reach the
+ * A client portal's documents (decision 0009): core lets only an account whose role gives `documents.read` reach the
  * list, and `ownedByOrganisation` narrows it to the organisations they belong to where their role gives it. Adding one
  * names the organisation, which must be one where they may write.
  */

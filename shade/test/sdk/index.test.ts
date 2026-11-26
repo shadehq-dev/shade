@@ -15,7 +15,7 @@ describe('createShadeClient', () => {
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
-  it('reads a plugin\'s read model under its prefix, knowing none of their shapes (decision 0013)', async () => {
+  it('reads a plugin\'s read model under its prefix, knowing none of their shapes (decision 0012)', async () => {
     const fetch = mockFetch(200, [{ id: 'a' }])
     const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch })
     expect(await client.read<{ id: string }[]>('/shop/products', { tag: 'new' })).toEqual([{ id: 'a' }])

@@ -1,4 +1,4 @@
-// Accounts register where their accounts are found (decision 0011), as the API loads them.
+// Accounts register where their accounts are found (decision 0009), as the API loads them.
 import '../../../../features/accounts/server/kept-data.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -10,7 +10,7 @@ import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPe
 import { insertAccounts } from '../../../testing/accounts.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('contacts (decision 0053 point 6)', () => {
+describe('contacts (decision 0002 point 24)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

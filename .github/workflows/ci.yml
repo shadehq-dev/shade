@@ -1,9 +1,9 @@
 name: CI
 
-# Lint, typecheck and unit tests (decision 0020).
+# Lint, typecheck and unit tests (decision 0005).
 # A pull request and a push to main run only lint, the typecheck and the unit tests (the pull request's packages and their
 # dependents: `pnpm test:affected`); the browser tests and the image are in full.yml, the frontend kit's checks in shade-frontend
-# (weekly, by hand, and before a release). Off while the repository is private (decision 0020).
+# (weekly, by hand, and before a release). Off while the repository is private (decision 0005).
 on:
   push:
     branches: [main]
@@ -75,7 +75,7 @@ jobs:
 
   security:
     name: Secrets and known vulnerabilities
-    # Decision 0019: gitleaks over every commit of this repository (the image pinned by digest, as SHADE's
+    # Decision 0018: gitleaks over every commit of this repository (the image pinned by digest, as SHADE's
     # scripts/security-scan.mjs pins it). The runner's own user, so git inside the container trusts the checkout.
     if: ${{ !github.event.repository.private && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -104,7 +104,7 @@ jobs:
 
   changes:
     name: Which scans the change needs
-    # Decision 0019: OSV-Scanner when a lockfile changes, Semgrep when code does, hadolint when a Dockerfile does; all
+    # Decision 0018: OSV-Scanner when a lockfile changes, Semgrep when code does, hadolint when a Dockerfile does; all
     # three on main and by hand (scripts/security-scan.mjs `changed`, which needs only Node's own modules).
     if: ${{ !github.event.repository.private && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -126,7 +126,7 @@ jobs:
 
   dependencies:
     name: Known vulnerabilities in the lockfiles
-    # Decision 0019: OSV-Scanner over every lockfile (the image pinned by digest, as scripts/security-scan.mjs pins it);
+    # Decision 0018: OSV-Scanner over every lockfile (the image pinned by digest, as scripts/security-scan.mjs pins it);
     # any known vulnerability fails unless osv-scanner.toml gives its reason.
     needs: changes
     if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.deps == 'true' }}
@@ -145,7 +145,7 @@ jobs:
 
   code:
     name: Unsafe code patterns
-    # Decision 0019: Semgrep's registry rules for JavaScript, TypeScript and Node, metrics off; a finding of an ERROR
+    # Decision 0018: Semgrep's registry rules for JavaScript, TypeScript and Node, metrics off; a finding of an ERROR
     # rule fails. What it leaves out is in .semgrepignore, a finding that doesn't apply a `nosemgrep` comment with why.
     needs: changes
     if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.code == 'true' }}
@@ -165,7 +165,7 @@ jobs:
 
   dockerfile:
     name: The Dockerfiles
-    # Decision 0019: hadolint on every Dockerfile the repository tracks; any finding fails.
+    # Decision 0018: hadolint on every Dockerfile the repository tracks; any finding fails.
     needs: changes
     if: ${{ !github.event.repository.private && !github.event.pull_request.draft && needs.changes.outputs.dockerfile == 'true' }}
     runs-on: ubuntu-latest

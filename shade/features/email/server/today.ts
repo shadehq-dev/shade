@@ -15,7 +15,7 @@ export async function startOfSiteDay(db: DbOrTx, now: Date): Promise<Date> {
 
 /**
  * The emails sent and bounced since the start of the day in the site's time zone, bulk mail too, for the System status
- * page (decision 0019 point 11.8). A bounced or complained email was sent, so it counts in both.
+ * page (decision 0018 point 11.8). A bounced or complained email was sent, so it counts in both.
  */
 export async function emailsToday(db: DbOrTx, now: Date): Promise<{ since: Date, sent: number, bounced: number }> {
   const since = await startOfSiteDay(db, now)

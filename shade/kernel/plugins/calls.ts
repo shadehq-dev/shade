@@ -2,11 +2,11 @@ import * as z from 'zod'
 import type { ServiceContext } from '../context.ts'
 
 /*
- * Calls between plugins (decision 0053 point 3, D8; experimental, decision 0009 point 6): a plugin offers typed
+ * Calls between plugins (decision 0012 point 25, D8; experimental, decision 0012 point 6): a plugin offers typed
  * functions in its manifest part `provides`, each with a Zod input and answer, and a plugin that `requires` it calls
  * them by name (`callPlugin`, in the loader). The contract (the schemas) is plain data both sides can import: the
  * offering plugin publishes it from a browser-safe entry of its package, the caller imports only that. Trusted plugins
- * only (decision 0009 point 20): an untrusted plugin neither offers nor calls.
+ * only (decision 0012 point 20): an untrusted plugin neither offers nor calls.
  */
 
 /** One call's contract: what it takes and what it answers. */
@@ -52,7 +52,7 @@ const CALL_NAME = /^[a-z][a-zA-Z0-9]{0,63}$/
 export function providesShapeProblems(plugin: { provides?: unknown, sandbox?: unknown }): string[] {
   const provides = plugin.provides
   if (provides === undefined) return []
-  if (plugin.sandbox !== undefined) return ['an untrusted plugin offers no calls (provides; decision 0053 point 3)']
+  if (plugin.sandbox !== undefined) return ['an untrusted plugin offers no calls (provides; decision 0012 point 25)']
   if (!provides || typeof provides !== 'object' || Array.isArray(provides)) return ['provides must be { <call>: { input, answer, handler } }']
   const problems: string[] = []
   for (const [name, call] of Object.entries(provides as Record<string, unknown>)) {

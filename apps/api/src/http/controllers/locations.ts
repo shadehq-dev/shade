@@ -3,7 +3,7 @@ import { LocationInput, UpdateLocationInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
-/** The Locations screen (routes/api.ts: /api/locations; decision 0055 point 7.3): the places of the business. */
+/** The Locations screen (routes/api.ts: /api/locations; decision 0002 point 21.3): the places of the business. */
 export const index = async (c: Ctx) => c.json(await listLocations(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createLocation(c.var.ctx, await body(c, LocationInput)), 201)
 export const update = async (c: Ctx) => c.json(await updateLocation(c.var.ctx, param(c, 'id'), await body(c, UpdateLocationInput)))

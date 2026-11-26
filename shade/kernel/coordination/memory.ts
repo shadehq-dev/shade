@@ -4,7 +4,7 @@ import { memoryBreakers } from './breakers.ts'
 import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from './leases.ts'
 
 /*
- * The ports for work in flight in memory (decision 0003 point 3), for tests and core's unit tests: the same semantics
+ * The ports for work in flight in memory (decision 0007 point 3), for tests and core's unit tests: the same semantics
  * as the Redis driver (`apps/api/src/redis/driver.ts`), with a clock a test can drive. One contract suite
  * (`contract.ts`) runs against both. Values go through JSON on the way in and out, as they do through Redis, so a
  * test never shares an object with what it stored.
@@ -76,7 +76,7 @@ export function checkDedupeKey(key: string | undefined): string | undefined {
   return key
 }
 
-/** The longest `data` a message carries (a socket message, decision 0011 point 21: 64 KB of JSON, with its envelope). */
+/** The longest `data` a message carries (a socket message, decision 0014 point 15: 64 KB of JSON, with its envelope). */
 const MESSAGE_DATA_MAX = 66_000
 
 /**

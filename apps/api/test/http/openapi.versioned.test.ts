@@ -16,7 +16,7 @@ interface Document {
   paths: Record<string, Record<string, Operation>>
 }
 
-describe('the versioned API and its OpenAPI document (decision 0004)', () => {
+describe('the versioned API and its OpenAPI document (decision 0003)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

@@ -6,9 +6,9 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTeamGroup, deleteTeamGroup, groupIdsOf, listTeamGroups, updateTeamGroup } from '../../../../features/team/server/groups.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// Team groups (decision 0006 point 17). Integration tests against Postgres.
+// Team groups (decision 0010 point 19). Integration tests against Postgres.
 
-describe('team groups (decision 0006 point 17)', () => {
+describe('team groups (decision 0010 point 19)', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

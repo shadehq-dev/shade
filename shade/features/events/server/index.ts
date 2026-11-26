@@ -1,5 +1,5 @@
 /*
- * The events' front door (decision 0051): the catalog of events, and emitting one in the transaction of its change.
+ * The events' front door (decision 0014): the catalog of events, and emitting one in the transaction of its change.
  */
 // What the bus keeps of an event, and for how long.
 import './kept-data.ts'

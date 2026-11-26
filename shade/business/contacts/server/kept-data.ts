@@ -5,7 +5,7 @@ import { registerContactDirectory, registerContactTable, registerPersonalData } 
 import { contacts } from './contacts.sql.ts'
 
 /*
- * What contacts keep about people (decision 0053 point 6), registered by contacts itself (cleanup step 5), so privacy
+ * What contacts keep about people (decision 0002 point 24), registered by contacts itself (cleanup step 5), so privacy
  * never reads its table: the table plugins refer to, where a person's contacts are found, and the contacts as a kind
  * of personal data.
  */

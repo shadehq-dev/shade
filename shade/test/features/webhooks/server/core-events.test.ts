@@ -14,14 +14,14 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Webhooks as an adapter of the event bus (decision 0051 point 6): core's events with an external view go to the
+ * Webhooks as an adapter of the event bus (decision 0014 point 6): core's events with an external view go to the
  * addresses that take them, in that view (an entry's address, never its fields); an entry's drafts only to an address
  * that asks for them; one delivery per address and event, however often the event is delivered.
  */
 
 const received: { type: string, data: Record<string, unknown> }[] = []
 
-describe('core\'s events to webhooks (decision 0051)', () => {
+describe('core\'s events to webhooks (decision 0014)', () => {
   let test: TestDatabase
   const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
   afterAll(async () => {

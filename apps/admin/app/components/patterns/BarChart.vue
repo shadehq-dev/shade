@@ -2,7 +2,7 @@
 import type { BarChartItem } from '~/utils/patterns'
 
 /**
- * Bars in one colour, oldest on the left (an admin pattern, decision 0009 point 16): page views per day, sends per
+ * Bars in one colour, oldest on the left (an admin pattern, decision 0012 point 16): page views per day, sends per
  * month. A chart alone keeps its figures from a keyboard and a screen reader, so it always says them in a line of text
  * (the total and the highest bar) and, unless `table` is false (a dashboard widget that links to the full report), in a
  * table behind "Show as a table". `caption` names the chart and its table; `labelHeader` and `valueHeader` head the

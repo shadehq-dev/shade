@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The team's chats plugins' messages go to (decision 0056): a Slack or Discord channel, a Matrix room, or a generic
+The team's chats plugins' messages go to (decision 0013): a Slack or Discord channel, a Matrix room, or a generic
 webhook. Core owns the transport; a plugin owns its message. A foundation part, always on.
 
 ## Code

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CODE_ALPHABET, normalizeChosenCode, normalizeCode } from '../../../../business/codes/shared/codes.ts'
 
-describe('the readable alphabet of typed codes (decision 0055 point 7.8)', () => {
+describe('the readable alphabet of typed codes (decision 0002 point 21.8)', () => {
   it('has 32 characters without I, L, O and U', () => {
     expect(CODE_ALPHABET).toHaveLength(32)
     expect(new Set(CODE_ALPHABET).size).toBe(32)

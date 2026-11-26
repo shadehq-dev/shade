@@ -22,7 +22,7 @@ function capture() {
 const exceptionOf = (event: Record<string, unknown>) => (event.exception as { values: { type: string, value: string, stacktrace?: { frames: { filename: string }[] } }[] }).values[0]!
 const lines = (call: { init: RequestInit }) => String(call.init.body).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
 
-describe('the Sentry envelope sender (decision 0019 point 11.5)', () => {
+describe('the Sentry envelope sender (decision 0018 point 11.5)', () => {
   it('posts one event envelope with the auth header, to the project\'s envelope address', async () => {
     const { calls, fetchStub } = capture()
     await createSentrySender({ dsn, role: 'worker', environment: 'production', fetch: fetchStub, now: () => now })(error)
@@ -53,7 +53,7 @@ describe('the Sentry envelope sender (decision 0019 point 11.5)', () => {
     expect(event!.tags).toEqual({ source: 'plugin:notes', role: 'api' })
   })
 
-  it('sends a warning at Sentry’s warning level (decision 0019 point 2)', async () => {
+  it('sends a warning at Sentry’s warning level (decision 0018 point 2)', async () => {
     const { calls, fetchStub } = capture()
     await createSentrySender({ dsn, role: 'api', fetch: fetchStub, now: () => now })({ ...error, level: 'warning' })
     const [, , event] = lines(calls[0]!)

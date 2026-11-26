@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http'
  * A stand-in for Mollie's API and hosted checkout, for the site tests (the payments plugin is pointed at
  * it with SHADE_PROVIDER_URLS, `payments.mollie`). It keeps payments in memory; its checkout page has a button that pays, calls the webhook like
  * Mollie does (`id=tr_…`, form-encoded) and sends the customer back, and one that sends the customer back first and
- * pays `LATER_MS` after, as a bank that confirms a little late does (the order page waits for it, decision 0010 point
+ * pays `LATER_MS` after, as a bank that confirms a little late does (the order page waits for it, decision 0013 point
  * 24).
  */
 /** How long the second button's payment comes after the customer is back. */

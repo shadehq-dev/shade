@@ -7,7 +7,7 @@ import { confirmHold, hold, releaseHold, type Hold, type TimeRange } from './hol
 import { holdClaims, holds } from './holds.sql.ts'
 
 /*
- * Waitlists (decision 0055 point 7.5): a feature of holds. A claim waits in line for one of the plugin's resources,
+ * Waitlists (decision 0002 point 21.5): a feature of holds. A claim waits in line for one of the plugin's resources,
  * or a time range of it. When room comes free (SHADE tells the plugin with the event `holds.hold.freed`), the plugin
  * offers it to the first claims in line (`offerNext`): each gets a hold that expires, which the claimant accepts
  * (`acceptOffer`) or lets lapse; a lapsed offer frees its room again, so the next in line is offered it. The line is

@@ -1,5 +1,5 @@
 /*
- * Taking personal and secret text out of what leaves a running instance (decision 0019 point 2; decision 0019 point 11.6): the
+ * Taking personal and secret text out of what leaves a running instance (decision 0018 point 2; decision 0018 point 11.6): the
  * error log's sample, and every line the logger writes. Pure: no database.
  *
  * - `scrub` takes out what may be personal or secret: email addresses, IP addresses, query strings, credentials in URLs,
@@ -106,11 +106,11 @@ export function scrub(text: string, max: number, options: { strict?: boolean } =
   return (options.strict ? hideIdentifiers(scrubbed) : scrubbed).slice(0, max)
 }
 
-/** Field names that are never printed, whatever they hold (decision 0019 point 11.6). */
+/** Field names that are never printed, whatever they hold (decision 0018 point 11.6). */
 const PRIVATE_KEY = /pass(word|wd)?|secret|token|cookie|authoriz|credential|api[-_]?key|bearer|session|^body$|headers?$|e-?mail|address$|^query|^(user|account|actor|member)(id|name)?$|phone|^name$/i
 
 /** `ip`, `ip_address`, `clientIp`, `remote-ip`, `clientIP`: case matters here, so `tip` and `zipCode` are not caught. */
 const IP_KEY = /(^|[-_.])ip([-_.A-Z]|$)|[a-z](Ip|IP)([A-Z]|$)/
 
-/** Whether a field or attribute named `key` is never written, whatever it holds (decision 0019 point 11.6). */
+/** Whether a field or attribute named `key` is never written, whatever it holds (decision 0018 point 11.6). */
 export const isPrivateField = (key: string): boolean => PRIVATE_KEY.test(key) || IP_KEY.test(key)

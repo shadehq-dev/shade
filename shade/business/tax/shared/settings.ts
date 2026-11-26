@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { EU_COUNTRIES, type EuCountry } from '../../locations/shared/index.ts'
 
 /*
- * The VAT rates screen and the VIES switch (decision 0055 point 7.6): what the admin sends and gets. Browser-safe.
+ * The VAT rates screen and the VIES switch (decision 0002 point 21.6): what the admin sends and gets. Browser-safe.
  */
 
 /** A VAT rate a business sets: 0–30, at most one decimal (25.5, 13.5). */

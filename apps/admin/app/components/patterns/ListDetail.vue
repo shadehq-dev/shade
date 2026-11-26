@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A list and its selected item (an admin pattern, decision 0009 point 16): orders, a day's bookings, form submissions.
+ * A list and its selected item (an admin pattern, decision 0012 point 16): orders, a day's bookings, form submissions.
  * The default slot is the list (a `UTable` keeps `wideOnly` and `phoneLine`), the `detail` slot the item, under its
  * `title` and `description`. From Tailwind's `lg` (64rem) the item opens beside the list and takes the focus, Escape or
  * the close button closes it and the focus goes back to where it was; narrower, it opens as a sheet (Nuxt UI's

@@ -14,17 +14,17 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  * - Publish / unpublish / delete per can(); version history; unsaved-changes guard; Ctrl+S saves.
  * - The publish bar shows one publish state (`publishStateOf`: new, draft, published, changed): Publish, Publish changes,
  *   or Published (nothing to publish); a publish or unpublish under way is `busy`, so a second click does nothing.
- * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
+ * - Languages (decision 0008): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
  * - Core features above entries plug in without entries knowing them (`EntryEditorPart`, each feature's
  *   `admin/entry-editor.ts`): in the header, next to Publish and above the form, with the editor's context (`editor`).
  *   Presence shows who else has it open and that one of them saved; content delivery adds Preview.
- * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
+ * - Field rules of the member's custom role (decision 0010 point 18): hidden fields are not shown, read-only ones are
  *   disabled; a save sends neither, and the server keeps them as stored.
- * - Entry limits of the member's custom role (decision 0006 point 17): an entry outside them (`meta.limited`) is shown
+ * - Entry limits of the member's custom role (decision 0010 point 19): an entry outside them (`meta.limited`) is shown
  *   to view, with a note, and nothing that changes it is offered. Admins see and change the entry's groups.
- * - Plugins (decision 0009; E4): their panels beside the form, their actions next to Publish and their chips in the
+ * - Plugins (decision 0012; E4): their panels beside the form, their actions next to Publish and their chips in the
  *   status row (`admin.panels`, `entryActions`, `entryChips`).
  */
 const { t } = useI18n()
@@ -164,7 +164,7 @@ await load()
 watch([id, language], () => load())
 
 /**
- * The plugins' panels beside this editor (decision 0009), and their actions and chips (`PluginEntrySlots`, E4). One
+ * The plugins' panels beside this editor (decision 0012), and their actions and chips (`PluginEntrySlots`, E4). One
  * that changed the entry through the API asks for it to be loaded again; with unsaved changes the editor keeps them,
  * and saving meets the usual conflict instead.
  */
@@ -322,14 +322,14 @@ async function unpublish() {
   }
 }
 
-/** Moves the entry to the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0005 point 14). */
+/** Moves the entry to the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0008 point 14). */
 async function remove() {
   try {
     const restorePath = `/api/trash/entries/${slug}/${entry.value?.id ?? id.value}/restore`
     const editorPath = route.fullPath
     await $fetch(entryPath.value, { method: 'DELETE' })
     dirty.value = false
-    // It went to the trash (decision 0005 point 14): Undo puts it back and opens it again.
+    // It went to the trash (decision 0008 point 14): Undo puts it back and opens it again.
     undoToast(t('entries.edit.deleted'), async () => {
       try {
         await $fetch(restorePath, { method: 'POST' })
@@ -606,7 +606,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
     </template>
 
     <template #body>
-      <!-- With plugins' panels for this collection (decision 0009), they go beside the form on a wide editor. -->
+      <!-- With plugins' panels for this collection (decision 0012), they go beside the form on a wide editor. -->
       <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
           <!-- Core features' parts above the form (presence's notice that another member saved). -->

@@ -8,7 +8,7 @@ import { idempotencyKeys } from './protection.sql.ts'
 /*
  * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits and
  * idempotency keys; incoming webhooks are checked in webhooks.ts. Rate limits count on the counters port (Redis,
- * decision 0003 point 3), so they hold across every container of an instance; idempotency keys are records, in
+ * decision 0007 point 3), so they hold across every container of an instance; idempotency keys are records, in
  * Postgres.
  */
 
@@ -31,7 +31,7 @@ export const RATE_LIMIT_UNAVAILABLE = 'Requests cannot be counted just now. Try 
  * `<key>:<window number>`, that lives two windows, so it is still there as the previous one. The increment is atomic
  * (one script on Redis) and the previous window no longer changes, so concurrent requests never slip past the limit.
  *
- * Fails closed (decisions 0003, 0006 point 7): without the counters port, or when Redis does not answer, it throws
+ * Fails closed (decisions 0007, 0009 point 7): without the counters port, or when Redis does not answer, it throws
  * UNAVAILABLE (503), so no limited request goes through uncounted.
  */
 export async function hitRateLimit(counters: Counters | undefined, key: string, limit: number, windowMs: number, now = new Date()): Promise<RateLimitResult> {

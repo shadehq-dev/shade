@@ -1,5 +1,5 @@
 /*
- * Rotating APP_SECRET (decision 0003 point 12): what the admin shows while APP_SECRET_PREVIOUS is set
+ * Rotating APP_SECRET (decision 0007 point 12): what the admin shows while APP_SECRET_PREVIOUS is set
  * (GET /api/health/secrets).
  */
 

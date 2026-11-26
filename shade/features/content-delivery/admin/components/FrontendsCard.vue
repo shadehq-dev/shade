@@ -2,7 +2,7 @@
 import { buildHookProblem, isMaskedWebhook, type Frontend } from '../../shared/frontends'
 
 /**
- * Frontends besides this website (decision 0017): other sites showing SHADE's content. Their visitors may use forms,
+ * Frontends besides this website (decision 0016): other sites showing SHADE's content. Their visitors may use forms,
  * page views and accounts, and each rebuild calls their build hook. Saved on its own, not with the settings form.
  */
 const { t } = useI18n()
@@ -110,7 +110,7 @@ async function remove(frontend: Frontend) {
           size="sm"
           :label="t('contentDelivery.frontends.links', { path: frontend.linksPath })"
         />
-        <!-- What its builder reported (decision 0017 point 11.2): a purge waits for a build that worked. -->
+        <!-- What its builder reported (decision 0016 point 11.2): a purge waits for a build that worked. -->
         <UBadge
           v-if="frontend.lastBuild"
           :color="frontend.lastBuild.ok ? 'success' : 'error'"

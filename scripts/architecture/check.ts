@@ -3,7 +3,7 @@ import { tableImports } from './tables.ts'
 import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
- * The architecture rules (decision 0004) as checks on an import graph. Each finding has a stable key, so the
+ * The architecture rules (decision 0003) as checks on an import graph. Each finding has a stable key, so the
  * baseline (baseline.json) can list what breaks the rules today and the test can see what is new or fixed.
  */
 
@@ -14,7 +14,7 @@ export interface Findings {
   layer: string[]
   /** `from -> to`: an import of another part's internal file instead of its front door. */
   door: string[]
-  /** `file -> table (owner)`: an import of another part's table (by name, through any path) outside a `*.sql.ts` (decision 0004, point 20.2). */
+  /** `file -> table (owner)`: an import of another part's table (by name, through any path) outside a `*.sql.ts` (decision 0003, point 20.2). */
   table: string[]
   /** The files of a runtime import cycle, sorted and joined by ` | `. */
   cycle: string[]
@@ -125,7 +125,7 @@ export function exportMapFindings(exportMap: Readonly<Record<string, unknown>>, 
 }
 
 /**
- * Files of core in one of the website's parts, and imports of one (decision 0013): `file` or `from -> to`. Never
+ * Files of core in one of the website's parts, and imports of one (decision 0012): `file` or `from -> to`. Never
  * accepted, never in the baseline: those parts are the website plugin's.
  */
 export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS): string[] {
@@ -178,8 +178,8 @@ export function shrink(findings: Findings, baseline: Baseline): Baseline {
   return { layer: keep('layer'), door: keep('door'), table: keep('table'), cycle: cycle.sort() }
 }
 
-/** Why the baseline may not list an import past a front door (decision 0004 point 20.1): fix the import instead. */
-export const NO_DOOR_LINES = 'The baseline lists no imports past a front door and never will again (decision 0004, point 20.1): enter the part through its front door (index.ts, shared/index.ts, server/index.ts) or give it one.'
+/** Why the baseline may not list an import past a front door (decision 0003 point 20.1): fix the import instead. */
+export const NO_DOOR_LINES = 'The baseline lists no imports past a front door and never will again (decision 0003, point 20.1): enter the part through its front door (index.ts, shared/index.ts, server/index.ts) or give it one.'
 
-/** Why the baseline may not list an import of another part's table (decision 0004 point 20.2): ask the owner's services instead. */
-export const NO_TABLE_LINES = 'The baseline lists no imports of another part\'s table and never will again (decision 0004, point 20.2): ask the owner\'s services through its front door instead (a foreign key in a *.sql.ts stays fine).'
+/** Why the baseline may not list an import of another part's table (decision 0003 point 20.2): ask the owner's services instead. */
+export const NO_TABLE_LINES = 'The baseline lists no imports of another part\'s table and never will again (decision 0003, point 20.2): ask the owner\'s services through its front door instead (a foreign key in a *.sql.ts stays fine).'

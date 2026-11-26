@@ -6,7 +6,7 @@ import { auditLog } from './audit.sql.ts'
 import { screenFilter, toAuditEntry } from './audit.ts'
 
 /*
- * The file of an audit log export (decision 0019 points 12.2 to 12.4): the entries the screen's filters find, oldest first in
+ * The file of an audit log export (decision 0018 points 12.2 to 12.4): the entries the screen's filters find, oldest first in
  * one stable order (`created_at`, `id`), read by keyset in pages so no export holds the log in memory. CSV (UTF-8 with
  * a byte order mark, RFC 4180, one header row, cells that a spreadsheet would run as a formula start with `'`) or
  * NDJSON (one entry a line, as stored). It takes a database and no actor: the team's export service checked first.
@@ -15,7 +15,7 @@ import { screenFilter, toAuditEntry } from './audit.ts'
 /** Entries read per page. */
 export const AUDIT_EXPORT_PAGE = 500
 
-/** The fields of a file, in their order (decision 0019 point 12.3). */
+/** The fields of a file, in their order (decision 0018 point 12.3). */
 const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', 'actorPlugin', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'] as const
 
 /** The entry with its fields in the file's order. */

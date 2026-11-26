@@ -4,7 +4,7 @@
  * packages' pages all end there; Nuxt keeps its own `$fetch` function apart, so wrapping that would miss calls):
  * - a 401 for a lost session sets `useSession().ended`: the screen stays, with the draft on it, under a notice that
  *   asks to sign in again (SessionEndedBanner); the next navigation goes to /login (auth.global.ts);
- * - the maintenance refusal (decision 0002 point 16) shows the "back soon" screen at once, after the unsaved-changes question
+ * - the maintenance refusal (decision 0004 point 14) shows the "back soon" screen at once, after the unsaved-changes question
  *   when there are edits;
  * - an answer that succeeds again (signed in elsewhere) takes the notice away.
  * It does not change how often the admin asks, or whether asking extends the session.

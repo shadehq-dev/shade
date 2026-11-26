@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The team groups an entry belongs to (decision 0006 point 17), for admins in the entry editor: its creator's when it
+ * The team groups an entry belongs to (decision 0010 point 19), for admins in the entry editor: its creator's when it
  * was made. A change is saved at once (audited); team members whose role is limited to their groups' entries may change
  * it when they share one of these groups.
  */

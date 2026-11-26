@@ -61,7 +61,7 @@ describe('AI changes', () => {
     await expect(revertAiChange(admin(), '00000000-0000-4000-8000-000000000000', { collection: PAGES })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('lists AI changes to entries of other collections too, and reverts them (decision 0012 point 14)', async () => {
+  it('lists AI changes to entries of other collections too, and reverts them (decision editorial:0001 point 10)', async () => {
     const post = await createEntry(asAi(), POSTS, { data: { title: 'Nieuw bericht', slug: 'nieuw-bericht' } })
     const person = await saveEntry(admin(), POSTS, post.id, { data: { ...post.data, title: 'Nieuw bericht (nagekeken)' }, baseVersionId: post.meta.latestVersionId })
     const aiEdit = await saveEntry(asAi(), POSTS, post.id, { data: { ...person.data, title: 'Door de AI herschreven' }, baseVersionId: person.meta.latestVersionId })
@@ -119,7 +119,7 @@ describe('AI changes', () => {
     expect([...first.items, ...next.items].map(change => change.entryId)).toEqual([second.id, post.id, page.id])
   })
 
-  it('leaves out the changes to an entry in the trash, until it is restored (decision 0005 point 14)', async () => {
+  it('leaves out the changes to an entry in the trash, until it is restored (decision 0008 point 14)', async () => {
     const post = await createEntry(asAi(), POSTS, { data: { title: 'Weg', slug: 'weg' } })
     await deleteEntry(admin(), POSTS, post.id)
     expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])

@@ -7,7 +7,7 @@ import { readJournal } from '@shadestack/core/upgrades'
 
 const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
 
-describe('the migrations a backup records (decision 0003 point 9)', () => {
+describe('the migrations a backup records (decision 0007 point 9)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

@@ -22,22 +22,22 @@ export const CORE_ACTIONS = [
    */
   'private.read',
   /**
-   * Give and take accounts' roles, which plugins declare (decision 0011), on the user's screen. Admins only, never
+   * Give and take accounts' roles, which plugins declare (decision 0009), on the user's screen. Admins only, never
    * part of a custom role, never a plugin's: a role may let its members give roles themselves.
    */
   'accounts.roles',
   /**
-   * See the organisations accounts belong to (decision 0054 point 8): their members, Memberships and invitations, which
+   * See the organisations accounts belong to (decision 0009 point 28): their members, Memberships and invitations, which
    * are personal data. Admins only, never part of a custom role.
    */
   'accounts.organisations.read',
-  /** Start, rename and delete organisations, invite to them and change their members (decision 0054 point 8). */
+  /** Start, rename and delete organisations, invite to them and change their members (decision 0009 point 28). */
   'accounts.organisations.manage',
 
   'team.read',
   'team.manage',
   /**
-   * Give and take a plugin's team roles on the Team screen (decision 0050 point 3, was a role's `manages`): its grant
+   * Give and take a plugin's team roles on the Team screen (decision 0010 point 3, was a role's `manages`): its grant
    * names the roles. Held through a plugin's team role, for roles of the same plugin; admins manage everyone with
    * `team.manage`.
    */
@@ -48,14 +48,14 @@ export const CORE_ACTIONS = [
 
   'audit.read',
   /**
-   * Export the audit log as CSV or NDJSON after signing in again (decision 0019 point 12). The admin role only: never a custom
+   * Export the audit log as CSV or NDJSON after signing in again (decision 0018 point 12). The admin role only: never a custom
    * role's, a token's, a plugin's or MCP's.
    */
   'audit.export',
-  /** Read the error log and the security alerts (decision 0019). Admins only, never part of a custom role. */
+  /** Read the error log and the security alerts (decision 0018). Admins only, never part of a custom role. */
   'errors.read',
   /**
-   * Resolve and reopen error groups, switch security alert rules on and off (decision 0019). Admins only, never part
+   * Resolve and reopen error groups, switch security alert rules on and off (decision 0018). Admins only, never part
    * of a custom role, never a read token's.
    */
   'errors.manage',
@@ -66,12 +66,12 @@ export const CORE_ACTIONS = [
   'build.report',
   /**
    * A plugin's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
-   * 0013), only when its manifest's `uses` lists it. An editor's changes ask without it.
+   * 0012), only when its manifest's `uses` lists it. An editor's changes ask without it.
    */
   'rebuild.request',
 
   /**
-   * Send core's own email (decision 0006 point 14): alerts, invitations, password links, form notifications. Held by the
+   * Send core's own email (decision 0010 point 16): alerts, invitations, password links, form notifications. Held by the
    * `system` actor and admins; services that send mail for a person send it as the system (`systemContext`). A
    * plugin's mail needs its `email` capability instead, never this action.
    */
@@ -79,50 +79,50 @@ export const CORE_ACTIONS = [
 
   /** See the plugin catalog. */
   'plugins.read',
-  /** Switch plugins on and off, change their settings (decision 0007). */
+  /** Switch plugins on and off, change their settings (decision 0011). */
   'plugins.manage',
   /**
    * Switch the optional core features (data sources, webhooks, realtime updates, notify, files) on
-   * and off (decision 0004 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
+   * and off (decision 0003 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
    */
   'features.manage',
   /**
-   * Switch maintenance mode on and off, and work in the admin while it is on (decision 0002 point 16). The admin role only:
+   * Switch maintenance mode on and off, and work in the admin while it is on (decision 0004 point 14). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'maintenance.manage',
 
-  /** See the client's programs and their declarations (decision 0002 point 14). Admins only, never a custom role's. */
+  /** See the client's programs and their declarations (decision 0006 point 2). Admins only, never a custom role's. */
   'programs.read',
   /**
-   * Register, approve and revoke the client's programs, which gives each one a token of its own (decision 0002 point 14).
+   * Register, approve and revoke the client's programs, which gives each one a token of its own (decision 0006 point 2).
    * Admins only: never a custom role's, a plugin's, a program's, MCP's or the system's.
    */
   'programs.manage',
 
   /**
-   * Download a backup from the admin, still encrypted, after signing in again (decision 0003 point 10). The admin role only:
+   * Download a backup from the admin, still encrypted, after signing in again (decision 0007 point 10). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'backups.download',
   /**
-   * Export the whole instance as one readable `.tar` after signing in again (decision 0003 point 11). The admin role only:
+   * Export the whole instance as one readable `.tar` after signing in again (decision 0007 point 11). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'instance.export',
   /**
-   * Load a content export into an empty instance (decision 0003 point 11.12), from the console only. The admin role only:
+   * Load a content export into an empty instance (decision 0007 point 11.12), from the console only. The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'instance.import',
   /**
    * See the update history: SHADE's and the plugins' versions over time, the migrations and the backup before each
-   * (decision 0002 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
+   * (decision 0004 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
    */
   'upgrades.read',
   /**
    * Preview an update from a release file: the operator steps, the migrations and the plugins that won't run after it
-   * (decision 0002 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
+   * (decision 0004 point 6). The admin role only: never a custom role's, a token's, a plugin's or MCP's.
    */
   'upgrades.preview'
 ] as const
@@ -130,7 +130,7 @@ export const CORE_ACTIONS = [
 export type CoreAction = (typeof CORE_ACTIONS)[number]
 
 /**
- * What can never hold an action, whatever its grants say (decision 0050 point 4). Every action is declared with its
+ * What can never hold an action, whatever its grants say (decision 0010 point 4). Every action is declared with its
  * classes: core's below, a collection's from its verb and its definition, a plugin's in `permissions.actions`. Which
  * principal may hold which class is `CEILINGS` (`permissions.ts`).
  * - `admin`: only the admin role (and core's own work, within its fixed set): never a custom or plugin role, the editor
@@ -144,7 +144,7 @@ export const ACTION_CLASSES = ['admin', 'in-person', 'reauth', 'never-plugin', '
 export type ActionClass = (typeof ACTION_CLASSES)[number]
 
 /**
- * The classes of every core action (decision 0050 point 4). An empty list is a decision too: nothing beyond grants
+ * The classes of every core action (decision 0010 point 4). An empty list is a decision too: nothing beyond grants
  * limits who holds it. The type makes a new core action fail to compile until its classes are decided here.
  */
 export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionClass[]>> = {

@@ -117,7 +117,7 @@ export const Media = z.object({
   height: z.number().int(),
   /** Empty string = missing. Pages that use the image cannot be published without it. */
   alt: z.string(),
-  /** Alt text in the site's other languages, by language code (decision 0005). Missing: the default `alt` is used. */
+  /** Alt text in the site's other languages, by language code (decision 0008). Missing: the default `alt` is used. */
   translations: z.record(z.string(), z.object({ alt: z.string() })),
   focal: FocalPoint.nullable(),
   url: z.url(),
@@ -171,7 +171,7 @@ export const MediaUsage = z.object({
   in: z.array(z.enum(['latest', 'published'])),
   /** Where inside the content, e.g. `hero.image`, `seo.image`. */
   locations: z.array(z.string()),
-  /** The entry is in the trash (decision 0005 point 14): only when deleting forever is refused. */
+  /** The entry is in the trash (decision 0008 point 14): only when deleting forever is refused. */
   trashed: z.literal(true).optional()
 })
 export type MediaUsage = z.infer<typeof MediaUsage>

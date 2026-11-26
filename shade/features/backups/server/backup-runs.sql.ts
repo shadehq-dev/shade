@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { bigint, check, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * Every backup and restore rehearsal the worker started (decision 0003 point 9): how it went, for the admin's health line and
+ * Every backup and restore rehearsal the worker started (decision 0007 point 9): how it went, for the admin's health line and
  * the `backups` alert. The backup itself is in the target; this only says that it was made. A run still `running` after
  * a day was cut off (the worker stopped): the next run marks it failed.
  */

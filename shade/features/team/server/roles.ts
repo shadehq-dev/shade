@@ -16,9 +16,9 @@ import { endTeamSessions } from './auth-store.ts'
 import { teamScopeOf } from './scope.ts'
 
 /*
- * Custom roles (decision 0006): named sets of grants for editors (decision 0050 points 2 and 3), kept in `team_roles`.
+ * Custom roles (decision 0010): named sets of grants for editors (decision 0010 points 2 and 3), kept in `team_roles`.
  * The permission check reads them from memory (`setCustomRoles`): loaded at start and after each change here; every
- * other container re-reads them when a change is announced (the `roles` message) and every 60 seconds (decision 0003
+ * other container re-reads them when a change is announced (the `roles` message) and every 60 seconds (decision 0007
  * point 3). The Roles screen edits a role's grants, with a collection's field rules and entry limits on its grants.
  */
 
@@ -54,7 +54,7 @@ function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'pl
 type CustomRoleRow = typeof teamRoles.$inferSelect
 
 /**
- * A role's field rules as stored (decision 0006 point 16). VALIDATION for a collection or a top-level field that does
+ * A role's field rules as stored (decision 0010 point 18). VALIDATION for a collection or a top-level field that does
  * not exist, and for any rule on a plugin's role, which holds no collection's actions.
  */
 function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'plugin'>): void {
@@ -65,7 +65,7 @@ function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'plugin'>
 }
 
 /**
- * A role's entry limits as stored (decision 0006 point 17). VALIDATION for a collection that does not exist or holds a
+ * A role's entry limits as stored (decision 0010 point 19). VALIDATION for a collection that does not exist or holds a
  * single entry, and for any limit on a plugin's role, which holds no collection's actions.
  */
 function checkEntryLimits(limits: EntryLimits, role?: Pick<CustomRoleRow, 'plugin'>): void {
@@ -81,7 +81,7 @@ const sameGrants = (a: readonly Grant[], b: readonly Grant[]): boolean =>
   JSON.stringify(a.map(grantText).sort()) === JSON.stringify(b.map(grantText).sort())
 
 /**
- * A role's grants as stored (decision 0050 point 2), from what the Roles screen sent: its actions checked
+ * A role's grants as stored (decision 0010 point 2), from what the Roles screen sent: its actions checked
  * (`checkActions`), a collection's field rules and entry limit checked, and the grants made from them as the kernel
  * keeps them (`roleGrants`), with a plugin role's `team.roles.give` as the plugin declared it (`gives`). VALIDATION
  * when the conditions sent differ from those: a collection's field rules on only some of its grants, an entry limit
@@ -131,7 +131,7 @@ function toCustomRole(row: CustomRoleRow, teamMembers: number): CustomRole {
 }
 
 /**
- * The built-in roles (decision 0050 point 3: origin `core`) with the actions each holds now, for the Roles screen,
+ * The built-in roles (decision 0010 point 3: origin `core`) with the actions each holds now, for the Roles screen,
  * which shows them beside the others and never changes them. Permission: `team.manage`.
  */
 export async function listBuiltInRoles(ctx: ServiceContext): Promise<BuiltInRole[]> {
@@ -140,7 +140,7 @@ export async function listBuiltInRoles(ctx: ServiceContext): Promise<BuiltInRole
 }
 
 /**
- * "Why can't they?" (decision 0050 point 7): whether a team member may perform an action now, and if not, `decide`'s
+ * "Why can't they?" (decision 0010 point 7): whether a team member may perform an action now, and if not, `decide`'s
  * reason (switched off, a ceiling with its class, no grant of it). As the member signs in, never as a token of theirs.
  * Permission: `team.manage`. NOT_FOUND for a member that does not exist.
  */
@@ -155,7 +155,7 @@ export async function explainPermission(ctx: ServiceContext, input: unknown): Pr
 }
 
 /**
- * Creates a custom role from its grants, with their field rules (decision 0006 point 16) and entry limits (point 17).
+ * Creates a custom role from its grants, with their field rules (decision 0010 point 18) and entry limits (point 17).
  * Permission: `team.manage`. VALIDATION for actions that are unknown or stay with admins, for field rules naming a
  * collection or field that does not exist, and for conditions that are not a collection's (`checkGrants`); CONFLICT for
  * a key that is taken. Audit `roles.create` with its grants.

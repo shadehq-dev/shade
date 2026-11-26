@@ -8,7 +8,7 @@ import { recordAuditAlone } from '../../audit/server/index.ts'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy.ts'
 
 /*
- * Personal data per person (decision 0018, known issue 2.7). Core and plugins register sources: each finds what it
+ * Personal data per person (decision 0017, known issue 2.7). Core and plugins register sources: each finds what it
  * keeps about an email address, and erases it, or says why the law makes it keep it. Plugin sources apply also
  * while the plugin is switched off: switching off keeps the data.
  */
@@ -21,8 +21,8 @@ export interface PersonalDataSource {
   /**
    * The person's records, as plain data for the export. `email` is lowercase; `accountIds` are the ids of the user
    * accounts with that address, read before anything is erased (a source that keeps data by account id elsewhere, as
-   * the client's programs do, decision 0002 point 14); `contactIds` the ids of the person's contacts (decision 0053
-   * point 6: the contact of that address and those linked to the accounts), for tables with a `contactReference`.
+   * the client's programs do, decision 0006 point 2); `contactIds` the ids of the person's contacts (decision 0002
+   * point 24: the contact of that address and those linked to the accounts), for tables with a `contactReference`.
    */
   find: (ctx: ServiceContext, email: string, accountIds: readonly string[], contactIds: readonly string[]) => Promise<unknown[]>
   /**
@@ -33,7 +33,7 @@ export interface PersonalDataSource {
   /** Admin translation key: why the records (with `erase`, the ones it leaves) are kept (e.g. bookkeeping law). */
   keepReason?: string
   /**
-   * The records are kept outside SHADE's database (the client's programs, decision 0002 point 14): `erase` is called first,
+   * The records are kept outside SHADE's database (the client's programs, decision 0006 point 2): `erase` is called first,
    * before anything in the database is erased, and never inside a transaction, so a slow or failing program never holds
    * one open. One that fails stops the whole erase before SHADE deletes anything; asked again, what was erased already
    * is found no more.
@@ -45,13 +45,13 @@ export interface PersonalDataSource {
    */
   accounts?: boolean
   /**
-   * The source deletes the contacts themselves (core's contacts, decision 0053 point 6): erased after the other
+   * The source deletes the contacts themselves (core's contacts, decision 0002 point 24): erased after the other
    * sources and before the accounts, so the rows that refer to a contact are gone first.
    */
   contacts?: boolean
   /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
-   * (`accountReference`, decision 0011) or to a contact (`contactReference`, decision 0053 point 6) must be listed in a
+   * (`accountReference`, decision 0009) or to a contact (`contactReference`, decision 0002 point 24) must be listed in a
    * source that erases, or the plugin does not load.
    */
   tables?: readonly PgTable[]
@@ -60,7 +60,7 @@ export interface PersonalDataSource {
 const sources = new Map<string, PersonalDataSource>()
 
 /**
- * Tables whose rows are people's own accounts (accounts, decision 0011), by name, registered by the part that owns
+ * Tables whose rows are people's own accounts (accounts, decision 0009), by name, registered by the part that owns
  * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
  * By name, not by object: a server package's copy of a table still counts.
  */
@@ -78,7 +78,7 @@ export function isAccountTable(table: PgTable): boolean {
 
 /**
  * Plugin tables referring to accounts that core itself finds, exports and erases by account (a plugin's profile table,
- * decision 0011 point 6), so they need no `personalData` source of the plugin's: each reader, registered by the part
+ * decision 0009 point 16), so they need no `personalData` source of the plugin's: each reader, registered by the part
  * that keeps them, names a plugin's such tables by SQL name.
  */
 const coveredTableReaders: ((plugin: object) => readonly string[])[] = []
@@ -94,7 +94,7 @@ export function coveredAccountTables(plugin: object): Set<string> {
 }
 
 /**
- * Where people's accounts are found by email address (accounts, decision 0011), registered by the part that owns them,
+ * Where people's accounts are found by email address (accounts, decision 0009), registered by the part that owns them,
  * so data kept by account id (kv's `forAccount`) is found and erased with the person without privacy reading that table.
  */
 export interface AccountDirectory {
@@ -112,7 +112,7 @@ export function registerAccountDirectory(directory: AccountDirectory): void {
 }
 
 /**
- * Tables of contacts (decision 0053 point 6), by name, registered by the part that owns them: a plugin table referring
+ * Tables of contacts (decision 0002 point 24), by name, registered by the part that owns them: a plugin table referring
  * to one holds that person's data, as one referring to an account does.
  */
 const contactTables = new Set<string>()
@@ -128,7 +128,7 @@ export function isContactTable(table: PgTable): boolean {
 }
 
 /**
- * Tables of organisations (decision 0054 point 7), by name, registered by the part that owns them (accounts): a plugin
+ * Tables of organisations (decision 0009 point 27), by name, registered by the part that owns them (accounts): a plugin
  * table whose rows go with an organisation (`organisationReference`) holds people's data too, so a personal data source
  * must list it.
  */
@@ -173,7 +173,7 @@ export async function isAccount(db: DbOrTx, id: string): Promise<boolean> {
 }
 
 /**
- * Data a part keeps by account id rather than by address (kv's `forAccount`, decision 0018): found, exported and erased
+ * Data a part keeps by account id rather than by address (kv's `forAccount`, decision 0017): found, exported and erased
  * with the person (by the accounts with their address), and erased when the account itself is deleted
  * (`eraseAccountData`).
  */
@@ -261,7 +261,7 @@ async function collect(ctx: ServiceContext, email: string) {
  * A user's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
  * finds for their address. No permission of SHADE's: the caller passes the signed-in user's account, which is always one
  * with a confirmed address (`readAccountSession`), or null (UNAUTHORIZED). Confirming takes the link from the email and the account's
- * password (decision 0006), and a password reset confirms by replacing the password and ending every session, so
+ * password (decision 0010), and a password reset confirms by replacing the password and ending every session, so
  * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
 export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: string } | null): Promise<PersonalData> {
@@ -283,7 +283,7 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
  * 1. the sources kept outside the database (`outsideDatabase`, the client's programs), outside any transaction: one
  *    that fails stops the erase here, with its reason;
  * 2. what is kept by account id, while the accounts with the address can still be found;
- * 3. the other sources, then the contacts (`contacts`, decision 0053 point 6) and last the accounts themselves
+ * 3. the other sources, then the contacts (`contacts`, decision 0002 point 24) and last the accounts themselves
  *    (`accounts`), so plugins' rows that refer to one are erased by their own source, not taken by the cascade unseen.
  *    A contact that rows the law keeps still refer to stays, counted as kept.
  * Each kind in the database is erased in its own transaction; what the law makes SHADE keep is counted, not deleted. One

@@ -61,7 +61,7 @@ export function publicConsentCategories(categories: readonly RegisteredConsentCa
 }
 
 /**
- * The site's consent in a page's language (decision 0018 point 6): the categories that apply, and the id of the banner
+ * The site's consent in a page's language (decision 0017 point 6): the categories that apply, and the id of the banner
  * configuration they make (with their texts in every language), logged when it is new (`recordConsentConfiguration`).
  * No categories, no configuration: the site shows no banner. `siteDefault` is the site's default language, which the
  * caller has read with the rest of the site's settings.

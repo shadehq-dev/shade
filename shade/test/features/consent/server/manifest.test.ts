@@ -12,7 +12,7 @@ import { activeConsentCategories } from '../../../../features/consent/server/con
 import { setPluginMessages } from '../../../../kernel/messages.ts'
 
 /*
- * Consent in the manifest (decisions 0018 point 6, 0049 point 9.3, batch B3a): a plugin with site sources or a site
+ * Consent in the manifest (decisions 0017 point 6, 0002 point 9.3, batch B3a): a plugin with site sources or a site
  * head part declares the categories that cover them, or an exemption with a reason.
  */
 
@@ -24,7 +24,7 @@ const sources = { site: { frame: ['https://player.example.org'] } }
 const english = { 'consent.video.label': 'Video', 'consent.video.description': 'Videos from the player.', 'consent.video.purpose': 'Play the video on the page.', 'consent.statistics.label': 'Statistics' }
 const dutch = { 'consent.video.label': 'Video', 'consent.video.description': 'Video\'s van de speler.', 'consent.video.purpose': 'De video op de pagina afspelen.' }
 
-describe('consent for site sources (decision 0049 point 9.3)', () => {
+describe('consent for site sources (decision 0002 point 9.3)', () => {
   it('takes site sources each loaded by a category, or an exemption', () => {
     expect(() => validatePlugin(plugin({ allowedSources: sources, consent: { categories: [video] } }))).not.toThrow()
     expect(() => validatePlugin(plugin({ allowedSources: sources, consent: { exempt: { reason: 'Shows our own player, no cookies.' } } }))).not.toThrow()
@@ -45,7 +45,7 @@ describe('consent for site sources (decision 0049 point 9.3)', () => {
   })
 })
 
-describe('consent for a site head part (decision 0049 point 9.3)', () => {
+describe('consent for a site head part (decision 0002 point 9.3)', () => {
   const dirs: string[] = []
   const folder = (index: string | null, locales: Record<string, unknown> | null = { consent: { video: { label: 'Video', description: 'Videos from the player.', purpose: 'Play the video on the page.' } } }) => {
     const dir = mkdtempSync(join(tmpdir(), 'shade-consent-'))
@@ -99,7 +99,7 @@ describe('consent for a site head part (decision 0049 point 9.3)', () => {
   })
 })
 
-describe('consent an owner may choose to ask for (decision 0018 point 7, batch B3d)', () => {
+describe('consent an owner may choose to ask for (decision 0017 point 7, batch B3d)', () => {
   const statistics = { key: 'statistics', label: 'consent.statistics.label', description: 'consent.statistics.label', purpose: 'consent.statistics.label' }
   const asking = (askWhen: unknown, more: Record<string, unknown> = {}) => plugin({ consent: { exempt: { reason: 'Counts page views here, no cookies.' }, categories: [statistics], askWhen, ...more } as never })
 
@@ -134,7 +134,7 @@ describe('consent an owner may choose to ask for (decision 0018 point 7, batch B
   })
 })
 
-describe('the consent entry and the version (decision 0049 point 9.3)', () => {
+describe('the consent entry and the version (decision 0002 point 9.3)', () => {
   it('lists the categories\' hosts, cookies and proof, or the exemption, as lines of the consent entry', () => {
     expect(derivedCapabilities(plugin({ allowedSources: sources, consent: { categories: [{ ...video, needsProof: true }] } })).consent?.lines).toEqual([
       'category video (keeps proof of each choice)',

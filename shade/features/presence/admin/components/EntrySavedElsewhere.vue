@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * In the entry editor (`entry-editor.ts`): another team member saved the entry this editor has open (decision 0010
- * point 24), by name when the API knows it, with Reload, before a save of this editor would meet the conflict.
+ * In the entry editor (`entry-editor.ts`): another team member saved the entry this editor has open (decision 0014
+ * point 11), by name when the API knows it, with Reload, before a save of this editor would meet the conflict.
  */
 const props = defineProps<{ editor: EntryEditorContext, state: { savedBy: string | null | undefined } }>()
 const { t } = useI18n()

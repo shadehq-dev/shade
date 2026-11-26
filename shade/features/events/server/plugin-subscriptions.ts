@@ -12,7 +12,7 @@ import { EVENT_NAME, eventDeclaration } from './catalog.ts'
 import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './subscriptions.ts'
 
 /*
- * Plugins' subscriptions (decision 0051 point 5): a plugin hears core's and other plugins' events in the manifest part
+ * Plugins' subscriptions (decision 0014 point 5): a plugin hears core's and other plugins' events in the manifest part
  * `on`, with the capability `subscribe` (its consent lines are the events it hears); an untrusted plugin's `on` (its
  * sandbox package's list) calls its sandbox.
  * - **durable** (the default): a job of the plugin's own queue, `plugin:<plugin>:on:<event>`, run on the worker as the
@@ -56,7 +56,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The events it hears (decision 0051 point 5): `{ 'entries.entry.published': (ctx, event) => … }`, core's or other
+     * The events it hears (decision 0014 point 5): `{ 'entries.entry.published': (ctx, event) => … }`, core's or other
      * plugins', each delivered durably as the plugin's own actor (or `{ handler, delivery: 'immediate', repair }`).
      * Trusted plugins only, with the `subscribe` capability; each event a line of its consent.
      */
@@ -64,7 +64,7 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-/** The most subscriptions one plugin has (decision 0051 point 8). */
+/** The most subscriptions one plugin has (decision 0014 point 8). */
 export const PLUGIN_SUBSCRIPTION_MAX = 50
 
 /** How long a delivery to a plugin switched off after it was sent waits before it is looked at again. */
@@ -122,7 +122,7 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
       }, { delivery: 'immediate', repair: wanted.repair!, plugin: subscriber })
       continue
     }
-    // An untrusted plugin's `on` hears the ids view: who, what and when, never the data (decision 0051).
+    // An untrusted plugin's `on` hears the ids view: who, what and when, never the data (decision 0014).
     const view = from === 'untrusted' ? { view: 'ids' as const } : {}
     subscribe(wanted.event, key, async (ctx, event) => {
       // Switched off after it was sent: back to wait, its try not counted (the relay sends no more meanwhile).
@@ -134,11 +134,11 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
   }
 }
 
-// The subscribe capability (decision 0010 point 27, decision 0051): what a plugin hears
+// The subscribe capability (decision 0014 point 12, decision 0014): what a plugin hears
 // of core's and other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
   name: 'subscribe',
-  // Untrusted plugins too (decision 0051, Dimitri, 16 November 2026): their sandbox package's `on` list, each event in
+  // Untrusted plugins too (decision 0014, Dimitri, 16 November 2026): their sandbox package's `on` list, each event in
   // its ids view, durably; never an event heard immediately only.
   untrusted: (_params, lines) => lines.flatMap((line) => {
     const event = line.startsWith('hears ') ? line.slice('hears '.length) : null

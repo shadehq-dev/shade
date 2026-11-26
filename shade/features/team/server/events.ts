@@ -9,7 +9,7 @@ declare module '../../events/shared' {
 }
 
 /**
- * A team member's email address changed (decision 0010 point 32, batch C8): their own change, confirmed with the link sent to
+ * A team member's email address changed (decision 0013 point 25, batch C8): their own change, confirmed with the link sent to
  * the new address, or an admin's edit. The subject is the member. This is how a plugin's own records follow an address
  * (an address watcher): it hears the event in `on`, with the `subscribe` capability, in its full view; the addresses are
  * personal data, so there is no external view for webhooks.

@@ -1,4 +1,4 @@
-// The release gates (decisions 0019 point 9 and 0020 point 1): every check that must pass before SHADE is released,
+// The release gates (decisions 0018 point 9 and 0005 point 1): every check that must pass before SHADE is released,
 // as one command. The release workflow runs it before it publishes anything or pushes the image, and a failing gate
 // stops the release.
 //
@@ -28,7 +28,7 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 /** The docs' pages the gates read, inside a shade-docs checkout. */
 export const DOCS_CHANGELOG = 'content/7.project/3.changelog.md'
 export const DOCS_EXPERIMENTAL = 'content/4.developers/3.plugins/12.experimental-parts.md'
-/** The advisory list the approval's vulnerability check reads, shipped with each release (decision 0020 point 1). */
+/** The advisory list the approval's vulnerability check reads, shipped with each release (decision 0005 point 1). */
 export const SHIPPED_ADVISORIES = 'shade/features/plugin-manager/server/advisories.ts'
 /** How old the shipped advisory list may be on the day of a release. */
 export const ADVISORY_LIST_DAYS = 14
@@ -50,7 +50,7 @@ const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * What stops `version` from being released: not a version, a tag that names another one, or no dated release in the
- * SDK contract's `releases` (decision 0009: the date is set when the version is released, and the SDK's changelog is
+ * SDK contract's `releases` (decision 0012: the date is set when the version is released, and the SDK's changelog is
  * written from it).
  */
 export function versionProblems({ version, tag, contract }) {
@@ -65,7 +65,7 @@ export function versionProblems({ version, tag, contract }) {
 
 /**
  * What the changelog (shade-docs `content/7.project/3.changelog.md`) misses for `version`: its section (`## <version>`),
- * one that no longer says it is not released, and in it the check of Better Auth's advisories (decision 0020 point 1).
+ * one that no longer says it is not released, and in it the check of Better Auth's advisories (decision 0005 point 1).
  */
 export function changelogProblems(version, changelog) {
   const heading = new RegExp(`^## ${escape(version)}(?![\\w.-])(.*)$`, 'm').exec(changelog)

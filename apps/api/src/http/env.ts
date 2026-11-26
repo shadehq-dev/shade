@@ -14,7 +14,7 @@ export interface AppEnv {
     requestId: string
     /** Set when an API token authenticated the request (`contextFromToken`): its call is recorded under it (`recordTokenRequests`). */
     apiTokenId?: string
-    /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0010). */
+    /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0013). */
     crossOrigin?: boolean
     /**
      * Set by the plugin route dispatcher for every request it takes: the answer's cache and security headers are set
@@ -22,7 +22,7 @@ export interface AppEnv {
      */
     pluginAnswer?: PluginAnswer
     /**
-     * A page SHADE serves on the API with its own Content-Security-Policy (a signed link's page, decision 0055 point
+     * A page SHADE serves on the API with its own Content-Security-Policy (a signed link's page, decision 0002 point
      * 7.8): set by its action, kept over the API's policy (bootstrap/app.ts).
      */
     pagePolicy?: string

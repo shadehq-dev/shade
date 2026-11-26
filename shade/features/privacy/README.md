@@ -29,7 +29,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   (erase, keepReason or both: with both, what `find` still returns after the erase is counted as kept). The loader
   prefixes keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of
   the accounts with the address, read once before anything is erased (the services' source asks by them);
-  `contactIds` the person's contacts (decision 0053 point 6: the contact of the address and those linked to its
+  `contactIds` the person's contacts (decision 0002 point 24: the contact of the address and those linked to its
   accounts, `registerContactDirectory`, the contacts part's), for tables with a `contactReference`. A table referring
   to accounts or contacts (`registerAccountTable`, `registerContactTable`) must be in the `tables` of a source that
   erases, or the plugin does not load (`server/manifest.ts`). The contacts are erased after every other source and

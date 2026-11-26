@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The business layer's lifecycle guard (decision 0055 point 7.10, batch EB6): an SDK helper, not a workflow engine. What
+The business layer's lifecycle guard (decision 0002 point 21.10, batch EB6): an SDK helper, not a workflow engine. What
 the plugin SDK's `defineLifecycle` in the docs'
 [background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is made of.
 

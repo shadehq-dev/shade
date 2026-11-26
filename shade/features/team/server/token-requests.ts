@@ -10,7 +10,7 @@ import { TokenRequestsQuery, type TokenRequest } from '../shared/auth.ts'
 import { apiTokenRequests, apiTokens } from './team.sql.ts'
 
 /*
- * A token's recent calls (decision 0006 point 12): what the API tokens screen's Recent calls lists. The API records a
+ * A token's recent calls (decision 0010 point 14): what the API tokens screen's Recent calls lists. The API records a
  * call once it is answered (apps/api/src/http/middleware/token-requests.ts) into this process's buffer, which is written
  * in one batch every few seconds or once enough calls wait, and at shutdown; a request never waits for it. Retention
  * (`token-requests`, kept-data.ts) and the cap per token bound what is kept.

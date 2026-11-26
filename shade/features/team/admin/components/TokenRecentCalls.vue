@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { ApiToken, TokenRequest, TokenRequestStatusClass } from '../../shared/auth'
 
 /**
- * A token's recent calls (decision 0006 point 12), in the API tokens screen's slideover: when, the method, the route's
+ * A token's recent calls (decision 0010 point 14), in the API tokens screen's slideover: when, the method, the route's
  * pattern, the status and how long it took, newest first, a page at a time, filtered by status class. Admins only
  * (`tokens.read`). The client is kept only as a hash and never shown.
  */

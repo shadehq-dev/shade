@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Locations (decision 0055 point 7.3): an admin adds the business's address, which becomes the main location; a
+ * Locations (decision 0002 point 21.3): an admin adds the business's address, which becomes the main location; a
  * postcode that is not its country's is refused on its field; a second location is made the main one, and removing
  * it makes the first main again. The rules themselves are tested in `shade/test/business/locations/`.
  */

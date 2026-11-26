@@ -4,7 +4,7 @@ import type { EmailSuppression } from '../../shared/email'
 import type { Paginated } from '../../../../kernel/common'
 
 /**
- * Blocked addresses (decision 0010 point 29.5): addresses SHADE no longer sends to after a hard bounce, a complaint, three
+ * Blocked addresses (decision 0013 point 22.5): addresses SHADE no longer sends to after a hard bounce, a complaint, three
  * soft bounces in a week or an admin's block. Mail with a link still goes. An admin unblocks one, or blocks one by hand
  * (a late bounce in an SMTP mailbox). Both are audited without the address. Admins (`settings.update`).
  */

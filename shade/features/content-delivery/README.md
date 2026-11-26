@@ -13,7 +13,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - `server/rebuild-trigger.ts`: `createRebuildTrigger({ db, debounceMs, maxWaitMs, context, network, onError })` →
     `RebuildTrigger` (`request(reason, actorId)`, `flush()`). One per API process, exposed to services as `ctx.rebuild`.
     `network` gives tests stand-ins for the network (`OutboundSeams`: a resolver, a dial, the connection).
-    In maintenance mode (decision 0002 point 16) it calls no build hook: what was asked is kept and asked for once when this
+    In maintenance mode (decision 0004 point 14) it calls no build hook: what was asked is kept and asked for once when this
     container leaves maintenance (`onMaintenanceChange`, `kernel/maintenance.ts`); tested in
     `test/features/content-delivery/server/rebuild-trigger.test.ts`, which also covers the debounce and its cap, one rebuild at a time, the system actor never stored as requester, a target's own requests dropped and a throwing target not stopping the others.
   - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
@@ -22,7 +22,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     the stored hook, which `updateFrontend` checks by the same rule. `Frontend.buildHookProblem` tells the form
     about a plain-http hook stored before the rule (it still loads; its rebuild fails).
   - `server/frontends.ts`: `rebuildFrontends` calls every frontend's build hook through `postWebhook`
-    (`shade/kernel/post-webhook.ts`), with the breaker owner `content-delivery` (decision 0019 point 13): while a hook's host keeps
+    (`shade/kernel/post-webhook.ts`), with the breaker owner `content-delivery` (decision 0018 point 13): while a hook's host keeps
     failing the rebuild fails at once with SHADE's words instead of waiting for its timeout. `postWebhook` goes out through `guardedFetch`
     (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
     every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at
@@ -33,7 +33,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     rebuild target as its plugin's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
     (`apps/admin/app/utils/api-error.ts`). It has no exception for internal addresses: the site
     runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
-  - **One build-hook path** (decision 0017, batch ES5): `server/build-hooks.ts` and `server/build-hooks.sql.ts`
+  - **One build-hook path** (decision 0016, batch ES5): `server/build-hooks.ts` and `server/build-hooks.sql.ts`
     (`build_hook_deliveries`, a frontend's or a plugin's per row). Every call of a build hook goes through
     `deliverBuildHook`: a `pending` row with the burst's reasons and who asked, the call, then `sent` or `failed` written
     with the kernel's `settleDelivery` only while it is still `pending` (`BUILD_HOOK_TRANSITIONS`). The core schedule
@@ -71,18 +71,18 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `SITE_KEEP_BUILDS` (2), `SITE_MEDIA_CACHE` (`<builds>/media-cache`, media kept between builds)),
   `site/Caddyfile.runner`, `site/Dockerfile` (target `runner`).
 - To make a new change rebuild: call `ctx.rebuild.request(reason, ctx.actor.id)` after the transaction commits.
-- The entries' rebuilds (decision 0051): `server/rebuild-events.ts`, a durable subscriber of the entries' events
+- The entries' rebuilds (decision 0014): `server/rebuild-events.ts`, a durable subscriber of the entries' events
   (`content-delivery.rebuild`), asks for them on the worker: unpublish, delete of a live entry, a save without drafts, and a
   publish of a collection without addresses. A publish with addresses is asked for by paths once its moves are written
   (`paths/server/moves.ts`), and the trigger waits while a `paths.addresses.moved` delivery is under way (`pending`,
   at most its max wait), so a build never starts before the website's redirects of that publish
   (`test/features/content-delivery/server/rebuild-events.test.ts`).
-- **Scheduled publish, review requests and releases** (decision 0012) are the editorial plugin's (`shade-plugin-editorial`,
+- **Scheduled publish, review requests and releases** (decision 0008) are the editorial plugin's (`shade-plugin-editorial`,
   batch E4, 19 November 2026): their tables, services, routes and screens left core. Core keeps what they stand on:
   drafts, versions and publish (`entries`), `publishMany` (several entries live at once, all or nothing), the kept
   versions registry (`versionsAwaitingPublish`, the manifest part `keptVersions`), version-set previews (below) and the
   admin's slots beside the editor's publish button (`entryActions`, `entryChips`, `entryColumns`, `panels`).
-- **Other frontends** (decision 0017): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
+- **Other frontends** (decision 0016): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
   (`frontends`: name, origin, build hook and the builder's last report; its last rebuild is its newest finished call in
   the build hooks' log), `server/frontends.ts`
   (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
@@ -99,8 +99,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `last_build_*` and shown on the card beside the last rebuild. A frontend may name its preview route
   (`preview_path`, *Preview address*), where core's previews go, and its *Links page* (`links_path`): SHADE's signed
   links land on `<origin><linksPath>?owner=…&purpose=…&token=…` when a frontend declares one (the first by name when
-  several do; `registerLinkLanding` in `server/frontends.ts`, decision 0055 point 7.8), else on SHADE's own page.
-- **Core previews of entries and version sets** (C14, built in T1; decisions 0013 point 14 and 0017 point 3; sets batch
+  several do; `registerLinkLanding` in `server/frontends.ts`, decision 0002 point 21.8), else on SHADE's own page.
+- **Core previews of entries and version sets** (C14, built in T1; decisions 0012 point 31 and 0016 point 3; sets batch
   E4 point 4): `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `CreateSetPreviewInput`,
   `PreviewLinkResult`, `PreviewShare`, `ContentPreview` with `kind` `entry` or `set`, `ContentPreviewQuery`),
   `server/previews.sql.ts` (`preview_shares`: share links, never their token; an entry's by `collection`, `entry_id`
@@ -126,7 +126,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue`
     in the entry editor's bar, next to Publish: `admin/entry-editor.ts` plugs `EntryPreviewButton` into the editor
     (an `EntryEditorPart`), which shows it for a saved entry of a collection with drafts and a public API. The token is in the query string, which the request log, the error log and spans never keep.
-- **Purging caches in front** (decision 0017 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
+- **Purging caches in front** (decision 0016 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,
   `fastly.ts`, `netlify.ts`, `webhook.ts`, all through `send.ts`'s `postPurge` on `guardedFetch`; each CDN driver
@@ -206,7 +206,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 
 ### Code
 
-- **App**: SHADE's own site, `shadehq-dev/shade-site` (`site/` in the workspace; decision 0017) — `astro.config.mjs` (static output, Node adapter in standalone mode, no `site`: the
+- **App**: SHADE's own site, `shadehq-dev/shade-site` (`site/` in the workspace; decision 0016) — `astro.config.mjs` (static output, Node adapter in standalone mode, no `site`: the
   `shade()` integration takes it from the Site URL setting, `GET /api/v1/content/site`, in
   shade-frontend's `packages/astro/src/integrations/site-address.ts`; `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_ACCOUNT_URL`;
   `@shadestack/core` compiled by Vite).
@@ -222,7 +222,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   as CSS (`themeToCss`, `fontFacesCss`) in `@shadestack/styles` (also given by `@shadestack/render`); the theme itself
   (`ThemeTokens`) is the website plugin's, and core keeps none.
 - **Site parts**: `@shadestack/astro/site` (shade-frontend's `packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
-  `ConsentBanner`, `Icon`), in core until decision 0017.
+  `ConsentBanner`, `Icon`), in core until decision 0016.
 - **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`): core's content API, and a plugin's read models
   by path (`read<T>(path, query)`), knowing none of their shapes; the site's pages are read by
   `@shadestack/client/render`'s `createSiteClient` (the website plugin's `/pages`, `/pages/by-slug`, `/layout`,
@@ -239,7 +239,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 - **Deployment**: `Dockerfile`, `Caddyfile`, `Caddyfile.runner`, `runner/runner.mjs`; see [Setting up an instance
   (Coolify)](https://docs.shadehq.dev/getting-started/deployment) and [Architecture](https://docs.shadehq.dev/developers/architecture).
 
-- **The Preview address** (decision 0013, replacing the earlier own-site switch): `SiteSettings.previewUrl` (null: no
+- **The Preview address** (decision 0012, replacing the earlier own-site switch): `SiteSettings.previewUrl` (null: no
   live preview). The website plugin's `createPreviewLink` (`server/preview.ts`) builds
   `<previewUrl>/preview?token=…` for the page editor, the theme and the layout, and answers CONFLICT without one; the
   page editor reads it from `GET /api/settings/public` and shows `editor-no-preview` instead. The admin's

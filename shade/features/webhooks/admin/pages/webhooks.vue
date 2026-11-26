@@ -3,8 +3,8 @@ import type { TableColumn } from '@nuxt/ui'
 import type { WebhookDelivery, WebhookEndpoint, WebhookEndpointCreated, WebhookEvent } from '../../shared/webhooks'
 
 /**
- * Outgoing webhooks (decision 0010 point 20): the addresses events go to. An admin adds an address, picks its events
- * from SHADE's own and those the plugins that are on send (decision 0051: every event with an external view), an
+ * Outgoing webhooks (decision 0013 point 16): the addresses events go to. An admin adds an address, picks its events
+ * from SHADE's own and those the plugins that are on send (decision 0014: every event with an external view), an
  * entry's drafts only after ticking Also send drafts, and copies its signing secret,
  * shown once. Each address has its delivery log, where an event that did not get through after all its tries is sent
  * again. Admins only (`plugins.manage`): where the plugins' data goes is theirs to decide.

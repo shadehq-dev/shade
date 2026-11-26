@@ -10,7 +10,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime, testConfig } from '../testing/runtime.ts'
 
 /*
- * The metrics endpoint (decision 0019 point 11.4): off without a port, a bearer token on its own port, only `GET /metrics`,
+ * The metrics endpoint (decision 0018 point 11.4): off without a port, a bearer token on its own port, only `GET /metrics`,
  * and nothing a visitor typed in the output.
  */
 

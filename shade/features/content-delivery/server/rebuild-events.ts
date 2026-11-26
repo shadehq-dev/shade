@@ -4,7 +4,7 @@ import { rebuildReason, resolveModel, type EntryEventData, type Model } from '..
 import { hasAddresses } from '../../paths/server/index.ts'
 
 /*
- * The rebuild trigger hears the entries (decision 0051 point 6): a durable subscriber of their events asks for the
+ * The rebuild trigger hears the entries (decision 0014 point 6): a durable subscriber of their events asks for the
  * rebuild on the worker, so a request that stops after its change committed still rebuilds. It asks when published
  * content changed: a publish or unpublish of a collection on the public API, a deletion of a live entry, and a save of
  * a collection without drafts (live at once). A publish of a collection with addresses is asked for by the path moves

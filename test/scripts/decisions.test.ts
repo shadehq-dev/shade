@@ -1,13 +1,17 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isChecked, missingFromIndex, records, unknownCitations, unknownCitationsIn, unknownPluginCitations } from '../../scripts/decisions.mjs'
+import { isChecked, missingFromIndex, missingPointsIn, records, unknownCitations, unknownCitationsIn, unknownPluginCitations } from '../../scripts/decisions.mjs'
 
 /* The decision records and what cites them (docs/decisions/index.md, "How records change"). */
 describe('the decision records', () => {
   // Numbers with no record, built here so this file cites none of them itself.
   const [d5, d8, d16, d31, d35, d36, d38, d44, d50, d69] = [5, 8, 16, 31, 35, 36, 38, 44, 50, 69]
     .map(n => String(n).padStart(4, '0'))
-  const known = new Map([['0001', '0001-what-shade-is.md'], ['0007', '0007-trusted-and-untrusted-plugins.md']])
-  const record = 'docs/decisions/0007-trusted-and-untrusted-plugins.md'
+  const known = new Map([['0001', '0001-what-shade-is.md'], ['0011', '0011-trusted-and-untrusted-plugins.md']])
+  const record = 'docs/decisions/0011-trusted-and-untrusted-plugins.md'
 
   it('has a record for every decision a file cites', () => {
     expect(unknownCitationsIn()).toEqual([])
@@ -20,12 +24,12 @@ describe('the decision records', () => {
 
   it('finds a decision cited without a record, in every form a citation takes', () => {
     const text = [
-      'Trusted plugins (decision 0007).',
+      'Trusted plugins (decision 0011).',
       `As decided (decisions 0001, ${d44}).`,
       `See ${d50}, point 2, and **${d31}**: unchanged.`,
       `The table: | ${d35}–${d38} |, and 0001-${d69}.`,
       `[the record](../decisions/${d44}-installed-plugins.md)`,
-      '[the record](../decisions/0007-trusted-and-untrusted-plugins.md)'
+      '[the record](../decisions/0011-trusted-and-untrusted-plugins.md)'
     ].join('\n')
     expect(unknownCitations('shade/example.ts', text, known)).toEqual([
       `shade/example.ts:5: ${d44}-installed-plugins.md`,
@@ -75,6 +79,19 @@ describe('the decision records', () => {
     expect(unknownCitations('README.md', `In ${own2}.`, known, own)).toEqual([])
   })
 
+  it('leaves the records\' history appendices to cite the points of their day', () => {
+    const checkout = mkdtempSync(join(tmpdir(), 'decisions-'))
+    try {
+      execFileSync('git', ['init', '-q', checkout])
+      mkdirSync(join(checkout, 'docs/decisions/history'), { recursive: true })
+      writeFileSync(join(checkout, 'docs/decisions/history/0001.md'), `Was ${d5} point 9.\n`)
+      writeFileSync(join(checkout, 'notes.md'), `See ${d5} point 9.\n`)
+      expect(missingPointsIn(checkout, new Map([[d5, new Set(['1'])]]))).toEqual([`notes.md:1: ${d5} point 9`])
+    } finally {
+      rmSync(checkout, { recursive: true, force: true })
+    }
+  })
+
   it('finds what a file cites of a plugin\'s records that is not there', () => {
     const plugins = new Map([
       ['probe', new Map([['0001', { file: '0001-probe-editing.md', points: new Set(['1', '5', '5.2']) }]])],
@@ -83,7 +100,7 @@ describe('the decision records', () => {
     const text = [
       'As probe:0001 point 5.2 says, and [probe:0001](https://example.org/x.md) points 1 and 5.',
       'Not probe:0001 point 6, nor probe:0002, nor quiz:0001.',
-      'Other words with a colon: v:0001, at 12:0005, and nl:0001 of a plugin with no checkout here.'
+      'Other words with a colon: v:0001, at 12:0005, and zz:0001 of a plugin with no checkout here.'
     ].join('\n')
     expect(unknownPluginCitations('shade/example.ts', text, plugins)).toEqual([
       'shade/example.ts:2: probe:0001 point 6',

@@ -3,10 +3,10 @@ import { sandboxInstallConsent, type InstallConsent } from '../../shared/install
 import { MAX_SANDBOX_PACKAGE_BYTES, type PluginConsent, type UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
- * Untrusted plugins (decision 0007): the admin's switch that allows them (off by default, with a warning) and the
+ * Untrusted plugins (decision 0011): the admin's switch that allows them (off by default, with a warning) and the
  * upload of sandbox packages. A chosen file is checked by the API first; what it asks for is shown on the install
  * screen (PluginInstallModal), where the admin installs it by ticking that they read what it asks for. With untrusted plugins off, sandbox packages signed with a key
- * this instance trusts can still be uploaded (decision 0007).
+ * this instance trusts can still be uploaded (decision 0011).
  */
 const emit = defineEmits<{ installed: [], changed: [] }>()
 

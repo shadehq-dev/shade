@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ListQuery } from '../../../kernel/common.ts'
 
 /*
- * The trash (decision 0005 point 14): the entries and media deleted, until they are restored, deleted forever, or
+ * The trash (decision 0008 point 14): the entries and media deleted, until they are restored, deleted forever, or
  * retention deletes them after the trash's period. One list for both, on the Trash screen.
  */
 
@@ -31,7 +31,7 @@ export interface TrashItem {
   purgeAt: string
   /**
    * Set on an entry the reader's custom role may not restore or delete forever: its limit on the collection reaches only
-   * their own or their groups' entries (decision 0006 point 17).
+   * their own or their groups' entries (decision 0010 point 19).
    */
   limited?: true
 }

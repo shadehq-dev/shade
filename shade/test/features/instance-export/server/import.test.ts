@@ -24,7 +24,7 @@ import { importContent, type ContentImportSource } from '../../../../features/in
 import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 /*
- * Loading a content export (decision 0003 point 11.12): an export of one instance loaded into an empty other gives the
+ * Loading a content export (decision 0007 point 11.12): an export of one instance loaded into an empty other gives the
  * same entries (ids, status, drafts, every language, relations, the singleton), media and settings, which an export of
  * the second shows; a file whose bytes differ from its manifest, an instance that is not empty, an instance's export
  * and any caller but an admin at the console are refused before anything is written.
@@ -48,7 +48,7 @@ function withoutItemIds(value: unknown): unknown {
 }
 const linesOf = (file: Buffer | undefined) => (file?.toString('utf8') ?? '').split('\n').filter(Boolean).map(line => withoutItemIds(JSON.parse(line)))
 
-describe('importing a content export (decision 0003 point 11.12)', () => {
+describe('importing a content export (decision 0007 point 11.12)', () => {
   let source: TestDatabase
   let target: TestDatabase
   let sourceRoot: string

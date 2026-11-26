@@ -5,7 +5,7 @@ import { pluginKvData } from '../../../../features/kv/server/kv.sql.ts'
 
 /*
  * An admin's own values for an untrusted plugin's admin page, kept in the plugin's kv under `admin:<page>` (decision
- * 0004 point 20.2), saved only over the value the page loaded.
+ * 0003 point 20.2), saved only over the value the page loaded.
  */
 describe('an admin\'s values in a plugin\'s kv', () => {
   let test: TestDatabase

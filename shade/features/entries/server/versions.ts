@@ -76,7 +76,7 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
 }
 
 /**
- * One snapshot with data (preview, diff), without the fields the actor's role hides (decision 0006 point 16).
+ * One snapshot with data (preview, diff), without the fields the actor's role hides (decision 0010 point 18).
  * Permission: read. NOT_FOUND unless it belongs to the entry.
  */
 export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
@@ -125,7 +125,7 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
  * What changed from the version `since` (another of the entry's; none: an empty entry) to the version `versionId`,
  * field by field (`diffEntryData`), both read in `locale`, the words of a json field's changes in that language (the
  * default one without it): the version history and AI changes. A field the actor's role hides is never among
- * them (decision 0006 point 16). Permission: read. NOT_FOUND unless both belong to the entry.
+ * them (decision 0010 point 18). Permission: read. NOT_FOUND unless both belong to the entry.
  */
 export async function compareEntryVersions(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { since?: string, locale?: string } = {}): Promise<FieldChange[]> {
   const model = resolveModel(slug)

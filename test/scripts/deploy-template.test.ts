@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /*
- * The deployment template (deploy/compose.yml, decision 0019) and its small profile (deploy/compose.small.yml, decision
- * 0002 point 3) keep the settings an instance must have. Each is read as Docker Compose reads it (`docker compose config`), so what is checked is what would run; the release smoke
+ * The deployment template (deploy/compose.yml, decision 0018) and its small profile (deploy/compose.small.yml, decision
+ * 0004 point 3) keep the settings an instance must have. Each is read as Docker Compose reads it (`docker compose config`), so what is checked is what would run; the release smoke
  * test (scripts/deploy-smoke.mjs) then starts the image with it.
  */
 
@@ -46,7 +46,7 @@ const services = template()
 const compose = readFileSync(`${root}deploy/compose.yml`, 'utf8')
 const API = ['admin', 'public', 'worker'] as const
 
-describe('the deployment template (decision 0019)', () => {
+describe('the deployment template (decision 0018)', () => {
   it('runs Postgres, Redis and the three container roles as separate containers', () => {
     expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'])
     for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
@@ -56,11 +56,11 @@ describe('the deployment template (decision 0019)', () => {
       expect(services[role]!.environment?.MIGRATE_ON_START).toBe('false')
       expect(services[role]!.depends_on?.admin?.condition).toBe('service_healthy')
     }
-    // `all` (everything in one process) is the small profile's, compose.small.yml (decision 0002 point 3).
+    // `all` (everything in one process) is the small profile's, compose.small.yml (decision 0004 point 3).
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
   })
 
-  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0002 point 15)', (name) => {
+  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0004 point 13)', (name) => {
     expect(services[name]!.stop_grace_period).toBe('40s')
     expect(services[name]!.environment?.SHADE_STOP_GRACE_MS ?? '30000').toBe('30000')
   })
@@ -70,7 +70,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(dockerfile).toContain('127.0.0.1:4000/health\')')
   })
 
-  it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0002 point 3)', () => {
+  it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0004 point 3)', () => {
     const worker = services.worker!
     expect(worker.image).toBe(services.admin!.image)
     expect(worker.environment?.DATABASE_URL).toBe(services.admin!.environment?.DATABASE_URL)
@@ -94,11 +94,11 @@ describe('the deployment template (decision 0019)', () => {
     // Postgres 18's image keeps its data in /var/lib/postgresql/18/docker: a volume at the old .../data would leave the
     // data outside it, lost with the container.
     expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql'])
-    // Valkey, the BSD-licensed server of the Redis protocol (decision 0003).
+    // Valkey, the BSD-licensed server of the Redis protocol (decision 0007).
     expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
 
-  it('runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)', () => {
+  it('runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0007)', () => {
     const redis = services.redis!
     const command = [redis.command ?? []].flat().join(' ')
     // The password comes from the environment, not the command line, and is required.
@@ -107,7 +107,7 @@ describe('the deployment template (decision 0019)', () => {
     // An evicted lease would let a schedule run twice: a full Redis fails writes loudly instead.
     expect(command).toMatch(/--maxmemory \d+mb/)
     expect(command).toContain('--maxmemory-policy noeviction')
-    // Everything in it can be rebuilt (decision 0003 point 5).
+    // Everything in it can be rebuilt (decision 0007 point 5).
     expect(command).toContain('--appendonly no')
     expect(command).toContain('--save ""')
     // Its own unprivileged user, every capability dropped, a read-only filesystem.
@@ -166,7 +166,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
   })
 
-  it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0003 point 9.7)', () => {
+  it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0007 point 9.7)', () => {
     const rehearsal = services['postgres-rehearsal']!
     expect(rehearsal.image).toBe(services.postgres!.image)
     expect(rehearsal.ports ?? []).toEqual([])
@@ -182,7 +182,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(services.public!.environment?.SHADE_BACKUP_URL).toBeUndefined()
   })
 
-  it('connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0003 point 9, step 3)', () => {
+  it('connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0007 point 9, step 3)', () => {
     const postgres = services.postgres!
     // The image's bootstrap user is a superuser: only the init script and the health check meet it, never SHADE.
     expect(postgres.environment).toMatchObject({ POSTGRES_USER: 'postgres', POSTGRES_DB: 'postgres' })
@@ -205,7 +205,7 @@ describe('the deployment template (decision 0019)', () => {
   })
 })
 
-describe('the small profile (deploy/compose.small.yml, decision 0002 point 3)', () => {
+describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', () => {
   const small = template('compose.small.yml')
   const shade = small.shade!
 

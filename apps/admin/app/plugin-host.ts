@@ -29,7 +29,7 @@ function resolveComponent(name: string, maybeSelfReference?: boolean): Vue.Compo
 
 /**
  * Nuxt UI's `useOverlay` for a plugin's screens: an overlay the plugin creates opens at the admin's root, outside the
- * plugin's markup, so its component is wrapped in the plugin's scope (PluginScope, decision 0009) and its package's
+ * plugin's markup, so its component is wrapped in the plugin's scope (PluginScope, decision 0012) and its package's
  * stylesheet still applies to it. Outside a plugin's markup it is Nuxt UI's own.
  */
 function usePluginOverlay(): ReturnType<typeof useOverlay> {

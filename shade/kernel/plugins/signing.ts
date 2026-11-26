@@ -2,7 +2,7 @@ import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto
 import { canonicalJson } from '../canonical-json.ts'
 
 /*
- * What a package's signature and hash are made of (decision 0007, points 5 and 6): the canonical JSON of the file, an
+ * What a package's signature and hash are made of (decision 0011, points 5 and 6): the canonical JSON of the file, an
  * Ed25519 signature over it without its `signature`, and SHA-256 of all of it. In the kernel so `trustOf`
  * (`trust.ts`) can work trust out from the package alone; the plugin manager's `signatures.ts` builds on it (its
  * errors, key parsing, key pairs and signing). Node's own crypto: no dependency. Server only.

@@ -16,7 +16,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * What the plugin's site parts need the visitor's consent for (decisions 0018 point 6, 0049 point 9.3): an embedded
+     * What the plugin's site parts need the visitor's consent for (decisions 0017 point 6, 0002 point 9.3): an embedded
      * map, a video, a tracking pixel. Each category says why (`purpose`), which outside hosts it loads from (each one
      * of its site `allowedSources`), which cookies it sets and for how long, where the outside party's privacy statement
      * is, and whether a choice needs a receipt (`needsProof`). Its texts (`label`, `description`, `purpose`) are keys
@@ -27,7 +27,7 @@ declare module '../../../kernel/plugins/define' {
      * why instead: `exempt: { reason }`. A plugin with site `allowedSources` or a site head part declares one or the
      * other; `shade-plugin build` and the API refuse it otherwise. A plugin with categories and a site head part names
      * the category that gates the head part (`head: '<key>'`): the site renders it inert until the visitor allows that
-     * category (decision 0018 point 6). A plugin whose owner may choose to ask (analytics) declares both its exemption
+     * category (decision 0017 point 6). A plugin whose owner may choose to ask (analytics) declares both its exemption
      * and its categories with `askWhen(ctx)`, which reads its own settings: while it answers true the categories apply
      * (and gate the head part), otherwise the exemption does.
      */
@@ -68,7 +68,7 @@ export function resolveConsentTexts(category: DeclaredConsentCategory, plugin: s
 
 /**
  * A category's version: a hash of everything it declares, its texts in every language of its plugin's files, so the
- * site asks the visitor again whenever any of it changes, a new language file too (decision 0049 point 9.3). Keys are
+ * site asks the visitor again whenever any of it changes, a new language file too (decision 0002 point 9.3). Keys are
  * sorted, so the order a manifest or a file writes them in does not count.
  */
 export function consentCategoryVersion(category: ResolvedConsentCategory): string {
@@ -81,7 +81,7 @@ function siteSourceHosts(plugin: Pick<ShadePlugin, 'allowedSources'>): string[] 
   return [...new Set(CONTENT_SOURCE_KINDS.flatMap(kind => site[kind] ?? []))]
 }
 
-/** Whether a plugin folder's site part has a head part: `site/index.ts` exporting `head` (decision 0009). */
+/** Whether a plugin folder's site part has a head part: `site/index.ts` exporting `head` (decision 0012). */
 export function hasSiteHead(dir: string): boolean {
   const index = join(dir, 'site', 'index.ts')
   if (!existsSync(index)) return false
@@ -99,7 +99,7 @@ function parsedCategories(plugin: ShadePlugin): DeclaredConsentCategory[] {
 const durationText = (duration: DeclaredConsentCategory['cookies'][number]['duration']) => (duration === 'session' ? 'for the session' : `${duration.days} days`)
 
 /**
- * The consent entry's lines (decision 0008): each category's hosts, cookies and proof, or the exemption's reason, so
+ * The consent entry's lines (decision 0011): each category's hosts, cookies and proof, or the exemption's reason, so
  * the consent screen, the Plugins page and the approval show them, and a change asks the admin again.
  */
 function consentLines(plugin: ShadePlugin): string[] {
@@ -191,7 +191,7 @@ const categories = registerPluginValues<RegisteredConsent>({
   }
 })
 
-// The consent entry (decision 0008 point 1): its categories or its exemption, as lines. Trusted plugins only, never
+// The consent entry (decision 0011 point 11): its categories or its exemption, as lines. Trusted plugins only, never
 // optional: the site parts it covers come with the plugin.
 registerCapability<Record<string, never>>({
   name: 'consent',

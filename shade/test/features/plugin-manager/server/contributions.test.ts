@@ -6,7 +6,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 import { untrustedPluginOf } from '../../../../features/plugin-manager/server/untrusted.ts'
 
-describe('contributions between installed plugins (decision 0009)', () => {
+describe('contributions between installed plugins (decision 0012)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

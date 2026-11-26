@@ -12,7 +12,7 @@ feature's page under `content/3.guide`, developer pages under `content/4.develop
 (`content/1.start/3.glossary.md`) for any new or renamed word, and the roadmap (`content/7.project/1.roadmap.md`) when a
 step lands. Read the pages around them to match their shape and tone.
 
-The wording rule (decision 0001 point 9) and the voice (decision 0057 point 14):
+The wording rule (decision 0001 point 9) and the voice (decision 0001 point 24):
 - SHADE gets no category word: never "CMS", "platform", "engine" or "headless platform".
 - "Self-hosted" goes in its own sentence. The full name appears at most once per page.
 - Mix sentence lengths: a longer sentence explains a thought, a short one lands it. Write paragraphs for anything

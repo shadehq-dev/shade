@@ -32,7 +32,7 @@ describe('preview tokens', () => {
     expect(() => signPreviewToken('short', { plugin: 'pages-probe', subject: PAGE, versionId: VERSION })).toThrow()
   })
 
-  it('reads a token signed with a previous secret while APP_SECRET is rotated, and signs only with the current one (decision 0003 point 12)', () => {
+  it('reads a token signed with a previous secret while APP_SECRET is rotated, and signs only with the current one (decision 0007 point 12)', () => {
     const OLD = `${SECRET}-before`
     const { token } = createPreviewTokens(OLD).sign({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now)
     const rotated = createPreviewTokens(SECRET, [OLD])
@@ -52,7 +52,7 @@ describe('preview tokens', () => {
     expect(verifyPreviewToken(SECRET, `${body}.${createHmac('sha256', SECRET).update(body!).digest('base64url')}`, now)).toBeNull()
   })
 
-  // Decision 0013, threat model: preview tokens used by another plugin.
+  // Decision 0012, threat model: preview tokens used by another plugin.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = forPlugin(base, 'pages-probe')

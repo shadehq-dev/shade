@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { channelDeliveries } from './channels.sql.ts'
 
 /*
- * What channels keep about people, and for how long (decision 0018): the delivery log keeps each message as the plugin
+ * What channels keep about people, and for how long (decision 0017): the delivery log keeps each message as the plugin
  * sent it, which may name a person. A person's export lists the messages that carry their address, erasing them
  * removes those deliveries, and the log is purged after its period.
  */

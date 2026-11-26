@@ -8,10 +8,10 @@ export const READINESS_KEPT_MS = 2000
 export type CheckStatus = 'up' | 'down'
 
 /**
- * What `GET /health` reports, by name and status only (decision 0002 point 15): never an address, a version or an error's text.
+ * What `GET /health` reports, by name and status only (decision 0004 point 13): never an address, a version or an error's text.
  * `started` is down while start-up goes on, `migrations` while the database misses some of the image's, `running` once
  * the container is stopping. `maintenance` says whether it is in maintenance mode and never makes it unready (decision
- * 0002 point 16.9): a proxy keeps routing visitors to SHADE's own 503. With `SHADE_MAINTENANCE=true` there is no database
+ * 0004 point 14.9): a proxy keeps routing visitors to SHADE's own 503. With `SHADE_MAINTENANCE=true` there is no database
  * or Redis to check, and those two are left out.
  */
 export interface ReadinessChecks {

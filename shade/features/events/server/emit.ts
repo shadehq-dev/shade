@@ -12,21 +12,21 @@ import { events } from './events.sql.ts'
 import { isHeard, subscribersOf } from './subscriptions.ts'
 
 /*
- * Emitting is writing, in the transaction (decision 0051 point 3): `emitEvent` writes the event in the transaction of
+ * Emitting is writing, in the transaction (decision 0014 point 3): `emitEvent` writes the event in the transaction of
  * the change it is about, so it exists exactly when the change committed, and a change that rolls back leaves none.
  * Outside a transaction it is refused. The limits (point 8): at most 64 KB of data (larger things go by id), and a chain
  * of at most 8 events, each emitted by a subscriber of the one before (a loop between plugins stops there).
  */
 
-/** The most an event's data may be, as JSON (decision 0051 point 8). */
+/** The most an event's data may be, as JSON (decision 0014 point 8). */
 export const EVENT_DATA_MAX_BYTES = 64 * 1024
-/** Who caused what `actor` does (decision 0050 point 1), or null for nobody signed in. */
+/** Who caused what `actor` does (decision 0010 point 1), or null for nobody signed in. */
 export function principalOf(actor: Actor | null): EventPrincipal | null {
   if (!actor) return null
   if (actor.role === 'plugin') return { kind: 'plugin', id: actor.plugin ?? actor.name }
   if (actor.role === 'program') return { kind: 'program', id: actor.program ?? actor.name }
   if (actor.role === 'system') return { kind: 'system', id: actor.name }
-  // A token acts as its member, narrowed (decision 0050 point 5): every kind, an MCP token's too.
+  // A token acts as its member, narrowed (decision 0010 point 5): every kind, an MCP token's too.
   return { kind: actor.token ? 'token' : 'member', id: actor.id }
 }
 
@@ -34,7 +34,7 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
  * Writes the event `name` about `subject` with `data`, in the transaction `ctx` is on, and gives it back. Refused (an
  * error: these are mistakes in the code that emits) outside a transaction SHADE runs (`inTransaction`), for an event
  * nobody declares, for data that doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events.
- * With the event, in the same transaction, one delivery job per durable subscriber (decision 0051 point 4); once it
+ * With the event, in the same transaction, one delivery job per durable subscriber (decision 0014 point 4); once it
  * commits, the worker is woken and each immediate subscriber runs. Core's features emit their own events with it; a
  * plugin emits through `emit`, which names its own.
  */
@@ -134,7 +134,7 @@ export async function emit(ctx: ServiceContext, name: string, subject: EventSubj
   if (!plugin) throw forbidden({ key: 'events.errors.pluginsOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
   const full = `${plugin}.${name}`
   if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} plugin does not declare the event ${name} in emits`)
-  // Its deliveries count toward the instance's queued-jobs limit (decision 0051 point 8, decision 0002 point 17): a
+  // Its deliveries count toward the instance's queued-jobs limit (decision 0014 point 8, decision 0004 point 15): a
   // plugin's event that would queue one more is refused, as its own jobs are; core's own work goes on.
   const deliveries = subscribersOf(full).filter(subscriber => subscriber.delivery === 'durable').length
   if (deliveries) await assertRoom(ctx.db, 'queued-jobs', deliveries)

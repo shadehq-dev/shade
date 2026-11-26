@@ -5,7 +5,7 @@ import type { PluginOAuthProvider } from '../../../../features/plugin-manager/sh
 import { oauthRedirectUri } from '../../../../features/plugin-manager/server/oauth.ts'
 
 /*
- * The manifest part `oauth` (decision 0049 point 9.9, batch C2): what the loader refuses before a plugin can connect
+ * The manifest part `oauth` (decision 0002 point 9.9, batch C2): what the loader refuses before a plugin can connect
  * an account, and the one redirect address. The flow itself is tested end to end in the API's tests
  * (`apps/api/test/http/controllers/plugin-oauth.test.ts`).
  */

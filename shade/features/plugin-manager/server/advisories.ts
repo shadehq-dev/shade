@@ -1,7 +1,7 @@
 import type { AdvisoryList } from '../shared/trust.ts'
 
 /*
- * The advisory list shipped with this SHADE release (decisions 0007 point 6, 0019): known vulnerabilities in npm
+ * The advisory list shipped with this SHADE release (decisions 0011 point 6, 0018): known vulnerabilities in npm
  * packages a plugin may bundle, which the approval flow compares with a server package's `bundled` list. It ships in
  * the release, so approving makes no outside call; the screen says "as of" its date. Brought up to date before each
  * release: a package, the versions it affects as an npm range (several ranges joined with `||`), the advisory's GHSA id

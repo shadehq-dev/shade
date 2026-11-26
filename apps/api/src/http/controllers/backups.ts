@@ -5,7 +5,7 @@ import type { Config } from '../../config.ts'
 import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
-/** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0003 point 9). */
+/** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0007 point 9). */
 const environmentOf = (config: Config): BackupEnvironment => ({
   enabled: config.backups !== null,
   rehearsalEnabled: Boolean(config.backups?.rehearsalDatabaseUrl),
@@ -21,5 +21,5 @@ export const run = async (c: Ctx) => {
   return c.json(await getBackupOverview(c.var.ctx, environment), 202)
 }
 
-/** The good backups still in the bucket, which an admin may download (decision 0003 point 10; the download is `data.ts`'s). Without a backup target, 404. */
+/** The good backups still in the bucket, which an admin may download (decision 0007 point 10; the download is `data.ts`'s). Without a backup target, 404. */
 export const downloads = async (c: Ctx) => c.json(await listDownloadableBackups(c.var.ctx, restoreSourceFor(c.var.runtime.config)))

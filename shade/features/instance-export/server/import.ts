@@ -17,7 +17,7 @@ import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { mediaFileName } from './layout.ts'
 
 /*
- * Loading a content export into an empty instance (decision 0003 point 11.12): the console's `import --content`. Nothing
+ * Loading a content export into an empty instance (decision 0007 point 11.12): the console's `import --content`. Nothing
  * is written until the whole file was checked: every file's size and SHA-256 against `manifest.json`, no file it does
  * not list, the export's plugins installed here and each collection's fields as the export declares them. Then, in one
  * transaction: the media (through the media service: checked, stripped, variants made again), the site's settings, the
@@ -80,7 +80,7 @@ const MediaLine = z.object({
 const SettingsFile = z.object({
   site: z.record(z.string(), z.unknown()),
   providers: z.record(z.string(), z.record(z.string(), z.unknown())),
-  /** The wording admins gave core's emails (decision 0010 point 30). */
+  /** The wording admins gave core's emails (decision 0013 point 23). */
   emailTemplates: z.array(z.object({ template: z.string(), language: z.string(), subject: z.string(), body: z.string() })).default([])
 })
 
@@ -109,7 +109,7 @@ async function checkFiles(source: ContentImportSource, manifest: ContentManifest
 }
 
 /**
- * Loads a content export into this instance (decision 0003 point 11.12).
+ * Loads a content export into this instance (decision 0007 point 11.12).
  * - Permission: `instance.import` (the admin role only), from the console only (`via: 'cli'`): FORBIDDEN otherwise.
  * - VALIDATION, before anything is written, for a file that is not a content export of this format, one whose files
  *   differ from its manifest, a plugin of the export that is not installed here, a collection whose fields differ, or

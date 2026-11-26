@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The Email screen's tabs (decision 0010 points 30 and 31.8): how mail goes out, the wording of core's emails, and
+ * The Email screen's tabs (decision 0013 points 23 and 24.8): how mail goes out, the wording of core's emails, and
  * plugins' mailing lists. Links, so the address says which one is open. The first two are for admins
  * (`settings.update`); Lists shows addresses, so it needs `private.read`, as the email log does.
  */

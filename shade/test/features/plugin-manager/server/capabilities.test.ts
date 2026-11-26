@@ -1,4 +1,4 @@
-// Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
+// Every feature's manifest part, and with them the capabilities' definitions (decision 0011).
 import '../../../../exports/manifest-parts.ts'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -18,7 +18,7 @@ import { checkSandboxPackage, installSandboxPackage, listUntrustedPluginRows, sa
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * Capability states and refusals at run time (decision 0008; plugin platform design §3.5, §8).
+ * Capability states and refusals at run time (decision 0011; plugin platform design §3.5, §8).
  */
 
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
@@ -37,7 +37,7 @@ const readmeCards = (capabilities: Record<string, unknown>, changes: Record<stri
   ...changes
 })
 
-describe('capability states (decision 0008)', () => {
+describe('capability states (decision 0011)', () => {
   let test: TestDatabase
   const vault = createVault('capabilities-test-secret-0123456789')
   beforeAll(async () => {
@@ -76,7 +76,7 @@ describe('capability states (decision 0008)', () => {
       code: 'FORBIDDEN',
       message: 'The readme-cards plugin does not have the email capability (not declared)'
     })
-    // Counted for the plugin (decision 0008 point 8), never for an account.
+    // Counted for the plugin (decision 0011 point 18), never for an account.
     const [counted] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'readme-cards'))
     expect(counted).toMatchObject({ count: 2, lastAction: 'capability.email' })
     // Its kv, which it declares, works.

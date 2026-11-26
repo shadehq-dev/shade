@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * A token's recent calls (decision 0006 point 12; KA9): the API tokens screen opens them in a slideover, newest first,
+ * A token's recent calls (decision 0010 point 14; KA9): the API tokens screen opens them in a slideover, newest first,
  * with the route's pattern, never the path; filtered by status class. The API writes them in batches every few seconds,
  * so the screen is asked again until they are there.
  */

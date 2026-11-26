@@ -19,7 +19,7 @@ const NO_PLUGINS: readonly ShadePlugin[] = []
 export const HEALTH_PATH = '/health'
 
 /**
- * The health checks, on every container role (decision 0002 point 15). `GET /health/live`: the process answers, nothing else is
+ * The health checks, on every container role (decision 0004 point 13). `GET /health/live`: the process answers, nothing else is
  * checked, so a restart is never caused by a database or Redis outage. `GET /health`, the readiness answer Docker's
  * HEALTHCHECK, the deploy template and the host's proxy call: 200 only when this container can do its role's work
  * (Postgres answers within a second, Redis is up, the image's migrations are applied, start-up is done and the
@@ -37,22 +37,22 @@ export function healthRoute(app: Hono<AppEnv>, config: Config): void {
 
 /**
  * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
- * (admin role). And the versioned API's OpenAPI document (decision 0004), on the admin and public container roles.
+ * (admin role). And the versioned API's OpenAPI document (decision 0003), on the admin and public container roles.
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   healthRoute(app, config)
-  /** Where to report a security hole (RFC 9116, decision 0019), on every role. */
+  /** Where to report a security hole (RFC 9116, decision 0018), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.apiUrl), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**
    * What the account API's routes take, the plugins' included, for clients in any framework. Public, like the
    * routes it describes. Kept until a plugin is switched (apiDocument). Served only once start-up is done, so the
    * plugins have loaded: a load that fails stops start-up, and `runtime.plugins()` keeps its first answer.
    * With a token the content API takes (a read token only on the `public` role), the collection reads answer the
-   * published entries of the collections it may read (KA17, decision 0004 point 16), never kept by a shared cache; an
+   * published entries of the collections it may read (KA17, decision 0003 point 16), never kept by a shared cache; an
    * invalid token is UNAUTHORIZED.
    */
   app.get('/api/v1/openapi.json', async (c) => {
-    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0002 point 16).
+    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0004 point 14).
     if (config.SHADE_MAINTENANCE) return c.json(apiDocument(config, NO_PLUGINS))
     const document = apiDocument(config, (await c.var.runtime.plugins()).plugins)
     if (!c.req.header('authorization')) return c.json(document)
@@ -70,7 +70,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
 }
 
 /**
- * The admin screens (admin role; decision 0002), registered after every other route: any GET that no route answered
+ * The admin screens (admin role; decision 0004), registered after every other route: any GET that no route answered
  * gets the admin's files or its page.
  */
 export function adminRoutes(app: Hono<AppEnv>, config: Config): void {

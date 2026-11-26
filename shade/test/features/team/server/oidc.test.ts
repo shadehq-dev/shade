@@ -8,7 +8,7 @@ const google: TeamOidcProvider = { id: 'google', clientId: 'g', clientSecret: 's
 const keycloak: TeamOidcProvider = { id: 'keycloak', clientId: 'kc', clientSecret: 's', issuer: 'https://login.example.org/realms/team' }
 const DOMAINS = ['example.org']
 
-describe('the address an identity provider gives (decision 0006 point 18)', () => {
+describe('the address an identity provider gives (decision 0009 point 10)', () => {
   it('reads only `email`, in lower case: never the UPN or a name', () => {
     expect(oidcEmail({ email: ' Ada@Example.org ' })).toBe('ada@example.org')
     expect(oidcEmail({ preferred_username: 'ada@example.org' })).toBeNull()

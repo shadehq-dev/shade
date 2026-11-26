@@ -10,7 +10,7 @@ import { JSON_HEADERS as json } from '../../testing/http.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
 
 /*
- * Who else has an entry open (decision 0010 point 24, KA2): the editors' heartbeats and streams, on two containers that
+ * Who else has an entry open (decision 0014 point 11, KA2): the editors' heartbeats and streams, on two containers that
  * share one Redis (the test Redis), as two team members' browsers would reach them behind a load balancer.
  */
 describe('who else has an entry open, over the API', () => {

@@ -9,7 +9,7 @@ import { teamMemberNames } from '../../team/server/index.ts'
 import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../shared/presence.ts'
 
 /*
- * Who else has an entry open (decision 0010 point 24, realtime updates on team members' screens; KA2). Each editor that has
+ * Who else has an entry open (decision 0014 point 11, realtime updates on team members' screens; KA2). Each editor that has
  * an entry open and visible says so every `PRESENCE_HEARTBEAT_MS`; the member is kept in the cache (Redis) under the
  * entry for `PRESENCE_TTL_MS`, so a tab that closes without a word is gone within that. A change of who is there, and
  * every save of the entry, is announced on the entry's team topic (`presenceChannel`) between containers; the
@@ -109,7 +109,7 @@ export async function entrySavedBy(ctx: ServiceContext, slug: string, id: string
 }
 
 // Every save of an entry, in any language, from any surface, tells the editors that have it open.
-// Immediate (decision 0051): before the answer, at most once.
+// Immediate (decision 0014): before the answer, at most once.
 subscribe('entries.entry.saved', 'presence.saved', (ctx, event) => {
   announce(ctx, presenceChannel((event.data as { collection: string }).collection, event.subject.id), 'saved')
 }, { delivery: 'immediate', feature: 'realtime', repair: 'an editor who missed it is refused when saving over the newer version (its base version), and then sees it' })

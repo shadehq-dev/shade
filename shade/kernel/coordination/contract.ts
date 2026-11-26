@@ -3,7 +3,7 @@ import type { CoordinationPorts, ShadeMessage } from '../ports.ts'
 import { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_MAX_OPEN_MS } from './breakers.ts'
 
 /*
- * The contract every implementation of the ports for work in flight keeps (decision 0003 point 3; plugin platform
+ * The contract every implementation of the ports for work in flight keeps (decision 0007 point 3; plugin platform
  * design §4.2, §4.5, §8): run on the memory ports (`leases.test.ts`, unit) and on the Redis driver
  * (`apps/api/src/redis/driver.test.ts`, in the db project). For tests only.
  *
@@ -256,7 +256,7 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(retried).toMatchObject({ id, attempt: 2, postponedSince: since })
     }))
 
-    it('gives a released job back at once, its attempt and dedupe key kept (decision 0002 point 15.3)', run(async ({ ports: { queue } }) => {
+    it('gives a released job back at once, its attempt and dedupe key kept (decision 0004 point 13.3)', run(async ({ ports: { queue } }) => {
       const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-8' })
       const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
       await queue.release('q', job!)
@@ -267,7 +267,7 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 1 })
     }))
 
-    it('gives a released job back after a delay when asked, its attempt and dedupe key kept (decision 0002 point 6.1)', run(async ({ ports: { queue }, wait }) => {
+    it('gives a released job back after a delay when asked, its attempt and dedupe key kept (decision 0004 point 6.1)', run(async ({ ports: { queue }, wait }) => {
       const id = await queue.add('q', { n: 1 }, { dedupeKey: 'task-1' })
       const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
       await queue.release('q', job!, TTL)

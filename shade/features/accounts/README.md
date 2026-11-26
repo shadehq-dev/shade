@@ -11,7 +11,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
 - **Feature folder** `shade/features/accounts/`:
   - `shared/accounts.ts`: `Account`, `AccountSettings` (`{ enabled }`), `AccountSettingsView`
     (`+ emailReady`), `AccountListQuery` (page, perPage, search), `UpdateAccountInput` (a strict `{ name? }`:
-    `emailVerified` and anything else is refused, decision 0006), `ConfirmAccountAddressInput`
+    `emailVerified` and anything else is refused, decision 0010), `ConfirmAccountAddressInput`
     (`{ token, password }`, at most 4096 and 256 characters), and the account API's sign-in shapes (batch AU1):
     `AccountSignInInput`, `AccountSignUpInput` (`back`: the page the emails lead back to), `AccountPasswordResetInput`,
     `AccountNewPasswordInput`, `AccountPasswordInput`, `AccountSessionView` (`{ account: { name, email } | null }`).
@@ -25,7 +25,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `accounts` (`shade/features/providers/server/settings.ts`).
   - `server/sign-in.ts`: `onAccountSignIn(listener)`, what other parts do after an account signed in with a confirmed
     address (Better Auth's `session.create.after` in `server/auth.ts` calls `accountSignedIn`): contacts confirms the
-    contact of the address and links it to the account (decision 0053 point 6.3).
+    contact of the address and links it to the account (decision 0002 point 24.3).
   - `server/auth.ts`: `accountBetterAuth(options)`, imported on the first (async) `createAccountAuth(options)` of
     `server/auth-loader.ts`, which returns an opaque `AccountAuth` handle (`{ address }`) and is what core's barrel
     exports, with the calls on it: `readAccountSession`, `signInAccount`, `signUpAccount`, `signOutAccountSession`,
@@ -34,7 +34,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `accounts.errors.passwordWrong`, `notConfirmed`, `passwordLength`, `linkExpired`, `limits.errors.accounts`; anything
     else goes on to the API's error handler); the settings and links both read are in `server/auth-common.ts`, so nothing that only
     imports core loads Better Auth (Better Auth config; passwords hashed in the `accounts` line of
-    `features/team/server/crypto.ts`; no Better Auth plugins; decision 0006, pre-account hijacking: `disabledPaths: ['/verify-email']`,
+    `features/team/server/crypto.ts`; no Better Auth plugins; decision 0010, pre-account hijacking: `disabledPaths: ['/verify-email']`,
     `beforeEmailVerification` refusing any call with a request, `autoSignInAfterVerification: false`,
     `onPasswordReset` confirming the address (audited `accounts.confirm`), `revokeSessionsOnPasswordReset`,
     `onExistingAccountSignUp` sending the `exists` email with a reset link through `requestPasswordReset`; the
@@ -71,7 +71,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
 - **Runtime**: `apps/api/src/bootstrap/runtime.ts` creates the account auth lazily with `APP_SECRET`,
   `SHADE_ACCOUNT_URL` (else `SHADE_API_URL`) as base URL, the site origin and `sendAccountMail`.
 - **API routes** (`apps/api/src/routes/account.ts`, actions in `http/controllers/accounts.ts` and `privacy.ts`):
-  - Public role, SHADE's own sign-in routes (batch AU1, decision 0006), each from the site's own pages only
+  - Public role, SHADE's own sign-in routes (batch AU1, decision 0010), each from the site's own pages only
     (`originGuard(siteRule)`), 404 while accounts are off, limited per IP (`account.auth.<action>`, 10 a minute;
     reading the session `account.auth.read`, 120) before the body is read, then by `ACCOUNT_LIMITS` per address for
     `sign-in` (`account.auth.sign-in-account`), `sign-up` (`account.auth.email-account`) and `password-reset`
@@ -79,7 +79,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     forwarded), `POST /sign-in`, `/sign-up`, `/sign-out`, `/password-reset`, `/password-reset/confirm` (the token in the
     body only) and `/delete` (the password). Better Auth itself is never served; `/api/v1/account/auth/*` falls to
     the plugins' dispatcher, where `auth` is a reserved name, and answers 404.
-  - Public role: `POST /api/v1/account/confirm` → `accounts.confirm` (decision 0006): 10 per IP a minute
+  - Public role: `POST /api/v1/account/confirm` → `accounts.confirm` (decision 0010): 10 per IP a minute
     (`account.confirm`, refusals audited), 404 while accounts are off, 403 for an `Origin` other than the
     site's or `Sec-Fetch-Site: cross-site`, `ConfirmAccountAddressInput`, 10 per link a quarter hour
     (`account.confirm-link`), then `confirmAccountAddress`; answers
@@ -91,7 +91,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `DELETE /api/accounts/:id` (204).
   - The public role serves only `/health`, `/api/v1/openapi.json` (`routes/web.ts`), the account API:
     `/api/v1/account/*`, account sign-in (`/api/v1/account/session`, `sign-in` …) included, and the content API to read tokens
-    (`routes/content.ts`, decision 0002 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
+    (`routes/content.ts`, decision 0004 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
 - **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
   step 2). Their interactive parts use the tree's `account` action; shade-frontend's `packages/render/src/account.ts` is its client
   (`accountStep`: SHADE's own routes on a fixed list with the visitor's cookie; `accountLink`: `#confirm=` and
@@ -99,7 +99,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   body); shade-frontend's `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `accountSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_ACCOUNT_URL`);
   `site/Caddyfile`.
-- **Plugins' account routes** (decision 0011; [Writing a plugin](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
+- **Plugins' account routes** (decision 0009; [Writing a plugin](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
   - `auth: 'account'` on `PluginRoute` (`shade/kernel/plugins/define.ts`, with `PluginAccount` and
     `DEFAULT_USER_RATE_LIMIT`, `ACCOUNT_ROUTE_IP_LIMIT`); the loader (`loader.ts`, `validatePlugin`) refuses
     unknown auth modes, public routes without a rate limit, a rate limit counted by a key the route's callers can
@@ -132,9 +132,9 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `%2e%2e`, a backslash or `%5c`.
   - The appointments plugin's host routes use them, with account roles (below). A part of a page becomes personal as a
     server island (a **Part per visitor**, editor plan C4b).
-- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedAccounts(db)` (an allow-list: name, address, verified, account roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0007 point 11): `server/export.ts`, `exportedAccounts(db)` (an allow-list: name, address, verified, account roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
-### Account roles (decision 0011)
+### Account roles (decision 0009)
 
 - `shade/kernel/plugins/account-roles.ts` (kernel, browser-safe): `PluginAccountRoleDefinition`, the names
   (`isAccountRoleName`, `isAbilityName`, never a prototype member), `accountRolesOf` (own entries only),
@@ -150,10 +150,10 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   and `default`; `profile`; a role gives roles with `{ ability: 'accounts.roles.give', roles }` in `can`): its checks (includes, cycles, the give grant below the role, scopes on the plugin's own
   tables, no roles per different tables including each other or giving one ability, route abilities a role gives,
   shared roles its own; a default role without a scope, giving or a scoped or giving role below it, and given by no
-  role; no scope named `organisation`, core's own scope kind of decision 0054; a profile table of the plugin's own,
+  role; no scope named `organisation`, core's own scope kind of decision 0009; a profile table of the plugin's own,
   keyed to the account by one unique, required `accountReference` column), registration and consent lines (`role manager
   can give host`, `role customer for every account`; a package signed before says `assigns`, read the same).
-- `features/accounts/server/profiles.ts`: the registry of loaded plugins' profile tables (decision 0011 point 6); the
+- `features/accounts/server/profiles.ts`: the registry of loaded plugins' profile tables (decision 0009 point 16); the
   account data kind `account-profiles` finds, exports and erases their rows with the account, and the privacy part's
   `registerCoveredAccountTables` lets a profile table refer to accounts without a `personalData` source of the plugin's.
 - `features/accounts/server/accounts.sql.ts`: `account_roles` (columns `account_id`, `role`, `given_by_team_member`,
@@ -175,9 +175,9 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
 - `features/errors/server/alerts.ts`: the rule `account-roles`.
 - The fixture `shade/test/testing/fixtures/plugins/account-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`account_probe_places`), routes that need their abilities.
-- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts accounts; a sign-up past the limit is refused in Better Auth's `account.create.before` with 409, `LIMIT_USERS` and `limits.errors.accounts` (a 403 there turns into Better Auth's made-up success). Tested in `accounts.test.ts`.
+- Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts accounts; a sign-up past the limit is refused in Better Auth's `account.create.before` with 409, `LIMIT_USERS` and `limits.errors.accounts` (a 403 there turns into Better Auth's made-up success). Tested in `accounts.test.ts`.
 
-### Organisations (decision 0054)
+### Organisations (decision 0009)
 
 Accounts bundled together: a customer company, club or school: never a tenant (no admin, settings or content of its own).
 
@@ -208,7 +208,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   which lends the issuer through `useInviteLinks`: the business layer may use accounts, not the other way round).
   Following it proves the address; pressing its button joins the account with that address, confirmed; without one
   the page says to sign up first and the link keeps working.
-- Roles per organisation (decision 0054 point 5, batch M4b): a plugin's role with `scope: 'organisation'` (core's own
+- Roles per organisation (decision 0009 point 25, batch M4b): a plugin's role with `scope: 'organisation'` (core's own
   scope kind, `ORGANISATION_SCOPE` in `kernel/plugins/account-roles.ts`; its scope table is `organisations`) is given
   only to a member of that organisation (`checkedScope`). `givenByRank: 'owner' | 'manager'` lets the organisation's
   owners, or owners and managers, give and take it there (`organisationRoles`, `changeOrganisationRole` in
@@ -235,14 +235,14 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
 
 ## Tests
 
-- Organisations (decision 0054): `shade/test/features/accounts/server/organisations.test.ts` (Postgres: the team and
+- Organisations (decision 0009): `shade/test/features/accounts/server/organisations.test.ts` (Postgres: the team and
   accounts starting one, the setting and its limit, each Membership's rights, the last owner, invitations through the
   link with and without a confirmed account, withdrawn, replaced and expired links, the invitation limits, the next in
   rank when the owner's account is deleted or erased, the organisation deleted with its last member, personal data),
   `organisation-roles.test.ts` (Postgres, with the organisation-probe: giving by Membership, the team giving only to
   members, `ownedByOrganisation` and a forged scope, leaving, what deleting takes with it, the personal data rule) and
   the browser test `e2e/tests/organisations.spec.ts` (the screens, the account API, the setting).
-- Account roles (decision 0011): `shade/test/features/accounts/server/manifest.test.ts` (the manifest's checks and consent
+- Account roles (decision 0009): `shade/test/features/accounts/server/manifest.test.ts` (the manifest's checks and consent
   lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each plugin
   sees, `inScope`, the alert, personal data, uninstalling, another plugin's hook in an account's request),
   `apps/api/test/http/controllers/plugins.account-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
@@ -268,7 +268,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
     redirect (checked to fail without `resetLink` and without the `hooks.before`), the token posted in the body
     resets; the `exists` email and the admin's link are the same (`<site>/en/account#reset=…` for the page she signed
     up on, in English);
-  - pre-account hijacking (decision 0006): someone signs up with another person's address; opening the link and a
+  - pre-account hijacking (decision 0010): someone signs up with another person's address; opening the link and a
     guessed password confirm nothing; the owner's own sign-up sends an `exists` email back to the page she came from;
     her reset confirms the address, she signs in and the stranger's password and old link no longer work (checked to
     fail with `onPasswordReset` off, and with `disabledPaths`, `beforeEmailVerification` and

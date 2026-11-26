@@ -12,7 +12,7 @@ import type { PublishCheck, PublishPrecheck } from '../../../../features/entries
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0013): slow work a publish check needs (the
+ * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0012): slow work a publish check needs (the
  * website's accessibility check in a worker thread) runs before the publish's transaction, on the version being
  * published, so it holds no row lock and no pooled connection while it runs or waits; the check in the transaction
  * gets what it gave, and core refuses with CONFLICT when the entry was saved meanwhile.

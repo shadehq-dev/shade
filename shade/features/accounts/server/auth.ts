@@ -16,18 +16,18 @@ import { eraseAccountData } from '../../privacy/server/index.ts'
 import { accountSignedIn } from './sign-in.ts'
 import { ConfirmAccountAddressInput, type AccountNewPasswordInput, type AccountPasswordInput, type AccountPasswordResetInput, type AccountSignInInput, type AccountSignUpInput } from '../shared/accounts.ts'
 import { hasRoom } from '../../limits/server/index.ts'
-// What counts toward the accounts limit (decision 0002 point 17).
+// What counts toward the accounts limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, ACCOUNT_AUTH_PATH, ACCOUNT_FRESH_SECONDS, ACCOUNT_PASSWORD_MAX, ACCOUNT_PASSWORD_MIN, ACCOUNT_SESSION_TTL_SECONDS, type AccountAuthOptions } from './auth-common.ts'
 
 /**
- * Better Auth for accounts (decision 0006): sign-up with a confirmed email address, password sign-in, password
+ * Better Auth for accounts (decision 0010): sign-up with a confirmed email address, password sign-in, password
  * reset by email, and deleting one's own account. A separate instance from the team's: own tables (`user_*`, its copy
  * of each account in `account_logins`, made with SHADE's `accounts` row at sign-up),
  * own cookie (`shade_account.*`), own signing key. Never served over HTTP: SHADE's own user routes (`/api/v1/account/sign-in`,
- * `session` …, routes/account.ts) call the functions below, which answer with SHADE's errors (decision 0006).
+ * `session` …, routes/account.ts) call the functions below, which answer with SHADE's errors (decision 0010).
  * - Accounts can sign in only after confirming their email, and confirming needs the link and the account's password
- *   (decision 0006, pre-account hijacking): the email's link leads to the site's account page with the token
+ *   (decision 0010, pre-account hijacking): the email's link leads to the site's account page with the token
  *   (`confirmationLink`), which posts it with the password to SHADE's own route (`confirmAccountAddress`). Better
  *   Auth's `GET /verify-email` is switched off (`disabledPaths`) and refuses any request that reaches it anyway
  *   (`beforeEmailVerification`), so a mail scanner opening the link, or a stranger who signed up with someone else's
@@ -49,7 +49,7 @@ import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, ACCOUNT_
  *   like an admin's delete, without the address.
  * - Made through `createAccountAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes most of a
  *   second to load, and most of what imports core never signs a user in.
- * - Only Better Auth's core, no plugins (decision 0006; `scripts/architecture/better-auth.test.ts` checks the list and
+ * - Only Better Auth's core, no plugins (decision 0010; `scripts/architecture/better-auth.test.ts` checks the list and
  *   the options above).
  */
 export function accountBetterAuth(options: AccountAuthOptions) {
@@ -87,7 +87,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       deleteUser: {
         enabled: true,
         // What is kept by the account's id goes first, before Better Auth deletes anything (its sessions, password and
-        // account follow, with no transaction): plugins' kv for the user (decision 0018). An erase that fails stops the
+        // account follow, with no transaction): plugins' kv for the user (decision 0017). An erase that fails stops the
         // delete with the account whole, so nothing is left behind that its address no longer finds (review F2).
         beforeDelete: async (user) => {
           await eraseAccountData(options.db, [user.id])
@@ -103,7 +103,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       requireEmailVerification: true,
       minPasswordLength: ACCOUNT_PASSWORD_MIN,
       maxPasswordLength: ACCOUNT_PASSWORD_MAX,
-      // A reset proves the mailbox: every session of the account ends (decision 0006, pre-account hijacking)…
+      // A reset proves the mailbox: every session of the account ends (decision 0010, pre-account hijacking)…
       revokeSessionsOnPasswordReset: true,
       // …and the address is confirmed: the owner of an address someone else signed up with gets in this way.
       onPasswordReset: async ({ user }) => {
@@ -145,7 +145,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          // The accounts limit (decision 0002 point 17): a sign-up past it is refused with the limit's key, so the site can say so.
+          // The accounts limit (decision 0004 point 15): a sign-up past it is refused with the limit's key, so the site can say so.
           // 409, as every limit: Better Auth answers a 403 here with its made-up success for an address already taken.
           // This first check refuses early; it cannot hold its lock until Better Auth inserts the user, so the exact
           // one is when the new account gets its password (`account.create.before`, below).
@@ -169,7 +169,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       },
       session: {
         create: {
-          // Signing in proves the address (decision 0053 point 6.3): contacts confirms its contact and links it to the
+          // Signing in proves the address (decision 0002 point 24.3): contacts confirms its contact and links it to the
           // account (`onAccountSignIn`). Accounts sign in only with a confirmed address; the check stays, should that change.
           after: async (session) => {
             const [user] = await options.db.select({ id: accountLogins.id, email: accountLogins.email, emailVerified: accountLogins.emailVerified }).from(accountLogins).where(eq(accountLogins.id, session.userId))
@@ -203,7 +203,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
   return auth
 }
 
-/** The refusal of a sign-up past the accounts limit (decision 0002 point 17). */
+/** The refusal of a sign-up past the accounts limit (decision 0004 point 15). */
 const accountsLimitReached = () => new APIError('CONFLICT', { message: 'This site takes no new accounts just now.', key: 'limits.errors.accounts', code: 'LIMIT_USERS' })
 
 /**
@@ -235,7 +235,7 @@ const LinkClaims = z.looseObject({ email: z.unknown().optional(), updateTo: z.un
 
 /**
  * Confirms a user's address with the token from the confirmation email and the account's password, then signs
- * them in (decision 0006, pre-account hijacking): the token proves the mailbox, the password that it is the account
+ * them in (decision 0010, pre-account hijacking): the token proves the mailbox, the password that it is the account
  * its owner created. Someone who signed up with another person's address has the password but never the token; the
  * owner has the token but not the stranger's password, and chooses a new one instead (a reset confirms the address
  * and ends every session). A confirmed address only signs in.
@@ -293,9 +293,9 @@ const linkExpired = () => validation({ key: 'accounts.errors.linkExpired' }, 'Th
 const RefusalBody = z.looseObject({ code: z.string().optional() })
 
 /**
- * Better Auth's refusal as SHADE's error (decision 0006): the account API answers with SHADE's codes and keys, never Better
+ * Better Auth's refusal as SHADE's error (decision 0010): the account API answers with SHADE's codes and keys, never Better
  * Auth's. Anything that is not a refusal, Better Auth's own 5xx answers included, is a failure on the server's side: it
- * goes on to the API's error handler, which answers 500 or 503 and records it in the error log (decision 0019).
+ * goes on to the API's error handler, which answers 500 or 503 and records it in the error log (decision 0018).
  */
 function refusalOf(error: unknown): unknown {
   if (!isAPIError(error)) return error
@@ -373,7 +373,7 @@ export async function sendAccountConfirmation(auth: AccountBetterAuth, email: st
   await asShade(() => auth.api.sendVerificationEmail({ body: { email, callbackURL: accountPage(null, siteOrigin) } }))
 }
 
-/** Deletes the signed-in user's own account, confirmed with the password (decision 0018). The answer headers clear the cookie. */
+/** Deletes the signed-in user's own account, confirmed with the password (decision 0017). The answer headers clear the cookie. */
 export async function deleteOwnAccount(auth: AccountBetterAuth, input: AccountPasswordInput, headers: Headers): Promise<{ headers: Headers }> {
   const result = await asShade(() => auth.api.deleteUser({ body: { password: input.password }, headers, returnHeaders: true }))
   return { headers: result.headers }

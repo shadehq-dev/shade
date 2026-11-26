@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id } from './common.ts'
 
 /*
- * Who performs a call (decision 0004: the kernel's own types). Accounts (editors, tokens) and the API build actors;
+ * Who performs a call (decision 0003: the kernel's own types). Accounts (editors, tokens) and the API build actors;
  * permissions check them. Browser-safe: the admin uses these too.
  */
 
@@ -12,10 +12,10 @@ export type TeamRole = z.infer<typeof TeamRole>
 
 /**
  * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
- * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
- * core's own work that no person started (decision 0006 point 14): its schedules, the queue's deliveries, reading the site's
+ * 0011): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
+ * core's own work that no person started (decision 0010 point 16): its schedules, the queue's deliveries, reading the site's
  * addresses, holding exactly `SYSTEM_ACTIONS`; or `program` for one of the client's programs calling the API with its own
- * token (decision 0002 point 14), holding exactly the actions its approved declaration `uses`. No team member ever has the
+ * token (decision 0006 point 2), holding exactly the actions its approved declaration `uses`. No team member ever has the
  * `plugin`, `system` or `program` role, and none of them gets a custom role.
  */
 export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'program'])
@@ -43,7 +43,7 @@ export function teamMemberIdOf(ctx: { actor?: { id: string } | null }): string |
 export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])
 export type Via = z.infer<typeof Via>
 
-/** A custom role's key (decision 0006): `blog-editor`. */
+/** A custom role's key (decision 0010): `blog-editor`. */
 export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 
 /**
@@ -53,7 +53,7 @@ export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use 
 export const CustomRoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$/, 'Use lowercase letters, digits and dashes').min(2).max(81)
 
 /**
- * What a data token may do per collection (decision 0006): `read`, or `write` (also create, update, delete and
+ * What a data token may do per collection (decision 0010): `read`, or `write` (also create, update, delete and
  * publish). Keys are collection slugs.
  */
 export const TokenGrants = z.record(z.string().regex(/^[a-z][a-z0-9-]*$/).max(100), z.enum(['read', 'write']))
@@ -61,9 +61,9 @@ export type TokenGrants = z.infer<typeof TokenGrants>
 
 /**
  * An API token's kind (`api_tokens.kind`): `read` (published content), `build` (a read token that also reports builds),
- * `data` (chosen collections, decision 0006), `automation` (chosen actions on the admin API, decision 0006 point 12),
- * `mcp` (an AI team member's) and `program` (a client program's, decision 0002 point 14). Each is a preset of a
- * surface and the token's own set (decision 0050 point 5, `TOKEN_PRESETS`).
+ * `data` (chosen collections, decision 0010), `automation` (chosen actions on the admin API, decision 0010 point 14),
+ * `mcp` (an AI team member's) and `program` (a client program's, decision 0006 point 2). Each is a preset of a
+ * surface and the token's own set (decision 0010 point 5, `TOKEN_PRESETS`).
  */
 export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'program', 'automation'])
 export type ApiTokenKind = z.infer<typeof ApiTokenKind>
@@ -80,20 +80,20 @@ export const Actor = z.object({
   id: Id,
   role: Role,
   name: z.string(),
-  /** An editor's custom role key (decision 0006): `can` then checks that role's actions instead of the editor's. */
+  /** An editor's custom role key (decision 0010): `can` then checks that role's actions instead of the editor's. */
   customRole: CustomRoleKey.nullish(),
   /**
-   * Set when a team member acts through an API token (decision 0050 point 5): its kind, a preset of what it holds of
+   * Set when a team member acts through an API token (decision 0010 point 5): its kind, a preset of what it holds of
    * its own (`TOKEN_PRESETS`), and the actions chosen for it (a data token's collections, an automation token's
    * actions; empty for the other kinds). It holds what both its member's role and its own set allow, now, so a
    * member's lost right is the token's at once (`decide`).
    */
   token: z.object({ kind: ApiTokenKind, actions: z.array(z.string()) }).optional(),
-  /** Set for a plugin's read models (`pluginReader`, decision 0013): the plugin's own actor, reading only. */
+  /** Set for a plugin's read models (`pluginReader`, decision 0012): the plugin's own actor, reading only. */
   readOnly: z.literal(true).optional(),
-  /** Set for a plugin actor (`role: 'plugin'`, decision 0008): the plugin whose declared `uses` it holds. */
+  /** Set for a plugin actor (`role: 'plugin'`, decision 0011): the plugin whose declared `uses` it holds. */
   plugin: z.string().optional(),
-  /** Set for a program's actor (`role: 'program'`, decision 0002 point 14): the program whose token it is. */
+  /** Set for a program's actor (`role: 'program'`, decision 0006 point 2): the program whose token it is. */
   program: z.string().optional(),
   /** Set for a program's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
   uses: z.array(z.string()).optional()
@@ -101,7 +101,7 @@ export const Actor = z.object({
 export type Actor = z.infer<typeof Actor>
 
 /**
- * The actor a plugin acts as when no editor started its work (decision 0008): its schedules, its public and user routes.
+ * The actor a plugin acts as when no editor started its work (decision 0011): its schedules, its public and user routes.
  * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
  * is what the audit log records.
  */
@@ -110,7 +110,7 @@ export function pluginActor(plugin: string): Actor {
 }
 
 /**
- * The actor a plugin's read models act as (decision 0013): the plugin's own actor, reading only. Behind a read or
+ * The actor a plugin's read models act as (decision 0012): the plugin's own actor, reading only. Behind a read or
  * build token, a read model may read what the plugin's `uses` lists and nothing more: never another plugin's
  * collections (unless shared), and never a write.
  */
@@ -119,7 +119,7 @@ export function pluginReader(plugin: string): Actor {
 }
 
 /**
- * The actor of core's own work that no person started (decision 0006 point 14): `system: <name>` in the audit log
+ * The actor of core's own work that no person started (decision 0010 point 16): `system: <name>` in the audit log
  * (`system: content-delivery.build-hooks.sweep`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
  * background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
  */
@@ -128,7 +128,7 @@ export function systemActor(name: string): Actor {
 }
 
 /**
- * The actor of one of the client's programs, calling the API with its own token (decision 0002 point 14): `program:<name>` in
+ * The actor of one of the client's programs, calling the API with its own token (decision 0006 point 2): `program:<name>` in
  * the audit log. It holds exactly the actions its approved declaration lists in `uses`, never one that stays with
  * admins (`can`). No team member stands behind it, so it is `SYSTEM_ACTOR_ID`, never a row.
  */

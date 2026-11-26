@@ -2,7 +2,7 @@
 import type { PresentMember } from '../../shared/presence.ts'
 
 /**
- * The other team members who have the entry open (decision 0010 point 24): their initials in the editor's header
+ * The other team members who have the entry open (decision 0014 point 11): their initials in the editor's header
  * (`entry-editor.ts`), the name on hover, and every name for a screen reader. Past three, the rest as a count.
  */
 const props = defineProps<{ editor: EntryEditorContext, state: { others: PresentMember[] } }>()

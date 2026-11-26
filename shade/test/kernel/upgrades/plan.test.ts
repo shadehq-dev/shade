@@ -3,7 +3,7 @@ import { upgradePlan, type UpgradeState } from '../../../kernel/upgrades/plan.ts
 
 const entry = (tag: string, when: number) => ({ tag, when })
 
-describe('upgradePlan (decision 0049 point 9.2)', () => {
+describe('upgradePlan (decision 0002 point 9.2)', () => {
   const state = (over: Partial<UpgradeState> = {}): UpgradeState => ({
     plugins: [
       { name: 'shop', version: '1.0.0', shade: '^0.1.0', journal: [entry('0000_shop', 10)] },

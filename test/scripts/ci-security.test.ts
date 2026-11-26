@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { affected, GITLEAKS, HADOLINT, isDockerfile, OSV_SCANNER, SEMGREP, semgrep, TRIVY } from '../../scripts/security-scan.mjs'
 
 /*
- * The CI jobs of decision 0019 (`security`, `changes`, `dependencies`, `code` and `dockerfile` in
+ * The CI jobs of decision 0018 (`security`, `changes`, `dependencies`, `code` and `dockerfile` in
  * .github/workflows/ci.yml, `image` and `scans` in full.yml), read as text: GitHub Actions cannot run them while it is
  * off, so what they must keep is checked here. A job is the block under its two-space key, a step each `- ` at six
  * spaces in it.
@@ -31,7 +31,7 @@ const steps = (file: Workflow, name: string) => job(file, name).split(/^ {6}- /m
 /** A step's command, its folded lines joined as YAML's `>-` joins them. */
 const command = (step: string) => step.slice(step.indexOf('run: >-') + 'run: >-'.length).split('\n').map(line => line.trim()).filter(Boolean).join(' ')
 
-describe('the security CI jobs (decision 0019)', () => {
+describe('the security CI jobs (decision 0018)', () => {
   it('runs gitleaks and Trivy at the versions the local scans pin', () => {
     expect(steps('ci', 'security').filter(step => step.includes(GITLEAKS))).toHaveLength(1)
     expect(steps('full', 'image').filter(step => step.includes(TRIVY))).toHaveLength(2)

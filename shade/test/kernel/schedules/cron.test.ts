@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextRun, parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 
 /*
- * Cron schedules (decision 0010 point 17; plugin platform design §4.8, §8): five fields, the next run through croner
+ * Cron schedules (decision 0013 point 13; plugin platform design §4.8, §8): five fields, the next run through croner
  * 10.0.1 in the schedule's time zone, and the nights the clocks change in Europe/Amsterdam. In 2026 the clocks there
  * jump from 02:00 to 03:00 on 29 March (CET, UTC+1, to CEST, UTC+2) and go back from 03:00 to 02:00 on 25 October.
  */

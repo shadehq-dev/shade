@@ -2,7 +2,7 @@
 import type { TakeDataFactors, TakeDataResult } from '@shadestack/core/schema'
 
 /**
- * Taking a copy of the instance's data (decision 0003 point 10), for every kind: the kind's own words on what the file
+ * Taking a copy of the instance's data (decision 0007 point 10), for every kind: the kind's own words on what the file
  * is (its props and the default slot), then signing in again with the password and a two-factor code or a passkey. The
  * confirmation gives a ticket for five minutes, and a form post with it makes the browser save the file as it streams.
  * Without email set up, the dialog says so and links to the Email screen (every admin is emailed about each copy); an

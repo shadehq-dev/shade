@@ -8,7 +8,7 @@ export const apiTokenKindEnum = pgEnum('api_token_kind', enumValues(ApiTokenKind
 export const teamLinkKindEnum = pgEnum('team_link_kind', ['password', 'email', 'passkey'])
 
 /*
- * Better Auth's tables (decision 0006), under its field names. Better Auth answers "who is this"; roles,
+ * Better Auth's tables (decision 0010), under its field names. Better Auth answers "who is this"; roles,
  * permissions and the audit log stay SHADE's own. Only auth.ts (Better Auth itself) and auth-store.ts write them.
  */
 
@@ -113,7 +113,7 @@ export const teamPasskeys = pgTable('team_passkeys', {
 ])
 
 /**
- * SHADE's own one-time values for the team (decision 0006), never Better Auth's: an emailed link to choose a password
+ * SHADE's own one-time values for the team (decision 0010), never Better Auth's: an emailed link to choose a password
  * (`password`: an invitation or a reset) or to confirm a new address (`email`, with `new_email`), by the SHA-256 of its
  * token; and a session's leave to add a passkey (`passkey`), by the session's id, for five minutes.
  */
@@ -144,9 +144,9 @@ export const apiTokens = pgTable('api_tokens', {
   /** First characters of the raw token, for display. */
   prefix: text('prefix').notNull(),
   kind: apiTokenKindEnum('kind').notNull(),
-  /** A data token's collections and access (decision 0006); `{}` for other kinds. */
+  /** A data token's collections and access (decision 0010); `{}` for other kinds. */
   grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
-  /** A program token's actions (what its approved declaration uses, decision 0002 point 14) or an automation token's (chosen when it is made, decision 0006 point 12); `[]` for other kinds. */
+  /** A program token's actions (what its approved declaration uses, decision 0006 point 2) or an automation token's (chosen when it is made, decision 0010 point 14); `[]` for other kinds. */
   actions: jsonb('actions').$type<string[]>().notNull().default([]),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
@@ -157,7 +157,7 @@ export const apiTokens = pgTable('api_tokens', {
 markSecret(apiTokens, ['tokenHash'])
 
 /**
- * A token's recent calls (decision 0006 point 12): when, the method, the route's pattern (never the path with its ids or
+ * A token's recent calls (decision 0010 point 14): when, the method, the route's pattern (never the path with its ids or
  * its query string), the status, how long it took and the client as a keyed hash (`clientKey`), never the IP. Written in
  * batches (`createTokenRequestLog`), at most `TOKEN_REQUESTS_KEPT` per token, purged by retention (`token-requests`) and
  * gone with the token.

@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
- * The release of core, the SDK and svg (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
+ * The release of core, the SDK and svg (decisions 0012, 0005; `pnpm release:packages`). Publishing needs
  * npm's token, so what is tested is how a package is staged and checked: on a small repository of its own
  * here, and on SHADE's own packages by the dry run (`pnpm release:packages --dry-run`).
  */
@@ -60,7 +60,7 @@ describe('staging a package to publish', () => {
     expect(importedModules(code).sort()).toEqual(['./a', '@x/b/sub', 'c', 'g', 'h'])
   })
 
-  it('publishes built JavaScript with its declarations, never TypeScript source (decision 0020)', () => {
+  it('publishes built JavaScript with its declarations, never TypeScript source (decision 0005)', () => {
     expect(['src/index.ts', 'src/tree.tsx', 'bin/cli.mts'].map(builtPath)).toEqual(['src/index.js', 'src/tree.js', 'bin/cli.mjs'])
     expect(builtExports({
       '.': './src/index.ts',
@@ -87,7 +87,7 @@ describe('staging a package to publish', () => {
     expect([...bare.keys()]).toEqual(['tsx'])
   })
 
-  it('stages the SDK as its folder: core through core\'s package at SHADE\'s exact version, no core file in it (decision 0009)', () => {
+  it('stages the SDK as its folder: core through core\'s package at SHADE\'s exact version, no core file in it (decision 0012)', () => {
     const workspace = workspacePackages(repo)
     const sdk = stagePlan(workspace.find(each => each.manifest.name === '@x/sdk')!, workspace, '0.4.0', 'https://packages.example.org/', repo)
     expect(sdk.problems).toEqual([])
@@ -234,7 +234,7 @@ describe('staging a package to publish', () => {
   })
 })
 
-describe('licences (decision 0020)', () => {
+describe('licences (decision 0005)', () => {
   const shadeRepo = fileURLToPath(new URL('../..', import.meta.url))
   // A workspace of its own: the root, core, the SDK inside it, a package in packages/, an app.
   const licensed = mkdtempSync(join(tmpdir(), 'shade-licence-test-'))
@@ -289,10 +289,10 @@ describe('licences (decision 0020)', () => {
     expect(tarballProblems('@x/svg', packed(good))).toEqual([])
     const { LICENSE: _licence, NOTICE: _notice, ...bare } = good
     expect(tarballProblems('@x/svg', packed({ ...bare, 'package.json': json({ name: '@x/svg', license: 'MIT' }) }))).toEqual([
-      '@x/svg: packed with license MIT, LICENSE missing or not the Apache License and no NOTICE of SHADE\'s, not Apache-2.0 with both (decision 0020)'
+      '@x/svg: packed with license MIT, LICENSE missing or not the Apache License and no NOTICE of SHADE\'s, not Apache-2.0 with both (decision 0005)'
     ])
     expect(tarballProblems('@x/svg', packed({ ...good, 'src/index.ts': '', 'cli.mts': '' }))).toEqual([
-      '@x/svg: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0020)'
+      '@x/svg: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0005)'
     ])
   })
 
@@ -316,7 +316,7 @@ describe('licences (decision 0020)', () => {
   })
 })
 
-describe('publishing (decision 0020: nothing is published by hand)', () => {
+describe('publishing (decision 0005: nothing is published by hand)', () => {
   const actions = { GITHUB_ACTIONS: 'true', NPM_CONFIG_PROVENANCE: 'true', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example.org/' }
 
   it('publishes to npm only from GitHub Actions, with provenance and the run\'s identity token', () => {
@@ -334,7 +334,7 @@ describe('publishing (decision 0020: nothing is published by hand)', () => {
   })
 })
 
-describe('the contracts before a release (decisions 0004 point 15 and 0009 point 6)', () => {
+describe('the contracts before a release (decisions 0003 point 15 and 0012 point 6)', () => {
   const contracts = mkdtempSync(join(tmpdir(), 'shade-release-contracts-'))
   afterAll(() => rmSync(contracts, { recursive: true, force: true }))
   const SDK = '@x/sdk/server'

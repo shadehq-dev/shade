@@ -3,12 +3,12 @@ import type { OutsideService } from '../../../health/shared'
 import type { HealthProblem, PluginHealth } from '../../shared/health'
 
 /**
- * A plugin's health (decision 0010 point 23; plugin platform design §5 item 4), inside its card on the Plugins page.
+ * A plugin's health (decision 0013 point 19; plugin platform design §5 item 4), inside its card on the Plugins page.
  * Admins are often the client, not a developer: a badge with what SHADE checks behind its info icon, and only when
  * something is wrong, what happened in plain words, whether the rest still works and what to do (Restart, Errors, the
  * plugin's developer). The plugin's own note shows beside its check, with when it last answered. Its data comes from
  * the Plugins page (`GET /api/plugins/health`, refreshed with the processes). The hosts SHADE stopped calling for the
- * plugin for a while (`outside`, decision 0019 point 13) are said under it, without making the plugin unhealthy.
+ * plugin for a while (`outside`, decision 0018 point 13) are said under it, without making the plugin unhealthy.
  */
 const props = withDefaults(defineProps<{ health: PluginHealth, outside?: OutsideService[] }>(), { outside: () => [] })
 
@@ -70,7 +70,7 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         </ULink>
       </li>
     </ul>
-    <!-- Warnings never make the plugin unhealthy (decision 0019 point 2): said apart, with the way to them. -->
+    <!-- Warnings never make the plugin unhealthy (decision 0018 point 2): said apart, with the way to them. -->
     <p v-if="health.measured.warnings" class="text-muted" :data-testid="`plugin-warnings-${health.plugin}`">
       {{ t('pluginManager.health.warnings', health.measured.warnings) }}
       <ULink to="/errors?level=warning" class="underline">

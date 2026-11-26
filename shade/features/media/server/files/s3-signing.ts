@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto'
 
 /*
- * AWS Signature Version 4 for S3 (decision 0005 point 13): what `files/s3.ts` signs its four calls with, by `node:crypto` only.
+ * AWS Signature Version 4 for S3 (decision 0008 point 13): what `files/s3.ts` signs its four calls with, by `node:crypto` only.
  * The canonical request, the string to sign, the signing key derived from the secret, the date, the region and the
  * service, and the `Authorization` header. The body's SHA-256 is always sent as `x-amz-content-sha256` (bodies are in
  * memory), so nothing is signed as UNSIGNED-PAYLOAD.

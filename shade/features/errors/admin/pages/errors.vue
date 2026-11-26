@@ -7,9 +7,9 @@ import type { ErrorGroup, ErrorLevel, ErrorStatus, SecurityAlert } from '../../s
 definePageMeta({ can: 'errors.read' })
 
 /**
- * The error log and security alerts (decision 0019): error groups, last seen first, with their source, how often they
+ * The error log and security alerts (decision 0018): error groups, last seen first, with their source, how often they
  * happened over the last 14 days and the latest sample; Resolve, and a resolved group opens again when its error
- * happens again. Below, the deliveries of events that gave up (decision 0051 point 4), each sent again with Resend, and
+ * happens again. Below, the deliveries of events that gave up (decision 0014 point 4), each sent again with Resend, and
  * the security alerts the rules raised. Admins only (`errors.read`); resolving needs
  * `errors.manage`.
  */
@@ -110,7 +110,7 @@ const columns = computed<TableColumn<ErrorGroup>[]>(() => [
     accessorKey: 'message',
     header: t('errors.columns.error'),
     cell: ({ row }) => h('div', { class: 'flex max-w-xl flex-col items-start gap-1 whitespace-normal' }, [
-      // A warning says so; an error is the rest of the list (decision 0019 point 2).
+      // A warning says so; an error is the rest of the list (decision 0018 point 2).
       row.original.level === 'warning' ? h(UBadge, { 'variant': 'subtle', 'color': 'warning', 'size': 'sm', 'data-testid': 'error-level-warning' }, () => t('errors.levels.warning')) : null,
       h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${serverMessage(row.original.message).slice(0, 200)}`),
       row.original.path ? h('span', { class: 'font-mono text-xs text-muted break-all' }, `${row.original.method ?? ''} ${row.original.path}`.trim()) : null,
@@ -180,7 +180,7 @@ const fields = computed(() => {
     [t('errors.fields.lastSeen'), formatDate(group.lastSeenAt)],
     [t('errors.fields.count'), String(group.count)],
     [t('errors.fields.source'), sourceLabel(group.source)],
-    // A browser's text is its own, or anyone's (decision 0019): said so, never taken for SHADE's.
+    // A browser's text is its own, or anyone's (decision 0018): said so, never taken for SHADE's.
     [t('errors.fields.reported'), t(`errors.reported.${group.reported}`)],
     ...(group.plugin ? [[t('errors.fields.plugin'), group.plugin]] : []),
     ...(group.scope ? [[t('errors.fields.scope'), group.scope]] : []),

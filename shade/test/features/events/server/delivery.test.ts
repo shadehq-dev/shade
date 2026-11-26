@@ -12,7 +12,7 @@ import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
 
 /*
- * Delivery (decision 0051 point 4): a durable subscriber's delivery is a job written with the event, run after the
+ * Delivery (decision 0014 point 4): a durable subscriber's delivery is a job written with the event, run after the
  * commit, at least once, retried, recorded and resent; an immediate one runs right after the commit, at most once.
  */
 
@@ -36,7 +36,7 @@ subscribe('probe.parcel.lost', 'probe.claims', async (ctx, event) => {
   await inTransaction(ctx, tx => emitEvent(tx, 'probe.parcel.sent', event.subject, { by: 'claims' }))
 })
 
-describe('delivering events (decision 0051)', () => {
+describe('delivering events (decision 0014)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

@@ -10,7 +10,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-describe('terms acceptance (decision 0055 point 7.11)', () => {
+describe('terms acceptance (decision 0002 point 21.11)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

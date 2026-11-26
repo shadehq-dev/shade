@@ -3,7 +3,7 @@ import { registerActions, registerCollectionActions } from '@shadestack/core/per
 import type { Action, PluginPackageAdmin } from '@shadestack/core/schema'
 
 /**
- * The server packages' admin screens (decision 0007, roadmap 15.3), read from the API once signed in:
+ * The server packages' admin screens (decision 0011, roadmap 15.3), read from the API once signed in:
  * their pages join the router (compiled modules, imported when opened), their actions `useCan()`, their texts the
  * admin's, their stylesheets the page. What else they bring (sidebar entries, collections, widgets…) is read through
  * usePluginContributions, with the development plugins built into the admin (modules/shade-plugins.ts).

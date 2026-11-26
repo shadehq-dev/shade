@@ -7,11 +7,11 @@ import type { MyOrganisation } from '../../shared/organisations'
 definePageMeta({ can: 'private.read' })
 
 /**
- * Accounts (decisions 0006, 0011): switching them on (needs email), and the people who signed up. Per
+ * Accounts (decisions 0010, 0009): switching them on (needs email), and the people who signed up. Per
  * account an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
- * address once used and ends every session; an admin never confirms an address by hand, decision 0006), correct the
+ * address once used and ends every session; an admin never confirms an address by hand, decision 0010), correct the
  * name, sign them out everywhere, or delete the account when someone asks (GDPR). Admins also give and take the
- * account roles plugins declare (decision 0011, `accounts.roles`). Accounts sign up and in on the site's /account
+ * account roles plugins declare (decision 0009, `accounts.roles`). Accounts sign up and in on the site's /account
  * page.
  */
 const { t } = useI18n()
@@ -33,7 +33,7 @@ async function setEnabled(enabled: boolean) {
   }
 }
 
-/** Whether accounts may start organisations of their own from the site (decision 0054); off: only the team does. */
+/** Whether accounts may start organisations of their own from the site (decision 0009); off: only the team does. */
 async function setCreateOrganisations(createOrganisations: boolean) {
   try {
     await $fetch('/api/accounts/settings', { method: 'PUT', body: { createOrganisations } })
@@ -44,7 +44,7 @@ async function setCreateOrganisations(createOrganisations: boolean) {
   }
 }
 
-/** The account whose organisations are open (decision 0054), and those organisations. */
+/** The account whose organisations are open (decision 0009), and those organisations. */
 const withOrganisations = ref<Account | null>(null)
 const accountOrganisations = ref<MyOrganisation[] | null>(null)
 async function showOrganisations(account: Account) {
@@ -100,7 +100,7 @@ async function saveName() {
   }, t('accounts.help.renamed'))
 }
 
-/** The account whose roles are open (decision 0011). */
+/** The account whose roles are open (decision 0009). */
 const withRoles = ref<Account | null>(null)
 const rolesOpen = computed({
   get: () => !!withRoles.value,
