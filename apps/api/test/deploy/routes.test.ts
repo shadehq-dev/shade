@@ -82,6 +82,13 @@ describe('the proxy\'s routes (plan OS1)', () => {
     expect(config.match(/aliasHeadersStrategy: delete/g)).toHaveLength(2)
   })
 
+  it('answers over HTTP/3 on the published port, not the container\'s own', () => {
+    const config = traefikStaticConfig({ email: 'ops@example.com', caServer: 'https://acme-v02.api.letsencrypt.org/directory' })
+    // Only the HTTPS entry point; browsers learn of it from Alt-Svc, which must name 443, not 8443.
+    expect(config.match(/^ {4}http3:$/gm)).toHaveLength(1)
+    expect(config).toMatch(/^ {2}websecure:\n(?: {4}.*\n)*? {4}http3:\n {6}advertisedPort: 443$/m)
+  })
+
   it.skipIf(!docsCheckout())('is shown in the docs exactly as `shade install` writes it', () => {
     const page = readFileSync(join(docsCheckout()!, 'content', '2.run', '2.own-server.md'), 'utf8')
     const blocks = [...page.matchAll(/```yaml\n([\s\S]*?)```/g)].map(match => match[1]!)
