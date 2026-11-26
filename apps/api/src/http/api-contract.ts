@@ -172,17 +172,20 @@ function compareSchema(before: unknown, after: unknown, where: string, side: Sid
   }
 }
 
-function compareVariant(b: Json, a: Json, where: string, side: Side, found: Found): void {
+// Values: one removed breaks both ways; one added is additive.
+function compareValues(b: Json, a: Json, where: string, side: Side, found: Found): void {
   const request = side === 'request'
-  // Values: one removed breaks both ways; one added is additive.
   const [valuesB, valuesA] = [valuesOf(b), valuesOf(a)]
   if (valuesB && valuesA) {
     for (const value of valuesB) if (!valuesA.some(each => same(each, value))) found.breaking.push(`${where}: value ${JSON.stringify(value)} removed`)
     for (const value of valuesA) if (!valuesB.some(each => same(each, value))) found.additive.push(`${where}: value ${JSON.stringify(value)} added`)
   } else if (valuesB) (request ? found.additive : found.breaking).push(`${where}: no longer limited to ${valuesB.map(value => JSON.stringify(value)).join(', ')}`)
   else if (valuesA) (request ? found.breaking : found.additive).push(`${where}: now limited to ${valuesA.map(value => JSON.stringify(value)).join(', ')}`)
+}
 
-  // Limits: tighter breaks a request; an answer's limits are recorded.
+// Limits: tighter breaks a request; an answer's limits are recorded.
+function compareLimits(b: Json, a: Json, where: string, side: Side, found: Found): void {
+  const request = side === 'request'
   const limit = (key: string, tighter: boolean, loosened: boolean) => {
     if (tighter) (request ? found.breaking : found.additive).push(`${where}: ${key} ${b[key] === undefined ? `added: ${String(a[key])}` : `tightened from ${String(b[key])} to ${String(a[key])}`}`)
     else if (loosened) found.additive.push(`${where}: ${key} ${a[key] === undefined ? `removed (was ${String(b[key])})` : `loosened from ${String(b[key])} to ${String(a[key])}`}`)
@@ -199,9 +202,14 @@ function compareVariant(b: Json, a: Json, where: string, side: Side, found: Foun
     if (same(b[key], a[key])) continue
     limit(key, a[key] !== undefined, a[key] === undefined)
   }
-  if (!same(b.default, a.default)) found.additive.push(`${where}: default ${b.default === undefined ? 'added' : a.default === undefined ? 'removed' : 'changed'}`)
+}
 
-  // Fields.
+function compareDefault(b: Json, a: Json, where: string, found: Found): void {
+  if (!same(b.default, a.default)) found.additive.push(`${where}: default ${b.default === undefined ? 'added' : a.default === undefined ? 'removed' : 'changed'}`)
+}
+
+function compareFields(b: Json, a: Json, where: string, side: Side, found: Found): void {
+  const request = side === 'request'
   const propsB = isObject(b.properties) ? b.properties : {}
   const propsA = isObject(a.properties) ? a.properties : {}
   const requiredB = new Set(Array.isArray(b.required) ? b.required as string[] : [])
@@ -224,7 +232,11 @@ function compareVariant(b: Json, a: Json, where: string, side: Side, found: Foun
     if (request && requiredA.has(name)) found.breaking.push(`${field}: a required request field added`)
     else found.additive.push(`${field}: ${request ? 'an optional request field added' : 'a response field added'}`)
   }
-  // Other fields: `false` where they were allowed narrows a request.
+}
+
+// Other fields: `false` where they were allowed narrows a request.
+function compareOtherFields(b: Json, a: Json, where: string, side: Side, found: Found): void {
+  const request = side === 'request'
   if (!same(b.additionalProperties, a.additionalProperties)) {
     const [x, y] = [b.additionalProperties, a.additionalProperties]
     if (isObject(x) && isObject(y)) compareSchema(x, y, `${where}.*`, side, found)
@@ -233,10 +245,21 @@ function compareVariant(b: Json, a: Json, where: string, side: Side, found: Foun
   }
   if (b.items !== undefined || a.items !== undefined) compareSchema(b.items ?? {}, a.items ?? {}, `${where}[]`, side, found)
   if (b.propertyNames !== undefined || a.propertyNames !== undefined) compareSchema(b.propertyNames ?? {}, a.propertyNames ?? {}, `${where} (keys)`, side, found)
+}
 
-  // Anything this has no rule for is recorded, never passed unseen.
+// Anything this has no rule for is recorded, never passed unseen.
+function compareUnhandled(b: Json, a: Json, where: string, found: Found): void {
   const rest = (schema: Json) => Object.fromEntries(Object.entries(schema).filter(([key]) => !HANDLED.has(key)))
   if (!same(rest(b), rest(a))) found.additive.push(`${where}: changed`)
+}
+
+function compareVariant(b: Json, a: Json, where: string, side: Side, found: Found): void {
+  compareValues(b, a, where, side, found)
+  compareLimits(b, a, where, side, found)
+  compareDefault(b, a, where, found)
+  compareFields(b, a, where, side, found)
+  compareOtherFields(b, a, where, side, found)
+  compareUnhandled(b, a, where, found)
 }
 
 function compareOperation(key: string, b: ContractOperation, a: ContractOperation, found: Found): void {
