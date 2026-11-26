@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { CollectionConfig } from '../../shared'
 import type { ValidationIssue } from '../../../../kernel/common'
-import type { FieldTranslating } from '../composables/useFieldIssues'
 
 /**
  * Form for a collection entry, generated from the collection's fields (FieldForm, a FieldRenderer per field).
