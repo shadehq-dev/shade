@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -169,6 +170,26 @@ describe('core previews (C14)', () => {
     expect((await listSetPreviewShares(forPlugin(eva, 'entry-probe'), 'set')).every(listed => listed.revokedAt)).toBe(true)
     const revokes = (await listAudit(system(), { action: 'content.preview.revoke' })).items
     expect(revokes.map(entry => [entry.targetType, entry.targetId])).toEqual([['entry-probe', 'set'], ['entry-probe', 'set']])
+  })
+
+  it('makes links for a person signed in: an admin, an editor, a custom role; never the AI, a token, a plugin or core\'s own work', async () => {
+    const post = await createEntry(eva, POSTS, { data: { title: 'Who may show it', slug: 'who', date: '2026-12-01' } })
+    const make = (actor: ServiceContext['actor']) => createEntryPreview(context(actor), POSTS, post.id, {}).then(() => 'made', (error: { code?: string }) => error.code)
+    setCustomRoles([{ key: 'previewer', actions: ['content.read', `collections.${POSTS}.read`] }])
+    try {
+      expect(await make({ id: evaId, role: 'admin', name: 'Eva' })).toBe('made')
+      expect(await make({ id: evaId, role: 'editor', name: 'Eva' })).toBe('made')
+      expect(await make({ id: evaId, role: 'editor', name: 'Eva', customRole: 'previewer' })).toBe('made')
+      expect(await make({ id: evaId, role: 'ai', name: 'Assistant' })).toBe('FORBIDDEN')
+      for (const kind of ['read', 'automation', 'data'] as const) {
+        expect(await make({ id: evaId, role: 'admin', name: 'Eva', token: { kind, actions: ['content.read', `collections.${POSTS}.read`] } }), kind).toBe('FORBIDDEN')
+      }
+      expect(await make({ id: evaId, role: 'ai', name: 'Assistant', token: { kind: 'mcp', actions: [] } })).toBe('FORBIDDEN')
+      expect(await make({ id: 'entry-probe', role: 'plugin', name: 'entry-probe', plugin: 'entry-probe' })).toBe('FORBIDDEN')
+      expect(await make({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'retention' })).toBe('FORBIDDEN')
+    } finally {
+      setCustomRoles([])
+    }
   })
 
   it('needs a frontend with a preview route, a collection with a public API and a saved version', async () => {

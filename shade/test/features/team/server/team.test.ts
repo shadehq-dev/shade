@@ -311,6 +311,18 @@ describe('team service', () => {
     expect(JSON.stringify(audit.items)).not.toContain(PASSWORD)
   })
 
+  it('opens no session for an AI team member, even with a password left in place, and does for the other roles', async () => {
+    const ed = await create('ed@example.com', 'editor')
+    await create('ann@example.com', 'admin')
+    expect((await signIn('ann@example.com')).teamMember.role).toBe('admin')
+    // `updateTeamMember` removes the password; set by hand, the session itself is still refused.
+    await test.db.update(tables.teamMembers).set({ role: 'ai' }).where(eq(tables.teamMembers.id, ed.id))
+    await expect(signIn('ed@example.com')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect(await sessionsOf(ed.id)).toHaveLength(0)
+    await test.db.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, ed.id))
+    expect((await signIn('ed@example.com')).teamMember.role).toBe('editor')
+  })
+
   it('ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it', async () => {
     await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')

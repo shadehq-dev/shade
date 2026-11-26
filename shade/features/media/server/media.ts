@@ -11,7 +11,7 @@ import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } 
 import { createVariants, cropImage, isAnimated, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg.ts'
 import { sniffPlayable } from './sniff.ts'
-import { assertCan } from '../../../kernel/permissions.ts'
+import { assertCan, can } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
@@ -442,8 +442,9 @@ export async function importMedia(ctx: ServiceContext, item: { id: string, filen
 /**
  * Updates alt text (also in other languages), focal point or display filename.
  * - Permission: `media.update`. NOT_FOUND. Validate with `UpdateMediaInput`.
- * - **ai role may only change `alt`**: if `ctx.actor.role === 'ai'` and `focal` or `filename` is present,
- *   throw FORBIDDEN (do not silently drop fields).
+ * - **The AI changes alt text only** (the step `media.edit`, decision 0010 point 15): `focal` or `filename` from
+ *   anyone without the step is FORBIDDEN (not silently dropped), and their alt text on an item published content uses
+ *   a CONFLICT.
  * - Changing alt or focal affects the live site: request a rebuild when the item is used by published
  *   content (see `getMediaUsage`).
  * - `translations`: codes must be the site's other languages (VALIDATION); given languages are replaced, an empty
@@ -453,8 +454,7 @@ export async function importMedia(ctx: ServiceContext, item: { id: string, filen
 export async function updateMedia(ctx: ServiceContext, id: string, input: z.input<typeof UpdateMediaInput>): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
   const changes = parseInput(UpdateMediaInput, input)
-  const byAi = ctx.actor.role === 'ai'
-  if (byAi && (changes.focal !== undefined || changes.filename !== undefined)) {
+  if ((changes.focal !== undefined || changes.filename !== undefined) && !can(ctx.actor, 'media.edit')) {
     throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI team members may only change alt text')
   }
   if (changes.translations) {
@@ -472,7 +472,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
     // rest (shade-docs: content/3.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
     // Checked with the item locked: a publish that uses it holds it (`FOR KEY SHARE`), so this waits and then sees it live.
-    if (byAi && (await usageOf(tx, before.id)).some(use => use.in.includes('published'))) {
+    if (!can(ctx.actor, 'media.edit') && (await usageOf(tx, before.id)).some(use => use.in.includes('published'))) {
       throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI team members may describe images that are not published yet.')
     }
     const set: Partial<MediaRow> = {}
@@ -534,7 +534,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
  */
 export async function replaceMedia(ctx: ServiceContext, id: string, file: UploadedFile): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
-  if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
+  if (!can(ctx.actor, 'media.edit')) throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const row = await findRow(ctx.db, id)
   const filename = sanitizeFilename(file.filename)
   const playable = sniffPlayable(file.data)
@@ -562,7 +562,7 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
  */
 export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<typeof CropMediaInput>): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
-  if (ctx.actor.role === 'ai') throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
+  if (!can(ctx.actor, 'media.edit')) throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const crop = parseInput(CropMediaInput, input)
   const row = await findRow(ctx.db, id)
   if (!row.mime.startsWith('image/') || row.mime === 'image/gif' || row.mime === SVG_MIME) throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)')

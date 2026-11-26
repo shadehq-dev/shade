@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { recordAudit } from '../../audit/server/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { can } from '../../../kernel/permissions.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { endPasskeyAddition } from './passkey-addition.ts'
@@ -155,7 +156,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     const claims = source.oauth?.profile ?? {}
     if (!provider || oidcAddressProblem(provider, claims, oidc!.domains) || typeof id !== 'string') return refused
     const [member] = await db.select({ email: teamMembers.email, active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, id))
-    if (!member?.active || member.role === 'ai' || member.email.toLowerCase() !== oidcEmail(claims)) return refused
+    if (!member?.active || !can({ role: member.role }, 'team.sign-in') || member.email.toLowerCase() !== oidcEmail(claims)) return refused
   }
 
   // APP_SECRET signs the session cookie; it and APP_SECRET_PREVIOUS open two-factor secrets (decision 0007 point 12).
@@ -254,10 +255,10 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         create: {
           before: async (session, context) => {
             const [teamMember] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
-            if (!teamMember?.active || teamMember.role === 'ai') throw signInRefused()
+            if (!teamMember?.active || !can({ role: teamMember.role }, 'team.sign-in')) throw signInRefused()
             // SHADE_OIDC_REQUIRED (decision 0009 point 10): team members other than admins sign in through a provider
             // only. A session re-issued for someone signed in already (a password change) is not a sign-in.
-            if (oidc?.required && teamMember.role !== 'admin' && !context?.path?.startsWith('/callback/') && !context?.context.session) {
+            if (oidc?.required && !can({ role: teamMember.role }, 'team.sign-in.without-provider') && !context?.path?.startsWith('/callback/') && !context?.context.session) {
               throw new APIError('UNAUTHORIZED', { message: 'Sign in through the identity provider', key: 'team.errors.signInThroughProvider', code: 'SHADE_PROVIDER_REQUIRED' })
             }
           },

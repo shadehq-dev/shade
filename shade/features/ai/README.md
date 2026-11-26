@@ -18,7 +18,8 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - `shade/features/ai/server/ai-changes.ts`: `listAiChanges` (versions of every collection the reader may read that
   an AI account wrote, as entries recorded when saving them (`writtenByAi`, table `entry_ai_versions`); `pendingOnly`,
   `collection`, `entryId`, `previousVersionId`) and `revertAiChange` (restores the version before, through the collection service, based on the
-  change itself; only an AI-written version that is still the latest, CONFLICT otherwise; the collection is
+  change itself; only an AI-written version that is still the latest, CONFLICT otherwise; never by the AI, the step
+  `ai.changes.revert` (class `never-ai`) beside the entry's update; the collection is
   required). The
   shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/content-delivery/shared/ai-changes.ts`,
   shared with the admin's screen.

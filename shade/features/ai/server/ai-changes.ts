@@ -138,7 +138,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
 export async function revertAiChange(ctx: ServiceContext, versionId: string, query: z.input<typeof RevertAiChangeQuery>): Promise<{ versionId: string }> {
   const { collection } = parseInput(RevertAiChangeQuery, query)
   assertCan(ctx.actor, `collections.${collection}.update` as never)
-  if (ctx.actor!.role === 'ai') throw forbidden({ key: 'ai.errors.aiCannotRevert' }, 'AI team members cannot revert AI changes')
+  if (!can(ctx.actor, 'ai.changes.revert')) throw forbidden({ key: 'ai.errors.aiCannotRevert' }, 'AI team members cannot revert AI changes')
   const model = readable(ctx, collection)[0]
   if (!model) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const parts = partsOf(model)

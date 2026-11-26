@@ -141,7 +141,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 
 Facts the guide used to give, kept here for developers.
 
-- Permissions: the `ai` limit (alt text only) is enforced in `updateMedia`, which refuses with FORBIDDEN rather than
+- Permissions: the `ai` limit (alt text only) is the step `media.edit` (class `never-ai`, `CORE_STEPS`), asked with `can()` in
+  `updateMedia`, `replaceMedia` and `cropMedia`; `updateMedia` refuses with FORBIDDEN rather than
   ignoring a focal point or name, and with CONFLICT `media.errors.liveAltText` on an image published content uses
   (checked with the item locked, so a publish under way is waited for); `media.upload` and `media.delete` are class `never-ai`, so the AI's
   ceiling refuses them; the read-scope API token used by site builds reads media

@@ -106,7 +106,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `server/previews.sql.ts` (`preview_shares`: share links, never their token; an entry's by `collection`, `entry_id`
   and `version_id`, a set's by `plugin` and `subject`), `server/preview-sets.ts` (who gives version sets: the manifest's
   `previewSets`, registered by `server/manifest.ts`), `server/previews.ts`:
-  - `createEntryPreview` (a signed-in admin or editor with `content.read` and the read action of the entry; a
+  - `createEntryPreview` (a team member signed in with `content.read`, the step `content.preview.make` (never the AI or a
+    token) and the read action of the entry; a
     collection with a public API and drafts) signs core's token
     (`PreviewTokens.signCore`, preview part) for `<origin><previewPath>?token=…`: 10 minutes, or `shareHours` (1 to
     168) for a share link kept in `preview_shares`. Audited as `content.preview`.

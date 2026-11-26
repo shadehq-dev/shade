@@ -289,6 +289,24 @@ describe('media service', () => {
     await expectCode(deleteMedia(as(ai), media.id), 'FORBIDDEN')
   })
 
+  it('keeps the AI, by its MCP token too, to alt text: a focal point, a name, a replaced or cropped file are a person\'s', async () => {
+    const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const media = await uploadMedia(admin(), { filename: 'a.jpg', data: await photo(40, 40) })
+    for (const actor of [{ id: ai.id, role: 'ai', name: ai.name }, { id: ai.id, role: 'ai', name: ai.name, token: { kind: 'mcp', actions: [] } }] satisfies ServiceContext['actor'][]) {
+      const bot = context(actor)
+      await expect(updateMedia(bot, media.id, { focal: { x: 0.2, y: 0.8 } })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'media.errors.aiAccountsAltOnly' })
+      await expect(updateMedia(bot, media.id, { filename: 'b.jpg' })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'media.errors.aiAccountsAltOnly' })
+      await expect(replaceMedia(bot, media.id, { filename: 'b.jpg', data: await photo(20, 20) })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'media.errors.aiClientsAltOnly' })
+      await expect(cropMedia(bot, media.id, { x: 0, y: 0, width: 0.5, height: 0.5 })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'media.errors.aiClientsAltOnly' })
+      expect((await updateMedia(bot, media.id, { alt: 'A green square' })).alt).toBe('A green square')
+    }
+    // Anyone else holding `media.update` may: an editor, and an editor's automation token.
+    const editor = await createTeamMember(admin(), { email: 'eva@example.com', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+    expect((await updateMedia(as(editor), media.id, { focal: { x: 0.2, y: 0.8 } })).focal).toEqual({ x: 0.2, y: 0.8 })
+    const token = context({ id: editor.id, role: 'editor', name: editor.name, token: { kind: 'automation', actions: ['media.update'] } })
+    expect((await cropMedia(token, media.id, { x: 0, y: 0, width: 0.5, height: 0.5 })).width).toBe(20)
+  })
+
   it('refuses an AI\'s alt text on an image a person put live while it was being checked (concurrency pass)', async () => {
     const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const media = await uploadMedia(admin(), { filename: 'hero.jpg', data: await photo(40, 40) })

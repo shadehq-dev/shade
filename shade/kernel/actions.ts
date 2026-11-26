@@ -190,6 +190,31 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
 }
 
 /**
+ * Steps (decision 0010 point 4): parts of what someone does that only a ceiling limits. Every principal holds them but
+ * core's own work, which holds exactly `SYSTEM_ACTIONS`; no role, token or `uses` grants them, so they are not
+ * registered actions (`listActions`, the Roles screen) and nobody chooses them. A step is checked beside the action
+ * of what it is part of, which the grants decide.
+ * - `team.sign-in`: signing in to the admin, by any way; never an AI team member, which works through MCP only.
+ * - `team.sign-in.without-provider`: signing in without the identity provider where it is required (decision 0009 point 10.7).
+ * - `content.preview.make`: making a preview link of entries (with `content.read`), as a person signed in.
+ * - `ai.changes.revert`: undoing an AI change (with the entry's update): a person's decision.
+ * - `media.edit`: changing an item beyond its alt texts (with `media.update`): its focal point, its name, its file; and
+ *   the alt texts of an item published content uses, which reach the site without anyone publishing them.
+ */
+export const CORE_STEPS = {
+  'team.sign-in': ['in-person', 'never-ai'],
+  'team.sign-in.without-provider': ['admin', 'in-person'],
+  'content.preview.make': ['in-person', 'never-ai'],
+  'ai.changes.revert': ['never-ai'],
+  'media.edit': ['never-ai']
+} as const satisfies Readonly<Record<string, readonly ActionClass[]>>
+
+export type CoreStep = keyof typeof CORE_STEPS
+
+/** Whether `action` is one of core's steps (`CORE_STEPS`). */
+export const isStep = (action: string): action is CoreStep => Object.hasOwn(CORE_STEPS, action)
+
+/**
  * Registry of every action name, core and module. Modules add theirs by declaration merging, next to
  * the runtime registration in their manifest (`permissions.actions`):
  *
@@ -204,7 +229,7 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
  * `can(actor, 'appointments.raed')` then fails to compile anywhere the module is imported.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface ActionRegistry extends Record<CoreAction, true> {}
+export interface ActionRegistry extends Record<CoreAction | CoreStep, true> {}
 
 /** Any registered action name (core + augmented module actions). */
 export type Action = keyof ActionRegistry & string

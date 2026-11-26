@@ -1,9 +1,9 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
-import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
+import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, CORE_STEPS, type Action, type CoreStep } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entriesConditionOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
-import { pluginActor, systemActor } from '../../kernel/actor.ts'
+import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
 import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
 // Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
@@ -556,5 +556,54 @@ describe('conditions on any grant, and the built-in roles (decision 0010 points 
     expect(builtInGrantsOf('editor')).toContain('shop.orders.read')
     expect(builtInGrantsOf('editor')).not.toContain('settings.update')
     expect(builtInGrantsOf('ai')).toEqual([...builtInGrantsOf('ai')].sort())
+  })
+})
+
+describe('steps: what only a ceiling limits (decision 0010 point 4)', () => {
+  afterEach(() => resetPermissions())
+
+  /** Every kind of principal, with each kind of token on the members that may have one. */
+  const principals: [string, Actor][] = [
+    ['admin', actor('admin')],
+    ['editor', actor('editor')],
+    ['custom role granting nothing', { ...actor('editor'), customRole: 'grants-nothing' }],
+    ['ai', actor('ai')],
+    ...(['read', 'build', 'data', 'automation'] as const).flatMap(kind => (['admin', 'editor'] as const).map((role): [string, Actor] => [`${role}'s ${kind} token`, { ...actor(role), token: { kind, actions: [] } }])),
+    ['ai\'s mcp token', { ...actor('ai'), token: { kind: 'mcp', actions: [] } }],
+    ['plugin', pluginActor('shop')],
+    ['program', programActor('sync', [])],
+    ['core\'s own work', systemActor('retention')]
+  ]
+
+  /** What the hand-written checks the steps replaced allowed, each as it read the actor. */
+  const before: Record<CoreStep, (who: Actor) => boolean> = {
+    // auth.ts: an active team member who isn't an AI account; and, where the provider is required, an admin.
+    'team.sign-in': who => !who.token && (who.role === 'admin' || who.role === 'editor'),
+    'team.sign-in.without-provider': who => !who.token && who.role === 'admin',
+    // previews.ts: an admin or an editor, signed in, no token.
+    'content.preview.make': who => (who.role === 'admin' || who.role === 'editor') && !who.token,
+    // ai-changes.ts and media.ts: anyone but an AI team member (core's own work holds neither update).
+    'ai.changes.revert': who => who.role !== 'ai' && who.role !== 'system',
+    'media.edit': who => who.role !== 'ai' && who.role !== 'system'
+  }
+
+  it.each(Object.keys(CORE_STEPS) as CoreStep[])('decides %s as the check it replaced did, for every principal and token', (step) => {
+    for (const [name, who] of principals) expect(can(who, step), name).toBe(before[step](who))
+  })
+
+  it('refuses a step by its ceiling, never for a missing grant, and core\'s own work for holding only its own set', () => {
+    expect(decide(actor('ai'), 'media.edit')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
+    expect(decide(actor('editor'), 'team.sign-in.without-provider')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin' })
+    expect(decide({ ...actor('editor'), token: { kind: 'automation', actions: [] } }, 'content.preview.make')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
+    expect(decide(systemActor('retention'), 'media.edit')).toEqual({ allowed: false, reason: 'not-granted' })
+  })
+
+  it('keeps steps out of the actions anyone is granted: not listed, not a role\'s, not a plugin\'s', () => {
+    for (const step of Object.keys(CORE_STEPS)) {
+      expect(listActions(), step).not.toContain(step)
+      expect(builtInGrantsOf('admin'), step).not.toContain(step)
+      expect(classesOf(step), step).toEqual(CORE_STEPS[step as CoreStep])
+      expect(() => setPluginGrants('shop', [step]), step).toThrow()
+    }
   })
 })

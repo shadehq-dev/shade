@@ -46,12 +46,14 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
   return ctx.previews
 }
 
-/** The team member making a link: an admin or an editor, signed in (no token, plugin or program). */
+/**
+ * The team member making a link: one who reads content, as a person signed in (the step `content.preview.make`: no
+ * AI team member, token, plugin or program; core's own work is nobody's).
+ */
 function makerOf(ctx: ServiceContext): string {
   assertCan(ctx.actor, 'content.read')
   const id = teamMemberIdOf(ctx)
-  const actor = ctx.actor
-  if (!id || !actor || (actor.role !== 'admin' && actor.role !== 'editor') || actor.token) throw forbidden()
+  if (!id || !can(ctx.actor, 'content.preview.make')) throw forbidden()
   return id
 }
 
