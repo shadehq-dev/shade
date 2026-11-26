@@ -112,6 +112,14 @@ had to pick which lists its actions go on, and the four new official plugins of 
    verb (publish and delete are `never-ai`) and its definition's `classes` (the forms collection's `never-plugin` went with core's forms, batch E3a), a plugin's in
    `permissions.actions` (`{ '<action>': [<classes>] }`). The type refuses a core action without classes, the loader a
    plugin's, and a test checks that the classes give exactly what the lists gave.
+
+   A **step** is part of what someone does that only a ceiling limits (`CORE_STEPS`, `kernel/actions.ts`): every
+   principal holds it but core's own work, no grant gives or takes it, and it is checked with `can()` beside the action
+   of what it is part of. Core's are signing in at all (`team.sign-in`: never the AI) and without the identity provider
+   where it is required (`team.sign-in.without-provider`: admins), making a preview link (`content.preview.make`: a
+   person signed in, never the AI or a token), undoing an AI change (`ai.changes.revert`) and changing a media item
+   beyond the alt texts of one that is not live (`media.edit`), both never the AI. They replaced the role checks written
+   by hand in those services.
 5. **Tokens are their member's grants intersected with the token's own.** A token has its own grant set (a list of
    actions, with collection grants as actions) and a **surface** (which API accepts it: content, data, admin, MCP).
    The six kinds stay as stored names and become presets (`TOKEN_PRESETS`), so the surface follows from the kind and is

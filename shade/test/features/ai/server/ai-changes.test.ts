@@ -53,6 +53,18 @@ describe('AI changes', () => {
     expect((await listAiChanges(admin(), { pendingOnly: 'false' })).items).toMatchObject([{ versionId: aiVersion.id, isLatest: false }])
   })
 
+  it('leaves undoing an AI change to a person: never the AI or its MCP token, but an editor and their automation token', async () => {
+    const post = await createEntry(admin(), POSTS, { data: { title: 'Door een mens', slug: 'door-een-mens' } })
+    const aiEdit = await saveEntry(asAi(), POSTS, post.id, { data: { ...post.data, title: 'Door de AI' }, baseVersionId: post.meta.latestVersionId })
+    const refusal = { code: 'FORBIDDEN', key: 'ai.errors.aiCannotRevert' }
+    await expect(revertAiChange(asAi(), aiEdit.meta.latestVersionId!, { collection: POSTS })).rejects.toMatchObject(refusal)
+    await expect(revertAiChange(context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'mcp', actions: [] } }), aiEdit.meta.latestVersionId!, { collection: POSTS })).rejects.toMatchObject(refusal)
+    const editor = await createTeamMember(admin(), { email: 'eva@example.com', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
+    const token = context({ id: editor.id, role: 'editor', name: editor.name, token: { kind: 'automation', actions: [`collections.${POSTS}.read`, `collections.${POSTS}.update`] } })
+    await revertAiChange(token, aiEdit.meta.latestVersionId!, { collection: POSTS })
+    expect((await getEntry(admin(), POSTS, post.id)).data.title).toBe('Door een mens')
+  })
+
   it('cannot revert a page the AI created', async () => {
     const page = await createPage(asAi(), { title: 'Van de AI', slug: 'van-de-ai' })
     const [change] = (await listAiChanges(admin(), {})).items

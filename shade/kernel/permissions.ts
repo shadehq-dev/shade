@@ -1,7 +1,7 @@
 // Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
 import type { Actor, ApiTokenKind, GrantableRole, Role } from './actor.ts'
-import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action, type ActionClass, type CoreAction, type PluginActionName } from './actions.ts'
+import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, CORE_STEPS, isStep, type Action, type ActionClass, type CoreAction, type PluginActionName } from './actions.ts'
 import { forbidden, permissionRefused, unauthorized } from './errors.ts'
 import { isAvailable } from './plugins/switch.ts'
 
@@ -100,11 +100,12 @@ const pluginClasses = new Map<string, readonly ActionClass[]>()
 
 /**
  * The classes of an action: core's (`CORE_ACTION_CLASSES`), a plugin's as its manifest declares them, or a
- * collection's: its verb's, and those its definition adds once it is registered. An unknown action has none, and is
- * refused for being unknown (`decide`).
+ * collection's: its verb's, and those its definition adds once it is registered; a step's (`CORE_STEPS`). An unknown
+ * action has none, and is refused for being unknown (`decide`).
  */
 export function classesOf(action: string): readonly ActionClass[] {
   if (Object.hasOwn(CORE_ACTION_CLASSES, action)) return CORE_ACTION_CLASSES[action as CoreAction]
+  if (isStep(action)) return CORE_STEPS[action]
   const collection = COLLECTION_ACTION.exec(action)
   if (collection) return [...COLLECTION_VERB_CLASSES[collection[2]!] ?? [], ...collectionClasses.get(collection[1]!) ?? []]
   return pluginClasses.get(action) ?? []
@@ -572,9 +573,11 @@ function holdersOf(actor: DecidingActor): Holder[] {
  * point 16); a plugin's actor its manifest's `uses` (decision 0011), reading only for its read models (decision 0012); a
  * program its declaration's `uses` (decision 0006 point 2); a token its own set (`TOKEN_PRESETS`; `build.report` only
  * a build token's, which nothing else ever holds) and then its member's role; a team member their role's: a custom
- * role's exactly (an unknown one none), else the built-in role's.
+ * role's exactly (an unknown one none), else the built-in role's. Every principal but core's own work holds a step
+ * (`CORE_STEPS`), whatever its token's own set: only the step's ceiling limits it.
  */
 function holds(actor: DecidingActor, action: string): boolean {
+  if (isStep(action)) return actor.role !== 'system'
   if (actor.role === 'system') {
     const collection = COLLECTION_ACTION.exec(action)
     return collection ? SYSTEM_COLLECTION_VERBS.has(collection[2]!) : (SYSTEM_ACTIONS as readonly string[]).includes(action)
@@ -599,7 +602,7 @@ function holds(actor: DecidingActor, action: string): boolean {
  */
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
   if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
-  if (!registered.has(action)) return { allowed: false, reason: 'not-granted' }
+  if (!registered.has(action) && !isStep(action)) return { allowed: false, reason: 'not-granted' }
   for (const holder of holdersOf(actor)) {
     const refused = ceilingOf(holder, action)
     if (refused) return { allowed: false, reason: 'ceiling', class: refused }
