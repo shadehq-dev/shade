@@ -64,7 +64,21 @@ export function parseManifest(source: string): FeatureManifest | string {
  */
 export function featureFindings(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS): string[] {
   const found = new Set<string>()
-  const manifests = new Map<string, FeatureManifest>()
+  const manifests = readManifests(graph, read, parts, found)
+  manifestFindings(manifests, parts, found)
+  needsFindings(graph, manifests, parts, found)
+  const owners = tableOwners(graph, read)
+  tableFindings(manifests, owners, parts, found)
+  referenceableFindings(graph, read, manifests, owners, parts, found)
+  return [...found].sort()
+}
+
+type Manifests = Map<string, FeatureManifest>
+type Owners = ReturnType<typeof tableOwners>
+
+/** Every part's manifest that can be read; a missing or unreadable one goes into `found`. */
+function readManifests(graph: Graph, read: (file: string) => string, parts: Record<string, Part>, found: Set<string>): Manifests {
+  const manifests: Manifests = new Map()
   const files = new Set(graph.files)
   for (const name of Object.keys(parts)) {
     if (!hasManifest(name, parts)) continue
@@ -77,6 +91,11 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
     if (typeof manifest === 'string') found.add(`${path}: ${manifest}`)
     else manifests.set(name, manifest)
   }
+  return manifests
+}
+
+/** What a manifest gets wrong on its own: needs that are no feature or itself, referenceable tables it doesn't list. */
+function manifestFindings(manifests: Manifests, parts: Record<string, Part>, found: Set<string>): void {
   for (const [name, manifest] of manifests) {
     const path = manifestPath(name, parts)
     for (const need of manifest.needs) {
@@ -85,8 +104,10 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
     }
     for (const table of manifest.referenceable) if (!manifest.tables.includes(table)) found.add(`${path}: "${table}" is referenceable but not in tables`)
   }
+}
 
-  // needs: the front doors a feature imports (the door check makes every import of another part one).
+/** needs: the front doors a feature imports (the door check makes every import of another part one), both ways. */
+function needsFindings(graph: Graph, manifests: Manifests, parts: Record<string, Part>, found: Set<string>): void {
   const imported = new Map<string, Set<string>>()
   for (const edge of graph.imports) {
     const from = partOf(edge.from), to = partOf(edge.to)
@@ -99,9 +120,10 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
       if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name, parts)}: lists "${need}" in needs but imports none of its front doors`)
     }
   }
+}
 
-  // tables: declared in the part's *.sql.ts files, or given to it.
-  const owners = tableOwners(graph, read)
+/** tables: declared in the part's *.sql.ts files, or given to it, both ways. */
+function tableFindings(manifests: Manifests, owners: Owners, parts: Record<string, Part>, found: Set<string>): void {
   const owned = new Map<string, Set<string>>()
   for (const [table, { part }] of owners) (owned.get(part) ?? owned.set(part, new Set()).get(part)!).add(table)
   for (const [name, manifest] of manifests) {
@@ -109,8 +131,10 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
     for (const table of owned.get(name) ?? []) if (!manifest.tables.includes(table)) found.add(`${path}: owns the table "${table}" but does not list it in tables`)
     for (const table of manifest.tables) if (!owned.get(name)?.has(table)) found.add(`${path}: lists the table "${table}" in tables but does not declare it`)
   }
+}
 
-  // referenceable: a foreign key from another part's *.sql.ts, and what a front door exports.
+/** referenceable: a foreign key from another part's *.sql.ts, and what a front door exports. */
+function referenceableFindings(graph: Graph, read: (file: string) => string, manifests: Manifests, owners: Owners, parts: Record<string, Part>, found: Set<string>): void {
   const referenceable = (table: string) => {
     const owner = owners.get(table)?.part
     return !owner || !manifests.has(owner) || manifests.get(owner)!.referenceable.includes(table)
@@ -125,7 +149,6 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
       if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part, parts)} does not list in referenceable (only referenceable tables leave a part)`)
     }
   }
-  return [...found].sort()
 }
 
 /** The list of every feature's manifest the kernel's switch reads (decision 0004, point 20.5). */
