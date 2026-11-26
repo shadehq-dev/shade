@@ -383,3 +383,142 @@ describe('the contracts before a release (decisions 0004 point 15 and 0009 point
     ])
   })
 })
+
+describe('staging odd packages: imports that do not resolve, files copied in, peers and missing fields', () => {
+  const folders: string[] = []
+  afterAll(() => folders.forEach(folder => rmSync(folder, { recursive: true, force: true })))
+
+  const own = { name: '@x/a', version: '1.0.0', license: 'Apache-2.0', type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' } }
+  const other = { name: '@x/b', version: '1.0.0', license: 'Apache-2.0', type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' } }
+
+  /** A repository of its own holding `files` and the package `@x/a` (its manifest from `own`, changed by `manifest`), staged as its folder. */
+  function stage(files: Record<string, string>, manifest: Record<string, unknown> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'stage-plan-test-'))
+    folders.push(dir)
+    const put = (path: string, text: string) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), text)
+    }
+    put('package.json', json({ name: 'root', version: '1.0.0', private: true, license: 'Apache-2.0' }))
+    put('packages/a/package.json', json({ ...own, ...manifest }))
+    for (const [path, text] of Object.entries(files)) put(path, text)
+    const workspace = workspacePackages(dir)
+    return stagePlan(workspace.find(each => each.manifest.name === '@x/a')!, workspace, '1.0.0', undefined, dir)
+  }
+  const siblingB = { 'packages/b/package.json': json(other), 'packages/b/src/index.ts': 'export {}\n' }
+
+  interface Case {
+    name: string
+    files: Record<string, string>
+    manifest?: Record<string, unknown>
+    check: (plan: ReturnType<typeof stagePlan>) => void
+  }
+
+  const cases: Case[] = [
+    {
+      name: 'leaves a file read by URL that is not there as it is',
+      files: { 'packages/a/src/index.ts': 'export const missing = new URL(\'./missing.css\', import.meta.url)\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.files.map(file => [file.to, file.rewrites])).toEqual([['src/index.ts', undefined]])
+      }
+    },
+    {
+      name: 'follows a .js specifier to the .ts file it stands for, and leaves it as written',
+      files: { 'packages/a/src/index.ts': 'export { helper } from \'./helper.js\'\n', 'packages/a/src/helper.ts': 'export const helper = 1\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.files.map(file => [file.to, file.rewrites])).toEqual([['src/helper.ts', undefined], ['src/index.ts', undefined]])
+      }
+    },
+    {
+      name: 'refuses a file of another package that is not TypeScript and that its exports don\'t give',
+      files: { ...siblingB, 'packages/b/src/legacy.mjs': 'export const legacy = 1\n', 'packages/a/src/index.ts': 'import \'../../b/src/legacy.mjs\'\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual(['packages/a/src/index.ts imports ../../b/src/legacy.mjs, a file of @x/b that its exports don\'t give: export it there'])
+        expect(plan.imports).toEqual([])
+      }
+    },
+    {
+      name: 'copies in a file of no package at its repository path, rewriting the import to it',
+      files: { 'shared/util.ts': 'export const util = 1\n', 'packages/a/src/index.ts': 'export { util } from \'../../../shared/util\'\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.copied).toEqual(['shared/util.ts'])
+        expect(plan.files.map(file => [file.to, file.rewrites])).toEqual([['src/index.ts', [['../../../shared/util', '../shared/util']]], ['shared/util.ts', undefined]])
+      }
+    },
+    {
+      name: 'refuses a copied-in file that would land where one of its own files is',
+      files: { 'src/x.ts': 'export const x = 1\n', 'packages/a/src/x.ts': 'export const own = 1\n', 'packages/a/src/index.ts': 'import \'../../../src/x\'\nimport \'./x\'\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual(['@x/a: src/x.ts would be staged at src/x.ts, which the package has already'])
+        expect(plan.copied).toEqual(['src/x.ts'])
+      }
+    },
+    {
+      name: 'takes no dependency on the package itself',
+      files: { 'packages/a/src/index.ts': 'export * from \'@x/a/other\'\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.packageJson.dependencies).toEqual({})
+      }
+    },
+    {
+      name: 'keeps a peer dependency with its range, and whether it is optional',
+      files: { 'packages/a/src/index.ts': 'import \'react\'\nimport \'vue\'\n' },
+      manifest: { peerDependencies: { react: '^19.0.0', vue: '^3.0.0' }, peerDependenciesMeta: { react: { optional: true } } },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.packageJson.dependencies).toEqual({})
+        expect(plan.packageJson.peerDependencies).toEqual({ react: '^19.0.0', vue: '^3.0.0' })
+        expect(plan.packageJson.peerDependenciesMeta).toEqual({ react: { optional: true } })
+      }
+    },
+    {
+      name: 'passes on the description and type it has, and gives a package without exports an empty list',
+      files: {},
+      manifest: { description: 'A package', type: 'commonjs', exports: undefined },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.packageJson).toMatchObject({ description: 'A package', type: 'commonjs', exports: {} })
+      }
+    },
+    {
+      name: 'makes a package without a type a module',
+      files: { 'packages/a/src/index.ts': 'export {}\n' },
+      manifest: { type: undefined },
+      check: (plan) => {
+        expect(plan.packageJson.type).toBe('module')
+      }
+    },
+    {
+      name: 'stages the files of a folder read by URL, and leaves the specifier as written',
+      files: { 'packages/a/src/index.ts': 'export const folder = new URL(\'./assets\', import.meta.url)\n', 'packages/a/src/assets/logo.txt': 'text\n' },
+      check: (plan) => {
+        expect(plan.problems).toEqual([])
+        expect(plan.files.map(file => [file.to, file.rewrites])).toEqual([['src/assets/logo.txt', undefined], ['src/index.ts', undefined]])
+      }
+    },
+    {
+      name: 'refuses a package without a licence',
+      files: { 'packages/a/src/index.ts': 'export {}\n' },
+      manifest: { license: undefined },
+      check: (plan) => {
+        expect(plan.problems).toEqual(['@x/a: its package.json has no license'])
+      }
+    },
+    {
+      name: 'refuses a dependency on a workspace package that has no version',
+      files: { 'packages/a/src/index.ts': 'import \'ghost\'\n' },
+      manifest: { dependencies: { ghost: 'workspace:*' } },
+      check: (plan) => {
+        expect(plan.problems).toEqual(['@x/a: no version for ghost'])
+      }
+    }
+  ]
+
+  it.each(cases)('$name', ({ files, manifest, check }) => {
+    check(stage(files, manifest))
+  })
+})
