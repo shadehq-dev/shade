@@ -109,92 +109,125 @@ interface Scope {
   local: string
 }
 
+/** Where the reader is in the document, and what it has found so far. */
+interface Reading {
+  text: string
+  /** The elements open, innermost last. */
+  stack: Scope[]
+  /** The position in the text. */
+  at: number
+  rootDone: boolean
+  size: { width: number, height: number } | null
+  /** The text of the `style` element being read (comments left out, CDATA as it is). */
+  css: string | null
+}
+
 /** Reads the whole document; throws `Refused`. */
 function read(text: string): { width: number, height: number } {
   const bad = FORBIDDEN_CHARACTER.exec(text)
   if (bad) throw new Refused('malformed', bad.index)
-  const stack: Scope[] = []
-  let at = 0
-  let rootDone = false
-  let size: { width: number, height: number } | null = null
-  /** The text of the `style` element being read (comments left out, CDATA as it is). */
-  let css: string | null = null
+  const state: Reading = { text, stack: [], at: 0, rootDone: false, size: null, css: null }
 
-  if (text.startsWith('<?xml') && WHITESPACE.test(text[5] ?? '')) at = declaration(text)
+  if (text.startsWith('<?xml') && WHITESPACE.test(text[5] ?? '')) state.at = declaration(text)
 
-  while (at < text.length) {
-    if (text[at] !== '<') {
-      const end = text.indexOf('<', at)
-      const raw = text.slice(at, end === -1 ? text.length : end)
-      if (raw.includes(']]>')) throw new Refused('malformed', at + raw.indexOf(']]>'))
-      const value = references(raw, at)
-      if (!stack.length && value.trim()) throw new Refused('malformed', at)
-      if (css !== null) css += value
-      at += raw.length
-      continue
-    }
-    if (text.startsWith('<!--', at)) {
-      const end = text.indexOf('-->', at + 4)
-      if (end === -1) throw new Refused('malformed', at)
-      const comment = text.slice(at + 4, end)
-      if (comment.includes('--') || comment.endsWith('-')) throw new Refused('malformed', at)
-      at = end + 3
-      continue
-    }
-    if (text.startsWith('<![CDATA[', at)) {
-      const end = text.indexOf(']]>', at + 9)
-      // Only where text is drawn or read (`text`, `title`, `style`…): Illustrator wraps its CSS in one.
-      if (end === -1 || !SVG_TEXT_ELEMENTS.has(stack.at(-1)?.local ?? '')) throw new Refused('malformed', at)
-      if (css !== null) css += text.slice(at + 9, end)
-      at = end + 3
-      continue
-    }
-    if (text.startsWith('<!', at)) {
-      if (/^<!(?:DOCTYPE|ENTITY|ELEMENT|ATTLIST|NOTATION)/i.test(text.slice(at, at + 10))) throw new Refused('doctype', at)
-      throw new Refused('malformed', at)
-    }
-    if (text.startsWith('<?', at)) {
-      NAME.lastIndex = at + 2
-      throw new Refused('instruction', at, NAME.exec(text)?.[0] ?? '')
-    }
-    if (text.startsWith('</', at)) {
-      NAME.lastIndex = at + 2
-      const name = NAME.exec(text)?.[0]
-      let end = NAME.lastIndex
-      while (WHITESPACE.test(text[end] ?? '')) end++
-      const open = stack.pop()
-      if (!name || text[end] !== '>' || !open || open.tag !== name) throw new Refused('malformed', at)
-      if (open.local === 'style' && css !== null) {
-        checkCss(css, at, 'style')
-        css = null
-      }
-      if (!stack.length) rootDone = true
-      at = end + 1
-      continue
-    }
+  while (state.at < text.length) readNext(state)
+  if (state.stack.length || !state.size) throw new Refused(state.stack.length ? 'malformed' : 'notSvg', text.length)
+  return state.size
+}
 
-    // A start tag.
-    if (rootDone) throw new Refused('malformed', at)
-    const tag = startTag(text, at)
-    const parent = stack.at(-1)
-    const element = resolveElement(tag, parent, !parent, at)
-    // An animation animates its parent: never another animation's controls or a `style` element's.
-    if (SVG_ANIMATION_ELEMENTS.has(element.local) && parent && (SVG_ANIMATION_ELEMENTS.has(parent.local) || parent.local === 'style')) {
-      throw new Refused('animation', at, tag.name)
-    }
-    checkAttributes(element.local, element.namespaces, tag.attributes, at)
-    if (!parent) size = sizeOf(tag.attributes, at)
-    if (stack.length >= MAX_DEPTH) throw new Refused('malformed', at)
-    if (tag.selfClosing) {
-      if (!parent) rootDone = true
-    } else {
-      stack.push(element)
-      if (element.local === 'style') css = ''
-    }
-    at = tag.end
+/** Reads what comes next at `state.at`: text, a comment, CDATA, an end tag or a start tag; refuses a declaration or instruction. */
+function readNext(state: Reading): void {
+  const { text, at } = state
+  if (text[at] !== '<') readText(state)
+  else if (text.startsWith('<!--', at)) readComment(state)
+  else if (text.startsWith('<![CDATA[', at)) readCdata(state)
+  else if (text.startsWith('<!', at)) refuseDeclaration(text, at)
+  else if (text.startsWith('<?', at)) refuseInstruction(text, at)
+  else if (text.startsWith('</', at)) readEndTag(state)
+  else readStartTag(state)
+}
+
+/** Text up to the next tag: references decoded, nothing but whitespace outside the root, kept as CSS inside a `style` element. */
+function readText(state: Reading): void {
+  const { text, at } = state
+  const end = text.indexOf('<', at)
+  const raw = text.slice(at, end === -1 ? text.length : end)
+  if (raw.includes(']]>')) throw new Refused('malformed', at + raw.indexOf(']]>'))
+  const value = references(raw, at)
+  if (!state.stack.length && value.trim()) throw new Refused('malformed', at)
+  if (state.css !== null) state.css += value
+  state.at += raw.length
+}
+
+/** A comment as XML has them: no `--` inside, not ending in `-`. */
+function readComment(state: Reading): void {
+  const { text, at } = state
+  const end = text.indexOf('-->', at + 4)
+  if (end === -1) throw new Refused('malformed', at)
+  const comment = text.slice(at + 4, end)
+  if (comment.includes('--') || comment.endsWith('-')) throw new Refused('malformed', at)
+  state.at = end + 3
+}
+
+/** A CDATA section, only where text is drawn or read (`text`, `title`, `style`…): Illustrator wraps its CSS in one. */
+function readCdata(state: Reading): void {
+  const { text, at } = state
+  const end = text.indexOf(']]>', at + 9)
+  if (end === -1 || !SVG_TEXT_ELEMENTS.has(state.stack.at(-1)?.local ?? '')) throw new Refused('malformed', at)
+  if (state.css !== null) state.css += text.slice(at + 9, end)
+  state.at = end + 3
+}
+
+/** A `<!` that is no comment or CDATA: a DOCTYPE or declaration of entities, or malformed. */
+function refuseDeclaration(text: string, at: number): never {
+  if (/^<!(?:DOCTYPE|ENTITY|ELEMENT|ATTLIST|NOTATION)/i.test(text.slice(at, at + 10))) throw new Refused('doctype', at)
+  throw new Refused('malformed', at)
+}
+
+/** A processing instruction, named for the message (the XML declaration is only read at the very start). */
+function refuseInstruction(text: string, at: number): never {
+  NAME.lastIndex = at + 2
+  throw new Refused('instruction', at, NAME.exec(text)?.[0] ?? '')
+}
+
+/** An end tag, which must close the element open: the end of a `style` element has its CSS checked. */
+function readEndTag(state: Reading): void {
+  const { text, at, stack } = state
+  NAME.lastIndex = at + 2
+  const name = NAME.exec(text)?.[0]
+  let end = NAME.lastIndex
+  while (WHITESPACE.test(text[end] ?? '')) end++
+  const open = stack.pop()
+  if (!name || text[end] !== '>' || !open || open.tag !== name) throw new Refused('malformed', at)
+  if (open.local === 'style' && state.css !== null) {
+    checkCss(state.css, at, 'style')
+    state.css = null
   }
-  if (stack.length || !size) throw new Refused(stack.length ? 'malformed' : 'notSvg', text.length)
-  return size
+  if (!stack.length) state.rootDone = true
+  state.at = end + 1
+}
+
+/** A start tag: its element and attributes checked, the root's size taken, the element opened unless it closes itself. */
+function readStartTag(state: Reading): void {
+  const { text, at, stack } = state
+  if (state.rootDone) throw new Refused('malformed', at)
+  const tag = startTag(text, at)
+  const parent = stack.at(-1)
+  const element = resolveElement(tag, parent, !parent, at)
+  // An animation animates its parent: never another animation's controls or a `style` element's.
+  if (SVG_ANIMATION_ELEMENTS.has(element.local) && parent && (SVG_ANIMATION_ELEMENTS.has(parent.local) || parent.local === 'style')) {
+    throw new Refused('animation', at, tag.name)
+  }
+  checkAttributes(element.local, element.namespaces, tag.attributes, at)
+  if (!parent) state.size = sizeOf(tag.attributes, at)
+  if (stack.length >= MAX_DEPTH) throw new Refused('malformed', at)
+  if (tag.selfClosing) {
+    if (!parent) state.rootDone = true
+  } else {
+    stack.push(element)
+    if (element.local === 'style') state.css = ''
+  }
+  state.at = tag.end
 }
 
 /** The XML declaration at the start: version 1.0 or 1.1, UTF-8 if an encoding is named. Returns where it ends. */
