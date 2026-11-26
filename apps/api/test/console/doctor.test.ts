@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
-import { backupKeyCheck, envCheck, redisCheck, runDoctor, sealedValuesCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { backupKeyCheck, envCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -153,6 +153,31 @@ describe('the backup-key check', () => {
   })
 })
 
+describe('the migrations and last-upgrade checks', () => {
+  const upgraded = { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }
+
+  it('passes when core\'s migrations are applied, and tells the last upgrade', () => {
+    const state = { pendingCore: [], lastUpgrade: upgraded }
+    expect(migrationsCheck(state)).toEqual({ name: 'migrations', status: 'ok', message: 'Core\'s migrations are applied.' })
+    expect(lastUpgradeCheck(state)).toEqual({ name: 'last-upgrade', status: 'ok', message: 'SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.' })
+  })
+
+  it('fails with the pending migrations and how to apply them', () => {
+    const check = migrationsCheck({ pendingCore: ['0003_orders', '0004_refunds'], lastUpgrade: upgraded })
+    expect(check.status).toBe('failed')
+    expect(check.message).toMatch(/^2 of core's migrations are pending \(0003_orders, 0004_refunds\)\. /)
+    expect(check.message).toContain('node console/migrate.mjs')
+    expect(migrationsCheck({ pendingCore: ['0003_orders'], lastUpgrade: null }).message).toMatch(/^1 of core's migrations is pending/)
+  })
+
+  it('says when no upgrade is recorded yet, and why neither was read', () => {
+    expect(lastUpgradeCheck({ pendingCore: [], lastUpgrade: null })).toMatchObject({ status: 'ok', message: expect.stringMatching(/^No upgrade recorded yet/) })
+    const unread = new Error('connect ECONNREFUSED 127.0.0.1:5432')
+    expect(migrationsCheck(unread)).toEqual({ name: 'migrations', status: 'failed', message: 'connect ECONNREFUSED 127.0.0.1:5432' })
+    expect(lastUpgradeCheck(unread)).toMatchObject({ status: 'warning' })
+  })
+})
+
 describe('the doctor command', () => {
   function deps(overrides: Partial<DoctorDeps> = {}) {
     const out: string[] = []
@@ -160,6 +185,7 @@ describe('the doctor command', () => {
       env: { ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'key' },
       pingRedis: async () => {},
       sampleSealed: async () => sealWith(SECRET, 2),
+      databaseState: async () => ({ pendingCore: [], lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' } }),
       out: line => void out.push(line),
       ...overrides
     }
@@ -175,6 +201,8 @@ describe('the doctor command', () => {
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
+      'ok       migrations: Core\'s migrations are applied.',
+      'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'Every check passed.'
     ])
   })
@@ -189,6 +217,9 @@ describe('the doctor command', () => {
     expect(await runDoctor([], failed.real)).toBe(1)
     expect(failed.out).toContain('failed   redis: no answer within 3 s')
     expect(failed.out.at(-1)).toBe('1 check failed.')
+    const pending = deps({ databaseState: async () => ({ pendingCore: ['0042_new'], lastUpgrade: null }) })
+    expect(await runDoctor([], pending.real)).toBe(1)
+    expect(pending.out.find(line => line.includes(' migrations: '))).toMatch(/^failed {3}migrations: 1 of core's migrations is pending \(0042_new\)/)
   })
 
   it('prints { ok, checks } with --json, for Shade Desk', async () => {
@@ -197,7 +228,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 

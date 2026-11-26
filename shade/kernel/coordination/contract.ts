@@ -290,6 +290,22 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await queue.add('q', { n: 4 }, { dedupeKey: 'order-7' })).not.toBe(id)
       await expect(queue.add('q', {}, { dedupeKey: 'two\nlines' })).rejects.toThrow('one line')
     }))
+
+    it('tells whether it holds the job added under a dedupe key: until it is acked, and not after Redis restarted', run(async ({ ports: { queue }, restart }) => {
+      expect(await queue.holds('q', 'order-9')).toBe(false)
+      await queue.add('q', { n: 1 }, { dedupeKey: 'order-9' })
+      expect(await queue.holds('q', 'order-9')).toBe(true)
+      expect(await queue.holds('other', 'order-9')).toBe(false)
+      const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      await queue.retry('q', job!, 60_000)
+      expect(await queue.holds('q', 'order-9')).toBe(true)
+      await restart()
+      expect(await queue.holds('q', 'order-9')).toBe(false)
+      await queue.add('q', { n: 2 }, { dedupeKey: 'order-10' })
+      const [again] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      await queue.ack('q', again!.id)
+      expect(await queue.holds('q', 'order-10')).toBe(false)
+    }))
   })
 
   describe(`the messages of ${name}`, () => {

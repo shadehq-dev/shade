@@ -24,8 +24,10 @@ import { queueOutbox } from './queue.sql.ts'
  *   and `cancelJob` takes it back. A job already sent that was replaced or taken back is skipped at its next try.
  * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each job that is
  *   due sent, then adds it to the queue (Redis) under its outbox id, so a job added twice runs once while the first is
- *   in flight. A job sent but not done after `OUTBOX_RESEND_MS` is added again, in case Redis lost it (it keeps no
- *   data, decision 0007); one still in flight holds its dedupe key, so that adds nothing. It sends only the jobs of
+ *   in flight. Redis keeps no data (decision 0007): when it no longer holds the dedupe key of a queue's oldest job in
+ *   flight, it restarted, and that queue's jobs sent and not done are added again at once (`lostQueues`). Any job sent
+ *   but not done after `OUTBOX_RESEND_MS` is added again too, in case Redis lost it otherwise; one still in flight
+ *   holds its dedupe key, so either adds nothing. It sends only the jobs of
  *   queues defined in this process; a plugin's jobs go when it is uninstalled (`plugin-jobs.ts`).
  * - The kernel's `QueueConsumer` runs them; each try first checks that the job's row still waits (`stillWaiting`). A job
  *   done or given up is marked finished with its data cleared (`settleJob`), and kept for its retention period, 7 days
@@ -38,7 +40,8 @@ import { queueOutbox } from './queue.sql.ts'
  */
 
 /**
- * A job sent to the queue but not done after this long is sent again, in case Redis lost it. A job still in flight
+ * A job sent to the queue but not done after this long is sent again, in case Redis lost it without restarting (a
+ * restart is noticed at once: `lostQueues`). A job still in flight
  * (retried or postponed, however long) holds its dedupe key, so the queue keeps it as one job.
  */
 export const OUTBOX_RESEND_MS = 60 * 60_000
@@ -256,8 +259,26 @@ export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
 }
 
 /**
+ * The queues whose jobs in flight Redis lost: it restarted and kept nothing (decision 0007), so the oldest job sent within
+ * the hour no longer holds its dedupe key, which every job keeps from `add` until its row is finished. One look per
+ * queue with jobs in flight. A job sent this moment by another relay may not hold its key yet; sending its queue's jobs
+ * again then adds nothing, as each one still in flight holds its key.
+ */
+async function lostQueues(db: DbOrTx, queue: WorkQueue, sendable: string[], since: Date): Promise<string[]> {
+  const oldest = await db.selectDistinctOn([queueOutbox.queue], { queue: queueOutbox.queue, id: queueOutbox.id }).from(queueOutbox)
+    .where(and(isNull(queueOutbox.finishedAt), gte(queueOutbox.sentAt, since), inArray(queueOutbox.queue, sendable)))
+    .orderBy(queueOutbox.queue, queueOutbox.sentAt)
+  const lost: string[] = []
+  for (const row of oldest) {
+    if (!await queue.holds(row.queue, row.id)) lost.push(row.queue)
+  }
+  return lost
+}
+
+/**
  * Sends the outbox's jobs that are due (`runAt` passed) to the queue, and the sent ones not done after
- * `OUTBOX_RESEND_MS` again, each under its outbox id (one job while it is in flight). Each is marked sent first, with
+ * `OUTBOX_RESEND_MS` again, or at once when Redis lost them (`lostQueues`), each under its outbox id (one job while it
+ * is in flight). Each is marked sent first, with
  * its data read in the same step, so a job replaced meanwhile (`enqueue` with its key) gets a row of its own instead
  * of being marked sent with data that never went. How many it sent.
  */
@@ -267,7 +288,9 @@ export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()
   // plugin's (decision 0014 point 5).
   const sendable = queues.entries().filter(([, definition]) => mayRun(definition)).map(([name]) => name)
   if (!sendable.length) return 0
-  const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
+  const resendBefore = new Date(now.getTime() - OUTBOX_RESEND_MS)
+  const lost = await lostQueues(db, queue, sendable, resendBefore)
+  const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, resendBefore), lost.length ? inArray(queueOutbox.queue, lost) : undefined)
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent, inArray(queueOutbox.queue, sendable))
   // Another relay (a second worker) skips the rows this one holds, and `enqueue` waits for them.
   const rows = await db.transaction(async (tx) => {
