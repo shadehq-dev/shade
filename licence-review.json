@@ -1,0 +1,50 @@
+{
+  "$comment": "Production dependencies of what SHADE ships whose licence is not on the allowed list in scripts/release-gates.mjs, each reviewed by a person: the licence as pnpm lists it, why it is fine, and the day it was reviewed. A review holds only for the licence it names. scripts/release-gates.mjs reads it (decision 0019 point 9).",
+  "packages": {
+    "@img/sharp-win32-x64": {
+      "licence": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "sharp's prebuilt libvips for Windows x64, an optional platform package sharp loads dynamically as a separate shared library (the LGPL part). SHADE ships it unmodified and links nothing statically, so the LGPL's relinking terms are met; the rest of the package is Apache-2.0. The same holds for sharp's other platform packages below.",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-darwin-arm64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64).",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-darwin-x64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64).",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-linux-arm64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64).",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-linux-x64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64). The one the image runs on glibc.",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-linuxmusl-arm64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64).",
+      "reviewed": "2026-11-26"
+    },
+    "@img/sharp-libvips-linuxmusl-x64": {
+      "licence": "LGPL-3.0-or-later",
+      "reason": "A prebuilt libvips binary sharp loads dynamically, unmodified (see @img/sharp-win32-x64). The one the image runs on musl.",
+      "reviewed": "2026-11-26"
+    },
+    "tosource": {
+      "licence": "Unknown",
+      "reason": "No licence field, but the package's LICENSE file is the zlib licence (permissive, and Zlib is on the allowed list). A build-time dependency of @nuxtjs/i18n's YAML plugin in the admin.",
+      "reviewed": "2026-11-26"
+    },
+    "vaul-vue": {
+      "licence": "Unknown",
+      "reason": "No licence field and no LICENSE file in the npm package, but its repository (Elliot-Alexander/vaul-vue) is MIT. A drawer component bundled into the admin through Nuxt UI.",
+      "reviewed": "2026-11-26"
+    }
+  }
+}

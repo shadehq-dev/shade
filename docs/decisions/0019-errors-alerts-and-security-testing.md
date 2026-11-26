@@ -107,8 +107,13 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
      check covered: the version dated in the SDK contract and matching the tag, the changelog's dated section with the
      advisory check, every experimental manifest part and admin component on the docs' list, the shipped advisory list
      at most 14 days old, and every production dependency's licence allowed or reviewed (`licence-review.json`), with
-     the licence list and the image's bill of materials written for the release. The release workflow runs it before
-     it publishes or pushes anything; `--publish` to npm refuses to run outside GitHub Actions or without provenance.
+     the licence list and the image's bill of materials written for the release. The allowed licences are the
+     permissive ones, the public domain dedications, CC-BY-4.0 for data and MPL-2.0 (`ALLOWED_LICENCES`, listed in
+     shade-docs: content/5.security/1.testing.md); a dynamically loaded LGPL binary such as sharp's libvips, or a
+     package with no licence field whose repository is permissive, is reviewed by a person and recorded with its reason.
+     The frontend kit has the same command (`pnpm release:gates` in shade-frontend) with the gates that apply to it:
+     the changelog, the licences and gitleaks; its runner and licence rules are a copy of SHADE's, held by a parity
+     test. The release workflow runs it before it publishes or pushes anything; `--publish` to npm refuses to run outside GitHub Actions or without provenance.
      Each release ships the advisory list the approval's vulnerability check reads, so approving makes no
      outside call ([0007](0007-trusted-and-untrusted-plugins.md)).
 10. **Internal security testing, then an external penetration test before the first release** (to be built). Manual

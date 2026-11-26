@@ -3,7 +3,7 @@
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Test fixtures shaped like keys"
 paths = [
   # Tests moved into each package's test/ folder in November 2026; the old paths stay for the history gitleaks scans. The
@@ -23,4 +23,18 @@ paths = [
   # Made-up idempotency keys and island secret in the kit's tests, in shade-frontend since 24 November 2026.
   '''packages/client/test/account\.test\.ts''',
   '''e2e/tests/render-deferred\.spec\.ts''',
+]
+
+# Test values the generic-api-key rule takes for keys, each allowed for that rule only, in its own file: a made-up error
+# forwarding DSN key, the Standard Webhooks specification's published example secret, a made-up preview token, and a
+# file key (`key: 'invoice-1.pdf'`).
+[[allowlists]]
+description = "Made-up test values the generic-api-key rule takes for keys"
+targetRules = ["generic-api-key"]
+paths = [
+  '''apps/api/test/config\.test\.ts''',
+  '''apps/api/test/console/restore-drill\.test\.ts''',
+  '''apps/api/test/http/middleware/protection\.test\.ts''',
+  '''apps/api/test/http/middleware/request-log\.test\.ts''',
+  '''shade/test/kernel/protection/webhooks\.test\.ts''',
 ]
