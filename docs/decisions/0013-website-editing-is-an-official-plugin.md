@@ -233,16 +233,20 @@ What changed from the old records:
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
     `website_remove_node_from_draft`, `website_replace_nodes`, `website_check_publish`, `website_set_seo`,
     `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
-    `website_get_styles`, `website_set_element_style`, `website_get_animations` and `website_set_animations`. They
+    `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`,
+    `website_get_theme` and `website_save_theme_draft`. They
     change pages node by node or a whole part at once (`website_replace_nodes`: a node, or the whole content, replaced by
     a subtree in one change), place the library's components (their properties, variants and slots), translate texts by
     node, set a page's SEO fields, and set an element's own styles and a page's animations, which go live when a person
     publishes that page (point 6). A node edit given the version from `website_get_page` is refused when the draft
     changed since. A node edit with `dryRun` runs every check a save runs, in a transaction rolled back after them, and
     saves nothing. `website_check_publish` gives what publishing the saved draft would say (the accessibility check's
-    errors and warnings, and the search engine warnings of point 7) and publishes nothing. The theme has a draft now
-    (point 5), so the AI may read it and save a draft of it that a person publishes (`access.ai` read and update on
-    `website-theme`); its tools are to be built.
+    errors and warnings, and the search engine warnings of point 7) and publishes nothing. The theme has a draft
+    (point 5), so the AI reads it and saves a draft of it that a person publishes (`access.ai` read and update on
+    `website-theme`): `website_get_theme` gives the draft and the published tokens with their versions, and
+    `website_save_theme_draft` merges a partial change (a section or single tokens) onto the draft, with the
+    version it was based on (CONFLICT when the draft moved) and `dryRun`. The merged theme must pass the whole schema
+    and the save's checks, and the AI's publish stays refused like any collection's (point 6).
 12. **Its admin parts**: the visual editor (full screen, for a page, a component, or a header or footer), the Theme,
     Styles, Components, Header and footer, Redirects and Builds screens under its sidebar group "Site", dashboard
     widgets (pages, the site's builds) and the editor and accessibility panels beside a page. The Theme screen is the
@@ -561,3 +565,4 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 - 26 November 2026: the theme is the `website-theme` entry, with drafts, history and a publish; `website.theme.read`
   and `.update` gave way to the collection's own actions, and its readers read the published version (points 2, 5, 10,
   11 and 12).
+- 26 November 2026: the MCP tools gain `website_get_theme` and `website_save_theme_draft`, built (point 11).
