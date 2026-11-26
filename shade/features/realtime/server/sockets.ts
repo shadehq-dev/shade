@@ -265,42 +265,68 @@ function socketProblems(plugin: ShadePlugin, sockets: unknown, problems: string[
       continue
     }
     // Read as the manifest holds it: every part is checked below.
-    const socket = entry
-    const path = entry.path
-    const key = `socket ${path.slice(0, 80)}`
-    if (!path.startsWith('/')) problems.push(`${key} must start with /`)
-    if (paths.has(path)) problems.push(`${key} is declared twice`)
-    paths.add(path)
-    for (const extra of Object.keys(socket).filter(name => !SOCKET_KEYS.includes(name))) problems.push(`${key}: "${extra.slice(0, 40)}" is not one of ${SOCKET_KEYS.join(', ')}`)
-    const auth = socket.auth as unknown
-    if (auth !== 'public' && auth !== 'account' && !(isPlainObject(auth) && Object.keys(auth).length === 1 && typeof auth.account === 'string')) {
-      problems.push(`${key}: auth must be 'public', 'account' or { account: '<ability>' }`)
-    } else if (isPlainObject(auth)) {
-      const ref = abilityRef(auth.account)
-      if (!ref || ref.plugin) problems.push(`${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability of the plugin's own: lowercase words joined by dots (chat.read)`)
-      else if (!abilities.has(ref.ability)) problems.push(`${key} needs the ability "${ref.ability}", which none of the plugin's account roles gives`)
-    }
-    if (auth === 'public' && !socket.rateLimit) problems.push(`${key}: a public socket needs a rate limit`)
-    if (socket.rateLimit !== undefined) {
-      problems.push(...rateLimitProblems(path.slice(0, 80), routeAuthKind({ auth: auth as never }), isPlainObject(socket.rateLimit) ? socket.rateLimit : {}, 'socket'))
-    }
-    const types = isPlainObject(socket.messages) ? Object.entries(socket.messages) : null
-    if (!types?.length) problems.push(`${key}: messages must name each message type with the zod schema of its data`)
-    else {
-      if (types.length > SOCKET_LIMITS.messageTypes) problems.push(`${key}: at most ${SOCKET_LIMITS.messageTypes} message types`)
-      for (const [type, schema] of types) {
-        const problem = SOCKET_TYPE.test(type) ? null : `"${type.slice(0, 40)}" is not a message type (1 to 40 letters, digits and _.:-, starting with a letter)`
-        if (problem) problems.push(`${key}: ${problem}`)
-        else if (!(schema instanceof z.ZodType)) problems.push(`${key}: the data of "${type}" must be a zod schema`)
-      }
-    }
-    for (const [name, max] of [['maxMessagesPerSecond', SOCKET_LIMITS.perSecond], ['maxConnectionsPerAddress', SOCKET_LIMITS.perAddress]] as const) {
-      const value = socket[name] as unknown
-      if (value !== undefined && (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > max)) problems.push(`${key}: ${name} is a whole number from 1 to ${max}`)
-    }
-    if (typeof socket.topics !== 'function') problems.push(`${key}: topics must be a function (ctx, request) that gives the topics to listen to`)
-    if (typeof socket.message !== 'function') problems.push(`${key}: message must be a function (ctx, message, connection)`)
+    const declared: DeclaredSocket = { socket: entry, path: entry.path, key: `socket ${entry.path.slice(0, 80)}` }
+    socketPathProblems(declared, paths, problems)
+    socketAuthProblems(declared, abilities, problems)
+    socketMessageProblems(declared, problems)
+    socketHandlerProblems(declared, problems)
   }
+}
+
+/** One socket as the manifest holds it: its parts unchecked, its path a string, `key` naming it in problems. */
+interface DeclaredSocket {
+  socket: Record<string, unknown>
+  path: string
+  key: string
+}
+
+/** A path that starts with `/`, declared once (`paths` holds those seen before), and no keys besides the socket's own. */
+function socketPathProblems({ socket, path, key }: DeclaredSocket, paths: Set<string>, problems: string[]): void {
+  if (!path.startsWith('/')) problems.push(`${key} must start with /`)
+  if (paths.has(path)) problems.push(`${key} is declared twice`)
+  paths.add(path)
+  for (const extra of Object.keys(socket).filter(name => !SOCKET_KEYS.includes(name))) problems.push(`${key}: "${extra.slice(0, 40)}" is not one of ${SOCKET_KEYS.join(', ')}`)
+}
+
+/** `auth`, with an ability one of the plugin's account roles gives (`abilities`), and the rate limit it needs. */
+function socketAuthProblems({ socket, path, key }: DeclaredSocket, abilities: ReadonlySet<string>, problems: string[]): void {
+  const auth = socket.auth as unknown
+  if (auth !== 'public' && auth !== 'account' && !(isPlainObject(auth) && Object.keys(auth).length === 1 && typeof auth.account === 'string')) {
+    problems.push(`${key}: auth must be 'public', 'account' or { account: '<ability>' }`)
+  } else if (isPlainObject(auth)) {
+    const ref = abilityRef(auth.account)
+    if (!ref || ref.plugin) problems.push(`${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability of the plugin's own: lowercase words joined by dots (chat.read)`)
+    else if (!abilities.has(ref.ability)) problems.push(`${key} needs the ability "${ref.ability}", which none of the plugin's account roles gives`)
+  }
+  if (auth === 'public' && !socket.rateLimit) problems.push(`${key}: a public socket needs a rate limit`)
+  if (socket.rateLimit !== undefined) {
+    problems.push(...rateLimitProblems(path.slice(0, 80), routeAuthKind({ auth: auth as never }), isPlainObject(socket.rateLimit) ? socket.rateLimit : {}, 'socket'))
+  }
+}
+
+/** `messages`: at least one type and at most the limit, each a message type with a zod schema. */
+function socketMessageProblems({ socket, key }: DeclaredSocket, problems: string[]): void {
+  const types = isPlainObject(socket.messages) ? Object.entries(socket.messages) : null
+  if (!types?.length) {
+    problems.push(`${key}: messages must name each message type with the zod schema of its data`)
+    return
+  }
+  if (types.length > SOCKET_LIMITS.messageTypes) problems.push(`${key}: at most ${SOCKET_LIMITS.messageTypes} message types`)
+  for (const [type, schema] of types) {
+    const problem = SOCKET_TYPE.test(type) ? null : `"${type.slice(0, 40)}" is not a message type (1 to 40 letters, digits and _.:-, starting with a letter)`
+    if (problem) problems.push(`${key}: ${problem}`)
+    else if (!(schema instanceof z.ZodType)) problems.push(`${key}: the data of "${type}" must be a zod schema`)
+  }
+}
+
+/** The socket's own lower limits, and its `topics` and `message` functions. */
+function socketHandlerProblems({ socket, key }: DeclaredSocket, problems: string[]): void {
+  for (const [name, max] of [['maxMessagesPerSecond', SOCKET_LIMITS.perSecond], ['maxConnectionsPerAddress', SOCKET_LIMITS.perAddress]] as const) {
+    const value = socket[name] as unknown
+    if (value !== undefined && (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > max)) problems.push(`${key}: ${name} is a whole number from 1 to ${max}`)
+  }
+  if (typeof socket.topics !== 'function') problems.push(`${key}: topics must be a function (ctx, request) that gives the topics to listen to`)
+  if (typeof socket.message !== 'function') problems.push(`${key}: message must be a function (ctx, message, connection)`)
 }
 
 /**
