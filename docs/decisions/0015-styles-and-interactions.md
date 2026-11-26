@@ -1,6 +1,6 @@
 # 0015 — Styles and interactions are typed data, compiled once
 
-**Status: Accepted** (21 October 2026). Built, except copying a page with its interactions (point 19). Consolidates
+**Status: Accepted** (21 October 2026). Built. Consolidates
 the old records 0062 (styles and the CSS compiler, with old 0065's amendment) and old 0064 (the interactions runtime,
 with its settled questions), what still holds of old 0018 (layered design) and old 0019's WCAG criteria for motion,
 and the website editor plan's steps B3 and B5.
@@ -438,8 +438,11 @@ What changed from the old records:
       in, slide up, slide in, grow, spin, blur in), edits its trigger, targets (picked in the structure panel), states,
       timing, screens and reduced motion, and previews it on the canvas (the protocol's `play`). Timelines of several
       steps have no editor: the API and the MCP tools make them.
-    - **(to be built) Copying a page**, which copies its interactions (and local styles) under the copy's id. No copy
-      route exists yet.
+    - **Copying.** A copied page takes its interactions (and local styles) under the copy's id. Copied nodes (duplicated,
+      pasted, or copied by the MCP tools, into the same tree or another) take their own styles and the interactions
+      whose every node is among them, under new ids (`<id>-copy`, then `-copy-2` …) naming the copies; an `action`
+      interaction goes only when a copied node plays it, and the copies' `playInteraction` names its copy. One that also
+      names a node left behind stays with the original. Both need the caller to be allowed to change them.
 
 ## Rejected alternatives
 - **Free CSS or free selectors** (what Webflow's custom code and the WordPress builders allow): they let editors load
@@ -587,3 +590,5 @@ The accessibility checker reading the interactions to warn about content that st
   motion (points 12, 17), a radial gradient's centre `'pointer'` with a `rest`, refused at publish where nothing
   follows the pointer, and the output check's two allowed reads (points 3, 5); experimental until a second use adopts it.
 - 26 November 2026: a value can set a style, by two typed routes and no free CSS: a rule for a client island's state of fixed options (`island`, a condition after the feature tests) and a number from the island (`state-number`, clamped), with the output check's island head and `--shade-value-` read (points 2, 3, 5, 6).
+- 26 November 2026: copying: a copied page takes its interactions, and copied nodes the interactions wholly theirs,
+  under new ids, what they play renamed (point 19).
