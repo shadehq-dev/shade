@@ -174,6 +174,11 @@ What changed from the old records:
      global parts and the local styles of the trees it renders, never another page's) or the languages changed.
    - The scheduled-publish schedule runs each due scheduled publish on the API's own pool, not in the schedule runner's
      transaction, so a later one's precheck never runs while an earlier publish's row locks are held.
+   - Beside it, a search engine lint (`seoWarnings`) on the page's saved fields: no meta description, a title (its SEO
+     title, else its title) another page's working copy has too, noindex on, and a canonical address other than its
+     own, on this site or another. Warnings only, never refusing a publish, and worked out when asked, never stored: the
+     editor's accessibility panel lists them with each check, and `website_check_publish` gives them. A page without an
+     h1 is the accessibility check's (`heading-missing`), not repeated.
 8. **Redirects**, kept by hand and following moved addresses and the plugin switch.
    - One redirect per old path, normalised without a trailing slash, to a site path or a full http(s) URL, 301 or 302.
    - No chains: adding a redirect points older redirects past it, and loops are refused.
@@ -219,7 +224,7 @@ What changed from the old records:
     publishes that page (point 6). A node edit given the version from `website_get_page` is refused when the draft
     changed since. A node edit with `dryRun` runs every check a save runs, in a transaction rolled back after them, and
     saves nothing. `website_check_publish` gives what publishing the saved draft would say (the accessibility check's
-    errors and warnings) and publishes nothing. The theme has no tool: it has no draft, so a change to it would be live
+    errors and warnings, and the search engine warnings of point 7) and publishes nothing. The theme has no tool: it has no draft, so a change to it would be live
     at once.
 12. **Its admin parts**: the visual editor (full screen, for a page, a component, or a header or footer), the Theme,
     Styles, Components, Header and footer, Redirects and Builds screens under its sidebar group "Site", dashboard
@@ -530,3 +535,5 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 - 19 November 2026: a page's or part's own styles and animations go live only with its own publish, marked in its versions (`design`), and the MCP tools gain `website_get_site` and `website_list_starters` (points 6 and 11; batch WS-AI).
 - 26 November 2026: the MCP tools gain `website_replace_nodes`, `website_check_publish` and `website_set_seo`, and a dry run
   for node edits (point 11).
+- 26 November 2026: a search engine lint beside the accessibility check, warnings only and never stored (points 7 and
+  11).
