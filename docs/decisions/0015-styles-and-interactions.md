@@ -46,7 +46,9 @@ What changed from the old records:
      54 characters so it fits). Keyed by node id alone, a copied page, an import, a fixture or a node given another
      page's id on purpose would pick up that page's local styles; keyed by both, it can't;
    - **rules**: each class and local style holds rules for one context each: the base or one condition (a breakpoint,
-     a container query, a visitor's setting or a feature test); no state or one of `hover`, `focus`, `focus-visible`, `active`, `disabled`; the element or one of
+     a container query, a visitor's setting, a feature test or, inside a client island, its state being one of its
+     fixed options, `island: { state, is }`, written `:where([data-shade-state~="<state>:<is>"])` before the
+     selector so specificity stays the same); no state or one of `hover`, `focus`, `focus-visible`, `active`, `disabled`; the element or one of
      `::before`, `::after`, `::placeholder`, `::marker`. **These are the only selectors**: no free CSS selectors;
    - **variables**: colour, size, font, radius, shadow and number, in collections with modes (`light`, `dark`; the first
      is the collection's default). A variable is the custom property `--<name>`; a value may refer to another variable
@@ -137,6 +139,11 @@ What changed from the old records:
      ([0016](0016-accessibility-blocks-only-wcag-failures.md)) warns on visible text under a mask whose gradient has a
      fully transparent stop in some mode (`text-masked`: it may be hidden), and says nothing on text hidden from
      assistive technology (`aria-hidden`). The four properties are **experimental** as the text outline is;
+   - a number from the client island around the element: `{ kind: 'state-number', state, min, max, rest, unit? }`,
+     a number state with a `range` (0014), written `clamp(<min>,var(--shade-value-<state>,<rest>),<max>)`, times one
+     `unit` (a length unit or `deg`; none for a number that need not be whole). Its ends and rest are in the
+     property's range and the rest between the ends; it shows before the island runs and outside one. No whole-number
+     property and no feature test takes one; the accessibility checker reads it at its lowest end;
    - a radial gradient's centre that follows the pointer: `position: 'pointer'` with a `rest` (`{ x, y }` in
      percent, the middle when left out), in `background-image` and `mask-image`. It is written
      `at var(--shade-pointer-x,<rest x>%) var(--shade-pointer-y,<rest y>%)`, the two properties the interactions runtime
@@ -189,7 +196,9 @@ What changed from the old records:
      `:where()` and a listed pseudo-element) or queries, an at-rule inside another, a custom property outside the
      variables' blocks, a property off the allow-list). SHADE's prefixes hold there too: no class head under `shade-` or
      `site-` and no custom property under `shade-`, declared or read with `var()`, but for exactly
-     `var(--shade-pointer-x,<n>%)` and `var(--shade-pointer-y,<n>%)`, a pointer centre's reads with their rest (point 3). Its strings may hold a `.` (a grid's
+     `var(--shade-pointer-x,<n>%)` and `var(--shade-pointer-y,<n>%)`, a pointer centre's reads with their rest, and
+     `var(--shade-value-<name>,<n>)`, an island's number with its rest (point 3); a rule head may start with an
+     island's state in `:where()`. Its strings may hold a `.` (a grid's
      empty cell). A failure there throws, as it can only be a bug; whatever publishes reports it to the error log
      ([0019](0019-errors-alerts-and-security-testing.md)).
    - **Holding settings** (`holding`): for an editor's canvas only, the rules of the settings named are written
@@ -202,7 +211,7 @@ What changed from the old records:
       still shows on a phone where the phone's own colour is set without a state, as specificity would have it);
    2. conditions: the base, the breakpoints in cascade order, then the container queries (after every breakpoint),
       then the visitors' settings (forced colours, then reduced motion) and the feature tests, all at one rank, so of
-      two tests that hold the later in the source wins;
+      two tests that hold the later in the source wins, then an island's states, one rank after them;
    3. sources: the classes in their listed order, then local styles.
 
    The order of the classes on an element doesn't matter, only the sheet's. **Local styles win over classes within the
@@ -577,3 +586,4 @@ The accessibility checker reading the interactions to warn about content that st
   inside an Each (points 13, 15), its runtime writing two custom properties once per frame and nothing under reduced
   motion (points 12, 17), a radial gradient's centre `'pointer'` with a `rest`, refused at publish where nothing
   follows the pointer, and the output check's two allowed reads (points 3, 5); experimental until a second use adopts it.
+- 26 November 2026: a value can set a style, by two typed routes and no free CSS: a rule for a client island's state of fixed options (`island`, a condition after the feature tests) and a number from the island (`state-number`, clamped), with the output check's island head and `--shade-value-` read (points 2, 3, 5, 6).

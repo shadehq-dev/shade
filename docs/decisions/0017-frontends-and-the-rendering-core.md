@@ -332,7 +332,10 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      action's code as chunks of their own, fetched only by a page whose islands call a route or have an account step:
      never the resolver, the sanitiser, the tree's schemas, the type checker or the compilers, held to a budget of
      30 KB minified and gzipped, what a visitor downloads (`island-entry.test.ts`). Islands render in a `<shade-island>` wrapper
-     (`display: contents`).
+     (`display: contents`). The wrapper holds what styles read of the island (0015 points 2 and 3): its text states of
+     fixed options as `data-shade-state="<name>:<value> …"`, from the first view, and once it runs each number state
+     with a range kept to it as `--shade-value-<name>`, written by `connectIsland` at most once a frame with
+     `@shadestack/styles/write`, so every framework gets it without binding anything.
    - **Deferred server islands in every framework.** Astro renders deferred islands with `server:defer`. A static Next,
      Nuxt or SvelteKit page defers them as Astro's does: `sealServerIslands(result, secret)` (server only) gives a copy
      of the result whose placeholders carry their payload **sealed**, not only signed, in `data-shade-defer`:
@@ -785,3 +788,4 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   ([0020](0020-releases-licence-and-names.md) point 5).
 - 26 November 2026: the islands' browser bundle budget measures what a visitor downloads, minified and gzipped, with a
   limit of 30 KB per entry, instead of 224,000 characters of source (point 8; Dimitri's decision in chat).
+- 26 November 2026: the island's wrapper holds its fixed options' values and its ranged numbers for styles, written by `connectIsland` (point 8).

@@ -311,7 +311,10 @@ What changed from the old records:
     Text, number and on/off state may be `kept` in the visitor's browser (local storage, `shade.kept.<name>`): an
     island starts from what was kept under its name once it is in the page, and tells the page's other islands with a
     kept state of that name and type when it changes (a cart's id on every page). A route's answer state starts as
-    nothing and changes only by its route.
+    nothing and changes only by its route. A text state may have a fixed set of `options` (2–16 lower-case names) and
+    a number a `range` (`{ min, max }`), which styles read (0015 points 2 and 3, 0017 point 8): such a state is never kept,
+    starts as one of its options or inside its range, and `setState` with a literal outside the options is refused at
+    save (a computed one at run time, as a value of another type is).
 
     An action that fails stops the rest and is reported. Events are refused outside client islands and on elements that
     don't answer them (only buttons, links, summaries and form controls take clicks and keys), in `validateTree` and the
@@ -449,3 +452,4 @@ Not covered here: who may lift a lock ([0022](0022-what-each-editor-role-may-cha
 - 13 November 2026: statuses and paths checked against the code.
 - 18 November 2026: `sendForm` and the `forms` option of `validateTree` are removed with core's forms; a form is sent with `callRoute` and a `form`, to the forms plugin's route (points 5, 12 and 13; batch E3a).
 - 18 November 2026: a form control's `name` may be bound (Dimitri, batch E3a): key-shaped and never a property of the page or a form when rendered, else left out; the forms plugin's Form starter names its controls by field key, and its save check refuses the same names (point 5's clobbering rule and its threat row).
+- 26 November 2026: a text state's fixed `options` and a number's `range`, for styles; never kept; a first value and a literal `setState` inside them (point 15).

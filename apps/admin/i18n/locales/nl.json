@@ -492,6 +492,9 @@
       "keyOnlyOnKeydown": "Alleen een toetsaanslag (keydown) wordt beperkt tot één toets",
       "itemsOnlyOnList": "Alleen een lijst zegt wat de items zijn",
       "keptTypes": "Alleen tekst, een getal of aan/uit wordt in de browser bewaard",
+      "optionsOnlyOnText": "Alleen tekst heeft een vaste reeks keuzes",
+      "rangeOnlyOnNumber": "Alleen een getal heeft een bereik",
+      "styledNotKept": "Wat stijlen lezen wordt nooit in de browser bewaard",
       "textNotHere": "Tekst kan hier niet staan"
     }
   },
