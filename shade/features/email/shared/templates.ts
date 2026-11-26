@@ -66,7 +66,6 @@ export const EMAIL_TEMPLATES = {
 } as const satisfies Record<string, EmailTemplateDefinition>
 
 export type EmailTemplateId = keyof typeof EMAIL_TEMPLATES
-export const EmailTemplateId = z.enum(Object.keys(EMAIL_TEMPLATES) as [EmailTemplateId, ...EmailTemplateId[]])
 
 /** The values an email fills, one per placeholder it declares. */
 export type EmailValues<Id extends EmailTemplateId> = Record<(typeof EMAIL_TEMPLATES)[Id]['placeholders'][number]['name'], string>
