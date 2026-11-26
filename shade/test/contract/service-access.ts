@@ -307,7 +307,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   reportFrontendBuild: checks(),
   purgeSiteCaches: checks(),
   reportBuildHooks: checks(),
-  updateMedia: checks(),
+  updateMedia: checks(ID, { focal: { x: 0.5, y: 0.5 } }),
   updatePluginSettings: checks(),
   updateRetention: checks(),
   updateSettings: checks(),
