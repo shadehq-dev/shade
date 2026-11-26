@@ -176,6 +176,62 @@ describe('the API contract (decision 0004 points 15 and 16)', () => {
   })
 })
 
+describe('one field changing between two schemas', () => {
+  type Expected = { breaking?: string[], additive?: string[] }
+  type Row = {
+    title: string
+    before: Json
+    after: Json
+    /** Whether the field is required before and after. */
+    required?: [boolean, boolean]
+    /** What each side reports; `@` stands for the field's place in the message. */
+    request: Expected
+    response: Expected
+  }
+
+  const place = { request: `POST ${SUBMIT}: request body.field`, response: `GET ${LIST}: answer.field` }
+  const withField = (side: 'request' | 'response', schema: Json, required: boolean) => changed((document) => {
+    const target = side === 'request' ? submitSchema(document) : answerSchema(document)
+    target.properties.field = schema
+    if (required) target.required.push('field')
+  })
+
+  const rows: Row[] = [
+    { title: 'a closed list of values dropped', before: { type: 'string', enum: ['a'] }, after: { type: 'string' }, request: { additive: ['@: no longer limited to "a"'] }, response: { breaking: ['@: no longer limited to "a"'] } },
+    { title: 'a closed list of values introduced', before: { type: 'string' }, after: { type: 'string', enum: ['a', 'b'] }, request: { breaking: ['@: now limited to "a", "b"'] }, response: { additive: ['@: now limited to "a", "b"'] } },
+    { title: 'a lower limit added', before: { type: 'string' }, after: { type: 'string', minLength: 3 }, request: { breaking: ['@: minLength added: 3'] }, response: { additive: ['@: minLength added: 3'] } },
+    { title: 'a lower limit tightened', before: { type: 'string', minLength: 2 }, after: { type: 'string', minLength: 5 }, request: { breaking: ['@: minLength tightened from 2 to 5'] }, response: { additive: ['@: minLength tightened from 2 to 5'] } },
+    { title: 'a lower limit loosened', before: { type: 'string', minLength: 5 }, after: { type: 'string', minLength: 2 }, request: { additive: ['@: minLength loosened from 5 to 2'] }, response: { additive: ['@: minLength loosened from 5 to 2'] } },
+    { title: 'an upper limit added', before: { type: 'string' }, after: { type: 'string', maxLength: 10 }, request: { breaking: ['@: maxLength added: 10'] }, response: { additive: ['@: maxLength added: 10'] } },
+    { title: 'an upper limit removed', before: { type: 'string', maxLength: 10 }, after: { type: 'string' }, request: { additive: ['@: maxLength removed (was 10)'] }, response: { additive: ['@: maxLength removed (was 10)'] } },
+    { title: 'a pattern removed', before: { type: 'string', pattern: '^a' }, after: { type: 'string' }, request: { additive: ['@: pattern removed (was ^a)'] }, response: { additive: ['@: pattern removed (was ^a)'] } },
+    { title: 'a pattern changed', before: { type: 'string', pattern: '^a' }, after: { type: 'string', pattern: '^b' }, request: { breaking: ['@: pattern tightened from ^a to ^b'] }, response: { additive: ['@: pattern tightened from ^a to ^b'] } },
+    { title: 'a default added', before: { type: 'string' }, after: { type: 'string', default: 'a' }, request: { additive: ['@: default added'] }, response: { additive: ['@: default added'] } },
+    { title: 'a default removed', before: { type: 'string', default: 'a' }, after: { type: 'string' }, request: { additive: ['@: default removed'] }, response: { additive: ['@: default removed'] } },
+    { title: 'a default changed', before: { type: 'string', default: 'a' }, after: { type: 'string', default: 'b' }, request: { additive: ['@: default changed'] }, response: { additive: ['@: default changed'] } },
+    { title: 'a field that stops being required', before: { type: 'string' }, after: { type: 'string' }, required: [true, false], request: { additive: ['@: now optional'] }, response: { breaking: ['@: may now be missing'] } },
+    { title: 'a field that becomes required', before: { type: 'string' }, after: { type: 'string' }, required: [false, true], request: { breaking: ['@: now required'] }, response: { additive: ['@: now always there'] } },
+    { title: 'other fields refused where they were allowed', before: { type: 'object' }, after: { type: 'object', additionalProperties: false }, request: { breaking: ['@: no other fields accepted'] }, response: { additive: ['@: no other fields any more'] } },
+    { title: 'other fields allowed where they were refused', before: { type: 'object', additionalProperties: false }, after: { type: 'object' }, request: { additive: ['@: other fields changed'] }, response: { additive: ['@: other fields changed'] } },
+    { title: 'other fields described by a schema that changes', before: { type: 'object', additionalProperties: { type: 'string' } }, after: { type: 'object', additionalProperties: { type: 'integer' } }, request: { breaking: ['@.*: no longer accepts string'], additive: ['@.*: now also accepts integer'] }, response: { breaking: ['@.*: may no longer be string', '@.*: may now be integer'] } },
+    { title: 'items described where they were not', before: { type: 'array' }, after: { type: 'array', items: { type: 'string' } }, request: { breaking: ['@[]: accepts only string'] }, response: { additive: ['@[]: now described as string'] } },
+    { title: 'items no longer described', before: { type: 'array', items: { type: 'string' } }, after: { type: 'array' }, request: { additive: ['@[]: now accepts anything'] }, response: { breaking: ['@[]: may now be anything'] } },
+    { title: 'property names described where they were not', before: { type: 'object' }, after: { type: 'object', propertyNames: { type: 'string' } }, request: { breaking: ['@ (keys): accepts only string'] }, response: { additive: ['@ (keys): now described as string'] } },
+    { title: 'property names no longer described', before: { type: 'object', propertyNames: { type: 'string' } }, after: { type: 'object' }, request: { additive: ['@ (keys): now accepts anything'] }, response: { breaking: ['@ (keys): may now be anything'] } }
+  ]
+
+  for (const side of ['request', 'response'] as const) {
+    for (const row of rows) {
+      it(`${side}: ${row.title}`, () => {
+        const [before, after] = row.required ?? [false, false]
+        const found = contractChanges(withField(side, row.before, before), withField(side, row.after, after))
+        const spell = (list: string[] = []) => list.map(text => text.replaceAll('@', place[side])).sort()
+        expect(found).toEqual({ breaking: spell(row[side].breaking), additive: spell(row[side].additive) })
+      })
+    }
+  }
+})
+
 describe('the committed snapshot', () => {
   it('matches the document today\'s routes build', () => {
     const snapshot = JSON.parse(readFileSync(CONTRACT_FILE, 'utf8')) as ApiContract
