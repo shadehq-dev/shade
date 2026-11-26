@@ -51,7 +51,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   plugin is trusted (decision 0007), its [trust](https://docs.shadehq.dev/developers/trust): `trustOf`, `trustClaimProblems` and
   `TRUST_CLAIM_KEYS` in `shade/kernel/plugins/trust.ts`, the canonical JSON, signature check, package hash and key
   fingerprint in `shade/kernel/plugins/signing.ts`, the instance's trust and each plugin's badge in
-  `server/trust-info.ts` (`instanceTrust`, `pluginTrustView`) with `TrustInfo` and `PluginTrustView` in
+  `server/trust-info.ts` (`instanceTrust`, `pluginTrustView`; the badge reads `sandbox`, which only `untrustedPluginOf`
+  sets: `validatePlugin` refuses it on a trusted plugin) with `TrustInfo` and `PluginTrustView` in
   `shared/trust.ts`, the controller `apps/api/src/http/controllers/plugin-trust.ts`, the trust
   worked out at start in `runtime.pluginTrust()`, and in the admin `InstanceTrustCard.vue` and `PluginTrustBadge.vue`
   (texts under `plugins.trust`). A trusted plugin's processes (decision 0010 point 16; [Processes](https://docs.shadehq.dev/developers/processes)):

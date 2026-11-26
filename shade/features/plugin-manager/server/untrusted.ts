@@ -343,7 +343,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
     throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
   }
   try {
-    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }), 'untrusted')
   } catch (error) {
     throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }
