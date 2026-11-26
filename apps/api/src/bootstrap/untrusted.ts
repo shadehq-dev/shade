@@ -50,6 +50,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0011).
     sandbox ??= new SandboxHost(baseContext(runtime(), 'api'), {
       limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
+      ...(config.SHADE_WORKERD_PATH ? { workerdPath: config.SHADE_WORKERD_PATH } : {}),
       onLimit: async (name, reason) => {
         await stopUntrustedPlugin(baseContext(runtime(), 'cli'), name, reason)
         await runtime().reloadUntrustedPlugins({ action: `stopping ${name} over its limits` })

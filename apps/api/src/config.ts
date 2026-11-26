@@ -162,6 +162,11 @@ const Env = z.object({
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
   /**
+   * The workerd binary the sandbox starts, at the version SHADE pins (decision 0005 point 5: the native install's,
+   * patched for the Nix store). Empty: the binary of the installed `workerd` package, as in the image.
+   */
+  SHADE_WORKERD_PATH: z.string().trim().default(''),
+  /**
    * Keys plugins may be signed with (decision 0011): `name=<Ed25519 public key, base64>`, comma-separated. A server
    * package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are
    * not allowed. `pnpm --filter @shadestack/api plugin:keys`.

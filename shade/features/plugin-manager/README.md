@@ -622,7 +622,8 @@ developer docs.
   (`PluginInstallModal.vue`) and `PluginRemoveModal.vue`. The Plugins page marks untrusted plugins (*Untrusted*) and offers *Remove* instead of *Uninstall*.
 - **Image**: `workerd` is installed next to the bundle like sharp (`apps/api/scripts/build.mjs`,
   `apps/api/Dockerfile`). It needs glibc and the system's CA certificates, so the image is Debian slim with
-  `ca-certificates`.
+  `ca-certificates`. `SHADE_WORKERD_PATH` starts another binary instead, at the same version: the native install's,
+  patched for the Nix store (decision 0005 point 5; `flake.nix`).
 
 ### Tests
 
@@ -656,6 +657,7 @@ developer docs.
   - no environment and only workerd's virtual file system;
   - capabilities it lacks answer FORBIDDEN, and `fetch` only reaches its own host over https;
   - the events it hears, and stopping it;
+  - the binary `SHADE_WORKERD_PATH` names started instead of the package's (a missing one leaves the plugin out);
   - one process per plugin, only the new one started, and a sync queued behind another reporting how long it
     waited;
   - the watchdog stopping the plugin that used a whole core for a minute (with a fake sampler, so it runs on any

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  advisoryListDate, advisoryListProblems, changelogProblems, chooseGates, experimentalProblems, GATES, judgeLicences, licenceAllowed,
-  report, runGates, versionProblems
+  advisory, advisoryListDate, advisoryListProblems, changelogProblems, chooseGates, experimentalProblems, GATES, judgeLicences, licenceAllowed,
+  nixCheck, report, runGates, versionProblems
 } from '../../scripts/release-gates.mjs'
 
 /*
@@ -129,6 +129,15 @@ describe('running the gates', () => {
     expect(runGates(chooseGates('one', undefined, gates), ctx, quiet).map(result => result.status)).toEqual(['failed', 'skipped'])
   })
 
+  it('reports an advisory gate that did not pass as a warning, with its reasons, and still lets the release go', () => {
+    const gates = [{ ...gate('one', 'failed', ['broken']), run: () => advisory({ status: 'failed', lines: ['broken'] }) }, gate('two', 'passed')]
+    const results = runGates(chooseGates(undefined, undefined, gates), ctx, quiet)
+    expect(results.map(result => result.status)).toEqual(['warning', 'passed'])
+    const { text, ok } = report(results, '0.1.0')
+    expect(ok).toBe(true)
+    expect(text).toMatch(/warning +one +checks one\n +- broken\n +- not a release gate/)
+  })
+
   it('refuses a gate name it does not know', () => {
     expect(() => chooseGates('imgae', undefined)).toThrow(/No gate imgae: the gates are version, changelog/)
   })
@@ -137,6 +146,28 @@ describe('running the gates', () => {
     const names = GATES.map(each => each.name)
     expect(new Set(names).size).toBe(names.length)
     for (const name of ['better-auth', 'image', 'tests', 'smoke', 'packages', 'secrets', 'audit', 'osv', 'semgrep', 'hadolint']) expect(names).toContain(name)
+  })
+})
+
+describe('the gate of the native install (decision 0005 point 8)', () => {
+  it('runs nix flake check where Nix is, and says it skipped it where Nix is not', () => {
+    const calls: string[][] = []
+    const spawn = (status: number | null, error?: Error) => (command: string, args: string[]) => {
+      calls.push([command, ...args])
+      return { status, error }
+    }
+    expect(nixCheck('.', spawn(null, new Error('spawnSync nix ENOENT')))).toEqual({ status: 'skipped', lines: [expect.stringMatching(/^no Nix here/)] })
+    expect(nixCheck('.', spawn(0))).toEqual({ status: 'passed', lines: [] })
+    expect(calls.at(-1)).toEqual(['nix', '--extra-experimental-features', 'nix-command flakes', 'flake', 'check', '-L'])
+    expect(nixCheck('.', spawn(1)).status).toBe('failed')
+  })
+
+  it('is advisory while the native install is experimental: not passing is a warning, the rest stays as it is', () => {
+    expect(GATES.find(each => each.name === 'nix')).toMatchObject({ needs: ['nix'] })
+    expect(advisory({ status: 'failed', lines: ['broken'] })).toEqual({ status: 'warning', lines: ['broken', expect.stringMatching(/^not a release gate/)] })
+    expect(advisory({ status: 'not run', lines: [] }).status).toBe('warning')
+    expect(advisory({ status: 'passed', lines: [] })).toEqual({ status: 'passed', lines: [] })
+    expect(advisory({ status: 'skipped', lines: ['no Nix here'] })).toEqual({ status: 'skipped', lines: ['no Nix here'] })
   })
 })
 

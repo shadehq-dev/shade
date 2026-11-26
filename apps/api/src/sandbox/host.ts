@@ -76,6 +76,8 @@ export interface SandboxOptions {
   /** For tests: the bridge's resolver of host names. */
   resolve?: (host: string) => Promise<string[]>
   limits?: SandboxLimits
+  /** The workerd binary to start (`SHADE_WORKERD_PATH`); the npm package's own when not given. */
+  workerdPath?: string
   /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
   /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0018). */
@@ -269,7 +271,7 @@ export class SandboxHost implements SandboxCaller {
     writeFileSync(join(dir, 'shade.js'), SHADE_MODULE_SOURCE)
     writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token, inbound }, workerd.compatibilityDate, this.limits.memoryMb))
 
-    const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
+    const child = spawn(this.options.workerdPath || workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
     const pluginLog = loggerFor(plugin.name)
     const output = (chunk: Buffer) => {
       for (const line of chunk.toString().split('\n')) if (line.trim()) pluginLog.info(line)

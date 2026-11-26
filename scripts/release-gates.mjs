@@ -7,8 +7,9 @@
 //
 // Every gate runs, also after one fails, and the report at the end names each with what it found: passed, failed,
 // could not run (a missing tool, no network, no image: it holds the release as a failure does), or skipped (left out
-// by --only or --skip, which the release workflow uses to run the image's gates in the job that builds the image).
-// Exit 0 when every gate that ran passed, 1 otherwise.
+// by --only or --skip, which the release workflow uses to run the image's gates in the job that builds the image), or
+// warning (an advisory gate that did not pass: reported, never holding the release).
+// Exit 0 when every gate that ran passed or warned, 1 otherwise.
 //
 // Most gates are SHADE's existing checks, run as they run on their own (`pnpm security:audit`, `pnpm security:scan`,
 // `pnpm release:packages`, …). The gates no other check covers are here: the version is ready to release, the
@@ -172,12 +173,29 @@ const node = (script, args, cwd) => exited(spawnSync(process.execPath, [script, 
 const pnpmRun = (args, cwd) => exited(pnpm(args, { cwd, stdio: 'inherit' }), `pnpm ${args.join(' ')}`)
 const docsFile = (ctx, file) => ctx.docs && existsSync(join(ctx.docs, file)) ? readFileSync(join(ctx.docs, file), 'utf8') : null
 const noDocs = file => notRun(`no shade-docs checkout with ${file}: give it with --docs <folder>`)
+/**
+ * The native install (decision 0005 point 8): `nix flake check` builds the package (its dependency hash checked
+ * against pnpm-lock.yaml on the way) and runs the module's check and the VM test. Where Nix is not installed (it needs
+ * Linux, or WSL2 on Windows), it says so and is skipped.
+ */
+export function nixCheck(repo, spawn = spawnSync) {
+  const nix = args => spawn('nix', ['--extra-experimental-features', 'nix-command flakes', ...args], { cwd: repo, stdio: 'inherit' })
+  if (nix(['--version']).error) return { status: 'skipped', lines: ['no Nix here: the native package and its VM test were not checked (Nix runs on Linux, or WSL2 on Windows)'] }
+  return exited(nix(['flake', 'check', '-L']), 'nix flake check')
+}
+
+/** A gate's result while what it checks is experimental: not passing is a warning, which does not hold the release. */
+export function advisory(result) {
+  if (result.status !== 'failed' && result.status !== 'not run') return result
+  return { status: 'warning', lines: [...result.lines, 'not a release gate while the native install is experimental (decision 0005 point 8)'] }
+}
+
 const needsImage = () => notRun('needs the built image: docker build -f apps/api/Dockerfile -t shade . and then --image shade')
 
 /**
  * The gates, in the order they run: the quick ones first, then the scans, the packages and the tests, then the image.
  * `needs` says what a gate uses beyond Node and the install: `docs` (a shade-docs checkout), `network`, `docker`,
- * `image` (a built image), `services` (the tests' Postgres and Redis, which they start in Docker).
+ * `image` (a built image), `services` (the tests' Postgres and Redis, which they start in Docker), `nix`.
  */
 export const GATES = [
   {
@@ -235,6 +253,10 @@ export const GATES = [
     name: 'packages', checks: 'every package packed and checked: version, licence, contracts, no secrets in the packed files, loads on Node (pnpm release:packages)', needs: [],
     run: ctx => node('scripts/release-packages.mjs', ['--dry-run'], ctx.repo)
   },
+  {
+    name: 'nix', checks: 'the native install: its package built and its checks run (nix flake check); advisory while experimental', needs: ['nix'],
+    run: ctx => advisory(nixCheck(ctx.repo))
+  },
   { name: 'lint', checks: 'pnpm lint', needs: [], run: ctx => pnpmRun(['lint'], ctx.repo) },
   { name: 'typecheck', checks: 'pnpm typecheck', needs: [], run: ctx => pnpmRun(['typecheck'], ctx.repo) },
   { name: 'tests', checks: 'every test, the access-control table and the threat models\' tests among them (pnpm test)', needs: ['services'], run: ctx => pnpmRun(['test'], ctx.repo) },
@@ -290,7 +312,7 @@ export function report(results, version) {
   const lines = [`Release gates for SHADE ${version}:`]
   for (const result of results) {
     lines.push(`  ${result.status.padEnd(9)} ${result.name.padEnd(width)}  ${result.checks}`)
-    if (result.status === 'failed' || result.status === 'not run') for (const line of result.lines) lines.push(`  ${' '.repeat(9)} ${' '.repeat(width)}  - ${line}`)
+    if (result.status !== 'passed') for (const line of result.lines) lines.push(`  ${' '.repeat(9)} ${' '.repeat(width)}  - ${line}`)
   }
   const held = results.filter(result => result.status === 'failed' || result.status === 'not run')
   const skipped = results.filter(result => result.status === 'skipped')

@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { recordError } from '@shadestack/core/services'
 import { memoryCoordination } from '@shadestack/core/testing'
@@ -286,6 +289,27 @@ describe('the sandbox', () => {
     } finally {
       await other.close()
       logged.restore()
+    }
+  }, 60_000)
+
+  it('starts workerd from the path it is given instead of the binary of the npm package (SHADE_WORKERD_PATH)', async () => {
+    const logged = captureLog()
+    const missing = join(tmpdir(), 'shade-no-workerd', 'workerd')
+    const other = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, workerdPath: missing })
+    try {
+      await other.sync([{ name: 'counter', code: CODE }])
+      expect(other.plugins).toEqual([])
+      expect(logged.lines).toContainEqual(expect.objectContaining({ level: 'error', plugin: 'counter', msg: expect.stringContaining('could not start') }))
+    } finally {
+      await other.close()
+      logged.restore()
+    }
+    const given = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, workerdPath: createRequire(import.meta.url)('workerd').default })
+    try {
+      await given.sync([{ name: 'counter', code: CODE }])
+      expect(given.plugins).toEqual(['counter'])
+    } finally {
+      await given.close()
     }
   }, 60_000)
 
