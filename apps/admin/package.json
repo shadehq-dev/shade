@@ -12,17 +12,17 @@
     "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.151",
+    "@iconify-json/lucide": "^1.2.156",
     "@nuxt/fonts": "^1.2.0",
-    "@nuxt/icon": "^2.6.2",
-    "@nuxt/ui": "^4.12.0",
+    "@nuxt/icon": "^2.6.3",
+    "@nuxt/ui": "^4.13.0",
     "@nuxtjs/color-mode": "^4.1.0",
     "@nuxtjs/i18n": "^10.6.0",
     "@shadestack/core": "workspace:*",
     "@vueuse/core": "^15.0.0",
     "@vueuse/nuxt": "^15.0.0",
     "nuxt": "^4.6.4",
-    "tailwindcss": "^4.3.4",
+    "tailwindcss": "^4.3.5",
     "vue": "^3.5.45",
     "zod": "^4.6.7"
   },
@@ -30,8 +30,8 @@
     "@nuxt/eslint": "^1.17.0",
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "eslint": "^10.14.0",
-    "eslint-plugin-better-tailwindcss": "^4.10.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-better-tailwindcss": "^4.11.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vue-tsc": "3.3.14"
   }
