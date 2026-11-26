@@ -107,6 +107,49 @@ describe('holds (decision 0055 point 7.5)', () => {
     expect((await heldRanges(ctx(), 'calendar:default', { during: range('09:40', '11:00'), at: now })).map(held => [held.start.toISOString(), held.quantity])).toEqual([['2026-11-20T09:30:00.000Z', 1]])
   })
 
+  it('counts a time range by the most held at one moment, not the sum of every overlapping hold', async () => {
+    const range = (from: string, to: string) => ({ start: new Date(`2026-11-20T${from}:00Z`), end: new Date(`2026-11-20T${to}:00Z`) })
+    const two = { resource: 'calendar:default', capacity: 2, expiresAt: later }
+    // 09:00–09:30 and 09:30–10:00 follow each other: one place in use at any moment, so a 90-minute hold fits beside them.
+    await hold(ctx(), { ...two, during: range('09:00', '09:30') }, now)
+    await hold(ctx(), { ...two, during: range('09:30', '10:00') }, now)
+    expect(await heldCount(ctx(), 'calendar:default', { during: range('09:00', '10:30'), at: now })).toBe(1)
+    await hold(ctx(), { ...two, during: range('09:00', '10:30') }, now)
+    expect(await heldCount(ctx(), 'calendar:default', { during: range('09:00', '10:30'), at: now })).toBe(2)
+    // Now two are held from 09:00 to 10:00: anything there is refused, and right after 10:00 one place is left.
+    expect(await refusal(hold(ctx(), { ...two, during: range('09:45', '10:15') }, now))).toBe('holds.errors.full')
+    await hold(ctx(), { ...two, during: range('10:00', '10:30') }, now)
+    expect(await refusal(hold(ctx(), { ...two, during: range('10:15', '10:45') }, now))).toBe('holds.errors.full')
+    // Touching ends don't overlap: 10:30 is free again for both places; a buffer of 15 minutes reaches back into them.
+    await hold(ctx(), { ...two, during: range('10:30', '11:00') }, now)
+    await hold(ctx(), { ...two, during: range('10:30', '11:00') }, now)
+    expect(await refusal(hold(ctx(), { ...two, during: range('11:00', '11:30') }, now))).toBeUndefined()
+    expect(await heldCount(ctx(), 'calendar:default', { during: range('11:10', '11:40'), at: now })).toBe(1)
+    expect(await heldCount(ctx(), 'calendar:default', { during: range('11:10', '11:40'), bufferMinutes: 15, at: now })).toBe(2)
+    expect(await refusal(hold(ctx(), { ...two, during: range('11:10', '11:40'), bufferMinutes: 15 }, now))).toBe('holds.errors.full')
+  })
+
+  it('refuses a time range where three would overlap at one moment with two places', async () => {
+    const range = (from: string, to: string) => ({ start: new Date(`2026-11-20T${from}:00Z`), end: new Date(`2026-11-20T${to}:00Z`) })
+    const two = { resource: 'calendar:default', capacity: 2, expiresAt: later }
+    await hold(ctx(), { ...two, during: range('09:00', '10:00') }, now)
+    await hold(ctx(), { ...two, during: range('09:30', '10:30') }, now)
+    const error = await hold(ctx(), { ...two, during: range('09:45', '09:50') }, now).catch((caught: unknown) => caught)
+    expect(isShadeError(error) && { key: error.key, params: error.params }).toEqual({ key: 'holds.errors.full', params: { available: 0 } })
+    // Before 09:30 only one is held.
+    await hold(ctx(), { ...two, during: range('08:30', '09:30') }, now)
+  })
+
+  it('never takes the last place at one moment twice when callers race for a time range', async () => {
+    const range = (from: string, to: string) => ({ start: new Date(`2026-11-20T${from}:00Z`), end: new Date(`2026-11-20T${to}:00Z`) })
+    const two = { resource: 'calendar:default', capacity: 2, expiresAt: later }
+    await hold(ctx(), { ...two, during: range('09:00', '09:30') }, now)
+    await hold(ctx(), { ...two, during: range('09:30', '10:00') }, now)
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => hold(ctx(), { ...two, during: range('09:00', '10:30') }, now)))
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    expect(await heldCount(ctx(), 'calendar:default', { during: range('09:00', '10:30'), at: now })).toBe(2)
+  })
+
   it('limits running holds per holder with a quota, each holder apart', async () => {
     const order = (holders: string[]) => hold(ctx(), { resource: 'orders', holders, quota: 2, expiresAt: later }, now)
     await order(['contact:1', 'ip:a'])
