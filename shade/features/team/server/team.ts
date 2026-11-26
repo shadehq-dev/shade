@@ -613,6 +613,127 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   return teamMember
 }
 
+/** The fields of a team member an update may change. */
+type MemberFields = Pick<TeamMemberRow, 'email' | 'name' | 'role' | 'customRole' | 'active'>
+/** What an update changed, field by field: the audit entry's `changes`. */
+type MemberDiff = Record<string, { from: unknown, to: unknown }>
+
+/**
+ * Locks the active admins first (stable order), then the target, so concurrent demotions serialise; the admins only
+ * when the change touches a role or the active flag. Then the caller's scope and the form's version: a plugin role
+ * changes only the role, within its list, and whether the member is active.
+ */
+async function loadMemberForUpdate(tx: DbOrTx, scope: ReturnType<typeof teamScopeOf>, memberId: string, changes: UpdateTeamMemberInput): Promise<{ activeAdmins: { id: string }[], before: TeamMemberRow }> {
+  const activeAdmins = changes.role !== undefined || changes.active !== undefined
+    ? await tx.select({ id: teamMembers.id }).from(teamMembers)
+        .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
+        .orderBy(asc(teamMembers.id))
+        .for('update')
+    : []
+  const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
+  assertManages(scope, before)
+  if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  assertUnchangedSince(changes.baseUpdatedAt, before.updatedAt)
+  if (!scope.all) {
+    // Only the role, within the list, and whether they are active.
+    if ((changes.email !== undefined && changes.email !== before.email) || (changes.name !== undefined && changes.name !== before.name)) assertManages(scope, undefined)
+    if (changes.role !== undefined || changes.customRole !== undefined) assertGives(scope, changes.role, changes.customRole === undefined ? before.customRole : changes.customRole)
+  }
+  return { activeAdmins, before }
+}
+
+/**
+ * The member as the change leaves them, and whether they still need a role. Checks a newly given custom role, refuses
+ * reactivating a member whose plugin role went without a role chosen, and makes room for one more active member.
+ */
+async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTeamMemberInput): Promise<{ after: MemberFields, needsRole: boolean }> {
+  const role = changes.role ?? before.role
+  const after = {
+    email: changes.email ?? before.email,
+    name: changes.name ?? before.name,
+    role,
+    // Custom roles are for editors only (decision 0006): another role clears it.
+    customRole: role === 'editor' ? (changes.customRole !== undefined ? changes.customRole : before.customRole) : null,
+    active: changes.active ?? before.active
+  }
+  if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
+  // Plugin roles: never back to the editor defaults by fallback.
+  const roleChosen = changes.customRole !== undefined || (changes.role !== undefined && changes.role !== 'editor')
+  if (before.needsRole && after.active && !before.active && !roleChosen) {
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
+  }
+  const needsRole = before.needsRole && !roleChosen
+  // Made active again: one more active team member (decision 0002 point 17).
+  if (after.active && !before.active) await assertRoom(tx, 'team-members')
+  return { after, needsRole }
+}
+
+/** The fields the update changes, from and to; empty when it changes nothing. */
+function diffMember(before: TeamMemberRow, after: MemberFields, needsRole: boolean): MemberDiff {
+  const diff: MemberDiff = {}
+  for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
+    if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
+  }
+  if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
+  return diff
+}
+
+/** CONFLICT when the actor deactivates or changes the role of their own account, or the change leaves no active admin. */
+function refuseUpdate(actorId: string, memberId: string, before: TeamMemberRow, after: MemberFields, activeAdmins: { id: string }[]): void {
+  const deactivated = before.active && !after.active
+  if (actorId === memberId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
+    throw conflict({ key: 'team.errors.ownAccountChange' }, 'You cannot deactivate or change the role of your own account')
+  }
+  const wasActiveAdmin = before.role === 'admin' && before.active
+  const isActiveAdmin = after.role === 'admin' && after.active
+  if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== memberId)) {
+    throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
+  }
+}
+
+/** What an update ends before the row is written: password links, sessions, the password, provider links, MCP tokens. */
+async function runSideEffects(tx: DbOrTx, memberId: string, before: TeamMemberRow, after: MemberFields, diff: MemberDiff): Promise<void> {
+  const deactivated = before.active && !after.active
+  // A link sent to the old address no longer sets the password (review F2).
+  if (diff.email) await forgetPasswordLinks(tx, memberId)
+  const becameAi = after.role === 'ai' && before.role !== 'ai'
+  if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
+  if (becameAi) await removePassword(tx, memberId)
+  // An identity provider's account was linked by the address, and an AI account never signs in (decision 0006 point 18).
+  if (diff.email || becameAi) await removeProviderLinks(tx, memberId)
+  if (before.role === 'ai' && after.role !== 'ai') {
+    await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
+  }
+}
+
+/** Writes the updated row, lets Better Auth's copy follow it, audits the change and announces a new address. */
+async function writeMember(
+  ctx: ServiceContext,
+  tx: DbOrTx,
+  scope: ReturnType<typeof teamScopeOf>,
+  memberId: string,
+  { before, after, needsRole, diff }: { before: TeamMemberRow, after: MemberFields, needsRole: boolean, diff: MemberDiff }
+): Promise<TeamMember> {
+  const [updated] = await tx.update(teamMembers)
+    // Always later than the version read, even within its millisecond: a form read before this save must not match it.
+    .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
+    .where(eq(teamMembers.id, memberId))
+    .returning(publicTeamMemberColumns)
+  // Better Auth's copy follows the address and name it signs in by.
+  if (diff.email || diff.name) await followTeamMember(tx, memberId)
+  if (before.role === 'ai' && after.role !== 'ai') await keepTeamLogin(tx, memberId)
+  await recordAudit(tx, ctx, {
+    action: 'team.manage',
+    targetType: 'team-member',
+    targetId: memberId,
+    summary: `Updated teamMember ${updated!.email}`,
+    meta: { changes: diff, ...scopeMeta(scope) }
+  })
+  // A plugin's own records follow the address (decision 0010 point 32).
+  if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
+  return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
+}
+
 /**
  * Updates a team member's email, name, role or active flag.
  * - Permission: `team.manage`. NOT_FOUND for unknown id. CONFLICT on duplicate email.
@@ -644,87 +765,13 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
 
   try {
     return await inTransaction(ctx, async ({ db: tx }) => {
-      // Lock the active admins first (stable order), then the target: concurrent demotions serialise.
-      const activeAdmins = changes.role !== undefined || changes.active !== undefined
-        ? await tx.select({ id: teamMembers.id }).from(teamMembers)
-            .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
-            .orderBy(asc(teamMembers.id))
-            .for('update')
-        : []
-      const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
-      assertManages(scope, before)
-      if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-      assertUnchangedSince(changes.baseUpdatedAt, before.updatedAt)
-      if (!scope.all) {
-        // Only the role, within the list, and whether they are active.
-        if ((changes.email !== undefined && changes.email !== before.email) || (changes.name !== undefined && changes.name !== before.name)) assertManages(scope, undefined)
-        if (changes.role !== undefined || changes.customRole !== undefined) assertGives(scope, changes.role, changes.customRole === undefined ? before.customRole : changes.customRole)
-      }
-
-      const role = changes.role ?? before.role
-      const after = {
-        email: changes.email ?? before.email,
-        name: changes.name ?? before.name,
-        role,
-        // Custom roles are for editors only (decision 0006): another role clears it.
-        customRole: role === 'editor' ? (changes.customRole !== undefined ? changes.customRole : before.customRole) : null,
-        active: changes.active ?? before.active
-      }
-      if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
-      // Plugin roles: never back to the editor defaults by fallback.
-      const roleChosen = changes.customRole !== undefined || (changes.role !== undefined && changes.role !== 'editor')
-      if (before.needsRole && after.active && !before.active && !roleChosen) {
-        throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
-      }
-      const needsRole = before.needsRole && !roleChosen
-      // Made active again: one more active team member (decision 0002 point 17).
-      if (after.active && !before.active) await assertRoom(tx, 'team-members')
-      const diff: Record<string, { from: unknown, to: unknown }> = {}
-      for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
-        if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
-      }
-      if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
+      const { activeAdmins, before } = await loadMemberForUpdate(tx, scope, memberId, changes)
+      const { after, needsRole } = await applyChanges(tx, before, changes)
+      const diff = diffMember(before, after, needsRole)
       if (Object.keys(diff).length === 0) return toTeamMember(before, (await withTwoFactor(tx, [memberId])).has(memberId))
-
-      const deactivated = before.active && !after.active
-      if (actor.id === memberId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
-        throw conflict({ key: 'team.errors.ownAccountChange' }, 'You cannot deactivate or change the role of your own account')
-      }
-      const wasActiveAdmin = before.role === 'admin' && before.active
-      const isActiveAdmin = after.role === 'admin' && after.active
-      if (wasActiveAdmin && !isActiveAdmin && !activeAdmins.some(admin => admin.id !== memberId)) {
-        throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
-      }
-
-      // A link sent to the old address no longer sets the password (review F2).
-      if (diff.email) await forgetPasswordLinks(tx, memberId)
-      const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await endTeamSessions(tx, [memberId])
-      if (becameAi) await removePassword(tx, memberId)
-      // An identity provider's account was linked by the address, and an AI account never signs in (decision 0006 point 18).
-      if (diff.email || becameAi) await removeProviderLinks(tx, memberId)
-      if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(apiTokens).where(and(eq(apiTokens.teamMemberId, memberId), eq(apiTokens.kind, 'mcp')))
-      }
-
-      const [updated] = await tx.update(teamMembers)
-        // Always later than the version read, even within its millisecond: a form read before this save must not match it.
-        .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
-        .where(eq(teamMembers.id, memberId))
-        .returning(publicTeamMemberColumns)
-      // Better Auth's copy follows the address and name it signs in by.
-      if (diff.email || diff.name) await followTeamMember(tx, memberId)
-      if (before.role === 'ai' && after.role !== 'ai') await keepTeamLogin(tx, memberId)
-      await recordAudit(tx, ctx, {
-        action: 'team.manage',
-        targetType: 'team-member',
-        targetId: memberId,
-        summary: `Updated teamMember ${updated!.email}`,
-        meta: { changes: diff, ...scopeMeta(scope) }
-      })
-      // A plugin's own records follow the address (decision 0010 point 32).
-      if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
-      return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
+      refuseUpdate(actor.id, memberId, before, after, activeAdmins)
+      await runSideEffects(tx, memberId, before, after, diff)
+      return writeMember(ctx, tx, scope, memberId, { before, after, needsRole, diff })
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()
