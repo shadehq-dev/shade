@@ -45,8 +45,8 @@ What changed from the old records:
      footer (`part-<id>`), or a component (`component-<name>`; `TREE_ID` takes no `:`, and component names have at most
      54 characters so it fits). Keyed by node id alone, a copied page, an import, a fixture or a node given another
      page's id on purpose would pick up that page's local styles; keyed by both, it can't;
-   - **rules**: each class and local style holds rules for one context each: the base or a breakpoint, or a container
-     query; no state or one of `hover`, `focus`, `focus-visible`, `active`, `disabled`; the element or one of
+   - **rules**: each class and local style holds rules for one context each: the base or one condition (a breakpoint,
+     a container query, a visitor's setting or a feature test); no state or one of `hover`, `focus`, `focus-visible`, `active`, `disabled`; the element or one of
      `::before`, `::after`, `::placeholder`, `::marker`. **These are the only selectors**: no free CSS selectors;
    - **variables**: colour, size, font, radius, shadow and number, in collections with modes (`light`, `dark`; the first
      is the collection's default). A variable is the custom property `--<name>`; a value may refer to another variable
@@ -57,6 +57,17 @@ What changed from the old records:
      every breakpoint means around; saving refuses the switch otherwise;
    - **container queries** on a container class: a class marked as a container (`inline-size` or `size`) makes its
      elements query containers, and a container query is a width range of it;
+   - **visitors' settings** (`media`): `forced-colors` (`@media (forced-colors:active)`, Windows' high contrast and
+     other forced colours) and `reduced-motion` (`@media (prefers-reduced-motion:reduce)`), each only in the form
+     that asks for the setting (`active`, `reduce`);
+   - **feature tests** (`supports: { property, value, not? }`): an allow-listed property that takes no text, with a
+     typed value it takes, never a variable or an image, written through `valueCss` like any declaration:
+     `@supports (display:grid)`, or with `not` `@supports not (display:grid)`. No free text: no `or`, `and`,
+     `selector()` or a property off the list. **A rule has one condition at most**: a breakpoint, a container query, a
+     setting and a test don't combine, as a breakpoint and a container query already don't. A style for reduced motion
+     on a phone is written as the phone's look (point 6 puts settings after every breakpoint, so it holds at every
+     width); combining them would multiply the contexts the panel, the origin rules and the checker read, for no use
+     we have;
    - **fluid values**: a size from a minimum to a maximum over a viewport range (the sheet's, 375–1440 by default),
      compiled to `clamp()`.
 3. **No free text reaches CSS.** Every value is typed (`values.ts`): lengths with units, numbers, angles, times, hex
@@ -156,7 +167,8 @@ What changed from the old records:
      one in that block, directly or through others (an alias `accent` of `brand`), since a custom property holding
      `var()` is resolved on the element that declares it.
    - **The last check** (`cssProblem`) on the output refuses anything the compiler should never write: a `<`, an at-rule
-     but its `@media` and `@container` queries, `expression(`, a `url()` but a quoted safe address, a backslash but a
+     but its `@media` and `@container` queries and its `@supports` tests (one property, checked against the allow-list
+     by name, with a value whose parentheses close inside the test), `expression(`, a `url()` but a quoted safe address, a backslash but a
      hex escape, a `!` (so no `!important`), unbalanced braces, and any block outside the compiler's grammar (a head
      that isn't one of its selectors (`:root`, a mode's, a class or a node's local styles with a listed state in
      `:where()` and a listed pseudo-element) or queries, an at-rule inside another, a custom property outside the
@@ -164,11 +176,17 @@ What changed from the old records:
      `site-` and no custom property under `shade-`, declared or read with `var()`. Its strings may hold a `.` (a grid's
      empty cell). A failure there throws, as it can only be a bug; whatever publishes reports it to the error log
      ([0019](0019-errors-alerts-and-security-testing.md)).
+   - **Holding settings** (`holding`): for an editor's canvas only, the rules of the settings named are written
+     without their `@media`, as if they held, so a change for reduced motion or forced colours shows while it is
+     edited. A canvas can't show the system colours a browser puts in place of the site's under forced colours; the
+     panel says so. A site's CSS never holds a setting.
 6. **The cascade is the order** (`cascade.ts`). Every selector has the same specificity (one class or attribute; a state
    wrapped in `:where()`; a pseudo-element), so the order alone decides:
    1. states outermost: no state, then hover, focus, focus-visible, active, disabled (a hover colour set at the base
       still shows on a phone where the phone's own colour is set without a state, as specificity would have it);
-   2. conditions: the base, the breakpoints in cascade order, then the container queries (after every breakpoint);
+   2. conditions: the base, the breakpoints in cascade order, then the container queries (after every breakpoint),
+      then the visitors' settings (forced colours, then reduced motion) and the feature tests, all at one rank, so of
+      two tests that hold the later in the source wins;
    3. sources: the classes in their listed order, then local styles.
 
    The order of the classes on an element doesn't matter, only the sheet's. **Local styles win over classes within the
@@ -181,7 +199,7 @@ What changed from the old records:
 7. **Where values come from** (`originOf`, `originsOf`): for an element (its classes, tree id and node id), a property
    and what the editor is editing (a class or the local styles, at a breakpoint or under a container query, in a state,
    on a pseudo-element), the winning value and how it relates to the edited rule: `here`, another `breakpoint`, a
-   `container` query, another `state`, another `class`, the `local` styles, or `none` (with whether the property is
+   `container` query, a setting or feature test that holds (`condition`), another `state`, another `class`, the `local` styles, or `none` (with whether the property is
    inherited from an ancestor). The context says which states hold; without it, the edited state and what it implies
    (`IMPLIED_STATES`: editing `focus-visible` previews `focus` too, editing `active` previews `hover` too; a keyboard
    press is passed as `['focus', 'active']`). It also says when the edited rule sets the property but loses, lists every
@@ -458,7 +476,8 @@ The accessibility checker reading the interactions to warn about content that st
 - The style panel builds on this model. It styles the selected element: styling a bare element sets its own (local)
   styles; picking one of its classes styles every element with it; classes are made by typing a name (their id from
   it, never under `shade-` or `site-`), renamed and taken off there. A change goes to the rule of the screen previewed
-  (point 6's breakpoint), the state and pseudo-element picked, or a container query; each allowed property has its
+  (point 6's breakpoint), the state and pseudo-element picked, or the condition picked instead of the screen (a
+  container query, high contrast, reduced motion or a feature test, in one select); each allowed property has its
   control, and the dot beside it is `originsOf`'s kind (point 7). The editor compiles the unsaved sheet with
   `compileStyles` and sends the canvas the CSS ([0021](0021-editing-over-the-real-frontend.md)). Adding a property is
   adding it to the allow-list with its kinds, units and keywords, never loosening a check.
@@ -467,7 +486,7 @@ The accessibility checker reading the interactions to warn about content that st
 - Renaming a variable changes the name every reference uses; the editor rewrites references when it renames.
   Inheritance from ancestors is only flagged (`inherits`).
 - Web fonts (`@font-face`) stay the theme's until the website plugin owns fonts; the compiler writes no at-rule but
-  `@media` and `@container`.
+  `@media`, `@container` and `@supports`.
 - While an interaction holds its end (`fill: both`) its values win over the styles' for the properties it animates on
   its targets, as an inline animation does in CSS.
 - A component's interaction that joins two of its root nodes reaches the matching nodes of every instance that shares
@@ -520,3 +539,6 @@ The accessibility checker reading the interactions to warn about content that st
   one rotation axis per keyframe (point 13); all experimental until a second use adopts them.
 - 26 November 2026: a mask, `mask-image` with gradients and `mask-size`, `mask-position` and `mask-repeat`, written
   unprefixed, with the `text-masked` warning; experimental until a second use adopts it (point 3).
+- 26 November 2026: visitors' settings (`forced-colors`, `reduced-motion`) and typed feature tests (`@supports`) as
+  style conditions, one condition per rule, ranked after the container queries (points 2, 5, 6, 7); `holding` for the
+  canvas; the Pinned scene starter laid out as on a phone under reduced motion.
