@@ -71,7 +71,7 @@ What changed from the old records:
    - **fluid values**: a size from a minimum to a maximum over a viewport range (the sheet's, 375–1440 by default),
      compiled to `clamp()`.
 3. **No free text reaches CSS.** Every value is typed (`values.ts`): lengths with units, numbers, angles, times, hex
-   colours, keywords, `var()` references, fluid sizes, font stacks, shadows, images, linear gradients, grid tracks and
+   colours, keywords, `var()` references, fluid sizes, font stacks, shadows, images, linear and radial gradients, grid tracks and
    placements, grid areas, ratios, filters, clip shapes, and a pseudo-element's `content`. Each CSS property comes from
    an **allow-list** (`properties.ts`) that says which kinds, units, keywords, ranges and variable types it takes. So:
    - no at-rule (`@import`, `@font-face`), custom property or vendor hack is a property. A prefixed name is written
@@ -553,3 +553,5 @@ The accessibility checker reading the interactions to warn about content that st
 - 26 November 2026: colour variables registered as typed `<color>`s (`@property`), in the compiled styles and the
   theme's CSS, and colour variables by name in `transition-property` (up to 16 items), so a transition fades the
   variables themselves (point 5).
+- 26 November 2026: point 3's list of value kinds names radial gradients next to linear ones (the wording only: radial
+  gradients were already typed).
