@@ -137,6 +137,9 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       ])
       const claimed = Number(pending[0] ?? 0)
       return { ready: length - claimed, delayed, claimed }
+    },
+    async holds(name, dedupeKey) {
+      return await client.exists(queueKeys(name).dedupe(checkDedupeKey(dedupeKey)!)) === 1
     }
   }
 }

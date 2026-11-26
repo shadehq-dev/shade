@@ -14,9 +14,11 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   key again replaces it, `cancelJob` takes it back.
 - **The relay** (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each due job sent
   and reads its data in one step (`FOR UPDATE SKIP LOCKED`), then adds it to the queue under its outbox id, the
-  dedupe key. It sends only the jobs of queues defined in this process. A job sent but not finished after an hour
-  (`OUTBOX_RESEND_MS`) is added again in case Redis lost it; a job still in flight holds its dedupe key (renewed on
-  every retry and postpone), so that adds nothing.
+  dedupe key. It sends only the jobs of queues defined in this process. Each round it asks the queue whether it still
+  holds the dedupe key of each queue's oldest job in flight (`holds`); when it doesn't, Redis restarted, and that
+  queue's jobs sent and not finished are added again at once (`lostQueues`). A job sent but not finished after an hour
+  (`OUTBOX_RESEND_MS`) is added again too, in case Redis lost it otherwise; a job still in flight holds its dedupe key
+  (renewed on every retry and postpone), so neither adds a second copy.
 - **The consumer** (the kernel's `QueueConsumer`, `kernel/queue/consumer.ts`) claims, runs, retries with backoff,
   postpones while a breaker is open (decision 0018 point 13.8) and gives up past the retries. Each try first checks that
   its row still waits (`stillWaiting`): a job taken back, replaced or already finished is skipped. A job is recorded
@@ -30,7 +32,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0004 point 15).
 - **Redis restarts.** Valkey in the deploy template keeps no data on disk. The driver makes a queue's consumer group
   again when Redis answers `NOGROUP` (`apps/api/src/redis/queue.ts`); jobs in flight then are sent again by the relay
-  after the hour. Handlers are idempotent: a job may run twice.
+  within its next round, as their dedupe keys are gone. Handlers are idempotent: a job may run twice.
 - **Plugins' jobs** (decision 0007 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
   `plugin:<plugin>:<job>`, run as the plugin's own actor. Uninstalling the plugin removes its jobs not finished
   (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention.
@@ -60,7 +62,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 ## Tests
 
 - `shade/test/features/queue/server/queue.test.ts` (Postgres): written only with its change, sent once while in flight
-  and again after the hour, kept for later, one per key, replaced and taken back (also after it was sent: skipped), a
+  again at once when Redis lost it and after the hour, never twice while Redis holds it, kept for later, one per key, replaced and taken back (also after it was sent: skipped), a
   job moved while the relay sends it, a queue no longer defined, a job in flight for more than a day, switched-off and
   paused features, retention, request ids and spans.
 - `shade/test/features/queue/server/plugin-jobs.test.ts` (Postgres): plugins' jobs, their health count and what

@@ -233,6 +233,9 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     async depth(name) {
       const queue = queueOf(name)
       return { ready: queue.ready.length, delayed: queue.delayed.length, claimed: queue.claimed.size }
+    },
+    async holds(name, dedupeKey) {
+      return !!read(`queue:${name}:dedupe:${checkDedupeKey(dedupeKey)}`)
     }
   }
 

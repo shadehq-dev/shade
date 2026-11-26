@@ -118,6 +118,46 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'done', attempts: 1, payload: {}, error: null }])
   })
 
+  it('sends the jobs in flight again at once when Redis lost them, and runs each once', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    await enqueue(test.db, probe, { text: 'one' })
+    await enqueue(test.db, probe, { text: 'two' })
+    await enqueue(test.db, asked, {})
+    const now = new Date()
+    expect(await relayOutbox(test.db, ports.queue, now)).toBe(3)
+    // Redis restarted and kept nothing: its streams, groups and dedupe keys are gone. Well within the hour, every job
+    // sent and not finished goes again.
+    ports.restart()
+    expect(await ports.queue.depth('test.probe')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    const soon = new Date(now.getTime() + 5_000)
+    expect(await relayOutbox(test.db, ports.queue, soon)).toBe(3)
+    // Sent again once: the next round finds them in Redis.
+    expect(await relayOutbox(test.db, ports.queue, soon)).toBe(0)
+    expect(await ports.queue.depth('test.probe')).toMatchObject({ ready: 2 })
+
+    const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, onSettled: job => settleJob(test.db, job), onError: () => {} })
+    consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.probe'))
+    // One at a time (its concurrency): the second runs once the first frees its place.
+    for (let wait = 0; wait < 50 && seen.length < 2; wait++) await new Promise(resolve => setTimeout(resolve, 10))
+    await consumer.stop()
+    expect(seen).toEqual(['one', 'two'])
+    expect(await relayOutbox(test.db, ports.queue, soon)).toBe(0)
+  })
+
+  it('sends nothing again while Redis holds the jobs in flight, however many rounds', async () => {
+    const ports = memoryCoordination(manualClock())
+    await enqueue(test.db, probe, { text: 'one' })
+    const now = new Date()
+    expect(await relayOutbox(test.db, ports.queue, now)).toBe(1)
+    const [job] = await ports.queue.claim('test.probe', 'w1', { max: 1, visibilityMs: 60_000 })
+    await ports.queue.retry('test.probe', job!, 60_000)
+    for (let round = 1; round <= 3; round++) {
+      expect(await relayOutbox(test.db, ports.queue, new Date(now.getTime() + round * 5_000))).toBe(0)
+    }
+    expect(await ports.queue.depth('test.probe')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+  })
+
   it('runs the outbox in tests one try at a time, keeping a job that has tries left', async () => {
     await enqueue(test.db, probe, { text: 'late' })
     failures = 2

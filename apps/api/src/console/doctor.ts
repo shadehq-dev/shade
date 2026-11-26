@@ -1,7 +1,8 @@
 /**
  * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, the passwords
- * in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, and the backup
- * key. It reads only: nothing is written, sealed again or stored.
+ * in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
+ * core's migrations the database lacks and the last upgrade it recorded. It reads only: nothing is written, sealed
+ * again, migrated or stored.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/doctor.mjs`), with the API's
  * own environment, in each container whose environment you want checked:
@@ -21,7 +22,8 @@ import { ne } from 'drizzle-orm'
 import { createDb, type Database } from '@shadestack/core/db'
 import { createVault, openSealed, parseBackupKey } from '@shadestack/core/services'
 import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
-import { ENV_NAMES, readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl } from '../config.ts'
+import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
+import { ENV_NAMES, readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { createRedisPorts } from '../redis/driver.ts'
@@ -50,9 +52,17 @@ export interface DoctorDeps {
   pingRedis: (url: string) => Promise<void>
   /** A bounded sample of the stored sealed values, from the database at `url`; throws with why, never with the password. */
   sampleSealed: (url: string) => Promise<string[]>
+  /** Core's pending migrations and the last upgrade, from the database at `url`; throws with why, never with the password. */
+  databaseState: (url: string) => Promise<DatabaseState>
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
+}
+
+/** What the database says of its upgrades: core's migrations it lacks (by tag) and its newest `upgrade_history` row. */
+export interface DatabaseState {
+  pendingCore: string[]
+  lastUpgrade: { shadeTo: string, ranAt: Date, ranBy: string } | null
 }
 
 const check = (name: string, status: DoctorStatus, message: string): DoctorCheck => ({ name, status, message })
@@ -173,6 +183,23 @@ export function backupKeyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
   return check('backup-key', 'ok', 'SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.')
 }
 
+/** Core's migrations are all applied; failed with the pending ones and how to apply them. */
+export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
+  if (state instanceof Error) return check('migrations', 'failed', state.message)
+  const pending = state.pendingCore
+  if (!pending.length) return check('migrations', 'ok', 'Core\'s migrations are applied.')
+  return check('migrations', 'failed', `${pending.length} of core's migrations ${pending.length === 1 ? 'is' : 'are'} pending (${pending.join(', ')}). `
+    + 'Start the admin container with MIGRATE_ON_START, or run node console/migrate.mjs in it; the plugins\' migrations follow when SHADE starts.')
+}
+
+/** The last upgrade the database recorded, for information: when, to which version and by which container. */
+export function lastUpgradeCheck(state: DatabaseState | Error): DoctorCheck {
+  if (state instanceof Error) return check('last-upgrade', 'warning', 'Not read: the database could not be read (see the migrations check).')
+  const last = state.lastUpgrade
+  if (!last) return check('last-upgrade', 'ok', 'No upgrade recorded yet: the first start that migrates records one.')
+  return check('last-upgrade', 'ok', `SHADE ${last.shadeTo}, recorded ${last.ranAt.toISOString()} by ${last.ranBy}.`)
+}
+
 /**
  * The values no message may show: every variable the API reads whose name says it is a secret, and the passwords in
  * the connection URLs, as written and decoded. A check's reason passes through this before it is printed.
@@ -214,6 +241,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
     backupKeyCheck(env),
+    ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
     ...hostClock ? [clockCheck(hostClock)] : [],
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]
@@ -231,6 +259,27 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     else deps.out('Every check passed.')
   }
   return failed ? 1 : 0
+}
+
+/** The migrations and last-upgrade checks, from one read of the database's state (null: DATABASE_URL is not set). */
+async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Promise<DoctorCheck[]> {
+  const state = read ? await read().catch((error: unknown) => error instanceof Error ? error : new Error(String(error))) : new Error('Not tried: DATABASE_URL is not set (see the env check).')
+  return [migrationsCheck(state), lastUpgradeCheck(state)]
+}
+
+/**
+ * Core's migrations the database lacks, as `status` reads them (`pendingMigrations`, from the image's own migrations
+ * folder), and its newest upgrade_history row. Selects only.
+ */
+export async function readDatabaseState(db: Database, migrationsDir: string): Promise<DatabaseState> {
+  try {
+    const [{ core }, [last]] = await Promise.all([pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 })])
+    return { pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null }
+  } catch (error) {
+    // The driver's reason, not drizzle's query text.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
+    throw new Error(`Cannot read the migrations or the upgrade history: ${cause instanceof Error ? cause.message : String(cause)}`, { cause: error })
+  }
 }
 
 /**
@@ -275,6 +324,15 @@ async function main(argv: string[]): Promise<number> {
       try {
         await checkDatabase(db, url)
         return await sampleSealedValues(db)
+      } finally {
+        await db.$client.end()
+      }
+    },
+    databaseState: async (url) => {
+      const db = createDb(url, { max: 1 })
+      try {
+        await checkDatabase(db, url)
+        return await readDatabaseState(db, readReleasePaths(process.env).migrationsDir)
       } finally {
         await db.$client.end()
       }

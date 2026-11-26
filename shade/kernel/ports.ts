@@ -303,6 +303,11 @@ export interface WorkQueue {
    */
   release(queue: string, job: QueuedJob, delayMs?: number): Promise<void>
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
+  /**
+   * Whether the job added under `dedupeKey` is still in the queue (its dedupe key holds from `add` until `ack`): false
+   * once Redis restarted and kept nothing, so the outbox sends it again at once.
+   */
+  holds(queue: string, dedupeKey: string): Promise<boolean>
 }
 
 /**
