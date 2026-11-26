@@ -136,7 +136,14 @@ What changed from the old records:
      unprefixed (Safari since 15.4, Chromium since 120), so no `-webkit-` copy is written. The accessibility check
      ([0016](0016-accessibility-blocks-only-wcag-failures.md)) warns on visible text under a mask whose gradient has a
      fully transparent stop in some mode (`text-masked`: it may be hidden), and says nothing on text hidden from
-     assistive technology (`aria-hidden`). The four properties are **experimental** as the text outline is.
+     assistive technology (`aria-hidden`). The four properties are **experimental** as the text outline is;
+   - a radial gradient's centre that follows the pointer: `position: 'pointer'` with a `rest` (`{ x, y }` in
+     percent, the middle when left out), in `background-image` and `mask-image`. It is written
+     `at var(--shade-pointer-x,<rest x>%) var(--shade-pointer-y,<rest y>%)`, the two properties the interactions runtime
+     writes (point 17), so with no script, on touch and under reduced motion it sits at its rest. A `rest` without
+     `'pointer'` is refused. Saving styles doesn't look at the trees; publishing a page refuses a centre that follows
+     the pointer on a node no `pointer` interaction follows, nor one around it, in the page or its components
+     (`untrackedPointers`), as it would never move. **Experimental** as the text outline is.
 
    `transform` itself is not on it: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing
    and moving. Two pairs overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with
@@ -181,7 +188,8 @@ What changed from the old records:
      that isn't one of its selectors (`:root`, a mode's, a class or a node's local styles with a listed state in
      `:where()` and a listed pseudo-element) or queries, an at-rule inside another, a custom property outside the
      variables' blocks, a property off the allow-list). SHADE's prefixes hold there too: no class head under `shade-` or
-     `site-` and no custom property under `shade-`, declared or read with `var()`. Its strings may hold a `.` (a grid's
+     `site-` and no custom property under `shade-`, declared or read with `var()`, but for exactly
+     `var(--shade-pointer-x,<n>%)` and `var(--shade-pointer-y,<n>%)`, a pointer centre's reads with their rest (point 3). Its strings may hold a `.` (a grid's
      empty cell). A failure there throws, as it can only be a bug; whatever publishes reports it to the error log
      ([0019](0019-errors-alerts-and-security-testing.md)).
    - **Holding settings** (`holding`): for an editor's canvas only, the rules of the settings named are written
@@ -258,14 +266,17 @@ What changed from the old records:
 12. **A framework-free package, `@shadestack/interactions`** (`packages/interactions`). It depends on `@shadestack/tree`
     and `@shadestack/styles` for validation (the tree's nodes and `InteractionId`, the styles' breakpoints, variables
     and value types); no outside dependency. Its runtime (`@shadestack/interactions/runtime`, `runtime.ts`) imports only
-    `page-format.ts` (the page's JSON format), which imports nothing at all.
+    `page-format.ts` (the page's JSON format) and the styles' property writer (`@shadestack/styles/write`), which import
+    nothing at all.
 13. **The model** (`SiteInteractions`, version 1): interactions **by tree id** (`trees: { <tree id>: Interaction[] }`),
     each naming nodes of its own tree:
     - `id`, unique in its tree, and an optional `label` for the editor;
     - **`trigger`**: `load`; `hover` on a node (pointer over or focus inside, so the keyboard gets it too; leaving plays
       it back); `click` on a node (`toggle`: a second click plays it back); `inView` of a node from a `threshold`
       (`once`, default true; otherwise leaving plays it back); `scrollProgress` between a `start` and an `end` of the
-      page's scroll or of a node's way through the viewport; and `action`, played only by an island's `playInteraction`;
+      page's scroll or of a node's way through the viewport; `action`, played only by an island's `playInteraction`;
+      and `pointer` over a node (`leave`: `stay`, the default, or `rest`), which plays nothing: such an interaction has
+      only an `id`, a `label`, its trigger and a `scope`, no targets, animation or `reducedMotion`;
     - **`targets`**: 1–16 element nodes of the same tree;
     - **`animation`**: `keyframes` with one timing, or a `timeline` of up to 16 steps, each with its own targets (among
       the interaction's), start (`at`), keyframes and timing. A keyframe animates opacity, the transform parts
@@ -297,7 +308,8 @@ What changed from the old records:
       button, a summary, a link with an `href`, or an input of type button, submit, reset, checkbox or radio; never a
       `div`, and never something a `tabindex` makes focusable (WCAG 2.1.1). This is stricter than the tree's
       `EVENT_TAGS.click`, which takes any `input`. Colours are the styles' colour variables (never under `shade-`);
-      breakpoints are the styles'.
+      breakpoints are the styles'. A tree has at most one `pointer` interaction, and its node is never inside an Each,
+      so a page follows a handful of boxes, never one per item.
     - **Time**: a timeline runs at most 20 seconds, and **at most five seconds when no visitor starts it** (`load`,
       `inView`, `action`; WCAG 2.2.2). A step that repeats takes at least 350 ms each time.
     - **Endless runs.** A step repeats forever only on `hover` (the loop ends when the pointer and focus leave: the
@@ -361,6 +373,12 @@ What changed from the old records:
       never takes them back, while playing a run again (a hover, a click, coming into view) does; runs of elements gone
       from the page are dropped;
     - an interaction scoped to some widths plays only there (`matchMedia`) and is cancelled when the page leaves them;
+    - **the pointer**: over a `pointer` interaction's node it writes `--shade-pointer-x` and `--shade-pointer-y`, the
+      place in percent of the node's box (two decimals, clamped to 0–100), for a mouse or a pen only, at most once per
+      animation frame (`createPropertyWriter` of `@shadestack/styles/write`, the one writer of custom properties a later
+      runtime reuses); touch and the keyboard change nothing. It writes nothing under reduced motion, whatever the
+      interaction says, and takes the properties off when reduced motion is turned on, when the width leaves the
+      interaction's scope, when the pointer leaves with `leave: 'rest'`, and on `stop()`;
     - **clicks**: it listens to `click` only, on elements that are already interactive, which browsers also click from
       Enter and Space; it never adds a `tabindex`, a role or a key handler, and reports a click trigger on anything
       else;
@@ -467,7 +485,7 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 | Reaching other elements through the runtime's selector (`page-1"],body,[x="` as an id) | Tree, node and interaction ids from one narrow pattern, checked when saved and in the browser | `packages/interactions/test/runtime.test.ts`: "refuses strings that would leave their place …"; `packages/interactions/test/page.test.ts`: "name the nodes a renderer marks …", "on what an interaction id is" |
 | Running code from interactions (generated scripts, `eval`, markup) | No code generated; the runtime reads JSON, imports nothing, has no `eval`, `Function`, `innerHTML` or attribute writes | `packages/interactions/test/runtime.test.ts`: "the runtime file" tests |
 | Making a `div` clickable, or a click effect the keyboard can't reach | Click triggers only on already interactive elements, checked on save and on the element; the runtime listens to `click` only and adds no `tabindex`, role or key handler | `packages/interactions/test/validate.test.ts`: "refuses a click on what a keyboard cannot click …"; `packages/interactions/test/runtime.test.ts`: "binds clicks only to elements that are already interactive …", "knows what is already interactive"; `e2e/tests/interactions.spec.ts`: "plays a click from the keyboard on a button, and never makes a div clickable" |
-| Motion that harms visitors: ignoring reduced motion, endless loops, long self-starting animation | Reduced motion read on every play with no opt-out; 1–10 iterations, or endless only on hover (ended on leaving) or with a pause control in the tree and on the page, never under reduced motion; at most five seconds for what no visitor starts and twenty otherwise, checked when saved and in the page; repeats of at least 350 ms | `packages/interactions/test/validate.test.ts`: "stops what starts by itself within five seconds …"; `packages/interactions/test/runtime.test.ts`: "honours reduced motion …", "reads reduced motion every time something plays …", "refuses what starts by itself for longer than five seconds …"; `e2e/tests/interactions.spec.ts`: "drops movement under reduced motion, keeps opacity and goes straight to the end, and skips what says skip", "reads reduced motion again when the visitor changes it, also for an animation built before" |
+| Motion that harms visitors: ignoring reduced motion, endless loops, long self-starting animation | Reduced motion read on every play with no opt-out, and the pointer never followed under it; 1–10 iterations, or endless only on hover (ended on leaving) or with a pause control in the tree and on the page, never under reduced motion; at most five seconds for what no visitor starts and twenty otherwise, checked when saved and in the page; repeats of at least 350 ms | `packages/interactions/test/validate.test.ts`: "stops what starts by itself within five seconds …"; `packages/interactions/test/runtime.test.ts`: "honours reduced motion …", "reads reduced motion every time something plays …", "refuses what starts by itself for longer than five seconds …"; `e2e/tests/interactions.spec.ts`: "drops movement under reduced motion, keeps opacity and goes straight to the end, and skips what says skip", "reads reduced motion again when the visitor changes it, also for an animation built before" |
 | Flashing (WCAG 2.3.1), split over parts, nodes, steps, easings, the scroll or hiding movement | What a node shows counted together per change, with its ancestors' changes and hiding movement, through offsets, easing curves, iterations, direction and jumps: no eight changes within a second, none past seven for what follows the scroll | `packages/interactions/test/validate.test.ts`: "counts flashes per change of opacity or a colour …", "counts what a node shows together …", "reads the easings as their curves …" |
 | Getting around the five seconds through `playInteraction` (an island's `load` starting a hover's twenty seconds, or chaining sixteen plays), or naming one that fails every time | `playInteraction` names only `action` interactions and `play()` rejects others; the plays of one `load` add up to five seconds at most | `packages/interactions/test/page.test.ts`: "on what playInteraction may name: action interactions only …", "on what load may play in all …"; `packages/tree/test/events.test.ts`: "keeps what load plays to five seconds in all …"; `packages/interactions/test/runtime.test.ts`: "plays by id for playInteraction …"; `e2e/tests/interactions.spec.ts`: "rejects playInteraction of what isn't an action interaction, never throwing" |
 | Content left hidden for good (a high threshold on an element taller than the screen, a trigger with no height) | Seen at `threshold` of the element or of the screen, looked at again on scroll; a zero-height element is in view while its top is on screen | `packages/interactions/test/runtime.test.ts`: "shows a section taller than the screen …", "looks again on scroll …", "counts a zero-height trigger as in view …"; `e2e/tests/interactions.spec.ts`: "shows a section taller than the screen whose threshold is 1" |
@@ -555,3 +573,7 @@ The accessibility checker reading the interactions to warn about content that st
   variables themselves (point 5).
 - 26 November 2026: point 3's list of value kinds names radial gradients next to linear ones (the wording only: radial
   gradients were already typed).
+- 26 November 2026: following the pointer: a `pointer` trigger with no targets or animation, one per tree and never
+  inside an Each (points 13, 15), its runtime writing two custom properties once per frame and nothing under reduced
+  motion (points 12, 17), a radial gradient's centre `'pointer'` with a `rest`, refused at publish where nothing
+  follows the pointer, and the output check's two allowed reads (points 3, 5); experimental until a second use adopts it.
