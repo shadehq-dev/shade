@@ -57,7 +57,7 @@ interface CoreOptions {
 }
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0006). */
-const REVIEWED_VERSION = '1.7.18'
+const REVIEWED_VERSION = '1.7.26'
 
 /**
  * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the team and team members
