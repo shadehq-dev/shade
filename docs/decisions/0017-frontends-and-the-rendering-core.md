@@ -114,6 +114,17 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      (`themeToCss`, `fontFacesCss`) is `@shadestack/styles`', given again by `@shadestack/render` and
      `@shadestack/client/render`. A site's theme comes with the site data only when the website plugin is on; without it
      the frontend styles itself ([0013](0013-website-editing-is-an-official-plugin.md) point 5).
+   - **A plugin's own client package** (26 November 2026, Dimitri; [0053](0053-plugins-stay-apart-and-connect.md)
+     point 8). `@shadestack/client` knows no plugin, and stays so: what a frontend needs of one plugin's visitor routes
+     without the website plugin (typed route functions, and stores of state and actions such as a cart) is a package
+     of that plugin's own, `@shadestack/<plugin>-client`, in its repository's `client/` folder and published from it,
+     at the plugin's version. Its only run-time dependency is `@shadestack/client`, as a peer, for the plugin-agnostic
+     parts it builds on (`callAccountRoute`, the store contract `./store`, the kept state `./kept`, live updates
+     `./live`); its types are the JSON forms of the schemas the routes declare, held to them by the plugin's type
+     check; and it shares the browser's kept state (`shade.kept.*`) with the plugin's starter components, so a site
+     mixing both has one cart. No framework adapters: every store gives `subscribe` and `getSnapshot`, which Svelte,
+     React and Vue read as they are or in a few lines. Commerce's `@shadestack/commerce-client` is the first; an
+     embed (ready-made custom elements for any site) waits until someone asks.
    - **`@shadestack/astro`**, **`@shadestack/next`** (React), **`@shadestack/nuxt`** (Vue) and
      **`@shadestack/sveltekit`** (Svelte). Each has the node tree's renderer (`ShadeTree`, point 8), its head writer,
      the catch-all helpers (point 9) and deferred server islands; Next, Nuxt and SvelteKit also export the site client,
@@ -789,3 +800,4 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 26 November 2026: the islands' browser bundle budget measures what a visitor downloads, minified and gzipped, with a
   limit of 30 KB per entry, instead of 224,000 characters of source (point 8; Dimitri's decision in chat).
 - 26 November 2026: the island's wrapper holds its fixed options' values and its ranged numbers for styles, written by `connectIsland` (point 8).
+- 26 November 2026: a plugin's own client package for frontends without the website plugin, `@shadestack/<plugin>-client`, published from the plugin's repository at its version, with `@shadestack/client` as its only peer; commerce's is the first (point 3; [0053](0053-plugins-stay-apart-and-connect.md) point 8; Dimitri approved the plan).

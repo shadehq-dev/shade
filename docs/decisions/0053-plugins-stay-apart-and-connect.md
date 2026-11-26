@@ -1,6 +1,6 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), points 2 and 4 for the forms plugin (batch E3a, 18 November 2026), and point 3 with the payments plugin's part of points 2 and 7 (batch E2, 18 November 2026); the rest is not. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), points 2 and 4 for the forms plugin (batch E3a, 18 November 2026), and point 3 with the payments plugin's part of points 2 and 7 (batch E2, 18 November 2026), and point 8's cart for commerce (26 November 2026); the rest is not. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
 core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a
@@ -127,8 +127,11 @@ another or each stays in its own plugin, open to connections. A reading of the c
    page can also read and set up what the page shows. (built for commerce, SH4, and payments, E2; to be built for the
    others, per plugin)
 8. **Headless helpers ship with their plugin.** Commerce and appointments each ship the cart, slot and booking state
-   and actions as a framework-free client entry of their own package; the website editor's starters use them like any
-   other frontend (T2). Website editing is one frontend, not the way in. (to be built, T2)
+   and actions as a framework-free client package of their own, `@shadestack/<plugin>-client` in the plugin's
+   repository, published from it at the plugin's version
+   ([0017](0017-frontends-and-the-rendering-core.md) point 3). The website editor's starters keep the same state in
+   the browser (`shade.kept.*`), so a site may mix them with pages of its own (T2). Website editing is one frontend,
+   not the way in. (commerce's cart built, 26 November 2026; its order status and appointments' booking to be built)
 9. **Order.** The shared primitives come first: C1 is built and C9 is in phase C's first wave; C3, C7 and C8 follow
    in phase C, and D7 comes with E3. Then the contact (point 6, beside C12) and D8 (point 3, with E2),
    then the payments plugin (E2) and the forms plugin (E3) with points 2 and 4, then panels (point 5), MCP tools
@@ -191,3 +194,4 @@ another or each stays in its own plugin, open to connections. A reading of the c
 - 18 November 2026: point 3 (D8) built with batch E2, with commerce calling the payments plugin as its first user (Dimitri chose a contract published from the offering plugin's `/shared` entry, the call in the caller's transaction, and the caller's name given to the handler); point 2's payments events and point 7's payments tools built with it.
 - 19 November 2026: batch FO1 made the forms plugin's confirmation to the sender a user of point 6.3's link (sent only while the contact is unconfirmed, `contactConfirmed` in the SDK, experimental); point 6.7 says notification methods, as notify's channels are called since batch FO6a.
 - 19 November 2026: point 5's core slots built with batch E4: the entry editor takes `entryActions` (next to Publish), `entryChips` (in the status row) and `panels`, and the entry list takes `entryColumns` (a badge per entry, with an optional filter), declared in a plugin's `admin` part; the website editor mounts the same `entryActions` slot. The editorial plugin is their first user.
+- 26 November 2026: point 8's helpers are a package of each plugin's own, not an entry of its package (the plugin's package is a signed bundle, not an npm package), and the starters share their kept state instead of calling them; commerce's cart built as `@shadestack/commerce-client` (Dimitri approved the plan; [0017](0017-frontends-and-the-rendering-core.md) point 3 amended).
