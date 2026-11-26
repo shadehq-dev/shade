@@ -13,7 +13,7 @@ there. An official plugin's own decisions are in its repository's `docs/decision
 | Record | Title | Status | In one line |
 | --- | --- | --- | --- |
 | [0001](0001-what-shade-is.md) | What SHADE is, and an open project for the business | Built | SHADE is the base businesses and organisations run their own systems on, an open project free to host; the wording rule, the voice; the principles in one list |
-| [0002](0002-what-belongs-in-core.md) | What belongs in core: the platform, its primitives and the business layer | Built, except an outbound limit per plugin and host, and the bookkeeping connector | Product features are plugins; core keeps the content model, its guarantees, the plugin platform, safe primitives and the business layer |
+| [0002](0002-what-belongs-in-core.md) | What belongs in core: the platform, its primitives and the business layer | Built, except the bookkeeping connector | Product features are plugins; core keeps the content model, its guarantees, the plugin platform, safe primitives and the business layer |
 | [0003](0003-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, locked boxes and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart | Layers and front doors held by a test; each feature owns its tables; the versioned API |
 | [0004](0004-an-instance.md) | An instance: one business, one image, Postgres and Redis, and how it runs | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks | One instance is one business; container roles, updates, limits, maintenance mode |
 | [0005](0005-releases-docs-and-the-native-flake.md) | Releases, docs and the native flake | Built, except the release job (from GitHub Actions, after going public); native on NixOS built, experimental | npm and GHCR releases; the docs beside the code; the same release run natively from a flake |
@@ -40,8 +40,6 @@ Decided, and waiting for what each names:
   panels across plugins, MCP tools for the plugins without them, and commerce's order status and appointments'
   booking as headless helpers ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 27, 28 and 29).
 - **Once CI runs**: the native install's checks on every change ([0005](0005-releases-docs-and-the-native-flake.md) point 8); they pass today, run by hand.
-- **Waiting for a decision**: an outbound limit per plugin and host, where it is per plugin today
-  ([0002](0002-what-belongs-in-core.md) point 9.9).
 - **When a client asks**: importing an export and importing from WordPress ([0007](0007-postgres-and-redis.md) points 11.7 to
   11.11), one client on several instances ([0004](0004-an-instance.md) point 16), read replicas
   ([0004](0004-an-instance.md) point 12).
