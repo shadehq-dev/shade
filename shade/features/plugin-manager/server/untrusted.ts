@@ -15,7 +15,7 @@ import { REALTIME_TOPIC, type PluginRequest, type PluginRoute, type ShadePlugin 
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader.ts'
 import { parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 import { openSealed } from '../../../kernel/vault.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
@@ -506,7 +506,7 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
   const [row] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
   if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   const items = await kvRowsOf(ctx.db, name)
-  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
+  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.counter ?? item.value])) }
 }
 

@@ -4,7 +4,7 @@ import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, parseInput, serviceUnavailable, validation } from '../../../kernel/errors.ts'
 import { ProgramHostError, type HostedProgram, type ProgramHost } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { deleteProgramToken, deleteProgramTokensOf, issueProgramToken, teamMembersOf } from '../../team/server/index.ts'
 import { ProgramLogsQuery, ProgramMetricsQuery, ProgramName, type ProgramHostState, type ProgramLogs, type ProgramMetrics } from '../shared/programs.ts'
 import { programs } from './programs.sql.ts'
@@ -159,7 +159,7 @@ export async function stopProgram(ctx: ServiceContext, name: string): Promise<Ho
   } catch (error) {
     throw hostRefusal(error, name)
   }
-  await recordAudit(ctx.db, ctx, { action: 'programs.stop', targetType: 'program', targetId: name, summary: `Stopped the program ${name} on the host` })
+  await recordAuditAlone(ctx.db, ctx, { action: 'programs.stop', targetType: 'program', targetId: name, summary: `Stopped the program ${name} on the host` })
   return stopped
 }
 

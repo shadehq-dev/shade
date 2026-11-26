@@ -2,6 +2,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { parseInput } from '../../../kernel/errors.ts'
@@ -30,14 +31,16 @@ export interface AuditInput {
 }
 
 /**
- * Appends one entry to the audit log. Call it inside the service's transaction (`tx`)
- * so the entry is only written when the change commits.
+ * Appends one entry to the audit log, in the transaction (`tx`) of the change it records, so the entry exists exactly
+ * when the change committed. Outside a transaction it is refused, as `emitEvent` is: open one with `inTransaction`
+ * (or `db.transaction`) around the change and its entry, also for a read or an export that only records an entry.
  */
 export async function recordAudit(
   tx: DbOrTx,
   ctx: Pick<ServiceContext, 'actor' | 'via'>,
   entry: AuditInput
 ): Promise<void> {
+  if (!(tx instanceof PgTransaction)) throw new Error(`The audit entry "${entry.action}" is recorded outside a transaction: record it in the transaction of the change it is about`)
   // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
   if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
   await tx.insert(auditLog).values({
@@ -52,6 +55,24 @@ export async function recordAudit(
     meta: entry.meta ?? null,
     via: ctx.via
   })
+}
+
+/**
+ * The one exception to `recordAudit`'s rule: an entry that is the only thing SHADE writes, in a short transaction of its
+ * own. For what no SHADE transaction can hold:
+ * - a change Better Auth wrote through its own connection (two-factor on or off, one's own password, a passkey, a
+ *   sign-out, an address confirmed with the link);
+ * - an email that went (an invitation, a password or address link), or a call that was made (a breaker reset in Redis,
+ *   a program stopped on its host, a token a provider would not revoke);
+ * - a read or an export, where the entry is the only write (a look-up of personal data, a plugin's data, an update
+ *   preview, a content export read in its read-only snapshot);
+ * - a refusal, where nothing changed;
+ * - the summary of work done in transactions of its own on purpose (a personal data erase kind by kind, cache purges
+ *   queued target by target).
+ * Never for a change SHADE writes in one transaction: that one's entry goes in it.
+ */
+export async function recordAuditAlone(db: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'via'>, entry: AuditInput): Promise<void> {
+  await db.transaction(tx => recordAudit(tx, ctx, entry))
 }
 
 /**

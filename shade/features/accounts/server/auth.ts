@@ -11,7 +11,7 @@ import * as z from 'zod'
 import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { accountCredentials, accountLogins, accounts, accountSessions, accountVerifications } from './accounts.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { accountSignedIn } from './sign-in.ts'
 import { ConfirmAccountAddressInput, type AccountNewPasswordInput, type AccountPasswordInput, type AccountPasswordResetInput, type AccountSignInInput, type AccountSignUpInput } from '../shared/accounts.ts'
@@ -54,8 +54,9 @@ import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, ACCOUNT_
  */
 export function accountBetterAuth(options: AccountAuthOptions) {
   const url = new URL(options.baseURL)
-  const audit = (accountId: string, action: string, summary: string) =>
-    recordAudit(options.db, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
+  // In the transaction of SHADE's change that goes with Better Auth's (the address confirmed, SHADE's row deleted).
+  const audit = (tx: DbOrTx, accountId: string, action: string, summary: string) =>
+    recordAudit(tx, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
   // Set once the instance exists: the hook for an existing address asks it for a reset link.
   let requestReset: (email: string, redirectTo: string) => Promise<unknown> = async () => {}
   const auth = betterAuth({
@@ -107,8 +108,10 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       // …and the address is confirmed: the owner of an address someone else signed up with gets in this way.
       onPasswordReset: async ({ user }) => {
         if (user.emailVerified) return
-        await options.db.update(accountLogins).set({ emailVerified: true, updatedAt: new Date() }).where(eq(accountLogins.id, user.id))
-        await audit(user.id, 'accounts.confirm', 'An account confirmed their address by choosing a new password')
+        await options.db.transaction(async (tx) => {
+          await tx.update(accountLogins).set({ emailVerified: true, updatedAt: new Date() }).where(eq(accountLogins.id, user.id))
+          await audit(tx, user.id, 'accounts.confirm', 'An account confirmed their address by choosing a new password')
+        })
       },
       // Someone signs up with an address that has an account: its owner gets a link to choose a password.
       onExistingUserSignUp: async ({ user }) => {
@@ -157,8 +160,10 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // A user deleting their own account: SHADE's row goes after Better Auth's copy (with what refers to it), and
           // the audit log has it like an admin's delete (no address: it is gone).
           after: async (user) => {
-            await options.db.delete(accounts).where(eq(accounts.id, user.id))
-            await audit(user.id, 'accounts.delete', 'An account deleted their own account')
+            await options.db.transaction(async (tx) => {
+              await tx.delete(accounts).where(eq(accounts.id, user.id))
+              await audit(tx, user.id, 'accounts.delete', 'An account deleted their own account')
+            })
           }
         }
       },
@@ -259,7 +264,7 @@ export async function confirmAccountAddress(auth: AccountBetterAuth, db: Databas
     if (!user.emailVerified) {
       // Without a request: Better Auth's own check (`beforeEmailVerification`) lets only this call through.
       await auth.api.verifyEmail({ query: { token: input.token } })
-      await recordAudit(db, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
+      await recordAuditAlone(db, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
     }
     const signedIn = await auth.api.signInEmail({ body: { email, password: input.password }, headers, returnHeaders: true })
     return { headers: signedIn.headers }

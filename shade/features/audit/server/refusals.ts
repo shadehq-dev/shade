@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { log } from '../../../kernel/log.ts'
 import type { Counters } from '../../../kernel/ports.ts'
-import { recordAudit, type AuditInput } from './audit.ts'
+import { recordAuditAlone, type AuditInput } from './audit.ts'
 
 /*
  * Refusals as audit entries (plan F2, decision 0019 point 6): a refused rate limit, a refused webhook call, a failed
@@ -56,7 +56,7 @@ export async function recordRefusal(on: RefusalRecorder, refusal: RefusalRecord,
       if (!marker.allowed) return false
     }
     const kept = reason === undefined ? meta : { ...meta, reason }
-    await recordAudit(on.db, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
+    await recordAuditAlone(on.db, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
     return true
   } catch (error) {
     if (on.report) on.report(error)

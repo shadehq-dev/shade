@@ -7,7 +7,7 @@ import type { OutboundSeams } from '../../../kernel/outbound.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { openSealed } from '../../../kernel/vault.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
@@ -153,7 +153,7 @@ export async function clearCachesNow(ctx: ServiceContext): Promise<{ targets: nu
   assertCan(ctx.actor, 'rebuild.trigger')
   const rows = await ctx.db.select().from(purgeTargets)
   if (!rows.length) return { targets: 0 }
-  await recordAudit(ctx.db, ctx, { action: 'rebuild.trigger', targetType: 'purge-target', summary: `Cleared the caches now (${rows.length} target${rows.length === 1 ? '' : 's'})` })
+  await recordAuditAlone(ctx.db, ctx, { action: 'rebuild.trigger', targetType: 'purge-target', summary: `Cleared the caches now (${rows.length} target${rows.length === 1 ? '' : 's'})` })
   return { targets: await queuePurges(ctx, rows, everything, { now: true }) }
 }
 

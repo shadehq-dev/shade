@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAuditAlone } from '../../audit/server/index.ts'
 import { RetryOutsideServiceInput, type OutsideService } from '../shared/health.ts'
 
 /*
@@ -38,7 +38,7 @@ export async function retryOutsideService(ctx: ServiceContext, input: RetryOutsi
   const { key } = parseInput(RetryOutsideServiceInput, input)
   const breaker = (await listBreakers()).find(found => found.key === key)
   if (!breaker || !await resetBreaker(key)) throw notFound({ key: 'health.outsideServices.errors.notOpen' }, 'SHADE is calling that service again already')
-  await recordAudit(ctx.db, ctx, {
+  await recordAuditAlone(ctx.db, ctx, {
     action: 'breakers.reset',
     targetType: 'breaker',
     targetId: key,

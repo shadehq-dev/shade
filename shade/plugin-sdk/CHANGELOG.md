@@ -165,6 +165,7 @@ components. An experimental name may change in a minor version. Written from `co
 - Rate-limit counters in a plugin's tests (26 November 2026): the testing entry's `memoryCounters()` gives a context's `counters` in memory, with the same fixed windows as the Redis counters (`ctx(role, { extra: { counters: memoryCounters() } })`).
 - Holds count a time range by its peak (26 November 2026): `hold` and `heldCount` with `during` count the most held at any one moment of the range, not the sum of every hold overlapping it, so with 2 places a 90-minute hold fits beside two 30-minute holds that follow each other. `peakHeld(ranges, during, bufferMinutes?)` counts `heldRanges`' ranges the same way, for a page of free times.
 - A plugin's drawing as a PNG (26 November 2026): `svgToPng(svg, { width, height })` in the server entry, experimental, checks the SVG as an SVG upload is checked and draws it with the image library SHADE already runs, at 1 to 4096 pixels a side; text is drawn with the server's fonts, so draw it as outlines.
+- Audit entries in the change's transaction (26 November 2026): `recordAudit(tx, ctx, entry)` refuses a handle that is not a transaction, as `emit` does, so an entry exists exactly when the change it records committed. Record it in the change's `inTransaction`; a read or an export that only records an entry opens one for it: `await inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, entry))`.
 
 ### Added
 

@@ -4,7 +4,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../kernel/upgrades/migrations.ts'
 import { upgradePlan, type UpgradeState } from '../../../kernel/upgrades/plan.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAuditAlone } from '../../audit/server/index.ts'
 import { dataMigrationRecords } from '../../data-migrations/server/index.ts'
 import { installedPackagesForPlan, stagedPackagesForPlan } from '../../plugin-manager/server/index.ts'
 import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
@@ -66,7 +66,7 @@ export async function previewUpdate(ctx: ServiceContext, text: string, current: 
   assertCan(ctx.actor, 'upgrades.preview')
   const file = readReleaseFile(text)
   const preview = await planUpdate(ctx.db, file, current)
-  await recordAudit(ctx.db, ctx, {
+  await recordAuditAlone(ctx.db, ctx, {
     action: 'upgrades.preview',
     targetType: 'upgrade',
     targetId: file.shade,

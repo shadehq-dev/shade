@@ -5,7 +5,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -86,7 +86,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   } catch (error) {
     log.error('the password reset email could not be sent', { error })
   }
-  await recordAudit(ctx.db, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Asked for a password reset link' })
+  await recordAuditAlone(ctx.db, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Asked for a password reset link' })
   return { ok: true }
 }
 
@@ -118,7 +118,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   const mail = await composeEmail(ctx.db, 'team.invite', language, { name: teamMember.name, siteName, link: url })
   const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [teamMember.email], ...mail }, { source: 'invitation', link: true })
   if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
-  await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: teamMember.id, summary: `Invited ${teamMember.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
+  await recordAuditAlone(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: teamMember.id, summary: `Invited ${teamMember.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   return { ok: true }
 }
 
@@ -188,7 +188,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   } catch (error) {
     log.error('the email change notice could not be sent', { error })
   }
-  await recordAudit(ctx.db, ctx, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Asked to change their email to ${email}` })
+  await recordAuditAlone(ctx.db, ctx, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Asked to change their email to ${email}` })
   return { ok: true }
 }
 

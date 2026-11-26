@@ -11,7 +11,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import type { PluginGuard, ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { uncheckedEntries, resolveModel } from '../../entries/server/index.ts'
@@ -164,7 +164,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
 export async function exportPluginData(ctx: ServiceContext, name: string): Promise<{ data: Record<string, unknown>, rows: number }> {
   assertCan(ctx.actor, 'plugins.manage')
   const result = await collectPluginData(ctx, pluginNamed(name))
-  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
+  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
   return result
 }
 
@@ -287,7 +287,7 @@ export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
   if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
-  await recordAudit(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
+  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
 }
 

@@ -9,6 +9,7 @@ import { genericOAuth, keycloak, microsoftEntraId, type GenericOAuthConfig } fro
 import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { recordAudit } from '../../audit/server/index.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { endPasskeyAddition } from './passkey-addition.ts'
@@ -123,17 +124,21 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   const { db } = options
   const url = new URL(options.baseURL)
 
-  const audit = async (memberId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
-    const [teamMember] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
-    if (teamMember) await recordAudit(db, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
+  // In the transaction `tx` of SHADE's change; after a change Better Auth committed itself (a passkey), in one of its own.
+  const audit = async (tx: DbOrTx, memberId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
+    const [teamMember] = await tx.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
+    if (teamMember) await recordAudit(tx, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
   }
+  const auditAfter = (memberId: string, action: string, summary: string) => db.transaction(tx => audit(tx, memberId, action, summary))
   // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
   // pattern), but the address itself is not kept (the same vault as the runtime's).
   const vault = createVault(options.secret, 'shade:plugin-settings')
   const signedIn = async (memberId: string, ip: string | null | undefined, method: string) => {
     // A sign-in is not a change to the member: `updatedAt` stays, so a form open on them still saves (concurrency pass CP1).
-    await db.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, memberId))
-    await audit(memberId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
+    await db.transaction(async (tx) => {
+      await tx.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, memberId))
+      await audit(tx, memberId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
+    })
   }
 
   const oidc = options.oidc ?? null
@@ -288,13 +293,13 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         if (ctx.path === '/passkey/verify-registration' && memberId && !(ctx.context.returned instanceof Error)) {
           // The password's leave is for one passkey (review F2).
           if (ctx.context.session) await endPasskeyAddition(db, ctx.context.session.session.id)
-          await audit(memberId, 'team.security', 'Added a passkey')
+          await auditAfter(memberId, 'team.security', 'Added a passkey')
         }
         if (ctx.path === '/passkey/update-passkey' && memberId && !(ctx.context.returned instanceof Error)) {
-          await audit(memberId, 'team.security', 'Renamed a passkey')
+          await auditAfter(memberId, 'team.security', 'Renamed a passkey')
         }
         if (ctx.path === '/passkey/delete-passkey' && memberId && !(ctx.context.returned instanceof Error)) {
-          await audit(memberId, 'team.security', 'Removed a passkey')
+          await auditAfter(memberId, 'team.security', 'Removed a passkey')
         }
       })
     }

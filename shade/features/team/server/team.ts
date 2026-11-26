@@ -16,7 +16,7 @@ import { hashPassword } from '../../../kernel/passwords.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, dataTokenActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone, recordRefusal } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
 import { emitEvent } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -319,7 +319,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
     if (isAuthRefusal(error)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'code', message: 'Invalid code', key: 'team.errors.invalidCode' }])
     throw error
   }
-  await recordAudit(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned on two-factor' })
+  await recordAuditAlone(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned on two-factor' })
   return { value: await loadTeamMember(ctx, actor.id), headers: result.headers }
 }
 
@@ -335,7 +335,7 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
     if (isAuthRefusal(error)) throw await passwordError(ctx, actor.id, error)
     throw error
   }
-  await recordAudit(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned off two-factor' })
+  await recordAuditAlone(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned off two-factor' })
   return loadTeamMember(ctx, actor.id)
 }
 
@@ -368,7 +368,7 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
   const cleared = await signOutTeamSession(auth, headers)
   const [member] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, session.memberId))
   if (member) {
-    await recordAudit(ctx.db, { actor: actorOf(member), via: ctx.via }, {
+    await recordAuditAlone(ctx.db, { actor: actorOf(member), via: ctx.via }, {
       action: 'team.logout',
       targetType: 'team-member',
       targetId: member.id,
@@ -863,14 +863,11 @@ export async function changePassword(
       if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
       await setPasswordOf(tx, targetId, newPassword)
       await forgetPasswordLinks(tx, targetId)
+      await recordAudit(tx, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: `Set password of ${teamMember.email}` })
     })
   }
-  await recordAudit(ctx.db, ctx, {
-    action: 'team.password',
-    targetType: 'team-member',
-    targetId,
-    summary: self ? 'Changed own password' : `Set password of ${teamMember.email}`
-  })
+  // One's own password is changed by Better Auth, on its own connection.
+  if (self) await recordAuditAlone(ctx.db, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: 'Changed own password' })
   return issued
 }
 
