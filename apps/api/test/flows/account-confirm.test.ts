@@ -2,7 +2,7 @@ import { createAccountAuth, sendAccountMail } from '@shadestack/core/services'
 import type { AccountMail } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
@@ -46,12 +46,12 @@ describe('confirming an account’s address', () => {
 
   /**
    * The real app, with the accounts' emails written as SHADE writes them (`sendAccountMail`, the email service) and
-   * caught by the email driver instead of sent: what lands in the account's inbox.
+   * caught by the email driver instead of sent: what lands in the account's inbox. `send` replaces the driver.
    */
-  async function appWithInbox(inbox: Sent[]) {
+  async function appWithInbox(inbox: Sent[], send = async (message: Sent) => void inbox.push(message)) {
     await test.db.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
-    const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
+    const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send } }
     const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendAccountMail(ctx, mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })
@@ -140,6 +140,24 @@ describe('confirming an account’s address', () => {
     expect((await post(api, '/sign-in', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.confirm'))
     expect(entry).toMatchObject({ targetId: after!.id, via: 'api', actorId: null })
+  })
+
+  it('answers a sign-up whose email could not be sent like any other, keeps the account unconfirmed and shows the failure', async () => {
+    // SHADE never fails a sign-up over its email (`sendAccountMail`, the email service), so the answer never tells
+    // whether the address had an account; Better Auth goes the same way since 1.7.21. The Email screen shows the failure.
+    const api = await appWithInbox([], () => Promise.reject(new Error('The mail server is down')))
+    const fresh = await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'een-lang-wachtwoord', back: `${SITE}/account` })
+    const again = await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'nog-een-wachtwoord', back: `${SITE}/account` })
+    expect([fresh.status, again.status]).toEqual([200, 200])
+    expect(await again.json()).toEqual(await fresh.json())
+    const [ann] = await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
+    expect(ann!.emailVerified).toBe(false)
+    // The email log is the email part's own table, read here as the Email screen lists it.
+    const logged = await test.db.execute<{ to: string[], source: string, status: string }>(sql`select "to", source, status from email_log order by created_at`)
+    expect([...logged]).toEqual([
+      { to: ['ann@example.test'], source: 'accounts', status: 'failed' },
+      { to: ['ann@example.test'], source: 'accounts', status: 'failed' }
+    ])
   })
 
   it('refuses another site’s page, malformed input, and works only while accounts are on', async () => {
