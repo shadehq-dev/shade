@@ -1,11 +1,11 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
-**Status: Accepted** (15 November 2026). Being built, batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
-in four parts, all built on 16 November 2026: the event, the catalog, `emitEvent` in the transaction, the entries'
+**Status: Accepted** (15 November 2026). Built in batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
+in four parts, on 16 November 2026: the event, the catalog, `emitEvent` in the transaction, the entries'
 events (part 1); durable and immediate delivery, core's listeners on the bus, waiting while a plugin is off, the emit
 caps (part 2); plugins' `on` and the hooks as subscriptions (part 3); the adapters, and untrusted plugins' `on` list
-(part 4); the hook runner removed right after (`ctx.hooks`, `HookRunner`, `noopHooks`, `test.hooks`). Left: the
-forms adapter of point 6 is built (batch E3a, 18 November 2026), and the payments one with E2 (18 November 2026). Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+(part 4); the hook runner removed right after (`ctx.hooks`, `HookRunner`, `noopHooks`, `test.hooks`). The forms
+adapter of point 6 followed in batch E3a and the payments one in E2 (both 18 November 2026). Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it

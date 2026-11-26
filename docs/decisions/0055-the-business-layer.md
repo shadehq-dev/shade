@@ -1,7 +1,8 @@
 # 0055 — The business layer: facts several product plugins must agree on, kept once by core
 
-**Status: Accepted** (18 November 2026). Built batch by batch in phase E of shade-workspace:
-plans/core-boundary-batches-2026-11-15.md. Contacts and money are built and move into the layer there. Amends
+**Status: Accepted** (18 November 2026). Built in phase E of shade-workspace:
+plans/core-boundary-batches-2026-11-15.md: all twelve parts of point 7 are in `shade/business/`, each with its
+`README.md`, and point 8's calendar split is done (batch E1, 18 November 2026; [history](history/0055.md)). Amends
 [0004](0004-the-code-and-the-api.md) point 5 (the layers), [0049](0049-what-belongs-in-core.md) points 1 and 3, [0053](0053-plugins-stay-apart-and-connect.md) point 1.4,
 [0010](0010-services-shade-gives-plugins.md) point 8 and [0018](0018-privacy-and-the-european-market.md) points 3
 and 9. Written in the short shape (index, "How records change"); build detail goes to each part's README. Changes:

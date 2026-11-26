@@ -2,10 +2,11 @@
 # repository root:
 #   docker build -f apps/api/Dockerfile -t shade .
 #
-# One image, two roles in production (SHADE_API_ROLE):
-#   admin   editors, admin screens, site-build read API, MCP, uploads     (one container)
-#   public  visitor-facing routes: forms, checkout, webhooks              (one or more containers)
-# `all` runs both in one process (development, small sites, self-hosting): the default when SHADE_API_ROLE is not set.
+# One image, four roles (SHADE_API_ROLE):
+#   admin   the team: admin screens, the team's API, site-build read API, MCP, uploads   (one container)
+#   public  visitor-facing routes: account API, plugin routes, webhooks, read-token content (one or more containers)
+#   worker  schedules, the queue and processes; answers health checks only               (one container)
+#   all     all three in one process (development, small sites, self-hosting): the default when it is not set.
 #
 # Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0007), needs glibc.
 # The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's

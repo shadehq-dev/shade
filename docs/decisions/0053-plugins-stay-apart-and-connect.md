@@ -1,6 +1,6 @@
 # 0053 — Official plugins stay apart and connect through four ways, with one contact core keeps
 
-**Status: Accepted** (17 November 2026). Point 6 is built (batch C12b, 18 November 2026), points 2 and 4 for the forms plugin (batch E3a, 18 November 2026), and point 3 with the payments plugin's part of points 2 and 7 (batch E2, 18 November 2026), and point 8's cart for commerce (26 November 2026); the rest is not. It sorts the extension points 0049 already plans
+**Status: Accepted** (17 November 2026). Built: point 6 (batch C12b, 18 November 2026), points 2 and 4 for the forms plugin (batch E3a, 18 November 2026), point 3 with the payments plugin's part of points 2 and 7 (batch E2, 18 November 2026), point 7 for commerce (SH4), and point 8's cart for commerce (26 November 2026). Still to be built, each with its first user and marked in its point: the rest of point 5's panels, point 7's tools for the other plugins, commerce's order status and appointments' booking in point 8. It sorts the extension points 0049 already plans
 (D2, D3, D7, D8, C3, C7, C8, C12, T2; shade-workspace: plans/core-boundary-batches-2026-11-15.md) by what native
 integration between official plugins needs, and adds two: contributed starters that ask for an item, and a contact
 core keeps (batch C12b). It amends [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 21 (what a

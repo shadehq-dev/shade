@@ -355,8 +355,8 @@ them services), and a plugin calls one small interface.
       ([0019](0019-errors-alerts-and-security-testing.md)).
     - An untrusted plugin may answer `image/svg+xml` beside JSON and plain text (never HTML); the sandbox's own limits
       are unchanged.
-    - Purging the caches in front of frontends on publish is [0017](0017-frontends-and-the-rendering-core.md) point 11 (to be built),
-      which adds to this point when it is built.
+    - Purging the caches in front of frontends on publish is [0017](0017-frontends-and-the-rendering-core.md) point 11 (built,
+      except Caddy's `CDN-Cache-Control`).
 23. **Health per plugin with alerts** (built 23 October 2026), measured by SHADE, not reported by the plugin:
     - Core builds each plugin's health from what it observes: its processes on the current workers (failed or in
       backoff is unhealthy), how its schedules' last runs ended (the scheduler keeps the last run of each in Redis for

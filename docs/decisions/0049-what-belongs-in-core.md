@@ -1,7 +1,9 @@
 # 0049 — What belongs in core: the content model, its guarantees, the plugin platform and safe primitives
 
-**Status: Accepted** (15 November 2026). Not built yet: points 7 to 9 are applied batch by batch (shade-workspace:
-plans/core-boundary-batches-2026-11-15.md), from the two core principles reviews of 15 November 2026 in the same folder. Decision [0004](0004-the-code-and-the-api.md) keeps deciding
+**Status: Accepted** (15 November 2026). Built batch by batch (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
+from the two core principles reviews of 15 November 2026 in the same folder: point 7 (16 November 2026) and point 9
+(15 to 18 November 2026) are built, except an outbound limit per plugin and host (point 9.9: the limit is per plugin
+only) and the two threat-model rows marked "to be built"; point 8 holds for each part that still leaves core. Decision [0004](0004-the-code-and-the-api.md) keeps deciding
 how core's code is layered; this record decides what is in core at all.
 
 ## Context
@@ -121,7 +123,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       wording): the plugin emits the event `forms.submission.received` and a subscriber hears it in its manifest's `on`
       and filters on `form.key` itself; an admin's per-form connect, resend and per-form webhook consent wait until
       after 0.1.0. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
-   9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
+   9. (built, except outbound limits per plugin and host: they count per plugin only) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
       with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify notification methods (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,

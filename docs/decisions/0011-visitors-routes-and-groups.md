@@ -76,7 +76,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    A person met before or beside an account is a contact, referred to with `contactReference` (on delete restrict)
    and linked to an account only by a confirmed address ([0053](0053-plugins-stay-apart-and-connect.md) point 6),
    under the same loader rule (privacy's `registerContactTable`); an account route reads its account's rows of a contact with
-   `ownedByContact`. (to be built) Rows an organisation owns refer to it with `organisationReference`, under the same
+   `ownedByContact`. Rows an organisation owns refer to it with `organisationReference`, under the same
    loader rule ([0054](0054-organisations-group-accounts.md) points 6 and 7).
 6. **A profile table, keyed to the account** (built 18 November 2026, batch C12; commerce's delivery address is its
    first account). `accounts.profile: { table, column }`: a plugin may keep one table of what it knows about an account (a
