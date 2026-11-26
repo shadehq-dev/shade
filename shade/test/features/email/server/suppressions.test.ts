@@ -125,6 +125,14 @@ describe('blocked addresses', () => {
     expect((await suppressedAmong(test.db, ['bad@example.org'])).size).toBe(1)
     const [entry] = (await test.db.select().from(tables.emailLog)).filter(row => row.subject === 'Deels')
     expect(entry!.providerMessageId).toBe('<id-1@example.org>')
+
+    // The test email is never tried again: its refusal is thrown, the address blocked and the bounce logged all the same.
+    answer = () => {
+      throw new EmailRejectedError(['admin@example.org'], '550')
+    }
+    await expect(sendEmail(context(), { to: ['admin@example.org'], subject: 'Proef', text: 'x' }, { source: 'test', retry: false })).rejects.toBeInstanceOf(EmailRejectedError)
+    expect((await listEmailLog(context(), { status: 'bounced' })).items).toMatchObject([{ subject: 'Proef' }, { subject: 'Weg' }])
+    expect((await suppressedAmong(test.db, ['admin@example.org'])).size).toBe(1)
   })
 
   it('lets admins list, block and unblock, audited by the entry\'s id and never the address', async () => {

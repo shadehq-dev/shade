@@ -319,6 +319,20 @@ describe('email service', () => {
     expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
   })
 
+  it('logs a message that is no object with no recipients or subject, refuses core\'s mail without a source, and needs a ready driver without a mail port', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await expect(sendEmail(context(), null as never, { source: 'forms' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sendEmail(context(), { to: 'ann@example.org', subject: 7, text: 'y' } as never, { source: 'forms' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect((await listEmailLog(context(), { status: 'failed' })).items).toMatchObject([{ to: [], subject: '' }, { to: [], subject: '' }])
+    // Core's own mail names its label; nothing is logged without one.
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'x', text: 'y' })).rejects.toThrow('Core\'s own email names its source')
+    expect((await listEmailLog(context(), {})).items).toHaveLength(2)
+    // Without a mail port of its own, the stored settings must be ready to send: Brevo without its key is not.
+    await updateEmailSettings(context(), { ...settings, driver: 'brevo' })
+    await expect(sendEmail(context('admin', false), { to: ['ann@example.org'], subject: 'Brevo', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'CONFLICT', key: 'email.errors.notSetUp' })
+    expect(sent).toEqual([])
+  })
+
   it('refuses to switch email off while accounts or a plugin need it (decision 6)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     await updateAccountSettings(context(), { enabled: true })
