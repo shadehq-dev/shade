@@ -24,7 +24,7 @@ import {
   type OAuthTokens
 } from '../../../kernel/protection/oauth.ts'
 import { countOldSealed, openSealed, resealRows, type SealedCount, type SealedRow, type Vault } from '../../../kernel/vault.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import type { OAuthAccount, PluginOAuthProvider } from '../shared/oauth.ts'
 import { networkSeams, pluginFetch } from './network.ts'
 import { pluginOauthGrants as grants, pluginOauthStates as states } from './oauth.sql.ts'
@@ -93,7 +93,7 @@ async function auditOnceAMinute(ctx: ServiceContext, key: string, entry: Paramet
       const marker = await ctx.counters.hit(`${key}:${Math.floor(Date.now() / AUDIT_WINDOW_MS)}`, { limit: 1, windowMs: AUDIT_WINDOW_MS })
       if (!marker.allowed) return
     }
-    await recordAudit(ctx.db, ctx, entry)
+    await recordAuditAlone(ctx.db, ctx, entry)
   } catch (error) {
     // The refusal or failure stands; the error log says why it isn't audited.
     ctx.log.error('an OAuth2 refusal or failure could not be audited', { error })
@@ -569,7 +569,7 @@ async function revokeWith(ctx: ServiceContext, plugin: ShadePlugin, taken: reado
       revoked++
       continue
     }
-    await recordAudit(ctx.db, ctx, {
+    await recordAuditAlone(ctx.db, ctx, {
       action: 'plugins.oauth.revoke-failed',
       targetType: 'plugin',
       targetId: plugin.name,

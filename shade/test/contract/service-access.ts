@@ -572,6 +572,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   trashedEntryIds: internal('which of the ids named are entries in the trash, read by a plugin\'s own check of its collection\'s rows inside a service that checked already (decision 0005 point 14); ids only'),
   recordPluginRefusal: open(`${PLUGIN_CONTEXT}; it writes down a refusal the plugin made already, as the plugin's own audit action, once per window (plan F2)`),
   recordAudit: internal('writes the audit entry inside a service that checked already (every service records one)'),
+  recordAuditAlone: internal('writes an audit entry in a transaction of its own, for what no SHADE transaction can hold (Better Auth’s own writes, an email that went, a read), inside a service that checked already'),
   recordProcessStatus: internal(`${CORE_WORK}: the worker's supervisor writes each process's state (decision 0010 point 16)`),
   refreshFeatureSwitch: internal(PLUGIN_LOADER),
   readMaintenance: internal(CORE_WORK),

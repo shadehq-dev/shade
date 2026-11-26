@@ -4,7 +4,7 @@ import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAuditAlone } from '../../audit/server/index.ts'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy.ts'
 
 /*
@@ -233,7 +233,7 @@ export async function findPersonalData(ctx: ServiceContext, input: PersonQuery):
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const kinds = await collect(ctx, email)
-  await recordAudit(ctx.db, ctx, {
+  await recordAuditAlone(ctx.db, ctx, {
     action: 'privacy.find',
     targetType: 'person',
     summary: 'Looked up the personal data of a person',
@@ -268,7 +268,7 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
   if (!user) throw unauthorized({ key: 'privacy.errors.signInToDownload' }, 'Sign in to download your data')
   const { email } = parseInput(PersonQuery, { email: user.email })
   const kinds = await collect(ctx, email)
-  await recordAudit(ctx.db, ctx, {
+  await recordAuditAlone(ctx.db, ctx, {
     action: 'privacy.export-own',
     targetType: 'person',
     summary: 'A user downloaded their own data',
@@ -336,7 +336,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     // What went before the failure is gone for good: the audit log says so (or that nothing went), and which source
     // failed.
     const what = Object.keys(result.deleted).length ? 'part of the personal data' : 'no personal data'
-    await recordAudit(ctx.db, ctx, {
+    await recordAuditAlone(ctx.db, ctx, {
       action: 'privacy.erase',
       targetType: 'person',
       summary: `Deleted ${what} of a person on their request: a source failed`,
@@ -344,7 +344,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     })
     throw error
   }
-  await recordAudit(ctx.db, ctx, {
+  await recordAuditAlone(ctx.db, ctx, {
     action: 'privacy.erase',
     targetType: 'person',
     summary: 'Deleted the personal data of a person on their request',

@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
-import { listAudit, listAuditActions, recordAudit } from '../../../../features/audit/server/audit.ts'
+import { listAudit, listAuditActions, recordAudit, recordAuditAlone } from '../../../../features/audit/server/audit.ts'
 
 /* The audit list's own filters (decision 0019 point 12): whole days in UTC, both ends inclusive; the recorded actions; a malformed action. */
 describe('listing the audit log', () => {
@@ -37,8 +37,25 @@ describe('listing the audit log', () => {
   it('lists the recorded actions once each, sorted, and refuses a malformed action when recording', async () => {
     await test.db.insert(auditLog).values([at('2026-11-10T00:00:00Z', 'team.login'), at('2026-11-10T01:00:00Z', 'team.login'), at('2026-11-10T02:00:00Z', 'collections.pages.publish')])
     expect(await listAuditActions(as('admin'))).toEqual(['collections.pages.publish', 'team.login'])
-    await expect(recordAudit(test.db, as('admin'), { action: 'Not An Action', targetType: 'user', summary: 'x' })).rejects.toThrow('Invalid audit action')
+    await expect(test.db.transaction(tx => recordAudit(tx, as('admin'), { action: 'Not An Action', targetType: 'user', summary: 'x' }))).rejects.toThrow('Invalid audit action')
     expect(await test.db.$count(auditLog)).toBe(3)
+  })
+
+  it('records only in a transaction, so the entry goes with the change it is about', async () => {
+    const entry = { action: 'settings.update', targetType: 'settings', summary: 'Changed the site name' }
+    const nobody = { actor: null, via: 'admin' as const }
+    await expect(recordAudit(test.db, nobody, entry)).rejects.toThrow('outside a transaction')
+    expect(await test.db.$count(auditLog)).toBe(0)
+    await expect(test.db.transaction(async (tx) => {
+      await recordAudit(tx, nobody, entry)
+      throw new Error('The change failed')
+    })).rejects.toThrow('The change failed')
+    expect(await test.db.$count(auditLog)).toBe(0)
+    await test.db.transaction(tx => recordAudit(tx, nobody, entry))
+    expect(await test.db.$count(auditLog)).toBe(1)
+    // The exception, for what no SHADE transaction holds (Better Auth's own writes, an email that went): one of its own.
+    await recordAuditAlone(test.db, nobody, entry)
+    expect(await test.db.$count(auditLog)).toBe(2)
   })
 
   it('needs audit.read', async () => {

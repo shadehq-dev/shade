@@ -8,7 +8,7 @@ import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAuditAlone } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../shared/take-data.ts'
@@ -208,7 +208,7 @@ export async function startTakeData(ctx: ServiceContext, producer: DataProducer,
     if (!day.allowed) throw new ShadeError('RATE_LIMITED', `At most ${perDay} copies of this kind can be taken a day. Try again tomorrow.`, undefined, { key: 'team.takeData.errors.perDay', params: { count: perDay } })
     prepared = await producer.prepare(ctx, options)
     const ipHash = request.ip && ctx.vault ? ctx.vault.hash(request.ip) : null
-    await recordAudit(ctx.db, ctx, {
+    await recordAuditAlone(ctx.db, ctx, {
       action: 'data.taken',
       targetType: prepared.audit.targetType,
       ...(prepared.audit.targetId !== undefined ? { targetId: prepared.audit.targetId } : {}),

@@ -9,7 +9,7 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
 
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
-  - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
+  - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
     `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
     `toAuditEntry`.
   - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0019 point 6): a refusal as an audit entry,
@@ -112,11 +112,19 @@ Facts the guide used to give, kept here for developers.
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.
 - `recordAudit(tx, ctx, entry)` is a single insert inside the service's transaction, so an entry exists only if the
-  change committed and a failing audit insert rolls the change back. Exceptions write with `ctx.db` right after the
-  event because there is no SHADE transaction to join: reads and requests that change no SHADE data (rebuild requests,
-  plugin data export and backup download, a password reset link or invitation sent) and changes Better Auth makes in
-  its own writes (sign-in, sign-out, passkeys, two-factor on/off, password changes, a visitor deleting their own
-  account). A crash between such an event and the insert loses the entry, by design.
+  change committed and a failing audit insert rolls the change back. It refuses a handle that is not a transaction, as
+  `emitEvent` does: a service records the entry in the `inTransaction` of its change. Where there is no SHADE
+  transaction to join, `recordAuditAlone(db, ctx, entry)` writes the entry in a short transaction of its own, right
+  after what it records: changes Better Auth makes through its own connection (two-factor on or off, one's own password,
+  passkeys, sign-out, an account's address confirmed with the link), an email that went (an invitation, a password,
+  confirmation or address link), a change outside Postgres (a breaker reset, a program stopped on its host, a token a
+  provider would not revoke), reads and exports whose entry is the only write (personal data looked up or downloaded,
+  a plugin's data or backup, a content export from its read-only snapshot, an update preview, data taken), refusals,
+  and the summary of work done in transactions of their own on purpose (a personal data erase, kind by kind; cache
+  purges, target by target). A crash between such an event and the insert loses the entry, by design. A sign-in,
+  SHADE's half of an account's confirmation by a new password and of an account deleting itself are written with their
+  entry in one transaction. Plugins have no `recordAuditAlone`: a read that only records an entry opens one with
+  `inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, entry))`.
 - The system actor: `SYSTEM_ACTOR_ID` (`00000000-0000-0000-0000-000000000000`) is the actor id for code that runs with
   no user; it is not a row in `team_members`, so `recordAudit` stores `actor_id` null and keeps the name. Core's own
   work acts as the `system` role named `system: <work>` (via `cli`); a plugin's schedules, routes for visitors and

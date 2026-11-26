@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
@@ -58,18 +58,20 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
   assertCan(ctx.actor, 'plugins.manage')
   const { plugin, callsPerMinute } = parseInput(SetOutboundLimitInput, input)
   if (!(await installedNames(ctx.db)).includes(plugin)) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  if (callsPerMinute === null) {
-    await ctx.db.delete(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
-  } else {
-    const updatedBy = teamMemberIdOf(ctx)
-    await ctx.db.insert(pluginOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: pluginOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
-  }
-  await recordAudit(ctx.db, ctx, {
-    action: 'plugins.outbound-limit',
-    targetType: 'plugin',
-    targetId: plugin,
-    summary: callsPerMinute === null ? `Took away the limit on ${plugin}'s calls out` : `Limited ${plugin}'s calls out to ${callsPerMinute} a minute for each host`,
-    meta: { plugin, callsPerMinute }
+  await inTransaction(ctx, async ({ db }) => {
+    if (callsPerMinute === null) {
+      await db.delete(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
+    } else {
+      const updatedBy = teamMemberIdOf(ctx)
+      await db.insert(pluginOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: pluginOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
+    }
+    await recordAudit(db, ctx, {
+      action: 'plugins.outbound-limit',
+      targetType: 'plugin',
+      targetId: plugin,
+      summary: callsPerMinute === null ? `Took away the limit on ${plugin}'s calls out` : `Limited ${plugin}'s calls out to ${callsPerMinute} a minute for each host`,
+      meta: { plugin, callsPerMinute }
+    })
   })
   return listOutboundCalls(ctx)
 }

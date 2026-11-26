@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
@@ -135,7 +135,7 @@ export async function resendAccountConfirmation(ctx: ServiceContext, id: string,
   const row = await accountRow(ctx.db, id)
   if (await isConfirmed(ctx.db, row.id)) throw conflict({ key: 'accounts.errors.alreadyConfirmed' }, 'This address is confirmed already')
   await send(row.email)
-  await recordAudit(ctx.db, ctx, { action: 'accounts.confirmation', targetType: 'account', targetId: row.id, summary: 'Sent an account the confirmation email again' })
+  await recordAuditAlone(ctx.db, ctx, { action: 'accounts.confirmation', targetType: 'account', targetId: row.id, summary: 'Sent an account the confirmation email again' })
 }
 
 /**
@@ -149,7 +149,7 @@ export async function sendAccountPasswordLink(ctx: ServiceContext, id: string, s
   assertCan(ctx.actor, 'settings.update')
   const row = await accountRow(ctx.db, id)
   await send(row.email)
-  await recordAudit(ctx.db, ctx, { action: 'accounts.password-link', targetType: 'account', targetId: row.id, summary: 'Sent an account a link to choose a password' })
+  await recordAuditAlone(ctx.db, ctx, { action: 'accounts.password-link', targetType: 'account', targetId: row.id, summary: 'Sent an account a link to choose a password' })
 }
 
 /** Ends every session of an account (signed in on a shared computer). Permission `settings.update`. NOT_FOUND. */

@@ -4,7 +4,7 @@ import { forbidden } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { whenStreamEnds } from '../../../kernel/tickets.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
-import { recordAudit } from '../../audit/server/index.ts'
+import { recordAuditAlone } from '../../audit/server/index.ts'
 import { exportedPlugins } from '../../plugin-manager/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { hostOf, manifestFor, type InstanceExport } from './export.ts'
@@ -50,7 +50,7 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
     const bytes = exportSize(readme, plan, manifestBytes)
     const parts = partsOf(plan, plugins.map(({ plugin }) => plugin.name))
 
-    await recordAudit(ctx.db, ctx, {
+    await recordAuditAlone(ctx.db, ctx, {
       action: 'instance.export',
       targetType: 'instance',
       summary: `Exported the content and settings (${parts.files} files)`,
