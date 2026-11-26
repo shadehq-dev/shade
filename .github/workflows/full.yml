@@ -81,7 +81,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # The build job's admin and API (the common folder of their paths is apps/).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: e2e-build
           path: apps
