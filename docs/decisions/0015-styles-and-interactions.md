@@ -251,8 +251,10 @@ What changed from the old records:
    neither core nor the styles carry a theme of their own. A test of this package compares the variables with the
    theme's CSS for two themes and for every corner of the theme schema's ranges. What doesn't carry over is said by
    `themeWarnings`: font families the styles can't name (dropped from the stack, `sans-serif` when none is left) and
-   the web fonts, whose `@font-face` rules stay the theme's (`fontFacesCss`). Starter components and SHADE's widgets
-   never hard-code colours, fonts or spacing; they read the variables.
+   the web fonts, whose `@font-face` rules stay the theme's (`fontFacesCss`). The default variables are the published
+   theme for the site (the styles a publish compiles, `/styles.css`) and the theme's draft in the editor (the Theme
+   screen, the visual editor and its canvas). Starter components and SHADE's widgets never hard-code colours, fonts or
+   spacing; they read the variables.
 10. **Accessibility helpers** (`contrast.ts`): the contrast of two colours as WCAG 2.2 defines it, with see-through
     colours composited, resolving variables in every mode the site has, and the thresholds for text, large text, AAA and
     non-text parts. The checker uses them ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
@@ -592,3 +594,5 @@ The accessibility checker reading the interactions to warn about content that st
 - 26 November 2026: a value can set a style, by two typed routes and no free CSS: a rule for a client island's state of fixed options (`island`, a condition after the feature tests) and a number from the island (`state-number`, clamped), with the output check's island head and `--shade-value-` read (points 2, 3, 5, 6).
 - 26 November 2026: copying: a copied page takes its interactions, and copied nodes the interactions wholly theirs,
   under new ids, what they play renamed (point 19).
+- 26 November 2026: the theme has drafts: the site's default variables are the published theme, the editor's the
+  draft (point 9; [0013](0013-website-editing-is-an-official-plugin.md) point 5).
