@@ -7,6 +7,9 @@
  */
 import './plugins-all.ts'
 
+// The secret columns of core's tables (the console's `schema --secrets`).
+export { coreSecretColumns } from './plugins-all.ts'
+
 // The plugin contract: routes, accounts, rate limits and the plugin type.
 export { ACCOUNT_ROUTE_IP_LIMIT, type AnyPlugin, DEFAULT_USER_RATE_LIMIT, type PluginAccount, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginRouteCache, REALTIME_TOPIC, routeAccountAbility, routeAuthKind, type ShadePlugin } from '../kernel/plugins/define.ts'
 export { abilityRef } from '../kernel/plugins/account-roles.ts'

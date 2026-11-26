@@ -10,8 +10,9 @@
 import { eq } from 'drizzle-orm'
 import { listUntrustedPluginRows, log, untrustedPluginOf } from '@shadestack/core/services'
 import { plugins as pluginsTable } from '@shadestack/core/tables'
-import { loadPlugins, setUntrustedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { loadPlugins, pluginMigrationSources, setUntrustedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { Database } from '@shadestack/core/db'
+import type { MigrationSources } from '@shadestack/core/upgrades'
 import { loadInstalledAndDevPlugins } from '../bootstrap/plugin-loading.ts'
 import type { Config } from '../config.ts'
 
@@ -19,8 +20,15 @@ const noSandbox = () => {
   throw new Error('An untrusted plugin\'s code runs only in the API, not in the console')
 }
 
-/** Loads every installed plugin; resolves to the names of those that could not be loaded or are on but not installed. */
-export async function loadConsolePlugins(config: Config, db: Database): Promise<{ leftOut: string[] }> {
+/** What the console loaded: the plugins, the names of those left out, and where the trusted ones keep their migrations. */
+export interface ConsolePlugins {
+  loaded: readonly ShadePlugin[]
+  leftOut: string[]
+  migrations: NonNullable<MigrationSources['plugins']>
+}
+
+/** Loads every installed plugin; resolves to what it loaded and the names of those that could not be loaded or are on but not installed. */
+export async function loadConsolePlugins(config: Config, db: Database): Promise<ConsolePlugins> {
   const leftOut: string[] = []
   const { list, dirs, atStart } = await loadInstalledAndDevPlugins(config, db, async (report) => {
     if (report.plugin) leftOut.push(report.plugin)
@@ -43,5 +51,5 @@ export async function loadConsolePlugins(config: Config, db: Database): Promise<
   for (const { name } of await db.select({ name: pluginsTable.name }).from(pluginsTable).where(eq(pluginsTable.enabled, true))) {
     if (!here.has(name) && !leftOut.includes(name)) leftOut.push(name)
   }
-  return { leftOut }
+  return { loaded: [...loaded.plugins, ...accepted], leftOut, migrations: pluginMigrationSources(loaded.plugins, { pluginDirs: dirs }) }
 }

@@ -1,5 +1,5 @@
 import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../contacts/server/index.ts'
 
 /**
@@ -33,3 +33,4 @@ export const codes = pgTable('codes', {
   index('codes_expires_at_idx').on(t.expiresAt),
   index('codes_contact_id_idx').on(t.contactId)
 ])
+markSecret(codes, ['hash'])

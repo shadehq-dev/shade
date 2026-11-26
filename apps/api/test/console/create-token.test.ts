@@ -17,14 +17,16 @@ describe('parseCreateTokenArgs', () => {
     })
     const data = parseCreateTokenArgs(['--email', 'a@example.org', '--kind', 'data', '--name', 'App', '--grant', 'posts=read', '--grant', 'forms=write', '--expires', '2027-01-01', '--out', 'token.txt'])
     expect(data).toMatchObject({ grants: { posts: 'read', forms: 'write' }, expiresAt: '2027-01-01T00:00:00.000Z', to: { file: 'token.txt' } })
+    expect(parseCreateTokenArgs(['--email', 'a@example.org', '--kind', 'build', '--name', 'Site', '--json']).to).toBe('json')
   })
 
   it.each([
     [['--kind', 'build', '--name', 'S', '--stdout'], /required/],
     [['--email', 'a@example.org', '--kind', 'program', '--name', 'S', '--stdout'], /--kind must be one of/],
     // Shown once: it must be said where it goes, and only one place.
-    [['--email', 'a@example.org', '--kind', 'build', '--name', 'S'], /--out <file> or --stdout/],
-    [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--stdout', '--out', 'f'], /--out <file> or --stdout/],
+    [['--email', 'a@example.org', '--kind', 'build', '--name', 'S'], /--out <file>, --stdout or --json/],
+    [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--stdout', '--out', 'f'], /--out <file>, --stdout or --json/],
+    [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--json', '--stdout'], /--out <file>, --stdout or --json/],
     [['--email', 'a@example.org', '--kind', 'data', '--name', 'S', '--stdout', '--grant', 'posts'], /--grant is/],
     [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--stdout', '--expires', 'soon'], /not a date/],
     [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--stdout', '--token', 'x'], /usage/]
@@ -63,6 +65,20 @@ describe('the create-token command', () => {
     expect(token).toMatchObject({ teamMemberId: admin.id, kind: 'build', name: 'Frontend' })
     const [audit] = await test.db.select().from(auditLog).where(eq(auditLog.action, 'tokens.manage'))
     expect(audit).toMatchObject({ via: 'cli', summary: 'Created build token Frontend for admin@example.org' })
+  })
+
+  it('prints one JSON object with --json, the token only there', async () => {
+    const admin = await member('admin', 'admin@example.org')
+    expect(await run(['--email', 'admin@example.org', '--kind', 'build', '--name', 'Frontend', '--expires', '2099-01-01', '--json'])).toBe(0)
+    expect(out).toHaveLength(1)
+    const printed = JSON.parse(out[0]!) as { id: string, token: string, prefix: string }
+    const [token] = await test.db.select().from(apiTokens).where(eq(apiTokens.tokenHash, hashToken(printed.token)))
+    expect(printed).toEqual({
+      id: token!.id, token: printed.token, prefix: token!.prefix, kind: 'build', name: 'Frontend',
+      member: { id: admin.id, email: 'admin@example.org' }, expiresAt: '2099-01-01T00:00:00.000Z'
+    })
+    expect(printed.token.startsWith(printed.prefix)).toBe(true)
+    expect(err.join('\n')).not.toContain(printed.token)
   })
 
   it('writes the token to a new file, never over one, and never prints it', async () => {

@@ -1,5 +1,5 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { id } from '../../../kernel/db/columns.ts'
+import { id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../contacts/server/index.ts'
 
 /**
@@ -39,3 +39,4 @@ export const mailingListSubscriptions = pgTable('mailing_list_subscriptions', {
   index('mailing_list_subscriptions_confirm_token_idx').on(t.confirmTokenHash),
   index('mailing_list_subscriptions_contact_idx').on(t.contactId)
 ])
+markSecret(mailingListSubscriptions, ['confirmTokenHash', 'unsubscribeToken'])

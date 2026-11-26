@@ -5,3 +5,4 @@
  */
 export { createDb, type Database, type DbOrTx } from '../kernel/db/client.ts'
 export { runMigrations } from '../kernel/db/migrate.ts'
+export { markSecret, secretColumnsIn, type SecretColumn } from '../kernel/db/columns.ts'

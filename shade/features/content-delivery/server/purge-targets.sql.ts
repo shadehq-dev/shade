@@ -1,5 +1,5 @@
 import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 import { frontends } from './frontends.sql.ts'
 
 /** What waits to be purged on a target: merged from every burst until its next purge (decision 0017 point 11.7). */
@@ -39,3 +39,4 @@ export const purgeTargets = pgTable('purge_targets', {
   lastPurgeStatus: integer('last_purge_status'),
   createdAt: createdAt()
 })
+markSecret(purgeTargets, ['tokenSealed'])

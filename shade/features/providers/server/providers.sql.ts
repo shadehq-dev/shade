@@ -1,5 +1,5 @@
 import { jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../kernel/db/columns.ts'
+import { markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
@@ -15,3 +15,4 @@ export const providerSettings = pgTable('provider_settings', {
   updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })
+markSecret(providerSettings, ['secrets'])

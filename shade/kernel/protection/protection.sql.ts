@@ -1,5 +1,5 @@
 import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import { createdAt } from '../db/columns.ts'
+import { createdAt, markSecret } from '../db/columns.ts'
 
 /**
  * Responses of unsafe requests sent with an `Idempotency-Key`, so a retry gets the first answer instead of running
@@ -20,3 +20,5 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   primaryKey({ columns: [t.key, t.route] }),
   index('idempotency_keys_created_at_idx').on(t.createdAt)
 ])
+// A stored response may hold what a payment provider gave the checkout (a client secret).
+markSecret(idempotencyKeys, ['responseBody'])

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { markSecret } from '../../../kernel/db/columns.ts'
 
 /**
  * The addresses an admin sends events to (decision 0010 point 20; the Webhooks screen), each
@@ -23,6 +24,7 @@ export const webhookEndpoints = pgTable('webhook_endpoints', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
+markSecret(webhookEndpoints, ['secretSealed'])
 
 /**
  * The delivery log: one event sent to one address, its tries and how the last went. Its id is the message's

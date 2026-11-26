@@ -1,5 +1,5 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 
 /**
  * Frontends besides SHADE's own site (decision 0017): their origin for CORS, their build hook. Each call of the build
@@ -32,3 +32,4 @@ export const frontends = pgTable('frontends', {
    */
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
+markSecret(frontends, ['buildHookUrl'])

@@ -4,7 +4,7 @@
  * Usage (from the repository root or apps/api; in the production container: `node console/create-admin.mjs`):
  *   pnpm create-admin                                         asks for the email, name and password
  *   pnpm create-admin --email you@example.com --name "Your Name"   asks for the password only
- *   echo "$PASSWORD" | node console/create-admin.mjs --email you@example.com --name "You" --password-stdin
+ *   echo "$PASSWORD" | node console/create-admin.mjs --email you@example.com --name "You" --password-stdin [--json]
  *
  * On a terminal, what the flags leave out is asked for, and each answer is checked with the same rules as the API
  * (`CreateTeamMemberInput`, `Password`) and asked again until it passes; the password is asked twice without echo, again
@@ -13,8 +13,8 @@
  *
  * Flow: read DATABASE_URL first (`pnpm create-admin` loads ../../.env), so nothing is typed in vain; then the
  * answers; then `createTeamMember` as the synthetic system actor via `cli` — the service validates, hashes and audits.
- * Prints the new user's email and id; on a ShadeError prints `CODE: message` and its issues and exits 1. Always
- * closes the connection.
+ * Prints the new user's email and id, or with `--json` one object on stdout, `{ id, email, role }`, for a script; on a
+ * ShadeError prints `CODE: message` and its issues on stderr and exits 1. Always closes the connection.
  */
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -26,7 +26,7 @@ import { loadEnvFiles } from '../env-file.ts'
 import { consoleContext } from './context.ts'
 import { ask, describeDatabase, promptPassword, readFirstLine } from './terminal.ts'
 
-const USAGE = 'usage: create-admin [--email you@example.com] [--name "Your Name"] [--password-stdin]'
+const USAGE = 'usage: create-admin [--email you@example.com] [--name "Your Name"] [--password-stdin] [--json]'
 
 export interface CreateAdminArgs {
   /** Missing only when it can be asked for (a terminal). */
@@ -34,6 +34,8 @@ export interface CreateAdminArgs {
   name?: string
   /** Read the password from the first line of stdin instead of prompting. */
   passwordStdin: boolean
+  /** Print the admin made as one JSON object on stdout. */
+  json: boolean
 }
 
 /**
@@ -48,7 +50,8 @@ export function parseCreateAdminArgs(argv: string[], { interactive = false } = {
       options: {
         'email': { type: 'string' },
         'name': { type: 'string' },
-        'password-stdin': { type: 'boolean', default: false }
+        'password-stdin': { type: 'boolean', default: false },
+        'json': { type: 'boolean', default: false }
       },
       strict: true,
       allowPositionals: false
@@ -60,7 +63,7 @@ export function parseCreateAdminArgs(argv: string[], { interactive = false } = {
   const name = values.name?.trim() || undefined
   const passwordStdin = values['password-stdin']
   if ((!email || !name) && (!interactive || passwordStdin)) throw new Error(`--email and --name are required without a terminal\n${USAGE}`)
-  return { ...(email ? { email } : {}), ...(name ? { name } : {}), passwordStdin }
+  return { ...(email ? { email } : {}), ...(name ? { name } : {}), passwordStdin, json: values.json }
 }
 
 /** Runs the command; returns the exit code. */
@@ -77,8 +80,10 @@ export async function main(argv: string[]): Promise<number> {
   let email: string
   let name: string
   let password: string
+  let json: boolean
   try {
     const args = parseCreateAdminArgs(argv, { interactive: !!process.stdin.isTTY })
+    json = args.json
     if (!args.passwordStdin) process.stderr.write(`Create an admin in ${describeDatabase(url)}\n`)
     email = args.email ?? await ask('Email: ', CreateTeamMemberInput.shape.email)
     name = args.name ?? await ask('Name: ', CreateTeamMemberInput.shape.name)
@@ -96,7 +101,9 @@ export async function main(argv: string[]): Promise<number> {
   const ctx = consoleContext(db, 'create-admin')
   try {
     const user = await createTeamMember(ctx, { email, name, role: 'admin', password })
-    console.log(`Created admin ${user.email} (${user.id}). Sign in with this email and password.`)
+    console.log(json
+      ? JSON.stringify({ id: user.id, email: user.email, role: 'admin' })
+      : `Created admin ${user.email} (${user.id}). Sign in with this email and password.`)
     return 0
   } catch (error) {
     if (!isShadeError(error)) throw error

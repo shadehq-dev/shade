@@ -1,6 +1,6 @@
 import { ApiTokenKind } from '../shared/auth.ts'
 import { boolean, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { createdAt, enumValues, id, markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 export const apiTokenKindEnum = pgEnum('api_token_kind', enumValues(ApiTokenKind))
@@ -44,6 +44,7 @@ export const teamSessions = pgTable('team_sessions', {
   index('team_sessions_member_id_idx').on(t.memberId),
   index('team_sessions_expires_at_idx').on(t.expiresAt)
 ])
+markSecret(teamSessions, ['token'])
 
 /** Ways to sign in: `providerId = 'credential'` holds the password hash (scrypt, see crypto.ts). */
 export const teamCredentials = pgTable('team_credentials', {
@@ -63,6 +64,7 @@ export const teamCredentials = pgTable('team_credentials', {
 }, t => [
   index('team_credentials_member_id_idx').on(t.memberId)
 ])
+markSecret(teamCredentials, ['accessToken', 'refreshToken', 'idToken', 'password'])
 
 /** Better Auth's one-time values (its own; SHADE's links are in `team_links`). */
 export const teamVerifications = pgTable('team_verifications', {
@@ -75,6 +77,7 @@ export const teamVerifications = pgTable('team_verifications', {
 }, t => [
   index('team_verifications_identifier_idx').on(t.identifier)
 ])
+markSecret(teamVerifications, ['identifier', 'value'])
 
 /** Two-factor secrets (TOTP, encrypted with APP_SECRET) and backup codes, one row per editor who set it up. */
 export const teamTwoFactors = pgTable('team_two_factors', {
@@ -89,6 +92,7 @@ export const teamTwoFactors = pgTable('team_two_factors', {
   index('team_two_factors_member_id_idx').on(t.memberId),
   index('team_two_factors_secret_idx').on(t.secret)
 ])
+markSecret(teamTwoFactors, ['secret', 'backupCodes'])
 
 /** Passkeys (WebAuthn credentials) editors registered to sign in without a password. */
 export const teamPasskeys = pgTable('team_passkeys', {
@@ -128,6 +132,7 @@ export const teamLinks = pgTable('team_links', {
   index('team_links_member_id_idx').on(t.memberId),
   index('team_links_expires_at_idx').on(t.expiresAt)
 ])
+markSecret(teamLinks, ['key'])
 
 export const apiTokens = pgTable('api_tokens', {
   id: id(),
@@ -149,6 +154,7 @@ export const apiTokens = pgTable('api_tokens', {
 }, t => [
   index('api_tokens_team_member_id_idx').on(t.teamMemberId)
 ])
+markSecret(apiTokens, ['tokenHash'])
 
 /**
  * A token's recent calls (decision 0006 point 12): when, the method, the route's pattern (never the path with its ids or

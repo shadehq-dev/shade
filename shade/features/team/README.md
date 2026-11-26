@@ -123,8 +123,13 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   (stdin or the terminal; an AI account has none). `create-token --kind build|read|mcp|data|automation` calls `createApiToken`
   as the console for the member named by `--email`, or, for an automation token, as that member (decision 0006 point 12),
   so core's rules hold: an MCP token for an AI account only, an automation token with the member's own actions. The token
-  is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file) or stdout
-  (`--stdout`). Both commands act through `consoleContext` (`apps/api/src/console/context.ts`), audited via `cli`.
+  is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file), stdout
+  (`--stdout`), or one JSON object on stdout with its id, prefix and member (`--json`); the log goes to stderr, so stdout
+  holds the token only. `create-member --json` and `create-admin --json` print the member made as `{ id, email, role }`.
+  Both commands act through `consoleContext` (`apps/api/src/console/context.ts`), audited via `cli`.
+- **Secret columns**: the team's tables mark what signs someone in (`markSecret`, `shade/kernel/db/columns.ts`): sessions'
+  tokens, credentials' passwords and OAuth tokens, Better Auth's one-time values, two-factor secrets and backup codes,
+  links' keys and API tokens' hashes. The console's `schema --secrets` lists them with every other part's.
 - **Rotating `APP_SECRET`** (decision 0003 point 12): the team's Better Auth gets versioned secrets
   (`teamAuthSecrets` in `server/auth-common.ts`: `APP_SECRET` and `APP_SECRET_PREVIOUS`, each under its key id as a
   number), so two-factor secrets and backup codes encrypted with a previous secret still open; sessions are signed with
