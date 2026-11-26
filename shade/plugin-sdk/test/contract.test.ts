@@ -70,6 +70,11 @@ describe('the SDK’s contract', () => {
       `${SERVER}: getEntry's since 0.2.0 is after this version, 0.1.0`
     ])
     expect(contractProblems(contract(), { other: {}, ...actual({ listEntries: 'value' }) }, '0.1.0')).toEqual(['other is not in the contract'])
+    // A removal that is no version is refused as such, and judged as removed by now.
+    expect(contractProblems(contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0' }, removed: 'soon' } }, ['0.1.0']), actual({}), '0.2.0')).toEqual([
+      `${SERVER}: listEntries's removed "soon" is not a version such as 1.2.0`,
+      `${SERVER}: listEntries was removed in soon, before 0.2.0: a deprecated name keeps working for at least one minor version`
+    ])
   })
 
   it('counts an entry point that is gone as every name of it gone', () => {
