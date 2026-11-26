@@ -285,7 +285,7 @@ describe('the approval flow (decision 0007)', () => {
     await submitForApproval(as(ann), ON, file)
     const review = await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')
     // The checks, from the package alone: the risky import, the bundled lodash on the shipped list, the host it names.
-    expect(review.checks.findings.map(finding => finding.id)).toEqual(['import:node:fs/promises', 'advisory:lodash@4.17.20:GHSA-35jh-r3h4-6jhm', 'host:example.org'])
+    expect(review.checks.findings.map(finding => finding.id)).toEqual(['import:node:fs/promises', 'advisory:lodash@4.17.20:GHSA-35jh-r3h4-6jhm', 'advisory:lodash@4.17.20:GHSA-r5fr-rjxr-66jc', 'host:example.org'])
     expect(review.summary).toMatchObject({ name: 'approve-probe', signedBy: null, replaces: null })
     const before = Date.now()
     const approvalId = await approveAsAnn(file)
