@@ -125,7 +125,9 @@ test('approves a program after signing in again with a passkey, starts it with i
     await expect(logs.getByTestId('program-metrics')).toContainText('64 of 512 MB now')
     await admin.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click()
     await expect(logs).toHaveCount(0)
+    // The host answers a stop once the container stopped, which takes a while: the button says it is working.
     await admin.getByTestId(`program-stop-${name}`).click()
+    await expect(admin.getByTestId(`program-stop-${name}`)).toBeDisabled()
     await expect(toasts(admin).getByText(`${name} was stopped.`, { exact: true })).toBeVisible()
     await expect(onHost).toContainText('Stopped')
     await expect(admin.getByTestId(`program-start-${name}`)).toBeVisible()

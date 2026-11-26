@@ -110,7 +110,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   - `GET /api/programs/:name/logs?lines=N`, `GET /api/programs/:name/metrics?since=…`
 - The admin screen gains the **On the host** column, **Start** and **Stop**, the notices for no host or one that
   doesn't answer (texts `programs.host.*`), and reads the host again every 3 seconds while a program gets or scans its
-  image. **Logs** opens `components/ProgramLogsModal.vue` (texts `programs.logs.*`) for any program the host has.
+  image. While a start or a stop runs, its button shows it is working: the host answers a stop once the container
+  stopped. **Logs** opens `components/ProgramLogsModal.vue` (texts `programs.logs.*`) for any program the host has.
 
 ## Tests
 

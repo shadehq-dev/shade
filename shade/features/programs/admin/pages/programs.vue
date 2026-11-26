@@ -115,14 +115,26 @@ const watching = ref<string | null>(null)
 
 // ─── starting and stopping on the host ───────────────────────────────────────────────────────────────────────
 
+/**
+ * The program being started or stopped. A stop is answered once its container stopped (up to `docker stop`'s ten
+ * seconds), and until then the host's state on screen is the one from before: its button says it is working.
+ */
+const changing = ref<string | null>(null)
+
 async function startOrStop(program: ProgramView, action: 'start' | 'stop') {
+  if (changing.value) return
+  changing.value = program.name
   try {
     await $fetch(`/api/programs/${encodeURIComponent(program.name)}/${action}`, { method: 'POST' })
     toast.add({ title: t(action === 'start' ? 'programs.host.started' : 'programs.host.stopped', { name: program.name }), color: 'success' })
   } catch (failure) {
     toast.add({ title: t(action === 'start' ? 'programs.host.startFailed' : 'programs.host.stopFailed'), description: apiErrorMessage(failure), color: 'error' })
   }
-  await refresh()
+  try {
+    await refresh()
+  } finally {
+    changing.value = null
+  }
 }
 
 const statusColor = { pending: 'warning', approved: 'success', revoked: 'neutral' } as const
@@ -202,8 +214,8 @@ const columns = computed<TableColumn<ProgramView>[]>(() => [
         const hostButton = hosted === undefined
           ? null
           : running
-            ? h(UButton, { 'label': t('programs.host.stop'), 'color': 'neutral', 'variant': 'outline', 'size': 'sm', 'aria-label': `${t('programs.host.stop')}: ${program.name}`, 'data-testid': `program-stop-${program.name}`, 'onClick': () => startOrStop(program, 'stop') })
-            : h(UButton, { 'label': t('programs.host.start'), 'size': 'sm', 'aria-label': `${t('programs.host.start')}: ${program.name}`, 'data-testid': `program-start-${program.name}`, 'onClick': () => startOrStop(program, 'start') })
+            ? h(UButton, { 'label': t('programs.host.stop'), 'color': 'neutral', 'variant': 'outline', 'size': 'sm', 'aria-label': `${t('programs.host.stop')}: ${program.name}`, 'data-testid': `program-stop-${program.name}`, 'loading': changing.value === program.name, 'onClick': () => startOrStop(program, 'stop') })
+            : h(UButton, { 'label': t('programs.host.start'), 'size': 'sm', 'aria-label': `${t('programs.host.start')}: ${program.name}`, 'data-testid': `program-start-${program.name}`, 'loading': changing.value === program.name, 'onClick': () => startOrStop(program, 'start') })
         return h('div', { class: 'flex justify-end gap-2' }, [logsButton, hostButton, revokeButton])
       }
       // Revoked, but the host could not take it off then: revoking again does.
