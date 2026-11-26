@@ -210,12 +210,17 @@ What changed from the old records:
     live, so the old unprefixed addresses are gone without aliases.
 11. **Its MCP tools**, safe for the AI, drafting only: `website_list_pages`, `website_get_page`, `website_get_layout`,
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
-    `website_remove_node_from_draft`, `website_translate_texts`, `website_list_components`, `website_list_starters`,
-    `website_get_site`, `website_get_styles`,
-    `website_set_element_style`, `website_get_animations` and `website_set_animations`. They change pages node by node,
-    place the library's components (their properties, variants and slots), translate texts by node, and set an
-    element's own styles and a page's animations, which go live when a person publishes that page (point 6). A node edit given
-    the version from `website_get_page` is refused when the draft changed since.
+    `website_remove_node_from_draft`, `website_replace_nodes`, `website_check_publish`, `website_set_seo`,
+    `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
+    `website_get_styles`, `website_set_element_style`, `website_get_animations` and `website_set_animations`. They
+    change pages node by node or a whole part at once (`website_replace_nodes`: a node, or the whole content, replaced by
+    a subtree in one change), place the library's components (their properties, variants and slots), translate texts by
+    node, set a page's SEO fields, and set an element's own styles and a page's animations, which go live when a person
+    publishes that page (point 6). A node edit given the version from `website_get_page` is refused when the draft
+    changed since. A node edit with `dryRun` runs every check a save runs, in a transaction rolled back after them, and
+    saves nothing. `website_check_publish` gives what publishing the saved draft would say (the accessibility check's
+    errors and warnings) and publishes nothing. The theme has no tool: it has no draft, so a change to it would be live
+    at once.
 12. **Its admin parts**: the visual editor (full screen, for a page, a component, or a header or footer), the Theme,
     Styles, Components, Header and footer, Redirects and Builds screens under its sidebar group "Site", dashboard
     widgets (pages, the site's builds) and the editor and accessibility panels beside a page.
@@ -523,3 +528,5 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
   read and publish speed RP3).
 - 18 November 2026: the Form starter is the forms plugin's, with a pick of the form; this plugin's own Form starter and `form: true` are gone, and core keeps no forms intake (points 8 and 14; batch E3a).
 - 19 November 2026: a page's or part's own styles and animations go live only with its own publish, marked in its versions (`design`), and the MCP tools gain `website_get_site` and `website_list_starters` (points 6 and 11; batch WS-AI).
+- 26 November 2026: the MCP tools gain `website_replace_nodes`, `website_check_publish` and `website_set_seo`, and a dry run
+  for node edits (point 11).
