@@ -133,6 +133,20 @@ describe('account roles in the manifest (decision 0011)', () => {
     expect(() => validatePlugin(rolesWith({ ['x'.repeat(61)]: {} }))).toThrow('must be a short name')
   })
 
+  it.each([
+    ['a role that is a string', { staff: 'bookings.read' }, 'account role "staff" must be { can, includes, scope }'],
+    ['a role that is null', { staff: null }, 'account role "staff" must be { can, includes, scope }'],
+    ['a role that is a list', { staff: [] }, 'account role "staff" must be { can, includes, scope }'],
+    ['a scope that is not a string', { staff: { scope: 5 } }, 'account role "staff": scope must name one of the plugin\'s tables without its prefix ("locations" for shop_locations), or be \'organisation\''],
+    ['a scope that is not a role name', { staff: { scope: 'Bad Scope' } }, 'account role "staff": scope must name one of the plugin\'s tables without its prefix']
+  ])('refuses %s', (_label, roles, message) => {
+    expect(() => validatePlugin(rolesWith(roles))).toThrow(message)
+  })
+
+  it('refuses shares.accountRoles naming a role the plugin does not own', () => {
+    expect(() => validatePlugin(shop({ shares: { accountRoles: ['ghost'] } }))).toThrow('shares.accountRoles: "ghost" is not one of the plugin\'s own account roles')
+  })
+
   it('refuses unknown keys of the part and a malformed one', () => {
     expect(() => validatePlugin(shop({ accounts: { roles: {}, members: true } as never }))).toThrow('accounts: "members" is not one of roles, profile')
     expect(() => validatePlugin(shop({ accounts: [] as never }))).toThrow('accounts must be { roles, profile }')
