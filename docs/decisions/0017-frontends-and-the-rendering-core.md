@@ -331,7 +331,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      (`@shadestack/render/island`, `@shadestack/expressions/evaluation`), with `@shadestack/client/user` and the account
      action's code as chunks of their own, fetched only by a page whose islands call a route or have an account step:
      never the resolver, the sanitiser, the tree's schemas, the type checker or the compilers, held to a budget of
-     210,000 characters of source (`island-entry.test.ts`). Islands render in a `<shade-island>` wrapper
+     30 KB minified and gzipped, what a visitor downloads (`island-entry.test.ts`). Islands render in a `<shade-island>` wrapper
      (`display: contents`).
    - **Deferred server islands in every framework.** Astro renders deferred islands with `server:defer`. A static Next,
      Nuxt or SvelteKit page defers them as Astro's does: `sealServerIslands(result, secret)` (server only) gives a copy
@@ -659,7 +659,7 @@ tampering with what reaches their browser, another site's page, and anyone holdi
 | A failing render leaking data into the error log | Issues and island errors carry codes, places and paths only | `resolve.test.ts`: "reports failures without the data's values"; `island.test.ts`: "…reporting it without the value" |
 | A widget made inaccessible or a focus trap | ARIA's patterns in the core's markup; axe in a real browser | `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
 | One framework drifting from the others | One core; the conformance suite against all four; one island page hydrated by each in a real browser | `packages/render/test/conformance/conformance.test.ts`; the four tree tests; `e2e/tests/render-frameworks.spec.ts`: "hydrates without a mismatch and runs the island's actions", "keeps a checkbox and a select in line with the island's state" |
-| The browser bundle growing to carry the resolver, the sanitiser or the schemas | A budget of source for the islands' entry | `packages/render/test/island-entry.test.ts` ("no resolver, sanitiser, schemas or compilers, within … k of source") |
+| The browser bundle growing to carry the resolver, the sanitiser or the schemas | A budget of minified, gzipped code for the islands' entry | `packages/render/test/island-entry.test.ts` ("no resolver, sanitiser, schemas or compilers, within … KB gzipped") |
 | Another site's page calling the visitor routes with a user's cookie | CORS and sign-in trust only the Site URL's origin and the listed frontends | `apps/api/test/routes/user.test.ts`: "lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0017)"; `apps/api/test/bootstrap/app.test.ts`: "answers CORS preflight for visitor routes from the site origin only" |
 | Users' email links or the sign-in cookie going to another host than the site's | Start-up warning; the Site URL is the one address | `app.test.ts`: "warns when visitor links would not go to the site" |
 | A data token reaching more than its grants | The token acts as its team member with only its grants, on collections only | `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
@@ -783,3 +783,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 24 November 2026: batch S5 renamed core's `publishing` feature `content-delivery` ([0004](0004-the-code-and-the-api.md) point 18): the folder, `content-delivery.build.succeeded` and the queue `content-delivery.purge`. The page names here follow.
 - 24 November 2026: the frontend packages and the starters moved to `shade-frontend`, on the kit's version line
   ([0020](0020-releases-licence-and-names.md) point 5).
+- 26 November 2026: the islands' browser bundle budget measures what a visitor downloads, minified and gzipped, with a
+  limit of 30 KB per entry, instead of 224,000 characters of source (point 8; Dimitri's decision in chat).
