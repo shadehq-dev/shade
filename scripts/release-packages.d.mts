@@ -68,6 +68,10 @@ export function tarballEntries(file: string): Map<string, string>
 export function tarballLicence(packed: Map<string, string>): { field: string | null, file: 'Apache-2.0' | null, notice: boolean }
 /** What is wrong with a packed package's files: a licence other than SHADE's, LICENSE or NOTICE missing, TypeScript source. */
 export function tarballProblems(name: string, packed: Map<string, string>): string[]
+/** The secrets a packed package would publish: a file no package carries (.env, .npmrc, a key), or text shaped like a key or token. */
+export function packedSecretProblems(name: string, packed: Map<string, string>): string[]
+/** Why --publish may not publish to npm here: not on GitHub Actions, or without provenance. */
+export function publishProblems(registry: string, env?: Record<string, string | undefined>): string[]
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
 export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void, contracts?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
 export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string }

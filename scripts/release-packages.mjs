@@ -10,7 +10,8 @@
 //
 // Nothing is published without --publish. The registry is npm's public one unless --registry names another (https
 // only); its token comes from the npm configuration the release runner has (`//registry.npmjs.org/:_authToken=…` in
-// its .npmrc), never from this repository.
+// its .npmrc), never from this repository. To npm's registry, --publish runs only on GitHub Actions with npm provenance
+// (`publishProblems`): nothing is published by hand.
 // The packages to publish are those whose package.json has `publishConfig`, with `access: public`; they stay `private`
 // in the workspace, so a stray `pnpm publish` refuses them and only this script, which sets the registry, publishes.
 //
@@ -29,7 +30,9 @@
 //   peer, Node's own or the framework's (`astro:`, `$app/`, `#imports`); it holds no file of another published package, and every file it
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
 // - and it carries SHADE's licence (decision 0020): the repository's LICENSE (Apache-2.0) and NOTICE, with
-//   `license: Apache-2.0`.
+//   `license: Apache-2.0`;
+// - and it publishes no secret: no `.env`, `.npmrc` or key file, and no text shaped like a private key or a token
+//   (`packedSecretProblems`).
 // Each package goes out built (decision 0020): its TypeScript compiled where it is staged to JavaScript and declaration
 // files (`buildStaged`), its exports pointing at them (`builtExports`), no TypeScript source left, since Node runs none
 // from node_modules. Last, the packages as packed are unpacked into a scratch project and every entry imported, and every
@@ -736,6 +739,8 @@ export function nodeLoadProblems(results, work, workspace, repo = root) {
  */
 export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, log = console.info, contracts = repo === root } = {}) {
   if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
+  const refused = dryRun ? [] : publishProblems(registry)
+  if (refused.length) throw new Error(`Not publishing:\n- ${refused.join('\n- ')}`)
   const version = shadeVersion(repo)
   const workspace = workspacePackages(repo)
   const releasing = workspace.filter(each => each.manifest.publishConfig)
@@ -775,7 +780,7 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       problems.push(...packedProblems(plan, sourcePaths(listed, plan), plans, workspace, version, repo))
       const packed = tarballEntries(join(out, tarball))
       const packedLicence = tarballLicence(packed)
-      problems.push(...tarballProblems(each.manifest.name, packed))
+      problems.push(...tarballProblems(each.manifest.name, packed), ...packedSecretProblems(each.manifest.name, packed))
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: published.dependencies, peerDependencies: published.peerDependencies, exports: published.exports, bin: published.bin })
       log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
@@ -814,6 +819,47 @@ export function tarballProblems(name, packed) {
   if (licence.field !== LICENCE || licence.file !== LICENCE || !licence.notice) problems.push(`${name}: packed with license ${licence.field}, LICENSE ${licence.file ?? 'missing or not the Apache License'} and ${licence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
   const sources = [...packed.keys()].map(path => path.replace(/^package\//, '')).filter(isTypeScript)
   if (sources.length) problems.push(`${name}: packed with TypeScript source (${sources.join(', ')}), not built JavaScript (decision 0020)`)
+  return problems
+}
+
+/** Files no package may carry: environment files, npm's and git's own, and keys. */
+const SECRET_FILE = /(^|\/)(\.env(\.(?!example$)[^/]+)?|\.npmrc|\.git(\/.*)?|id_(rsa|ed25519|ecdsa)|[^/]+\.(pem|key|p12|pfx))$/
+/** Secrets by their shape: private keys and the tokens of npm, GitHub, AWS, Stripe (live), Slack and Google. */
+const SECRET_TEXT = [
+  ['a private key', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/],
+  ['an npm token', /\bnpm_[A-Za-z0-9]{36}\b/],
+  ['a GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/],
+  ['an AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+  ['a live Stripe key', /\b[rs]k_live_[0-9A-Za-z]{24,}\b/],
+  ['a Slack token', /\bxox[abprs]-[0-9A-Za-z-]{10,}\b/],
+  ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/]
+]
+
+/**
+ * The secrets a packed package's files (`packed`, from `tarballEntries`) would publish: a file no package carries
+ * (`.env`, `.npmrc`, a key), or text shaped like a private key or a token. gitleaks checks the repository's history;
+ * this checks what actually goes to npm, built output included.
+ */
+export function packedSecretProblems(name, packed) {
+  const problems = []
+  for (const [path, text] of packed) {
+    const file = path.replace(/^package\//, '')
+    if (SECRET_FILE.test(file)) problems.push(`${name}: packs ${file}, a file no package may publish`)
+    for (const [what, pattern] of SECRET_TEXT) if (pattern.test(text)) problems.push(`${name}: ${file} holds what looks like ${what}`)
+  }
+  return problems
+}
+
+/**
+ * Why `--publish` may not publish here (decision 0020: nothing is published by hand): to npm's registry only from
+ * GitHub Actions, with npm provenance on and the run able to sign it (`id-token: write`).
+ */
+export function publishProblems(registry, env = process.env) {
+  if (registry !== NPM_REGISTRY) return []
+  const problems = []
+  if (env.GITHUB_ACTIONS !== 'true') problems.push('publishing to npm runs only in the release workflow on GitHub Actions, never by hand')
+  if (env.NPM_CONFIG_PROVENANCE !== 'true') problems.push('publishing to npm needs provenance: NPM_CONFIG_PROVENANCE=true')
+  if (!env.ACTIONS_ID_TOKEN_REQUEST_URL) problems.push('publishing to npm needs the run\'s identity token for provenance (permissions: id-token: write)')
   return problems
 }
 

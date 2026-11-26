@@ -3,6 +3,7 @@
 //
 //   node scripts/security-scan.mjs secrets [<repository folder>]   gitleaks over the repository's whole history
 //   node scripts/security-scan.mjs image <image>                     Trivy: the image's OS and Node packages
+//   node scripts/security-scan.mjs sbom <image> <file>               Trivy: the image's bill of materials (CycloneDX)
 //   node scripts/security-scan.mjs config [<folder>]                 Trivy: misconfiguration (the Dockerfile)
 //   node scripts/security-scan.mjs deps [<folder>]                   OSV-Scanner: known vulnerabilities in every lockfile
 //   node scripts/security-scan.mjs code [<folder>]                   Semgrep: unsafe code patterns (TypeScript, Node)
@@ -14,8 +15,8 @@
 // known vulnerability in a lockfile not in osv-scanner.toml; a Semgrep rule of ERROR severity; any hadolint
 // finding); 2: the scan could not run.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The tools' images, by version and digest (the same in .github/workflows/ci.yml). */
@@ -66,7 +67,7 @@ export function affected(paths) {
 
 const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' })
 
-export function scan(kind, target) {
+export function scan(kind, target, file) {
   if (kind === 'secrets') {
     const repository = mountPath(target ?? root)
     if (!existsSync(`${repository}/.git`)) {
@@ -92,6 +93,14 @@ export function scan(kind, target) {
     if (!target) return usage()
     return docker(['run', '--rm', '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${TRIVY_CACHE}:/root/.cache/`, TRIVY,
       'image', ...trivy('--scanners', 'vuln', '--severity', 'HIGH,CRITICAL', '--ignore-unfixed', '--exit-code', '1'), target])
+  }
+  if (kind === 'sbom') {
+    // The image's software bill of materials, as CycloneDX, for the release (the release gates' `sbom`).
+    if (!target || !file) return usage()
+    const out = resolve(file)
+    mkdirSync(dirname(out), { recursive: true })
+    return docker(['run', '--rm', '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${TRIVY_CACHE}:/root/.cache/`,
+      '-v', `${mountPath(dirname(out))}:/out`, TRIVY, 'image', ...trivy('--format', 'cyclonedx', '--output', `/out/${basename(out)}`), target])
   }
   if (kind === 'config') {
     const folder = mountPath(target ?? root)
@@ -136,11 +145,11 @@ export function scan(kind, target) {
 }
 
 function usage() {
-  console.error('usage: node scripts/security-scan.mjs secrets [<repository>] | image <image> | config [<folder>] | deps [<folder>]'
+  console.error('usage: node scripts/security-scan.mjs secrets [<repository>] | image <image> | sbom <image> <file> | config [<folder>] | deps [<folder>]'
     + ' | code [<folder>] | dockerfile [<folder>] | changed [<base>]')
   return 2
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  process.exit(scan(process.argv[2], process.argv[3]))
+  process.exit(scan(process.argv[2], process.argv[3], process.argv[4]))
 }

@@ -1,7 +1,7 @@
 name: Release
 
 # A release (decision 0020, point 1): pushing a tag `v<version>` that matches SHADE_VERSION (shade/kernel/version.ts)
-# runs the full suites, checks the code, publishes SHADE's packages to npm under @shadestack from this run with npm
+# runs the full suites and the release gates (`pnpm release:gates`; one failing stops the release), publishes SHADE's packages to npm under @shadestack from this run with npm
 # provenance, and builds, scans, starts and pushes the image to GitHub's container registry as
 # ghcr.io/shadehq-dev/shade:<version> and its channel (stable, or next for a prerelease). Nothing is published by hand.
 # By hand the workflow is a dry run: the packages are packed and checked, nothing is pushed or published.
@@ -30,15 +30,24 @@ jobs:
     permissions:
       contents: read
 
-  verify:
-    name: The tag, lint, typecheck and tests
+  gates:
+    # The release gates (scripts/release-gates.mjs, decisions 0019 point 9 and 0020 point 1): the version and the
+    # changelog, the experimental parts on the docs' list, the shipped advisory list, the licences, npm's and Better
+    # Auth's advisories, gitleaks, OSV-Scanner, Semgrep, hadolint and Trivy's configuration scan, the packages packed and
+    # checked, lint, the typecheck and every test. Every gate runs, the report names each that failed, and one failing
+    # stops the release. The image's own gates run in the image job, on the image it pushes.
+    name: The release gates
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.version.outputs.version }}
       channel: ${{ steps.version.outputs.channel }}
     steps:
+      # The whole history, for gitleaks.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - id: version
         name: The tag matches SHADE_VERSION
@@ -52,6 +61,10 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "channel=${channel}" >> "$GITHUB_OUTPUT"
 
+      # The changelog and the experimental parts page are shade-docs'; cloned outside this checkout, so no scan reads it.
+      - name: The docs
+        run: git clone --depth 1 https://github.com/shadehq-dev/shade-docs "$RUNNER_TEMP/shade-docs"
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -61,15 +74,25 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm typecheck
+      # By hand there is no tag to compare with SHADE_VERSION.
+      - name: The release gates
+        run: >-
+          pnpm release:gates --tag "${TAG}" --docs "$RUNNER_TEMP/shade-docs"
+          --skip image,sbom,smoke --out "$RUNNER_TEMP/release-files"
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - run: pnpm lint
-
-      - run: pnpm test
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: release-licences
+          path: ${{ runner.temp }}/release-files/licences.json
+          retention-days: 90
 
   packages:
     name: Check and publish the npm packages
-    needs: [full, verify]
+    needs: [full, gates]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -103,7 +126,7 @@ jobs:
 
   image:
     name: Build, scan, start and push the image
-    needs: [full, verify]
+    needs: [full, gates]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -111,8 +134,8 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/shadehq-dev/shade
-      VERSION: ${{ needs.verify.outputs.version }}
-      CHANNEL: ${{ needs.verify.outputs.channel }}
+      VERSION: ${{ needs.gates.outputs.version }}
+      CHANNEL: ${{ needs.gates.outputs.channel }}
     steps:
       - uses: actions/checkout@v7
 
@@ -128,22 +151,20 @@ jobs:
           --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
           -t "${IMAGE}:${VERSION}" .
 
-      # The same Trivy as the full run's: a high or critical finding with a fix stops the release.
-      - name: Trivy (the image)
+      # The image's release gates, on the image this job pushes: Trivy (a high or critical finding with a fix stops the
+      # release), its bill of materials, and the smoke test with the deployment template's settings. Only Node's own
+      # modules: no install needed.
+      - name: The image's release gates
         run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
-          image --disable-telemetry --skip-version-check --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
-          --exit-code 1 "${IMAGE}:${VERSION}"
+          node scripts/release-gates.mjs --only image,sbom,smoke --image "${IMAGE}:${VERSION}"
+          --out "$RUNNER_TEMP/release-files"
 
-      - name: Trivy (misconfiguration)
-        run: >-
-          docker run --rm -v "$PWD:/src:ro"
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
-          config --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 /src
-
-      - name: Smoke test
-        run: node scripts/deploy-smoke.mjs --image "${IMAGE}:${VERSION}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: release-sbom
+          path: ${{ runner.temp }}/release-files/sbom.cdx.json
+          retention-days: 90
 
       - name: Push to GitHub's container registry
         if: github.event_name == 'push'

@@ -30,7 +30,7 @@ name them by their paths there.
 | [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Built, except warnings for content that starts hidden | The checker runs on the tree before publishing |
 | [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except Caddy's `CDN-Cache-Control` | One rendering core held to a conformance suite; server islands; purging on publish |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built, except the bookkeeping connector and its switch for commerce's invoices | Dutch and English; personal data registered, kept for a period and erasable; consent; VAT; outside calls only by choice |
-| [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings | An error log and alerts in core; logs, traces and metrics for the operator; the audit export; breakers; security tests |
+| [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance and some log settings | An error log and alerts in core; logs, traces and metrics for the operator; the audit export; breakers; security tests |
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job (from GitHub Actions, after going public) | npm and GHCR releases; the docs beside the code; Apache-2.0, every official plugin public; the name with a request, not a claim |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro | The editor works on the real frontend through a canvas protocol |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built | The website editor's roles, enforced by the tree check on every save |
@@ -47,7 +47,7 @@ name them by their paths there.
 ## Not built yet
 Decided, and waiting for what each names:
 - **Before the first release or with it**: the release job ([0020](0020-releases-licence-and-names.md) point 1), publishing the
-  website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the scans and release gates of security testing
+  website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the staging scans and the penetration test of security testing
   ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
 - **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
   its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),

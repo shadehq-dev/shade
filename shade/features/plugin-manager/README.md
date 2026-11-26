@@ -271,7 +271,9 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   Publishing: `scripts/release-packages.mjs` (`pnpm release:packages`, a dry run unless `--publish`, to npm's public
   registry (`NPM_REGISTRY`) unless `--registry` names another, `releaseOptions`; `stagePlans` stages each package as
   its folder, the SDK importing core through `@shadestack/core` and `INTERNAL_EXPORT`, and refuses one whose
-  `publishConfig.access` isn't `public`; `packedProblems` checks the tarballs); `shade-plugin init`'s plugin depends on
+  `publishConfig.access` isn't `public`; `packedProblems` and `packedSecretProblems` check the tarballs, and
+  `publishProblems` refuses `--publish` to npm outside GitHub Actions or without provenance); the release gates
+  (`scripts/release-gates.mjs`, `pnpm release:gates`) run it among every check a release must pass; `shade-plugin init`'s plugin depends on
   the workspace's SDK (`workspace:^`, `tools/template.ts`). The entry points the contract holds are the SDK's
   `package.json` exports (`sdkEntryFiles`). At start a package whose manifest requires other plugins than its signed
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
