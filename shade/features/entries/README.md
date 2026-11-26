@@ -234,7 +234,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 
 - **Settings**: `shade/features/settings/shared/settings.ts` (`LanguageCode`, `Languages`),
   `shade/features/settings/server/settings.ts` (`updateSettings` guard, `readLanguages`, `getLanguages`; an older
-  single `locale` setting is read as the default language). Admin: `settings/admin/pages/settings.vue` (an empty
+  single `locale` setting is read as the default language). Admin: `apps/admin/app/pages/settings.vue` (an empty
   translation entry counts as no change, so the screen doesn't ask before leaving when nothing was typed;
   `e2e/tests/unsaved.spec.ts` runs with a second language), `settings/admin/composables/useLanguages.ts` (shared
   state, `nameOf` via `Intl.DisplayNames`).

@@ -27,7 +27,7 @@ export { FrontendInput, UpdateFrontendInput } from '../features/content-delivery
 export { type ContentPreview, ContentPreviewQuery, CreateEntryPreviewInput } from '../features/content-delivery/shared/previews.ts'
 export { PurgeTargetInput, type PurgeTargetList, ReportFrontendBuildInput, ROUTES_CACHE_TAG } from '../features/content-delivery/shared/purge-targets.ts'
 // Settings, features and maintenance.
-export { UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
+export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
 export { SetFeatureInput } from '../features/settings/shared/features.ts'
 export { type MaintenanceInfo, SetMaintenanceInput } from '../features/settings/shared/maintenance.ts'
 export { type ThirdPartyLicence } from '../features/settings/shared/about.ts'
