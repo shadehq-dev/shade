@@ -99,7 +99,7 @@ What changed from the old records:
    | `control-keyboard` | error | What answers a click or a key is a button, or a link with an `href`: an `a` without one is not keyboard-focusable and not announced as a control (2.1.1, F42; 4.1.2, F59; the tree has no `role` attribute to make it one). |
    | `duplicate-id` | error | Ids are unique on the rendered page: across the layout, the page and components (one used twice repeats its ids), and the items of a list. A duplicate makes a label's `for`, `aria-labelledby` or a cell's `headers` point at the wrong element (4.1.2, 1.3.1). |
    | `id-reference` | error | `aria-labelledby`, `aria-describedby`, a label's `for`, a cell's `headers` and an input's `list` name ids on the page, with an element that can show with it (1.3.1, 4.1.2). |
-   | `contrast` | error | Text (and the text of an input button or a filled-in field) contrasts with its background (4.5:1, large text 3:1) in every mode, at the base, every breakpoint and container query, on hover and on keyboard focus; over a gradient at its worst point; over a background image, against the colour below the image (1.4.3). |
+   | `contrast` | error | Text (and the text of an input button or a filled-in field) contrasts with its background (4.5:1, large text 3:1) in every mode, at the base, every breakpoint and container query, under reduced motion and each feature test (not under forced colours, where the browser sets the colours), on hover and on keyboard focus; over a gradient at its worst point; over a background image, against the colour below the image (1.4.3). |
    | `text-outline-thin` | error | Text whose colour is fully transparent has an outline (`text-stroke-width`) of at least 2px, and is checked for contrast by the outline's colour; a thinner one is allowed only on decoration: hidden from screen readers (`aria-hidden` on it or around it) with every word of it shown in a text elsewhere on the page that can show with it (1.4.3). |
    | `focus-removed` | error | No style takes the focus outline away (`outline-style: none`, an `outline-width` of 0, a transparent `outline-color`, in any mode or through a variable) without a focus style that shows something else, at any breakpoint (2.4.7), with or without a hover style. |
    | `input`, `too-large`, `component-missing`, `component-cycle`, `component-variant`, `internal`, `truncated` | error | The checker fails closed (point 6): a page that can't be checked can't be shown to meet WCAG. |
@@ -136,6 +136,9 @@ What changed from the old records:
    - text over a **background image** is checked against the colour below the image (what shows while it loads, or when
      it doesn't), with a warning to check the image by hand;
    - a container query's styles apply only to elements inside a container of its class;
+   - the rules for reduced motion and for each feature test are a condition of their own that may hold, each alone; the
+     rules for forced colours are left out of contrast (the browser puts system colours in place of the site's) and
+     counted by the focus checks;
    - the page's own colours are the theme's `color-text` and `color-background` variables when the styles have them,
      else black on white, or what the caller passes (a hex colour or a colour variable);
    - each element is computed once per condition and state and inherits from its parent's result; rules are indexed by
@@ -312,3 +315,6 @@ first) with `once: false` and no other way to reveal it ([0015](0015-styles-and-
 - 25 November 2026: `text-outline-thin` added to the rules table as an error (WCAG 1.4.3), Dimitri's choice (point 4).
 - 26 November 2026: `text-masked` added to the rules table as a warning: a mask may hide text, which the checker
   can't see (point 4).
+- 26 November 2026: contrast is checked under reduced motion and each feature test the styles have, each a condition
+  that may hold; not under forced colours, where the browser sets the colours, though the focus checks count it
+  ([0015](0015-styles-and-interactions.md) point 2).
