@@ -11,7 +11,7 @@ export { AuditQuery } from '../features/audit/shared/audit.ts'
 export { ChangePasswordInput, ConfirmEmailChangeInput, CreateApiTokenInput, CreateTeamMemberInput, CurrentTeamMember, ForgotPasswordInput, LoginInput, Password, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TeamListQuery, TwoFactorCodeInput, UpdateOwnProfileInput, UpdateTeamMemberInput } from '../features/team/shared/auth.ts'
 export { CreateCustomRoleInput, UpdateCustomRoleInput } from '../features/team/shared/roles.ts'
 export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../features/team/shared/groups.ts'
-export { ConfirmTakeDataInput, TakeDataInput } from '../features/team/shared/take-data.ts'
+export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../features/team/shared/take-data.ts'
 // Shared building blocks: ids, lists, errors, the actor and content sources.
 export { Actor, TeamRole, Via } from '../kernel/actor.ts'
 export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slugify, ValidationIssue } from '../kernel/common.ts'
@@ -27,20 +27,54 @@ export { FrontendInput, UpdateFrontendInput } from '../features/content-delivery
 export { type ContentPreview, ContentPreviewQuery, CreateEntryPreviewInput } from '../features/content-delivery/shared/previews.ts'
 export { PurgeTargetInput, type PurgeTargetList, ReportFrontendBuildInput, ROUTES_CACHE_TAG } from '../features/content-delivery/shared/purge-targets.ts'
 // Settings, features and maintenance.
-export { UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
+export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
 export { SetFeatureInput } from '../features/settings/shared/features.ts'
 export { type MaintenanceInfo, SetMaintenanceInput } from '../features/settings/shared/maintenance.ts'
 export { type ThirdPartyLicence } from '../features/settings/shared/about.ts'
 // Plugins: packages, the admin host and the trust approval.
-export { type PluginInfo, SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '../features/plugin-manager/shared/plugins.ts'
-export { InstallPluginInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedPluginInput, SaveUntrustedPluginPageInput, type UntrustedPluginPageLink, UntrustedPluginSettings } from '../features/plugin-manager/shared/untrusted.ts'
-export { SetOutboundLimitInput } from '../features/plugin-manager/shared/outbound.ts'
-export { MAX_PLUGIN_PACKAGE_BYTES, PluginPackageFile, type PluginPackageLeftOut, SHARED_MODULES } from '../features/plugin-manager/shared/packages.ts'
+export {
+  ADMIN_HOST_GLOBAL,
+  adminFilesOf,
+  adminPartsView,
+  ApprovePluginInput,
+  hasAdminPlaces,
+  InstallPluginInput,
+  InstallPluginPackageConsent,
+  InstallPluginPackagesInput,
+  MAX_PACKAGES_AT_ONCE,
+  MAX_PLUGIN_PACKAGE_BYTES,
+  MAX_SANDBOX_PACKAGE_BYTES,
+  PLUGIN_ROOT_ATTRIBUTE,
+  type PluginAdmin,
+  type PluginEntryColumnView,
+  type PluginEntrySlotProps,
+  type PluginEntrySlotView,
+  type PluginInfo,
+  type PluginPackageAdmin,
+  PluginPackageFile,
+  type PluginPackageLeftOut,
+  type PluginPackageSite,
+  type PluginPanelProps,
+  pluginPortalId,
+  type PluginWidgetSize,
+  type PluginWidgetView,
+  ReauthenticateForApprovalInput,
+  RemoveUntrustedPluginInput,
+  SaveUntrustedPluginPageInput,
+  SetOptionalCapabilityInput,
+  SetOutboundLimitInput,
+  SetPluginEnabledInput,
+  SHARED_MODULES,
+  sidebarEntriesOf,
+  sidebarGroupOf,
+  SwitchKeptPackageInput,
+  TurnOffPluginInput,
+  UninstallPluginInput,
+  type UntrustedPluginPageLink,
+  UntrustedPluginSettings,
+  UpdatePluginSettingsInput
+} from '../features/plugin-manager/shared/index.ts'
 export { RetryOutsideServiceInput } from '../features/health/shared/health.ts'
-export { InstallPluginPackageConsent, InstallPluginPackagesInput, MAX_PACKAGES_AT_ONCE, SetOptionalCapabilityInput, SwitchKeptPackageInput } from '../features/plugin-manager/shared/capabilities.ts'
-export { ADMIN_HOST_GLOBAL, PLUGIN_ROOT_ATTRIBUTE, type PluginPackageAdmin, type PluginPackageSite, pluginPortalId } from '../features/plugin-manager/shared/admin-host.ts'
-export { adminFilesOf, adminPartsView, hasAdminPlaces, type PluginAdmin, type PluginEntryColumnView, type PluginEntrySlotProps, type PluginEntrySlotView, type PluginPanelProps, type PluginWidgetSize, type PluginWidgetView, sidebarEntriesOf, sidebarGroupOf } from '../features/plugin-manager/shared/admin-parts.ts'
-export { ApprovePluginInput, ReauthenticateForApprovalInput } from '../features/plugin-manager/shared/trust.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'
 export { PublishedPageSummary } from '../features/paths/shared/paths.ts'

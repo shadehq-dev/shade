@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { entryEditorParts } from '#build/shade-entry-editor.mjs'
 import { buildEntrySchema, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
 import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -16,8 +17,9 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
- * - Who else has it open (decision 0010 point 24): their initials in the header, and a notice with Reload as soon as
- *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
+ * - Core features above entries plug in without entries knowing them (`EntryEditorPart`, each feature's
+ *   `admin/entry-editor.ts`): in the header, next to Publish and above the form, with the editor's context (`editor`).
+ *   Presence shows who else has it open and that one of them saved; content delivery adds Preview.
  * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
  *   disabled; a save sends neither, and the server keeps them as stored.
  * - Entry limits of the member's custom role (decision 0006 point 17): an entry outside them (`meta.limited`) is shown
@@ -58,7 +60,6 @@ const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
 const loaded = ref<Record<string, unknown>>({})
 const missing = ref<ReadonlySet<string>>(new Set())
-const { others: present, savedBy: savedElsewhere, dismissSaved } = useEntryPresence(slug, computed(() => (isNew.value ? null : entry.value?.id ?? null)))
 
 // Languages are optional here: without them (or without translatable fields) the editor works in the default language.
 await loadLanguages().catch(() => null)
@@ -76,6 +77,21 @@ const language = computed(() => {
   const code = route.query.language
   return typeof code === 'string' && code !== languages.value?.default && languageItems.value.some(item => item.value === code) ? code : null
 })
+/** What the core features' parts of the editor are told (`EntryEditorContext`); `shown` counts the versions shown. */
+const editor: EntryEditorContext = reactive({
+  collection: collection.value,
+  entryId: computed(() => (isNew.value ? null : entry.value?.id ?? null)),
+  language,
+  shown: 0,
+  save: () => saveFirst(),
+  reload: () => reloadSaved()
+})
+const offFeatures = useFeatureSwitch().offFeatures
+// Typed here: Nuxt declares its build templates as untyped modules.
+const declaredParts: EntryEditorPart[] = entryEditorParts
+const editorParts = declaredParts
+  .filter(part => !part.feature || !offFeatures.value.includes(part.feature))
+  .map(part => ({ ...part, state: reactive(part.setup?.(editor) ?? {}) }))
 /** The default language's data while translating: fields translated line by line show it next to each line. */
 const defaults = ref<Record<string, unknown>>({})
 const translating = computed(() => language.value && languages.value
@@ -141,8 +157,8 @@ function show(fetched: Entry) {
   loaded.value = structuredClone(fetched.data)
   missing.value = new Set(fetched.meta.missing ?? [])
   entry.value = fetched
-  // What another member saved is in this one now, or this one was saved on top of it.
-  dismissSaved()
+  // The parts of the editor hear of it (presence: what another member saved is in this one now, or under it).
+  editor.shown++
 }
 await load()
 watch([id, language], () => load())
@@ -519,7 +535,15 @@ watch([headerWidth, buttonsWidth, title], async () => {
             <UDashboardSidebarCollapse v-else />
           </template>
           <template #right>
-            <EntryPresence v-if="present.length" :others="present" />
+            <!-- Core features' parts in the header (presence's initials). -->
+            <template v-for="(part, index) in editorParts" :key="`header-${index}`">
+              <component
+                :is="part.header"
+                v-if="part.header"
+                :editor="editor"
+                :state="part.state"
+              />
+            </template>
             <ReuseStatus v-if="wide" />
             <UButton
               color="neutral"
@@ -544,8 +568,15 @@ watch([headerWidth, buttonsWidth, title], async () => {
               :dirty="dirty"
               @changed="onPanelChanged"
             />
-            <!-- Core previews (C14): a collection with a public API, on a frontend with a preview route. -->
-            <PreviewButton v-if="drafts && !isNew && entry && collection?.publicApi && can('content.read')" :target="{ collection: slug, id: entry.id, locale: language }" :save="saveFirst" />
+            <!-- Core features' parts next to Publish (content delivery's Preview). -->
+            <template v-for="(part, index) in editorParts" :key="`actions-${index}`">
+              <component
+                :is="part.actions"
+                v-if="part.actions"
+                :editor="editor"
+                :state="part.state"
+              />
+            </template>
             <UButton
               v-if="drafts && verb('publish')"
               :label="t(`entries.actions.${publishButton.label}`)"
@@ -578,13 +609,15 @@ watch([headerWidth, buttonsWidth, title], async () => {
       <!-- With plugins' panels for this collection (decision 0009), they go beside the form on a wide editor. -->
       <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-          <ChangedMeanwhileAlert
-            v-if="savedElsewhere !== undefined"
-            test-id="entry-saved-elsewhere"
-            :title="savedElsewhere ? t('presence.savedBy', { name: savedElsewhere }) : t('presence.savedBySomeone')"
-            :description="t('presence.savedDescription')"
-            @reload="reloadSaved"
-          />
+          <!-- Core features' parts above the form (presence's notice that another member saved). -->
+          <template v-for="(part, index) in editorParts" :key="`body-${index}`">
+            <component
+              :is="part.body"
+              v-if="part.body"
+              :editor="editor"
+              :state="part.state"
+            />
+          </template>
           <UAlert
             v-if="entry?.meta.limited"
             color="neutral"

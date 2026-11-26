@@ -221,7 +221,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`apps/admin/app/composables`), `PluginPart` (the error boundary and Suspense), `PluginWidgets` (the dashboard,
   `app/pages/index.vue`), `PluginPanels` and `PluginEntrySlots` (the entry editor, `features/entries/admin/pages/collections/[slug]/[id].vue`;
   `compact` on `PluginPart` for a slot that fails), `entryColumnsFor` (the entry list, `[slug]/index.vue`),
-  the Settings tabs (`features/settings/admin/pages/settings.vue`, `?tab=<plugin>-<id>`), the plugins' sidebar groups
+  the Settings tabs (`apps/admin/app/pages/settings.vue`, `?tab=<plugin>-<id>`), the plugins' sidebar groups
   (`app/layouts/default.vue`). Development plugins' parts: `modules/shade-plugins.ts` (`pluginParts` in the runtime
   config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
   (`shared/admin-host.ts`), `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses) and

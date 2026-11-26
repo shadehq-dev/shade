@@ -50,4 +50,4 @@ export type { TokenCall } from '../features/team/server/token-requests.ts'
 export { checkAlerts } from '../features/errors/server/alerts.ts'
 
 // The admin's host components and imports for plugin screens.
-export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../features/plugin-manager/shared/admin-host.ts'
+export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../features/plugin-manager/shared/index.ts'

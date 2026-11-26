@@ -23,7 +23,7 @@ const MOVES_PER_EVENT = 100
 
 const AddressMoveData = z.strictObject({ collection: z.string(), id: z.string(), locale: z.string(), title: z.string(), from: z.string().nullable(), to: z.string() })
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     /** Each move, and every path that is a public address when it is heard (`live`). */
     'paths.addresses.moved': { moves: AddressMove[], live: string[] }

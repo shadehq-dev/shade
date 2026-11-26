@@ -171,7 +171,7 @@ export async function purgeAfterBurst(ctx: ServiceContext): Promise<void> {
   await queuePurges(ctx, due, everything)
 }
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     /** No data: its subject says what was built. */
     'content-delivery.build.succeeded': Record<string, never>

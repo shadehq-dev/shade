@@ -37,7 +37,7 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
     Action `audit.export`: the admin role only; classes `admin`, `in-person` and `reauth`, so no
     custom role, plugin, token or AI holds it.
   - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`: the format, the
-    days and the warning in the team's `TakeDataModal` (kind `audit`, `show-result`), which posts a form so the browser
+    days and the warning in the admin app's `TakeDataModal` (kind `audit`, `show-result`), which posts a form so the browser
     saves the file as it streams, then shows its count and SHA-256 from `POST /api/instance/data/audit/result`
     (`takeDataResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
     show under the summary, and where it came from is in the details.

@@ -12,7 +12,8 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
  * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name,
- * - `nav.ts`       its sidebar entries (`AdminNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout.
+ * - `nav.ts`       its sidebar entries (`AdminNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout,
+ * - `entry-editor.ts` its parts of the entry editor (`EntryEditorPart`), gathered in `#build/shade-entry-editor.mjs`.
  * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
  * Plugins' admin parts are mounted by modules/shade-plugins.ts.
  */
@@ -58,6 +59,25 @@ export default defineNuxtModule({
       getContents: () => [
         'declare module \'#build/shade-feature-nav.mjs\' {',
         '  export const nav: import(\'~/utils/admin-nav\').AdminNavEntry[]',
+        '}',
+        ''
+      ].join('\n')
+    })
+    // Every feature's parts of the entry editor, in one list: the editor shows them without importing the features.
+    const editorFiles = adminDirs.map(dir => join(dir, 'entry-editor.ts')).filter(file => existsSync(file))
+    addTemplate({
+      filename: 'shade-entry-editor.mjs',
+      getContents: () => [
+        ...editorFiles.map((file, index) => `import parts${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
+        `export const entryEditorParts = [${editorFiles.map((file, index) => `...parts${index}.map(part => ({ ...part, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
+        ''
+      ].join('\n')
+    })
+    addTypeTemplate({
+      filename: 'types/shade-entry-editor.d.ts',
+      getContents: () => [
+        'declare module \'#build/shade-entry-editor.mjs\' {',
+        '  export const entryEditorParts: import(\'~/utils/entry-editor-parts\').EntryEditorPart[]',
         '}',
         ''
       ].join('\n')

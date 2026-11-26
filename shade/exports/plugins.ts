@@ -23,4 +23,4 @@ export { type DevPlugin, devPluginFolders, devPluginsRefusal, loadDevPlugins, wi
 export { assertFeatureOn, featureState, isFeatureOn, knownFeatures } from '../kernel/features.ts'
 export { isMaintenanceForced, isMaintenanceOn, isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S, maintenanceRefusal, onMaintenanceChange, setMaintenanceForced } from '../kernel/maintenance.ts'
 export { readTarHeader, TAR_BLOCK } from '../kernel/tar.ts'
-export { activeMcpTools } from '../features/ai/server/mcp/manifest.ts'
+export { activeMcpTools } from '../features/ai/server/index.ts'

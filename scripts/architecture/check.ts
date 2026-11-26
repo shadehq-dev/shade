@@ -97,13 +97,31 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: 
     if (from === to || !parts[from] || !parts[to]) continue
     const key = `${edge.from} -> ${edge.to}`
     if (!mayUse(parts, from, to)) layer.add(key)
-    if (!ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
+    // The admin's auto-imports are its way into a part's admin screens: held to the layers, not to the front doors.
+    if (!edge.auto && !ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
   }
   const cycle = runtimeCycles(graph)
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
     .map(files => files.join(' | '))
   const table = read ? tableImports(graph, read, parts, (from, to) => mayUse(parts, from, to)) : []
   return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), table, cycle: cycle.sort() }
+}
+
+/**
+ * Entry points of the package's export map (`shade/package.json` "exports") that point past a front door:
+ * `./entry -> target`. Every target is a front door of its part, an entry point (`ASSEMBLERS`) or the kernel's.
+ */
+export function exportMapFindings(exportMap: Readonly<Record<string, unknown>>, parts: Record<string, Part> = PARTS): string[] {
+  const found: string[] = []
+  const targets = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(targets) : []
+  for (const [entry, value] of Object.entries(exportMap)) {
+    for (const target of targets(value)) {
+      const file = target.replace(/^\.\//, ''), part = partOf(file)
+      const open = !!parts[part] && (ASSEMBLERS.includes(part) || OPEN_PARTS.includes(part) || (FRONT_DOORS as readonly string[]).includes(pathInPart(file)))
+      if (!open) found.push(`${entry} -> ${target}`)
+    }
+  }
+  return found.sort()
 }
 
 /**

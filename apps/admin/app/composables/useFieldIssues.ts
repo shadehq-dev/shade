@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { ValidationIssue } from '../../../../kernel/common.ts'
+import type { ValidationIssue } from '@shadestack/core/schema'
 
 /*
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm) provides the

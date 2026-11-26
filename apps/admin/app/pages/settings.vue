@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView } from '../../shared/settings'
+import { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView } from '@shadestack/core/schema'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.read' })

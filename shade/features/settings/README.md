@@ -32,7 +32,9 @@ code it describes.
   NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
   `admin/composables/useLanguages.ts`.
 - The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
-- **Admin**: `admin/pages/settings.vue`.
+- **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
+  several parts above settings, so it lives in the app, the layer that assembles; settings keeps its own cards
+  (`admin/components/`), the About page (`admin/pages/about.vue`) and the texts (`settings.*`).
 
 ### Tests
 
@@ -114,4 +116,4 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 
 ## Usage limits
 
-- The Usage card (decision 0002 point 17.9) is `features/limits`' (`UsageCard`), shown in `admin/pages/settings.vue` at `#usage` for `settings.read`.
+- The Usage card (decision 0002 point 17.9) is `features/limits`' (`UsageCard`), shown on the Settings screen (`apps/admin/app/pages/settings.vue`) at `#usage` for `settings.read`.

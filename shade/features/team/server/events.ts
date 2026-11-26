@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { defineEvent } from '../../events/server/index.ts'
 
-declare module '../../events/shared/events' {
+declare module '../../events/shared' {
   interface EventPayloads {
     /** The old and the new address, lower case. */
     'team.member.email-changed': { from: string, to: string }
