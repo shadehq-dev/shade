@@ -143,3 +143,47 @@ describe('validateCollections', () => {
     expect(message).toContain('longer than 63 bytes')
   })
 })
+
+describe('validateCollections: search weights, named fields, item pages, templates, linkable and the ai grants', () => {
+  const title = { kind: 'text', name: 'title', label: 'x' } as const
+  const slug = { kind: 'slug', name: 'slug', label: 'x', unique: true } as const
+
+  interface Case {
+    name: string
+    collection: CollectionConfig
+    /** What the message says, none when the model is valid. */
+    problems: string[]
+  }
+
+  const cases: Case[] = [
+    { name: 'a search weight on a text field', collection: make('posts', [{ ...title, search: 'B' }]), problems: [] },
+    { name: 'search turned off on a field that holds no text', collection: make('posts', [title, { kind: 'number', name: 'rank', label: 'x', search: false }]), problems: [] },
+    { name: 'a search weight that is not A to D', collection: make('posts', [{ ...title, search: 'Z' as never }]), problems: ['field "title": search must be A, B, C, D or false'] },
+    { name: 'a search weight on a field that holds no text', collection: make('posts', [{ kind: 'number', name: 'rank', label: 'x', search: 'A' }]), problems: ['field "rank": a number field holds no text to search: use search: false or leave it out'] },
+    { name: 'a titleField that is no top-level field', collection: make('posts', [title], { titleField: 'ghost' as never }), problems: ['titleField "ghost" is not a top-level field'] },
+    { name: 'a slugField that is no top-level field', collection: make('posts', [title], { slugField: 'ghost' as never }), problems: ['slugField "ghost" is not a top-level field'] },
+    { name: 'a public API without a list of fields, and one that names a field', collection: make('posts', [title], { publicApi: {} }), problems: [] },
+    { name: 'a public API that names a top-level field', collection: make('posts', [title], { publicApi: { fields: ['title'] } }), problems: [] },
+    { name: 'item pages with a slug field and a public API', collection: make('posts', [title, slug], { slugField: 'slug', publicApi: {}, itemPages: true }), problems: [] },
+    { name: 'item pages without a slug field', collection: make('posts', [title], { publicApi: {}, itemPages: true }), problems: ['itemPages needs a slugField and publicApi, and no singleton'] },
+    { name: 'item pages without a public API', collection: make('posts', [title, slug], { slugField: 'slug', publicApi: false, itemPages: true }), problems: ['itemPages needs a slugField and publicApi, and no singleton'] },
+    { name: 'item pages on a singleton', collection: make('posts', [title, slug], { slugField: 'slug', publicApi: {}, singleton: true, itemPages: true }), problems: ['itemPages needs a slugField and publicApi, and no singleton'] },
+    { name: 'templates over a text field and a slug field', collection: make('posts', [title, slug], { templates: { collection: 'title', path: 'slug' } }), problems: [] },
+    { name: 'templates whose collection field is no text field', collection: make('posts', [title, slug], { templates: { collection: 'slug', path: 'slug' } }), problems: ['templates.collection "slug" must be a top-level text field'] },
+    { name: 'templates whose path field is no slug field', collection: make('posts', [title, slug], { templates: { collection: 'title', path: 'title' } }), problems: ['templates.path "title" must be a top-level slug field'] },
+    { name: 'templates over fields that do not exist', collection: make('posts', [title], { templates: { collection: 'ghost' as never, path: 'phantom' as never } }), problems: ['templates.collection "ghost" must be a top-level text field', 'templates.path "phantom" must be a top-level slug field'] },
+    { name: 'linkable with a public API', collection: make('posts', [title], { publicApi: {}, linkable: true }), problems: [] },
+    { name: 'linkable without a public API', collection: make('posts', [title], { publicApi: false, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },
+    { name: 'linkable on a singleton', collection: make('posts', [title], { publicApi: {}, singleton: true, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },
+    { name: 'the ai option for reading with its grant', collection: make('posts', [title], { ai: { read: true, write: false }, access: { ai: ['read'] } }), problems: [] },
+    { name: 'the ai option for writing with its grants', collection: make('posts', [title], { ai: { read: false, write: true }, access: { ai: ['create', 'update'] } }), problems: [] },
+    { name: 'the ai option for writing without its update grant', collection: make('posts', [title], { ai: { read: false, write: true }, access: { ai: ['create'] } }), problems: ['the ai option needs access.ai to grant update'] },
+    { name: 'the ai option for reading without grants', collection: make('posts', [title], { ai: { read: true, write: false } }), problems: ['the ai option needs access.ai to grant read'] }
+  ]
+
+  it.each(cases)('$name', ({ collection, problems: expected }) => {
+    const message = problems([collection])
+    if (!expected.length) expect(message).toBe('')
+    else expect(message.split('\n').slice(1)).toEqual(expected.map(text => expect.stringContaining(text)))
+  })
+})
