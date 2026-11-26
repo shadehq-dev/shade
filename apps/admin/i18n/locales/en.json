@@ -492,6 +492,9 @@
       "keyOnlyOnKeydown": "Only a keydown is narrowed to a key",
       "itemsOnlyOnList": "Only a list says what its items are",
       "keptTypes": "Only text, a number or on/off is kept in the browser",
+      "optionsOnlyOnText": "Only text has a fixed set of options",
+      "rangeOnlyOnNumber": "Only a number has a range",
+      "styledNotKept": "What styles read is never kept in the browser",
       "textNotHere": "Text cannot stand here"
     }
   },
