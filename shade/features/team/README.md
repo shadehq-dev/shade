@@ -153,7 +153,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   (`team.takeData.errors.emailNotSetUp`) until email is set up. Shared inputs `shared/take-data.ts`
   (`ConfirmTakeDataInput`, `TakeDataInput`, `TakeDataFactors`, `TakeDataResult`). Routes `/api/instance/data/:kind/factors`, `…/options`,
   `…/confirm`, `…/result` and `POST /api/instance/data/:kind` (a form post; the result's fields also as `x-shade-<field>`
-  headers), session only. Admin: `admin/components/TakeDataModal.vue`, one dialog for every kind, with the kind's
+  headers), session only. Admin: the admin app's `TakeDataModal` (`apps/admin/app/components/TakeDataModal.vue`: audit,
+  backups and the instance export open it too, so it sits below them all), one dialog for every kind, with the kind's
   title, button and wording in its props and default slot; `blocked` holds the button while the kind's own fields are
   not ready, `show-result` asks for the result and shows it in the `done` slot, and `factors` hands the kind its details. Tested in
   `shade/test/features/team/server/take-data.test.ts` (two made-up kinds) and per kind beside the kind.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TakeDataFactors, TakeDataResult } from '../../shared/take-data'
+import type { TakeDataFactors, TakeDataResult } from '@shadestack/core/schema'
 
 /**
  * Taking a copy of the instance's data (decision 0003 point 10), for every kind: the kind's own words on what the file
