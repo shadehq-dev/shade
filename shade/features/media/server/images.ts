@@ -1,6 +1,7 @@
 import type { MediaVariant, VariantFormat } from '../shared/media.ts'
 import sharp, { type Metadata, type Sharp, type SharpOptions } from 'sharp'
-import { looksLikeXml } from './svg.ts'
+import { validation } from '../../../kernel/errors.ts'
+import { checkSvg, looksLikeXml } from './svg.ts'
 
 /*
  * Image processing with `sharp` (libvips): fast, handles EXIF orientation, AVIF/WebP and metadata stripping.
@@ -63,6 +64,33 @@ export async function readImageInfo(data: Uint8Array): Promise<ImageInfo | null>
   return swapsSides(metadata.orientation)
     ? { mime, width: height, height: metadata.width }
     : { mime, width: metadata.width, height }
+}
+
+/** The largest width or height `svgToPng` draws. */
+const MAX_DRAWN_SIDE = 4096
+
+/**
+ * Draws an SVG a plugin made as a PNG of the given size (the SDK's `svgToPng`; the website's generated social image).
+ * The SVG passes the media library's upload check first (`checkSvg`: no links but to a `#fragment`, no script, no
+ * DOCTYPE), so librsvg only ever reads a drawing that loads nothing. It is drawn at a density that makes its own size
+ * the size asked, then fitted exactly. Text is drawn with the fonts the server has: draw text as paths for an image
+ * that looks the same everywhere.
+ */
+export async function svgToPng(svg: string | Uint8Array, size: { width: number, height: number }): Promise<Uint8Array> {
+  const { width, height } = size
+  for (const side of [width, height]) {
+    if (!Number.isInteger(side) || side < 1 || side > MAX_DRAWN_SIDE) throw validation(`A PNG is drawn from 1 to ${MAX_DRAWN_SIDE} pixels wide and high`)
+  }
+  const data = typeof svg === 'string' ? new TextEncoder().encode(svg) : svg
+  const check = checkSvg(data)
+  if (!check.ok) throw validation(`The SVG is refused (${check.reason}${check.name ? `: ${check.name}` : ''}, line ${check.line})`)
+  // librsvg draws at 72 dpi by default: its own size in pixels.
+  const density = Math.min(100_000, 72 * Math.max(width / check.width, height / check.height))
+  const png = await sharp(data, { density, limitInputPixels: LIMIT_INPUT_PIXELS, failOn: 'error' })
+    .resize(width, height, { fit: 'fill' })
+    .png()
+    .toBuffer()
+  return new Uint8Array(png)
 }
 
 /**

@@ -216,7 +216,8 @@ What changed from the old records:
     - A published page with neither its own social image nor the site's default is given one drawn from its title,
       the site name and the theme (its colours and one of its web fonts), 1200×630 PNG, at the plugin's public route
       `/api/v1/account/website/social-image/…`. Its address ends in a hash of what it shows, so it changes with the
-      title, the site name or the theme. It is drawn on the server only, kept in the process's memory, never stored;
+      title, the site name or the theme. It is laid out as an SVG with its text as outlines (satori) and drawn as a
+      PNG by the SDK's `svgToPng` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 19), on the server only, kept in the process's memory, never stored;
       a theme without a web font gets none, since no font of the server is used. Previews get none.
 11. **Its MCP tools**, safe for the AI, drafting only: `website_list_pages`, `website_get_page`, `website_get_layout`,
     `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
