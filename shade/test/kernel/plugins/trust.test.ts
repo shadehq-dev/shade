@@ -61,6 +61,10 @@ describe('trustOf (decision 0007)', () => {
       expect(() => validatePlugin(manifest)).toThrow(`"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`)
       expect(() => validatePlugin(manifest, 'untrusted')).toThrow(`"${key}" is not allowed`)
     }
+    // … and `sandbox`, which only the code building a sandbox package's plugin sets, on a trusted plugin …
+    const boxed = { name: 'claims-sandbox', version: '1.0.0', description: 'x', sandbox: { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' } }
+    expect(() => validatePlugin(boxed)).toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
+    expect(() => validatePlugin(boxed, 'untrusted')).not.toThrow()
     // … and by the sandbox package's strict schema.
     expect(SandboxPackageFile.safeParse(sandboxPackage).success).toBe(true)
     for (const key of TRUST_CLAIM_KEYS) expect(SandboxPackageFile.safeParse({ ...sandboxPackage, [key]: true }).success).toBe(false)

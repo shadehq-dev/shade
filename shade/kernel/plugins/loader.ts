@@ -339,7 +339,8 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case, not reserved (`RESERVED_NAMES`), and its table prefix starts no core table (`registerCoreTables`).
- * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007).
+ * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0007). No
+ *   `sandbox` either unless `trust` is untrusted: only the code that builds a sandbox package's plugin sets it.
  * - `capabilities` (decision 0008) names capabilities and parameters SHADE knows, and asks for no required one the
  *   plugin's trust doesn't allow or SHADE doesn't offer yet (`capabilityProblems`; `trust` is untrusted for the sandbox's
  *   plugins). The manifest's `services` is gone: a plugin declares the email or accounts capability instead.
@@ -352,12 +353,12 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * - Then each feature part's own checks (collections, publish checks, MCP tools, settings, consent, the admin's
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
-export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = plugin.sandbox ? 'untrusted' : 'trusted'): void {
+export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = 'trusted'): void {
   const { name } = plugin
   const problems: string[] = []
   const featureParts = manifestParts()
   problems.push(...nameProblems(plugin))
-  problems.push(...partKeyProblems(plugin, featureParts.map(part => part.key)))
+  problems.push(...partKeyProblems(plugin, featureParts.map(part => part.key), trust))
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
   // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.
   problems.push(...capabilityProblems(plugin, trust))
@@ -403,10 +404,12 @@ function nameProblems(plugin: ShadePlugin): string[] {
 }
 
 /** The manifest keys that claim trust or that no loaded feature owns; `knownParts` are the feature parts' keys. */
-function partKeyProblems(plugin: ShadePlugin, knownParts: readonly string[]): string[] {
+function partKeyProblems(plugin: ShadePlugin, knownParts: readonly string[], trust: PluginTrustLevel): string[] {
   const known = new Set([...CORE_PARTS, ...knownParts])
   // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
   const problems = [...trustClaimProblems(plugin)]
+  // A trusted plugin runs in the API's process: one setting `sandbox` would show as untrusted on the Plugins screen.
+  if (trust === 'trusted' && plugin.sandbox !== undefined) problems.push('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0008 point 1).

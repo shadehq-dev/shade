@@ -366,7 +366,7 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * Set only for untrusted plugins (decision 0007), by the code that builds them from their sandbox package:
-   * they run in the sandbox, with what the admin consented to.
+   * they run in the sandbox, with what the admin consented to. `validatePlugin` refuses it on a trusted plugin.
    */
   sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string, stoppedReason?: string | null, signedBy?: string | null }
 

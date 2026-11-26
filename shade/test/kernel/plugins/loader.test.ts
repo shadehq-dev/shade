@@ -364,12 +364,17 @@ describe('validatePlugin: one problem at a time', () => {
     expect(problemsOf(plugin)).toEqual(problems)
   })
 
-  it('takes the plugin’s trust from `sandbox` when the caller gives none, and from the caller when it does', () => {
+  it('takes the plugin’s trust from the caller only, never from its own `sandbox`, which a trusted plugin may not set', () => {
     const processes = [{ name: 'tick', run: async () => {} }] as never
     const refusal = 'processes are for trusted plugins only: an untrusted plugin cannot keep work running'
-    expect(problemsOf(testPlugin('boxed-default', { sandbox: true, processes } as never))).toContain(refusal)
-    expect(problemsOf(testPlugin('boxed-trusted', { sandbox: true, processes } as never), 'trusted')).not.toContain(refusal)
+    const sandboxClaim = '"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin'
+    for (const trust of [undefined, 'trusted'] as const) {
+      const problems = problemsOf(testPlugin(`boxed-${trust ?? 'default'}`, { sandbox: true, processes } as never), trust)
+      expect(problems).toContain(sandboxClaim)
+      expect(problems).not.toContain(refusal)
+    }
     expect(problemsOf(testPlugin('plain-untrusted', { processes } as never), 'untrusted')).toContain(refusal)
+    expect(problemsOf(testPlugin('boxed-untrusted', { sandbox: true, processes } as never), 'untrusted')).not.toContain(sandboxClaim)
   })
 
   it('skips a role granted nothing', () => {
@@ -431,6 +436,17 @@ describe('loadPlugins', () => {
   it('rejects duplicate plugin names', async () => {
     await expect(loadPlugins([testPlugin('twice'), testPlugin('twice')], { db: unusedDb, migrate: false, pluginsDir }))
       .rejects.toThrow(/is given twice/)
+  })
+
+  it('refuses a server package whose manifest sets sandbox: it runs in the API\'s process, so it may not show as untrusted', async () => {
+    // What a server package's plugin.mjs exports, as the start hands it over: `sandbox` is SHADE's to set, for sandbox
+    // packages only. Judged by it, this one would pass as untrusted and show as one on the Plugins screen.
+    const sandbox = { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' }
+    const claiming: ShadePlugin = { name: 'claims-sandbox', version: '1.0.0', description: 'Test plugin', shade: '*', sandbox }
+    await expect(loadPlugins([claiming], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
+    // Only the code that builds a sandbox package's plugin sets it, and says so: the plugin is then untrusted.
+    expect(() => validatePlugin(claiming, 'untrusted')).not.toThrow()
   })
 
   it('registers actions and grants (can() sees them afterwards)', async () => {
