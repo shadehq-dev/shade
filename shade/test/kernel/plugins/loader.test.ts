@@ -355,6 +355,7 @@ describe('validatePlugin: one problem at a time', () => {
     ['a manifest that claims approval', testPlugin('claims-approval', { approval: { id: 'a1' } } as never), [claim('approval')]],
     ['permissions.actions as a list', testPlugin('actions-list', { permissions: { actions: [] } as never }), [actionsMessage]],
     ['permissions.actions as null', testPlugin('actions-null', { permissions: { actions: null } as never }), [actionsMessage]],
+    ['permissions.actions as text: once, not a problem per character', testPlugin('actions-text', { permissions: { actions: 'actions-text.read' } as never }), [actionsMessage]],
     ['a route path without a leading slash', testPlugin('route-slash', { server: { routes: [{ method: 'GET', path: 'items', handler: async () => [] }] } }), ['route "items" must start with /']],
     ['a grant that is not one of the plugin’s own actions', testPlugin('grant-other', { permissions: { actions: { 'grant-other.items.read': [] } as never, grants: { editor: ['media.read'] as never[] } } }), ['grant of "media.read" to editor is not one of the plugin\'s own actions']]
   ]
