@@ -104,7 +104,8 @@ its routes are under `/api/plugins/editorial`.
 14. **Reviewers are those who may publish it.** The plugin's **Reviews** screen lists what they may publish and is
     waiting: review requests (note, who, when), compared with the live version. The AI's changes are not in it: they
     are looked at on core's **AI changes** screen, with the same comparison (with the version before), where a person
-    **publishes** the AI's version (as themselves, [0049](0049-what-belongs-in-core.md) point 3) or **reverts** it.
+    **publishes** the AI's version (as themselves, [0049](0049-what-belongs-in-core.md) point 3) or **reverts** it. Its
+    **Open in editor** leads to the collection's own editor when it names one (`admin.editorRoute`), else to its form.
 15. **Approve** publishes the submitted version as the reviewer, with an optional comment. **Send back** needs a
     comment, which becomes a message in the entry's review thread, and publishes nothing. A pending request is
     withdrawn when its entry is deleted.
@@ -215,3 +216,6 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
   Point 10's per-minute scheduled-publish schedule is replaced by one keyed plugin job per schedule. Tables, routes and
   actions are renamed for the plugin; the AI's changes leave the review queue and keep their own screen, which publishes
   and reverts. The threat rows point to the plugin's tests.
+- 26 November 2026: the AI changes screen titles a singleton's change with its collection's name, and every link to an
+  entry (AI changes, the dashboard, media usage) leads to the collection's own editor when it names one
+  (`admin.editorRoute`), else to its form (point 14).

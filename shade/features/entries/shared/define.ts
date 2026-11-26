@@ -65,6 +65,11 @@ export interface CollectionConfig<
     editor?: 'form' | 'visual'
     /** Not listed in the generic collection navigation (built-ins with their own screens). */
     hidden?: boolean
+    /**
+     * An admin path of a plugin's own editor for these entries (`:id` stands for the entry's id), where links to an
+     * entry lead (AI changes, the dashboard, media usage) instead of the generic form.
+     */
+    editorRoute?: string
   }
 
   /** Default grants for non-admin roles (admins can do everything). Missing = editor gets every verb. */
