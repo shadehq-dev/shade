@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of core, the SDK and svg (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -294,6 +294,43 @@ describe('licences (decision 0020)', () => {
     expect(tarballProblems('@x/svg', packed({ ...good, 'src/index.ts': '', 'cli.mts': '' }))).toEqual([
       '@x/svg: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0020)'
     ])
+  })
+
+  // The secrets are put together here, so that no scanner of this repository finds one in the test itself.
+  it('refuses a tarball that would publish a secret file, a key or a token, and passes ordinary code', () => {
+    const packed = (files: Record<string, string>) => new Map(Object.entries(files).map(([path, text]) => [`package/${path}`, text]))
+    expect(packedSecretProblems('@x/svg', packed({ 'index.js': 'export const npm = "npm_" + token', '.env.example': 'KEY=', 'README.md': 'Set NPM_TOKEN.' }))).toEqual([])
+    expect(packedSecretProblems('@x/svg', packed({ '.env': '', 'conf/.npmrc': '', 'keys/signing.pem': '', 'index.js': '' }))).toEqual([
+      '@x/svg: packs .env, a file no package may publish',
+      '@x/svg: packs conf/.npmrc, a file no package may publish',
+      '@x/svg: packs keys/signing.pem, a file no package may publish'
+    ])
+    const key = ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ')
+    const npm = `npm_${'a1B2'.repeat(9)}`
+    const aws = `AKIA${'ABCDEFGH23456789'}`
+    expect(packedSecretProblems('@x/svg', packed({ 'a.js': `const k = "${key}"`, 'b.js': `token = "${npm}"`, 'c.js': `id = "${aws}"` }))).toEqual([
+      '@x/svg: a.js holds what looks like a private key',
+      '@x/svg: b.js holds what looks like an npm token',
+      '@x/svg: c.js holds what looks like an AWS access key'
+    ])
+  })
+})
+
+describe('publishing (decision 0020: nothing is published by hand)', () => {
+  const actions = { GITHUB_ACTIONS: 'true', NPM_CONFIG_PROVENANCE: 'true', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example.org/' }
+
+  it('publishes to npm only from GitHub Actions, with provenance and the run\'s identity token', () => {
+    expect(publishProblems(NPM_REGISTRY, actions)).toEqual([])
+    expect(publishProblems(NPM_REGISTRY, {})).toEqual([
+      'publishing to npm runs only in the release workflow on GitHub Actions, never by hand',
+      'publishing to npm needs provenance: NPM_CONFIG_PROVENANCE=true',
+      'publishing to npm needs the run\'s identity token for provenance (permissions: id-token: write)'
+    ])
+    expect(publishProblems(NPM_REGISTRY, { ...actions, NPM_CONFIG_PROVENANCE: 'false' })).toEqual(['publishing to npm needs provenance: NPM_CONFIG_PROVENANCE=true'])
+  })
+
+  it('leaves another registry, which has no provenance, to the one who names it', () => {
+    expect(publishProblems('https://packages.example.org/', {})).toEqual([])
   })
 })
 

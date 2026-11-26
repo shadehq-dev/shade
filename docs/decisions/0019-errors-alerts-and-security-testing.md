@@ -1,7 +1,7 @@
 # 0019 — Errors, logs, alerts, outside services and security testing
 
-**Status: Accepted** (21 October 2026). Built, except the weekly scans of a staging instance and the release gates as
-a pipeline (point 9), the internal sessions on staging (point 10), and a `log` and
+**Status: Accepted** (21 October 2026). Built, except the weekly scans of a staging instance (point 9; the release gates are built and
+run in the release workflow once CI is back), the internal sessions on staging (point 10), and a `log` and
 `trace` call for untrusted plugins, the lint rule against `console.*`, the deploy template's log, trace and metrics
 settings, sampling and spans from worker threads (point 11). How it is built: `shade/features/errors/README.md`,
 `shade/features/audit/README.md`, `shade/features/health/README.md`, `shade/features/status/README.md` and
@@ -99,9 +99,17 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
      switched off only on its line, with the reason beside it.
    - (to be built) **Weekly against a staging instance** with made-up data: ZAP, Schemathesis, nuclei and Trivy;
      findings don't block a release until each has been looked at once.
-   - (to be built) **Release gates** ([0020](0020-releases-licence-and-names.md)): no unreviewed Better Auth advisory, a
-     clean release image, the access-control and threat-model tests green, the smoke test passed. Each check runs by
-     hand today. Each release ships the advisory list the approval's vulnerability check reads, so approving makes no
+   - **Release gates** ([0020](0020-releases-licence-and-names.md)): one command, `pnpm release:gates`
+     (`scripts/release-gates.mjs`), that runs every check a release must pass and names each that failed: no unreviewed
+     Better Auth advisory, the dependency audit, gitleaks, OSV-Scanner, Semgrep, hadolint and Trivy on the Dockerfile
+     and on the release image, the access-control and threat-model tests green (`pnpm test`, with lint and the
+     typecheck), the packages packed and checked with no secret in their files, the smoke test passed; and what no other
+     check covered: the version dated in the SDK contract and matching the tag, the changelog's dated section with the
+     advisory check, every experimental manifest part and admin component on the docs' list, the shipped advisory list
+     at most 14 days old, and every production dependency's licence allowed or reviewed (`licence-review.json`), with
+     the licence list and the image's bill of materials written for the release. The release workflow runs it before
+     it publishes or pushes anything; `--publish` to npm refuses to run outside GitHub Actions or without provenance.
+     Each release ships the advisory list the approval's vulnerability check reads, so approving makes no
      outside call ([0007](0007-trusted-and-untrusted-plugins.md)).
 10. **Internal security testing, then an external penetration test before the first release** (to be built). Manual
     sessions against a staging instance, with the threat models and the access table as the plan, checking that alerts
@@ -288,7 +296,7 @@ settings, sampling and spans from worker threads (point 11). How it is built: `s
 | A secret committed to a repository, or a token left where gitleaks reads | gitleaks on every change, with no token in its checkout | `test/scripts/ci-security.test.ts`: "runs gitleaks and Trivy at the versions the local scans pin", "keeps no token in the checkout it mounts into gitleaks' container"; `pnpm security:scan secrets` |
 | An instance run with weaker settings than intended (an open database port, root, a writable filesystem, the Docker socket) | The template and its test; the smoke test with the template's settings; hadolint on every Dockerfile (`pnpm security:scan dockerfile`) | `test/scripts/deploy-template.test.ts`: "publishes no port, the database's least of all", "gives the %s role a read-only filesystem, writable only in its data and /tmp", "never runs a container privileged, on the host's network, or with the Docker socket", "limits every container's memory, CPU and processes, and restarts it unless stopped", "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke` (the worker container too); `ci-security.test.ts`: "reports every scan of the image and the smoke test, even when an earlier one fails" |
 | A hole nobody knew to test for, reported nowhere | `security.txt` and `SECURITY.md`; internal sessions | `apps/api/test/http/security-txt.test.ts`: "is served on every role as plain text, with the SHADE project's contact by default", "never serves an expired file, however long the server runs"; internal sessions to be built |
-| A release with an unreviewed Better Auth advisory | The advisory check holds the release | `test/scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth's repository that names no package as covering better-auth, so it is never skipped"; the gate in a release pipeline to be built |
+| A release with an unreviewed Better Auth advisory | The advisory check holds the release | `test/scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each", "counts an advisory from Better Auth's repository that names no package as covering better-auth, so it is never skipped"; `test/scripts/release-gates.test.ts`: "publishes the packages only after the gates passed" |
 | An unsafe code pattern (a query or redirect built from input) | The threat-model tests for the parts they cover; Semgrep's ERROR rules | Semgrep in CI's `code` job and the full run (`pnpm security:scan code`); `ci-security.test.ts`: "runs Semgrep with the local scan's rules and arguments, metrics off" |
 | Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document on staging | To be built (staging) |
 | A plugin's answer (an SVG, a page) running script on SHADE's origin, or a user's answer kept by a cache | SHADE replaces every plugin answer's policy, `nosniff` and cache headers after the handler: the SVG policy (no script, `sandbox`), `no-store` unless a public `GET` route declares a cache | `apps/api/test/http/plugin-answers.test.ts`: "serves a plugin's SVG with a CSP that runs no script", "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/test/http/controllers/plugins.user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)" |
