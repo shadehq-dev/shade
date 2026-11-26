@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builtinCollections, clearCollections, registerCollections } from '../../features/entries/shared/index.ts'
-import { registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
+import type { Action } from '../../kernel/actions.ts'
+import { pluginActor, programActor, systemActor, teamMemberIdOf, type Actor } from '../../kernel/actor.ts'
+import { refusedAction } from '../../kernel/errors.ts'
+import { assertInPerson, assertSignedIn, decide, registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
 import * as sdk from '../../plugin-sdk/server.ts'
 import * as all from './all-services.ts'
 import * as core from '../../exports/core.ts'
@@ -12,6 +15,7 @@ import { registerCollectionTables, unregisterCollectionTables } from '../../feat
 import { collectionTables } from '../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { SERVICE_ACCESS } from './service-access.ts'
+import { BEYOND_DECIDE, type PrincipalRule } from './service-principals.ts'
 
 /*
  * Every service checks who calls it before it does anything (decision 0018; AGENTS.md: every service starts
@@ -181,5 +185,124 @@ describe('every service checks who calls it (decision 0018)', () => {
     for (const [name, access] of Object.entries(SERVICE_ACCESS)) {
       if (access.kind !== 'refuses') expect(access.why.length, name).toBeGreaterThan(10)
     }
+  })
+})
+
+/** A team member's actor of `role`, with a token or a custom role when given. */
+const member = (role: 'admin' | 'editor' | 'ai', extra: Partial<Actor> = {}): Actor => ({ id: '00000000-0000-4000-8000-0000000000b3', role, name: role, ...extra })
+
+/** Every kind of principal (decision 0010 point 1), with each token kind on the members that may have one (point 5). */
+const PRINCIPALS: readonly (readonly [string, Actor])[] = [
+  ['an admin', member('admin')],
+  ['an editor', member('editor')],
+  ['an editor whose role grants nothing', { ...NO_RIGHTS, role: 'editor' }],
+  ['an AI team member', member('ai')],
+  ...(['read', 'build', 'data', 'automation'] as const).flatMap(kind => (['admin', 'editor'] as const).map(role => [`an ${role}'s ${kind} token`, member(role, { token: { kind, actions: [] } })] as const)),
+  ['an AI team member\'s MCP token', member('ai', { token: { kind: 'mcp', actions: [] } })],
+  ['a plugin acting as itself', pluginActor('sweep-probe')],
+  ['a program', programActor('sweep-probe', [])],
+  ['core\'s own work', systemActor('sweep')]
+]
+
+const throws = (check: () => void): boolean => {
+  try {
+    check()
+    return false
+  } catch {
+    return true
+  }
+}
+
+/** Whether a rule of `service-principals.ts` refuses `actor`, as the kernel's own checks read it. */
+function ruleRefuses(rule: PrincipalRule, actor: Actor): boolean {
+  if (typeof rule === 'object') return !decide(actor, rule.step).allowed
+  switch (rule) {
+    case 'signed-in': return throws(() => assertSignedIn(actor))
+    case 'in-person': return throws(() => assertInPerson(actor))
+    case 'team-member': return teamMemberIdOf({ actor }) === null
+    case 'no-token': return !!actor.token
+    case 'system': return actor.role !== 'system'
+    // The sweep's contexts are no plugin's, carry no account and come from the admin: these refuse every principal.
+    case 'own-plugin':
+    case 'account':
+    case 'console': return true
+  }
+}
+
+/**
+ * A context whose first touch of a part ends the call (TOUCHED: past its checks) and whose later touches lead nowhere,
+ * so work a service started beside it (`Promise.all`) never rejects with no one listening.
+ */
+function sweepContext(actor: Actor): object {
+  let touched = false
+  const nowhere: object = new Proxy(() => {}, { get: (_target, key) => (key === 'then' ? undefined : nowhere), apply: () => nowhere })
+  const part = (name: string) => new Proxy({}, {
+    get: (_target, key) => {
+      if (key === 'then') return undefined
+      if (touched) return nowhere
+      touched = true
+      throw Object.assign(new Error(`It used ctx.${name}.${String(key)}`), { code: 'TOUCHED' })
+    }
+  })
+  return { db: part('db'), files: part('files'), rebuild: part('rebuild'), vault: part('vault'), actor, via: 'admin' }
+}
+
+/** How a service answered `actor`: it went past its checks, refused by `decide()` (with the action), or refused otherwise. */
+async function answer(name: string, actor: Actor, args: readonly unknown[]): Promise<{ passed: true } | { passed: false, action: string | null }> {
+  try {
+    await (exportedFrom(name) as (...values: unknown[]) => unknown)(sweepContext(actor), ...args)
+  } catch (error) {
+    const { code } = error as { code?: string }
+    if (code === 'FORBIDDEN' || code === 'UNAUTHORIZED') return { passed: false, action: refusedAction(error) }
+  }
+  // Past its checks: it touched the context (TOUCHED), refused its input, or went ahead.
+  return { passed: true }
+}
+
+describe('every service against every principal and token kind, by the one permission model (decision 0010 point 7)', () => {
+  beforeAll(() => {
+    clearCollections()
+    resetPermissions()
+    registerCollections([...builtinCollections, ...probeCollections])
+    registerCollectionActions([...builtinCollections, ...probeCollections])
+    registerCollectionTables(collectionTables)
+  })
+  afterAll(() => {
+    unregisterCollectionTables(Object.keys(collectionTables))
+    clearCollections()
+    resetPermissions()
+  })
+
+  it('names only services that refuse, and a reason for each', () => {
+    for (const [name, line] of Object.entries(BEYOND_DECIDE)) {
+      expect(SERVICE_ACCESS[name]?.kind, name).toBe('refuses')
+      expect(line.rules.length, name).toBeGreaterThan(0)
+      expect(line.why.length, name).toBeGreaterThan(10)
+    }
+  })
+
+  const refusing = Object.entries(SERVICE_ACCESS).flatMap(([name, access]) => access.kind === 'refuses' ? [[name, access] as const] : [])
+  it.each(refusing)('%s lets in exactly whom decide() and its own rules let in', async (name, access) => {
+    const args = access.args ?? []
+    // The action it checks first, from its refusal of an editor whose role grants nothing; none for a signed-in service.
+    const first = await answer(name, NO_RIGHTS as Actor, args)
+    const action = first.passed ? null : first.action
+    const rules = BEYOND_DECIDE[name]?.rules ?? []
+    const used = new Set<PrincipalRule>()
+    for (const [who, actor] of PRINCIPALS) {
+      const got = await answer(name, actor, args)
+      const byRules = rules.filter(rule => ruleRefuses(rule, actor))
+      if (got.passed) {
+        expect(action === null || decide(actor, action as Action).allowed, `${name} let in ${who}, whom decide() refuses ${action}`).toBe(true)
+        expect(byRules, `${name} let in ${who}, whom its rules refuse`).toEqual([])
+      } else if (got.action) {
+        expect(decide(actor, got.action as Action).allowed, `${name} refused ${who} ${got.action}, which decide() allows`).toBe(false)
+      } else {
+        expect(byRules.length, `${name} refused ${who} by a check that is neither decide()'s nor a rule its line names (service-principals.ts)`).toBeGreaterThan(0)
+        for (const rule of byRules) used.add(rule)
+      }
+    }
+    // A rule that refuses nobody decide() lets through is stale.
+    expect(rules.filter(rule => !used.has(rule)), `${name}: rules in service-principals.ts that refused nobody`).toEqual([])
   })
 })
