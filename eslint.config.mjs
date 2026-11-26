@@ -152,7 +152,7 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE)
   },
   {
-    files: ['shade/features/**', 'shade/business/**', 'shade/blocks/**', 'shade/fields/**'],
+    files: ['shade/features/**', 'shade/business/**', 'shade/fields/**'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },

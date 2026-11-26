@@ -34,13 +34,13 @@ name them by their paths there.
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job (from GitHub Actions, after going public) | npm and GHCR releases; the docs beside the code; Apache-2.0, every official plugin public; the name with a request, not a claim |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro | The editor works on the real frontend through a canvas protocol |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built | The website editor's roles, enforced by the tree check on every save |
-| [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); applied batch by batch | Product features are plugins; primitives built ahead of plugins, never without a user |
+| [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); built, except an outbound limit per plugin and host (point 9.9) | Product features are plugins; primitives built ahead of plugins, never without a user |
 | [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); built (P1b, 17 November 2026) | Every principal holds grants through roles, capped by its action classes |
-| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); built (P2b, 16 November 2026); the forms adapter built (E3a), the payments one with E2 (18 November 2026) | Events written with the change, heard at once or durably |
+| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); built (P2b, 16 November 2026; the forms and payments adapters, E3a and E2, 18 November 2026) | Events written with the change, heard at once or durably |
 | [0052](0052-native-on-nixos.md) | Native on NixOS: a flake beside the image, experimental in 0.1 | Accepted (15 November 2026); not built yet | The same release run natively from a flake |
-| [0053](0053-plugins-stay-apart-and-connect.md) | Official plugins stay apart and connect through four ways, with one contact core keeps | Accepted (17 November 2026); point 6, the contact, built (C12b, 18 November 2026); point 3, calls (D8), built with E2 (18 November 2026); the rest with phases C and E (E3) | Contributions, events, required calls and core's shared parts; never another plugin's code or tables |
+| [0053](0053-plugins-stay-apart-and-connect.md) | Official plugins stay apart and connect through four ways, with one contact core keeps | Accepted (17 November 2026); points 2, 3, 4 and 6 built (C12b, E2, E3a, 18 November 2026); points 5, 7 and 8 in part, the rest with each plugin's first use | Contributions, events, required calls and core's shared parts; never another plugin's code or tables |
 | [0054](0054-organisations-group-accounts.md) | Organisations group accounts: a small core part, one scope kind, never tenancy | Accepted (17 November 2026); built in M4 (M4a, M4b; 19 November 2026) | Organisations group a business's customers inside its instance |
-| [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); contacts and money built, the rest in phase E | Contacts, money, locations, time rules, holds, tax, numbering, codes and fiscal records, kept once |
+| [0055](0055-the-business-layer.md) | The business layer: facts several product plugins must agree on, kept once by core | Accepted (18 November 2026); built (phase E, 18 November 2026) | Contacts, money, locations, time rules, holds, tax, numbering, codes and fiscal records, kept once |
 | [0056](0056-channels.md) | Channels: core sends plugins' messages to the team's chats, plugins write them | Accepted (19 November 2026); built in FO6a | Slack, Discord, Matrix and webhook channels an admin adds; plugins declare kinds, core draws and sends their messages |
 | [0057](0057-an-open-project-for-the-business.md) | An open project for the business: free to host, a name with no claim, help from the project | Accepted (19 November 2026, amended 24 November 2026); wording and repositories, no code | For businesses and organisations, set up by a developer or host; anyone may host SHADE; every official plugin public; RG Digital one provider among others; AI use stated; the voice; built in Europe first |
 
@@ -49,19 +49,12 @@ Decided, and waiting for what each names:
 - **Before the first release or with it**: the release job ([0020](0020-releases-licence-and-names.md) point 1), publishing the
   website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the staging scans and the penetration test of security testing
   ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
-- **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
-  its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),
-  and build the primitives before the release (point 2), among them schedules for untrusted plugins
-  ([0008](0008-one-capabilities-declaration.md) point 11, built 17 November 2026), a plugin's user profile table and default roles
-  ([0011](0011-visitors-routes-and-groups.md) points 6 and 11, built 18 November 2026) and the islands' sockets
-  ([0011](0011-visitors-routes-and-groups.md) point 21.6).
-- **With phase C and the moves of phase E**: how official plugins connect, and one contact per person
-  ([0053](0053-plugins-stay-apart-and-connect.md)).
-- **After phase C, its own batch (M4)**: organisations ([0054](0054-organisations-group-accounts.md)).
-- **In phase E, part by part**: the business layer ([0055](0055-the-business-layer.md)): locations, time rules,
-  holds, tax, numbering, codes and signed links, fiscal records, the lifecycle guard and terms acceptance, and
-  calendars split between it and appointments.
-- **With its first user**: the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9).
+- **With each plugin's first use**: the islands' sockets ([0011](0011-visitors-routes-and-groups.md) point 21.6),
+  panels across plugins, MCP tools for the plugins without them, and commerce's order status and appointments'
+  booking as headless helpers ([0053](0053-plugins-stay-apart-and-connect.md) points 5, 7 and 8).
+- **Experimental in 0.1, not built yet**: native on NixOS ([0052](0052-native-on-nixos.md)).
+- **Waiting for a decision**: an outbound limit per plugin and host, where it is per plugin today
+  ([0049](0049-what-belongs-in-core.md) point 9.9).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to
   11.11), one client on several instances ([0002](0002-an-instance-anywhere-docker-runs.md) point 18), read replicas
   ([0002](0002-an-instance-anywhere-docker-runs.md) point 13).
@@ -103,8 +96,9 @@ Each record's Status line lists the smaller parts still open.
 - **Point numbers stay.** A point may shrink to one line or say "see the README", but keeps its number, and so do the
   sub-points anything cites. `node scripts/decisions.mjs` fails when a file in `shade`, the docs, the site or a plugin
   cites a point its record no longer has (`scripts/decision-points.mjs`).
-- A new record takes the next free number from 0049 (the next is 0058); 0023 to 0048 were folded on 13 November 2026
-  and are not used again.
+- **No new record until the renumbering** (shade-workspace: plans/decisions-squash-plan-2026-11-26.md, 26 November
+  2026): 0049 to 0057 reuse numbers of the earlier records listed below, and 0058 would too. The renumbering gives
+  the records new numbers from 0001, with one table from the old numbers to the new. 0023 to 0048, folded on 13 November 2026, are not used again.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.
 

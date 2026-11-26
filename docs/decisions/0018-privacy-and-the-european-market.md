@@ -101,7 +101,7 @@ What changed against the old records:
      gets the person's contact ids (the contact of the address and those linked to its accounts), and the contacts
      are erased after every other source and before the accounts; a contact that rows the law keeps still refer to
      (on delete restrict) stays, counted as kept. A source may both erase and give a `keepReason`: it deletes what
-     may go and the rest is counted as kept. (to be built) Likewise tables referring to an organisation
+     may go and the rest is counted as kept. Likewise tables referring to an organisation
      (`organisationReference`, [0054](0054-organisations-group-accounts.md) point 7), erased when the organisation is
      deleted.
    - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
