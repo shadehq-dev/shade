@@ -97,7 +97,8 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: 
     if (from === to || !parts[from] || !parts[to]) continue
     const key = `${edge.from} -> ${edge.to}`
     if (!mayUse(parts, from, to)) layer.add(key)
-    if (!ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
+    // The admin's auto-imports are its way into a part's admin screens: held to the layers, not to the front doors.
+    if (!edge.auto && !ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
   }
   const cycle = runtimeCycles(graph)
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))

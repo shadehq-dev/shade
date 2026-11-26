@@ -9,6 +9,9 @@
  *   content, content-delivery, management and entry may use it. Its parts live in `business/<name>/`.
  * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
+ *   The admin's auto-imports (a part's composables, utils and components, used by name) are held to the layers too,
+ *   though not to the front doors (graph.ts), and so is a `declare module` (a type-only import of what it widens).
+ *   The package's export map points only at front doors, entry points and the kernel.
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
  *   SHADE's packages is their job.
  * - A table belongs to the part whose `*.sql.ts` declares it; another part's table is not imported (by name, through

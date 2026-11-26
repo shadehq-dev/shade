@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
-import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
+import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { LAYERS, PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
@@ -74,6 +74,12 @@ ${list(found)}`).toEqual([])
 ${list(found)}`).toEqual([])
   })
 
+  // The admin auto-imports each part's composables, utils and components by name (apps/admin/modules/shade-features.ts).
+  it('gives every auto-imported name in the admin from one file only', () => {
+    const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
+    expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
+  })
+
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
     const exportMap = (JSON.parse(readFileSync(`${SHADE_ROOT}/package.json`, 'utf8')) as { exports: Record<string, unknown> }).exports
     const found = exportMapFindings(exportMap)
@@ -113,6 +119,68 @@ describe('the architecture checks', () => {
       { specifier: './g', typeOnly: true },
       { specifier: './h', typeOnly: false }
     ])
+  })
+
+  it('reads `declare module` as a type-only import of the module it widens', () => {
+    const source = 'declare module \'../../events/shared\' {\n  interface EventPayloads { \'a.b.c\': { id: string } }\n}'
+    expect(importsIn(source)).toEqual([{ specifier: '../../events/shared', typeOnly: true }])
+  })
+
+  it('reads the names the admin auto-imports from a part: exports, a default export by file name, components by file name', () => {
+    expect(exportedNames('useThing.ts', [
+      'export function useThing() {}',
+      'export const thingValue = 1',
+      'export interface ThingShape { a: 1 }',
+      'export type { Other } from \'./other\'',
+      'const hidden = 2'
+    ].join('\n'))).toEqual([
+      { name: 'useThing', typeOnly: false },
+      { name: 'thingValue', typeOnly: false },
+      { name: 'ThingShape', typeOnly: true },
+      { name: 'Other', typeOnly: true }
+    ])
+    expect(exportedNames('format-money.ts', 'export default (value: number) => String(value)')).toEqual([{ name: 'formatMoney', typeOnly: false }])
+    const files = ['features/team/admin/composables/useSession.ts', 'features/media/admin/components/MediaPicker.vue', 'fields/text/admin/FieldText.vue', 'features/team/server/useNot.ts']
+    const auto = autoImportsOf(files, file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : 'export function useNot() {}')
+    expect([...auto.names.keys()]).toEqual(['useSession'])
+    expect([...auto.components.keys()]).toEqual(['MediaPicker', 'FieldText'])
+  })
+
+  it('finds the auto-imports an admin file uses in its script and template, and not the names it binds itself', () => {
+    const auto = autoImportsOf(
+      ['features/team/admin/composables/useSession.ts', 'features/settings/admin/composables/useLanguages.ts', 'features/media/admin/utils/sizes.ts', 'features/media/admin/components/MediaPicker.vue', 'features/presence/admin/components/EntryPresence.vue'],
+      file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : file.endsWith('useLanguages.ts') ? 'export function useLanguages() {}' : 'export function sizeLabel() {}'
+    )
+    const used = (text: string) => autoImportsUsed('features/entries/admin/pages/x.vue', text, auto).map(found => found.file).sort()
+    expect(used([
+      '<script setup lang="ts">',
+      'const session = useSession()',
+      'const label = other.useLanguages',
+      '</script>',
+      '<template>',
+      '  <media-picker :label="sizeLabel(3)" />',
+      '  <LazyEntryPresence />',
+      '  <p>useLanguages is a word here</p>',
+      '</template>'
+    ].join('\n'))).toEqual([
+      'features/media/admin/components/MediaPicker.vue',
+      'features/media/admin/utils/sizes.ts',
+      'features/presence/admin/components/EntryPresence.vue',
+      'features/team/admin/composables/useSession.ts'
+    ])
+    expect(used('<script setup lang="ts">\nimport { useSession } from \'./mine\'\nuseSession()\n</script>')).toEqual([])
+  })
+
+  it('holds the admin\'s auto-imports to the layers, not to the front doors', () => {
+    const found = check({
+      files: ['features/settings/admin/components/A.vue', 'features/plugin-manager/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue'],
+      imports: [
+        { from: 'features/settings/admin/components/A.vue', to: 'features/plugin-manager/admin/composables/useB.ts', typeOnly: false, auto: true },
+        { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true }
+      ]
+    })
+    expect(found.layer).toEqual(['features/settings/admin/components/A.vue -> features/plugin-manager/admin/composables/useB.ts'])
+    expect(found.door).toEqual([])
   })
 
   it('finds an export-map entry past a front door', () => {
