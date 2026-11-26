@@ -205,6 +205,54 @@ describe('team service', () => {
     expect((await updateTeamMember(as(ann), ann.id, { name: 'Ann' })).name).toBe('Ann')
   })
 
+  it('answers NOT_FOUND for a malformed or unknown id, and CONFLICT for an address another member has', async () => {
+    await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    for (const id of ['not-a-uuid', '', '00000000-0000-4000-8000-000000000001']) {
+      await expect(updateTeamMember(system(), id, { name: 'Nobody' }), id).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'team.errors.memberNotFound' })
+    }
+    for (const email of ['ann@example.com', 'ANN@example.com']) {
+      await expect(updateTeamMember(system(), ed.id, { email }), email).rejects.toMatchObject({ code: 'CONFLICT', key: 'team.errors.emailTaken' })
+    }
+    expect(await getCurrentTeamMember(as(ed))).toMatchObject({ email: 'ed@example.com' })
+  })
+
+  it('writes and audits nothing when nothing changes', async () => {
+    await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    const entries = async () => (await listAudit(system(), { action: 'team.manage' })).total
+    const before = await entries()
+    const unchanged: [string, Parameters<typeof updateTeamMember>[2]][] = [
+      ['nothing', {}],
+      ['the same email', { email: 'ed@example.com' }],
+      ['the same name', { name: ed.name }],
+      ['the same role and flag', { role: 'editor', active: true }],
+      ['the same custom role', { customRole: null }],
+      ['the form as read', { name: ed.name, baseUpdatedAt: ed.updatedAt }]
+    ]
+    for (const [what, change] of unchanged) {
+      expect(await updateTeamMember(system(), ed.id, change), what).toEqual(ed)
+    }
+    expect(await entries()).toBe(before)
+  })
+
+  it('audits a change with the fields it changed, from and to, once per update', async () => {
+    await create('ann@example.com', 'admin')
+    const ed = await create('ed@example.com', 'editor')
+    await updateTeamMember(system(), ed.id, { email: 'eddie@example.com', name: 'Eddie', role: 'admin' })
+    await updateTeamMember(system(), ed.id, { active: false })
+    const entries = (await listAudit(system(), { action: 'team.manage', order: 'asc' })).items.filter(item => item.targetId === ed.id)
+    expect(entries.map(item => ({ summary: item.summary, targetType: item.targetType, meta: item.meta }))).toEqual([
+      expect.objectContaining({ summary: 'Created teamMember ed@example.com (editor)' }),
+      {
+        summary: 'Updated teamMember eddie@example.com',
+        targetType: 'team-member',
+        meta: { changes: { email: { from: 'ed@example.com', to: 'eddie@example.com' }, name: { from: 'ed@example.com', to: 'Eddie' }, role: { from: 'editor', to: 'admin' } } }
+      },
+      { summary: 'Updated teamMember eddie@example.com', targetType: 'team-member', meta: { changes: { active: { from: true, to: false } } } }
+    ])
+  })
+
   it('keeps one admin when two are demoted at the same moment', async () => {
     const admins = [await create('ann@example.com', 'admin'), await create('bob@example.com', 'admin')]
     const results = await Promise.allSettled(admins.map(admin => updateTeamMember(system(), admin.id, { role: 'editor' })))
