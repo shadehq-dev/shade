@@ -144,7 +144,7 @@ its routes are under `/api/plugins/editorial`.
   it.
 - Reviewing several items as one (that is a release).
 - Reverting a whole release in one step.
-- Releases of media, the theme or settings.
+- Releases of media or settings.
 
 ## Rejected alternatives
 - **Publishing the latest version at run time** (how schedules and releases first worked): edits made after scheduling
@@ -184,6 +184,9 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
 ## Consequences
 - The website plugin's pages, a plugin's own collections and core's collections share one workflow; plugins build on
   `versionsAwaitingPublish` and `publishPrechecks` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+- The website's theme shares it too: it is the `website-theme` entry, a singleton with drafts
+  ([0013](0013-website-editing-is-an-official-plugin.md) point 5), so it is saved as a draft, published and kept in its
+  history like a page, and the editorial plugin schedules it and puts it in a release.
 - The guide's entries and pages describe scheduling, reviews and releases, as the editorial plugin's.
 - The AI changes screen stays in core: it shows the AI's changes, and a person publishes them from it (as themselves) or
   reverts them (old 0037).
@@ -191,7 +194,7 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
   commits.
 
 ## Revisit when
-- A client needs reviewer emails, release rollback, or releases of media, the theme or settings.
+- A client needs reviewer emails, release rollback, or releases of media or settings.
 - A site needs an overview of everything scheduled.
 
 ## History
@@ -219,3 +222,5 @@ Rows 1 to 12 are proven in the editorial plugin (`shade-plugin-editorial`: `test
 - 26 November 2026: the AI changes screen titles a singleton's change with its collection's name, and every link to an
   entry (AI changes, the dashboard, media usage) leads to the collection's own editor when it names one
   (`admin.editorRoute`), else to its form (point 14).
+- 26 November 2026: the website's theme is an entry with drafts and shares this workflow; releases of the theme left
+  *Not now* and *Revisit when* (Consequences).

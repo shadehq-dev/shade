@@ -69,18 +69,21 @@ What changed from the old records:
    - navigation (`website-navigation`) and footer (`website-footer`), singletons: the content the header and footer
      show;
    - posts (`website-posts`): title, slug, date, summary, image, text and SEO (title, description, hidden from search
-     engines), with item pages.
+     engines), with item pages;
+   - the theme (`website-theme`), a hidden singleton: its tokens as a json field the plugin checks (`website:theme`,
+     point 5), edited on the Theme screen.
 
    Their permissions are the collections' own (`collections.website-pages.read`, `.publish`, …). The plugin's other
    actions are `website.pages.design` and `website.pages.build` (who may change what on a page,
-   [0022](0022-what-each-editor-role-may-change.md)), `website.theme.read`, `website.theme.update`,
+   [0022](0022-what-each-editor-role-may-change.md)),
    `website.styles.read`, `website.styles.update`, `website.components.read`, `website.components.manage`,
    `website.embeds.manage`, `website.redirects.read`, `website.redirects.manage`, `website.builds.read` and
    `website.builds.trigger`. The `editor` role gets designing and building pages, the theme's and styles' read, the
-   component library's read, redirects and builds by default; changing the theme, the styles and the library, and
-   raw HTML embeds, are the admins'. The `ai` role gets designing and building pages, the library's read and the
-   styles' read and update. Its `uses` (what its own reader reads, [0008](0008-one-capabilities-declaration.md)) are
-   `content.read`, `media.read` and the read action of each of its five collections.
+   component library's read, redirects and builds by default; changing and publishing the theme, changing the styles
+   and the library, and raw HTML embeds, are the admins'. The `ai` role gets designing and building pages, the
+   library's read and the styles' read and update. Its `uses` (what its own reader reads,
+   [0008](0008-one-capabilities-declaration.md)) are `content.read`, `media.read` and the read action of each of its
+   six collections.
 3. **The layout.** There is no separate "Globals" concept. The site's headers and footers are trees in the collection
    `website-parts`, built in the visual editor like a page and published like one, on their own Header and footer
    screen.
@@ -119,8 +122,13 @@ What changed from the old records:
    - Item pages of a plugin's collection leave the site while that plugin is off: their templates are skipped, so a
      build never trips over a collection it may not read ([0007](0007-trusted-and-untrusted-plugins.md)).
    - Core keeps the item paths of any collection through the paths registry (point 14).
-5. **The theme.** The theme is a set of tokens (palette, type scale, spacing, radius, container width), kept in the
-   plugin's own table. They are the default variables of the site's styles ([0015](0015-styles-and-interactions.md)):
+5. **The theme.** The theme is a set of tokens (palette, type scale, spacing, radius, container width), kept as the
+   `website-theme` entry (point 2), so it has drafts, versions, a history and a publish like any entry
+   ([0012](0012-drafts-schedules-reviews-and-releases.md)); `ThemeTokens` stays the guard against injection in the
+   field check, and its save and publish checks want each web font to be a WOFF2 file and the consent banner's
+   colours to keep their contrast with the styles. A theme publish runs after core locks the entry's row and takes the
+   styles' row shared first, while a styles save reads the published theme, so the two never both pass a contrast
+   check the other breaks. They are the default variables of the site's styles ([0015](0015-styles-and-interactions.md)):
    "variables first, classes on top". The Theme screen (admins) changes them, and previews the home page on the site's
    edit route (the canvas, [0021](0021-editing-over-the-real-frontend.md)): it sends the canvas the page's tree and, as
    the `styles` message, the web fonts, the theme's CSS and the site's styles compiled with the unsaved tokens as their
@@ -206,7 +214,9 @@ What changed from the old records:
     `/pages/by-slug`, `/preview`, `/canvas` (a draft with its tree for the editor's canvas), `/layout`, `/redirects`,
     `/theme.css` and `/styles.css`. Its keys of the site data (`GET /api/v1/content/site`) are `theme`, `fontFaces`,
     `navigation`, `footer` and `links`; core's site data types the last three and passes the theme's keys as the plugin
-    gives them. A published page gives its tree (`PublishedPage.tree`), its own field values (`PublishedPage.entry`),
+    gives them. The theme in the site data, `/theme.css`, SHADE's own link page, the social image and the styles a
+    publish compiles is the theme's published version (the plugin's defaults before its first publish); the Theme
+    screen, the visual editor and its canvas show the draft. A published page gives its tree (`PublishedPage.tree`), its own field values (`PublishedPage.entry`),
     the components it uses (`PublishedPage.components`) and its header and footer. These shapes (`PublishedPage`,
     `PublishedPart`, `PublishedLayout`, `PublishedComponent`, and `PublishedTheme` for the theme's keys) are
     `@shadestack/render`'s, beside the renderer that reads them: the plugin gives them and every frontend reads them,
@@ -230,11 +240,15 @@ What changed from the old records:
     publishes that page (point 6). A node edit given the version from `website_get_page` is refused when the draft
     changed since. A node edit with `dryRun` runs every check a save runs, in a transaction rolled back after them, and
     saves nothing. `website_check_publish` gives what publishing the saved draft would say (the accessibility check's
-    errors and warnings, and the search engine warnings of point 7) and publishes nothing. The theme has no tool: it has no draft, so a change to it would be live
-    at once.
+    errors and warnings, and the search engine warnings of point 7) and publishes nothing. The theme has a draft now
+    (point 5), so the AI may read it and save a draft of it that a person publishes (`access.ai` read and update on
+    `website-theme`); its tools are to be built.
 12. **Its admin parts**: the visual editor (full screen, for a page, a component, or a header or footer), the Theme,
     Styles, Components, Header and footer, Redirects and Builds screens under its sidebar group "Site", dashboard
-    widgets (pages, the site's builds) and the editor and accessibility panels beside a page.
+    widgets (pages, the site's builds) and the editor and accessibility panels beside a page. The Theme screen is the
+    theme entry's editor (`admin.editorRoute`, the collection hidden from the sidebar's list): it saves a draft,
+    publishes it, opens its history and holds the editorial plugin's slot for an entry's actions (schedule, release),
+    and a save from a stale version is a CONFLICT with *Reload the theme*.
 13. **The visual editor** is the plugin's (editor plan, track C): C1 canvas and transport over the real frontend
     ([0021](0021-editing-over-the-real-frontend.md)), C2 structure, C3 style panel, C4 data and logic, C5 components as
     data, C6 roles and locks enforced by the API ([0022](0022-what-each-editor-role-may-change.md)), C7 interactions,
@@ -544,3 +558,6 @@ listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 - 26 November 2026: a search engine lint beside the accessibility check, warnings only and never stored (points 7 and
   11).
 - 26 November 2026: a generated social image for a published page without one (point 10).
+- 26 November 2026: the theme is the `website-theme` entry, with drafts, history and a publish; `website.theme.read`
+  and `.update` gave way to the collection's own actions, and its readers read the published version (points 2, 5, 10,
+  11 and 12).
