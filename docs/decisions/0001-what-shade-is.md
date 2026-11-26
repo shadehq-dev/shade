@@ -115,7 +115,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
 9. **The wording rule** (old 0074, Dimitri), for the admin, emails, the docs, the README, `AGENTS.md`, code comments and
    these records:
    - SHADE gets no category word. Never "CMS", "platform", "engine" or "headless platform" for SHADE itself. Say what it
-     does: it is the system your website, shop and bookings run on, and that stays yours.
+     does: it is the system your business or organisation runs on, and that stays yours.
    - "Self-hosted" goes in its own sentence ("SHADE is self-hosted."), never as an adjective in front of a category.
    - The full name appears at most once per page.
    - The voice of point 24: mixed sentence lengths, paragraphs for
