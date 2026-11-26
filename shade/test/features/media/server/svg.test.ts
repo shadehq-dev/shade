@@ -274,6 +274,14 @@ const HOSTILE: [string, string | Uint8Array, SvgRefusal][] = [
   ['expression()', svg('<rect style="width: expression(alert(1))"/>'), 'style'],
   ['-moz-binding', svg('<style>.a { -moz-binding: url(#x) }</style>'), 'style'],
   ['an unclosed CSS comment', svg('<style>/* x</style>'), 'style'],
+  // A file that stops, or has nothing where something is expected.
+  ['an XML declaration cut off after its name', '<?xml', 'instruction'],
+  ['an instruction without a name', `<? ?>${svg('')}`, 'instruction'],
+  ['CDATA before the root', `<![CDATA[x]]>${svg('')}`, 'malformed'],
+  ['a <! that is no comment, CDATA or declaration', `<!x>${svg('')}`, 'malformed'],
+  ['an end tag cut off at the end of the file', `<svg ${NS} viewBox="0 0 1 1"></svg`, 'malformed'],
+  ['an empty file', '', 'notSvg'],
+  ['a file of one comment', '<!-- nothing here -->', 'notSvg'],
   // Size.
   ['no width, height or viewBox', `<svg ${NS}/>`, 'size'],
   ['a width in percent without a viewBox', `<svg ${NS} width="100%" height="100%"/>`, 'size'],
