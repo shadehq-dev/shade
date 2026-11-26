@@ -16,8 +16,12 @@ describe('the database address', () => {
 describe('parseCreateAdminArgs', () => {
   it('parses email, name and --password-stdin', () => {
     expect(parseCreateAdminArgs(['--email', ' Ann@Example.com ', '--name', 'Ann', '--password-stdin']))
-      .toEqual({ email: 'Ann@Example.com', name: 'Ann', passwordStdin: true })
+      .toEqual({ email: 'Ann@Example.com', name: 'Ann', passwordStdin: true, json: false })
     expect(parseCreateAdminArgs(['--email', 'a@example.org', '--name', 'A']).passwordStdin).toBe(false)
+  })
+
+  it('takes --json, for a script that reads the admin made', () => {
+    expect(parseCreateAdminArgs(['--email', 'a@example.org', '--name', 'A', '--password-stdin', '--json']).json).toBe(true)
   })
 
   it.each([
@@ -30,8 +34,8 @@ describe('parseCreateAdminArgs', () => {
   })
 
   it('leaves a missing email or name to be asked for on a terminal', () => {
-    expect(parseCreateAdminArgs([], { interactive: true })).toEqual({ passwordStdin: false })
-    expect(parseCreateAdminArgs(['--name', 'Ann'], { interactive: true })).toEqual({ name: 'Ann', passwordStdin: false })
+    expect(parseCreateAdminArgs([], { interactive: true })).toEqual({ passwordStdin: false, json: false })
+    expect(parseCreateAdminArgs(['--name', 'Ann'], { interactive: true })).toEqual({ name: 'Ann', passwordStdin: false, json: false })
     // A piped password means no terminal to ask on.
     expect(() => parseCreateAdminArgs(['--password-stdin'], { interactive: true })).toThrow(/required/)
   })

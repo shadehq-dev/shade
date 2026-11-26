@@ -1,5 +1,5 @@
 import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
@@ -17,6 +17,7 @@ export const plugins = pgTable('plugins', {
   updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })
+markSecret(plugins, ['secrets'])
 
 /**
  * What an uninstall deleted (decision 0007: uninstall takes a backup first): the plugin's settings without

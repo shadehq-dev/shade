@@ -4,14 +4,15 @@
  * and local tools such as Shade Desk.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/create-token.mjs`):
- *   create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout)
+ *   create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout | --json)
  *     [--expires <date>]             when it stops working (ISO 8601); required for automation, else never
  *     [--grant <collection>=read|write …]   data tokens: the collections it may reach
  *     [--action <action> …]          automation tokens: what it may do, of the member's own actions
  *
  * The token is shown once and never again, so it goes where it was asked to: a new file readable by its owner only
- * (`--out`, never over an existing file), or stdout (`--stdout`) for a script that captures it. Without either nothing
- * is made. The token is made by core's own service with its checks: an MCP token only for an `ai` member, an automation
+ * (`--out`, never over an existing file), stdout (`--stdout`) for a script that captures it, or one JSON object on
+ * stdout (`--json`): `{ id, token, prefix, kind, name, member: { id, email }, expiresAt }`, the token only there. Without
+ * one of them nothing is made. The log goes to stderr, so stdout holds the token only. The token is made by core's own service with its checks: an MCP token only for an `ai` member, an automation
  * token as the member it belongs to (with the member's own actions and the actions automation may never hold).
  * The installed plugins are loaded first, as `export` loads them, so a plugin's actions and collections can be given.
  * Audited `tokens.manage`, via the console.
@@ -23,7 +24,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { eq } from 'drizzle-orm'
-import { createApiToken, isShadeError, type ServiceContext } from '@shadestack/core/services'
+import { configureLog, createApiToken, isShadeError, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { teamMembers } from '@shadestack/core/tables'
 import { CreateApiTokenInput, type Actor } from '@shadestack/core/schema'
@@ -32,7 +33,7 @@ import { loadEnvFiles } from '../env-file.ts'
 import { CONSOLE_ACTOR, consoleContext } from './context.ts'
 import { loadConsolePlugins } from './plugins.ts'
 
-const USAGE = 'usage: create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout) [--expires <date>] [--grant <collection>=read|write] [--action <action>]'
+const USAGE = 'usage: create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout | --json) [--expires <date>] [--grant <collection>=read|write] [--action <action>]'
 
 /** The kinds the console makes: core's, without `program` (a program's token comes with its approval). */
 const KINDS = CreateApiTokenInput.shape.kind.options
@@ -44,8 +45,8 @@ export interface CreateTokenArgs {
   expiresAt: string | null
   grants: Record<string, 'read' | 'write'>
   actions: string[]
-  /** Where the token goes: a new file, or stdout. */
-  to: { file: string } | 'stdout'
+  /** Where the token goes: a new file, stdout, or stdout in one JSON object. */
+  to: { file: string } | 'stdout' | 'json'
 }
 
 /** Parses the arguments; the values are checked again by the service. */
@@ -62,7 +63,8 @@ export function parseCreateTokenArgs(argv: string[]): CreateTokenArgs {
         grant: { type: 'string', multiple: true },
         action: { type: 'string', multiple: true },
         out: { type: 'string' },
-        stdout: { type: 'boolean', default: false }
+        stdout: { type: 'boolean', default: false },
+        json: { type: 'boolean', default: false }
       },
       strict: true,
       allowPositionals: false
@@ -75,7 +77,7 @@ export function parseCreateTokenArgs(argv: string[]): CreateTokenArgs {
   if (!email || !name || !values.kind) throw new Error(`--email, --kind and --name are required\n${USAGE}`)
   const kind = KINDS.find(known => known === values.kind)
   if (!kind) throw new Error(`--kind must be one of ${KINDS.join(', ')}, not "${values.kind}"\n${USAGE}`)
-  if (!!values.out === values.stdout) throw new Error(`Say where the token goes: --out <file> or --stdout (it is shown once)\n${USAGE}`)
+  if ([!!values.out, values.stdout, values.json].filter(Boolean).length !== 1) throw new Error(`Say where the token goes, once: --out <file>, --stdout or --json (it is shown once)\n${USAGE}`)
   let expiresAt: string | null = null
   if (values.expires) {
     const at = new Date(values.expires)
@@ -88,7 +90,7 @@ export function parseCreateTokenArgs(argv: string[]): CreateTokenArgs {
     if (!collection || (access !== 'read' && access !== 'write')) throw new Error(`--grant is <collection>=read or <collection>=write, not "${grant}"`)
     grants[collection] = access
   }
-  return { email, kind, name, expiresAt, grants, actions: values.action ?? [], to: values.out ? { file: values.out } : 'stdout' }
+  return { email, kind, name, expiresAt, grants, actions: values.action ?? [], to: values.out ? { file: values.out } : values.json ? 'json' : 'stdout' }
 }
 
 /** A team member as the command needs them: to find the token's owner and, for automation, act as them. */
@@ -105,7 +107,7 @@ export interface CreateTokenDeps {
   plugins: () => Promise<{ leftOut: string[] }>
   member: (email: string) => Promise<Member | null>
   /** Core's `createApiToken`, as `actor`. */
-  create: (actor: Actor, input: CreateApiTokenInput) => Promise<{ raw: string, prefix: string }>
+  create: (actor: Actor, input: CreateApiTokenInput) => Promise<{ id: string, raw: string, prefix: string }>
   /** Writes a new file readable by its owner only; throws when it exists. */
   writeSecret: (file: string, text: string) => void
   out: (line: string) => void
@@ -135,7 +137,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
   const actor: Actor = args.kind === 'automation'
     ? { id: member.id, role: member.role, name: member.name, ...(member.role === 'editor' && member.customRole ? { customRole: member.customRole } : {}) }
     : CONSOLE_ACTOR
-  let made: { raw: string, prefix: string }
+  let made: { id: string, raw: string, prefix: string }
   try {
     made = await deps.create(actor, {
       name: args.name,
@@ -153,6 +155,10 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
   }
   if (args.to === 'stdout') {
     deps.out(made.raw)
+    return 0
+  }
+  if (args.to === 'json') {
+    deps.out(JSON.stringify({ id: made.id, token: made.raw, prefix: made.prefix, kind: args.kind, name: args.name, member: { id: member.id, email: member.email }, expiresAt: args.expiresAt }))
     return 0
   }
   try {
@@ -176,7 +182,7 @@ export function databaseDeps(db: ServiceContext['db'], plugins: CreateTokenDeps[
     },
     create: async (actor, input) => {
       const { raw, token } = await createApiToken(consoleContext(db, 'create-token', actor), input)
-      return { raw, prefix: token.prefix }
+      return { id: token.id, raw, prefix: token.prefix }
     },
     // Readable by its owner only (on Linux and macOS; on Windows its folder's access rules apply), never over a file.
     writeSecret: (file, text) => writeFileSync(file, text, { mode: 0o600, flag: 'wx' }),
@@ -186,6 +192,8 @@ export function databaseDeps(db: ServiceContext['db'], plugins: CreateTokenDeps[
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
+  // The plugins' loading logs; stdout holds the token only.
+  configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 1 })
   try {

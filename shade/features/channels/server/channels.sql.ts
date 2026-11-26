@@ -1,4 +1,5 @@
 import { index, integer, jsonb, boolean, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { markSecret } from '../../../kernel/db/columns.ts'
 
 /**
  * The team's chats an admin sends plugins' messages to (decision 0056; the Channels screen): each with its transport,
@@ -21,6 +22,7 @@ export const channels = pgTable('channels', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
+markSecret(channels, ['secretSealed'])
 
 /**
  * The delivery log: one message sent to one channel, its tries and how the last went. Its id is the webhook's

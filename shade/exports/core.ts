@@ -616,7 +616,9 @@ export {
 export { burst, getAlertRules, listAlerts, registerAlertRule, updateAlertRules } from '../features/errors/server/alerts.ts'
 export {
   backgroundWorkStatus,
+  lastWorkerHeartbeat,
   reportMissingWorker,
+  WORKER_MISSING_AFTER_MS,
   WORKER_HEARTBEAT_EVERY_MS,
   workerHeartbeatFresh,
   writeWorkerHeartbeat

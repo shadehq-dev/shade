@@ -10,9 +10,10 @@ import { consoleContext } from '../../src/console/context.ts'
 describe('parseCreateMemberArgs', () => {
   it('reads the member', () => {
     expect(parseCreateMemberArgs(['--email', 'a@example.org', '--name', 'Ann', '--role', 'editor', '--custom-role', 'writer', '--password-stdin']))
-      .toEqual({ email: 'a@example.org', name: 'Ann', role: 'editor', customRole: 'writer', passwordStdin: true })
+      .toEqual({ email: 'a@example.org', name: 'Ann', role: 'editor', customRole: 'writer', passwordStdin: true, json: false })
     expect(parseCreateMemberArgs(['--email', 'ai@example.org', '--name', 'Assistant', '--role', 'ai']))
-      .toEqual({ email: 'ai@example.org', name: 'Assistant', role: 'ai', passwordStdin: false })
+      .toEqual({ email: 'ai@example.org', name: 'Assistant', role: 'ai', passwordStdin: false, json: false })
+    expect(parseCreateMemberArgs(['--email', 'ai@example.org', '--name', 'Assistant', '--role', 'ai', '--json']).json).toBe(true)
   })
 
   it.each([
@@ -69,5 +70,16 @@ describe('the create-member command', () => {
     expect(err.at(-1)).toBe('The password is empty')
     // The same email twice is refused by the service.
     expect(await runCreateMember(['--email', 'ed@example.org', '--name', 'Ed', '--role', 'editor', '--password-stdin'], deps())).toBe(1)
+  })
+
+  it('prints the member made as one JSON object with --json, and nothing else on stdout', async () => {
+    expect(await runCreateMember(['--email', 'Ai@Example.org', '--name', 'Assistant', '--role', 'ai', '--json'], deps())).toBe(0)
+    const [member] = await test.db.select().from(teamMembers).where(eq(teamMembers.email, 'ai@example.org'))
+    expect(out).toEqual([JSON.stringify({ id: member!.id, email: 'ai@example.org', role: 'ai' })])
+
+    // Refused: nothing on stdout, the reason on stderr.
+    expect(await runCreateMember(['--email', 'ai@example.org', '--name', 'Assistant', '--role', 'ai', '--json'], deps())).toBe(1)
+    expect(out).toHaveLength(1)
+    expect(err.length).toBeGreaterThan(0)
   })
 })

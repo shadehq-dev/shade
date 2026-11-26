@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
@@ -49,6 +49,7 @@ export const accountSessions = pgTable('account_sessions', {
   index('account_sessions_account_id_idx').on(t.accountId),
   index('account_sessions_expires_at_idx').on(t.expiresAt)
 ])
+markSecret(accountSessions, ['token'])
 
 /** Ways to sign in: `providerId = 'credential'` holds the password hash. */
 export const accountCredentials = pgTable('account_credentials', {
@@ -68,6 +69,7 @@ export const accountCredentials = pgTable('account_credentials', {
 }, t => [
   index('account_credentials_account_id_idx').on(t.accountId)
 ])
+markSecret(accountCredentials, ['accessToken', 'refreshToken', 'idToken', 'password'])
 
 /** One-time values: email confirmation and password reset links. */
 export const accountVerifications = pgTable('account_verifications', {
@@ -80,6 +82,7 @@ export const accountVerifications = pgTable('account_verifications', {
 }, t => [
   index('account_verifications_identifier_idx').on(t.identifier)
 ])
+markSecret(accountVerifications, ['identifier', 'value'])
 
 /**
  * Accounts' roles (decision 0011): which account has which plugin's role, for which scope. Core's own table, so a plugin

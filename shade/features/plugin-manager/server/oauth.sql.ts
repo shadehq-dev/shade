@@ -1,5 +1,5 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
@@ -35,6 +35,7 @@ export const pluginOauthGrants = pgTable('plugin_oauth_grants', {
 }, t => [
   uniqueIndex('plugin_oauth_grants_account_idx').on(t.plugin, t.provider, t.account)
 ])
+markSecret(pluginOauthGrants, ['accessTokenSealed', 'refreshTokenSealed'])
 
 /**
  * Connections started and not yet finished: the `state` sent to the provider, kept only as a keyed hash, bound to
@@ -55,3 +56,4 @@ export const pluginOauthStates = pgTable('plugin_oauth_states', {
 }, t => [
   index('plugin_oauth_states_expires_at_idx').on(t.expiresAt)
 ])
+markSecret(pluginOauthStates, ['stateHash', 'verifierSealed', 'sessionHash'])
