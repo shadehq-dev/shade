@@ -83,6 +83,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
       entryId: row.entryId as string,
       // A singleton has no entry title to speak of: the collection's own label stands in.
       title: (row.title as string | null) || (model.singleton ? model.config.labels.singular : ''),
+      titleFromLabel: !row.title && model.singleton,
       authorId: row.authorId as string | null,
       authorName: names.get(row.authorId as string) ?? '',
       note: row.note as string | null,

@@ -14,6 +14,8 @@ export const AiChange = z.object({
   entryId: Id,
   /** The entry's title (its title field). */
   title: z.string(),
+  /** The title is the collection's plain label (a singleton has no title of its own): the admin shows the label in its own language. */
+  titleFromLabel: z.boolean(),
   authorId: Id.nullable(),
   authorName: z.string().nullable(),
   note: z.string().nullable(),
