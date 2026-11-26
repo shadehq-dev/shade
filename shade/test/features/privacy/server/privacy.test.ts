@@ -82,9 +82,31 @@ describe('personal data per person', () => {
       await seed()
       await expect(erasePersonalData(ctx(), { email: 'ann@example.org' })).rejects.toThrow(/erase failed/)
       const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
-      expect(entry).toMatchObject({ meta: { failed: 'probe.broken', deleted: { 'email-log': 1 } } })
+      expect(entry).toMatchObject({
+        summary: 'Deleted part of the personal data of a person on their request: a source failed',
+        meta: { failed: 'probe.broken', deleted: { 'email-log': 1 } }
+      })
     } finally {
       unregisterPersonalData('probe.broken')
+    }
+  })
+
+  it('says nothing was deleted when the first source fails', async () => {
+    // A source kept outside the database goes first, so its failure stops the erase before anything is deleted.
+    registerPersonalData({ key: 'probe.outside', label: 'x', outsideDatabase: true, find: async () => [], erase: async () => {
+      throw new Error('The program is stopped')
+    } })
+    try {
+      await seed()
+      await expect(erasePersonalData(ctx(), { email: 'ann@example.org' })).rejects.toThrow(/stopped/)
+      const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
+      expect(entry).toMatchObject({
+        summary: 'Deleted no personal data of a person on their request: a source failed',
+        meta: { failed: 'probe.outside', deleted: {} }
+      })
+      expect(await test.db.$count(tables.emailLog)).toBe(2)
+    } finally {
+      unregisterPersonalData('probe.outside')
     }
   })
 

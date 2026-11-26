@@ -333,11 +333,13 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
       }
     }
   } catch (error) {
-    // What went before the failure is gone for good: the audit log says so, and which source failed.
+    // What went before the failure is gone for good: the audit log says so (or that nothing went), and which source
+    // failed.
+    const what = Object.keys(result.deleted).length ? 'part of the personal data' : 'no personal data'
     await recordAudit(ctx.db, ctx, {
       action: 'privacy.erase',
       targetType: 'person',
-      summary: 'Deleted part of the personal data of a person on their request: a source failed',
+      summary: `Deleted ${what} of a person on their request: a source failed`,
       meta: { ...result, failed: current ?? null }
     })
     throw error

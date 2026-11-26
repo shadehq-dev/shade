@@ -8,6 +8,9 @@ import { createServer, type Server } from 'node:http'
  * program's log says what SHADE's content API (at `apiUrl`) answered that token, as a running program calling it would
  * see.
  */
+/** How long a stop takes to answer: the real host waits for the container to stop, up to `docker stop`'s 10 seconds. */
+const STOP_WAIT_MS = 1500
+
 export function startFakeHost(token: string, apiUrl: string): Promise<{ server: Server, url: string }> {
   const programs = new Map<string, { name: string, status: string, desired: string, isolation: string, restarts: number }>()
   /** Each started program's token on SHADE's API, by name: kept here, never in an answer. */
@@ -47,7 +50,9 @@ export function startFakeHost(token: string, apiUrl: string): Promise<{ server: 
       return json(202, { program })
     }
     if (action === '/stop') {
+      // As shade-programs does: the program is stopped in its list at once, and the answer waits for `docker stop`.
       Object.assign(program, { status: 'stopped', desired: 'stopped' })
+      await new Promise(resolve => setTimeout(resolve, STOP_WAIT_MS))
       return json(200, { program })
     }
     if (action === '/logs') {
