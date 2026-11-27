@@ -62,6 +62,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/kept-data.ts`: the personal data source `programs` (label
   `privacy.kinds.programs`): every approved program with `personalData`, asked through `ctx.programHost.personalData` with
   `{ email }` (`kept: person`) or `{ accountIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
+  the host asks the program at `POST /.well-known/shade/personal-data/find` (`{ records }`) and `…/erase`
+  (`{ deleted }`), called only by the host;
   a program that cannot answer fails the lookup or the erase (`programs.errors.personalDataNoHost` without a host).
   It is `outsideDatabase` (`features/privacy`): `erasePersonalData` erases such sources first, outside any
   transaction, then what is kept by account id, then the other sources, so a failing program stops the erase before
@@ -82,7 +84,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   in `bootstrap/runtime.ts` (`runtime.programHost`) and put on every context (`http/context.ts`). Its settings,
   `SHADE_PROGRAMS_URL` (http or https) and `SHADE_PROGRAMS_TOKEN` (at least 32 characters), both or neither, are read
   only in `apps/api/src/config.ts` (`config.programHost`); `.env.example` and `deploy/compose.yml` pass them to every
-  container role.
+  container role. The host gives a started container the program's token as `SHADE_TOKEN` and SHADE's API address as
+  `SHADE_API_URL`, as environment variables passed to `docker run` by name only, never on a command line.
 - `shade/features/programs/server/alerts.ts`: the security alert rule `programs` (`programs.approve`,
   `programs.revoke`).
 - `shade/features/programs/server/programs.sql.ts`: `programs` (name pk, description, declaration jsonb,
