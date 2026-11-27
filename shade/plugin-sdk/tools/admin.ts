@@ -106,6 +106,19 @@ async function tailwindCss(files: string[]): Promise<string> {
 }
 
 /**
+ * What keeps a plugin's admin screens from starting with the admin's top bar (decision 0012 point 16): a page (other
+ * than a full-screen one, which brings its own header) without `AdminTopBar`, and any file that draws Nuxt UI's navbar
+ * itself, which would lose where the screen is, search, what waits and the site. `sources` are the plugin's admin
+ * files by path.
+ */
+export function topBarProblems(pages: readonly { file: string, fullScreen?: boolean }[], sources: Readonly<Record<string, string>>): string[] {
+  const own = Object.entries(sources).filter(([, text]) => text.includes('<UDashboardNavbar')).map(([path]) => `${path} draws UDashboardNavbar itself`)
+  const missing = pages.filter(page => !page.fullScreen && sources[page.file] !== undefined && !sources[page.file]!.includes('<AdminTopBar'))
+    .map(page => `${page.file} has no AdminTopBar`)
+  return [...own, ...missing]
+}
+
+/**
  * Compiles the admin pages of the plugin `name` in `dir` (`admin.pages[].file`, relative to it), and its other screen
  * parts the same way (widgets, panels, settings sections: `adminFilesOf`, decision 0012). Returns the package files:
  * one module per page (at `adminModulePath(file)`), the chunks they share, and the stylesheet (ADMIN_STYLE_PATH).

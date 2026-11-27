@@ -22,7 +22,6 @@
     "sends": "List mail in the last 24 hours",
     "cap": "of at most {cap} in 24 hours",
     "objections": "No erased person's objection to list mail is kept. | 1 erased person's objection to list mail is kept, as a keyed hash of the address only. | {shown} erased people's objections to list mail are kept, as keyed hashes of the addresses only.",
-    "back": "All lists",
     "allStatuses": "Every status",
     "statusHeader": "Status",
     "status": {

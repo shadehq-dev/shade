@@ -42,7 +42,7 @@ const columns = computed<TableColumn<BulkListView>[]>(() => [
 <template>
   <UDashboardPanel id="email-lists">
     <template #header>
-      <AdminTopBar :title="t('email.title')" />
+      <AdminTopBar :title="t('email.title')" :parent="null" />
       <EmailTabs />
     </template>
 

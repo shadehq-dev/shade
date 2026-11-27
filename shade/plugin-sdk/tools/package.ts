@@ -14,7 +14,7 @@ import type { ShadePlugin } from '../../kernel/plugins/define.ts'
 import { requiredPlugins } from '../../kernel/plugins/requires.ts'
 import { folderProblems, validatePlugin } from '../../kernel/plugins/loader.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
-import { compileAdminPages } from './admin.ts'
+import { compileAdminPages, topBarProblems } from './admin.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
@@ -225,6 +225,10 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...adminSources })
   if (testImports.length) {
     throw new Error(`Plugin "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a plugin's context); use it in *.test.ts files and e2e/ only.`)
+  }
+  const barProblems = topBarProblems(plugin.admin?.pages ?? [], adminSources)
+  if (barProblems.length) {
+    throw new Error(`Plugin "${plugin.name}"'s admin pages must start with the admin's top bar, <AdminTopBar :title="…"> in the panel's header (its own buttons in the bar's right slot): ${barProblems.join('; ')}.`)
   }
   for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   const notice = experimentalNoticeOf(plugin, options.contract ?? SDK_CONTRACT)

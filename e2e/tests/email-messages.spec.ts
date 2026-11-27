@@ -12,11 +12,15 @@ test('edits an email\'s wording, previews it, sends a test and resets it to the 
   await page.goto('/email')
   await page.getByTestId('email-tabs').getByRole('link', { name: 'Messages' }).click()
   await expect(page).toHaveURL(/\/email\/messages$/)
+  // A tab beside its siblings goes back to none of them; an email goes back to the messages.
+  const crumbs = page.getByRole('navigation', { name: 'Where you are' })
+  await expect(crumbs.getByRole('link')).toHaveCount(0)
   for (const group of ['Team', 'Accounts', 'Alerts']) await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible()
   await expectAccessible(page)
 
   await page.getByTestId('email-messages-team').getByRole('link', { name: /Invitation/ }).click()
   await expect(page).toHaveURL(/\/email\/messages\/team\.invite$/)
+  await expect(crumbs.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/email/messages')
   await expect(page.getByTestId('email-message-state')).toHaveText('Default text')
   const subject = page.getByLabel('Subject', { exact: true })
   const body = page.getByLabel('Text', { exact: true })

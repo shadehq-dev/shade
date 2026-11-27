@@ -22,7 +22,6 @@
     "sends": "Lijstmail in de afgelopen 24 uur",
     "cap": "van maximaal {cap} per 24 uur",
     "objections": "Er wordt geen bezwaar van een gewist persoon tegen lijstmail bewaard. | Van 1 gewist persoon wordt het bezwaar tegen lijstmail bewaard, alleen als hash van het adres met een geheime sleutel. | Van {shown} gewiste personen wordt het bezwaar tegen lijstmail bewaard, alleen als hashes van de adressen met een geheime sleutel.",
-    "back": "Alle lijsten",
     "allStatuses": "Elke status",
     "statusHeader": "Status",
     "status": {

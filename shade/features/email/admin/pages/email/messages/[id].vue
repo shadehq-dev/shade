@@ -133,7 +133,7 @@ async function reload() {
 <template>
   <UDashboardPanel id="email-message">
     <template #header>
-      <AdminTopBar :title="title">
+      <AdminTopBar :title="title" :parent="{ label: t('email.tabs.messages'), to: '/email/messages' }">
         <template #right>
           <UButton
             v-if="template"

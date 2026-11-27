@@ -241,6 +241,8 @@ export function inSettingsArea(path: string, settingsGroups: readonly SettingsNa
     || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
 }
 
+const PLUGINS_SCREEN = '/plugins'
+
 /**
  * The place of a path in the navigation: the link that leads to it or to the screen it is under (the longest that
  * fits), with the name of the section, group or settings group that link is in. Home has none.
@@ -255,7 +257,9 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
       else if (item.children?.length) walk(item.children, String(item.label))
       else {
         const to = typeof item.to === 'string' ? item.to.split('#')[0]! : ''
-        if (to && to !== '/' && to.length > length && (path === to || path.startsWith(`${to}/`))) {
+        // A plugin's own pages (/plugins/<name>/…) are not items of core's Plugins screen (/plugins).
+        const above = path.startsWith(`${to}/`) && to !== PLUGINS_SCREEN
+        if (to && to !== '/' && to.length > length && (path === to || above)) {
           length = to.length
           found = { ...(current ? { place: current } : {}), screen: { label: String(item.label), to } }
         }
@@ -265,4 +269,29 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
   walk(nav.work, undefined)
   walk(nav.settingsMenu, undefined)
   return found
+}
+
+/** A screen to go back to, by its label and address. */
+export type AdminScreen = NonNullable<AdminPlace['screen']>
+
+/**
+ * What a screen's top bar shows: its place, and the screen above it to go back to. A screen may name that screen
+ * itself (`declared`), when its address doesn't say it (an import of a collection, a tab's item), or `null` for none
+ * (a tab beside its siblings); its place is then the place of the screen it names.
+ */
+export function topBarOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu'>, declared?: AdminScreen | null): { place?: string, parent?: AdminScreen } {
+  const found = placeOf(declared ? declared.to : path, nav)
+  const parent = declared === undefined ? (found.screen && found.screen.to !== path ? found.screen : undefined) : declared ?? undefined
+  return { ...(found.place ? { place: found.place } : {}), ...(parent ? { parent } : {}) }
+}
+
+/** The site's address as a link, only over http or https. */
+export function siteLink(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? value : undefined
+  } catch {
+    return undefined
+  }
 }

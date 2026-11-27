@@ -67,6 +67,8 @@ provide(ADMIN_NAV, nav)
 const workLinks = computed(() => nav.value.work)
 const settingsLinks = computed(() => nav.value.settingsMenu)
 const footLinks = computed(() => nav.value.foot)
+/** On a phone the top bar has no room for the site link, so the menu's foot has it. */
+const siteUrl = useSiteLink()
 const groups = computed(() => nav.value.search)
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
@@ -214,6 +216,20 @@ const openGroups = computed<string[]>({
             orientation="vertical"
             tooltip
             data-testid="sidebar-foot"
+          />
+          <UButton
+            v-if="siteUrl"
+            :to="siteUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            icon="i-lucide-external-link"
+            :label="t('app.topBar.viewSite')"
+            :aria-label="t('app.topBar.viewSiteNewTab')"
+            color="neutral"
+            variant="ghost"
+            block
+            class="justify-start sm:hidden"
+            data-testid="sidebar-view-site"
           />
           <TeamMemberMenu :collapsed="collapsed" />
         </div>
