@@ -117,7 +117,7 @@ only because the email service checked no permission. Plugins had their own acto
     - It replaces an editor's defaults: an editor with a custom role has exactly its actions. Admins, AI accounts,
       plugins, the system and services cannot get one.
     - It may hold every registered action except those of class `admin` (the team, roles, tokens, audit, errors,
-      plugins, features, maintenance, services, changing settings, private records, giving users' roles, backups'
+      plugins, features, maintenance, services, changing settings, private records, giving account roles, backups'
       download, the instance export and core's own email). It may read settings, never the records behind private
       reads. The Roles service refuses admin actions when a role is written, and `decide()` refuses them whatever the
       stored row lists.
@@ -153,7 +153,7 @@ only because the email service checked no permission. Plugins had their own acto
 15. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0003](0003-the-code-and-the-api.md)). Its safety comes from these checks, not from a process: deny by default,
     drafts only, and the AI's ceiling (classes `admin` and `never-ai`), which no tool may use and no grant gives the
-    `ai` role: plugins, releases, uploading and deleting media, settings, private records, `users.roles` (user roles),
+    `ai` role: plugins, releases, uploading and deleting media, settings, private records, `accounts.roles` (account roles),
     the team, tokens, the audit and error logs, rebuilds, and publishing or deleting any collection's entries, a
     plugin's included. A collection whose `access` gives the AI publishing or deleting is refused when registered. The
     AI cannot draft the site's header and footer: the website plugin gives it read only.
