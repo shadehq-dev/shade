@@ -1,10 +1,10 @@
-# Kernel: error messages, Redis behind the ports, logs, traces, metrics, circuit breakers and names
+# Kernel: error messages, permissions, Redis behind the ports, logs, traces, metrics, circuit breakers and names
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0003 point 19, decision 0007 points 2, 3, 6 and 13
-and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of decision 0013 points 10,
-12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
+`kernel/db/migrations/README.md`; this page holds what decision 0003 point 19, decision 0010 (permissions), decision
+0007 points 2, 3, 6 and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
+decision 0013 points 10, 12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
 
 ## Error messages by key (decision 0003 point 19)
 
@@ -30,6 +30,45 @@ and decision 0018 points 11 and 13 decide, as built, the numbers of the backgrou
   sandbox bridge's answers to a plugin's code stay sentences.
 - **Tests.** `apps/admin/test/checks/messages.test.ts` (every error key the API sends in English and Dutch; no fixed
   sentence without its key), `shade/plugin-sdk/test/tools/texts.test.ts`, `apps/api/test/http/errors.test.ts`.
+
+## Permissions (decision 0010)
+
+Roles, custom roles, plugin roles, groups, member runs and API tokens are in `../features/team/README.md`; field rules
+and entry limits as the entries apply them in `../features/entries/README.md`; account roles in
+`../features/accounts/README.md`. What the kernel itself holds:
+
+- **Principals and roles (points 1 and 12).** `shade/kernel/actor.ts`: `TeamRole` (`admin`, `editor`, `ai`, the
+  database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
+  team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
+  holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
+- **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
+  action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
+  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
+  collection's classes come from its verb (publish and delete are `never-ai`) and its definition's `classes`; a
+  plugin's from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
+  (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
+  member's role.
+- **Steps (point 4).** `CORE_STEPS` (`kernel/actions.ts`, `isStep`): `team.sign-in` (never the AI),
+  `team.sign-in.without-provider` (admins), `content.preview.make` (a person signed in, never the AI or a token),
+  `ai.changes.revert` and `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
+- **One decision (point 7).** `decide(actor, action, target?)` in `kernel/permissions.ts` answers `allowed` or a
+  `Refusal`, checked in order: `switched-off` (`isAvailable`, `kernel/plugins/switch.ts`), `ceiling`, `not-granted`,
+  `condition`. `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson`
+  refuse the system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
+  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
+  `explainPermission`.
+- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind), `dataTokenActions(grants)` and
+  `isDataTokenCollection` (no collection that is `linkable`, the site's pages, for a data token) in `permissions.ts`.
+- **Conditions (points 2, 8, 18 and 19).** `fieldRulesOf`, `entryLimitOf`, `roleView` and `roleGrants` in
+  `permissions.ts`; the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`, experimental) returns the
+  `entries` condition as a filter for a plugin's own tables.
+- **The system (point 16).** `SYSTEM_ACTIONS` (`permissions.ts`: `content.read`, `media.read`, `settings.read`,
+  `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every collection, never
+  writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
+  `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
+  no plugin's (`pluginOfContext` answers null). A new background job adds what it needs to `SYSTEM_ACTIONS` in the
+  same change.
+- **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)
 
@@ -201,6 +240,43 @@ and decision 0018 points 11 and 13 decide, as built, the numbers of the backgrou
   and `{ error: { code: 'UNAVAILABLE', reason: 'open', retryAt } }`. A plugin's open breakers show on its health card
   and never change its badge.
 
+## Long-lived connections of a process (decision 0014 point 13)
+
+- **The declaration (13.1).** The `streams` option of the `network` capability: its type in
+  `kernel/plugins/capabilities/types.ts`, defined in `features/plugin-manager/server/capability-definitions.ts`, schema
+  `NetworkParamsSchema`, each entry a `StreamPattern` (`features/plugin-manager/shared/capabilities.ts`): `network: { streams: ['wss://stream.example.com',
+  'https://events.example.com', 'https://*.example.org'] }`.
+- **Opening one (13.2).** `ctx.connections.open(url, options)`. `Connections` is a port on `ServiceContext`
+  (`kernel/ports.ts`), set only on the context a process's thread makes for the plugin (`withProcessConnections`,
+  `features/plugin-manager/server/connections.ts`). `open` is async and resolves as the first attempt starts; a refusal
+  (FORBIDDEN in `connectionRefusal`'s words, counted in `plugin_refusals` as `capability.network`) throws there. Options:
+  `headers`, `protocols`, and the handlers `open`, `message`, `closed` and `failed`. The connection has `send` (WebSocket
+  only; false when not open) and `close()`.
+  - The address rules: `kernel/connections.ts` calls `checkedAddress` and `nodeSend` of `kernel/outbound.ts`, after the
+    plugin manager's verdict (`connectionVerdict`: declared host and protocol, default port).
+  - The WebSocket client is `ws`, imported in `apps/api` only (`apps/api/src/threads/websocket-client.ts`); the kernel
+    declares the port `WebSocketConnector` and the process thread passes the API's implementation to
+    `withProcessConnections`. It hands `ws` a TLS socket to the checked address (`createConnection`: no lookup of its
+    own), with `followRedirects: false`, `maxPayload` 1 MB and no compression.
+  - A stream is a `GET` read as it comes (`accept-encoding: identity`, status 200). The plugin's headers never include
+    `Host`, `Upgrade`, `Connection` or `Sec-WebSocket-*`. Without the port (the SDK's `runProcessOnce`) only streams open.
+- **Limits (13.3).** For a WebSocket the hold of a megabyte behind reaches the socket's `pause`; 10 seconds behind
+  closes it as `too-slow`, 2 minutes without data as `idle`, each with a `closed` event. The count of 8 is shared by the
+  threads of a plugin's processes on one worker: a `SharedArrayBuffer` with a slot per thread and the total after them,
+  raised by compare and swap only while below 8; the thread factory (`apps/api/src/threads/thread-factory.ts`) frees an
+  ended thread's slot (`freeConnectionSlot`).
+- **Reconnecting (13.4).** `ConnectionManager` in the thread; a refusal at an attempt ends with `failed` and
+  `willReconnect: false`. The thread posts every change of state to the `ProcessSupervisor`, which writes it to
+  `plugin_process_status.connections` (kind, scheme and host only, state, attempts, last error scrubbed); the Plugins
+  page lists them in `PluginProcessesTable.vue`. When the process's signal aborts, the thread closes every connection (a
+  close frame, the socket destroyed a second later) and refuses new ones, also one whose `open` was still checking its
+  address; a terminated thread takes its sockets with it, so a stop needs no more than the process's `stopTimeoutMs`.
+  The metrics registry is the API's, not a thread's, so connections are not counted there.
+- Tests: `shade/test/kernel/connections.test.ts` (refusals, internal and mixed answers, a literal address, a stream,
+  a redirect), `apps/api/test/threads/websocket-client.test.ts` (the checked address, too large, too slow, idle, the
+  hold reaching the socket, local and shared counts, an upgrade answered with a redirect) and
+  `shade/test/features/plugin-manager/server/connections.test.ts` (declared hosts and protocols).
+
 ## Background work: schedules, processes and thread tasks (decision 0013 points 10, 12, 13 and 21)
 
 Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them too:
@@ -282,6 +358,9 @@ of their names, so they are not confused with the worker container role or worke
 
 ## Tests
 
+- `shade/test/kernel/permissions.test.ts` — the classes, ceilings, steps, presets, conditions and the system role;
+  `shade/test/contract/service-access.test.ts` (`service-principals.ts`) — every service against every principal and
+  token kind; `shade/test/kernel/context.test.ts` — `systemContext`.
 - `apps/api/test/http/middleware/request-log.test.ts` — request ids, `traceparent`, nothing personal in any span or log
   record; `shade/test/kernel/scrub.test.ts`; `shade/test/kernel/metrics.test.ts`; `apps/api/test/metrics/server.test.ts`;
   `apps/api/test/config.test.ts`; `apps/api/test/error-reporting/sentry.test.ts`.

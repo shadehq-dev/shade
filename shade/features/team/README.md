@@ -46,7 +46,9 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `admin` class; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
     `TeamMember`, `Actor`, `CreateTeamMemberInput` and `UpdateTeamMemberInput` in `shared/auth.ts`;
   - table: `team_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
-  - service: `server/roles.ts`, which lists, creates, changes and deletes roles (audit `roles.*`);
+  - service: `server/roles.ts`, which lists, creates, changes and deletes roles (audit `roles.create`, `roles.update`,
+    `roles.delete`; a member's role or custom role changed is `team.manage`); creating or changing a role, and
+    changing a member's role, raise the `admins` security alert (`server/alerts.ts`);
     `loadCustomRoles` hands them to the permission check;
   - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts`. `can` checks an
     editor with a custom role against that role's actions only, never one that stays with admins (`CEILINGS.member`,

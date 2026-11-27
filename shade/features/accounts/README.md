@@ -176,7 +176,11 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   `kernel/context.ts`, with the giver's roles read `FOR SHARE`); the admin's `listAccountRoleOptions`, `listAccountRoleGrants`, `giveAccountRole`,
   `takeAccountRole` (`accounts.roles`); `forgetAccountRolesOf` and `accountRolesBackupOf` for uninstalling
   (`features/accounts/server/index.ts`, used by plugin-manager's `turn-off.ts`). `kept-data.ts` registers the
-  personal data `account-roles`.
+  personal data `account-roles`. Giving a default role is VALIDATION `accounts.errors.defaultRole`, and the admin's
+  Roles offer leaves it out. Each change is audited as `accounts.roles` with `change` (`give` or `take`), the role, the
+  scope, `givesRoles` (whether the role gives others, which the `account-roles` alert reads) and who gave it; when an
+  account gives it through a plugin, the plugin is the actor and the giving account is in the entry (decision 0010
+  point 25).
 - `apps/api/src/http/controllers/plugins.ts`: records the account and the route's plugin on the request's context
   (`bindRequestAccount`); the ability check before the handler, 403 ("Your account roles do not allow this"), also
   for an ability it cannot read; `controllers/accounts.ts` and `routes/api.ts`: the admin's routes.
