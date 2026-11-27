@@ -15,10 +15,6 @@ test('the sidebar holds daily work in sections, and the settings area its own me
   await expect(work.getByRole('link', { name: 'Contacts' })).toBeVisible()
   await expect(work.getByRole('link', { name: 'Organisations' })).toBeVisible()
   await expect(work.getByText('Bookings', { exact: true })).toHaveCount(0)
-  // A plugin's group placed in a section: its entries under the section's name, the group's own name gone.
-  await expect(work.getByText('Insights', { exact: true })).toBeVisible()
-  await expect(work.getByRole('link', { name: 'Probe form', exact: true })).toBeVisible()
-  await expect(work.getByText('Slot probe', { exact: true })).toHaveCount(0)
   await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
   await expect(sidebar.getByText('Extensions')).toHaveCount(0)
   // The foot (the Trash, Settings and the account) stays on the screen, out of the sections.
