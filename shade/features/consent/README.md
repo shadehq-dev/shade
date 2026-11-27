@@ -30,7 +30,9 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
 - `consent.askWhen(ctx)` (decision 0017 point 7, batch B3d): beside an exemption, the categories an owner may choose
   to ask for; `askWhen` answers, as the plugin, whether they apply now (refused without both an exemption and
   categories, and both without it). The entry's lines show both.
-- Core: `shade/features/consent/` with `shared/consent.ts` (schemas; its front door is `shared/index.ts`),
+- Core: `shade/features/consent/` with `shared/consent.ts` (schemas, among them `ConsentText` and `GivenConsent`,
+  the consent a plugin's form records, which stay in core when forms are a plugin: decision 0002 points 9.3 and 9.8;
+  its front door is `shared/index.ts`),
   `server/consent.ts` (`activeConsentCategories(ctx)`: the categories of plugins that are on, a plugin with `askWhen`
   only while it asks or when asking fails; `publicConsentCategories(categories, locale, siteDefault)`: each text from
   its plugin's file for the page's language, its primary code, the site's default language or English

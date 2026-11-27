@@ -46,6 +46,10 @@ code.
 | `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 
+`@shadestack/core`'s entry points (`/services`, `/schema`, `/tables` and the others in `shade/package.json`) are named
+lists, never `export *`; names only tests use are in `/testing` (and `/db/testing`), and the full sets core's own
+tests need stay internal (decision 0002 point 11).
+
 The packages for frontends (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, the website editor's packages)
 and the starters are the frontend kit, in its own repository,
 [`shadehq-dev/shade-frontend`](https://github.com/shadehq-dev/shade-frontend) (decision 0016 point 12). SHADE's own

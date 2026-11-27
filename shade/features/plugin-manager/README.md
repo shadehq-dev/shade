@@ -41,7 +41,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
   the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
   `requires` takes, an exact version, `^` or `~`, decision 0012) and `shade/kernel/version.ts`
-  (`SHADE_VERSION`). The SDK plugins import is its own package, `@shadestack/plugin-sdk` (`shade/plugin-sdk/`).
+  (`SHADE_VERSION`). A plugin's session route may declare `personal: true` (decision 0002 point 8): a signed-in
+  team member's session only, never an automation token, as core's `personal` routes (decision 0010 point 14);
+  the loader refuses it on any other route. The forms plugin's CSV export is its first user; file uploads on plugins'
+  public routes are not built. The SDK plugins import is its own package, `@shadestack/plugin-sdk` (`shade/plugin-sdk/`).
   Server packages (decision 0011): `shade/features/plugin-manager/server/packages.ts`
   (`inspectPluginPackage`, `installPluginPackage`, `removePluginPackage`, `listPluginPackages`, `requestRestart`,
   `latestRestartRequest`, `pluginPackagesForStart`, `importedModules`, `unlistedCapabilities`), tables `plugin_packages`
@@ -295,7 +298,20 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   the client secret a secret setting, no parameter SHADE sets itself; trusted plugins only. Tables (`server/oauth.sql.ts`):
   `plugin_oauth_grants` (tokens sealed) and `plugin_oauth_states` (connections started, ten minutes). API
   (`apps/api/src/http/controllers/plugin-oauth.ts`, `/api/plugins/oauth`, session only): `POST
-  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. Tested in
+  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. How the flow
+  holds (decision 0002 point 9.9): PKCE is `S256` only and the verifier is sealed and never leaves the server; the
+  `state` is kept as a keyed hash, bound to the admin's session and team member, taken once and good for ten minutes;
+  the redirect address is `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the
+  configuration, never the request, the same in the authorization request and the code exchange, and the callback
+  leads back only to a path on the admin; every refused callback is one 403 that never says why. SHADE calls the
+  token and revocation endpoints itself, through the kernel's outbound gate, to exactly their origin with no
+  redirect; `oauthFetch` is `pluginFetch` with the bearer token and never follows a redirect to another origin. The
+  new tokens are written only while the row's claim is still this refresh's, so a provider that rotates refresh
+  tokens never sees one twice, even when the lease is lost mid-call; a provider that does not answer is audited once a
+  minute and the call is UNAVAILABLE. Tokens are revoked at the provider (RFC 7009) once an uninstall has committed or
+  an admin disconnects the account, and are never in a backup, an export or an answer, so a plugin needs no
+  `onUninstall` or `onSecretsRotated` for them. Experimental until a second, different plugin uses it; one manual
+  check against Google (read-only) is still to be made before it is called done. Tested in
   `shade/test/kernel/protection/oauth.test.ts`, `shade/test/features/plugin-manager/server/oauth.test.ts` and, end to
   end with the `oauth-probe` fixture and a mock authorization server (`apps/api/test/testing/oauth-server.ts`),
   `apps/api/test/http/controllers/plugin-oauth.test.ts`. No admin screen yet: the first plugin that connects accounts
