@@ -1,0 +1,49 @@
+# The deployment template (`deploy/`)
+
+Where this part of SHADE lives and which tests cover it. Keep it true in the same pull request as the files it
+describes.
+
+How an instance runs from SHADE's one image (decision 0004; its hardening in decision 0018). `compose.yml` is the split
+template: Postgres, Redis and the `admin`, `public` and `worker` container roles. `compose.small.yml` is the small
+profile: one `all` container beside Postgres and Redis, with no scratch database for the restore rehearsal. Both files
+explain their settings in their opening comments; the API's side is in [`apps/api/README.md`](../apps/api/README.md).
+
+## Limits and start-up (decision 0004 points 3, 13.4 and 15.10)
+
+- Postgres and every API container role: `mem_limit: 512m`, `cpus: 1`, `pids_limit: 256` (the shared `x-api` block).
+  The small profile's `all` container: 768 MB.
+- Redis (Valkey): `--maxmemory 64mb` with `noeviction`, the container capped at 128 MB. The volumes have no size limit:
+  disk quotas are the host's.
+- `stop_grace_period: 40s` on every API container, over `SHADE_STOP_GRACE_MS` (30 seconds); `restart: unless-stopped`,
+  which also starts a container again after a restart the admin asked for.
+- `public` and `worker` wait for the admin's health (`depends_on: admin: condition: service_healthy`); on a host that
+  starts them differently they wait for the migrations themselves (`apps/api/README.md`).
+- Rolling updates: Docker Compose recreates each service's containers on `up`, and Coolify, as far as its documentation
+  goes, does not roll a Docker Compose resource, so an update there is a restart of seconds. Rolling updates need more
+  than one `public` behind the proxy, or separate resources per container role (the docs' *Run SHADE*).
+
+## The small-server budget (decision 0004 point 10)
+
+For a server of 1–2 vCPU and 2 GB RAM:
+
+| Process | Approx. memory |
+| --- | --- |
+| The host's own tools (on Coolify: its app, proxy, Postgres and Redis) | from a few MB (plain Docker) to 0.5–1 GB (Coolify) |
+| Postgres for the instance | 100–250 MB |
+| Redis for the instance | `maxmemory` 64 MB, the container capped at 128 MB; its use to be measured |
+| API `admin` and `public`, or one `all` | ~85 MB each; 77–81 MB measured for the bundle; cap with `NODE_OPTIONS=--max-old-space-size` |
+| API `worker` | to be measured; at least as an `admin` process, plus its processes' heaps, at most `SHADE_PROCESSES_MEMORY_MB` together (192 by default); SHADE's server code takes about 30 MB of each process's heap |
+| Each untrusted plugin's workerd process | heap capped at `SANDBOX_MEMORY_MB` (128 by default) (decision 0011) |
+| Site `static` (Caddy) | ~20 MB |
+| Site build on publish | 300–800 MB for a minute; can run in CI instead |
+
+The bundled API measured ~85 MB RSS after 1,500 requests (a Go equivalent: ~20–30 MB); the standalone bundle's working
+set measured 77 MB idle and 81 MB under load (private memory 39 and 76 MB; the earlier one-app Nuxt build 47 and 88 MB
+private).
+
+## Tests
+
+- `test/scripts/deploy-template.test.ts` holds both files' settings (a worker always there, the limits, the hardening).
+- `pnpm deploy:smoke` (`scripts/deploy-smoke.mjs`, `--small` for the small profile; `test/scripts/deploy-smoke.test.ts`)
+  starts the template exactly as an instance would before a release. To be built: stopping an API container under
+  load and checking that no request failed (decision 0004 point 13.4).
