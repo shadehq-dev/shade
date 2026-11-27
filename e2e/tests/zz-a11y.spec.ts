@@ -4,7 +4,7 @@ import { expectAccessible } from '../a11y.ts'
 
 // The admin's main screens (decision 0015). Runs last, so the earlier tests left content on every screen. The website's
 // screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0012).
-const screens = ['/', '/media', '/trash', '/collections/entry-probe-posts', '/team', '/tokens', '/plugins', '/email', '/accounts', '/settings', '/privacy', '/audit', '/errors', '/profile', '/plugins/dev-probe/probe', '/plugin-settings/slot-probe']
+const screens = ['/', '/media', '/trash', '/collections/entry-probe-posts', '/team', '/tokens', '/plugins', '/email', '/accounts', '/settings-home', '/settings', '/privacy', '/audit', '/errors', '/profile', '/plugins/dev-probe/probe', '/plugin-settings/slot-probe']
 
 for (const path of screens) {
   test(`${path} meets WCAG 2.1 AA`, async ({ page }) => {

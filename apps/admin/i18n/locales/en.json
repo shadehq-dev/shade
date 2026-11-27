@@ -149,6 +149,7 @@
       "general": "General",
       "settingsArea": "Settings",
       "backToWork": "Back to work",
+      "allSettings": "All settings",
       "sections": {
         "inbox": "Inbox",
         "content": "Content",
@@ -159,11 +160,11 @@
         "insights": "Insights"
       },
       "groups": {
-        "site": "Site",
-        "team": "Team",
+        "business": "Your business",
+        "team": "Team and access",
         "connections": "Connections",
         "plugins": "Plugins",
-        "records": "Records"
+        "records": "Records and safety"
       },
       "trash": "Trash",
       "menu": "Menu"
@@ -431,6 +432,11 @@
       "closed": "SHADE is closed for maintenance. Only admins can work in it now.",
       "tryAgain": "Try again",
       "signOut": "Sign out"
+    },
+    "settingsHome": {
+      "filter": "Filter settings",
+      "nothing": "No settings match.",
+      "none": "You have no settings to open."
     }
   },
   "api": {

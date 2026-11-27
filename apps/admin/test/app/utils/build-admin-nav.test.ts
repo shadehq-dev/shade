@@ -2,7 +2,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
 import type { NavSection } from '@shadestack/core/collections'
 import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
-import { buildAdminNav, inSettingsArea, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
+import { buildAdminNav, inSettingsArea, SETTINGS_HOME, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
 
 type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
 const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
@@ -19,7 +19,7 @@ const core: AdminNavEntry[] = [
   workEntry('/changes', 'inbox', { inSidebar: false }),
   workEntry('/organisations', 'customers', { order: 20, requires: 'accounts.organisations.read' }),
   workEntry('/contacts', 'customers', { requires: 'private.read' }),
-  settingsEntry('/settings', 'site', { requires: 'settings.read' }),
+  settingsEntry('/settings', 'business', { requires: 'settings.read' }),
   settingsEntry('/team', 'team', { requires: 'team.read', orManagesTeam: true }),
   settingsEntry('/plugins', 'plugins', { requires: 'plugins.manage' }),
   settingsEntry('/audit', 'records', { requires: 'audit.read' })
@@ -113,7 +113,7 @@ describe('the admin’s navigation', () => {
 
   it('pins the Trash and the Settings link to the foot, out of the sections', () => {
     const nav = buildAdminNav(input())
-    expect(nav.foot.map(item => [item.label, item.to])).toEqual([['«nav.trash»', '/trash'], ['«app.nav.settingsArea»', '/settings']])
+    expect(nav.foot.map(item => [item.label, item.to])).toEqual([['«nav.trash»', '/trash'], ['«app.nav.settingsArea»', SETTINGS_HOME]])
     expect(nav.work.some(item => item.to === '/trash')).toBe(false)
     // Nothing in the settings area to open: no Settings link.
     expect(buildAdminNav(input({ can: () => false })).foot.map(item => item.to)).toEqual(['/trash'])
@@ -162,23 +162,34 @@ describe('the admin’s navigation', () => {
     ])
   })
 
-  it('builds the settings menu in its groups’ order, and leads Settings to its first page', () => {
+  it('builds the settings menu in its groups’ order, with All settings, and leads Settings to the settings home', () => {
     const nav = buildAdminNav(input())
-    expect(nav.settingsGroups.map(group => group.group)).toEqual(['site', 'team', 'plugins', 'records'])
-    expect(nav.settingsMenu[0]?.to).toBe('/')
-    expect(nav.settingsMenu.filter(item => item.type === 'label').map(item => item.label)).toEqual(['«app.nav.groups.site»', '«app.nav.groups.team»', '«app.nav.groups.plugins»', '«app.nav.groups.records»'])
-    expect(nav.settingsHome).toBe('/settings')
-    expect(buildAdminNav(input({ can: () => false })).settingsHome).toBeUndefined()
+    expect(nav.settingsGroups.map(group => group.group)).toEqual(['business', 'team', 'plugins', 'records'])
+    expect(nav.settingsMenu.slice(0, 2).map(item => item.to)).toEqual(['/', SETTINGS_HOME])
+    expect(nav.settingsMenu.filter(item => item.type === 'label').map(item => item.label)).toEqual(['«app.nav.groups.business»', '«app.nav.groups.team»', '«app.nav.groups.plugins»', '«app.nav.groups.records»'])
+    expect(nav.settingsHome).toBe(SETTINGS_HOME)
+    expect(nav.foot.find(item => item.label === '«app.nav.settingsArea»')?.to).toBe(SETTINGS_HOME)
+    const none = buildAdminNav(input({ can: () => false }))
+    expect(none.settingsHome).toBeUndefined()
+    expect(none.settingsMenu.some(item => item.to === SETTINGS_HOME)).toBe(false)
+  })
+
+  it('gives the settings home each group’s links as cards, Your business also General’s own sections', () => {
+    const groups = buildAdminNav(input()).settingsGroups
+    expect(groups.find(group => group.group === 'business')?.cards.map(card => card.to)).toEqual(expect.arrayContaining(['/settings', '/settings#languages', '/settings#retention']))
+    expect(groups.find(group => group.group === 'business')?.links.map(link => link.to)).toEqual(['/settings'])
+    const team = groups.find(group => group.group === 'team')!
+    expect(team.cards).toEqual(team.links)
   })
 
   it('searches every screen of both places, the screens reached another way and the site’s settings cards', () => {
     const search = buildAdminNav(input()).search
     const work = search.find(group => group.id === 'work')!.items!.map(item => item.to)
     expect(work).toEqual(expect.arrayContaining(['/', '/ai-changes', '/collections/pages', '/plugins/site-tools/redirects', '/changes', '/contacts', '/trash']))
-    const site = search.find(group => group.id === 'settings-site')!.items!.map(item => item.to)
+    const site = search.find(group => group.id === 'settings-business')!.items!.map(item => item.to)
     expect(site).toEqual(expect.arrayContaining(['/settings', '/settings#retention', '/settings#security-alerts']))
     const reader = buildAdminNav(input({ can: allBut('settings.read') })).search
-    expect(reader.some(group => group.id === 'settings-site')).toBe(false)
+    expect(reader.some(group => group.id === 'settings-business')).toBe(false)
   })
 
   it('closes the phone’s menu when a link is chosen', () => {
@@ -196,7 +207,8 @@ describe('the admin’s navigation', () => {
 describe('the settings area', () => {
   const groups = buildAdminNav(input()).settingsGroups
 
-  it('holds its entries’ screens and those under them, and plugins’ settings and pages', () => {
+  it('holds its home, its entries’ screens and those under them, and plugins’ settings and pages', () => {
+    expect(inSettingsArea(SETTINGS_HOME, groups)).toBe(true)
     expect(inSettingsArea('/team', groups)).toBe(true)
     expect(inSettingsArea('/audit/42', groups)).toBe(true)
     expect(inSettingsArea('/plugin-settings/mailer', groups)).toBe(true)

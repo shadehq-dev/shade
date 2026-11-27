@@ -136,6 +136,8 @@ function checkAdminOptions(check: Check): void {
   if (section !== undefined && !(NAV_SECTIONS as readonly string[]).includes(section)) {
     check.problems.push(`${check.where}: admin.section "${section}" is not one of the sidebar's sections (${NAV_SECTIONS.join(', ')})`)
   }
+  // The Inbox lists what waits, each screen with its count; a collection has no count to show there.
+  if (section === 'inbox') check.problems.push(`${check.where}: admin.section "inbox" is for what waits, with its count: a collection is not listed there`)
 }
 
 /** Indexes and their partial `where`: top-level scalar fields, and values of text, number or on/off. */

@@ -40,7 +40,7 @@ interface AdminNavPlace {
 export type AdminNavEntry = AdminNavPlace & ({ section: NavSection | 'foot', settings?: never } | { settings: SettingsGroup, section?: never })
 
 /** The settings area's groups, in the order its menu shows them. */
-export const SETTINGS_GROUPS = ['site', 'team', 'connections', 'plugins', 'records'] as const
+export const SETTINGS_GROUPS = ['business', 'team', 'connections', 'plugins', 'records'] as const
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** A feature's sidebar entries, typed. */

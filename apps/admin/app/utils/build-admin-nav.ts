@@ -1,4 +1,5 @@
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
+import type { ComputedRef, InjectionKey } from 'vue'
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 import { NAV_SECTIONS, type NavSection } from '@shadestack/core/collections'
@@ -45,8 +46,17 @@ export interface AdminNavInput {
 /** The settings area's groups, each with the links this team member may open, in the menu's order. */
 export interface SettingsNavGroup {
   group: SettingsGroup
+  /** The settings menu's links. */
   links: NavigationMenuItem[]
+  /** The settings home's cards and search's items: the links, and in Your business also General's own sections. */
+  cards: NavigationMenuItem[]
 }
+
+/** The settings home: every settings screen as a card, in the menu's groups, with a filter. */
+export const SETTINGS_HOME = '/settings-home'
+
+/** The navigation the layout builds, for the pages that show part of it (the settings home). */
+export const ADMIN_NAV: InjectionKey<ComputedRef<AdminNav>> = Symbol('admin-nav')
 
 export interface AdminNav {
   /** The main sidebar: Home, each section that holds something under its name, then each plugin's work pages. */
@@ -55,9 +65,9 @@ export interface AdminNav {
   foot: NavigationMenuItem[]
   /** The settings area's groups, empty ones left out. */
   settingsGroups: SettingsNavGroup[]
-  /** The settings area's menu: "Back to work", then each group under its name. */
+  /** The settings area's menu: "Back to work", "All settings" (the settings home), then each group under its name. */
   settingsMenu: NavigationMenuItem[]
-  /** The first settings page this team member may open (where the Settings link leads), or undefined for none. */
+  /** Where the Settings link leads, the settings home, or undefined when there is no settings page for this team member. */
   settingsHome: string | undefined
   /** Search (Ctrl+K): every screen of both places, screens reached another way, and the site's settings cards. */
   search: CommandPaletteGroup[]
@@ -155,21 +165,8 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     })),
     ...input.pluginSidebar.filter(entry => entry.area === 'settings').map(pluginLink)
   ]
-  const settingsGroups = SETTINGS_GROUPS
-    .map(group => ({ group, links: visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? pluginPlaces : [])]) }))
-    .filter(group => group.links.length > 0)
-  const settingsHome = settingsGroups[0]?.links[0]?.to as string | undefined
-  const trash = visible(inSidebar(inSection('foot')))
-  const foot = [
-    ...trash,
-    ...(settingsHome ? [{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: input.onSelect }] : [])
-  ]
-  const settingsMenu: NavigationMenuItem[] = [
-    { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: input.onSelect },
-    ...settingsGroups.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
-  ]
-
-  // The site's settings cards on General, each found by name in search and opened at its place.
+  // General's own sections (Site, Languages, SEO…), each a card of Your business on the settings home and found by name
+  // in search, opened at its place.
   const settingsCards: NavigationMenuItem[] = input.can('settings.read')
     ? [
         { label: t('settings.settings.site.title'), icon: 'i-lucide-globe', to: '/settings#site' },
@@ -183,6 +180,24 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
         { label: t('limits.title'), icon: 'i-lucide-gauge', to: '/settings#usage' }
       ]
     : []
+  const settingsGroups = SETTINGS_GROUPS
+    .map((group) => {
+      const links = visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? pluginPlaces : [])])
+      return { group, links, cards: [...links, ...(group === 'business' ? settingsCards : [])] }
+    })
+    .filter(group => group.links.length > 0)
+  const settingsHome = settingsGroups.length ? SETTINGS_HOME : undefined
+  const trash = visible(inSidebar(inSection('foot')))
+  const foot = [
+    ...trash,
+    ...(settingsHome ? [{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: input.onSelect }] : [])
+  ]
+  const settingsMenu: NavigationMenuItem[] = [
+    { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: input.onSelect },
+    ...(settingsHome ? [{ label: t('app.nav.allSettings'), icon: 'i-lucide-layout-grid', to: settingsHome, exact: true, onSelect: input.onSelect }] : []),
+    ...settingsGroups.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
+  ]
+
   const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
   const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({ label, icon: typeof icon === 'string' ? icon : undefined, to: typeof to === 'string' ? to : undefined }))
   const search: CommandPaletteGroup[] = [
@@ -190,16 +205,16 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ...settingsGroups.map(group => ({
       id: `settings-${group.group}`,
       label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
-      items: searchItems([...group.links, ...(group.group === 'site' ? settingsCards : [])])
+      items: searchItems(group.cards)
     }))
   ].filter(group => group.items.length > 0)
 
   return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core }
 }
 
-/** Whether a path is in the settings area: one of its entries' screens or under one, a plugin's settings or page. */
+/** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */
 export function inSettingsArea(path: string, settingsGroups: readonly SettingsNavGroup[]): boolean {
   const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
-  return settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
+  return path === SETTINGS_HOME || settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
     || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
 }

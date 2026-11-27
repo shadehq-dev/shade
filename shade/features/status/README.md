@@ -25,7 +25,7 @@ reads; it has no tables and writes nothing. It asks each number of the part that
     sent, so it counts in both.
 - `apps/api`: `GET /api/status` (`http/controllers/status.ts`; `here` from `runsBackground`, `backups` when
   `SHADE_BACKUP_URL` is set).
-- Admin: `admin/pages/status.vue` (`/status`, `errors.read`), in the Settings area's Records group (`admin/nav.ts`);
+- Admin: `admin/pages/status.vue` (`/status`, `errors.read`), in the settings area's Records and safety group (`admin/nav.ts`);
   texts in `admin/locales`, the sidebar's label as `app.nav.status`. Refresh reads again; nothing on it changes anything.
 
 ## Tests

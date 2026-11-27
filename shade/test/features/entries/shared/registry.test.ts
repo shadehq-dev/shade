@@ -173,6 +173,8 @@ describe('validateCollections: search weights, named fields, item pages, templat
     { name: 'templates whose collection field is no text field', collection: make('posts', [title, slug], { templates: { collection: 'slug', path: 'slug' } }), problems: ['templates.collection "slug" must be a top-level text field'] },
     { name: 'templates whose path field is no slug field', collection: make('posts', [title, slug], { templates: { collection: 'title', path: 'title' } }), problems: ['templates.path "title" must be a top-level slug field'] },
     { name: 'templates over fields that do not exist', collection: make('posts', [title], { templates: { collection: 'ghost' as never, path: 'phantom' as never } }), problems: ['templates.collection "ghost" must be a top-level text field', 'templates.path "phantom" must be a top-level slug field'] },
+    { name: 'a sidebar section', collection: make('posts', [title], { admin: { section: 'website' } }), problems: [] },
+    { name: 'the Inbox as a sidebar section', collection: make('posts', [title], { admin: { section: 'inbox' } }), problems: ['admin.section "inbox" is for what waits, with its count: a collection is not listed there'] },
     { name: 'linkable with a public API', collection: make('posts', [title], { publicApi: {}, linkable: true }), problems: [] },
     { name: 'linkable without a public API', collection: make('posts', [title], { publicApi: false, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },
     { name: 'linkable on a singleton', collection: make('posts', [title], { publicApi: {}, singleton: true, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },
