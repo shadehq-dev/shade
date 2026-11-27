@@ -63,7 +63,7 @@ describe('the rebuild with two workers', () => {
   afterEach(async () => {
     await Promise.all(workers.filter(worker => !worker.stopped).map(worker => worker.consumer.stop()))
     // Their renewals stop, as a worker's do when it closes.
-    for (const worker of workers) releaseRebuildLease(worker.trigger)
+    await Promise.all(workers.map(worker => releaseRebuildLease(worker.trigger)))
     await test.drop()
   })
   /** The admin's request: it writes the change and its event, with no rebuild of its own. */
@@ -128,7 +128,7 @@ describe('the rebuild with two workers', () => {
     gone.stopped = true
     await gone.consumer.stop()
     await gone.trigger.flush()
-    releaseRebuildLease(gone.trigger)
+    await releaseRebuildLease(gone.trigger)
     builds.length = 0
     await createEntry(admin(), NOTES, { data: { title: 'Twee' } })
     await settle()

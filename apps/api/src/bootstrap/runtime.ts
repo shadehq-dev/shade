@@ -338,7 +338,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       if (rebuild) {
         await rebuild.flush()
         // The next holder claims the rebuild's deliveries at once, not 30 seconds on (a restart, a rolling update).
-        releaseRebuildLease(rebuild)
+        await releaseRebuildLease(rebuild)
       }
       if (tokenRequests) await tokenRequests.flush()
       await redis?.close()

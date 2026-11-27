@@ -17,8 +17,8 @@ function worker(leases: Leases, holder: string): RebuildTrigger {
 const neverRenewing = (leases: Leases): Leases => ({ ...leases, hold: (name, ttlMs, holder) => leases.acquire(name, ttlMs, holder) })
 
 describe('the rebuild lease', () => {
-  afterEach(() => {
-    for (const trigger of made.splice(0)) releaseRebuildLease(trigger)
+  afterEach(async () => {
+    await Promise.all(made.splice(0).map(trigger => releaseRebuildLease(trigger)))
   })
 
   it('builds everywhere without the lease', async () => {
@@ -63,21 +63,37 @@ describe('the rebuild lease', () => {
     expect(first).not.toBeNull()
   })
 
-  it('keeps claiming after a renewal that failed while the key still names it, and locks nobody out after', async () => {
+  it('keeps the lease through a renewal that went unanswered, renewing it again while its key still names it', async () => {
     const clock = manualClock()
     const { leases } = memoryCoordination(clock)
-    // A renewal that failed (Redis did not answer): the lease says lost, the key still holds w1.
+    // A renewal Redis did not answer: the lease says lost and renews no more, while the key still holds w1's token.
     const lost = new AbortController()
-    const failing: Leases = { ...leases, hold: async (name, ttlMs, holder) => {
+    const blip: Leases = { ...leases, hold: async (name, ttlMs, holder) => {
       const lease = await leases.acquire(name, ttlMs, holder)
       return lease && ({ ...lease, lost: lost.signal } as Lease)
     } }
-    const [w1, w2] = [worker(failing, 'w1'), worker(leases, 'w2')]
+    const [w1, w2] = [worker(blip, 'w1'), worker(leases, 'w2')]
     expect(await buildsHere(w1)).toBe(true)
     lost.abort()
+    // Asked again before the key runs out: held again, and renewed, long past the time the key had left.
     expect(await buildsHere(w1)).toBe(true)
+    await clock.advance(REBUILD_LEASE_TTL_MS * 3)
     expect(await buildsHere(w2)).toBe(false)
-    // Once the key runs out, whoever asks first takes it.
+    expect(await buildsHere(w1)).toBe(true)
+    expect((await leases.holderOf(REBUILD_LEASE))?.holder).toBe('w1')
+  })
+
+  it('does not resume a lease that ran out meanwhile: whoever asks first takes it', async () => {
+    const clock = manualClock()
+    const { leases } = memoryCoordination(clock)
+    const lost = new AbortController()
+    const blip: Leases = { ...leases, hold: async (name, ttlMs, holder) => {
+      const lease = await leases.acquire(name, ttlMs, holder)
+      return lease && ({ ...lease, lost: lost.signal } as Lease)
+    } }
+    const [w1, w2] = [worker(blip, 'w1'), worker(leases, 'w2')]
+    expect(await buildsHere(w1)).toBe(true)
+    lost.abort()
     await clock.advance(REBUILD_LEASE_TTL_MS)
     expect(await buildsHere(w2)).toBe(true)
     expect(await buildsHere(w1)).toBe(false)
@@ -87,8 +103,7 @@ describe('the rebuild lease', () => {
     const { leases } = memoryCoordination(manualClock())
     const [w1, w2] = [worker(leases, 'w1'), worker(leases, 'w2')]
     expect(await buildsHere(w1)).toBe(true)
-    releaseRebuildLease(w1)
-    await Promise.resolve()
+    await releaseRebuildLease(w1)
     expect(await leases.holderOf(REBUILD_LEASE)).toBeNull()
     expect(await buildsHere(w1)).toBe(false)
     expect(await buildsHere(w2)).toBe(true)
