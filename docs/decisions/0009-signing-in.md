@@ -460,9 +460,7 @@ erasure across plugins in a plugin, which [0002](0002-what-belongs-in-core.md) p
    team) names an email and a place (a manager invites members only); core sends the link through notify; it lasts 7 days and can be withdrawn. Accepting needs an
    account with that address, confirmed, or signing up with it. The answer to an invite never says whether the address
    has an account. Invites are rate limited per organisation and per inviter.
-25. **One scope kind of core's own: `organisation`.** Beside a plugin's own scope tables (0010 point 22), an account role
-   may declare `scope: 'organisation'`. A membership of such a role names an organisation the account belongs to;
-   leaving the organisation ends it. `inScope` matches it as any scope. The rules of 0010 stay: one ability, one scope
+25. **One scope kind of core's own: `organisation`**: see [0010](0010-permissions.md) point 9. `inScope` matches it as any scope. The rules of 0010 stay: one ability, one scope
    kind, no nesting, no roles across plugins. Places give no plugin's abilities: they govern membership only. A plugin's
    role per organisation is given there by its owners, or its owners and managers, only where the plugin says so
    (`givenByRank: 'owner' | 'manager'`), to the organisation's members, never to themselves; the team gives it too, to a

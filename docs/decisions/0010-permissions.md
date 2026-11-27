@@ -160,8 +160,9 @@ had to pick which lists its actions go on, and the four new official plugins of 
    - **import:** runs as the member who started it, each row through `decide` like a save (point 11).
 9. **What stays apart.**
    - **Users' abilities** keep their own namespace (0009: abilities and actions never cross), but take the same shape:
-     a user role is a named set of ability grants with one condition, `scope` (a plugin's table, or core's
-     `organisation`, to be built, [0009](0009-signing-in.md)); `canGive` is the grant
+     a user role is a named set of ability grants with one condition, `scope`: a plugin's table (point 22), or
+     core's `organisation`, where a membership of the role names an organisation the account belongs to and leaving the
+     organisation ends it ([0009](0009-signing-in.md) points 21 to 31); `canGive` is the grant
      `users.roles.give` with `roles: [...]`, as `manages` is for the team.
    - **Capabilities** (0011) decide what a plugin's code may reach (network, files, queue…), not which data
      operations it may perform. They stay a separate layer; batch B4 makes trust one property of a capability.

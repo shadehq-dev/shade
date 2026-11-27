@@ -50,7 +50,9 @@ audience, and settled the one-liner, the description, the "Our approach" text an
 
 ## Decision
 1. **SHADE is the base businesses and organisations run their own systems on.** It is an open project of its own, free under
-   Apache-2.0 ([0001](0001-what-shade-is.md)). Sign-in, accounts, permissions, the admin, the API, the
+   Apache-2.0: free to use, change and build on, which is the licence and not a promise about price. It is not RG
+   Digital's in-house product, and it does not exist only to serve RG Digital's clients. Sign-in, accounts,
+   permissions, the admin, the API, the
    audit log, the error log, privacy and security are built in. Each business adds the official plugins it needs,
    optionally one plugin of its own, and a frontend of its own. The frontend and the business's own plugin hold only
    what is specific to it; everything else stays SHADE's.
@@ -106,9 +108,11 @@ audience, and settled the one-liner, the description, the "Our approach" text an
    the instance without RG Digital or any other provider. Any competent developer must be able to take an instance
    over: plain TypeScript, a familiar layout, no licence keys and no outside service that
    SHADE needs to run (point 10).
-8. **Who it is for:** businesses and organisations, with the owner first; the developer, agency or host who sets
-   SHADE up is the second audience (point 13). The site and the docs'
-   opening pages speak to the owner; the developer pages to the person setting it up. One instance is one business
+8. **Who it is for:** businesses and organisations, with the owner first: shops, practices and studios, but also clubs,
+   foundations and verenigingen. Businesses are the main example, not the fence around it. Someone else usually sets
+   SHADE up: a developer, an agency or a host, the second audience. The site and the docs' opening pages speak to the
+   owner about what they get; the developer pages speak to the person setting it up about how it works. One instance
+   is one business
    ([0004](0004-an-instance.md) point 1). Tenancy is never in scope: organisations group a business's customers inside
    its instance ([0009](0009-signing-in.md) point 22), and a product that serves several businesses runs an instance
    for each.
@@ -118,9 +122,12 @@ audience, and settled the one-liner, the description, the "Our approach" text an
      does: it is the system your business or organisation runs on, and that stays yours.
    - "Self-hosted" goes in its own sentence ("SHADE is self-hosted."), never as an adjective in front of a category.
    - The full name appears at most once per page.
-   - The voice of point 24: mixed sentence lengths, paragraphs for
-     what people read through, a concrete example over a claim, no formulas, no hype. It replaces "plain words, short
-     sentences" (24 November 2026).
+   - The voice, for the docs, the site, READMEs and every new text: sentence lengths are mixed, a longer sentence
+     explains a thought and a short one lands it. Anything people read through is written in paragraphs, and lists are
+     kept for reference (settings, steps, specs). We write as if explaining it to an owner across the table, with "you"
+     and "we", and give a concrete example rather than claim a promise. No formulas: no "It isn't X. It's Y."
+     contrasts, no reflexive lists of three, no bold label in front of every point, no stacks of negations. No hype,
+     and nothing promised that isn't built.
    - Names follow it too: no `cms` in a name, and no name that repeats a word (`@shadestack/core`, not
      `@shadestack/shade`; [0005](0005-releases-docs-and-the-native-flake.md)).
    - History keeps its words: the old records and the archive in git, and the dated plans (`plans/` in the private
@@ -162,14 +169,9 @@ audience, and settled the one-liner, the description, the "Our approach" text an
     14. Core never knows a plugin, and a provider is named only in its driver ([0011](0011-trusted-and-untrusted-plugins.md) point 3).
     15. Releases only add, from 0.1.0; before it nothing is live ([0004](0004-an-instance.md) point 6).
     16. Experimental covers the SDK's shape, never stored data ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6).
-12. **SHADE is a project in its own right.** It is open source under Apache-2.0. It is not RG Digital's in-house
-   product, and it does not exist only to serve RG Digital's clients. "Free" means the licence (free to use, change and
-   build on), not a promise about price.
-13. **SHADE is for businesses and organisations.** Shops, practices and studios, but also clubs, foundations and
-   verenigingen. Businesses are the main example, not the fence around it.
-   - 13.1. Someone else usually sets SHADE up: a developer, an agency or a host. They are the second audience. The site
-     and the docs' opening pages speak to the owner about what they get; the developer pages speak to the person
-     setting it up about how it works.
+12. **SHADE is a project in its own right**: see point 1.
+13. **SHADE is for businesses and organisations**: see point 8.
+   - 13.1. Who sets SHADE up, the second audience: see point 8.
    - 13.2. The core promise is "it's yours". Whoever builds it, the developer can leave and the host can change, and the
      business keeps the system, the data and the setup.
    - 13.3. What it replaces: WordPress with a pile of plugins, a custom build only one developer understands, and a
@@ -219,15 +221,9 @@ audience, and settled the one-liner, the description, the "Our approach" text an
     in Europe and usable anywhere, and honest about AI and about how young SHADE is. It is the one page that spells out
     the full name.
 23. **What does not change.** SHADE's technical design (one instance per business or organisation, the Dutch and EU
-    features, the plugin system, the roadmap), the Apache-2.0 licence, the DCO sign-off, and the wording rule of 0001
-    point 9 apart from its voice, which point 24 replaces.
-24. **The voice.** The old "plain words, short sentences" made the copy choppy. Docs, the site, READMEs and every new
-    text now mix sentence lengths: a longer sentence explains a thought, and a short one lands it. Anything people read
-    through is written in paragraphs, and lists are kept for reference (settings, steps, specs). We write as if
-    explaining it to an owner across the table, with "you" and "we", and give a concrete example rather than claim a
-    promise. No formulas: no "It isn't X. It's Y." contrasts, no reflexive lists of three, no bold label in front of
-    every point, no stacks of negations. The rest of point 9 holds: no category word, no hype, nothing promised
-    that isn't built, "self-hosted" in its own sentence and the full name at most once per page.
+    features, the plugin system, the roadmap), the Apache-2.0 licence, the DCO sign-off, and the wording rule of
+    point 9, whose voice changed on 24 November 2026.
+24. **The voice**: see point 9.
 25. **Built in Europe first, usable anywhere.** EU rules are the baseline for everyone: privacy by design, export and
     erasure, no outside call unless switched on, the audit log and EU providers as defaults. What differs per country
     can be swapped, with the EU and the Netherlands built first: tax (EU VAT first), payments (Mollie first, more

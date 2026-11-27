@@ -44,9 +44,11 @@ wrong breaks a law, money or capacity.
    - **Safe primitives for the common web**: HTTP in and out, caching, key-value storage, queues, schedules,
      background processes, data migrations, realtime, files, email and notifications, events and webhooks, plugin
      dependencies and sharing, consent, and the payment safety parts (point 9.7).
-   The safe primitives include the **business layer** ([0002](0002-what-belongs-in-core.md)): facts two or more product
-   plugins must agree on (a person, place, time, amount, count, number or proof), where a mistake breaks law, money or
-   capacity. It sits between foundation and content and holds no product decisions.
+   The safe primitives include the **business layer** (points 15 to 23): facts two or more product plugins must agree
+   on (a person, place, time, amount, count, number or proof), where a mistake breaks law, money or capacity. A part
+   that one plugin alone needs stays in that plugin; a general web need with no business fact in it is foundation's
+   (point 2). The layer sits between foundation and content ([0003](0003-the-code-and-the-api.md) point 5) and holds
+   no product decisions.
 2. **The primitive test.** A primitive belongs in core when it is a general web or runtime need that core makes safer
    than a plugin would. Whether a plugin uses it today doesn't decide it. Each primitive has a stated purpose, a fixture
    plugin and a test that prove it works, and its intended users written down; one that serves nothing planned is the
@@ -60,7 +62,7 @@ wrong breaks a law, money or capacity.
    reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
    Calendars are split (point 22): opening rules and holds are business parts, slot
    length, notice, horizon and slot generation move into appointments. A part several product plugins must agree on
-   passes 0002's test instead of this one.
+   passes the business layer's test (point 1) instead of this one.
    Purging the caches in front of the API and frontends stays in core with frontends and rebuilds: it serves every
    frontend, the content API and media, not one plugin (Dimitri, 15 November 2026). Core knows draft and published;
    one guarantee stays core's: what the AI writes is a draft, and a person publishes it.
@@ -120,7 +122,10 @@ wrong breaks a law, money or capacity.
       is `failed` with the reason, never skipped quietly. Only the signed-in user of a plugin's user route reads or
       changes their own choice, among the notification methods that plugin declares (`notifyChoices`, `chooseNotificationMethods`,
       experimental, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6). The appointments plugin's
-      reminders are the first user; WhatsApp and SMS providers come with their first plugin.
+      reminders are the first user; WhatsApp and SMS providers come with their first plugin. "Channel" means only the
+      team's chats a plugin's messages go to ([0013](0013-capabilities-shade-gives-plugins.md) point 26), never one of
+      notify's notification methods: Slack, Discord and Matrix call their rooms channels, and admins say it that way
+      (19 November 2026).
    7. **Payments.** The provider logic (Mollie, later Stripe) is the official payments plugin (built in batch E2, 18
       November 2026: `shadehq-dev/shade-plugin-payments`), which commerce calls ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)
       point 25) and appointments' deposits will. Core keeps the safety parts every integration and money-touching plugin
@@ -201,12 +206,8 @@ wrong breaks a law, money or capacity.
    except the error log, which core needs itself ([0018](0018-errors-alerts-and-security-testing.md)), and long-lived
    connections (0014 point 13), built ahead by Dimitri's choice. Core now builds the common web's primitives ahead of their
    users; only product features wait for a first plugin that needs them, and they are plugins.
-15. **A `business` layer between foundation and content.** The architecture map gets a layer of its own, above
-   foundation and below content (0003 point 5 lists the layers; the map follows).
-16. **The test.** A part belongs in `business` when it models a fact two or more product plugins must agree on (a
-   person, a place, a time, an amount, a count, a number or a proof) and a mistake breaks law, money or capacity. A
-   part that one plugin alone needs stays in that plugin; a general web need with no business fact in it is
-   foundation's (point 2).
+15. **A `business` layer between foundation and content**: see [0003](0003-the-code-and-the-api.md) point 5.
+16. **The test**: see point 1.
 17. **No product decisions.** A business part holds no prices, booking rules, flows or screens beyond its own
    settings. It answers "is this time open", "hold one of these", "the next number", never "what does a booking
    cost" or "may this customer book".
@@ -275,8 +276,7 @@ wrong breaks a law, money or capacity.
 22. **Calendars split** (built in E1). Core's calendars part goes: opening rules become time rules (point 21.4), bookings become
    holds (point 21.5), and slot length, notice, horizon, slot generation, the calendar settings and the booking-rule
    half of the editor move into appointments. The `calendars` capability and its feature switch go with it.
-23. **Plugins depend on business parts, not on each other.** Rentals, restaurants and events use time rules and
-   holds directly; none of them requires appointments.
+23. **Plugins depend on business parts, not on each other**: see [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 23.4.
 24. **One contact per person, kept by core.** Contacts are a part of the business layer
    (point 21.1). Core keeps a `contacts` table: one row per email address a plugin met,
    with or without an account.

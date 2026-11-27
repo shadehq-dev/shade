@@ -55,9 +55,7 @@ November 2026: what a message looks like must not be tied to core's webhooks, si
 want their own, richer messages (an order with its lines and its total). He split transport from format: core owns
 the chats, a plugin owns its message.
 
-"Channel" already named notify's per-person ways (email now, SMS and WhatsApp later, decision 0002 point 9.6).
-Slack, Discord and Matrix call their rooms channels, and admins will say it that way. So the new part takes the plain
-name, and notify's ways become notification methods.
+What "channel" means, and notify's notification methods: see [0002](0002-what-belongs-in-core.md) point 9.6.
 
 ## Decision
 ### How every capability is made
@@ -360,7 +358,7 @@ name, and notify's ways become notification methods.
       [0007](0007-postgres-and-redis.md) point 8.3); the same key again moves it,
       `cancelNotification` calls it off. Each is claimed before it is sent, so it is never sent twice, and only while
       the plugin is on with the capability (otherwise `skipped`).
-    - Channels (amended 17 November 2026, [0002](0002-what-belongs-in-core.md) point 9.6, batch C3): each is registered
+    - Notification methods (amended 17 November 2026, [0002](0002-what-belongs-in-core.md) point 9.6, batch C3): each is registered
       in notify and names the provider behind it in the provider registry (0002 point 13), usable while that provider is
       ready. Email is the first, through the email service (SMTP or Brevo); the `notify` capability covers it, so a
       plugin needs no `email` capability for it. The capability's `methods` names the ones a plugin may use; one no
