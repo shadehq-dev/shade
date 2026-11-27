@@ -25,9 +25,9 @@ What changed against the old records:
   exported or erased stays in Postgres, so privacy and retention keep one place to look. A plugin's kv data is in
   Postgres too; Redis only speeds up its counters and expiring keys.
 - **Names** follow the glossary (shade-docs `content/1.start/3.glossary.md`; earlier names in
-  [0003](0003-the-code-and-the-api.md) point 18): team members use the admin; a **visitor** is anyone on a frontend, a
-  **user** a visitor who signed in; **user accounts**, one per instance, kept by core; **user roles** declared in the
-  manifest part `users`, and their memberships; **calendars**; **schedules** for timed work; **capabilities** for
+  [0003](0003-the-code-and-the-api.md) point 18): team members use the admin; a **visitor** is anyone on a frontend,
+  an **account** is a visitor who signed in, one per instance, kept by core; **account roles** declared in the
+  manifest part `accounts`, and their memberships; **calendars**; **schedules** for timed work; **capabilities** for
   email and payments. "Visitor" keeps its meaning of anyone on the site in the render context and the tree's bindings.
 - Accessibility (old 0019's section) is SHADE's commitment here; how it is enforced on what the team builds is
   [0015](0015-pages-are-typed-data.md).
@@ -52,7 +52,7 @@ What changed against the old records:
      service to run ([0001](0001-what-shade-is.md) point 10): every outside call is declared, off by default, made
      through the kernel's outbound path with a breaker, and goes to the EU or the client's own servers unless the docs
      name the transfer. A host outside the EU is the business's named choice, never a default. So the forwarder for
-     static frontends on Cloudflare (a Worker that forwards the user API on the site's own domain) stays, off by
+     static frontends on Cloudflare (a Worker that forwards the account API on the site's own domain) stays, off by
      default, and the docs name its transfer outside the EU and list EU static hosts first.
    - SHADE's own parts need none: payments go to a hosted checkout, email through the client's own SMTP host, errors
      stay in the instance. What may leave, only where the operator says so
@@ -70,33 +70,33 @@ What changed against the old records:
      and it is erased once that date has passed. A source that keeps nothing personal says why. A source that fails
      stops the erase; what was erased before it, and which source failed, are in the audit entry. A lookup is audited
      without the address. The audit log's failed sign-ins are found by the address tried (old 0054 point 7). Every new
-     table holding personal data registers with privacy and retention, or (for plugins with tables referring to user
+     table holding personal data registers with privacy and retention, or (for plugins with tables referring to accounts
      accounts) doesn't load: a security rule for every step ([0018](0018-errors-alerts-and-security-testing.md)).
    - **The client's programs take part** ([0006](0006-programs-and-shade-desk.md) point 2.8). Every approved program
      that declares personal data answers find and erase through its host, by the person's address or by the ids of
-     their user accounts (read before anything is erased); one that cannot answer fails the lookup or the erase rather
-     than being left out. Deleting a user account erases what programs keep for it through a queued job, tried again
+     their accounts (read before anything is erased); one that cannot answer fails the lookup or the erase rather
+     than being left out. Deleting an account erases what programs keep for it through a queued job, tried again
      while the host cannot be reached.
-   - **One account per instance, kept by core.** A user signs in once for the whole instance; sign-in, its security and
+   - **One account per instance, kept by core.** An account signs in once for the whole instance; sign-in, its security and
      the privacy export and erase of an account are core's, never a plugin's own ([0009](0009-signing-in.md)).
-   - **Tables referring to user accounts are covered.** A plugin table with a foreign key to user accounts must be in
+   - **Tables referring to accounts are covered.** A plugin table with a foreign key to accounts must be in
      the tables of one of the plugin's personal data sources that erases, or the plugin doesn't load (old 0053 point 2).
      A plugin may keep one profile table keyed to the account, erased with it. Privacy keeps a registry of account
-     tables, so the check names no other part. A user's id in a plain column without
+     tables, so the check names no other part. An account's id in a plain column without
      the foreign key can't be checked: that is the plugin's own fault, and the plugins guide says so. The same holds
      for tables referring to a contact ([0002](0002-what-belongs-in-core.md) point 24): every source gets the person's
      contact ids, and the contacts are erased after every other source and before the accounts; a contact that rows
      the law keeps still refer to stays, counted as kept. A source may both erase and give a reason to keep: it deletes
      what may go and the rest is counted as kept. Likewise tables referring to an organisation
      ([0009](0009-signing-in.md) point 27), erased when the organisation is deleted.
-   - **Users get their own data**: a user with a confirmed address downloads what is kept for that address, and can
+   - **Accounts get their own data**: an account with a confirmed address downloads what is kept for that address, and can
      delete their own account ([0009](0009-signing-in.md)).
    - **User role memberships** are personal data: kept while the account exists, found, exported, erased, and gone
      with the account (old 0070).
-   - **Data kept by account id** (a plugin's kv keys for one user; [0013](0013-capabilities-shade-gives-plugins.md)
+   - **Data kept by account id** (a plugin's kv keys for one account; [0013](0013-capabilities-shade-gives-plugins.md)
      point 14) is registered with privacy by the part that keeps it, and the part that keeps accounts says where they
      are. A person's lookup, export and erase find it by the accounts with their address (erased first, while those
-     accounts can still be found), and deleting an account, by an admin or by the user, deletes it in the same step. A
+     accounts can still be found), and deleting an account, by an admin or by the account's owner, deletes it in the same step. A
      plugin keeps nothing for an id that is no account.
    - **An erasure keeps an objection to list mail, as a keyed hash only** (GDPR Art. 21(3)). Erasing a person who had
      unsubscribed from a plugin's mailing list or complained keeps a keyed hash of the normalised address, its key
@@ -147,7 +147,7 @@ What changed against the old records:
 5. **One time zone per site** (old 0012 update): a site setting (Settings, *Site*), used by every calendar, by
    retention and by analytics for their days. One instance is one business. A time zone stored in a calendar is ignored.
 6. **A consent banner in core, for plugins** (old 0027). SHADE's own parts need no consent: analytics set no cookie and
-   keep nothing that identifies a visitor past the day, and the users' sign-in cookie is strictly necessary.
+   keep nothing that identifies a visitor past the day, and the account sign-in cookie is strictly necessary.
    - Plugins declare consent categories in their manifest (a key, a label, a description and a purpose). The site sees
      them as `<plugin>.<key>`, only for plugins that are on.
    - **What a category declares** ([0002](0002-what-belongs-in-core.md) point 9.3): the outside hosts it loads from
@@ -194,13 +194,13 @@ What changed against the old records:
      asks again. No cookie is set, and nothing is sent to SHADE unless a category needs proof.
    - **Proof** (0002 point 9.3). Every distinct banner configuration is logged when the site first reads it (its
      categories as declared, in every language, SHADE's version, and when it was live), kept for good; admins read it
-     under Privacy. Where an asked category needs proof, each choice is also sent to the user API (rate limited) and
+     under Privacy. Where an asked category needs proof, each choice is also sent to the account API (rate limited) and
      kept as a receipt: a random id the browser makes once and keeps with the choice (every choice of that visitor
      shares it), the configuration's id, each
      asked category with its version and whether it was allowed, and the time. Nothing else: no IP address, no browser
-     string; the account id only when a signed-in user chose. A receipt must answer exactly the configuration's
+     string; the account id only when a signed-in account chose. A receipt must answer exactly the configuration's
      categories at their versions. Receipts are kept 3 years after the choice, purged by retention, a period nobody
-     changes. A signed-in user's receipts are their account's data (in the download, found and erased by address,
+     changes. A signed-in account's receipts are their account's data (in the download, found and erased by address,
      erased with the account); anyone else reads their receipt's id in the banner's settings, and an admin finds and
      deletes it by that id on the Privacy screen (audited without the id).
    - Plugin scripts ask before loading, and hear when the visitor chooses.
@@ -246,15 +246,15 @@ What changed against the old records:
 | Personal data or secrets in the error log (addresses, IPs, tokens, credentials in URLs, payment keys) | Capture points pass no bodies, headers, cookies or IPs; paths lose their query string; `scrub` takes the rest out | `shade/test/features/errors/server/errors.test.ts`: "stores nothing personal: no body, no address, no query string"; `shade/test/features/errors/server/fingerprint.test.ts`: "takes out email addresses, IP addresses, tokens and query strings", "takes out credentials in URLs, basic credentials and payment providers' keys" |
 | Personal data leaving the instance in logs, traces or metrics (point 3) | No bodies, headers, cookies, addresses or ids; route patterns only; `scrub` on every message | `apps/api/test/http/middleware/request-log.test.ts`: "exports nothing personal: no path, query, header, cookie, body or address in any span or log record"; `shade/test/kernel/scrub.test.ts` |
 | Error reports forwarded where the client didn't choose (point 8) | Nothing goes until the operator sets the port's DSN or the forwarding plugin's servers; the plugin's rules can keep a source in | `shade/test/features/errors/server/forwarding.test.ts`: "sends nothing without a port, and nothing without a DSN", "sends browser errors only when the operator allowed them, through the plugin as well"; `plugins/error-forwarding/test/server/forward.test.ts`: "sends to the other server when a rule says so, and declines when a rule says not to forward" |
-| A plugin keeping users' data the privacy tools can't find or erase | The loader refuses a table referring to user accounts not covered by an erasing personal data source | `shade/test/kernel/plugins/loader.test.ts`: "refuses a table referring to user accounts unless a personal data source erases it (decision 0009)" |
+| A plugin keeping accounts' data the privacy tools can't find or erase | The loader refuses a table referring to accounts not covered by an erasing personal data source | `shade/test/kernel/plugins/loader.test.ts`: "refuses a table referring to user accounts unless a personal data source erases it (decision 0009)" |
 | Erasing one person taking someone else's data, or deleting what the law keeps | Erase matches the address only; legal records and security records are counted, not deleted | `shade/test/features/privacy/server/privacy.test.ts`: "deletes everything about the person and nothing about anyone else", "counts what the law keeps instead of deleting it", "finds an editor's account and what they did, and keeps both (architecture review, bug 8)" |
 | An erase that fails part way passing as done | A failing source stops the erase; the audit entry names what was erased and which source failed | `privacy.test.ts`: "records what it erased before a source failed, and which one, then fails (review F2)" |
 | The privacy lookup itself leaking who was looked up, or used by a non-admin | Admins only; the audit entry keeps no address | `privacy.test.ts`: "finds what is kept about one address, without case, and audits the lookup without the address", "is for admins only, and needs a real address" |
-| A stranger downloading what is kept for someone's address | Export only for a user with a confirmed address; confirming needs the token and the account's password ([0010](0010-permissions.md)) | `privacy.test.ts`: "hands a user their own data, only for a verified address"; `apps/api/test/flows/user-confirm.test.ts`: "gives a stranger who signed up with someone else's address nothing, even when the link is opened" |
+| A stranger downloading what is kept for someone's address | Export only for an account with a confirmed address; confirming needs the token and the account's password ([0010](0010-permissions.md)) | `privacy.test.ts`: "hands a user their own data, only for a verified address"; `apps/api/test/flows/user-confirm.test.ts`: "gives a stranger who signed up with someone else's address nothing, even when the link is opened" |
 | A retention job deleting too much, or an admin setting a period below the legal minimum | Periods never below the minimum, audited; each kind in its own transaction; the latest and published versions kept | `shade/test/features/retention/server/retention.test.ts`: "lets admins change periods, never below the minimum, and audits the change", "deletes what is older than its period, keeps the rest, and audits the count", "thins out old versions, never the latest or the published one…", "follows a changed period, and keeps going when one kind fails", "is only for admins and the system" |
 | A restore bringing back a person who was erased (point 4) | The restore lists the erasures made after the backup for an admin to redo; the instance starts in maintenance mode | `apps/api/test/console/restore.test.ts`: "with --replace and the name typed back, empties the database, restores, and lists the erasures made after the backup" |
-| A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/test/features/accounts/server/roles.test.ts`: "is personal data: found, exported to the user, erased, and gone with the account" |
-| A plugin's kv keys for a user kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/test/features/accounts/server/users.test.ts`: "lets users delete their own account, audited; a stale session needs the password" |
+| An account's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/test/features/accounts/server/roles.test.ts`: "is personal data: found, exported to the user, erased, and gone with the account" |
+| A plugin's kv keys for an account kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/test/features/accounts/server/users.test.ts`: "lets users delete their own account, audited; a stale session needs the password" |
 | The privacy screen naming the wrong person in security alerts | Alerts are found by the team member's account id kept on each alert, never by a name in other text | `shade/test/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
 | A plugin's script loading before the visitor chose | The banner allows nothing before the choice; scripts ask `window.shadeConsent` | `site/e2e/site.spec.ts`: "consent banner: asks before anything that needs consent, and keeps the choice in the browser" |
 | A restyled consent banner visitors can't read | Saving styles or the theme is refused below 4.5:1 for the banner's texts | `packages/styles/test/contrast.test.ts`: "refuses a banner whose text can't be read, against the theme where the site sets only one side"; `plugins/website/test/server/theme.test.ts`: "keeps the consent banner readable: its own colours and the theme's it falls back to (decision 0017)" |
