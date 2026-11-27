@@ -174,7 +174,9 @@ owning a part of another.
     screen is, search, what waits and the site are the same on each; none draws Nuxt UI's navbar itself, and
     `shade-plugin build` refuses a page that does or has no top bar. A full-screen page brings its own header instead.
     A screen whose address doesn't say what is above it names that screen itself. On a phone the bar keeps the back
-    link and what waits, and the site link is in the menu's foot.
+    link and what waits, and the site link is in the menu's foot. A phone also has a bottom bar (27 November 2026):
+    Home, the Inbox, Content (a sheet of what that section holds), Search and the menu, with every target there and in
+    the top bar at least 44 by 44 pixels; a full-screen page has none.
     1. A pattern is something Nuxt UI doesn't have, with no colour or radius of its own; a missing value goes into the
        tokens (`shade-brand`).
     2. It is accessible as a whole: every chart has a table or text summary, every status a word beside its colour, and

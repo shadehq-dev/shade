@@ -487,6 +487,11 @@
       "close": "Close a dialog or search",
       "then": "then"
     },
+    "bottomBar": {
+      "label": "Main",
+      "search": "Search",
+      "inboxCount": "Inbox, what waits: {count}"
+    },
     "topBar": {
       "breadcrumbs": "Where you are",
       "back": "Back to {screen}",
