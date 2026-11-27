@@ -1,6 +1,6 @@
 # 0002 — What belongs in core: the platform, its primitives and the business layer
 
-**Status: Accepted** (points accepted from 15 November 2026; renumbered 26 November 2026). Built, except an outbound limit per plugin and host (point 9.9: the limit is per plugin only), the two threat-model rows marked "to be built", and the bookkeeping connector with the switch that turns commerce's own invoices off while one is on (point 25). Point 8 holds for each part that still leaves core. The business layer's twelve parts are in `shade/business/`, each with its `README.md`. Changes: [history](history/0002.md).
+**Status: Accepted** (points accepted from 15 November 2026; renumbered 26 November 2026). Built, except the two threat-model rows marked "to be built", and the bookkeeping connector with the switch that turns commerce's own invoices off while one is on (point 25). Point 8 holds for each part that still leaves core. The business layer's twelve parts are in `shade/business/`, each with its `README.md`. Changes: [history](history/0002.md).
 
 ## Context
 By 15 November 2026 core had grown to 36 features, about 73k lines and 80 tables in four weeks (a count of that day;
@@ -132,10 +132,10 @@ wrong breaks a law, money or capacity.
       wording): the plugin emits the event `forms.submission.received` and a subscriber hears it in its manifest's `on`
       and filters on `form.key` itself; an admin's per-form connect, resend and per-form webhook consent wait until
       after 0.1.0. Core keeps `GivenConsent`, `ConsentText`, rate limiting and the queue.
-   9. (built, except outbound limits per plugin and host: they count per plugin only) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
+   9. (built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
-      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify notification methods (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0013](0013-capabilities-shade-gives-plugins.md) point 24), outbound rate limits per plugin and host,
+      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify notification methods (built with batch C3, point 6), bulk mail rules (built 17 November 2026 with batch C4: [0013](0013-capabilities-shade-gives-plugins.md) point 24), outbound rate limits (one limit per plugin, counted for each host it calls; built 17 November 2026 with batch C5: [0011](0011-trusted-and-untrusted-plugins.md) point 13),
       untrusted schedules (built 17 November 2026, batch C6: [0011](0011-trusted-and-untrusted-plugins.md) point 20), a shared spam helper (built 18 November 2026, batch C7: `kernel/spam.ts`; stable since the forms plugin, a second user, batch E3a), and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
