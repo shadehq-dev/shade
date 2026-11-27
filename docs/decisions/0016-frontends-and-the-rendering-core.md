@@ -305,7 +305,8 @@ own addresses but not the pages that show it, and a plugin route could be cached
      - `shade:navigation`, a labelled `<nav>` whose button opens it on narrow screens (Escape or a click outside close it):
        below 48rem, or below the site's breakpoint its `foldAt` names (the website plugin's compiled styles carry those
        rules, `navigationFoldCss`), or never with `none`. `shade:menu` takes an `icon` before its label, and its items
-       may come from a loop (a language menu over `page.languages`).
+       may come from a loop (a language menu over `page.languages`), each `shade:menu-item` with its `language`
+       (`hreflang` and `lang`) and `current` (`aria-current="page"`).
      - `shade:icon`, a Lucide icon (point 10), hidden from screen readers unless labelled; in a client island only with a
        fixed name, its SVG written by the server into the template (no icon set to the browser) and rebuilt by the
        patcher from SVG's shapes and drawing attributes, never HTML; a name bound to state is refused.
