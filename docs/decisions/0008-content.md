@@ -80,7 +80,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
      another language writes only translatable fields; required fields hold for the default only. Publishing with
      fallbacks is allowed: the editor warns, it does not block.
    - **The editor's language tools.** A language switch selects the language being written: untranslated text shows the
-     default with a warning, and a save sends only that language's text. (to be built) A text view of every text on a
+     default with a warning, and a save sends only that language's text, the rest locked. (to be built) A text view of every text on a
      page beside the default language, missing translations marked, in the website plugin's editor.
    - **Preparing a language**: added as not visible, translated, then made visible. A new language appears on every
      entry at once with fallback text. Removing one keeps its text, so adding it again brings it back. Entries in a
@@ -93,15 +93,17 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
      follow the language asked for.
    - 7.1. **Out-of-date translations** (14 November 2026; the editorial plugin's since 19 November 2026). A translated
      field goes out of date when its default-language text changes after the translation was last saved or marked as
-     done, per entry, language and field; a translation that changed is up to date again, untranslated text is missing,
-     never out of date. The plugin keeps the state (a hash per field and language, since a collection without drafts
+     done, per entry, language and field; a translation that changed is up to date again (otherwise only Mark as done
+     makes it so), untranslated text is missing, never out of date, and a field that is gone or whose translation was
+     emptied has no state. The plugin keeps the state (a hash per field and language, since a collection without drafts
      keeps no earlier version) and shows it through core's editor slots
      ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 27); core keeps none. Mark as done needs `update`.
      A repeater item's field follows the item; the state goes when the entry is deleted forever, and a plugin writing
-     its collection's tables itself bypasses it, as it bypasses versions.
+     its collection's tables itself bypasses it, as it bypasses versions. The admin and data APIs carry no out-of-date
+     state; the content API never did, since it serves published text.
 8. **Media.**
    - Uploads are typed by their content, not by what they claim; image metadata is stripped and variants made; PDFs are
-     documents; WOFF2 web fonts are kept for plugins. Files are replaced and cropped in place (same id, alt text and
+     documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins. Files are replaced and cropped in place (same id, alt text and
      focal point). A used item cannot be deleted; an unused one goes to the trash (point 14), and deleted forever it
      goes with every stored file, retried later when the storage would not delete it.
    - Video, audio and captions are media too, recognised by their signature and kept as uploaded: no re-encoding, no
@@ -149,7 +151,8 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     - 12.1. **A search index in Postgres**: one row per entry, language and kind (published for the content API, working
       for the admin), with the text by field and a weighted vector. Derived data: it can be emptied and rebuilt.
     - 12.2. **The right text search configuration per language**, picked from the language's code, `simple` (no
-      stemming) where Postgres has none. Every site language is indexed. Accents are ignored where the database has
+      stemming) where Postgres has none; the document's language and the query's pick the same one. Every site
+      language is indexed, a missing translation with the default language's text. Accents are ignored where the database has
       `unaccent`; without it search still works, accent-sensitive.
     - 12.3. **Which fields count.** Each text field has a weight: the title highest, then text and slug, then textarea
       and rich text, the rest off, through groups and repeaters. Published rows take public fields only: a hidden field
@@ -166,7 +169,8 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
       statement timeout. Web search syntax (quotes, `or`, `-word`), any input safe; the last word matches as a prefix,
       as you type. Collections the token may not read are left out like unknown ones. The read client has `search`.
     - 12.6. **Ranking and highlighting.** Ranked among a search's 2,000 newest matches; one word being typed comes
-      newest first. Highlights are plain text with matched ranges, never HTML: a frontend marks them itself.
+      newest first. Highlights, made for the returned page only, are plain text with matched ranges, never HTML: a
+      frontend marks them itself.
     - 12.7. **Search in the admin and over MCP**: the working rows of the default language, after the collection's read
       check (there is no per-entry permission). The content API's collection list searches the published rows.
     - 12.8. **Pagefind stays** for static sites ([0016](0016-frontends-and-the-rendering-core.md) point 10): it needs no
@@ -195,9 +199,11 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     - 14.1. **Where it is kept.** Media on its own row; entries in one table of their own, since a collection's tables
       are its own. The entry's rows, versions and translations stay where they are.
     - 14.2. **Gone for every read but the trash's**, the search index, the export and the content API included (a
-      reference to it is missing). Its files stay and count toward the limits until it is deleted forever.
-    - 14.3. **What uses what.** Trashing is refused while something outside the trash uses the item; deleting forever
-      waits for a trashed entry using it, and restoring an entry for what it uses.
+      reference to it is missing). Its files stay and count toward the limits until it is deleted forever. A plugin
+      reading its collections' tables itself leaves trashed entries out with the SDK's helpers.
+    - 14.3. **What uses what.** Trashing is refused while something outside the trash uses the item. An entry in the
+      trash doesn't keep what it uses out of the trash, but deleting that forever waits until the entry is gone, and
+      restoring the entry waits until what it uses is back.
     - 14.4. **Published state and addresses.** Trashing unpublishes and rebuilds; restoring gives a draft with every
       version (a collection without drafts is live again). A trashed entry keeps its unique values: another that takes one is refused, naming the trash.
     - 14.5. **Events.** Trashing fires what deleting fired, restoring a save; deleting forever fires nothing.
@@ -220,15 +226,18 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
       existing entry and takes only fields with text per language.
     - 15.3. **The dry run** checks every row as the save would ([0010](0010-permissions.md) points 18 and 19, point 14.4),
       plus what only the whole file breaks (a unique value twice, the entries limit, [0004](0004-an-instance.md) point 15).
-    - 15.4. **The run** saves the rows in batches as the member who started it, with their role as it is then
+    - 15.4. **The run** checks the file again, then saves the rows in batches as the member who started it, with their role as it is then
       ([0010](0010-permissions.md) point 11): permissions, field rules, versions and the audit are a save's. Rows with
       errors refuse it unless the member chose to skip them (off by default), then kept as skipped with why; a failing
-      row is recorded and the rest goes on.
+      row is recorded and the rest goes on. A member no longer active stops the import, and a stopped worker redoes at
+      most one row.
     - 15.5. **Who.** Read on the collection, and create or update per row; a session only, never a token. Singletons and
       collections without drafts are refused. The result is the member's and admins' (it holds what was in the file),
       deleted 30 days after it ended; one still running stays.
-    - 15.6. **The admin.** A button on every collection's list opens the plugin's page: check, see each row, import.
-    - 15.7. **The export**: the working copies as CSV the import reads back, without the fields the role hides.
+    - 15.6. **The admin.** A button on every collection's list opens the plugin's page: check, see what each row does,
+      import (for members with create or update), then follow the result with the rows not imported.
+    - 15.7. **The export**, for members who may read the collection: the working copies as CSV the import reads back,
+      without the fields the role hides; in another language, only the fields with text per language, in its text.
 16. **Every collection with drafts keeps a working copy and versions** (point 3). Collections without drafts are live on
     save. Every entry keeps its history and can be rolled back.
 17. **Comparison per field and per node.** Versions are compared on the server, field by field, for the history, the AI
@@ -236,7 +245,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     ([0015](0015-pages-are-typed-data.md)). Versions hold the tree and the fields only: a page's own styles and
     animations go live with its publish, a change of them a new version carrying their mark
     ([website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) point 6).
-    The website editor publishes from its own header, with the plugins' actions beside it
+    The website editor publishes from its own header, with the plugins' actions beside it, and shows a page's versions there
     ([website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md)).
 18. **What waits to be published is named.** Plugins say which versions they wait to publish (the editorial plugin: an
     open release, a pending schedule or review), and the versions' retention leaves them. A plugin keeps a version only
