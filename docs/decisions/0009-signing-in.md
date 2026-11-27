@@ -43,7 +43,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - **Two-factor** (TOTP with backup codes) and **passkeys**, set up on the account page; admins reset someone's
      two-factor, never their own. Passkeys are bound to the admin's address, which must be the one the team uses.
      Adding one needs the password first, as turning two-factor on does, since a passkey then signs in alone (a stolen
-     cookie must not add one): five minutes, used up by the passkey it added.
+     cookie must not add one): it gives the session five minutes, starting to add a passkey without them is refused,
+     and they are used up by the passkey they added.
    - Carried from the first hand-written sign-in and the reverted Go attempt ([0003](0003-the-code-and-the-api.md)):
      every bad sign-in fails the same way and in the same time; the last active admin is never removed, demoted or
      deleted, under row locks, also when two are demoted at once; changing one's own password ends one's other
@@ -53,7 +54,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      `team.security`.
    - **Signing in again** for one step: the team member, in person (never a token), gives their password and a second
      factor they set up, never the password alone. It makes or changes no session (a backup code is used up; a passkey
-     is verified by Better Auth and stopped before a session). Its attempts are limited and audited. It guards approving
+     is verified by Better Auth and stopped before a session, and only that member's own passkey counts). Its attempts
+     are limited and audited. It guards approving
      a plugin ([0011](0011-trusted-and-untrusted-plugins.md) point 6) or a client's service
      ([0006](0006-programs-and-shade-desk.md) point 2), downloading a backup ([0007](0007-postgres-and-redis.md) point
      10), exporting the instance ([0007](0007-postgres-and-redis.md) point 11) and exporting the audit log
@@ -90,7 +92,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - The core options the advisory check relied on are held by the same test, so switching one on is a reviewed change:
      no `socialProviders`, `session.cookieCache` or `secondaryStorage` (also now that every instance has Redis); no
      `account.accountLinking` for users, and for the team only a provider's account linked by an address SHADE proved
-     (point 10, `updateAccountOnSignIn: false`); no `user.changeEmail`; `rateLimit.storage` never the database.
+     (point 10: no provider trusted by name, never another address, no provider tokens kept,
+     `updateAccountOnSignIn: false`); no `user.changeEmail`; `rateLimit.storage` never the database.
    - Passkeys check the admin's own `origin`, never the request's, without promising user verification
      (`userVerification` not `required`), one `passkey()` per team instance; the team has `disableSignUp`. Users have
      `requireEmailVerification`, `/verify-email` off with `beforeEmailVerification` refusing it,
@@ -155,18 +158,20 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - confirming takes the link's token **and** the account's password: the token proves the mailbox, the password that
      this is the account its owner made. The token rides in the account page's fragment, which a browser never sends,
      so it stays out of logs and analytics. The route checks the site's origin, is limited (10 per address a minute, 10
-     per link a quarter hour), audited, and signs in; a link for an earlier account with the same address, or a
-     change-of-address link, is refused as a link that no longer works;
+     per link a quarter hour), audited, and signs in. A link carries the account it was sent to, checked before the
+     password, so a link for an earlier account with the same address is refused as a link that no longer works, not
+     as a wrong password; a change-of-address link is refused too;
    - Better Auth's `GET /verify-email` is off, and refuses any request that reaches it anyway; confirming never signs
      in by itself;
    - a password reset proves the mailbox, so it confirms the address and ends every session of the account;
-   - every reset email's link is the account page with the token in the fragment, posted in the body with the new
-     password; Better Auth's `GET /reset-password/:token`, which would put it in the query string, is never served,
-     and the account page takes a `?token=` off the address bar on load;
+   - every reset email's link is the account page with the token in the fragment, posted with the new password and
+     read from the body only; Better Auth's `GET /reset-password/:token`, which would put it in the query string, is
+     never served, and the account page takes a `?token=` off the address bar on load;
    - signing up with an address that has an account gets the same answer as a new one and sends the address a link to
      choose a password;
    - an admin never confirms an address by hand, which would confirm whatever password the account has: the Users
-     screen sends a link to choose a password instead, and an admin's edit refuses the confirmed flag.
+     screen sends a link to choose a password instead, and an admin's edit takes only the name and refuses the
+     confirmed flag.
 
    The data export asks only for a confirmed address, so only the owner gets one; user roles go only to confirmed
    accounts.
@@ -193,8 +198,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
       be in an allowed domain, proved by SHADE's rule (Microsoft's tenant; Google's `email_verified` with a hosted
       domain equal to the address's; Keycloak's `email_verified`), and be the current address of an active team member
       who isn't an AI account, on the first link and every sign-in after, so a refused sign-in writes nothing. Later
-      sign-ins go by the link; changing the address or making them AI removes it. An invited member may sign in this
-      way, which accepts the invitation.
+      sign-ins go by the link; changing the address or making them AI removes it. A member who was invited and has no
+      password yet may sign in this way, which accepts the invitation.
     - 10.4. **Refused like a wrong password**: back to the sign-in page with one message, audited as `team.login-failed`
       with the provider; a sign-in is `team.login` with the method. The start and the provider's answer each count
       against the team's sign-in budget (point 7).
@@ -245,7 +250,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
       declares, not everything trusted code could do.
 16. **A profile table, keyed to the account** (built 18 November 2026; commerce's delivery address is its first
     account). A plugin may keep one table of what it knows about an account (a delivery address, a member number), one
-    row per account, keyed by one unique, required column referring to the account and no other; the loader refuses
+    row per account, in one of the plugin's own tables, keyed by one unique, required column referring to the account
+    and referring to accounts through no other column; the loader refuses
     anything else. Core finds, exports and erases the row with the account, so the plugin lists it in no personal data
     source of its own. It holds the plugin's own fields only, never sign-in data, read and written with `ownedBy`. What
     a plugin keeps about a person without an account refers to their contact ([0002](0002-what-belongs-in-core.md)
@@ -272,13 +278,14 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     - Both checks run before the session is read.
     - An idempotent account route keeps its keys per account.
     - Frontends reach the account API on their own domain through path routing (any reverse proxy, host-neutral,
-      [0004](0004-an-instance.md)), which keeps the cookie first-party; so does a frontend on another domain.
+      [0004](0004-an-instance.md)), which keeps the cookie first-party. A frontend on a domain that is neither the
+      site's nor a subdomain of it goes through that routing.
 19. **The client and the OpenAPI document.** The client's call to an account route sends credentials, throws SHADE's
     API error for a refusal, and refuses a path that could leave the plugin's routes once a browser resolves it (`..`,
     an encoded dot or backslash, `?` or `#`). The public and account routes of enabled trusted plugins loaded at start
     are in the OpenAPI document (untrusted plugins' stay out), a tag per plugin. The document is kept until a plugin
-    switches and served once start-up is done; in maintenance mode it describes core's routes
-    ([0004](0004-an-instance.md) point 14).
+    switches and served once start-up is done (a plugin load that fails stops start-up); in maintenance mode it
+    describes core's routes ([0004](0004-an-instance.md) point 14).
 20. **Personal content renders on the server**: a frontend shows an account's own data through account routes and
     server islands ([0016](0016-frontends-and-the-rendering-core.md)), never built into a static page. Account sessions
     live on the frontend's server and the account routes, never on the team's side.
@@ -310,6 +317,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     ability, one scope kind, no nesting, no roles across plugins. Places give no plugin's abilities: they govern
     membership only. A plugin's role per organisation is given there by its owners, or owners and managers, only where
     the plugin says so, to the organisation's members, never to themselves; the team gives it too, to a member.
+    `accounts.roles.give` stays the way a role's own members give lower roles.
 26. **Data owned by an organisation.** The SDK gets a column referring to an organisation (on delete cascade) and
     `ownedBy`'s twin: the rows of the organisations the account belongs to where its role there gives the ability (by
     address, those of every organisation of that address, for a person's export). It is its own function, not the
