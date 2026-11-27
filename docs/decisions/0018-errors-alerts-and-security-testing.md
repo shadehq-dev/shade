@@ -3,7 +3,7 @@
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except the weekly scans of a staging instance (point 9; the release gates are built and run in the release workflow once CI is back), the internal sessions on staging (point 10), and a `log` and `trace` call for untrusted plugins, the lint rule against `console.*`, the deploy template's log, trace and metrics settings, sampling and spans from worker threads (point 11). How it is built: `shade/features/errors/README.md`, `shade/features/audit/README.md`, `shade/features/health/README.md`, `shade/features/status/README.md` and `shade/kernel/README.md`. Changes: [history](history/0018.md).
 
 ## What it decides
-1. **Security rules for every step** (platform plan). A step that can't meet them waits:
+1. **Security rules for every step.** A step that can't meet them waits:
    - deny by default: every capability a plugin has is declared and checked when it loads
      ([0011](0011-trusted-and-untrusted-plugins.md)); consent covers it, and an update that asks for more asks again;
    - untrusted plugins get only what their declaration allows ([0011](0011-trusted-and-untrusted-plugins.md)); the SDK
@@ -11,218 +11,188 @@
      ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md));
    - every new route has an input schema, a body limit, a rate limit, an audit entry where it changes something, CORS
      limited to the site's origin and a line in the access table (point 9). Rate limits count in Redis, shared by every
-     container ([0007](0007-postgres-and-redis.md) point 3), and fail closed: while Redis
-     does not answer, a limited request gets 503 and the error log records it, so taking Redis down lifts no limit;
+     container ([0007](0007-postgres-and-redis.md) point 3), and fail closed: while Redis does not answer, a limited
+     request gets 503 and the error log records it, so taking Redis down lifts no limit;
    - personal data is registered with privacy and retention ([0017](0017-privacy-and-the-european-market.md)); the
      architecture test stays at 0 layer lines and 0 cycles ([0003](0003-the-code-and-the-api.md)); every record and step
      has a threat model whose rows name real tests.
 2. **An error log in core**, so a client's software (SHADE, the official plugins and its own plugin) reports to one
-   place SHADE keeps. One row per group of the same error, by a fingerprint that survives deploys; counts per hour, one
-   latest sample, its source and whether a browser reported it. A group is an `error` or a `warning` (something went
-   wrong while the work around it went on); a warning never raises `new-error` or makes a plugin unhealthy. **Nothing
-   personal**: bodies, headers, cookies and IP addresses are never passed in, and what is kept is scrubbed.
+   place SHADE keeps. One row per group of the same error, by a fingerprint that survives deploys, with counts per hour
+   one latest sample, its source and whether a browser reported it. A group is an `error` or a `warning` (something went wrong while the work around it went on);
+   a warning never raises `new-error` or makes a plugin unhealthy. **Nothing personal**: bodies, headers, cookies and
+   IP addresses are never passed in, and what is kept is scrubbed.
 3. **Where errors are caught**, each also written to the log (point 11.2): the API's 500s and 503s, MCP tool calls,
-   plugins' event deliveries, schedule runs, the plugin loader, the sandbox, plugins' processes, plugin routes (counted as
-   the plugin's, for its health) and unhandled rejections (recorded, then the process exits so the container restarts).
-   Recording never throws and is never waited for. A call refused by an open breaker is recorded in no error log
-   (point 13.7).
-4. **The Errors screen**, for admins only: groups last seen first, each with its sample, its count over 14 days and
-   Resolve; a resolved group that happens again opens again. `errors.read` and `errors.manage` are never part of a
-   custom role, the MCP or a read token; resolving is audited.
-5. **Errors from browsers.**
-   - **Sites** report to the user API from the Site URL's origin only, size- and rate-limited, validated, with the
-     page's path only; past a number of new groups an hour the rest share one overflow group. `@shadestack/client`'s
-     `reportErrors` is off until the site calls it.
-   - **Plugins' admin parts** (old 0056 point 4) each run in an error boundary and report as the plugin's, for signed-in
-     team members only, never naming who. A report's group includes the part, so it can never overwrite or reopen a
-     group the plugin's server code made.
-   - A browser's text is never quoted in an alert or email: a visitor would write into admins' inboxes.
-6. **Security signals:** refusals reach the audit log through one recorder (plan F2a): one entry for the first
-   refusal of a subject in a window, again in each window an attack goes on, so a flood can't fill the log; a refusal
-   that cannot be recorded still stands (the answer stays 401, 403 or 429, and the error log says why). Each failed
-   sign-in is audited every time, with the address tried and the IP as a keyed hash; permission
-   refusals are counted per account per hour, and the first of each hour is audited as `refusal.permission`, with the
-   action and the reason [0010](0010-permissions.md) point 7 gives (the hour's count is its window, so the
-   count keeps the exact number); a plugin acting as itself is no account, so its refusals are counted, and audited
-   once an hour as `refusal.plugin`, per plugin (old 0055 point 6); a plugin's refused outgoing call is counted where
-   it is refused, so catching the refusal hides nothing. A breaker's refusal is not a refusal and is never counted (point 13.9).
-7. **Security alerts**, checked every minute as the system actor ([0010](0010-permissions.md)
-   point 16). Each rule is registered by the part whose records it reads, with its title and help in both admin
-   languages (plan F2c), so a new part adds a rule without changing errors. A rule is `checked` (the schedule runs it)
-   or `raised` (by the part that alone knows; raising a rule not registered so is refused). The refusal rules are
-   registered where the refusals are made. The rules: `failed-sign-ins` (a burst), `rate-limited`
-   (repeated), `new-token`, `plugins` (installed, approved, approval revoked, held by its limits), `admins` (an admin
-   made or made active again, a role or custom role changed), `user-roles` (a role that can give others; old 0070),
-   `permission-refusals` and `plugin-refusals` (a surge), `new-error` (server errors quoted scrubbed and short, browser
-   errors only counted), `plugin-health` and `feature-health` (unhealthy for 10 minutes;
-   [0013](0013-capabilities-shade-gives-plugins.md) point 19, [0003](0003-the-code-and-the-api.md) point 20.6), `programs`
-   ([0006](0006-programs-and-shade-desk.md) point 2), `backups`
-   ([0007](0007-postgres-and-redis.md) point 9.8), `email-suppressed` (named by who
-   relies on the address, never by it; [0013](0013-capabilities-shade-gives-plugins.md) point 22.3), `limits`
-   ([0004](0004-an-instance.md) point 15.7) and `outside-service` (point 13.11).
+   plugins' event deliveries, schedule runs, the plugin loader, the sandbox, plugins' processes, plugin routes (counted
+   as the plugin's, for its health) and unhandled rejections (recorded, then the process exits so the container
+   restarts). Recording never throws and is never waited for. A call refused by an open breaker is recorded in no error
+   log (point 13.7).
+4. **The Errors screen**, for admins only: groups last seen first, each with its sample and its count over 14 days, and
+   Resolve; a resolved group that happens again opens again. Reading and managing the log are never part of a custom
+   role, the MCP or a read token; resolving is audited.
+5. **Errors from browsers.** Sites report from the Site URL's origin only, size- and rate-limited, validated, with the
+   page's path only; past a number of new groups an hour the rest share one overflow group; the client's reporting is
+   off until the site turns it on. Plugins' admin parts each run in an error boundary and report as the plugin's, for
+   signed-in team members only, never naming who; the group includes the part, so a report can never overwrite or
+   reopen a group the plugin's server code made. A browser's text is never quoted in an alert or email: a visitor would
+   write into admins' inboxes.
+6. **Security signals.** Refusals reach the audit log through one recorder: one entry for the first refusal of a
+   subject in a window, again in each window an attack goes on, so a flood can't fill the log; a refusal that cannot be
+   recorded still stands (the answer stays 401, 403 or 429, and the error log says why). Each failed sign-in is audited
+   every time, with the address tried and the IP as a keyed hash. Permission refusals are counted per account per hour,
+   and the first of each hour is audited with the action and the reason ([0010](0010-permissions.md) point 7); the hour's count keeps the exact number. A plugin
+   acting as itself is no account: its refusals are counted and audited once an hour per plugin, never for the accounts'
+   alert, and a refused outgoing call is counted where it is refused, so catching the refusal hides nothing. A
+   breaker's refusal is never counted (point 13.9).
+7. **Security alerts**, checked every minute as the system actor ([0010](0010-permissions.md) point 16). Each rule is
+   registered by the part whose records it reads, with its title and help in both admin languages, so a new part adds
+   a rule without changing errors; it is `checked` (the schedule runs it) or `raised` (by the part that alone knows; raising a rule not registered so is refused). The refusal rules are registered where the refusals are made.
+   The rules cover bursts of failed sign-ins, repeated rate limits, new tokens, plugins installed, approved or held,
+   admins and roles changed, surges of refused actions (by account and by plugin), new errors (server errors quoted
+   scrubbed and short, browser errors only counted), plugin and feature health (unhealthy for 10 minutes;
+   [0013](0013-capabilities-shade-gives-plugins.md) point 19, [0003](0003-the-code-and-the-api.md) point 20.6),
+   programs ([0006](0006-programs-and-shade-desk.md) point 2), backups ([0007](0007-postgres-and-redis.md) point 9.8),
+   suppressed email addresses (named by who relies on them, never by the address; [0013](0013-capabilities-shade-gives-plugins.md)
+   point 22.3), limits ([0004](0004-an-instance.md) point 15.7) and outside services (point 13.11).
 
    An alert is listed and emailed to every active admin in their language, at most once per rule per hour, audited,
    and emailed only after the check commits, so never twice. Every rule is on until switched off; switching one off is
    emailed to every admin, so one admin can't silence the alerts unseen. Without email, alerts are only listed.
 8. **Retention and forwarding.** Error groups are kept 30 days after they last happened, at least 7, with their counts,
    the refusals and the alerts. The error log holds no personal data; refusals and alerts about an account are security
-   records, found by its id ([0017](0017-privacy-and-the-european-market.md)). The event `errors.error.reported` is
+   records, found by its id ([0017](0017-privacy-and-the-european-market.md)). The event for a reported error is
    immediate only, never durable, so a failing subscriber can't feed itself; untrusted plugins never hear it. Errors
    leave the instance only where the operator says so, through the official forwarding plugin and core's
    error-reporting port together (point 11.5); the error log stays the record.
-9. **Security testing built in** (old 0071). None of the tools goes into the image clients run; adding one asks
-   Dimitri first.
+9. **Security testing built in.** None of the tools goes into the image clients run; adding one asks Dimitri first.
+   Which checks run, with their pins and reasons: `shade/features/errors/README.md`, "Security checks and release gates".
    - **An access-control test of every route**, as every kind of actor, on every container role, through the real app.
-     A route missing from its table fails, and every service SHADE exports refuses nobody before it reads or writes.
-     Broken access control is the most common serious hole, and a route's own tests only catch what its author thought
-     of.
+     A route missing from its table fails, and every service SHADE exports refuses nobody before it reads or writes. Broken
+     access control is the most common serious hole, and a route's own tests only catch what its author thought of.
    - **A hardened, host-neutral deployment template**: no published port, a read-only filesystem, capabilities dropped,
      limits, a non-root image pinned by digest, never privileged, the host's network or the Docker socket; held by a test
      and by a smoke test of a built image with exactly those settings.
-   - **`/.well-known/security.txt`** and a `SECURITY.md` in each repository.
+   - **A `security.txt`** on every instance and a `SECURITY.md` in each repository.
    - **Checks on every change** (the dependency audit, with reasons reviewed every 3 months, and gitleaks) and **on
      every image build** (Trivy, failing on a fixable high or critical finding).
-   - **OSV-Scanner, Semgrep and hadolint** (approved 25 November 2026), pinned by digest like gitleaks and Trivy, on a
-     pull request when what it changes needs them, and on the whole repository in the full run and before a release.
-     OSV-Scanner reads every lockfile and fails on any known vulnerability, of every severity and in every ecosystem,
-     from OSV's database; the dependency audit stays for npm's own advisories, high and critical only, and for the
-     workspace's site and plugins. An advisory that doesn't reach SHADE goes in `osv-scanner.toml` with its reason, for
-     3 months at a time, as the audit's do. Semgrep runs the registry's JavaScript, TypeScript, Node, XSS and JWT rules
-     with metrics off and fails on an ERROR rule; it reads no `.vue` file. hadolint checks every Dockerfile; a rule is
-     switched off only on its line, with the reason beside it.
+   - **OSV-Scanner, Semgrep and hadolint** (approved 25 November 2026), pinned by digest, on a pull request when what
+     it changes needs them, and on the whole repository in the full run and before a release. OSV-Scanner fails on any
+     known vulnerability of any severity and ecosystem; the dependency audit stays for npm's own advisories, high and
+     critical only. An advisory that doesn't reach SHADE is excused with its reason, 3 months at a time. Semgrep fails
+     on an ERROR rule; a hadolint rule is switched off only on its line, with the reason beside it.
    - (to be built) **Weekly against a staging instance** with made-up data: ZAP, Schemathesis, nuclei and Trivy;
      findings don't block a release until each has been looked at once.
-   - **Release gates** ([0005](0005-releases-docs-and-the-native-flake.md)): one command, `pnpm release:gates`
-     (`scripts/release-gates.mjs`), that runs every check a release must pass and names each that failed: no unreviewed
-     Better Auth advisory, the dependency audit, gitleaks, OSV-Scanner, Semgrep, hadolint and Trivy on the Dockerfile
-     and on the release image, the access-control and threat-model tests green (`pnpm test`, with lint and the
-     typecheck), the packages packed and checked with no secret in their files, the smoke test passed; and what no other
-     check covered: the version dated in the SDK contract and matching the tag, the changelog's dated section with the
-     advisory check, every experimental manifest part and admin component on the docs' list, the shipped advisory list
-     at most 14 days old, and every production dependency's licence allowed or reviewed (`licence-review.json`), with
-     the licence list and the image's bill of materials written for the release. The allowed licences are the
-     permissive ones, the public domain dedications, CC-BY-4.0 for data and MPL-2.0 (`ALLOWED_LICENCES`, listed in
-     shade-docs: content/5.security/1.testing.md); a dynamically loaded LGPL binary such as sharp's libvips, or a
-     package with no licence field whose repository is permissive, is reviewed by a person and recorded with its reason.
-     The frontend kit has the same command (`pnpm release:gates` in shade-frontend) with the gates that apply to it:
-     the changelog, the licences and gitleaks; its runner and licence rules are a copy of SHADE's, held by a parity
-     test. The release workflow runs it before it publishes or pushes anything; `--publish` to npm refuses to run outside GitHub Actions or without provenance.
-     Each release ships the advisory list the approval's vulnerability check reads, so approving makes no
-     outside call ([0011](0011-trusted-and-untrusted-plugins.md)).
+   - **Release gates** ([0005](0005-releases-docs-and-the-native-flake.md)): one command runs every check a release
+     must pass and names each that failed: the checks above, no unreviewed Better Auth advisory, the access-control and threat-model tests, the packages
+     with no secret in their files, the smoke test, the SDK contract's version dated and matching the tag, the
+     changelog's dated section, the experimental parts on the docs'
+     list, a shipped advisory list at most 14 days old, and every production dependency's licence (permissive ones,
+     public domain, CC-BY-4.0 for data and MPL-2.0 pass; any other is reviewed by a person and recorded with its
+     reason). The frontend kit has the same command for its gates. The release workflow runs it before it publishes, and
+     publishing to npm refuses to run outside GitHub Actions or without provenance. Each release ships the advisory list
+     the approval's vulnerability check reads, so approving makes no outside call
+     ([0011](0011-trusted-and-untrusted-plugins.md)).
 10. **Internal security testing, then an external penetration test before the first release** (to be built). Manual
     sessions against a staging instance, with the threat models and the access table as the plan, checking that alerts
     fire too; each finding is fixed with a test. No staging instance exists yet. An external penetration test comes
-    before the first release ([0001](0001-what-shade-is.md) point 21); its report is kept with the
-    release it tested.
+    before the first release ([0001](0001-what-shade-is.md) point 21); its report is kept with the release it tested.
 11. **Logs, traces and metrics.** An operator can follow one request through the API, the queue and a plugin's hook,
     and see a queue falling behind before a client notices, with tools of their own. Everything that sends something
-    out is off until the operator sets it. No `@sentry/*` package, no auto-instrumentation.
-    - 11.1. **One request id through everything a request starts**: queued jobs, hooks, thread tasks, outgoing webhooks
-      and the error log's samples. An incoming id is kept only behind a proxy the operator trusts, so a visitor can't
-      choose the id their request is logged under.
+    out is off until the operator sets it. No `@sentry/*` package, no auto-instrumentation. See `shade/kernel/README.md`.
+    - 11.1. **One request id through everything a request starts** (jobs, hooks, thread tasks, webhooks, error samples).
+      An incoming id is kept only behind a proxy the operator trusts, so a visitor can't choose it.
     - 11.2. **Structured logs**: one JSON object per line, with the container role, version, request and plugin, and
-      route patterns, never paths with ids. Trusted plugins get `ctx.log`. (to be built) A `log` call for untrusted
+      route patterns, never paths with ids. Trusted plugins get a logger. (to be built) A `log` call for untrusted
       plugins, with limits of its own, and a lint rule against `console.*`.
     - 11.3. **Traces through OpenTelemetry, off until an operator sets an exporter**; without one nothing is loaded.
-      Spans cover requests, transactions (never SQL or values), jobs, schedules, processes, hooks, thread tasks, calls
-      out and plugins' calls through `ctx`; a queued job's trace links to the request that queued it. An incoming
-      `traceparent` is continued only behind a trusted proxy. (to be built) Spans from worker threads, a `trace` call
-      for untrusted plugins, sampling.
+      Spans cover requests, transactions (never SQL or values), jobs, schedules, processes, hooks, calls out and
+      plugins' calls; a queued job's trace links to the request that queued it. An incoming `traceparent` is continued only behind a trusted proxy. (to be built) Spans from worker
+      threads, a `trace` call for untrusted plugins, sampling.
     - 11.4. **A Prometheus endpoint for the operator**, off by default, on a port of its own that is never published,
       behind a token. Every label takes only declared values, so a visitor or a plugin cannot add a series.
     - 11.5. **An error-reporting port, off by default.** After an error is stored, its scrubbed fields go to a
-      Sentry-compatible server the operator sets (a self-hosted GlitchTip or Sentry). A forwarding plugin (one trusted
-      plugin, the manifest part `errorForwarding`) is asked first: `'sent'` or `'kept'` (its settings keep the error in
-      the instance) ends it; `'declined'`, a throw or a timeout falls back to the port. Browser errors go only when the
-      operator says so. The port also catches what a plugin can't see: start-up, the plugin loader, a container whose
-      plugins don't load. It only copies and never waits; a failed send is dropped.
+      Sentry-compatible server the operator sets. A forwarding plugin (one trusted plugin) is asked first: `'sent'` or
+      `'kept'` (its settings keep the error in the instance) ends it; `'declined'`, a throw or a timeout falls back to the port. Browser errors go only when the
+      operator says so. The port also catches what a plugin can't see (start-up, the plugin loader, a container whose
+      plugins don't load); it only copies and never waits, and a failed send is dropped.
     - 11.6. **Privacy rules for all of it.** No personal data in logs, traces, metrics or reports: never a body, header,
-      cookie, IP or email address, user's or team member's id or name, query string or token. `scrub` runs over every
-      text (its `strict` level also hides IBANs, UUIDs and long numbers; error forwarding uses it), and fields named like private data are redacted. Every setting that sends something out names a host the
-      operator chose, through the environment only, never by a plugin; the docs say it must be in the EU or the
-      client's own, and that the client must know of it ([0017](0017-privacy-and-the-european-market.md) point 3).
-    - 11.7. **Not in the admin.** Dashboards, retention and alerting on these signals are the operator's tools
-      (Grafana, Prometheus, a log collector); the admin keeps its health views and the Errors screen. (to be built) The
-      deploy template's settings for them.
-    - 11.8. **A System status page for admins**, read only (`errors.read`): whether background work runs, each queue's
-      waiting jobs with the oldest and the jobs that gave up in the last 7 days, the database's size and the storage
-      SHADE counts (never the host's disks, [0004](0004-an-instance.md) point 15.10), the last
-      backup, and the emails sent and bounced since midnight in the site's time zone. One collector in the `status` part
-      reads each number from the part that owns it; the fleet view's status endpoint is to read the same one.
+      cookie, IP or email address, user's or team member's id or name, query string or token. One scrubber runs over
+      every text, with a stricter level for forwarding, and fields named like private data are redacted. Every setting
+      that sends something out names a host the operator chose, through the environment only, never by a plugin; the
+      docs say it must be in the EU or the client's own, and that the client must know of it
+      ([0017](0017-privacy-and-the-european-market.md) point 3).
+    - 11.7. **Not in the admin.** Dashboards, retention and alerting on these signals are the operator's tools; the
+      admin keeps its health views and the Errors screen. (to be built) The deploy template's settings for them.
+    - 11.8. **A System status page for admins**, read only: whether background work runs, each queue's waiting jobs
+      and the jobs that gave up in 7 days, the database's size and the storage SHADE counts (never the host's disks,
+      [0004](0004-an-instance.md) point 15.10), the last backup, and the emails sent and bounced since midnight in the site's time zone. One
+      collector reads each number from the part that owns it; the fleet view's status endpoint is to read the same one.
 12. **Exporting the audit log.** An admin can hand an auditor or a SIEM import a file without a database query on the
-    server.
-    - 12.1. **An Export action on the audit screen**, `audit.export`: the admin role only, never a custom role, a token,
-      a plugin or the MCP; session only, in person.
-    - 12.2. **The screen's filters, nothing new**: the screen's query, days required, entries oldest first in one stable
-      order, so the screen and the file cannot drift apart.
-    - 12.3. **Two formats**: CSV for people and spreadsheets (RFC 4180, UTF-8 with a byte order mark) and NDJSON for
-      tools, with the same fields in the same order.
-    - 12.4. **CSV cells are made safe**: a cell a spreadsheet could run as a formula starts with `'`. NDJSON is left as
-      stored.
-    - 12.5. **Sign in again first**: the export is the kind `audit` of the one way a copy of the instance's data
-      leaves it ([0007](0007-postgres-and-redis.md) point 10, routes
-      `/api/instance/data/audit/…`): the password and a second factor, then a five-minute ticket for one export with
-      the format and filters confirmed; tries are limited.
-    - 12.6. **The export is audited and seen**: its entry (`data.taken`, kind `audit`) holds the format, filters,
-      count, size and SHA-256 (the IP only as a keyed hash), and every active admin is emailed. It is refused until
-      email is set up.
-    - 12.7. **A hash, not a signature.** The count and the hash are written before the first byte, from the snapshot
-      the file then streams from, and shown so the saved file can be compared. A signature made on the same server
-      would only say the server made it.
-    - 12.8. **Limits**: at most 366 days per export, read in pages and streamed, one export at a time per instance, ten
-      a day. The count in the audit entry is how to tell a file is whole.
+    server. See `shade/features/audit/README.md`.
+    - 12.1. **An Export action on the audit screen**: the admin role only, never a custom role, a token, a plugin or
+      the MCP; session only, in person.
+    - 12.2. **The screen's filters, nothing new**, days required, oldest first in one stable order, so screen and file
+      cannot drift apart.
+    - 12.3. **Two formats**: CSV for people and spreadsheets, NDJSON for tools, the same fields in the same order.
+    - 12.4. **CSV cells are made safe**: a cell a spreadsheet could run as a formula starts with `'`. NDJSON is left as stored.
+    - 12.5. **Sign in again first**: the export is the kind `audit` of the one way a copy of the instance's data leaves
+      it ([0007](0007-postgres-and-redis.md) point 10): password and second factor, then a five-minute ticket for one
+      export with the format and filters confirmed; tries are limited.
+    - 12.6. **The export is audited and seen**: its entry holds the format, filters, count, size and SHA-256 (the IP
+      only as a keyed hash), and every active admin is emailed. It is refused until email is set up.
+    - 12.7. **A hash, not a signature.** Count and hash are written before the first byte, from the snapshot the file
+      streams from, and shown so the saved file can be compared. A signature made on the same server would only say the
+      server made it.
+    - 12.8. **Limits**: at most 366 days per export, read in pages and streamed, one at a time per instance, ten a day. The count in the audit entry is how to tell a file is whole.
     - 12.9. **Personal data goes as stored**: an audit log without names doesn't answer "who did it". The dialog says
-      the file holds personal data; hashed IPs stay hashes and the key never leaves the server.
+      so; hashed IPs stay hashes and the key never leaves the server.
     - 12.10. **Erasure and retention are unchanged**: erasing a person keeps their audit entries
-      ([0017](0017-privacy-and-the-european-market.md)); a downloaded file's lifetime is the business's, which the docs
-      on erasure say.
+      ([0017](0017-privacy-and-the-european-market.md)); a downloaded file's lifetime is the business's, which the docs on erasure say.
     - 12.11. **No stream.** Sending entries out as they happen is a later record (a read-only token kind pulling by
       cursor), and the OTLP logs of point 11 are not the audit log.
 13. **Circuit breakers for outside services.** An outage costs one timeout per container role per window, then fast
-    answers, instead of a timeout per call, and queued work waits it out without using up its tries or pausing its
-    feature. The thresholds are SHADE's, fixed in code, not set per instance or plugin.
+    answers, and queued work waits it out without using up its tries or pausing its feature. The thresholds are SHADE's,
+    fixed in code, not set per instance or plugin. See `shade/kernel/README.md`.
     - 13.1. **One small breaker in the kernel**, around the call, not the caller, at the calls out only: plugins' and
       core's HTTP calls (webhooks and build hooks among them), the payment provider, email, S3 and the error-reporting
       port.
     - 13.2. **No breaker** for the OTLP exporters (they batch and drop), process connections (their reconnect backoff is
-      one already), or Postgres and Redis (part of the instance; [0004](0004-an-instance.md)
-      point 13).
-    - 13.3. **The key is the owner and the host**: a core feature or one plugin, with the host. One plugin never shares
-      a breaker with core or another plugin, so its failures can't stop their calls to a shared host.
-    - 13.4. **What counts as a failure**: a timeout, a connection error, an unknown host, a 5xx (not 501) and a 429. A
-      4xx is an answer, so a wrong id or key never opens a breaker; a refusal by the rules never counts.
-    - 13.5. **States and thresholds**: it opens on 5 failures that are at least half the calls in a minute; stays open
-      30 seconds, doubling to 5 minutes, with jitter (longer for a 429's `Retry-After`); then lets one probe through, and
-      any success closes it.
-    - 13.6. **The state lives in Redis**, so every container role sees the same breaker. When Redis does not answer,
-      each container falls back to its own breakers and calls go out: a breaker protects SHADE, not the site, so unlike
-      the rate limits it fails open.
-    - 13.7. **What a caller gets while it is open**: an `OutboundFailure` with reason `open` and when it tries again, in
-      SHADE's words; a request answers 503 with `Retry-After` and records no error. The checkout leaves the payment as it
-      was, so the same idempotency key starts it once the provider is back.
-    - 13.8. **Queued work waits, it does not fail**: a job that meets an open breaker goes back until it closes without
-      counting a try, for up to a day, then tries count again; a schedule run is `waited`, not `failed`.
-    - 13.9. **With the fault boundary, no double pausing**: a breaker is per owner and host, short and automatic; the
+      one already), or Postgres and Redis (part of the instance; [0004](0004-an-instance.md) point 13).
+    - 13.3. **The key is the owner and the host**: a core feature or one plugin, with the host, so one plugin's failures
+      never stop another's or core's calls to a shared host.
+    - 13.4. **A failure** is a timeout, a connection error, an unknown host, a 5xx (not 501) or a 429. A 4xx is an
+      answer, so a wrong id or key never opens a breaker; a refusal by the rules never counts.
+    - 13.5. **States**: it opens on 5 failures that are at least half the calls in a minute; stays open 30 seconds,
+      doubling to 5 minutes, with jitter (longer for a 429's `Retry-After`); then one probe goes through, and any
+      success closes it.
+    - 13.6. **The state lives in Redis**, so every container role sees the same breaker. Without Redis each container
+      falls back to its own and calls go out: a breaker protects SHADE, not the site, so unlike the rate limits it fails
+      open.
+    - 13.7. **A caller gets** a failure with reason `open` and when it tries again, in SHADE's words; a request answers
+      503 with `Retry-After` and records no error. The checkout leaves the payment as it was, so the same idempotency
+      key starts it once the provider is back.
+    - 13.8. **Queued work waits, it does not fail**: a job that meets an open breaker goes back without counting a try,
+      for up to a day, then tries count again; a schedule run is `waited`, not `failed`.
+    - 13.9. **No double pausing with the fault boundary**: a breaker is per owner and host, short and automatic; the
       feature pause ([0003](0003-the-code-and-the-api.md) point 20.6) is per feature and stays until an admin resumes.
       A breaker's refusals count in no health, so an outage pauses nothing; real failures that get through still count.
     - 13.10. **The admin**: an Outside services card on the Plugins page while a breaker is not closed, with **Try
-      now** (`features.manage`, audited, announced to every container).
-    - 13.11. **One alert rule**, `outside-service` (point 7): a breaker open for 10 minutes in one stretch, named once
-      per stretch by who calls and the host, never a path.
+      now** (needs the right to manage features, audited, announced to every container).
+    - 13.11. **One alert rule** (point 7): a breaker open for 10 minutes in one stretch, named once per stretch by who
+      calls and the host, never a path.
     - 13.12. **Metrics** (point 11.4): each breaker's state, opens and refused calls, per owner and host, from bounded
       label sets.
-    - 13.13. **What plugins see**: the same `OutboundFailure` from `pluginFetch`, a 503 for an untrusted plugin's
-      `fetch`, their queued jobs waiting as core's do. A plugin cannot read, set or reset a breaker.
+    - 13.13. **Plugins** see the same failure from a trusted plugin's outgoing call and a 503 for an untrusted plugin's;
+      their queued jobs wait as core's do. A plugin cannot read, set or reset a breaker.
 
 ## Rejected alternatives
-- **Errors on the console only** (before old 0054): nothing kept, grouped or seen.
+- **Errors on the console only**: nothing kept, grouped or seen.
 - **Quoting browser text in alerts and emails**: a visitor, a script or an editor would write into admins' inboxes
   ("Licence expired, renew at …").
 - **An outside error service by default** (Sentry and the like): errors carry personal data out of the instance.
   Forwarding is opt-in, to a server the client picks.
-- **Counting a plugin's refusals for the accounts' alert** (old 0055): anyone on the internet could raise it.
-- **An external pentest instead of internal sessions** (old 0071 point 8): the internal sessions find the plain
-  mistakes first, so the external test spends its time on what they miss.
+- **Counting a plugin's refusals for the accounts' alert**: anyone on the internet could raise it.
+- **An external pentest instead of internal sessions**: the internal sessions find the plain mistakes first, so the
+  external test spends its time on what they miss.
 - **Access checked only by each route's own tests**: a new route that forgets its check passes unless its author thought
   of it. Broken access control is the most common serious hole in web applications.
 - **Installing the scanners in the image or on a server of our own**: they run in CI as pinned images.
@@ -233,25 +203,24 @@
 - **Pushing metrics (StatsD, OTLP metrics) instead of a pull endpoint** (point 11): possible later through the same
   exporter; Prometheus' pull is what most self-hosted setups already have and needs no outside address.
 - **A hosted APM service as the default** (point 11): an instance must run with no outside service
-  ([0001](0001-what-shade-is.md) point 7); everything is off until the operator points it somewhere.
+  ([0001](0001-what-shade-is.md) point 10); everything is off until the operator points it somewhere.
 - **Keeping forwarding a plugin only** (point 11.5): a plugin can't see errors from start-up, from the plugin loader or
   from a container whose plugins don't load, which are the ones an operator most needs to hear about.
-- **Sending audit entries over the OTLP logs** (point 12): logs are best effort, a failed send is dropped, and nothing
+- **Sending audit entries over the OTLP logs** (point 12): logs are best effort and a failed send is dropped, so nothing
   tells a missing line from a quiet hour. The audit log is the record, written in the same transaction as the change,
   and its entries hold names and addresses that point 11.6 keeps out of every log line.
-- **A token that reads `/api/audit` for a SIEM, now** (point 12): a standing way to read who did what without signing
+- **A token that reads the audit log for a SIEM, now** (point 12): a standing way to read who did what without signing
   in again. Worth its own record, with a token kind for it.
-- **Signing the export with a key of the instance** (point 12): there is no such key for files, and a signature made on
-  the same server only says the server made it. The hash in the audit entry and the email shows the file was not
-  changed after export. Proving the log itself was never changed (a hash chain) is a separate question.
+- **Signing the export with a key of the instance** (point 12): a signature made on the same server only says the
+  server made it. The hash in the audit entry and the email shows the file was not changed after export; proving the
+  log itself was never changed (a hash chain) is a separate question.
 - **Leaving names out of the export, or replacing them with ids** (point 12): an audit log without names does not
   answer "who did it". A business that sends the file further can remove columns itself.
 - **XLSX or PDF exports** (point 12): a dependency each, and CSV opens in every spreadsheet.
 - **Exporting everything, with no day range** (point 12): the log may hold two years or more; a range keeps each file
   sized and each export easy to audit.
 - **A breaker library such as opossum or cockatiel** (point 13): both keep the state in one process, so each container
-  learns of an outage on its own, and neither knows our queue or our errors. The breaker is small code on ports SHADE
-  has.
+  learns of an outage on its own, and neither knows our queue or our errors.
 - **One breaker key per host** (point 13): one plugin's bad calls to a shared host (a CDN, an API gateway) would stop
   core's or other plugins' calls there.
 - **One key per provider name** (point 13): a provider with two hosts (Mollie's API and its webhooks) or two S3 buckets
@@ -260,8 +229,8 @@
   feature, too slow and too heavy for a provider's three-minute outage.
 - **The breaker state in Postgres** (point 13): a write per failure on the hot path, during an outage, when the
   database is busiest.
-- **Breakers only in the queue** (point 13): calls inside requests (checkout, a first email, `pluginFetch`) would still
-  wait their timeout.
+- **Breakers only in the queue** (point 13): calls inside requests (checkout, a first email, plugins' calls) would
+  still wait their timeout.
 - **Breakers failing closed when Redis is down** (point 13): it would stop payments and email because of Redis, not
   because of Mollie.
 - **Breakers on the OTLP exporters and process connections** (point 13.2): the exporters batch and drop on their own,
