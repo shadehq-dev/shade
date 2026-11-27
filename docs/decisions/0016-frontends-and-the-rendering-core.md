@@ -289,14 +289,24 @@ own addresses but not the pages that show it, and a plugin route could be cached
    - **Accessible widgets** are components named `shade:<name>` (interfaces in `@shadestack/tree`, `WIDGETS` and
      `isWidgetName`, so whoever checks a tree knows them; markup and behaviour the renderer's). Team members choose
      meaning, never ARIA; one framework-free set of custom elements (`defineWidgets`) behaves for all four. The website
-     plugin keeps the library and answers the tree's lookups for them with `WIDGETS`. Pages with islands or widgets load
-     the runtime or `defineWidgets`.
+     plugin keeps the library and answers the tree's lookups for them with `WIDGETS`, and lists them to AI clients beside
+     the library (`website_list_components`). Pages with islands or widgets load the runtime or `defineWidgets`. An
+     instance's classes go on its widget's outermost element (a tab's on its tab, a menu item's on its list item); the
+     inner elements a site may style are the widget's named **parts** (`ComponentInterface.parts`: a tab list, each tab
+     and panel; a menu's button, list and links; the navigation's button, `nav` and content; a disclosure's summary and
+     content; a dialog's button, dialog, title, close button and body; the mode switch's and pause control's button),
+     which take the site's classes in an instance's `parts` (`{ tab: ['pill'] }`), never free selectors. Their buttons
+     are 24px high at least (WCAG 2.5.8) by `render.css`.
      - `shade:disclosure`, `shade:accordion` (`<details>`, no script); `shade:dialog`, a modal `<dialog>` labelled by
        its title (focus moves in and stays, Escape and a backdrop click close it, focus goes back); `shade:tabs`/`tab`
        (`tablist`, `tab`, `tabpanel` linked by ids, arrows, Home, End); `shade:menu`/`menu-item` (the menu button
        pattern for links: arrows, Home, End, Escape with focus back, Tab); `shade:skip-link` to `#main` (or `target`),
        hidden until focused, placed by the layout's header part, not by `ShadeTree`: the tree decides where the page starts.
-     - `shade:navigation`, a labelled `<nav>` whose button opens it on narrow screens (Escape or a click outside close it).
+     - `shade:navigation`, a labelled `<nav>` whose button opens it on narrow screens (Escape or a click outside close it):
+       below 48rem, or below the site's breakpoint its `foldAt` names (the website plugin's compiled styles carry those
+       rules, `navigationFoldCss`), or never with `none`. `shade:menu` takes an `icon` before its label, and its items
+       may come from a loop (a language menu over `page.languages`), each `shade:menu-item` with its `language`
+       (`hreflang` and `lang`) and `current` (`aria-current="page"`).
      - `shade:icon`, a Lucide icon (point 10), hidden from screen readers unless labelled; in a client island only with a
        fixed name, its SVG written by the server into the template (no icon set to the browser) and rebuilt by the
        patcher from SVG's shapes and drawing attributes, never HTML; a name bound to state is refused.
