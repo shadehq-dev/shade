@@ -27,7 +27,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   any type: its check decides what each place takes); `findMediaReferences` is exported from `exports/core.ts` and the
   SDK, not re-exported by the media service. `holdsJson` keeps it out of settings and data source parameters; its column
   is a nullable `jsonb`, and `valueType: { name, from }`, made with `jsonValueType<V>(name, from)`, types its value for
-  the generated tables and `EntryData`. The blocks field was removed in editor plan C9, the tree field
+  the generated tables and `EntryData`. The blocks field was removed, the tree field
   (`shade/fields/tree`, 28 October to 7 November 2026: `validateTree` and the manifest parts `treeComponents`,
   `treeEmbeds`, `treeRoles` and `treeInteractions`) on 7 November 2026 (the website editor's engine moves out of core).
 - Field kinds: `shade/fields/descriptor.ts` (`FIELD_KINDS`, `FieldDescriptor`; the fields part's front door is `shade/fields/index.ts`), `zod.ts`

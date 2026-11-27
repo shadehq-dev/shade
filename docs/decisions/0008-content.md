@@ -139,7 +139,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     - (to be built) Live sources, resolved per request (a rate-limited visitor route or a server island,
       [0016](0016-frontends-and-the-rendering-core.md)), with a mode per source and the collections it reads, so
       publishing its data rebuilds what shows it.
-    - No custom queries and no code from team members, ever: the AI sets parameters and bindings like any setting.
+    - No custom queries and no code from team members, ever: the AI sets parameters and bindings like any validated setting.
 11. **All of it lives in Postgres** ([0007](0007-postgres-and-redis.md)): collections, versions, translations, media rows,
     references and the search index. Nothing here lives in Redis. Data that lives elsewhere gets a data source over it,
     not a second database.
@@ -204,7 +204,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     - 14.3. **What uses what.** Trashing is refused while something outside the trash uses the item. An entry in the
       trash doesn't keep what it uses out of the trash, but deleting that forever waits until the entry is gone, and
       restoring the entry waits until what it uses is back.
-    - 14.4. **Published state and addresses.** Trashing unpublishes and rebuilds; restoring gives a draft with every
+    - 14.4. **Published state and addresses.** Trashing unpublishes and asks for a rebuild when it was live; restoring gives a draft with every
       version (a collection without drafts is live again). A trashed entry keeps its unique values: another that takes one is refused, naming the trash.
     - 14.5. **Events.** Trashing fires what deleting fired, restoring a save; deleting forever fires nothing.
     - 14.6. **Permissions and audit.** The collection's `delete` action, or `media.delete`, for all three, each audited;
@@ -226,23 +226,24 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
       existing entry and takes only fields with text per language.
     - 15.3. **The dry run** checks every row as the save would ([0010](0010-permissions.md) points 18 and 19, point 14.4),
       plus what only the whole file breaks (a unique value twice, the entries limit, [0004](0004-an-instance.md) point 15).
-    - 15.4. **The run** checks the file again, then saves the rows in batches as the member who started it, with their role as it is then
+    - 15.4. **The run** checks the file again, then saves the rows in batches as the team member who started it, with their role as it is then
       ([0010](0010-permissions.md) point 11): permissions, field rules, versions and the audit are a save's. Rows with
-      errors refuse it unless the member chose to skip them (off by default), then kept as skipped with why; a failing
-      row is recorded and the rest goes on. A member no longer active stops the import, and a stopped worker redoes at
+      errors refuse it unless the team member chose to skip them (off by default), then kept as skipped with why; a failing
+      row is recorded and the rest goes on. A team member no longer active stops the import, and a stopped worker redoes at
       most one row.
     - 15.5. **Who.** Read on the collection, and create or update per row; a session only, never a token. Singletons and
-      collections without drafts are refused. The result is the member's and admins' (it holds what was in the file),
+      collections without drafts are refused. The result is the team member's and admins' (it holds what was in the file),
       deleted 30 days after it ended; one still running stays.
     - 15.6. **The admin.** A button on every collection's list opens the plugin's page: check, see what each row does,
-      import (for members with create or update), then follow the result with the rows not imported.
-    - 15.7. **The export**, for members who may read the collection: the working copies as CSV the import reads back,
+      import (for team members with create or update), then follow the result with the rows not imported.
+    - 15.7. **The export**, for team members who may read the collection: the working copies as CSV the import reads back,
       without the fields the role hides; in another language, only the fields with text per language, in its text.
 16. **Every collection with drafts keeps a working copy and versions** (point 3). Collections without drafts are live on
     save. Every entry keeps its history and can be rolled back.
 17. **Comparison per field and per node.** Versions are compared on the server, field by field, for the history, the AI
     changes and reviews. A json field's changes are its plugin's (point 6a); the website plugin lists a tree node by node
-    ([0015](0015-pages-are-typed-data.md)). Versions hold the tree and the fields only: a page's own styles and
+    ([0015](0015-pages-are-typed-data.md)). Versions hold the tree and the fields only: a site's styles and animations are kept beside them, and the website plugin's comparison says what
+    changed. A page's own styles and
     animations go live with its publish, a change of them a new version carrying their mark
     ([website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) point 6).
     The website editor publishes from its own header, with the plugins' actions beside it, and shows a page's versions there
