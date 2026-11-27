@@ -210,10 +210,7 @@ function showCalls(token: ApiToken) {
 <template>
   <UDashboardPanel id="tokens">
     <template #header>
-      <UDashboardNavbar :title="t('team.tokens.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('team.tokens.title')">
         <template #right>
           <UButton
             v-if="can('tokens.manage')"
@@ -222,7 +219,7 @@ function showCalls(token: ApiToken) {
             @click="createOpen = true"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

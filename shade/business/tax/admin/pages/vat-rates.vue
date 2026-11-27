@@ -103,11 +103,7 @@ const csvHref = computed(() => `/api/tax/oss?quarter=${encodeURIComponent(quarte
 <template>
   <UDashboardPanel id="vat-rates">
     <template #header>
-      <UDashboardNavbar :title="t('tax.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('tax.title')" />
     </template>
 
     <template #body>

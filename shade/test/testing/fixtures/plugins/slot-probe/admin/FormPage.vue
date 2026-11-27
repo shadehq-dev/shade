@@ -33,7 +33,7 @@ async function send() {
 <template>
   <UDashboardPanel id="slot-probe-form">
     <template #header>
-      <UDashboardNavbar :title="t('slotProbe.form.title')" />
+      <AdminTopBar :title="t('slotProbe.form.title')" />
     </template>
     <template #body>
       <form class="mx-auto flex w-full max-w-2xl flex-col gap-4" data-testid="slot-probe-form" @submit.prevent="send">

@@ -101,10 +101,7 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
 <template>
   <UDashboardPanel id="audit">
     <template #header>
-      <UDashboardNavbar :title="t('audit.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('audit.title')">
         <template #right>
           <UButton
             v-if="can('audit.export')"
@@ -116,7 +113,7 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
             @click="exporting = true"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

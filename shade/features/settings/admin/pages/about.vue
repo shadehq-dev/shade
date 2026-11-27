@@ -23,11 +23,7 @@ const packages = computed<ThirdPartyLicence[]>(() => {
 <template>
   <UDashboardPanel id="about" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar :title="t('settings.about.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('settings.about.title')" />
     </template>
 
     <template #body>

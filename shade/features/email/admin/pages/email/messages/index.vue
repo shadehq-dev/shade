@@ -23,11 +23,7 @@ const editedIn = (item: EmailTemplateView) => item.order.filter(language => item
 <template>
   <UDashboardPanel id="email-messages">
     <template #header>
-      <UDashboardNavbar :title="t('email.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('email.title')" />
       <EmailTabs />
     </template>
 

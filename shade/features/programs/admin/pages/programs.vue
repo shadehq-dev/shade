@@ -229,10 +229,7 @@ const columns = computed<TableColumn<ProgramView>[]>(() => [
 <template>
   <UDashboardPanel id="programs">
     <template #header>
-      <UDashboardNavbar :title="t('programs.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('programs.title')">
         <template #right>
           <UButton
             v-if="can('programs.manage')"
@@ -242,7 +239,7 @@ const columns = computed<TableColumn<ProgramView>[]>(() => [
             @click="openForm"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

@@ -127,10 +127,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
 <template>
   <UDashboardPanel id="email">
     <template #header>
-      <UDashboardNavbar :title="t('email.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('email.title')">
         <template #right>
           <UBadge
             v-if="view?.configured"
@@ -151,7 +148,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
             @click="save"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
       <EmailTabs />
     </template>
 

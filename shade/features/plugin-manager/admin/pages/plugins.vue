@@ -137,11 +137,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
 <template>
   <UDashboardPanel id="plugins">
     <template #header>
-      <UDashboardNavbar :title="t('pluginManager.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('pluginManager.title')" />
     </template>
 
     <template #body>

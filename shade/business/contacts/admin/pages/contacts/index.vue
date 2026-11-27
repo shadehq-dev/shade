@@ -37,11 +37,7 @@ const columns = computed<TableColumn<Contact>[]>(() => [
 <template>
   <UDashboardPanel id="contacts">
     <template #header>
-      <UDashboardNavbar :title="t('contacts.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('contacts.title')" />
     </template>
 
     <template #body>

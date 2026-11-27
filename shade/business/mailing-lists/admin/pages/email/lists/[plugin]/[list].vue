@@ -61,11 +61,7 @@ const columns = computed<TableColumn<BulkSubscriberView>[]>(() => [
 <template>
   <UDashboardPanel id="email-list">
     <template #header>
-      <UDashboardNavbar :title="t('email.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('email.title')" />
       <EmailTabs />
     </template>
 

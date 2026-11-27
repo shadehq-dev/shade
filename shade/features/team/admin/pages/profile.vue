@@ -63,11 +63,7 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
 <template>
   <UDashboardPanel id="account" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar :title="t('team.account.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('team.account.title')" />
     </template>
 
     <template #body>

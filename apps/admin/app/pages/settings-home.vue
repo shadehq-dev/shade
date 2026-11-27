@@ -28,11 +28,7 @@ const message = computed(() => {
 <template>
   <UDashboardPanel id="settings-home">
     <template #header>
-      <UDashboardNavbar :title="t('app.nav.allSettings')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('app.nav.allSettings')" />
     </template>
 
     <template #body>

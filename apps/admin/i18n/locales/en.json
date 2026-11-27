@@ -437,6 +437,15 @@
       "filter": "Filter settings",
       "nothing": "No settings match.",
       "none": "You have no settings to open."
+    },
+    "topBar": {
+      "breadcrumbs": "Where you are",
+      "back": "Back to {screen}",
+      "waiting": "What waits",
+      "waitingCount": "What waits: {count}",
+      "nothingWaits": "Nothing waits for you.",
+      "viewSite": "View site",
+      "viewSiteNewTab": "View site (opens in a new tab)"
     }
   },
   "api": {

@@ -147,17 +147,7 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
 <template>
   <UDashboardPanel id="organisation">
     <template #header>
-      <UDashboardNavbar :title="organisation?.name ?? t('accounts.organisations.title')">
-        <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/organisations"
-            :aria-label="t('accounts.organisations.back')"
-          />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="organisation?.name ?? t('accounts.organisations.title')" />
     </template>
 
     <template #body>

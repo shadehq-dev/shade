@@ -176,10 +176,7 @@ const logColumns = computed<TableColumn<ChannelDelivery>[]>(() => [
 <template>
   <UDashboardPanel id="channels">
     <template #header>
-      <UDashboardNavbar :title="t('channels.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('channels.title')">
         <template #right>
           <UButton
             :label="t('channels.add')"
@@ -188,7 +185,7 @@ const logColumns = computed<TableColumn<ChannelDelivery>[]>(() => [
             @click="openForm(null)"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

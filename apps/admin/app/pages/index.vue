@@ -79,10 +79,7 @@ async function reset() {
 <template>
   <UDashboardPanel id="home">
     <template #header>
-      <UDashboardNavbar :title="t('app.dashboard.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('app.dashboard.title')">
         <template #right>
           <template v-if="customizing">
             <UButton
@@ -126,7 +123,7 @@ async function reset() {
             @click="customize"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

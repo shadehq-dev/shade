@@ -1065,6 +1065,7 @@
       "watchEffect": { "since": "0.1.0", "kind": "import" }
     },
     "admin host components": {
+      "AdminTopBar": { "since": "0.1.0", "kind": "component" },
       "BarChart": { "since": "0.1.0", "kind": "component", "experimental": true },
       "ConnectionCard": { "since": "0.1.0", "kind": "component", "experimental": true },
       "ContactPanelList": { "since": "0.1.0", "kind": "component" },

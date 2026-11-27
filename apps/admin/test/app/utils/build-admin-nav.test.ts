@@ -2,7 +2,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
 import type { NavSection } from '@shadestack/core/collections'
 import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
-import { buildAdminNav, inSettingsArea, SETTINGS_HOME, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
+import { buildAdminNav, inSettingsArea, placeOf, SETTINGS_HOME, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
 
 type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
 const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
@@ -220,5 +220,33 @@ describe('the settings area', () => {
     expect(inSettingsArea('/plugins/greeter/inbox', groups)).toBe(false)
     expect(inSettingsArea('/collections/pages', groups)).toBe(false)
     expect(inSettingsArea('/contacts', groups)).toBe(false)
+  })
+})
+
+describe('what waits', () => {
+  it('lists the Inbox’s screens with a count, and nothing while none has one', () => {
+    expect(buildAdminNav(input()).waiting).toEqual([{ label: '«nav.ai-changes»', icon: 'i-lucide-dot', to: '/ai-changes', count: 3 }])
+    expect(buildAdminNav(input({ badges: {} })).waiting).toEqual([])
+    expect(buildAdminNav(input({ can: allBut('ai.review') })).waiting).toEqual([])
+  })
+})
+
+describe('the place of a screen', () => {
+  const nav = buildAdminNav(input())
+
+  it('names the section or group a screen is in, and the screen above an item of it', () => {
+    expect(placeOf('/contacts', nav)).toEqual({ place: '«app.nav.sections.customers»', screen: { label: '«nav.contacts»', to: '/contacts' } })
+    expect(placeOf('/contacts/42', nav)).toEqual({ place: '«app.nav.sections.customers»', screen: { label: '«nav.contacts»', to: '/contacts' } })
+    expect(placeOf('/collections/pages/7', nav)).toEqual({ place: 'Website', screen: { label: 'Pages', to: '/collections/pages' } })
+    // A singleton's link is its form, so its form has no screen above it to go back to.
+    const withMenu = buildAdminNav(input({ collectionGroups: [{ label: 'Website', collections: [{ slug: 'menu', labels: { plural: 'Menu' }, singleton: true }] }] }))
+    expect(placeOf('/collections/menu/singleton', withMenu)).toEqual({ place: 'Website', screen: { label: 'Menu', to: '/collections/menu/singleton' } })
+    expect(placeOf('/audit/1', nav)).toEqual({ place: '«app.nav.groups.records»', screen: { label: '«nav.audit»', to: '/audit' } })
+  })
+
+  it('has no place for Home, the settings home or a screen the navigation does not list', () => {
+    expect(placeOf('/', nav)).toEqual({})
+    expect(placeOf(SETTINGS_HOME, nav)).toEqual({ screen: { label: '«app.nav.allSettings»', to: SETTINGS_HOME } })
+    expect(placeOf('/profile', nav)).toEqual({})
   })
 })

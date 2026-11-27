@@ -139,10 +139,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
 <template>
   <UDashboardPanel id="webhooks">
     <template #header>
-      <UDashboardNavbar :title="t('webhooks.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('webhooks.title')">
         <template #right>
           <UButton
             :label="t('webhooks.add')"
@@ -151,7 +148,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
             @click="openForm(null)"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

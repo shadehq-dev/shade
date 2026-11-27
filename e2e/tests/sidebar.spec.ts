@@ -139,3 +139,37 @@ test('the settings home tells a team member with no settings to open so, without
   await expect(home.getByRole('searchbox')).toHaveCount(0)
   await context.close()
 })
+
+test('every screen\'s top bar says where it is, lists what waits and links to the site', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/audit')
+  await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(/Records and safety/)
+  // What waits: the Inbox's screens with their counts, or that nothing does.
+  await page.getByTestId('top-bar-waiting').click()
+  const waiting = page.getByTestId('top-bar-waiting-list')
+  await expect(waiting.getByText('What waits', { exact: true })).toBeVisible()
+  await expect(waiting.getByRole('link').or(waiting.getByText('Nothing waits for you.'))).not.toHaveCount(0)
+  await page.keyboard.press('Escape')
+  // The site's address from the general settings, in a new tab that the link names.
+  const { siteUrl } = await (await page.request.get('/api/settings/public')).json() as { siteUrl: string }
+  const site = page.getByRole('link', { name: 'View site (opens in a new tab)' })
+  await expect(site).toHaveAttribute('href', siteUrl)
+  await expect(site).toHaveAttribute('target', '_blank')
+})
+
+test('an item\'s top bar links back to its list, as one back link on a phone', async ({ page }) => {
+  const stamp = Date.now()
+  const post = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: `Top bar ${stamp}`, slug: `top-bar-${stamp}` } } })).json() as { id: string }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(`/collections/entry-probe-posts/${post.id}`)
+  const crumbs = page.getByRole('navigation', { name: 'Where you are' })
+  await crumbs.getByRole('link').click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts$/)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/collections/entry-probe-posts/${post.id}`)
+  await expect(crumbs).toBeHidden()
+  await page.getByTestId('top-bar-back').click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts$/)
+})

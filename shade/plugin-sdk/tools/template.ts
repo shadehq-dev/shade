@@ -212,7 +212,7 @@ const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/p
 <template>
   <UDashboardPanel id="__NAME__">
     <template #header>
-      <UDashboardNavbar :title="t('__CAMEL__.title')" />
+      <AdminTopBar :title="t('__CAMEL__.title')" />
     </template>
     <template #body>
       <UCard>

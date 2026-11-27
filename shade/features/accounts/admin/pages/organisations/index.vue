@@ -55,11 +55,7 @@ const columns = computed<TableColumn<OrganisationSummary>[]>(() => [
 <template>
   <UDashboardPanel id="organisations">
     <template #header>
-      <UDashboardNavbar :title="t('accounts.organisations.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('accounts.organisations.title')" />
     </template>
 
     <template #body>

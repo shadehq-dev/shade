@@ -201,11 +201,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <UDashboardPanel id="errors">
     <template #header>
-      <UDashboardNavbar :title="t('errors.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('errors.title')" />
     </template>
 
     <template #body>

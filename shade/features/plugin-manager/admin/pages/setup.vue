@@ -144,7 +144,7 @@ const outcomeColor = { installed: 'success', approval: 'warning', left: 'neutral
 <template>
   <UDashboardPanel id="setup">
     <template #header>
-      <UDashboardNavbar :title="t('pluginManager.setup.title')" />
+      <AdminTopBar :title="t('pluginManager.setup.title')" />
     </template>
 
     <template #body>

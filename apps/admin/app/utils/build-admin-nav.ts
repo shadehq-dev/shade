@@ -10,6 +10,8 @@ import { arrangeSidebarGroups } from './sidebar-groups.ts'
 export interface NavCollection {
   slug: string
   labels: { plural: string }
+  /** One entry, edited at its own form: the link goes there, with no list above it. */
+  singleton?: boolean
   admin?: { icon?: string, section?: NavSection }
 }
 
@@ -73,6 +75,22 @@ export interface AdminNav {
   search: CommandPaletteGroup[]
   /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
   core: AdminNavEntry[]
+  /** What waits: the Inbox's screens with a count above nought (the top bar's bell). */
+  waiting: WaitingItem[]
+}
+
+/** A screen of the Inbox with what waits there. */
+export interface WaitingItem {
+  label: string
+  icon: string | undefined
+  to: string
+  count: number
+}
+
+/** Where a screen is in the navigation: the section or group's name, and the screen's own link (the top bar's breadcrumbs). */
+export interface AdminPlace {
+  place?: string
+  screen?: { label: string, to: string }
 }
 
 interface SidebarLink extends NavigationMenuItem {
@@ -115,7 +133,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   // Collections: one in a section is a link there; the others are in Content, grouped by `admin.group`, a group with
   // nothing to read left out.
   const readable = (collection: NavCollection) => input.can(`collections.${collection.slug}.read` as Action)
-  const collectionLink = (collection: NavCollection): NavigationMenuItem => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}` })
+  const collectionLink = (collection: NavCollection): NavigationMenuItem => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}${collection.singleton ? '/singleton' : ''}` })
   const collectionLinks: SidebarLink[] = input.collectionGroups.map(group => ({
     label: group.label,
     icon: 'i-lucide-database',
@@ -141,10 +159,14 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   // Home, then each section under its name, left out while it holds nothing this team member may open: the collections
   // in it (Content also has those without a section, in their groups), core's screens, then the plugins'. Each plugin's
   // own group follows the sections.
+  const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
   const sections = NAV_SECTIONS.flatMap((section) => {
-    const links = [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
+    const links = linksIn(section)
     return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
   })
+  const waiting: WaitingItem[] = linksIn('inbox')
+    .filter(link => Number(link.badge) > 0 && typeof link.to === 'string')
+    .map(link => ({ label: String(link.label), icon: typeof link.icon === 'string' ? link.icon : undefined, to: link.to as string, count: Number(link.badge) }))
   const work = [
     ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
     ...sections,
@@ -209,7 +231,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     }))
   ].filter(group => group.items.length > 0)
 
-  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core }
+  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core, waiting }
 }
 
 /** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */
@@ -217,4 +239,30 @@ export function inSettingsArea(path: string, settingsGroups: readonly SettingsNa
   const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
   return path === SETTINGS_HOME || settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
     || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
+}
+
+/**
+ * The place of a path in the navigation: the link that leads to it or to the screen it is under (the longest that
+ * fits), with the name of the section, group or settings group that link is in. Home has none.
+ */
+export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu'>): AdminPlace {
+  let found: AdminPlace = {}
+  let length = 0
+  const walk = (items: readonly NavigationMenuItem[], place: string | undefined) => {
+    let current = place
+    for (const item of items) {
+      if (item.type === 'label') current = String(item.label)
+      else if (item.children?.length) walk(item.children, String(item.label))
+      else {
+        const to = typeof item.to === 'string' ? item.to.split('#')[0]! : ''
+        if (to && to !== '/' && to.length > length && (path === to || path.startsWith(`${to}/`))) {
+          length = to.length
+          found = { ...(current ? { place: current } : {}), screen: { label: String(item.label), to } }
+        }
+      }
+    }
+  }
+  walk(nav.work, undefined)
+  walk(nav.settingsMenu, undefined)
+  return found
 }

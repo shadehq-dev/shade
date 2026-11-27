@@ -113,10 +113,7 @@ const columns = computed<TableColumn<TrashItem>[]>(() => [
 <template>
   <UDashboardPanel id="trash">
     <template #header>
-      <UDashboardNavbar :title="t('trash.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('trash.title')">
         <template #right>
           <UButton
             :label="t('trash.actions.empty')"
@@ -128,7 +125,7 @@ const columns = computed<TableColumn<TrashItem>[]>(() => [
             @click="emptyTrash"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>
